@@ -24,7 +24,10 @@
   var WIDE = { gap: 1, water: 1, ledge: 1, ford: 1 };  // right across the road
   var FLAT = { mud: 1, ramp: 1 };
   var CARS = ['#A9672F', '#3C5361', '#FBF6EA', '#7E3B27'];
-  var held = {}, touchY = null;
+  var held = {};
+  var touch = window.matchMedia('(hover: none) and (pointer: coarse)');
+  var finger = null, touchY = null;  // the finger that steers, and where it wants the lead truck
+  var picked = 0;                    // the level chosen on the panel, on touch screens
   var state = 'closed', frame = 0, last = 0, endedAt = 0, audio = null;
   var S, vw, vh, top, depth;         // screen scale, view size, road top and road depth
   var g, env;                        // the current run and its current level
@@ -63,12 +66,12 @@
     if (!w || !h) return;
     var oldTop = top, oldDepth = depth;
     canvas.width = w * dpr; canvas.height = h * dpr;
-    S = Math.min(h / 640, w / 820);
+    S = Math.min(h / 640, w / (touch.matches ? 920 : 820)); // Upright phones see a little further ahead.
     vw = w / S; vh = h / S;
     depth = 72 + (lanes() - 1) * 76;
     top = Math.max(vh * 0.46, vh - depth - 150);
     // Leave room below the road for the touch buttons, where they show.
-    var pads = document.querySelector('.pads').offsetHeight, below = pads ? (pads + 32) / S : 24;
+    var pads = document.querySelector('.pads').offsetHeight, below = pads ? (pads + 26) / S : 24;
     if (top + depth > vh - below) top = vh - depth - below;
     ctx.setTransform(S * dpr, 0, 0, S * dpr, 0, 0);
     // Keep everything in its place on the road when the window changes size.
@@ -76,21 +79,26 @@
       var move = top - oldTop;
       g.y = clamp(g.y + move, laneY(0) - 14, laneY(lanes() - 1) + 14);
       [g.trail, g.things, g.wrecks, g.puffs, g.convoy, g.pops].forEach(function (list) { list.forEach(function (o) { o.y += move; }); });
+      if (touchY !== null) touchY = clamp(touchY + move, laneY(0), laneY(lanes() - 1));
+      if (finger) { finger.y = finger.lastY; finger.from = g.y; }
       g.trail.forEach(function (o) { o.y = clamp(o.y, laneY(0) - 14, laneY(lanes() - 1) + 14); });
     }
   }
+
+  function letGo() { held = {}; finger = null; touchY = null; }
+  function buzz(ms) { if (touch.matches && navigator.vibrate) navigator.vibrate(ms); }
 
   function reset(level) {
     g = null; env = LEVELS[(level - 1) % LEVELS.length];
     resize();
     g = {
       time: 0, x: 0, y: laneY((lanes() - 1) / 2), vy: 0, z: 0, vz: 0, speed: 300, screenX: vw * 0.42,
-      start: level, level: level, score: 0, bonus: 0, fuel: 0.5, boosting: false, honk: 0, drag: 1, safe: 1, blink: 0, wipe: 0,
+      start: level, level: level, score: 0, bonus: 0, fuel: 0.5, boosting: false, honk: 0, drag: 1, jumpAt: -1, safe: 1, blink: 0, wipe: 0,
       convoy: [], trail: [], things: [], wrecks: [], puffs: [], pops: []
     };
     for (var i = 0; i < 3; i++) g.convoy.push({ model: i, x: -i * GAP, y: g.y, z: 0, tow: false });
     for (var x = -900; x <= 0; x += 12) g.trail.push({ x: x, y: g.y, z: 0 });
-    held = {}; touchY = null;
+    letGo();
     enter(level);
   }
 
@@ -119,15 +127,17 @@
 
   // ---------- Opening, closing and pausing ----------
 
+  // Real full screen where the browser allows it. The game fills the window either way.
+  function fullscreen() {
+    if (!root.requestFullscreen || document.fullscreenElement) return;
+    try { var r = root.requestFullscreen(); if (r && r.catch) r.catch(function () {}); } catch (e) {}
+  }
   function open() {
     if (state !== 'closed') return;
     root.hidden = false;
     document.body.classList.add('playing');
     page.inert = true;
-    // Real full screen where the browser allows it. The game fills the window either way.
-    if (root.requestFullscreen) {
-      try { var r = root.requestFullscreen(); if (r && r.catch) r.catch(function () {}); } catch (e) {}
-    }
+    fullscreen();
     resize();
     play(1);
   }
@@ -154,12 +164,14 @@
     playButton.focus({ preventScroll: true });
   }
 
+  var resumeText = '';
   function show(heading, text, button, levels) {
     title.textContent = heading; note.textContent = text; again.textContent = button;
-    banner.hidden = true;
+    banner.hidden = true; picked = 0; resumeText = button;
     picker.hidden = !levels || unlocked < 2;
     $('game-pick').textContent = 'Pick a level to start from';
-    [].forEach.call(picker.querySelectorAll('button'), function (b, i) { b.disabled = i >= unlocked; });
+    [].forEach.call(picker.querySelectorAll('button'), function (b, i) { b.disabled = i >= unlocked; b.setAttribute('aria-pressed', false); });
+    panel.scrollTop = 0;
     panel.hidden = false;
     again.focus();
   }
@@ -167,7 +179,7 @@
   function pause() {
     if (state !== 'playing') return;
     state = 'paused';
-    held = {}; touchY = null;
+    letGo();
     show('Paused', env.name + ', score ' + g.score.toLocaleString(), 'Keep driving', true);
   }
 
@@ -189,7 +201,9 @@
   }
 
   function go() {
-    if (state === 'paused') resume();
+    if (touch.matches && state !== 'playing') fullscreen();
+    if (picked && (state === 'paused' || state === 'over')) play(picked);
+    else if (state === 'paused') resume();
     // A short wait, so a key pressed in the final moment doesn't skip the result.
     else if (state === 'over' && performance.now() - endedAt > 500) play(g.start);
   }
@@ -198,13 +212,21 @@
     $('game-score').textContent = g.score.toLocaleString();
     $('game-best').textContent = Math.max(best, g.score).toLocaleString();
     $('game-progress').style.width = clamp((g.x - g.from) / (g.finish - g.from), 0, 1) * 100 + '%';
-    $('game-fuel').style.width = g.fuel * 100 + '%';
+    $('game-fuel').style.width = $('touch-fuel').style.width = g.fuel * 100 + '%';
+    $('touch-boost').classList.toggle('on', g.boosting);
+    $('touch-boost').classList.toggle('empty', g.fuel < 0.02);
+    $('touch-honk').classList.toggle('cue', g.things.some(function (o) {
+      return o.x > g.x && (o.kind === 'elk' ? !o.run && o.x < g.x + 900 : o.kind === 'car' && o.v < 500 && o.x < g.x + 520 && Math.abs(o.y - g.y) < 40);
+    }));
   }
 
   // ---------- Moves ----------
 
   function jump() {
-    if (state !== 'playing' || g.z > 0) return;
+    if (state !== 'playing') return;
+    // Pressed just before landing: jump again on touchdown.
+    if (g.z > 0) { g.jumpAt = g.time; return; }
+    buzz(12);
     g.vz = JUMP; g.z = 0.01;
     for (var i = 0; i < 5; i++) puff(g.x - 40 + i * 18, g.y, env.dust);
   }
@@ -284,6 +306,7 @@
     if (o.kind === 'elk') o.run = o.y < top + depth / 2 ? -1 : 1;
     else if (!WIDE[o.kind]) o.gone = true;
     burst({ x: g.x + 30, y: g.y }, '#FBF6EA', '#8FA3AB');
+    buzz(g.convoy.length > 1 ? 90 : [120, 60, 200]);
     var lost = g.convoy.pop();
     g.wrecks.push({ model: lost.model, x: lost.x, y: lost.y, next: 0 });
     if (!g.convoy.length) return finish();
@@ -309,6 +332,7 @@
 
     g.boosting = !!held.boost && g.fuel > 0;
     if (g.boosting) g.fuel = Math.max(0, g.fuel - dt * 0.42);
+    else if (touch.matches) held.boost = false; // An empty tank switches the Boost button off.
     var cruise = 295 + Math.min(g.level - 1, 26) * 11 + Math.max(0, g.level - 27) * 8 + (g.x - g.from) / (g.finish - g.from) * 60;
     var target = cruise * (g.boosting ? 1.65 : held.fast ? 1.3 : held.slow ? 0.62 : 1) * g.drag;
     g.speed += (target - g.speed) * Math.min(1, dt * (g.boosting || g.drag < 1 ? 6 : 3));
@@ -317,7 +341,8 @@
     g.screenX += (vw * (0.42 + (g.boosting ? 0.14 : held.fast ? 0.1 : held.slow ? -0.1 : 0)) - g.screenX) * Math.min(1, dt * 2);
 
     var want = (held.down ? 340 : 0) - (held.up ? 340 : 0);
-    if (!want && touchY !== null) want = clamp((touchY - g.y) * 9, -340, 340);
+    if (want) touchY = null;
+    else if (touchY !== null) want = clamp((touchY - g.y) * Math.min(10, env.grip * 1.6), -400, 400);
     g.vy += (want - g.vy) * Math.min(1, dt * (g.z > 0 ? 6 : env.grip));
     g.y += g.vy * dt;
     var lowest = laneY(0) - 14, highest = laneY(lanes() - 1) + 14;
@@ -325,7 +350,7 @@
 
     if (g.z > 0) {
       g.vz -= GRAVITY * dt; g.z += g.vz * dt;
-      if (g.z <= 0) { g.z = 0; g.vz = 0; for (var n = 0; n < 7; n++) puff(g.x - 50 + n * 16, g.y, env.dust, 1.2); }
+      if (g.z <= 0) { g.z = 0; g.vz = 0; for (var n = 0; n < 7; n++) puff(g.x - 50 + n * 16, g.y, env.dust, 1.2); if (g.time - g.jumpAt < 0.16) jump(); }
     }
 
     g.trail.push({ x: g.x, y: g.y, z: g.z });
@@ -883,15 +908,51 @@
     if (e.code === 'Space' && (e.target === playButton || e.target === again || (state === 'playing' && e.target.tagName === 'BUTTON'))) e.preventDefault();
   });
 
-  // On touch screens the lead truck steers toward your finger, and buttons do the rest.
-  function finger(e) { if (e.pointerType !== 'mouse' && state === 'playing') touchY = e.clientY / S + 20; }
-  canvas.addEventListener('pointerdown', finger);
-  canvas.addEventListener('pointermove', finger);
-  ['pointerup', 'pointercancel'].forEach(function (n) { canvas.addEventListener(n, function () { touchY = null; }); });
-  $('touch-jump').addEventListener('pointerdown', jump);
-  $('touch-honk').addEventListener('pointerdown', honk);
-  $('touch-boost').addEventListener('pointerdown', function () { held.boost = true; });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { $('touch-boost').addEventListener(n, function () { held.boost = false; }); });
+  // Touch: drag anywhere and the lead truck moves by the same amount, so your thumb never has to cover it.
+  // Lifting settles it into the nearest lane. A quick tap, or a tap from a second finger, jumps.
+  canvas.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse' || state !== 'playing') return;
+    if (finger) { jump(); return; }
+    finger = { id: e.pointerId, y: e.clientY, lastY: e.clientY, from: g.y, at: performance.now(), moved: false };
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    if (!finger || e.pointerId !== finger.id || state !== 'playing') return;
+    finger.lastY = e.clientY;
+    if (!finger.moved) {
+      if (Math.abs(e.clientY - finger.y) < 8) return;
+      finger.moved = true; finger.y = e.clientY; finger.from = g.y;
+    }
+    var y = finger.from + (e.clientY - finger.y) / S * 1.25;
+    touchY = clamp(y, laneY(0), laneY(lanes() - 1));
+    finger.from += touchY - y; // Past the edge of the road, turning back responds at once.
+  });
+  ['pointerup', 'pointercancel'].forEach(function (n) {
+    canvas.addEventListener(n, function (e) {
+      if (!finger || e.pointerId !== finger.id) return;
+      if (finger.moved) { if (touchY !== null) touchY = laneY(clamp(Math.round((touchY - laneY(0)) / 76), 0, lanes() - 1)); }
+      else if (n === 'pointerup' && performance.now() - finger.at < 250) jump();
+      finger = null;
+    });
+  });
+  function pad(id, down, up) {
+    var b = $(id);
+    b.addEventListener('pointerdown', function (e) { e.preventDefault(); b.classList.add('down'); down(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) {
+      b.addEventListener(n, function () { if (b.classList.contains('down')) { b.classList.remove('down'); if (up) up(); } });
+    });
+  }
+  pad('touch-jump', jump);
+  pad('touch-honk', function () { honk(); buzz(20); });
+  // Boost works both ways: hold it, or tap it on and off so the thumb is free to jump.
+  var boostAt = 0;
+  pad('touch-boost', function () {
+    if (state !== 'playing') return;
+    held.boost = !held.boost && g.fuel > 0;
+    boostAt = held.boost ? performance.now() : 0;
+    if (held.boost) buzz(20);
+  }, function () { if (boostAt && performance.now() - boostAt > 350) held.boost = false; });
+  $('touch-pause').addEventListener('click', pause);
   root.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
   LEVELS.forEach(function (l, i) {
@@ -900,7 +961,15 @@
     b.style.background = l.near; b.style.borderColor = l.road; b.style.color = '#FBF6EA';
     ['pointerenter', 'focus'].forEach(function (n) { b.addEventListener(n, function () { $('game-pick').textContent = (i + 1) + '. ' + l.name + (l.place ? ', ' + l.place : ''); }); });
     b.setAttribute('aria-label', 'Start at level ' + (i + 1) + ', ' + l.name);
-    b.addEventListener('click', function () { if (state === 'over' || state === 'paused') play(i + 1); });
+    b.addEventListener('click', function () {
+      if (state !== 'over' && state !== 'paused') return;
+      if (!touch.matches) { play(i + 1); return; }
+      // Fingers can't hover to see the name, so the first tap chooses and the main button starts.
+      picked = picked === i + 1 ? 0 : i + 1;
+      [].forEach.call($('game-tiles').children, function (t, n) { t.setAttribute('aria-pressed', n + 1 === picked); });
+      again.textContent = picked ? 'Start level ' + picked : resumeText;
+      $('game-pick').textContent = picked ? l.name + (l.place ? ', ' + l.place : '') : 'Pick a level to start from';
+    });
     $('game-tiles').appendChild(b);
   });
 
@@ -911,6 +980,14 @@
   window.addEventListener('blur', pause);
   document.addEventListener('visibilitychange', function () { if (document.hidden) pause(); });
   // Esc leaves full screen before the page sees the key, so treat that as leaving the game.
-  document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement) close(); });
-  window.addEventListener('resize', function () { if (state !== 'closed') resize(); });
+  document.addEventListener('fullscreenchange', function () { if (document.fullscreenElement) return;
+    // On a phone that is the back gesture, which shouldn't cost you the run.
+    if (touch.matches) pause(); else close();
+  });
+  window.addEventListener('resize', function () {
+    if (state === 'closed') return;
+    var tall = vh > vw;
+    resize();
+    if (touch.matches && tall !== vh > vw) pause(); // Turning the phone takes a moment.
+  });
 })();

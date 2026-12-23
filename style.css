@@ -111,19 +111,22 @@ kbd {
 .touch { display: none; }
 
 @media (hover: none) and (pointer: coarse) {
-  .keys { display: none; }
+  .keys, .gauges > .keys { display: none; }
   .touch { display: inline; }
   .pads.touch { display: flex; }
 }
 
 /* The game, in game.js */
-body.playing { overflow: hidden; }
+body.playing { overflow: hidden; overscroll-behavior: none; }
 
 .game {
   position: fixed;
   inset: 0;
   z-index: 2;
   background: var(--sky);
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -134,7 +137,7 @@ body.playing { overflow: hidden; }
 
 .hud {
   position: absolute;
-  inset: 1rem 1.25rem auto;
+  inset: max(1rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) auto max(1.25rem, env(safe-area-inset-left));
   display: flex;
   align-items: center;
   gap: clamp(1rem, 4vw, 2.5rem);
@@ -177,9 +180,18 @@ body.playing { overflow: hidden; }
 .banner strong { display: block; font-size: 2rem; font-weight: 800; line-height: 1.2; }
 .game.night .banner { background: var(--slate); }
 
-.pads { position: absolute; inset: auto 1rem max(1rem, env(safe-area-inset-bottom)); gap: 0.75rem; }
-.pads button { min-height: 64px; flex: 1; touch-action: none; }
+.pads { position: absolute; inset: auto max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); gap: 0.75rem; }
+.pads button { position: relative; overflow: hidden; min-height: 72px; flex: 1; padding: 0.5rem; border-radius: 18px; touch-action: none; }
+.pads #touch-jump { flex: 1.5; background: #A9672F; color: #FBF6EA; font-size: 1.5rem; font-weight: 700; }
+.pads button.down { scale: 0.95; filter: brightness(1.3); }
 .game.night .pads button { background: var(--slate); }
+.game.night .pads #touch-jump { background: #A9672F; }
+/* The Boost button is its own fuel gauge */
+#touch-boost i { position: absolute; inset: auto auto 0 0; height: 10px; background: #E0A23A; }
+#touch-boost span { position: relative; }
+#touch-boost.on { box-shadow: inset 0 0 0 4px #E0A23A; }
+#touch-boost.empty span { opacity: 0.5; }
+.pads #touch-honk.cue { background: #E0A23A; color: var(--night); }
 
 .panel {
   position: absolute;
@@ -189,6 +201,8 @@ body.playing { overflow: hidden; }
   height: max-content;
   max-height: calc(100% - 2rem);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   padding: 1.75rem;
   border-radius: 24px;
   background: var(--sky);
@@ -204,6 +218,7 @@ body.playing { overflow: hidden; }
 #game-pick { display: block; min-height: 2.4em; align-content: end; padding-bottom: 0.5rem; }
 #game-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 0.4rem; }
 #game-tiles button { padding: 0; border: 4px solid; font-size: 1.125rem; }
+#game-tiles button[aria-pressed="true"] { outline: 4px solid var(--night); outline-offset: 1px; }
 #game-tiles button:disabled { opacity: 0.22; cursor: default; }
 #game-leave { background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); }
 
@@ -216,7 +231,34 @@ body.playing { overflow: hidden; }
   }
   .logo { order: -1; justify-self: center; width: min(100%, 22rem); max-width: 38vh; }
   .ground { height: 24%; }
-  .hud { flex-wrap: wrap; gap: 0.75rem 1.25rem; }
+  .hud { font-size: 1.125rem; flex-wrap: wrap; gap: 0.75rem 1.25rem; }
   .gauges { order: 1; width: 100%; grid-template-columns: max-content 1fr max-content 1fr; }
-  .banner { top: 8.5rem; width: calc(100% - 2rem); line-height: 1.35; }
+  .banner strong { font-size: 1.625rem; }
+  .banner { top: calc(7.5rem + env(safe-area-inset-top)); width: calc(100% - 2rem); line-height: 1.35; }
+}
+
+/* Upright phones have one gauge, since the Boost button shows the fuel */
+@media (max-width: 760px) and (hover: none) and (pointer: coarse) {
+  .gauges { grid-template-columns: max-content 1fr; }
+}
+
+/* A phone on its side: everything in one slim row above and below the road */
+@media (max-height: 480px) and (orientation: landscape) {
+  .hud { flex-wrap: nowrap; top: 0.6rem; gap: 1.25rem; font-size: 1rem; }
+  .hud > div:not(.gauges) { display: flex; align-items: baseline; gap: 0.4rem; }
+  .hud b { font-size: 1.5rem; }
+  .gauges { order: 0; width: auto; grid-template-columns: max-content 6rem; }
+  .banner { top: 3.75rem; width: max-content; padding: 0.4rem 1.25rem 0.5rem; font-size: 1.0625rem; line-height: 1.2; }
+  .banner strong { font-size: 1.25rem; }
+  .banner strong, .banner em { display: inline; margin: 0 0.3rem; }
+  .banner .touch { display: block; }
+  .pads { bottom: max(0.6rem, env(safe-area-inset-bottom)); }
+  .pads button { min-height: 52px; flex: 0 1 8.5rem; }
+  .pads #touch-jump { flex: 0 1 12rem; }
+  .pads #touch-honk { margin-left: auto; }
+  .panel { width: min(40rem, calc(100% - 2rem)); padding: 1rem 1.5rem; }
+  .panel h2 { font-size: 2rem; }
+  .actions { margin-top: 0.75rem; }
+  .levels { margin-top: 0.75rem; }
+  #game-pick { min-height: 0; }
 }

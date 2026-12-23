@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Convoy</title>
 <meta name="claude:search" content="Placeholder landing page for the Convoy website. Shows the Convoy logo, three off-road trucks climbing a mountain pass, beside the name and a line saying the team website is coming soon. Cream, dark slate and ochre, with dirt-road stripes along the bottom and an animated convoy of three trucks driving up them. Pressing Space opens a full-screen driving game steered with WASD, with jumping, boosting, a horn, 29 levels, from the highway to rocky trails named after real off-road routes, and a high score. Also: coming soon page, splash page, endless runner.">
 <meta name="description" content="The Convoy team website is coming soon.">
@@ -68,9 +68,10 @@
     <div>High score <b id="game-best">0</b></div>
     <div class="gauges">
       <span id="game-level">Level 1</span><i><i id="game-progress"></i></i>
-      <span>Boost</span><i><i id="game-fuel"></i></i>
+      <span class="keys">Boost</span><i class="keys"><i id="game-fuel"></i></i>
     </div>
-    <button id="game-exit" type="button">Exit</button>
+    <button id="game-exit" class="keys" type="button">Exit</button>
+    <button id="touch-pause" class="touch" type="button">Pause</button>
   </div>
   <div id="game-banner" class="banner">
     <strong id="banner-title"></strong>
@@ -79,7 +80,7 @@
   </div>
   <div class="pads touch">
     <button id="touch-honk" type="button">Honk</button>
-    <button id="touch-boost" type="button">Boost</button>
+    <button id="touch-boost" type="button"><i id="touch-fuel"></i><span>Boost</span></button>
     <button id="touch-jump" type="button">Jump</button>
   </div>
   <div id="game-panel" class="panel" aria-live="polite" hidden>
