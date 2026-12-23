@@ -201,7 +201,7 @@
     g.queue = dealt ? dealt.queue : RULES.order(g.points).map(function (n) { return g.seats[n]; });
     if (dealt) { g.round = dealt.round; g.points = dealt.points; g.pieces = dealt.pieces; g.world = PIECES.world(trail, g.pieces); }
     else if (net) NET.send({ t: 'round', round: g.round, offers: g.offers, queue: g.queue, points: g.points, pieces: g.pieces });
-    g.hands = []; g.at = 0; g.wait = 0.9; state = 'pick'; shotAll = true;
+    g.hands = []; g.at = 0; g.left = RULES.PICK; g.wait = 0.9; state = 'pick'; shotAll = true;
     $('round').textContent = 'Round ' + g.round;
     show('banner', false); cards(); chips();
   }
@@ -249,7 +249,7 @@
     if (!o || o.taken) return;
     if (guest() && !told) { NET.send({ t: 'want', i: i }); return; }
     if (net && net.host) NET.send({ t: 'take', who: who, i: i });
-    o.taken = true; o.by = who; g.queue.shift(); SOUND.pick(); g.wait = 0.75;
+    o.taken = true; o.by = who; g.queue.shift(); SOUND.pick(); g.wait = 0.75; g.left = RULES.PICK;
     g.hands.push({ who: who, kind: o.kind, x: 0, y: 0, turn: 0, done: false, wait: 0 });
     chips();
     if (g.queue.length) cards(); else { cards(); show('pick', false); build(); }
@@ -257,7 +257,7 @@
 
   // Placing: everyone at once on a computer, one after another on a phone.
   function build() {
-    state = 'place'; shotAll = !turnwise() && !(net && touch.matches);
+    state = 'place'; g.left = RULES.PLACE; shotAll = !turnwise() && !(net && touch.matches);
     g.hands.forEach(function (h, i) {
       var s = PIECES.size(h.kind, 0);
       h.x = clamp(18 + i * 4 - s.w / 2, PIECES.START, PIECES.FINISH - s.w); h.y = 11; refit(h);
@@ -311,16 +311,36 @@
     refit(h);
     if (!h.fit.ok) { if (!far(h.who)) refuse(h); return false; }
     if (guest()) { h.asked = true; NET.send({ t: 'put', x: h.fit.x, y: h.fit.y, turn: h.fit.turn }); guide(); return true; }
-    settle(h, h.fit);
-    if (g.hands.every(function (o) { return o.done; })) setTimeout(function () { if (state === 'place') ready(0); }, 450);
+    settle(h, h.fit); built();
     return true;
+  }
+  function built() { var now = g; if (g.hands.every(function (o) { return o.done; })) setTimeout(function () { if (g === now && state === 'place') ready(0); }, 450); }
+  // The countdown while people pick and place, so nobody can hold up a round. When it runs out, a piece goes down
+  // where it's being held, or is skipped if it can't go there. Online, the host's clock is the one that counts.
+  function hurry(dt) {
+    var late = state === 'pick' ? human(g.queue[0]) : state === 'place' ? (turnwise() ? active() : g.hands.filter(function (h) { return !h.done && human(h.who); })) : null;
+    var on = !!late && late.length !== 0;
+    show('timer', on);
+    if (!on) return;
+    g.left -= dt;
+    var left = Math.max(0, Math.ceil(g.left)), words = String(left);
+    if ($('timer').textContent !== words) { $('timer').textContent = words; $('timer').className = left <= 10 ? 'soon' : ''; }
+    if (g.left > 0 || guest()) return;
+    if (state === 'pick') {
+      var open = g.offers.map(function (o, i) { return i; }).filter(function (i) { return !g.offers[i].taken; });
+      take(g.queue[0], open[Math.floor(Math.random() * open.length)]);
+    } else {
+      late.forEach(function (h) { refit(h); settle(h, h.fit.ok ? h.fit : null); }); built();
+    }
   }
   function refuse(h) { SOUND.no(); buzz(40); h.shake = 0.3; }
   // A piece goes down, or dynamite goes off. The host has the last word on where, and `f` is null if there was no room.
   function settle(h, f) {
     h.done = true; h.asked = false;
     if (net && net.host) NET.send({ t: 'placed', who: h.who, fit: f && { kind: f.kind, x: f.x, y: f.y, turn: f.turn }, hits: f && f.hits ? f.hits.map(function (p) { return p.id; }) : [] });
-    if (!f) { guide(); return; }
+    if (person(h.who)) drag = null;
+    if (turnwise()) g.left = RULES.PLACE;
+    if (!f) { if (human(h.who)) pop((h.x + 1) * C, h.y * C, 'Out of time, so no piece'); guide(); return; }
     var r = PIECES.rect(f), x = (r.x + r.w / 2) * C, y = (r.y + r.h) * C;
     if (h.kind === 'blast') {
       g.pieces = g.pieces.filter(function (p) { return f.hits.indexOf(p) < 0; });
@@ -347,7 +367,7 @@
     if (!b) return;
     if (b.placer === 1) { b.placer = new BOTS.Placer(trail, g.pieces, b.kind, g.path, g.start); b.glide = 0; }
     if (!b.placer.over) { b.placer.run(7); return; }
-    if (!b.placer.best) { settle(b, null); if (g.hands.every(function (o) { return o.done; })) ready(0); return; }
+    if (!b.placer.best) { settle(b, null); built(); return; }
     if (!b.glide) { b.from = [b.x, b.y]; guide(); }
     b.glide += dt / 0.7;
     var k = clamp(b.glide, 0, 1), e = k * k * (3 - 2 * k), to = b.placer.best;
@@ -868,6 +888,7 @@
     readPads();
     if (!paused || net) {
       clock += dt;
+      if (g) hurry(dt); else show('timer', false);
       if (state === 'pick') {
         if (g.queue.length && bot(g.queue[0]) && (g.wait -= dt) <= 0) take(g.queue[0], BOTS.choose(g.offers, g.hopeless));
       } else if (state === 'place') building(dt);

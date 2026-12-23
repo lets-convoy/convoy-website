@@ -1,4 +1,5 @@
-// The pieces players place. Sizes are in cells. `ground` pieces drop onto whatever is below them.
+// The pieces players place. Sizes are in cells. `ground` pieces drop onto whatever is below them, and the rest can hang in the air.
+// `sits` pieces can hang too, but the computer mostly stands them on something.
 // `turns` is how many ways a piece can face. build() adds the piece to the world in sim.js's terms.
 // To add one: an entry here, a picture in draw.js, and its place in the offers (`odds`).
 window.BAD_ROAD_PIECES = (function () {
@@ -9,16 +10,16 @@ window.BAD_ROAD_PIECES = (function () {
   var KINDS = {
     log: { name: 'Log', type: 'help', w: 5, h: 1, turns: 2, odds: 3, about: 'Drive on it, or stand it up as a wall',
       build: function (p, W, x, y, w, h) { W.solids.push(SIM.solid(p.turn ? SIM.box(x + 8, y, 24, h) : SIM.box(x, y, w, 24), { piece: p })); } },
-    ramp: { name: 'Ramp', type: 'help', w: 3, h: 1, turns: 2, ground: true, odds: 2, about: 'Hit it fast to fly further',
+    ramp: { name: 'Ramp', type: 'help', w: 3, h: 1, turns: 2, sits: true, odds: 2, about: 'Hit it fast to fly further',
       build: function (p, W, x, y, w, h) { W.solids.push(SIM.solid(p.turn ? [x, y, x + w, y + h, x, y + h] : [x + w, y, x + w, y + h, x, y + h], { piece: p })); } },
     boulder: { name: 'Boulder', type: 'help', w: 2, h: 2, turns: 1, odds: 2, about: 'A step up, or something in the way',
       build: function (p, W, x, y, w, h) { W.solids.push(SIM.solid([x + 12, y, x + 68, y, x + 80, y + 22, x + 78, y + h, x + 2, y + h, x, y + 22], { piece: p })); } },
     lift: { name: 'Winch lift', type: 'help', w: 4, h: 5, turns: 1, odds: 2, about: 'A deck on a cable that goes up and down',
       build: function (p, W, x, y, w, h) {
         W.solids.push(SIM.solid(SIM.box(x, y + h - 20, w, 20), { piece: p, lift: { rise: h - C, period: 5, phase: p.id % 4 * 1.25, y: 0, v: 0 } })); } },
-    spring: { name: 'Leaf spring', type: 'help', w: 2, h: 1, turns: 1, ground: true, odds: 2, about: 'Throws trucks high in the air',
+    spring: { name: 'Leaf spring', type: 'help', w: 2, h: 1, turns: 1, sits: true, odds: 2, about: 'Throws trucks high in the air',
       build: function (p, W, x, y, w, h) { W.zones.push({ kind: 'spring', piece: p, x0: x + 4, x1: x + w - 4, y0: y + h - 16, y1: y + h }); } },
-    cactus: { name: 'Cactus', type: 'trap', w: 1, h: 2, turns: 1, ground: true, odds: 3, about: 'Don’t touch it',
+    cactus: { name: 'Cactus', type: 'trap', w: 1, h: 2, turns: 1, sits: true, odds: 3, about: 'Don’t touch it',
       build: function (p, W, x, y, w, h) { W.spikes.push({ piece: p, x0: x + 10, x1: x + w - 10, y0: y + 12, y1: y + h }); } },
     weed: { name: 'Tumbleweeds', type: 'trap', w: 2, h: 1, turns: 2, odds: 3, about: 'Blow across until they hit something',
       build: function (p, W, x, y, w, h) {
@@ -49,10 +50,11 @@ window.BAD_ROAD_PIECES = (function () {
   }
 
   // Where a piece held at x, y would go: ground pieces drop to the surface below. `ok` says if it may go there.
-  function fit(trail, pieces, kind, x, y, turn) {
+  // `drop` stands any piece on the surface below.
+  function fit(trail, pieces, kind, x, y, turn, drop) {
     var s = size(kind, turn), k = KINDS[kind], out = { kind: kind, x: Math.round(x), y: Math.round(y), turn: turn || 0, ok: true };
     out.x = Math.max(1, Math.min(47 - s.w, out.x)); out.y = Math.max(2, Math.min(25 - s.h, out.y));
-    if (k.ground) {
+    if (k.ground || drop) {
       var rests = [], list = tops(trail, pieces);
       for (var c = out.x; c < out.x + s.w; c++) {
         var best = 99;
@@ -63,13 +65,16 @@ window.BAD_ROAD_PIECES = (function () {
       out.y = rests[0] - s.h;
     }
     var me = { x: out.x, y: out.y, w: s.w, h: s.h };
+    function blocked() { return land(trail).some(function (r) { return meet(me, r); }) || pieces.some(function (p) { return meet(me, rect(p)); }); }
+    // Held a little too low, it steps up onto the surface.
+    if (k.sits && blocked()) { me.y--; if (me.y > 1 && !blocked()) out.y = me.y; else me.y++; }
     if (kind === 'blast') {
       out.hits = pieces.filter(function (p) { return meet(me, rect(p)); });
       if (!out.hits.length && pieces.length) { out.ok = false; out.why = 'Nothing to clear here'; }
       return out;
     }
     if (me.x < START || me.x + me.w > FINISH) { out.ok = false; out.why = me.x < START ? 'Too close to the start' : 'Too close to the finish'; }
-    else if (land(trail).some(function (r) { return meet(me, r); }) || pieces.some(function (p) { return meet(me, rect(p)); })) { out.ok = false; out.why = 'Something’s in the way'; }
+    else if (blocked()) { out.ok = false; out.why = 'Something’s in the way'; }
     return out;
   }
 
