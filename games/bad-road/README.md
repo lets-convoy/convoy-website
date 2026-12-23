@@ -44,6 +44,7 @@ People have 20 seconds to pick and 30 to place (`PICK` and `PLACE` in `rules.js`
 - `node tests/check.js [games] [easy|normal|hard]` plays whole games without a screen, and fails if any trail can't be finished bare. Run it after changing the driving, a trail or a piece.
 - `node tests/play.js <desktop|two|upright|sideways> [folder]` plays the real page in a browser (needs Playwright), and saves pictures if given a folder.
 - `node tests/stages.js [folder]` chooses and starts every stage.
+- `node tests/dropped.js` loses messages and connections at bad moments, and checks everyone still gets into the game.
 - `node tests/honk.js [folder]` honks by key and by touch.
 - `node tests/help.js [folder]` opens the help everywhere it's offered.
 - `node tests/trucks.js [folder]` checks choosing trucks and colors.

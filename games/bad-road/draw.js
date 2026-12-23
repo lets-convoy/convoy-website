@@ -36,6 +36,10 @@ window.BAD_ROAD_DRAW = (function () {
   ];
   MODELS.forEach(function (m) { m.parts.forEach(function (p) { p[3] = new Path2D(p[3]); }); });
 
+  // Safari before 16 can't draw rounded boxes.
+  if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+    this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath();
+  };
   function hash(n) { return Math.abs(Math.sin(n) * 43758.5453) % 1; }
   function shape(color, points) {
     ctx.fillStyle = color; ctx.beginPath();

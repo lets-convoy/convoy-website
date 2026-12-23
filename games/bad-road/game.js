@@ -281,13 +281,15 @@
     if (guest()) return;
     visit(route());
     if (!net) start(setup);
-    else { NET.send({ t: 'begin', seats: net.seats, looks: net.looks, trail: TRAILS.indexOf(trail) }); start(net.seats); }
+    else { g = null; net.back = {}; NET.send(opening()); start(net.seats); }
   }
   function start(kinds) {
-    SOUND.wake(); setTimeout(SOUND.start, 400); paused = false; unhelp();
+    paused = false; unhelp();
+    try { SOUND.wake(); setTimeout(SOUND.start, 400); } catch (e) {} // Neither sound nor full screen is worth missing the game for.
     hands = deal(kinds.map(function (s, i) { return net && s === 'person' && i !== net.me ? 'computer' : s; })); letGo();
-    if (touch.matches && document.documentElement.requestFullscreen) { var r = document.documentElement.requestFullscreen(); if (r && r.catch) r.catch(function () {}); }
-    g = { seats: [], points: [], round: 0, pieces: [], ids: 1, hopeless: false, path: null, history: [], trucks: [], time: 0, kinds: kinds.slice(), far: {} };
+    // Full screen needs a tap, which guests haven't just made.
+    if (touch.matches && !guest() && document.documentElement.requestFullscreen) try { var r = document.documentElement.requestFullscreen(); if (r && r.catch) r.catch(function () {}); } catch (e) {}
+    g = { seats: [], points: [], round: 0, pieces: [], ids: 1, hopeless: false, path: null, history: [], trucks: [], time: 0, kinds: kinds.slice(), far: {}, here: {}, slow: 0 };
     kinds.forEach(function (s, i) {
       if (s !== 'off') g.seats.push(i);
       if (net && s !== 'off' && i !== net.me && (guest() || s === 'person')) g.far[i] = true;
@@ -303,16 +305,32 @@
 
   // `dealt` is the host's word on the round, for guests.
   function nextRound(dealt) {
+    if (net && net.host) Object.keys(net.back).forEach(function (w) { seatBack(+w); NET.tell(net.ids[w], opening(+w)); });
+    g.slow = 0; g.at = 0; g.left = dealt ? dealt.left : RULES.PICK;
+    g.hands = (dealt ? dealt.hands : []).map(function (h) { return hand(h.who, h.kind); });
     g.round++; g.trucks = []; g.honks = {}; g.bumps = {}; puffs = []; pops = []; falls = [];
     show('scores', false); show('driving', false); show('placing', false);
     g.offers = dealt ? dealt.offers : RULES.offers(g.seats.length, g.round, g.hopeless, Math.random, trail);
     g.queue = dealt ? dealt.queue : RULES.order(g.points).map(function (n) { return g.seats[n]; });
     if (dealt) { g.round = dealt.round; g.points = dealt.points; g.pieces = dealt.pieces; g.world = PIECES.world(trail, g.pieces); }
-    else if (net) NET.send({ t: 'round', round: g.round, offers: g.offers, queue: g.queue, points: g.points, pieces: g.pieces });
-    g.hands = []; g.at = 0; g.left = RULES.PICK; g.wait = 0.9; state = 'pick'; shotAll = true;
+    else if (net) NET.send(dealing());
+    g.wait = 0.9; state = 'pick'; shotAll = true;
     $('round').textContent = 'Round ' + g.round;
     show('banner', false); cards(); chips();
+    if (dealt) { notice(''); NET.send({ t: 'here', round: g.round }); }
   }
+  function hand(who, kind) { return { who: who, kind: kind, x: 0, y: 0, turn: 0, done: false, wait: 0 }; }
+  // The round so far, for the guests.
+  function dealing() { return { t: 'round', round: g.round, offers: g.offers, queue: g.queue, points: g.points, pieces: g.pieces, left: g.left, hands: g.hands.map(function (h) { return { who: h.who, kind: h.kind }; }) }; }
+  // Guests answer each round they're dealt. Whoever hasn't gets it again, from the beginning, for as long as pieces are being picked.
+  function chase(dt) {
+    var late = Object.keys(g.far).filter(function (w) { return g.far[w] && g.kinds[w] === 'person' && g.here[w] !== g.round; });
+    if (!late.length) { if (g.slow > 5) notice(''); g.slow = 0; return; }
+    var was = g.slow; g.slow += dt;
+    if (Math.floor(g.slow / 2.5) > Math.floor(was / 2.5)) late.forEach(function (w) { NET.tell(net.ids[w], opening(+w)); NET.tell(net.ids[w], dealing()); });
+    if (was <= 5 && g.slow > 5) notice('Waiting for ' + late.map(function (w) { return NAMES[w]; }).join(' and '));
+  }
+  function opening(you) { return { t: 'begin', you: you, seats: g ? g.kinds : net.seats, looks: net.looks, trail: TRAILS.indexOf(trail) }; }
 
   function chips() {
     var box = $('chips'); box.innerHTML = '';
@@ -358,7 +376,7 @@
     if (guest() && !told) { NET.send({ t: 'want', i: i }); return; }
     if (net && net.host) NET.send({ t: 'take', who: who, i: i });
     o.taken = true; o.by = who; g.queue.shift(); SOUND.pick(); g.wait = 0.75; g.left = RULES.PICK;
-    g.hands.push({ who: who, kind: o.kind, x: 0, y: 0, turn: 0, done: false, wait: 0 });
+    g.hands.push(hand(who, o.kind));
     chips();
     if (g.queue.length) cards(); else { cards(); show('pick', false); build(); }
   }
@@ -755,7 +773,7 @@
     nobody: 'No game has that code. Check it with whoever is hosting.',
     unreachable: 'Couldn’t connect to that game. Some mobile, work and school networks block direct connections, so try another network.',
     full: 'That game is full.', busy: 'That game has already started. Try again when it’s over.',
-    version: 'You have different versions of the game. Both of you: reload the page.', gone: 'The connection to the host was lost, so the game is over.'
+    version: 'You have different versions of the game. Both of you: reload the page.', gone: 'The connection to the host was lost. If they’re still playing, press Join to get your truck back.'
   };
   function notice(text) { $('notice').textContent = text; show('notice', !!text); }
 
@@ -773,18 +791,24 @@
   function waiting(title, note) { $('online-title').textContent = title; $('online-note').textContent = note; show('choose', false); show('lobby', true); show('invite', false); show('crew', false); show('online-start', false); }
   function hostGame(was) {
     online(); waiting('One moment', 'Setting up your game.');
-    net = { host: true, me: 0, seats: ['person', 'computer', 'computer', 'off'], ids: {}, looks: trucks.map(function (l) { return l.slice(); }) };
+    net = { host: true, me: 0, seats: ['person', 'computer', 'computer', 'off'], ids: {}, keys: {}, back: {}, looks: trucks.map(function (l) { return l.slice(); }) }; // keys: whose seat it is, back: seats to give back next round
     if (favorite) relook(0, favorite[0], favorite[1]);
     NET.host({
       ready: function (code) { net.code = code; ticket(NET.ticket()); lobby(); }, lost: function (why) { online(WHY[why]); }, stale: function () { freshen(true); },
-      allow: function () { return state === 'lobby'; },
-      joined: function (id) {
-        for (var i = 1; i < 4; i++) if (net.seats[i] !== 'person') break;
-        net.seats[i] = 'person'; net.ids[i] = id; SOUND.pick(); crew();
+      // Once a game is on, only someone who dropped out of it can come in.
+      allow: function (key) { return state === 'lobby' || !!g && seatOf(key) > 0; },
+      joined: function (id, key) {
+        var i = seatOf(key);
+        if (!i) for (i = 1; i < 4; i++) if (net.seats[i] !== 'person') break;
+        net.seats[i] = 'person'; net.ids[i] = id; net.keys[i] = key; SOUND.pick();
+        if (!g) { crew(); return; }
+        net.back[i] = true;
+        if (state === 'pick') { seatBack(i); chips(); cards(); NET.tell(id, opening(i)); NET.tell(id, dealing()); } else NET.tell(id, { t: 'soon', seats: net.seats, looks: net.looks, you: i });
       },
-      left: function (id) { var who = whose(id); if (who < 0) return; delete net.ids[who]; net.seats[who] = 'computer'; notice(''); if (g) standIn(who); else crew(); },
+      left: function (id) { var who = whose(id); if (who < 0) return; delete net.ids[who]; delete net.back[who]; net.seats[who] = 'computer'; notice(''); if (g) standIn(who); else crew(); },
       aside: function (id, away) { var who = whose(id); if (g && who >= 0) notice(away ? NAMES[who] + ' has stepped away' : ''); },
-      message: function (id, m) { var who = whose(id); if (who >= 0) { if (g) fromGuest(who, id, m); else if (m.t === 'look') { relook(who, num(m.car, 0, 3) | 0, num(m.paint, 0, 7) | 0); crew(); } } }
+      broke: function () {},
+      message: function (id, m) { var who = whose(id); if (who >= 0) { if (g) { if (g.far[who]) fromGuest(who, id, m); } else if (m.t === 'look') { relook(who, num(m.car, 0, 3) | 0, num(m.paint, 0, 7) | 0); crew(); } } }
     }, was);
   }
   function joinGame(code) {
@@ -796,9 +820,14 @@
       lost: function (why) { if (why === 'gone' && !g) joinGame(code); else online(WHY[why] || WHY.unreachable, code); },
       stale: function () { waiting('Different versions', 'You and the host have different versions of the game. Both should update in a moment. If not, ask them to reload the page and send a new link.'); freshen(true); },
       missing: function () { waiting('Waiting for the host', 'They may have switched apps to send the link. You’ll join as soon as they’re back in the game, so keep this open. If they started over, ask for a new link. This code is ' + code + '.'); }, message: function (id, m) { fromHost(m); },
+      idle: function () { return !g; },
+      broke: function (type, e) { notice('Something went wrong on this device (' + type + ': ' + (e && e.message || e) + ')'); },
       aside: function (id, away) { notice(away ? 'Waiting for the host, who has stepped away' : ''); }
     });
   }
+  // The empty seat that belongs to whoever has this key, or 0.
+  function seatOf(key) { for (var i = 1; i < 4; i++) if (net.keys[i] === key && net.seats[i] !== 'person' && (!g || g.seats.indexOf(i) >= 0)) return i; return 0; }
+  function seatBack(who) { delete net.back[who]; g.kinds[who] = 'person'; g.far[who] = true; NET.send({ t: 'back', who: who }); notice(''); }
   function whose(id) { for (var i = 1; i < 4; i++) if (net.ids[i] === id) return i; return -1; }
 
   // Everyone waits here until the host starts. The host comes back here from the end screen.
@@ -837,7 +866,8 @@
   function num(v, a, b) { v = +v; return v >= a && v <= b ? v : a; } // Also catches anything that isn't a number.
   function fromGuest(who, id, m) {
     var h = g.hands.filter(function (o) { return o.who === who && !o.done; })[0];
-    if (m.t === 'honk') { if (honk(who)) NET.send({ t: 'honk', who: who }, id); }
+    if (m.t === 'here') g.here[who] = m.round;
+    else if (m.t === 'honk') { if (honk(who)) NET.send({ t: 'honk', who: who }, id); }
     else if (m.t === 'want') { if (state === 'pick' && g.queue[0] === who) take(who, num(m.i, 0, 9)); }
     else if (m.t === 'ghost') { if (state === 'place' && h) { moveGhost(h, m); NET.send({ t: 'ghost', who: who, x: h.x, y: h.y, turn: h.turn }, id); } }
     else if (m.t === 'put') { if (state === 'place' && h) { moveGhost(h, m); if (!put(h)) NET.tell(id, { t: 'no' }); } }
@@ -853,7 +883,8 @@
       if (first && favorite) NET.send({ t: 'look', car: favorite[0], paint: favorite[1] });
       return;
     }
-    if (m.t === 'begin') { net.seats = m.seats; visit(num(m.trail, 0, TRAILS.length - 1)); start(m.seats); return; }
+    if (m.t === 'soon') { net.seats = m.seats; net.me = m.you; waiting('You’re back in', 'You’ll get your truck back when the next round starts.'); return; }
+    if (m.t === 'begin') { net.seats = m.seats; if (m.you > 0) net.me = m.you; visit(num(m.trail, 0, TRAILS.length - 1)); start(m.seats); return; }
     if (!g) return;
     var h = g.hands && g.hands.filter(function (o) { return o.who === m.who; })[0], mine = g.hands && g.hands.filter(function (o) { return person(o.who); })[0];
     if (m.t === 'round') nextRound(m);
@@ -866,6 +897,7 @@
     else if (m.t === 'go') go();
     else if (m.t === 'p') snapshot(m);
     else if (m.t === 'end') ended(m);
+    else if (m.t === 'back') g.kinds[m.who] = 'person';
     else if (m.t === 'left') { g.kinds[m.who] = 'computer'; notice(NAMES[m.who] + ' left, so a computer takes over'); setTimeout(function () { if (g) notice(''); }, 4000); if (state === 'place') guide(); }
     else if (m.t === 'score') {
       g.hopeless = m.hopeless; g.points = m.points;
@@ -1046,6 +1078,7 @@
       clock += dt;
       if (g) hurry(dt); else show('timer', false);
       if (state === 'pick') {
+        if (net && net.host) chase(dt);
         if (g.queue.length && bot(g.queue[0]) && (g.wait -= dt) <= 0) take(g.queue[0], BOTS.choose(g.offers, g.hopeless));
       } else if (state === 'place') building(dt);
       else if (state === 'ready') counting(dt);
