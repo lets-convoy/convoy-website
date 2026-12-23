@@ -9,7 +9,8 @@
   var touch = window.matchMedia('(hover: none) and (pointer: coarse)');
   var SETUP_KEY = 'bad-road-drivers', SKILL_KEY = 'bad-road-skill';
 
-  var trail = window.BAD_ROAD_TRAILS[0];
+  // The stage. `stage` is the choice, one of TRAILS or -1 for a surprise, and `trail` is the one on screen.
+  var TRAILS = window.BAD_ROAD_TRAILS, STAGE_KEY = 'bad-road-stage', stage = 0, home = 0, trail = TRAILS[0];
   var state = 'menu', paused = false, vw = 0, vh = 0, ratio = 1, last = 0, clock = 0; // clock runs all the time, for scenery
   var cam = null, shotAll = false;
   var setup = load(SETUP_KEY, ['person', 'computer', 'computer', 'off']), skill = load(SKILL_KEY, 'normal');
@@ -26,6 +27,7 @@
   if (!DRAW.proper(trucks)) trucks = [[0, 0], [1, 1], [2, 2], [3, 3]];
   if (!Array.isArray(favorite) || !DRAW.CARS[favorite[0]] || !DRAW.PAINTS[favorite[1]]) favorite = null;
   if (!Array.isArray(setup) || setup.length !== 4) setup = ['person', 'computer', 'computer', 'off'];
+  stage = Math.round(num(load(STAGE_KEY, 0), -1, TRAILS.length - 1));
   if (['easy', 'normal', 'hard'].indexOf(skill) < 0) skill = 'normal';
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function rand(a, b) { return a + Math.random() * (b - a); }
@@ -150,11 +152,11 @@
   $('refresh').addEventListener('click', function () { location.replace(location.pathname + '?v=' + Date.now() + location.hash); });
 
   function menu() {
-    NET.close(); net = null; ticket(null); if (/^#join-/.test(location.hash)) address(''); notice(''); fitting = -1; DRAW.dress(trucks);
+    if (guest()) stage = home; NET.close(); net = null; ticket(null); if (/^#join-/.test(location.hash)) address(''); notice(''); fitting = -1; DRAW.dress(trucks);
     state = 'menu'; g = null; hands = []; paused = false; shotAll = true;
     ['pick', 'pass', 'scores', 'paused', 'online', 'garage', 'placing', 'driving', 'banner', 'hud'].forEach(function (id) { show(id, id === 'hud'); });
     show('menu', true); show('refresh', web && BUILD > 0); freshen(); show('round', false); show('pause', false); $('chips').innerHTML = '';
-    drivers(); SOUND.quiet();
+    drivers(); stages(); SOUND.quiet();
     if (!touch.matches) $('start').focus();
   }
   // One driver: their truck, which opens the garage, and who drives it. `change` is missing if that's not up to this device.
@@ -241,11 +243,35 @@
   window.addEventListener('gamepadconnected', function () { if (state === 'menu') drivers(); });
   window.addEventListener('gamepaddisconnected', function () { if (state === 'menu') drivers(); });
 
+  // The stage chooser, in the menu and the host's lobby. The stage itself shows behind it.
+  function visit(i) { trail = TRAILS[i] || TRAILS[0]; document.body.classList.toggle('dark', !!window.BAD_ROAD_THEMES[trail.theme].night); }
+  function stages() {
+    if (stage >= 0) visit(stage);
+    [].forEach.call(document.querySelectorAll('.stage'), function (box) {
+      if (!box.firstChild) [-1, 0, 1].forEach(function (way) {
+        var b = document.createElement(way ? 'button' : 'b');
+        if (way) { b.type = 'button'; b.textContent = way < 0 ? '‹' : '›'; b.setAttribute('aria-label', way < 0 ? 'Previous stage' : 'Next stage'); b.addEventListener('click', function () { tour(way); }); } else b.setAttribute('aria-live', 'polite');
+        box.appendChild(b);
+      });
+      box.children[1].textContent = stage < 0 ? 'Surprise me' : TRAILS[stage].name;
+      box.children[0].hidden = box.children[2].hidden = guest();
+    });
+  }
+  function tour(way) {
+    var n = TRAILS.length + 1;
+    stage = (stage + 1 + way + n) % n - 1; save(STAGE_KEY, stage); SOUND.wake(); SOUND.pick(); stages();
+    if (net && net.host) crew();
+  }
+  // Which one to play. A surprise is never the same twice running.
+  function route() { var i = stage; while (i < 0 || stage < 0 && TRAILS[i] === trail) i = Math.floor(Math.random() * TRAILS.length); return i; }
+
   // ---------- A game ----------
 
   function begin() {
+    if (guest()) return;
+    visit(route());
     if (!net) start(setup);
-    else if (net.host) { NET.send({ t: 'begin', seats: net.seats, looks: net.looks }); start(net.seats); }
+    else { NET.send({ t: 'begin', seats: net.seats, looks: net.looks, trail: TRAILS.indexOf(trail) }); start(net.seats); }
   }
   function start(kinds) {
     SOUND.wake(); setTimeout(SOUND.start, 400); paused = false;
@@ -556,7 +582,7 @@
     SOUND.wreck(t.dead, near); if (t.person) buzz(120);
     t.shown = false;
     if (t.dead === 'fell') {
-      for (var i = 0; i < 22; i++) puff(t.x + rand(-44, 44), trail.water * C + rand(-6, 10), i % 2 ? '#CFE0DF' : '#6FA0B0', 2.2);
+      for (var i = 0; i < 22; i++) puff(t.x + rand(-44, 44), trail.water * C + rand(-6, 10), DRAW.theme().splash[i % 2], 2.2);
     } else {
       falls.push({ who: t.who, x: t.x, y: t.y, a: t.a, vx: -t.vx * 0.3 + rand(-60, 60), vy: -520, turn: rand(4, 7) * (Math.random() < 0.5 ? -1 : 1), face: t.face });
       for (i = 0; i < 16; i++) puff(t.x + rand(-30, 30), t.y + rand(-20, 20), i % 2 ? '#F3E6CB' : '#8FA3AB', 1.7);
@@ -592,7 +618,7 @@
     g.over = end;
     $('next').textContent = end ? 'Play again' : 'Next round'; show('change', end && !guest()); show('leave', end); show('end-share', end);
     if (end) {
-      g.result = { winners: won, rounds: g.history.map(function (h) { return DRAW.EMOJI[h] || h; }), points: g.seats.map(function (w, i) { return { name: NAMES[w], color: COLORS[w], ink: DRAW.INKS[w], points: g.points[i] }; }) };
+      g.result = { trail: trail.name, winners: won, rounds: g.history.map(function (h) { return DRAW.EMOJI[h] || h; }), points: g.seats.map(function (w, i) { return { name: NAMES[w], color: COLORS[w], ink: DRAW.INKS[w], points: g.points[i] }; }) };
       g.photo = null; $('recap').textContent = SHARE.recap(g.result); SOUND.fanfare();
     }
     show('scores', true); $('scores').scrollTop = 0;
@@ -726,7 +752,7 @@
   function joinGame(code) {
     code = NET.clean(code);
     if (code.length < 6) { $('online-note').textContent = 'The code is six letters.'; $('code').focus(); return; }
-    online(); address('#join-' + code); waiting('Joining ' + code, 'Looking for the game.'); net = { host: false, me: -1, seats: [], ids: {}, looks: trucks };
+    online(); address('#join-' + code); waiting('Joining ' + code, 'Looking for the game.'); net = { host: false, me: -1, seats: [], ids: {}, looks: trucks }; home = stage;
     NET.join(code, {
       // Losing the host before the game starts usually means their page is reloading, so wait for them.
       lost: function (why) { if (why === 'gone' && !g) joinGame(code); else online(WHY[why] || WHY.unreachable, code); },
@@ -749,7 +775,8 @@
     crew();
   }
   function crew() {
-    if (net.host) Object.keys(net.ids).forEach(function (i) { NET.tell(net.ids[i], { t: 'lobby', seats: net.seats, looks: net.looks, you: +i }); });
+    stages();
+    if (net.host) Object.keys(net.ids).forEach(function (i) { NET.tell(net.ids[i], { t: 'lobby', seats: net.seats, looks: net.looks, stage: stage, you: +i }); });
     var box = $('crew'); box.innerHTML = '';
     net.seats.forEach(function (s, i) {
       var words = i === net.me ? 'You' : s === 'person' ? (i ? 'Friend' : 'Host') : s === 'computer' ? 'Computer' : 'Not playing';
@@ -782,11 +809,12 @@
     if (m.looks) { if (!DRAW.proper(m.looks)) return; net.looks = m.looks; DRAW.dress(net.looks); }
     if (m.t === 'lobby') {
       var first = net.me < 0; net.seats = m.seats; net.me = m.you;
+      stage = Math.round(num(m.stage, -1, TRAILS.length - 1));
       if (fitting >= 0 && !g) crew(); else lobby();
       if (first && favorite) NET.send({ t: 'look', car: favorite[0], paint: favorite[1] });
       return;
     }
-    if (m.t === 'begin') { net.seats = m.seats; start(m.seats); return; }
+    if (m.t === 'begin') { net.seats = m.seats; visit(num(m.trail, 0, TRAILS.length - 1)); start(m.seats); return; }
     if (!g) return;
     var h = g.hands && g.hands.filter(function (o) { return o.who === m.who; })[0], mine = g.hands && g.hands.filter(function (o) { return person(o.who); })[0];
     if (m.t === 'round') nextRound(m);
@@ -952,6 +980,7 @@
       list.forEach(function (t) {
         if (!t.shown) return;
         t.face += clamp(t.way - t.face, -dt * 12, dt * 12);
+        if (t.shown && !t.dead) DRAW.lights(t.x, t.y, t.a, t.face);
         DRAW.outlined(function () { DRAW.truck(t.who, t.x, t.y, t.a, t.face, t.sink, t.spin); });
       });
       falls.forEach(function (f) { DRAW.outlined(function () { DRAW.truck(f.who, f.x, f.y, f.a, f.face, [0, 0], 0); }); });
