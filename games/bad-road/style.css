@@ -119,6 +119,25 @@ h2 { font-size: 2.4rem; font-weight: 800; line-height: 1.05; margin-bottom: 0.3r
 @media (prefers-reduced-motion: reduce) { .bar i i.new { animation: none; } }
 #recap { width: 100%; letter-spacing: 0.1em; }
 
+/* Help */
+#help { width: min(44rem, calc(100% - 2rem)); max-width: none; max-height: calc(100% - 2rem); margin: auto; padding: 1.5rem 1.75rem; border: 8px solid var(--night); border-radius: 28px; background: var(--sky); color: var(--night); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+#help .actions { position: sticky; bottom: -1.5rem; margin: 0.8rem -1.75rem -1.5rem; padding: 0.6rem 0; background: var(--sky); border-top: 2px solid #D5C49D; }
+#help::backdrop { background: rgba(17, 27, 34, 0.6); }
+#help h2 { text-align: center; outline: none; }
+#help h3 { margin-top: 1.1rem; font-size: 1.6rem; font-weight: 800; }
+#help ol { margin: 0.5rem 0 0; padding-left: 1.4rem; }
+#help p { margin-top: 0.5rem; }
+#help table { width: 100%; margin-top: 0.3rem; border-collapse: collapse; }
+#help tr + tr { border-top: 2px solid #D5C49D; }
+#help th, #help td { padding: 0.35rem 0.5rem 0.35rem 0; font-weight: 500; line-height: 1.2; text-align: left; vertical-align: middle; }
+#help td:last-child { font-weight: 700; }
+#help .keys-table th { font-weight: 700; } #help kbd { white-space: nowrap; }
+#help-pieces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 1.25rem; margin-top: 0.5rem; }
+#help-pieces div { display: flex; align-items: center; gap: 0.75rem; }
+#help-pieces canvas { flex: none; width: 80px; height: 56px; }
+#help-pieces p { margin: 0; font-size: 1.125rem; line-height: 1.2; }
+#help-pieces b { display: block; font-weight: 800; }
+
 /* Choosing a truck and color */
 #cars, #paints { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; margin-top: 0.8rem; }
 #garage .pick { padding: 0.5rem 0.25rem; border-radius: 14px; background: var(--pale); color: var(--night); box-shadow: inset 0 0 0 3px #CDBF9F; font-size: 1.0625rem; font-weight: 700; line-height: 1.15; }
@@ -131,6 +150,10 @@ h2 { font-size: 2.4rem; font-weight: 800; line-height: 1.05; margin-bottom: 0.3r
 
 @media (max-width: 600px) {
   #garage canvas { width: 72px; height: 45px; }
+  #help { padding: 1.25rem 1rem; }
+  #help .actions { bottom: -1.25rem; margin: 0.8rem -1rem -1.25rem; }
+  #help-pieces { grid-template-columns: 1fr; }
+  #menu .small { display: none; }
   #cars, #paints { gap: 0.4rem; }
   #garage .pick { font-size: 1rem; }
   .drivers { gap: 0.6rem; }

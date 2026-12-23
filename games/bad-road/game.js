@@ -73,7 +73,8 @@
 
   window.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
-    if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) { if (e.code === 'KeyP' && paused) resume(); else pause(); } return; }
+    if (e.code === 'Escape' || e.code === 'KeyP') { if ($('help').open && e.code === 'Escape') return; // Closes the help by itself.
+      if (!e.repeat) { if (e.code === 'KeyP' && paused) resume(); else pause(); } return; }
     if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
     if (paused || ['pick', 'place', 'ready', 'drive'].indexOf(state) < 0) return;
     var used = false;
@@ -108,7 +109,7 @@
       Object.keys(now).forEach(function (a) {
         if (now[a] && !h.was[a]) {
           if (a === 'start') { if (paused) resume(); else pause(); }
-          else if (paused || ['pick', 'place', 'ready', 'drive'].indexOf(state) < 0) { if (a === 'ok') { var m = document.querySelector('.panel:not([hidden]) .actions:not([hidden]):last-of-type .main') || document.querySelector('.panel:not([hidden]) .main'); if (m) m.click(); } }
+          else if (paused || ['pick', 'place', 'ready', 'drive'].indexOf(state) < 0) { if (a === 'ok') { if ($('help').open) { unhelp(); return; } var m = document.querySelector('.panel:not([hidden]) .actions:not([hidden]):last-of-type .main') || document.querySelector('.panel:not([hidden]) .main'); if (m) m.click(); } }
           else if (a !== 'jump') press(h.who, a);
         }
         if (a !== 'start') h.held[a] = now[a];
@@ -274,7 +275,7 @@
     else { NET.send({ t: 'begin', seats: net.seats, looks: net.looks, trail: TRAILS.indexOf(trail) }); start(net.seats); }
   }
   function start(kinds) {
-    SOUND.wake(); setTimeout(SOUND.start, 400); paused = false;
+    SOUND.wake(); setTimeout(SOUND.start, 400); paused = false; unhelp();
     hands = deal(kinds.map(function (s, i) { return net && s === 'person' && i !== net.me ? 'computer' : s; })); letGo();
     if (touch.matches && document.documentElement.requestFullscreen) { var r = document.documentElement.requestFullscreen(); if (r && r.catch) r.catch(function () {}); }
     g = { seats: [], points: [], round: 0, pieces: [], ids: 1, hopeless: false, path: null, history: [], trucks: [], time: 0, kinds: kinds.slice(), far: {} };
@@ -649,6 +650,32 @@
     return c;
   }
 
+  // ---------- Help ----------
+
+  // Written from the rules, keys and pieces themselves, so it stays true when they change.
+  function help() {
+    function rows(list) { return '<table>' + list.map(function (r) { return '<tr><th scope="row">' + r[0] + '</th><td>' + r[1] + '</td></tr>'; }).join('') + '</table>'; }
+    function key(k) { return '<kbd>' + k + '</kbd>'; }
+    var out = '<ol><li><b>Pick</b> a piece. Whoever’s behind goes first. You get ' + RULES.PICK + ' seconds.</li><li><b>Place</b> it on the trail, to help yourself or to trap the others. You get ' + RULES.PLACE + ' seconds.</li><li><b>Drive</b> to the flag within ' + RULES.LIMIT + ' seconds.</li></ol>' +
+      '<p>Pieces stay until someone blows them up. First to ' + RULES.TARGET + ' points wins.</p><h3>Points</h3>' +
+      rows([['Reach the flag', '+3'], ['First there, or the only one', '+1'], ['Each rival your pieces wreck', '+1'], ['Everybody gets through', 'Nobody scores']]) + '<h3>Controls</h3>';
+    if (touch.matches) out += rows([['Pick', 'Tap a piece'], ['Place', 'Drag it, then press Place. Some pieces have a Turn button'], ['Drive', 'Hold the arrows'], ['Jump', 'Hold for a higher jump']]);
+    else out += '<div class="keys-table"><table><tr><td></td><th scope="col">Drive</th><th scope="col">Jump, pick, place</th><th scope="col">Move a piece</th><th scope="col">Turn it</th></tr>' +
+      SETS.map(function (s, i) { return '<tr><th scope="row">Player ' + (i + 1) + '</th>' + [0, 1, 2, 3].map(function (n) { return '<td>' + key(s.says[n]) + '</td>'; }).join('') + '</tr>'; }).join('') +
+      '<tr><th scope="row">Gamepad</th><td>Stick</td><td>' + key('A') + '</td><td>Stick</td><td>' + key('B') + '</td></tr></table></div><p>On your own, either of the first two sets works, and so does the mouse for pieces. ' + key('P') + ' pauses and ' + key('M') + ' mutes.</p>';
+    out += '<p>Hold jump for longer to go higher. You can steer in the air.</p><h3>Pieces</h3><div id="help-pieces"></div>';
+    $('help-text').innerHTML = out;
+    Object.keys(PIECES.KINDS).forEach(function (k) {
+      var box = document.createElement('div'), c = document.createElement('canvas'), words = document.createElement('p'), name = document.createElement('b');
+      name.textContent = PIECES.KINDS[k].name; words.append(name, PIECES.KINDS[k].about); box.append(c, words); $('help-pieces').appendChild(box); DRAW.pieceIcon(c, k);
+    });
+    letGo(); $('help').showModal(); $('help').scrollTop = 0; $('help-title').focus({ preventScroll: true });
+  }
+  function unhelp() { if ($('help').open) $('help').close(); }
+  [].forEach.call(document.querySelectorAll('.ask'), function (b) { b.addEventListener('click', help); });
+  $('help-close').addEventListener('click', unhelp);
+  $('help').addEventListener('click', function (e) { if (e.target === this) unhelp(); }); // Outside it.
+
   // ---------- Pausing and sound ----------
 
   function pause() {
@@ -659,7 +686,7 @@
     if (net) $('keys').innerHTML += '<br>The game carries on while this is open.';
     if (!touch.matches) $('resume').focus();
   }
-  function resume() { if (!paused) return; paused = false; last = 0; show('paused', false); SOUND.wake(); if (document.activeElement) document.activeElement.blur(); }
+  function resume() { if (!paused) return; unhelp(); paused = false; last = 0; show('paused', false); SOUND.wake(); if (document.activeElement) document.activeElement.blur(); }
   function soundLabel() { $('mute').setAttribute('aria-pressed', SOUND.muted()); $('sound').textContent = SOUND.muted() ? 'Sound: off' : 'Sound: on'; }
   function toggleSound() { SOUND.mute(!SOUND.muted()); soundLabel(); }
   soundLabel();
