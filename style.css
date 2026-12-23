@@ -1,284 +1,34 @@
-/* Colors are taken from assets/convoy-logo.svg */
-@font-face {
-  font-family: "Rokkitt";
-  src: url("assets/rokkitt.woff2") format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
-}
+/* The front page. Colors, type and layout come from assets/base.css */
+.games { display: grid; gap: 1rem; margin-top: 2rem; padding: 0; list-style: none; text-align: left; }
 
-:root {
-  --sky: #F3E6CB;
-  --night: #22333F;
-  --slate: #3C5361;
-}
-
-* { box-sizing: border-box; margin: 0; }
-
-body {
-  position: relative;
-  min-height: 100vh;
-  min-height: 100svh;
+.games a {
   display: grid;
-  overflow-x: hidden;
-  background: var(--sky);
-  color: var(--night);
-  font-family: "Rokkitt", Rockwell, Georgia, serif;
-}
-
-main {
-  position: relative;
-  z-index: 1;
-  width: min(100%, 78rem);
-  margin: auto;
-  padding: 2rem clamp(1.5rem, 5vw, 4rem) clamp(4rem, 12vh, 8rem);
-  display: grid;
-  grid-template-columns: 1fr minmax(0, 32rem);
-  align-items: center;
-  gap: clamp(2rem, 5vw, 5rem);
-}
-
-h1 {
-  font-size: clamp(5rem, 12vw, 10rem);
-  font-weight: 800;
-  line-height: 0.85;
-  letter-spacing: -0.03em;
-}
-
-p {
-  margin-top: 1.25rem;
-  color: var(--slate);
-  font-size: clamp(1.375rem, 2.2vw, 1.875rem);
-  font-weight: 500;
-  line-height: 1.25;
-}
-
-.logo {
-  display: block;
-  width: 100%;
-  max-width: 68vh;
-  height: auto;
-  justify-self: end;
-  border-radius: 16.4%;
-  box-shadow: 0 0 0 clamp(6px, 0.7vw, 10px) var(--night);
-}
-
-.ground {
-  position: absolute;
-  inset: auto 0 0;
-  width: 100%;
-  height: 36%;
-}
-
-/* Trucks and dust, drawn over the road and behind the words and logo */
-.convoy {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  grid-template-columns: clamp(7.5rem, 34%, 13rem) minmax(0, 1fr);
   overflow: hidden;
-  pointer-events: none;
-}
-
-button {
-  min-height: 44px;
-  padding: 0.5rem 1.25rem;
-  border: 0;
-  border-radius: 12px;
-  background: var(--night);
-  color: var(--sky);
-  font-family: inherit;
-  font-size: 1.25rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-button:hover { background: var(--slate); }
-:focus-visible { outline: 3px solid #A9672F; outline-offset: 3px; }
-
-kbd {
-  display: inline-block;
-  min-width: 1.6em;
-  padding: 0.05em 0.45em;
-  border-radius: 6px;
-  background: var(--sky);
+  border-radius: 20px;
+  background: #FBF6EA;
+  box-shadow: 0 0 0 5px var(--night);
   color: var(--night);
-  font: inherit;
-  font-weight: 700;
-  text-align: center;
+  text-decoration: none;
+  transition: translate 0.15s;
 }
 
-#play { margin-top: 1.5rem; }
-.touch { display: none; }
+.games a:hover { translate: 0 -3px; }
+.games a:focus-visible { outline-offset: 8px; }
+.games img { width: 100%; height: 100%; min-height: 9rem; object-fit: cover; }
+.games a > span { display: grid; align-content: center; justify-items: start; gap: 0.4rem; padding: 1rem 1.25rem; font-size: 1.1875rem; font-weight: 500; line-height: 1.25; }
+.games strong { font-size: 2rem; font-weight: 800; line-height: 1; }
+.games em { color: #8A4F1D; font-style: normal; font-weight: 700; }
+.games kbd { background: var(--night); color: var(--sky); }
 
-@media (hover: none) and (pointer: coarse) {
-  .keys, .gauges > .keys { display: none; }
-  .touch { display: inline; }
-  .pads.touch { display: flex; }
-  #touch-pause.touch { display: grid; }
-}
-
-/* The game, in game.js */
-body.playing { overflow: hidden; overscroll-behavior: none; }
-
-.game {
-  position: fixed;
-  inset: 0;
-  z-index: 2;
-  background: var(--sky);
-  touch-action: none;
-  -webkit-touch-callout: none;
-  -webkit-tap-highlight-color: transparent;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.game[hidden], .game [hidden] { display: none; }
-.game:focus { outline: none; }
-.game canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-
-.hud {
-  position: absolute;
-  inset: max(1rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) auto max(1.25rem, env(safe-area-inset-left));
-  display: flex;
-  align-items: center;
-  gap: clamp(1rem, 4vw, 2.5rem);
-  font-size: 1.25rem;
-  font-weight: 500;
-  pointer-events: none;
-}
-
-.hud b { display: block; font-size: 2.25rem; font-weight: 800; line-height: 0.9; font-variant-numeric: tabular-nums; }
-.hud button { pointer-events: auto; }
-#game-mute, #touch-pause { flex: none; place-items: center; width: 48px; height: 48px; padding: 0; }
-#game-mute { display: grid; margin-left: auto; margin-right: -0.25rem; }
-#game-mute .off, #game-mute[aria-pressed="true"] .on { display: none; }
-#game-mute[aria-pressed="true"] .off { display: inline; }
-.game.night #game-mute { background: var(--slate); }
-
-.game.night .hud { color: var(--sky); }
-.game.night #game-exit { background: var(--slate); }
-
-.gauges { display: grid; grid-template-columns: max-content clamp(5rem, 12vw, 10rem); align-items: center; gap: 0.35rem 0.75rem; line-height: 1; }
-.gauges i { display: block; height: 0.75rem; border-radius: 6px; overflow: hidden; }
-.gauges > i { box-shadow: 0 0 0 3px var(--night); background: var(--sky); }
-.gauges i i { width: 0; border-radius: 0; background: var(--slate); }
-.gauges #game-fuel { background: #C98529; }
-
-.banner {
-  position: absolute;
-  top: 7rem;
-  left: 50%;
-  translate: -50%;
-  width: max-content;
-  max-width: calc(100% - 2rem);
-  padding: 0.9rem 1.5rem 1rem;
-  border-radius: 16px;
-  background: var(--night);
-  color: var(--sky);
-  font-size: 1.25rem;
-  font-weight: 500;
-  line-height: 1.6;
-  text-align: center;
-  pointer-events: none;
-}
-
-.banner em { display: block; font-style: normal; opacity: 0.8; line-height: 1.2; margin-bottom: 0.3rem; }
-.banner strong { display: block; font-size: 2rem; font-weight: 800; line-height: 1.2; }
-.game.night .banner { background: var(--slate); }
-
-.pads { position: absolute; inset: auto max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); gap: 0.75rem; }
-.pads button { position: relative; overflow: hidden; min-height: 72px; flex: 1; padding: 0.5rem; border-radius: 18px; touch-action: none; }
-/* Honk and Boost share the left half for the left thumb, and Jump fills the right half */
-.pads #touch-jump { flex: 0 0 calc(50% - 0.375rem); background: #A9672F; color: #FBF6EA; font-size: 1.5rem; font-weight: 700; }
-.pads button.down { scale: 0.95; filter: brightness(1.3); }
-.game.night .pads button { background: var(--slate); }
-.game.night .pads #touch-jump { background: #A9672F; }
-/* The Boost button is its own fuel gauge */
-#touch-boost i { position: absolute; inset: auto auto 0 0; height: 10px; background: #E0A23A; }
-#touch-boost span { position: relative; }
-#touch-boost.on { box-shadow: inset 0 0 0 4px #E0A23A; }
-#touch-boost.empty span { opacity: 0.5; }
-.pads #touch-honk.cue { background: #E0A23A; color: var(--night); }
-
-.panel {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: min(30rem, calc(100% - 2rem));
-  height: max-content;
-  max-height: calc(100% - 2rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
-  padding: 1.75rem;
-  border-radius: 24px;
-  background: var(--sky);
-  box-shadow: 0 0 0 8px var(--night);
-  font-size: 1.375rem;
-  line-height: 1.3;
-  text-align: center;
-}
-
-.panel h2 { margin-bottom: 0.5rem; font-size: 2.75rem; font-weight: 800; line-height: 1; }
-.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: 1.5rem; }
-/* Stays in view while the level tiles scroll under it */
-.actions { position: sticky; top: 0; z-index: 1; padding: 0.5rem 0; background: var(--sky); }
-.levels { margin-top: 1.25rem; font-size: 1.125rem; line-height: 1.2; }
-.share { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: 0.75rem; }
-#game-recap { width: 100%; font-size: min(1.25rem, 4.8vw); line-height: 1.25; letter-spacing: 0.08em; white-space: pre; }
-.share button { min-width: 7rem; }
-#share-text { background: #A9672F; color: #FBF6EA; }
-#game-pick { display: block; min-height: 2.4em; align-content: end; padding-bottom: 0.5rem; }
-#game-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 0.4rem; }
-#game-tiles button { padding: 0; border: 4px solid; font-size: 1.125rem; }
-#game-tiles button[aria-pressed="true"] { outline: 4px solid var(--night); outline-offset: 1px; }
-#game-tiles button:disabled { opacity: 0.22; cursor: default; }
-#game-sound, #game-leave, #share-picture { background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); }
-
+@media (hover: none) and (pointer: coarse) { .games .hint { display: none; } }
+@media (prefers-reduced-motion: reduce) { .games a { transition: none; } }
 @media (max-width: 760px) {
-  main {
-    grid-template-columns: 1fr;
-    justify-items: center;
-    text-align: center;
-    padding-bottom: max(7rem, calc(24svh + 2.5rem));
-  }
-  .logo { order: -1; justify-self: center; width: min(100%, 22rem); max-width: 38vh; }
-  .ground { height: 24%; }
-  .hud { font-size: 1.125rem; flex-wrap: wrap; gap: 0.75rem 1.25rem; }
-  .hud b { font-size: clamp(1.25rem, 5.6vw, 2.25rem); }
-  #game-mute { margin-right: -0.5rem; }
-  .gauges { order: 1; width: 100%; grid-template-columns: max-content 1fr max-content 1fr; }
-  .banner strong { font-size: 1.625rem; }
-  .banner { top: calc(7.5rem + env(safe-area-inset-top)); width: calc(100% - 2rem); line-height: 1.35; }
+  .words { width: 100%; }
+  .games { margin-top: 1.25rem; }
+  .games a > span { padding: 0.9rem 1rem; font-size: 1.0625rem; }
 }
-
-/* Upright phones have one gauge, since the Boost button shows the fuel */
-@media (max-width: 760px) and (hover: none) and (pointer: coarse) {
-  .gauges { grid-template-columns: max-content 1fr; }
-}
-
-/* A phone on its side: everything in one slim row above and below the road */
 @media (max-height: 480px) and (orientation: landscape) {
-  .hud { flex-wrap: nowrap; top: 0.6rem; gap: 1rem; font-size: 1rem; }
-  .hud > div:not(.gauges) { white-space: nowrap; display: flex; align-items: baseline; gap: 0.4rem; }
-  .hud b { font-size: 1.25rem; }
-  .gauges { order: 0; width: auto; grid-template-columns: max-content clamp(2.5rem, 12vw, 7rem); }
-  .banner { top: 3.75rem; width: max-content; padding: 0.4rem 1.25rem 0.5rem; font-size: 1.0625rem; line-height: 1.2; }
-  .banner strong { font-size: 1.25rem; }
-  .banner strong, .banner em { display: inline; margin: 0 0.3rem; }
-  .banner .touch { display: block; }
-  .pads { bottom: max(0.6rem, env(safe-area-inset-bottom)); }
-  .pads button { min-height: 52px; flex: 0 1 8.5rem; }
-  .pads #touch-jump { flex: 0 1 12rem; margin-left: auto; }
-  .panel { width: min(40rem, calc(100% - 2rem)); padding: 1rem 1.5rem; }
-  .panel h2 { font-size: 2rem; }
-  .actions { margin-top: 0.75rem; }
-  .levels { margin-top: 0.75rem; }
-  #game-pick { min-height: 0; }
-}
-
-/* The narrowest phones: keep the score and both buttons on one row */
-@media (max-width: 360px) {
-  .hud { column-gap: 0.75rem; font-size: 1rem; }
-  #game-mute { margin-right: -0.35rem; }
+  .games { margin-top: 1rem; }
+  .games img { min-height: 7rem; }
 }
