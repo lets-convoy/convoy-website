@@ -330,13 +330,17 @@ window.PASS_DRAW = (function () {
     TOP: TOP,
     // A picture of a piece for its button.
     icon: function (canvas, kind) {
-      var keep = [ctx, ratio, rise, look, time], c = canvas.getContext('2d');
-      ctx = c; ratio = 0.5; rise = 38; look = LOOKS.ophir; time = 9;
-      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, canvas.width, canvas.height);
-      var k = canvas.width / 76; c.setTransform(k, 0, 0, k, canvas.width / 2, canvas.height * (kind === 'river' ? 0.5 : 0.76));
+      var keep = [ctx, ratio, rise, look, time], big = document.createElement('canvas'), c = big.getContext('2d', { willReadFrequently: true }), W = 480, x, y;
+      ctx = c; big.width = big.height = W; ratio = 0.5; rise = 38; look = LOOKS.ophir; time = 9;
+      c.setTransform(4, 0, 0, 4, W / 2, W * 0.7);
       if (kind === 'river') { poly('#C98529', [[0, -17], [34, 0], [0, 17], [-34, 0]]); poly('#4F8597', [[0, -14], [28, 0], [0, 14], [-28, 0]]); lines('#CFE0DF', 2, [[-14, 0, -4, 5], [0, -7, 10, -2], [2, 4, 10, 8]]); }
-      else { var fit = { storm: 0.74, peak: 0.78, ledge: 0.92 }[kind] || 1; c.scale(fit, fit); outlined(function () { ART[kind]({ level: 1, cell: 0 }, 0.6); }); }
+      else outlined(function () { ART[kind]({ level: 1, cell: 0 }, 0.6); });
       ctx = keep[0]; ratio = keep[1]; rise = keep[2]; look = keep[3]; time = keep[4];
+      // Trim to what was drawn, then fit all of it inside the button.
+      var d = c.getImageData(0, 0, W, W).data, l = W, r = 0, t = W, b = 0;
+      for (y = 0; y < W; y++) for (x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3]) { l = Math.min(l, x); r = Math.max(r, x + 1); t = Math.min(t, y); b = Math.max(b, y + 1); }
+      var k = Math.min((canvas.width - 4) / (r - l), (canvas.height - 4) / (b - t)), w = (r - l) * k, h = (b - t) * k;
+      canvas.getContext('2d').drawImage(big, l, t, r - l, b - t, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
     }
   };
 })();

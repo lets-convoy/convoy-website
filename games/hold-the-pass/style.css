@@ -22,7 +22,7 @@ button, a.quiet {
   font: inherit; font-size: 1.1875rem; font-weight: 600; cursor: pointer; touch-action: manipulation;
 }
 button:hover { background: var(--slate); }
-button:disabled { opacity: 0.45; cursor: default; }
+button:disabled { opacity: 0.65; cursor: default; }
 :focus-visible { outline: 3px solid var(--rust); outline-offset: 3px; }
 button.quiet, a.quiet, .quiet:hover { background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); }
 a.quiet { display: inline-grid; place-items: center; text-decoration: none; }
@@ -31,7 +31,7 @@ a.quiet { display: inline-grid; place-items: center; text-decoration: none; }
 .hud b { display: block; font-size: 2rem; font-weight: 800; line-height: 0.9; font-variant-numeric: tabular-nums; }
 #power { color: var(--rust); }
 #flags.near { color: #A3352A; }
-.buttons { display: flex; gap: 0.5rem; margin-left: auto; pointer-events: auto; }
+.buttons { display: flex; flex: none; gap: 0.5rem; margin-left: auto; pointer-events: auto; }
 .buttons button { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; }
 #fast[aria-pressed="true"] { background: #E0A23A; color: var(--night); }
 #mute .off, #mute[aria-pressed="true"] .on { display: none; }
@@ -40,18 +40,18 @@ a.quiet { display: inline-grid; place-items: center; text-decoration: none; }
 footer { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 0.6rem 1rem; }
 #info {
   grid-column: 1 / -1; justify-self: center; display: flex; align-items: center; justify-content: center; gap: 0.6rem;
-  min-height: 52px; max-width: 46rem; padding: 0.25rem 0.35rem 0.25rem 1rem; border-radius: 14px; background: var(--sky);
+  min-height: 52px; max-width: 46rem; padding: 0.35rem 0.45rem 0.35rem 1rem; border-radius: 14px; background: var(--sky); box-shadow: 0 0 0 3px var(--night);
 }
-#info p { padding-right: 0.65rem; text-wrap: balance; }
+#info p { min-width: 0; padding-right: 0.65rem; text-wrap: balance; }
 #upgrade { background: var(--rust); color: #FBF6EA; }
 #upgrade, #remove { white-space: nowrap; }
-#tools { display: grid; grid-template-columns: repeat(6, minmax(0, 6.6rem)); gap: 0.45rem; }
+#tools { display: grid; grid-template-columns: repeat(6, minmax(0, 7rem)); gap: 0.45rem; }
 #tools button {
-  position: relative; display: grid; justify-items: center; padding: 0.2rem 0 0.35rem; border-radius: 14px; background: var(--sky); color: var(--night);
+  position: relative; display: grid; justify-items: center; padding: 0.4rem 3px 0.35rem; border-radius: 14px; background: var(--sky); color: var(--night);
   box-shadow: inset 0 0 0 3px var(--night); font-size: 1rem; line-height: 1.05;
 }
 #tools .short { display: none; }
-#tools canvas { width: 62px; height: 52px; }
+#tools canvas { width: 3.7rem; height: 3.1rem; margin-bottom: 0.2rem; object-fit: contain; }
 #tools b { font-weight: 800; color: var(--rust); }
 #tools button[aria-pressed="true"] { background: #E0A23A; }
 #tools button[aria-pressed="true"] b { color: var(--night); }
@@ -65,10 +65,11 @@ footer { display: grid; grid-template-columns: auto auto; justify-content: cente
 #rumble.ready i { display: none; }
 
 #banner {
-  position: absolute; top: 6rem; left: 50%; translate: -50%; width: max-content; max-width: calc(100% - 2rem); padding: 0.6rem 1.4rem 0.7rem;
-  border-radius: 16px; background: var(--night); color: var(--sky); text-align: center; pointer-events: none;
+  /* The empty sky beside the summit */
+  position: absolute; top: 5.5rem; left: 1rem; width: max-content; max-width: min(16rem, 30vw); padding: 0.6rem 1.1rem 0.7rem;
+  border-radius: 16px; background: var(--night); color: var(--sky); pointer-events: none;
 }
-#banner strong { display: block; font-size: 1.625rem; font-weight: 800; }
+#banner strong { display: block; font-size: 1.5rem; font-weight: 800; }
 
 #panel {
   position: absolute; inset: 0; margin: auto; width: min(33rem, calc(100% - 2rem)); height: max-content; max-height: calc(100% - 2rem); overflow-y: auto;
@@ -91,26 +92,33 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 
 @media (hover: none) and (pointer: coarse) { #keys, #tools kbd { display: none; } }
 
+/* Short names where the buttons are narrow */
+@media (max-width: 1000px) { #tools .short { display: inline; } #tools .long { display: none; } }
+/* Big screens get bigger controls */
+@media (min-width: 1700px) and (min-height: 900px) { html { font-size: 20px; } .buttons button { width: 54px; height: 54px; } }
+
 /* Upright phones */
 @media (max-width: 760px) and (orientation: portrait) {
   #game { padding-left: max(0.6rem, env(safe-area-inset-left)); padding-right: max(0.6rem, env(safe-area-inset-right)); }
   .hud { flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 0.75rem; font-size: 1rem; }
   .hud b { font-size: 1.5rem; }
-  .buttons { gap: 0.4rem; margin: 0; }
+  .buttons { gap: 0.4rem; margin: 0; width: 100%; }
   footer { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
-  #info { width: 100%; min-height: 62px; font-size: 1.0625rem; line-height: 1.15; }
+  #info button { padding: 0.3rem 0.6rem; font-size: 1.0625rem; }
+  #info { width: 100%; padding-left: 0.6rem; min-height: 62px; font-size: 1.0625rem; line-height: 1.15; }
   #tools { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.3rem; }
-  #tools .short { display: inline; }
-  #tools .long { display: none; }
-  #tools button { grid-template-columns: minmax(0, 1fr); font-size: min(1rem, 4.05vw); border-radius: 12px; }
+  #tools kbd { display: none; }
+  #tools button { grid-template-columns: minmax(0, 1fr); font-size: min(1rem, 4.1vw); border-radius: 12px; }
   #tools b { font-size: 1.0625rem; }
-  #tools canvas { width: 100%; height: auto; }
+  #tools canvas { width: 88%; height: auto; max-height: 4rem; }
   .go { grid-template-columns: 2fr 3fr; width: auto; }
   .go button { min-height: 52px; }
   /* Beside the buttons, above the mountain */
-  #banner { top: calc(max(0.75rem, env(safe-area-inset-top)) + 2.9rem); left: 10.4rem; right: 0.6rem; translate: none; width: auto; max-width: none; padding: 0.35rem 0.6rem 0.45rem; font-size: 1rem; line-height: 1.1; }
+  #banner { top: calc(max(0.75rem, env(safe-area-inset-top)) + 2.9rem); left: 10.4rem; right: 0.6rem; width: auto; max-width: none; padding: 0.35rem 0.6rem 0.45rem; font-size: 1rem; line-height: 1.1; text-align: center; }
   #banner strong { font-size: 1.1875rem; }
   h1 { font-size: 2.375rem; }
+  #maps { gap: 0.45rem; }
+  #maps button { font-size: clamp(13px, 4vw, 1.125rem); }
 }
 
 /* A phone on its side: tools down the left, actions down the right */
@@ -125,17 +133,45 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   #tools { position: relative; grid-area: 2 / 1; align-self: end; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.3rem; }
   #tools .short { display: inline; }
   #tools .long { display: none; }
-  #tools button { padding: 0.1rem 0 0.25rem; font-size: 1rem; }
-  #tools canvas { width: 50px; height: 42px; }
+  #tools button { padding: 0.35rem 3px 0.2rem; font-size: 1rem; }
+  #tools canvas { width: 50px; height: 38px; margin: 0; }
   .go { position: relative; grid-area: 2 / 3; align-self: end; width: auto; }
   .go button { min-height: 56px; }
   #info { position: relative; grid-area: 2 / 3; align-self: start; flex-direction: column; min-height: 0; margin-top: 0.4rem; padding: 0.4rem 0.5rem; font-size: 1rem; line-height: 1.1; text-align: center; gap: 0.35rem; }
   #info p { padding: 0; }
   #info button { width: 100%; padding: 0.2rem; font-size: 1rem; }
-  #banner { top: 3.6rem; padding: 0.3rem 1.2rem 0.4rem; }
-  #banner strong { font-size: 1.25rem; }
+  .hud > div { white-space: nowrap; }
+  /* Shown in place of the tip, unless that is showing a piece's buttons */
+  #banner { top: 3.9rem; left: auto; right: max(1rem, env(safe-area-inset-right)); width: 7.6rem; max-width: none; padding: 0.4rem 0.5rem; font-size: 1rem; line-height: 1.1; text-align: center; }
+  #banner:not([hidden]) { min-height: 7.6rem; align-content: center; }
+  .picked #banner { display: none; }
+  #game:not(.picked):has(#banner:not([hidden])) #info { visibility: hidden; }
+  #banner strong { font-size: 1.1875rem; }
   #panel { width: min(40rem, calc(100% - 2rem)); padding: 1rem 1.4rem; font-size: 1.125rem; }
   h1 { font-size: 1.875rem; }
   #maps, .actions, #share { margin-top: 0.6rem; }
   #maps canvas { aspect-ratio: 3; }
+  #recap { white-space: normal; font-size: 1.125rem; line-height: 1.1; }
+}
+/* The smallest phones, each way up */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 700px) {
+  .hud { gap: 0.7rem; }
+  .hud b { font-size: 1.1875rem; }
+  .hud > div { gap: 0.25rem; font-size: 0.875rem; }
+  .buttons { gap: 0.3rem; }
+  .go button { min-height: 46px; }
+  #info { padding: 0.35rem 0.4rem; margin-top: 0.3rem; gap: 0.25rem; }
+  #panel { padding: 0.8rem 0.8rem; }
+  .actions button, .actions a, #share button { padding: 0.3rem 0.7rem; font-size: 1.0625rem; }
+  .actions, #share { gap: 0.45rem; margin-top: 0.45rem; }
+}
+@media (max-width: 600px) and (orientation: landscape) { .hud > div:nth-child(4) { display: none; } }
+@media (max-width: 375px) and (orientation: portrait) {
+  #panel { padding: 1.1rem 0.9rem; font-size: 1.125rem; }
+  h1 { font-size: 2rem; }
+  .actions, #share { gap: 0.45rem; margin-top: 0.8rem; }
+  .actions button, .actions a, #share button { padding: 0.3rem 0.8rem; font-size: 1.0625rem; }
+  #info { font-size: 0.9375rem; }
+  #info p { padding-right: 0; }
+  #info button { padding: 0.3rem 0.5rem; font-size: 1rem; }
 }

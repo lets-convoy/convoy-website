@@ -8,7 +8,7 @@
   var s = null, map = SIM.MAPS[0], state = 'menu', frame = 0, last = 0, owed = 0, clock = 0, endedAt = 0, fast = false;
   var tool = '', picked = -1, hover = -1, keys = false, finger = null;
   var puffs = [], pops = [], shake = 0, bannerFor = 0, tipFor = 0, preview = { key: '' };
-  var scale = 1, ox = 0, oy = 0, dpr = 1, box = null, scene = document.createElement('canvas');
+  var scale = 1, ox = 0, oy = 0, dpr = 1, box = null, room = null, scene = document.createElement('canvas');
 
   function read(key) { try { return +localStorage.getItem('hold-the-pass-' + key) || 0; } catch (e) { return 0; } }
   function save(key, value) { try { localStorage.setItem('hold-the-pass-' + key, value); } catch (e) {} }
@@ -36,6 +36,7 @@
   function resize() {
     var w = root.clientWidth, h = root.clientHeight, r = $('stage').getBoundingClientRect();
     if (!w || !h) return;
+    room = r;
     dpr = Math.min(2, window.devicePixelRatio || 1);
     view.width = w * dpr; view.height = h * dpr;
     var f = fit({ x: r.left, y: r.top, w: r.width, h: r.height });
@@ -52,7 +53,7 @@
     puffs = []; pops = []; picked = -1; hover = -1; tool = 'peak'; shake = 0; owed = 0; keys = false; finger = null;
     panel.hidden = true;
     resize(); hud(); tip();
-    say(map.name, 'Pick a piece, then a spot. Send the convoy when you’re ready.', 5);
+    say(map.name, 'Pick a piece, then choose a spot.', 5);
     view.focus({ preventScroll: true });
   }
   function show(title, note, main) {
@@ -127,6 +128,7 @@
       b.setAttribute('aria-pressed', b.dataset.kind === tool);
       b.classList.toggle('poor', SIM.PIECES[b.dataset.kind].cost > s.power);
     });
+    root.classList.toggle('picked', picked >= 0);
     $('charge').style.width = s.rumble * 100 + '%';
     var ready = s.rumble >= 1;
     $('rumble').classList.toggle('ready', ready); $('rumble').disabled = !ready || !s.running;
@@ -146,7 +148,7 @@
     $('remove').hidden = !o || o.fixed;
     if (!words && o) {
       if (o.kind === 'stone') words = 'Old stone. It was here before you.';
-      else words = SIM.PIECES[o.kind].name + (SIM.PIECES[o.kind].top > 1 ? ', level ' + o.level + (o.level === SIM.PIECES[o.kind].top ? ', as strong as it gets' : '') : '') + (o.fixed ? '. It was here before you.' : '');
+      else words = SIM.PIECES[o.kind].name + (SIM.PIECES[o.kind].top > 1 ? ', level ' + o.level + (o.level === SIM.PIECES[o.kind].top ? ', the top level' : '') : '') + (o.fixed ? '. It was here before you.' : '');
     }
     if (!words) words = tool ? SIM.PIECES[tool].tip : 'Pick something to place, or tap a piece to upgrade it.';
     text('tip', words);
@@ -236,6 +238,22 @@
   }
   function mark(c, color, width) { D.poly('rgba(251,246,234,.25)', D.tile(c % N, (c / N) | 0)); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.stroke(); }
 
+  // Tiles are smaller than a fingertip on a phone, so aiming shows a close-up above the finger.
+  var LENS = 50;
+  function lens() {
+    if (finger === null || hover < 0 || state !== 'playing' || 64 * scale > 60) return;
+    var m = middle(hover), x = ox + m[0] * scale, y = oy + m[1] * scale, r = LENS, zoom = 2, up = y - r - 58, low = room.left + r, high = room.right - r;
+    var cx = x, cy = up;
+    if (up < r + 6) { cy = Math.max(r + 6, y); cx = x > (low + high) / 2 ? x - r - 58 : x + r + 58; }
+    cx = Math.max(low, Math.min(high, cx));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.clip();
+    ctx.drawImage(view, (x - r / zoom) * dpr, (y - r / zoom) * dpr, r * 2 / zoom * dpr, r * 2 / zoom * dpr, cx - r, cy - r, r * 2, r * 2);
+    ctx.restore();
+    ctx.strokeStyle = '#22333F'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.stroke();
+  }
+
   function draw() {
     var look = D.use(ctx, map.id), items = [], n;
     D.clock(clock);
@@ -306,6 +324,7 @@
       ctx.strokeText(p.text, p.x, p.y - 26 * p.age); ctx.fillText(p.text, p.x, p.y - 26 * p.age);
     });
     ctx.globalAlpha = 1;
+    lens();
   }
 
   function tick(now) {
