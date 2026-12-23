@@ -601,7 +601,29 @@
     ctx.closePath();
     ctx.fill();
   }
-  function outline() { ctx.strokeStyle = env.snow ? '#7390A0' : '#FBF6EA'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.stroke(); }
+  // One rule for the whole game: anything solid you can hit, collect, drive or drive past gets this outline.
+  // The ground (mud, water, gaps, tracks) and the far scenery stay flat. `paint` draws the object with the usual
+  // calls. It runs twice: first everything it draws is widened into one pale silhouette, then it draws as normal on top.
+  var RIM = 2.5, pass = 0;
+  function outlined(paint) {
+    var pale = env.snow ? '#7390A0' : '#FBF6EA', full = ctx.getTransform(), unit = Math.hypot(full.a, full.b);
+    function wide(draw, extra) {
+      var t = ctx.getTransform(), color = ctx.strokeStyle, width = ctx.lineWidth, join = ctx.lineJoin;
+      ctx.strokeStyle = pale; ctx.lineJoin = 'round';
+      ctx.lineWidth = (extra ? width : 0) + RIM * 2 * unit / Math.hypot(t.a, t.b);
+      draw();
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = join;
+    }
+    var stroke = ctx.stroke, rect = ctx.strokeRect;
+    pass = 1;
+    ctx.fill = function (path) { wide(function () { if (path) stroke.call(ctx, path); else stroke.call(ctx); }); };
+    ctx.stroke = function (path) { wide(function () { if (path) stroke.call(ctx, path); else stroke.call(ctx); }, true); };
+    ctx.fillRect = function (x, y, w, h) { wide(function () { rect.call(ctx, x, y, w, h); }); };
+    try { paint(); } finally { delete ctx.fill; delete ctx.stroke; delete ctx.fillRect; }
+    pass = 2;
+    paint();
+    pass = 0;
+  }
   function disc(color, x, y, r) { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
 
   // Skylines as x, height pairs over 860 units.
@@ -629,15 +651,13 @@
   function snowcap(x, y, k) {
     shape('#FBF6EA', [x, y - 40 * k, x + 6 * k, y - 27 * k, x + 2 * k, y - 30 * k, x - 1 * k, y - 26 * k, x - 6 * k, y - 27 * k]);
   }
-  function cactus(x, y, k, color, edge) {
+  function cactus(x, y, k, color) {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    (edge ? [[edge, 5], [color, 0]] : [[color, 0]]).forEach(function (c) {
-      ctx.strokeStyle = c[0]; ctx.lineWidth = 13 * k + c[1];
-      ctx.beginPath(); ctx.moveTo(x, y - 6 * k); ctx.lineTo(x, y - 58 * k); ctx.stroke();
-      ctx.lineWidth = 9 * k + c[1];
-      ctx.beginPath(); ctx.moveTo(x, y - 22 * k); ctx.lineTo(x + 18 * k, y - 22 * k); ctx.lineTo(x + 18 * k, y - 42 * k);
-      ctx.moveTo(x, y - 30 * k); ctx.lineTo(x - 17 * k, y - 30 * k); ctx.lineTo(x - 17 * k, y - 48 * k); ctx.stroke();
-    });
+    ctx.strokeStyle = color; ctx.lineWidth = 13 * k;
+    ctx.beginPath(); ctx.moveTo(x, y - 6 * k); ctx.lineTo(x, y - 58 * k); ctx.stroke();
+    ctx.lineWidth = 9 * k;
+    ctx.beginPath(); ctx.moveTo(x, y - 22 * k); ctx.lineTo(x + 18 * k, y - 22 * k); ctx.lineTo(x + 18 * k, y - 42 * k);
+    ctx.moveTo(x, y - 30 * k); ctx.lineTo(x - 17 * k, y - 30 * k); ctx.lineTo(x - 17 * k, y - 48 * k); ctx.stroke();
   }
   function elk(o, x, y) {
     var step = o.run ? Math.sin(g.time * 26 + o.x) * 7 : 0, f = o.face;
@@ -648,10 +668,10 @@
     [[-20, step], [-13, -step], [13, step], [20, -step]].forEach(function (l) { ctx.moveTo(l[0], -26); ctx.lineTo(l[0] + l[1], 0); });
     ctx.stroke();
     if (kind === 'cow') {
-      shape(body, [-32, -52, 22, -54, 34, -60, 50, -56, 52, -42, 34, -38, 26, -24, -28, -22, -34, -32]); outline();
+      shape(body, [-32, -52, 22, -54, 34, -60, 50, -56, 52, -42, 34, -38, 26, -24, -28, -22, -34, -32]);
       shape('#FBF6EA', [-14, -52, 6, -53, 2, -34, -10, -30]); shape('#FBF6EA', [44, -57, 51, -55, 52, -42, 44, -41]);
     } else {
-      shape(body, [-28, -46, 14, -48, 26, -68, 34, -72, 46, -64, 45, -58, 34, -58, 27, -30, 18, -22, -22, -22, -29, -32]); outline();
+      shape(body, [-28, -46, 14, -48, 26, -68, 34, -72, 46, -64, 45, -58, 34, -58, 27, -30, 18, -22, -22, -22, -29, -32]);
       if (kind === 'elk') shape('#3A2418', [14, -48, 26, -68, 34, -60, 27, -30, 18, -30]);
       shape('#F3E6CB', [-28, -46, -20, -45, -22, -30, -29, -32]);
     }
@@ -663,9 +683,8 @@
     ctx.restore();
   }
 
-  function oak(x, y, k, color, edge) {
-    ctx.fillStyle = edge ? '#5A4028' : color; ctx.fillRect(x - 4 * k, y - 26 * k, 8 * k, 27 * k);
-    if (edge) [[-13, -32, 14], [13, -34, 15], [0, -47, 17]].forEach(function (c) { disc('#FBF6EA', x + c[0] * k, y + c[1] * k, c[2] * k + 2.5); });
+  function oak(x, y, k, color, trunk) {
+    ctx.fillStyle = trunk || color; ctx.fillRect(x - 4 * k, y - 26 * k, 8 * k, 27 * k);
     [[-13, -32, 14], [13, -34, 15], [0, -47, 17], [0, -34, 13]].forEach(function (c) { disc(color, x + c[0] * k, y + c[1] * k, c[2] * k); });
   }
   function car(o, x, y) {
@@ -697,33 +716,33 @@
   var LANDMARKS = {
     arch: function (x, y) {
       ctx.fillStyle = env.mid; ctx.beginPath(); ctx.moveTo(x - 130, y); ctx.lineTo(x - 104, y - 118); ctx.quadraticCurveTo(x - 40, y - 176, x + 50, y - 158); ctx.quadraticCurveTo(x + 116, y - 140, x + 130, y);
-      ctx.lineTo(x + 74, y); ctx.quadraticCurveTo(x + 66, y - 104, x + 4, y - 112); ctx.quadraticCurveTo(x - 58, y - 104, x - 66, y); ctx.fill(); outline();
+      ctx.lineTo(x + 74, y); ctx.quadraticCurveTo(x + 66, y - 104, x + 4, y - 112); ctx.quadraticCurveTo(x - 58, y - 104, x - 66, y); ctx.fill();
     },
     spires: function (x, y) {
       [[-100, 120, 30], [-48, 176, 34], [6, 140, 26], [52, 196, 38], [108, 110, 30]].forEach(function (p, i) {
-        shape(i % 2 ? env.mid : env.far, [x + p[0] - p[2] / 2, y, x + p[0] - p[2] / 3, y - p[1] * 0.8, x + p[0] - p[2] / 2.2, y - p[1], x + p[0] + p[2] / 2.4, y - p[1] * 0.97, x + p[0] + p[2] / 3.4, y - p[1] * 0.7, x + p[0] + p[2] / 2, y]); outline();
+        shape(i % 2 ? env.mid : env.far, [x + p[0] - p[2] / 2, y, x + p[0] - p[2] / 3, y - p[1] * 0.8, x + p[0] - p[2] / 2.2, y - p[1], x + p[0] + p[2] / 2.4, y - p[1] * 0.97, x + p[0] + p[2] / 3.4, y - p[1] * 0.7, x + p[0] + p[2] / 2, y]);
       });
     },
     dome: function (x, y) {
-      ctx.fillStyle = env.mid; ctx.beginPath(); ctx.ellipse(x, y, 190, 120, 0, Math.PI, 0); ctx.fill(); outline();
+      ctx.fillStyle = env.mid; ctx.beginPath(); ctx.ellipse(x, y, 190, 120, 0, Math.PI, 0); ctx.fill();
       ctx.strokeStyle = env.near; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, 160, 88, 0, Math.PI * 1.08, Math.PI * 1.7); ctx.moveTo(x - 120, y - 20); ctx.ellipse(x, y, 125, 52, 0, Math.PI * 1.15, Math.PI * 1.8); ctx.stroke();
     },
     falls: function (x, y) {
-      shape(env.near, [x - 120, y, x - 96, y - 176, x - 30, y - 206, x + 44, y - 196, x + 108, y - 150, x + 124, y]); outline();
+      shape(env.near, [x - 120, y, x - 96, y - 176, x - 30, y - 206, x + 44, y - 196, x + 108, y - 150, x + 124, y]);
       ctx.fillStyle = '#CFE0DF'; ctx.fillRect(x - 12, y - 198, 20, 198);
       ctx.fillStyle = '#FBF6EA'; for (var i = 0; i < 5; i++) ctx.fillRect(x - 9 + i % 3 * 6, y - 198 + (i * 43 + g.time * 210) % 176, 3, 22);
       for (i = 0; i < 4; i++) disc('#FBF6EA', x - 24 + i * 15, y - 4, 10 + Math.sin(g.time * 5 + i) * 3);
     },
     mine: function (x, y) {
-      shape('#7E5636', [x - 92, y, x - 92, y - 70, x - 40, y - 104, x + 10, y - 70, x + 10, y]); outline();
-      shape('#5A3A26', [x + 10, y, x + 10, y - 52, x + 96, y - 34, x + 96, y]); outline();
+      shape('#7E5636', [x - 92, y, x - 92, y - 70, x - 40, y - 104, x + 10, y - 70, x + 10, y]);
+      shape('#5A3A26', [x + 10, y, x + 10, y - 52, x + 96, y - 34, x + 96, y]);
       shape('#8FA3AB', [x - 100, y - 66, x - 40, y - 110, x + 20, y - 66, x + 12, y - 60, x - 40, y - 98, x - 94, y - 60]);
       ctx.fillStyle = '#22333F'; ctx.fillRect(x - 56, y - 44, 32, 44); ctx.fillRect(x - 50, y - 78, 20, 18); ctx.fillRect(x + 40, y - 28, 24, 16);
     },
     cabin: function (x, y) {
       ctx.fillStyle = '#7E5636'; ctx.fillRect(x - 64, y - 54, 128, 54);
       ctx.strokeStyle = '#5A3A26'; ctx.lineWidth = 3; ctx.beginPath(); for (var i = 1; i < 5; i++) { ctx.moveTo(x - 64, y - i * 11); ctx.lineTo(x + 64, y - i * 11); } ctx.stroke();
-      shape('#3C5361', [x - 80, y - 50, x - 44, y - 96, x + 44, y - 96, x + 80, y - 50]); outline();
+      shape('#3C5361', [x - 80, y - 50, x - 44, y - 96, x + 44, y - 96, x + 80, y - 50]);
       ctx.fillStyle = '#22333F'; ctx.fillRect(x - 14, y - 38, 26, 38); ctx.fillStyle = '#EDBE68'; ctx.fillRect(x + 28, y - 38, 20, 16); ctx.fillRect(x - 48, y - 38, 20, 16);
     },
     lake: function (x, y) {
@@ -748,13 +767,13 @@
     var w = Math.max(120, ctx.measureText(env.name).width + 44);
     ctx.fillStyle = '#5A3A26'; ctx.fillRect(x - w / 2 + 14, y - 80, 9, 82); ctx.fillRect(x + w / 2 - 23, y - 80, 9, 82);
     shape(env.paved ? '#2F5446' : '#7E5636', [x - w / 2, y - 92, x + w / 2, y - 92, x + w / 2, y - 48, x - w / 2, y - 48]);
-    ctx.strokeStyle = '#FBF6EA'; ctx.lineWidth = 2.5; ctx.stroke();
     ctx.fillStyle = '#FBF6EA'; ctx.fillText(env.name, x, y - 62);
   }
 
   function shadow(x, y, w) {
+    if (pass === 2) return; // Already there, under the outline.
     ctx.fillStyle = 'rgba(17,27,34,.22)';
-    ctx.beginPath(); ctx.ellipse(x, y + 1, w, 6, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x, y + 1, w, 6, 0, 0, 7); CanvasRenderingContext2D.prototype.fill.call(ctx);
   }
 
   function truck(index, x, y, worldX, tilt, z) {
@@ -785,7 +804,6 @@
   function thing(o, x) {
     var y = o.y, k = o.size || 1;
     if (WIDE[o.kind] || SCENE[o.kind] || o.kind === 'mud') return;
-    if (o.kind === 'slide') { falling(o, x); return; }
     if (o.kind === 'truck') {
       truck(o.model, x, y, 0, 0);
       if (g.time % 0.8 < 0.45) {
@@ -807,16 +825,16 @@
       ctx.fillStyle = '#F3E6CB'; ctx.beginPath(); ctx.ellipse(x + 22 * k, y - 11 * k, 7 * k, 9 * k, 0, 0, 7); ctx.fill();
       ctx.strokeStyle = '#A9672F'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x + 22 * k, y - 11 * k, 3 * k, 4.5 * k, 0, 0, 7); ctx.stroke();
     } else if (o.kind === 'tree') {
-      if (env.scenery === 'oak') { oak(x, y, 1.15 * k, env.leaf, true); return; }
-      pine(x, y, 1.75 * k, env.leaf || '#22333F'); outline();
-      if (env.snow) { snowcap(x, y, 1.75 * k); outline(); }
+      if (env.scenery === 'oak') { oak(x, y, 1.15 * k, env.leaf, '#5A4028'); return; }
+      pine(x, y, 1.75 * k, env.leaf || '#22333F');
+      if (env.snow) { snowcap(x, y, 1.75 * k); }
     } else if (o.color) {
       car(o, x, y);
     } else if (o.kind === 'cone') {
       shape('#C9602B', [x - 15, y, x - 4, y - 34, x + 4, y - 34, x + 15, y]); shape('#FBF6EA', [x - 9, y - 14, x - 6, y - 23, x + 6, y - 23, x + 9, y - 14]);
     } else if (o.kind === 'boulder') {
       var b = env.rock || ['#3C5361', '#8FA3AB'];
-      shape(b[0], [x - 40 * k, y, x - 42 * k, y - 34 * k, x - 18 * k, y - 66 * k, x + 18 * k, y - 62 * k, x + 41 * k, y - 28 * k, x + 38 * k, y]); outline();
+      shape(b[0], [x - 40 * k, y, x - 42 * k, y - 34 * k, x - 18 * k, y - 66 * k, x + 18 * k, y - 62 * k, x + 41 * k, y - 28 * k, x + 38 * k, y]);
       shape(b[1], [x - 38 * k, y - 34 * k, x - 17 * k, y - 63 * k, x + 17 * k, y - 59 * k, x + 6 * k, y - 38 * k, x - 14 * k, y - 26 * k]);
     } else if (o.kind === 'ramp') {
       var t = env.slab || ['#8FA3AB', '#3C5361'];
@@ -824,11 +842,11 @@
     } else if (o.kind === 'roller') {
       var q = env.rock || ['#3C5361', '#8FA3AB'], R = 24 * k;
       ctx.save(); ctx.translate(x, y - R); ctx.rotate(o.x / R);
-      shape(q[0], [-R, -4, -R * 0.6, -R * 0.8, 3, -R, R * 0.8, -R * 0.6, R, 4, R * 0.55, R * 0.85, -4, R, -R * 0.8, R * 0.6]); outline();
+      shape(q[0], [-R, -4, -R * 0.6, -R * 0.8, 3, -R, R * 0.8, -R * 0.6, R, 4, R * 0.55, R * 0.85, -4, R, -R * 0.8, R * 0.6]);
       shape(q[1], [-R * 0.6, -R * 0.7, 2, -R * 0.85, R * 0.4, -R * 0.2, -R * 0.4, 0]);
       ctx.restore();
     } else if (o.kind === 'cactus') {
-      cactus(x, y, k, '#2F5446', '#FBF6EA');
+      cactus(x, y, k, '#2F5446');
     } else if (o.kind === 'weed') {
       var hop = Math.abs(Math.sin(o.x / 38)) * 9, r = 19 * k;
       ctx.save(); ctx.translate(x, y - r - hop); ctx.rotate(o.x / r);
@@ -847,10 +865,10 @@
   // A rockslide: loose rubble on the bank, then a shadow in the lane and a boulder coming down on it.
   function falling(o, x) {
     var b = env.rock || ['#3C5361', '#8FA3AB'], n;
-    if (!o.second) for (n = 0; n < 9; n++) {
+    if (!o.second) outlined(function () { for (n = 0; n < 9; n++) {
       var px = x - 60 + n * 15 + hash(o.seed + n) * 8, r = 5 + hash(o.seed + n + 20) * 8;
       shape(b[n % 2], [px - r, top + 14, px - r * 0.5, top + 14 - r * 1.3, px + r * 0.6, top + 14 - r, px + r, top + 14]);
-    }
+    } });
     if (!o.fall) return;
     var k = clamp(1 - o.fall / 1.1, 0, 1);
     ctx.fillStyle = 'rgba(17,27,34,' + (0.18 + k * 0.4) + ')';
@@ -859,8 +877,10 @@
     if (g.time % 0.24 < 0.15) { ctx.beginPath(); ctx.ellipse(x, o.y - 2, 60, 21, 0, 0, 7); ctx.stroke(); }
     var up = (1 - k * k) * 420;
     ctx.save(); ctx.translate(x + up * 0.12, o.y - 32 - up); ctx.rotate(k * 7);
-    shape(b[0], [-38, 14, -40, -14, -16, -36, 18, -34, 40, -6, 34, 26, 4, 36]); outline();
-    shape(b[1], [-36, -12, -15, -32, 16, -30, 6, -8, -14, 2]);
+    outlined(function () {
+      shape(b[0], [-38, 14, -40, -14, -16, -36, 18, -34, 40, -6, 34, 26, 4, 36]);
+      shape(b[1], [-36, -12, -15, -32, 16, -30, 6, -8, -14, 2]);
+    });
     ctx.restore();
   }
 
@@ -905,10 +925,10 @@
     ctx.fillStyle = '#A9CCD0'; ctx.fillRect(x - w, y - 36, w * 2, 62);
     ctx.fillStyle = env.rut;
     for (n = 0; n < 16; n++) { ctx.beginPath(); ctx.ellipse(x - w + 20 + n * (w * 2 - 40) / 15, y - 24 + hash(n * 3 + o.seed) * 40, 9, 4, 0, 0, 7); ctx.fill(); }
-    for (n = 0; n < 5; n++) [y - 40, y + 30].forEach(function (sy) {
+    outlined(function () { for (n = 0; n < 5; n++) [y - 40, y + 30].forEach(function (sy) {
       var sx = x - w + 14 + n * (w * 2 - 28) / 4;
       ctx.fillStyle = '#5A3A26'; ctx.fillRect(sx - 3, sy - 24, 6, 26); ctx.fillStyle = '#C9602B'; ctx.fillRect(sx - 4, sy - 26, 8, 9);
-    });
+    }); });
   }
 
   // How far you can see on a level with `view`, which is in seconds of driving. Dust and snow hide everything past it, and so does the night.
@@ -955,8 +975,10 @@
       for (n = 0; n < 22; n++) ctx.fillRect(x - 118 + hash(n + o.seed) * 200, y0 + (n * 41 + g.time * 60) % (vh - y0), 30, 3);
     } else if (o.kind === 'ledge') {
       var c = env.slab || ['#8FA3AB', '#3C5361'];
-      shape(c[1], [x - 34, y0 + 14, x - 20, y0 - 8, x + 34, y0 - 8, x + 34, h, x - 34, h]);
-      for (n = 0; y0 + n * 38 < (env.cliff ? y1 : h); n++) shape(c[0], [x - 18 + hash(o.seed + n) * 8, y0 - 8 + n * 38, x + 34, y0 - 8 + n * 38, x + 34, y0 + 26 + n * 38, x - 22 + hash(o.seed + n) * 8, y0 + 26 + n * 38]);
+      outlined(function () {
+        shape(c[1], [x - 34, y0 + 14, x - 20, y0 - 8, x + 34, y0 - 8, x + 34, h, x - 34, h]);
+        for (n = 0; y0 + n * 38 < (env.cliff ? y1 : h); n++) shape(c[0], [x - 18 + hash(o.seed + n) * 8, y0 - 8 + n * 38, x + 34, y0 - 8 + n * 38, x + 34, y0 + 26 + n * 38, x - 22 + hash(o.seed + n) * 8, y0 + 26 + n * 38]);
+      });
     } else if (o.kind === 'deep') deep(o, x);
     else gap(o, x);
   }
@@ -1003,7 +1025,7 @@
   }
   function camp(x) {
     [[90, '#A9672F', '#7E3B27'], [235, '#3C5361', '#22333F']].forEach(function (t) {
-      shape(t[1], [x + t[0], top + 8, x + t[0] + 50, top - 54, x + t[0] + 108, top + 8]); outline();
+      shape(t[1], [x + t[0], top + 8, x + t[0] + 50, top - 54, x + t[0] + 108, top + 8]);
       shape(t[2], [x + t[0] + 34, top + 8, x + t[0] + 50, top - 54, x + t[0] + 62, top + 8]);
     });
     var f = Math.sin(g.time * 13) * 4;
@@ -1033,8 +1055,11 @@
       scenery(sx, r);
     }
     var mark = g.from + (g.finish - g.from) * 0.55 - cam, post = g.from + 2500 - cam;
-    if (env.landmark && mark > -320 && mark < vw + 320) LANDMARKS[env.landmark](mark, top + 6);
-    if (post > -200 && post < vw + 200) sign(post, top + 6);
+    if (env.landmark && mark > -320 && mark < vw + 320) {
+      if (env.landmark === 'lake') LANDMARKS.lake(mark, top + 6);
+      else outlined(function () { LANDMARKS[env.landmark](mark, top + 6); });
+    }
+    if (post > -200 && post < vw + 200) outlined(function () { sign(post, top + 6); });
 
     ctx.fillStyle = env.edge; ctx.fillRect(0, top, vw, vh - top);
     ctx.fillStyle = env.road; ctx.fillRect(0, top + 16, vw, vh - top);
@@ -1064,7 +1089,7 @@
     var gate = g.finish - cam, gateOn = gate > -420 && gate < vw + 60;
     if (gateOn) {
       for (n = 0; n < 24; n++) { ctx.fillStyle = (n + (n >> 1)) % 2 ? '#22333F' : '#FBF6EA'; ctx.fillRect(gate - 12 + n % 2 * 12, top + 16 + (n >> 1) * (depth - 16) / 12, 12, (depth - 16) / 12); }
-      camp(gate);
+      outlined(function () { camp(gate); });
     }
 
     g.puffs.forEach(function (p) {
@@ -1074,9 +1099,9 @@
     ctx.globalAlpha = 1;
 
     // Nearest last, so things lower on the road overlap things behind them.
-    var items = g.things.map(function (o) { return { y: o.y, draw: function () { thing(o, o.x - cam); } }; });
-    if (gateOn) [top + 10, top + depth].forEach(function (y) { items.push({ y: y, draw: function () { pole(gate, y); } }); });
-    g.wrecks.forEach(function (w) { items.push({ y: w.y, draw: function () { truck(w.model, w.x - cam, w.y, 0, -0.09); } }); });
+    var items = g.things.map(function (o) { return { y: o.y, draw: function () { if (o.kind === 'slide') falling(o, o.x - cam); else outlined(function () { thing(o, o.x - cam); }); } }; });
+    if (gateOn) [top + 10, top + depth].forEach(function (y) { items.push({ y: y, draw: function () { outlined(function () { pole(gate, y); }); } }); });
+    g.wrecks.forEach(function (w) { items.push({ y: w.y, draw: function () { outlined(function () { truck(w.model, w.x - cam, w.y, 0, -0.09); }); } }); });
     g.convoy.forEach(function (t, i) {
       items.push({ y: t.y, draw: function () {
         if (g.blink && g.time % 0.2 < 0.09) return;
@@ -1086,11 +1111,11 @@
           shape('#C98529', [t.x - cam - 54, t.y - t.z - 22, t.x - cam - 62 - flick, t.y - t.z - 15, t.x - cam - 54, t.y - t.z - 9]);
           shape('#FBF6EA', [t.x - cam - 54, t.y - t.z - 19, t.x - cam - 56 - flick / 2, t.y - t.z - 15, t.x - cam - 54, t.y - t.z - 12]);
         }
-        truck(t.model, t.x - cam, t.y, t.x, (i ? (t.z ? -0.05 : 0) : clamp(g.vy / 2600 - g.vz / 2600, -0.17, 0.17)) - (slope(t.x) ? 0.13 : 0), t.z);
+        outlined(function () { truck(t.model, t.x - cam, t.y, t.x, (i ? (t.z ? -0.05 : 0) : clamp(g.vy / 2600 - g.vz / 2600, -0.17, 0.17)) - (slope(t.x) ? 0.13 : 0), t.z); });
       } });
     });
     items.sort(function (p, q) { return p.y - q.y; }).forEach(function (o) { o.draw(); });
-    if (gateOn) bunting(gate);
+    if (gateOn) outlined(function () { bunting(gate); });
 
     if (g.honk) {
       ctx.strokeStyle = '#FBF6EA'; ctx.lineWidth = 5; ctx.lineCap = 'round';
@@ -1158,7 +1183,7 @@
       if (!e.repeat) open();
       return;
     }
-    if (e.code === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.code === 'Escape') { pause(); return; } // Only the Exit button leaves the game.
     if (e.code === 'Space') {
       // Let Space press whichever other button has focus.
       if (e.target.tagName === 'BUTTON' && e.target !== again && state !== 'playing') return;
@@ -1270,11 +1295,8 @@
   $('game-leave').addEventListener('click', close);
   window.addEventListener('blur', pause);
   document.addEventListener('visibilitychange', function () { if (document.hidden) pause(); });
-  // Esc leaves full screen before the page sees the key, so treat that as leaving the game.
-  document.addEventListener('fullscreenchange', function () { if (document.fullscreenElement) return;
-    // On a phone that is the back gesture, which shouldn't cost you the run.
-    if (touch.matches) pause(); else close();
-  });
+  // Leaving full screen, with Esc or a phone's back gesture, pauses a run and leaves any other screen as it is.
+  document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement) pause(); });
   window.addEventListener('resize', function () {
     if (state === 'closed') return;
     var tall = vh > vw;
