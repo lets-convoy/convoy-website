@@ -1,10 +1,10 @@
 // The end screen's Share buttons: a short emoji recap to paste anywhere, and a picture of the finished trail.
-// A game is { name, points, winners, rounds }, where rounds holds each round's best driver, 'easy' or 'hard'.
+// A game is { name, points, winners, rounds }, where rounds holds the emoji of each round's best driver, 'easy' or 'hard'.
 window.BAD_ROAD_SHARE = (function () {
   'use strict';
-  var SITE = 'letsconvoy.dev', EMOJI = { 0: '🟧', 1: '🟦', 2: '🟨', 3: '🟩', easy: '⬜', hard: '💥' };
+  var SITE = 'letsconvoy.dev', EMOJI = { easy: '⬜', hard: '💥' };
 
-  function recap(game) { return game.rounds.map(function (r) { return EMOJI[r]; }).join(''); }
+  function recap(game) { return game.rounds.map(function (r) { return EMOJI[r] || r; }).join(''); }
   function heading(game) { return game.winners.length > 1 ? game.winners.join(' and ') + ' tied' : game.winners[0] + ' won'; }
   function text(game) {
     return 'Bad Road 🚙💥🌵 ' + heading(game) + ' with ' + Math.max.apply(null, game.points.map(function (p) { return p.points; })) + ' points' +
@@ -25,7 +25,7 @@ window.BAD_ROAD_SHARE = (function () {
     game.points.forEach(function (p, i) {
       var left = 640 + i * 132;
       x.fillStyle = p.color; x.beginPath(); x.roundRect(left, top + 36, 116, 84, 14); x.fill();
-      x.textAlign = 'center'; write(p.name, 24, 600, i && p.name === 'Ochre' ? '#22333F' : '#FBF6EA', left + 58, top + 64); write(String(p.points), 46, 800, p.name === 'Ochre' ? '#22333F' : '#FBF6EA', left + 58, top + 106); x.textAlign = 'left';
+      x.textAlign = 'center'; write(p.name, 24, 600, p.ink, left + 58, top + 64); write(String(p.points), 46, 800, p.ink, left + 58, top + 106); x.textAlign = 'left';
     });
     x.textAlign = 'right'; write(SITE, 28, 700, '#E0A23A', W - 48, top + 162);
     return new Promise(function (done, fail) { c.toBlob(function (blob) { if (blob) done(blob); else fail(new Error('No picture')); }, 'image/png'); });

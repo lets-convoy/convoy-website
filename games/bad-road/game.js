@@ -21,6 +21,10 @@
 
   function load(key, or) { try { var v = JSON.parse(localStorage.getItem(key)); return v || or; } catch (e) { return or; } }
   function save(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
+  // Each seat's truck on this device, and the one this device's owner likes to take online.
+  var TRUCKS_KEY = 'bad-road-trucks', MINE_KEY = 'bad-road-mine', trucks = load(TRUCKS_KEY, null), favorite = load(MINE_KEY, null), fitting = -1;
+  if (!DRAW.proper(trucks)) trucks = [[0, 0], [1, 1], [2, 2], [3, 3]];
+  if (!Array.isArray(favorite) || !DRAW.CARS[favorite[0]] || !DRAW.PAINTS[favorite[1]]) favorite = null;
   if (!Array.isArray(setup) || setup.length !== 4) setup = ['person', 'computer', 'computer', 'off'];
   if (['easy', 'normal', 'hard'].indexOf(skill) < 0) skill = 'normal';
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -129,34 +133,101 @@
 
   // ---------- The menu ----------
 
+  // Browsers, phones above all, can hold on to an old copy, and people on different versions can't play together.
+  // So look for a newer one, by the number on this file's address in index.html, and switch to it when no game is on.
+  // An invite code or a host's lobby carries over.
+  var BUILD = +(/v=(\d+)/.exec((document.currentScript || {}).src) || [])[1] || 0, web = /^https?:$/.test(location.protocol), looked = 0;
+  function freshen(soon) {
+    if (!web || !BUILD || Date.now() - looked < (soon ? 3000 : 30000)) return;
+    looked = Date.now();
+    fetch(location.pathname + '?look=' + looked, { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (page) {
+      var latest = +(/game\.js\?v=(\d+)/.exec(page) || [])[1] || 0;
+      // If this address already asked for the latest and still got an old copy, trying again would go round in circles.
+      if (latest > BUILD && !g && location.search !== '?v=' + latest) location.replace(location.pathname + '?v=' + latest + location.hash);
+    }).catch(function () {});
+  }
+  $('refresh').innerHTML = '<span>Version ' + BUILD + ' </span>↻'; $('refresh').setAttribute('aria-label', 'Version ' + BUILD + '. Get the latest version.');
+  $('refresh').addEventListener('click', function () { location.replace(location.pathname + '?v=' + Date.now() + location.hash); });
+
   function menu() {
-    NET.close(); net = null; notice('');
+    NET.close(); net = null; ticket(null); if (/^#join-/.test(location.hash)) address(''); notice(''); fitting = -1; DRAW.dress(trucks);
     state = 'menu'; g = null; hands = []; paused = false; shotAll = true;
-    ['pick', 'pass', 'scores', 'paused', 'online', 'placing', 'driving', 'banner', 'hud'].forEach(function (id) { show(id, id === 'hud'); });
-    show('menu', true); show('round', false); show('pause', false); $('chips').innerHTML = '';
+    ['pick', 'pass', 'scores', 'paused', 'online', 'garage', 'placing', 'driving', 'banner', 'hud'].forEach(function (id) { show(id, id === 'hud'); });
+    show('menu', true); show('refresh', web && BUILD > 0); freshen(); show('round', false); show('pause', false); $('chips').innerHTML = '';
     drivers(); SOUND.quiet();
     if (!touch.matches) $('start').focus();
   }
+  // One driver: their truck, which opens the garage, and who drives it. `change` is missing if that's not up to this device.
+  function card(i, s, words, mine, change) {
+    var box = document.createElement('div'), look = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('b'), role = document.createElement('button'), d = document.createElement('small');
+    box.className = 'card' + (s === 'off' ? ' off' : ''); box.style.setProperty('--of', COLORS[i]);
+    look.type = role.type = 'button'; look.className = 'look'; role.className = 'role';
+    n.textContent = NAMES[i]; d.textContent = words; look.append(c, n); role.append(d); box.append(look, role); DRAW.truckIcon(c, i, 84);
+    look.disabled = !mine; look.setAttribute('aria-label', NAMES[i] + (mine ? ': choose a truck and color' : ''));
+    role.disabled = !change; role.setAttribute('aria-label', NAMES[i] + ': ' + words + (change ? '. Press to change.' : ''));
+    look.addEventListener('click', function () { fitting = i; garage(); if (!touch.matches) $('garage-done').focus(); });
+    if (change) role.addEventListener('click', change);
+    return box;
+  }
+
+  // Everyone's [car, paint], by seat. A color someone has is taken. One a computer has can be taken from it, and it gets the old one.
+  function looks() { return net ? net.looks : trucks; }
+  function kinds() { return net ? net.seats : setup; }
+  function holder(who, paint) { var w = looks().map(function (l) { return l[1]; }).indexOf(paint); return w === who ? -1 : w; }
+  function taken(who, paint) { var w = holder(who, paint); return w >= 0 && kinds()[w] === 'person'; }
+  function relook(who, car, paint) {
+    var all = looks(), was = all[who][1], w = holder(who, paint);
+    if (taken(who, paint)) paint = was; else if (w >= 0) all[w][1] = was;
+    all[who] = [car, paint]; DRAW.dress(all);
+  }
+  function garage() {
+    if (fitting < 0) return;
+    var who = fitting, now = looks()[who], many = kinds().filter(function (s) { return s === 'person'; }).length > 1, at = document.activeElement && document.activeElement.id;
+    show('menu', false); show('online', false); show('garage', true);
+    $('garage-title').textContent = kinds()[who] === 'person' && (net || !many) ? 'Choose your truck' : NAMES[who] + '’s truck';
+    $('cars').innerHTML = $('paints').innerHTML = '';
+    function option(id, words, on, car, paint) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'pick'; b.id = id; b.setAttribute('aria-pressed', on); b.append(words); $(id.split('-')[0]).appendChild(b);
+      b.addEventListener('click', function () { choose(who, car, paint); });
+      return b;
+    }
+    DRAW.CARS.forEach(function (name, i) { var c = document.createElement('canvas'); option('cars-' + i, name, i === now[0], i, now[1]).prepend(c); DRAW.carIcon(c, i, COLORS[who], 104); });
+    DRAW.PAINTS.forEach(function (p, i) {
+      var b = option('paints-' + i, p[0], i === now[1], now[0], i), dot = document.createElement('i'), note = document.createElement('small');
+      dot.style.setProperty('--of', p[1]); b.prepend(dot); b.disabled = taken(who, i);
+      if (b.disabled) { note.textContent = 'Taken'; b.append(note); }
+    });
+    if (at && $(at) && /^(cars|paints)-/.test(at)) $(at).focus();
+  }
+  function choose(who, car, paint) {
+    SOUND.wake(); SOUND.pick();
+    if (guest()) { favorite = [car, paint]; save(MINE_KEY, favorite); NET.send({ t: 'look', car: car, paint: paint }); return; } // The host answers with everyone's.
+    relook(who, car, paint);
+    if (!net) save(TRUCKS_KEY, trucks); else { if (who === net.me) { favorite = looks()[who].slice(); save(MINE_KEY, favorite); } crew(); }
+    garage();
+  }
+  $('garage-done').addEventListener('click', function () {
+    var who = fitting; fitting = -1; show('garage', false);
+    if (net) { show('online', true); crew(); } else { show('menu', true); drivers(); }
+    if (!touch.matches) { var b = $(net ? 'crew' : 'drivers').querySelectorAll('.look')[who]; if (b) b.focus(); }
+  });
   function drivers() {
-    var box = $('drivers'), dealt = deal(setup), at = [].indexOf.call(box.children, document.activeElement);
+    var box = $('drivers'), dealt = deal(setup), at = [].indexOf.call(box.querySelectorAll('button'), document.activeElement);
     box.innerHTML = '';
     setup.forEach(function (s, i) {
-      var b = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('b'), d = document.createElement('small');
-      b.type = 'button'; b.style.setProperty('--of', COLORS[i]); b.className = s === 'off' ? 'off' : '';
-      n.textContent = NAMES[i]; d.textContent = s === 'person' ? (touch.matches ? 'You' : says(dealt[i])) : s === 'computer' ? 'Computer' : 'Not playing';
-      if (s === 'person' && touch.matches && dealt.filter(Boolean).length > 1) d.textContent = 'Player ' + (dealt.filter(Boolean).indexOf(dealt[i]) + 1);
-      b.append(c, n, d); b.setAttribute('aria-label', NAMES[i] + ': ' + d.textContent + '. Press to change.');
-      b.addEventListener('click', function () {
+      var words = s === 'person' ? (touch.matches ? 'You' : says(dealt[i])) : s === 'computer' ? 'Computer' : 'Not playing';
+      if (s === 'person' && touch.matches && dealt.filter(Boolean).length > 1) words = 'Player ' + (dealt.filter(Boolean).indexOf(dealt[i]) + 1);
+      box.appendChild(card(i, s, words, true, function () {
         var order = ['person', 'computer', 'off'], next = setup.slice();
         for (var k = order.indexOf(next[i]) + 1; ; k++) {
           next[i] = order[k % 3];
           if (next[i] !== 'person' || !deal(next).some(function (h) { return h && h.none; })) break;
         }
         setup = next; save(SETUP_KEY, setup); drivers();
-      });
-      box.appendChild(b); DRAW.truckIcon(c, i, 84);
+      }));
     });
-    if (at >= 0) box.children[at].focus();
+    if (at >= 0) box.querySelectorAll('button')[at].focus();
     var count = setup.filter(function (s) { return s !== 'off'; }).length;
     $('start').disabled = count < 2; $('start').textContent = count < 2 ? 'Add another driver' : 'Start';
     show('skill', setup.indexOf('computer') >= 0);
@@ -174,7 +245,7 @@
 
   function begin() {
     if (!net) start(setup);
-    else if (net.host) { NET.send({ t: 'begin', seats: net.seats }); start(net.seats); }
+    else if (net.host) { NET.send({ t: 'begin', seats: net.seats, looks: net.looks }); start(net.seats); }
   }
   function start(kinds) {
     SOUND.wake(); setTimeout(SOUND.start, 400); paused = false;
@@ -188,7 +259,8 @@
     g.points = g.seats.map(function () { return 0; });
     g.world = PIECES.world(trail, []); g.start = RULES.waiting(g.world);
     var plan = new BOTS.Plan(g.world, g.start, {}); plan.run(400); g.path = plan.path || [];
-    ['menu', 'scores', 'paused', 'online', 'pick'].forEach(function (id) { show(id, false); }); show('round', true); show('pause', true);
+    fitting = -1;
+    ['refresh', 'menu', 'scores', 'paused', 'online', 'garage', 'pick'].forEach(function (id) { show(id, false); }); show('round', true); show('pause', true);
     if (!guest()) nextRound();
   }
   function seat(who) { return g.seats.indexOf(who); }
@@ -210,7 +282,7 @@
     var box = $('chips'); box.innerHTML = '';
     g.seats.forEach(function (who, n) {
       var c = document.createElement('div'), s = document.createElement('span'), b = document.createElement('b');
-      c.className = 'chip c' + who + ((state === 'pick' && g.queue[0] === who) ? ' now' : ''); c.style.background = COLORS[who];
+      c.className = 'chip' + ((state === 'pick' && g.queue[0] === who) ? ' now' : ''); c.style.background = COLORS[who]; c.style.color = DRAW.INKS[who];
       s.textContent = NAMES[who]; b.textContent = g.points[n]; c.append(s, b); c.setAttribute('aria-label', NAMES[who] + ', ' + g.points[n] + ' points'); box.appendChild(c);
     });
   }
@@ -520,7 +592,7 @@
     g.over = end;
     $('next').textContent = end ? 'Play again' : 'Next round'; show('change', end && !guest()); show('leave', end); show('end-share', end);
     if (end) {
-      g.result = { winners: won, rounds: g.history, points: g.seats.map(function (w, i) { return { name: NAMES[w], color: COLORS[w], points: g.points[i] }; }) };
+      g.result = { winners: won, rounds: g.history.map(function (h) { return DRAW.EMOJI[h] || h; }), points: g.seats.map(function (w, i) { return { name: NAMES[w], color: COLORS[w], ink: DRAW.INKS[w], points: g.points[i] }; }) };
       g.photo = null; $('recap').textContent = SHARE.recap(g.result); SOUND.fanfare();
     }
     show('scores', true); $('scores').scrollTop = 0;
@@ -570,7 +642,7 @@
   $('start').addEventListener('click', begin);
   $('pass-go').addEventListener('click', function () { SOUND.wake(); line(); });
   window.addEventListener('blur', function () { if (net) letGo(); else pause(); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) { if (g && !paused) SOUND.wake(); return; } if (net) letGo(); else pause(); SOUND.sleep(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { freshen(); if (g && !paused) SOUND.wake(); return; } if (net) letGo(); else pause(); SOUND.sleep(); });
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
   // ---------- Mouse and touch ----------
@@ -623,18 +695,24 @@
   };
   function notice(text) { $('notice').textContent = text; show('notice', !!text); }
 
+  // While hosting, how to open the same game again if the phone reloads the page.
+  var HOST_KEY = 'bad-road-hosting';
+  function ticket(v) { try { if (v) sessionStorage.setItem(HOST_KEY, JSON.stringify(v)); else sessionStorage.removeItem(HOST_KEY); } catch (e) {} }
+  function address(hash) { try { history.replaceState(null, '', location.pathname + location.search + hash); } catch (e) {} }
+
   // The first online screen, with a note if something went wrong.
-  function online(note) {
+  function online(note, code) {
     menu(); state = 'lobby'; show('menu', false); show('online', true); show('choose', true); show('lobby', false);
-    $('online-title').textContent = 'Play online'; $('online-note').textContent = note || 'Everyone plays on their own device. One person hosts and invites up to three friends.';
+    $('online-title').textContent = !note ? 'Play online' : code ? 'Couldn’t join' : 'Something went wrong'; $('online-note').className = note ? 'wrong' : ''; if (code) $('code').value = code; $('online-note').textContent = note || 'Everyone plays on their own device. One person hosts and invites up to three friends.';
     if (!touch.matches) $('host').focus();
   }
   function waiting(title, note) { $('online-title').textContent = title; $('online-note').textContent = note; show('choose', false); show('lobby', true); show('invite', false); show('crew', false); show('online-start', false); }
-  function hostGame() {
+  function hostGame(was) {
     online(); waiting('One moment', 'Setting up your game.');
-    net = { host: true, me: 0, seats: ['person', 'computer', 'computer', 'off'], ids: {} };
+    net = { host: true, me: 0, seats: ['person', 'computer', 'computer', 'off'], ids: {}, looks: trucks.map(function (l) { return l.slice(); }) };
+    if (favorite) relook(0, favorite[0], favorite[1]);
     NET.host({
-      ready: function (code) { net.code = code; lobby(); }, lost: function (why) { online(WHY[why]); },
+      ready: function (code) { net.code = code; ticket(NET.ticket()); lobby(); }, lost: function (why) { online(WHY[why]); }, stale: function () { freshen(true); },
       allow: function () { return state === 'lobby'; },
       joined: function (id) {
         for (var i = 1; i < 4; i++) if (net.seats[i] !== 'person') break;
@@ -642,15 +720,18 @@
       },
       left: function (id) { var who = whose(id); if (who < 0) return; delete net.ids[who]; net.seats[who] = 'computer'; notice(''); if (g) standIn(who); else crew(); },
       aside: function (id, away) { var who = whose(id); if (g && who >= 0) notice(away ? NAMES[who] + ' has stepped away' : ''); },
-      message: function (id, m) { var who = whose(id); if (g && who >= 0) fromGuest(who, id, m); }
-    });
+      message: function (id, m) { var who = whose(id); if (who >= 0) { if (g) fromGuest(who, id, m); else if (m.t === 'look') { relook(who, num(m.car, 0, 3) | 0, num(m.paint, 0, 7) | 0); crew(); } } }
+    }, was);
   }
   function joinGame(code) {
     code = NET.clean(code);
     if (code.length < 6) { $('online-note').textContent = 'The code is six letters.'; $('code').focus(); return; }
-    online(); waiting('Joining ' + code, 'Looking for the game.'); net = { host: false, me: -1, seats: [], ids: {} };
+    online(); address('#join-' + code); waiting('Joining ' + code, 'Looking for the game.'); net = { host: false, me: -1, seats: [], ids: {}, looks: trucks };
     NET.join(code, {
-      lost: function (why) { online(WHY[why] || WHY.unreachable); }, message: function (id, m) { fromHost(m); },
+      // Losing the host before the game starts usually means their page is reloading, so wait for them.
+      lost: function (why) { if (why === 'gone' && !g) joinGame(code); else online(WHY[why] || WHY.unreachable, code); },
+      stale: function () { waiting('Different versions', 'You and the host have different versions of the game. Both should update in a moment. If not, ask them to reload the page and send a new link.'); freshen(true); },
+      missing: function () { waiting('Waiting for the host', 'They may have switched apps to send the link. You’ll join as soon as they’re back in the game, so keep this open. If they started over, ask for a new link. This code is ' + code + '.'); }, message: function (id, m) { fromHost(m); },
       aside: function (id, away) { notice(away ? 'Waiting for the host, who has stepped away' : ''); }
     });
   }
@@ -658,25 +739,24 @@
 
   // Everyone waits here until the host starts. The host comes back here from the end screen.
   function lobby() {
-    g = null; hands = []; paused = false; state = 'lobby'; shotAll = true; letGo(); SOUND.quiet(); notice('');
-    ['pick', 'scores', 'paused', 'placing', 'driving', 'banner', 'round', 'pause', 'choose', 'menu'].forEach(function (id) { show(id, false); });
+    g = null; hands = []; paused = false; fitting = -1; state = 'lobby'; shotAll = true; letGo(); SOUND.quiet(); notice('');
+    ['pick', 'scores', 'paused', 'placing', 'driving', 'banner', 'round', 'pause', 'choose', 'menu', 'garage'].forEach(function (id) { show(id, false); });
     $('chips').innerHTML = ''; show('online', true); show('lobby', true); show('crew', true);
     show('invite', net.host); show('online-start', net.host);
     $('online-title').textContent = net.host ? 'Invite friends' : 'You’re in';
-    $('online-note').textContent = net.host ? 'Send them the link, or tell them the code.' : 'Waiting for the host to start.';
+    $('online-note').textContent = net.host ? 'Send them the link, or tell them the code. Then come back here: friends can’t join while you’re in another app.' : 'Waiting for the host to start.';
     if (net.host) { $('the-code').textContent = net.code; show('copy-link', !!NET.link()); }
     crew();
   }
   function crew() {
-    if (net.host) Object.keys(net.ids).forEach(function (i) { NET.tell(net.ids[i], { t: 'lobby', seats: net.seats, you: +i }); });
+    if (net.host) Object.keys(net.ids).forEach(function (i) { NET.tell(net.ids[i], { t: 'lobby', seats: net.seats, looks: net.looks, you: +i }); });
     var box = $('crew'); box.innerHTML = '';
     net.seats.forEach(function (s, i) {
-      var b = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('b'), d = document.createElement('small');
-      b.type = 'button'; b.style.setProperty('--of', COLORS[i]); b.className = s === 'off' ? 'off' : ''; b.disabled = !net.host || s === 'person';
-      n.textContent = NAMES[i]; d.textContent = i === net.me ? 'You' : s === 'person' ? (i ? 'Friend' : 'Host') : s === 'computer' ? 'Computer' : 'Not playing';
-      b.append(c, n, d); b.addEventListener('click', function () { net.seats[i] = s === 'computer' ? 'off' : 'computer'; crew(); $('crew').children[i].focus(); });
-      box.appendChild(b); DRAW.truckIcon(c, i, 84);
+      var words = i === net.me ? 'You' : s === 'person' ? (i ? 'Friend' : 'Host') : s === 'computer' ? 'Computer' : 'Not playing';
+      box.appendChild(card(i, s, words, i === net.me || net.host && s !== 'person', net.host && s !== 'person' && function () { net.seats[i] = s === 'computer' ? 'off' : 'computer'; crew(); $('crew').querySelectorAll('.role')[i].focus(); }));
     });
+    if (fitting >= 0 && fitting !== net.me && net.seats[fitting] === 'person') { fitting = -1; show('garage', false); show('online', true); } // A friend took the seat being painted.
+    garage();
     $('online-start').disabled = net.seats.filter(function (s) { return s !== 'off'; }).length < 2;
   }
   // Someone left mid-game, so a computer takes their truck from here on.
@@ -699,7 +779,13 @@
     else if (m.t === 'end') { if (state === 'drive') { m.who = who; if (ended(m)) NET.send(m, id); } }
   }
   function fromHost(m) {
-    if (m.t === 'lobby') { net.seats = m.seats; net.me = m.you; lobby(); return; }
+    if (m.looks) { if (!DRAW.proper(m.looks)) return; net.looks = m.looks; DRAW.dress(net.looks); }
+    if (m.t === 'lobby') {
+      var first = net.me < 0; net.seats = m.seats; net.me = m.you;
+      if (fitting >= 0 && !g) crew(); else lobby();
+      if (first && favorite) NET.send({ t: 'look', car: favorite[0], paint: favorite[1] });
+      return;
+    }
     if (m.t === 'begin') { net.seats = m.seats; start(m.seats); return; }
     if (!g) return;
     var h = g.hands && g.hands.filter(function (o) { return o.who === m.who; })[0], mine = g.hands && g.hands.filter(function (o) { return person(o.who); })[0];
@@ -774,7 +860,7 @@
   }
 
   $('go-online').addEventListener('click', function () { SOUND.wake(); online(); });
-  $('host').addEventListener('click', hostGame);
+  $('host').addEventListener('click', function () { hostGame(); });
   $('join').addEventListener('submit', function (e) { e.preventDefault(); SOUND.wake(); joinGame($('code').value); });
   $('online-start').addEventListener('click', begin);
   $('online-back').addEventListener('click', function () { if (net) online(); else menu(); });
@@ -789,8 +875,8 @@
   function invited() {
     var m = /^#join-([A-Za-z]{6})$/.exec(location.hash);
     if (!m) return;
-    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     joinGame(m[1]);
+    return true;
   }
   window.addEventListener('hashchange', invited);
 
@@ -907,7 +993,11 @@
   }
 
   window.addEventListener('resize', resize);
-  DRAW.use(ctx); resize(); menu(); invited();
+  DRAW.use(ctx); resize();
+  var asked = location.hash, open = null;
+  try { open = JSON.parse(sessionStorage.getItem(HOST_KEY)); } catch (e) {}
+  menu();
+  if (asked) { address(asked); invited(); } else if (open && /^[A-Z]{6}$/.test(open.code) && open.token && Date.now() - open.at < 3600000) hostGame({ code: open.code, token: String(open.token) });
   requestAnimationFrame(tick);
   window.BAD_ROAD = { peek: function () { return { state: state, paused: paused, game: g, cam: cam, net: net }; } }; // For the browser checks in tests/.
 })();

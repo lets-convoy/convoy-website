@@ -4,18 +4,34 @@ window.BAD_ROAD_DRAW = (function () {
   'use strict';
   var SIM = window.BAD_ROAD_SIM, PIECES = window.BAD_ROAD_PIECES, C = SIM.CELL;
   var ctx = null, env = window.BAD_ROAD_THEMES.alpine;
-  var NAMES = ['Rust', 'Slate', 'Ochre', 'Sage'], COLORS = ['#A9672F', '#3C5361', '#E0A23A', '#5F7A3C'];
+  // What a driver can choose. A driver goes by the name of their color, so no two can share one.
+  // [name, color, color of words on top of it, emoji for sharing]
+  var PAINTS = [['Rust', '#A9672F', '#FBF6EA', '🟧'], ['Slate', '#3C5361', '#FBF6EA', '🟦'], ['Ochre', '#E0A23A', '#22333F', '🟨'], ['Sage', '#5F7A3C', '#FBF6EA', '🟩'],
+    ['Plum', '#6B5196', '#FBF6EA', '🟪'], ['Cherry', '#94273F', '#FBF6EA', '🟥'], ['Teal', '#2B7F7C', '#FBF6EA', '🔷'], ['Rose', '#DE9596', '#22333F', '🌸']];
+  var CARS = ['Compact', 'Wagon', 'Pickup', 'Cruiser'];
+  // By seat. `dress` fills these in from a list of [car, paint].
+  var NAMES = [], COLORS = [], INKS = [], EMOJI = [], LOOKS = [];
+  function dress(looks) {
+    looks.forEach(function (l, i) { var p = PAINTS[l[1]]; LOOKS[i] = l.slice(); NAMES[i] = p[0]; COLORS[i] = p[1]; INKS[i] = p[2]; EMOJI[i] = p[3]; });
+  }
+  // Four real choices, with no color twice.
+  function proper(looks) {
+    return Array.isArray(looks) && looks.length === 4 && looks.every(function (l, i) {
+      return Array.isArray(l) && CARS[l[0]] && PAINTS[l[1]] && looks.every(function (o, j) { return i === j || Array.isArray(o) && o[1] !== l[1]; });
+    });
+  }
+  dress([[0, 0], [1, 1], [2, 2], [3, 3]]);
 
   // [fill, stroke, stroke width, path]. Wheel centers are at `rear` and `front`, 25 above the ground.
   var MODELS = [
-    { rear: 34, front: 130, tall: 0.5, parts: [['#111B22', 0, 0, 'M-8-74H-4Q1-74 1-69V-39Q1-34-4-34H-8Q-13-34-13-39V-69Q-13-74-8-74Z'], ['#A9672F', 0, 0, 'M2-62 5-94Q5-97 9-97H94L103-66 148-62Q153-61 153-55V-42H162V-30H-4V-40H2Z'],
+    { rear: 34, front: 130, tall: 0.5, parts: [['#111B22', 0, 0, 'M-8-74H-4Q1-74 1-69V-39Q1-34-4-34H-8Q-13-34-13-39V-69Q-13-74-8-74Z'], ['paint', 0, 0, 'M2-62 5-94Q5-97 9-97H94L103-66 148-62Q153-61 153-55V-42H162V-30H-4V-40H2Z'],
       ['#FBF6EA', 0, 0, 'M13-90H58V-68H11ZM66-90H89L96-68H66Z'], [0, '#22333F', 2.5, 'M62-94V-34M99-64V-34M4-63H60']] },
-    { rear: 42, front: 180, tall: 0.47, parts: [['#3C5361', 0, 0, 'M0-62 5-92H86V-95H146L156-66 204-62Q209-61 209-55V-42H216V-30H-5V-40H0Z'],
+    { rear: 42, front: 180, tall: 0.47, parts: [['paint', 0, 0, 'M0-62 5-92H86V-95H146L156-66 204-62Q209-61 209-55V-42H216V-30H-5V-40H0Z'],
       ['#FBF6EA', 0, 0, 'M14-86H44V-69H11ZM49-86H79V-69H49ZM93-88H114V-67H93ZM119-88H141L148-67H119Z'], [0, '#22333F', 2.5, 'M86-92V-34M2-63H84M116.500-66V-34M150-64V-34']] },
-    { rear: 42, front: 160, tall: 0.46, parts: [['#E0A23A', 0, 0, 'M0-62H84L87-88Q88-92 92-92H124Q128-92 130-89L148-63 188-58Q196-56 197-48V-30H201V-22H-4V-31H0Z'],
+    { rear: 42, front: 160, tall: 0.46, parts: [['paint', 0, 0, 'M0-62H84L87-88Q88-92 92-92H124Q128-92 130-89L148-63 188-58Q196-56 197-48V-30H201V-22H-4V-31H0Z'],
       ['#FBF6EA', 0, 0, 'M93-86H105V-64H91ZM109-86H123L138-64H109Z'], [0, '#22333F', 2.5, 'M85-61V-27M0-44H84'], ['#22333F', 0, 0, 'M4-100Q4-104 8-104H76Q80-104 80-100V-86H4Z'],
       [0, '#3C5361', 5, 'M2-84H82M12-84V-60M72-84V-60'], ['#3C5361', 0, 0, 'M24-79H62V-69H24Z']] },
-    { rear: 38, front: 152, tall: 0.48, parts: [['#5F7A3C', 0, 0, 'M0-40V-84Q0-96 12-96H136Q146-96 151-86L165-62 186-57Q193-55 193-47V-42H199V-30H-5V-40Z'],
+    { rear: 38, front: 152, tall: 0.48, parts: [['paint', 0, 0, 'M0-40V-84Q0-96 12-96H136Q146-96 151-86L165-62 186-57Q193-55 193-47V-42H199V-30H-5V-40Z'],
       ['#FBF6EA', 0, 0, 'M12-88H48V-66H12ZM56-88H92V-66H56ZM112-88H136L149-64H112Z'], [0, '#22333F', 2.5, 'M102-93V-34M0-58H100M154-60V-34'], ['#22333F', 0, 0, 'M18-104H86V-97H18Z']] }
   ];
   MODELS.forEach(function (m) { m.parts.forEach(function (p) { p[3] = new Path2D(p[3]); }); });
@@ -64,12 +80,13 @@ window.BAD_ROAD_DRAW = (function () {
     ctx.restore();
   }
   // `face` runs from -1 to 1 while a truck turns around.
-  function truck(index, x, y, tilt, face, sink, spin) {
-    var m = MODELS[index], mid = (m.rear + m.front) / 2, wide = SIM.BASE / (m.front - m.rear), f = Math.abs(face) < 0.15 ? 0.15 : face;
+  function truck(who, x, y, tilt, face, sink, spin) { vehicle(LOOKS[who][0], COLORS[who], x, y, tilt, face, sink, spin); }
+  function vehicle(car, color, x, y, tilt, face, sink, spin) {
+    var m = MODELS[car], mid = (m.rear + m.front) / 2, wide = SIM.BASE / (m.front - m.rear), f = Math.abs(face) < 0.15 ? 0.15 : face;
     ctx.save(); ctx.translate(x, y); ctx.rotate(tilt); ctx.scale(f, 1);
     ctx.save(); ctx.translate(0, SIM.REACH - 3 + SIM.WHEEL); ctx.scale(wide, m.tall); ctx.translate(-mid, 0);
     m.parts.forEach(function (p) {
-      if (p[0]) { ctx.fillStyle = p[0]; ctx.fill(p[3]); }
+      if (p[0]) { ctx.fillStyle = p[0] === 'paint' ? color : p[0]; ctx.fill(p[3]); }
       if (p[1]) { ctx.strokeStyle = p[1]; ctx.lineWidth = p[2]; ctx.stroke(p[3]); }
     });
     ctx.restore();
@@ -326,7 +343,7 @@ window.BAD_ROAD_DRAW = (function () {
     ctx.fillStyle = '#FBF6EA'; ctx.beginPath(); ctx.roundRect(x - w / 2 - 3, y - 29, w + 6, 32, 9); ctx.fill();
     ctx.fillStyle = COLORS[who]; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 26, w, 26, 7); ctx.fill();
     shape(COLORS[who], [x - 7, y - 1, x + 7, y - 1, x, y + 8]);
-    text(words, x, y - 6, 22, who === 2 ? '#22333F' : '#FBF6EA');
+    text(words, x, y - 6, 22, INKS[who]);
   }
 
   // Draw onto a small canvas of its own, for the cards.
@@ -344,10 +361,11 @@ window.BAD_ROAD_DRAW = (function () {
       if (kind === 'weed') outlined(function () { weed(w + 4, h / 2, 16, 0); });
     });
   }
-  function truckIcon(canvas, index, wide) { onto(canvas, wide, wide * 0.62, function () { ctx.scale(wide / 112, wide / 112); ctx.translate(56, 34); outlined(function () { truck(index, 0, 0, 0, 1, [3, 3], 0.3); }); }); }
+  function truckIcon(canvas, who, wide) { carIcon(canvas, LOOKS[who][0], COLORS[who], wide); }
+  function carIcon(canvas, car, color, wide) { onto(canvas, wide, wide * 0.62, function () { ctx.scale(wide / 112, wide / 112); ctx.translate(56, 34); outlined(function () { vehicle(car, color, 0, 0, 0, 1, [3, 3], 0.3); }); }); }
 
   return {
-    NAMES: NAMES, COLORS: COLORS, use: function (c) { ctx = c; }, outlined: outlined, truck: truck, piece: piece, shots: shots, backdrop: backdrop, ground: ground, posts: posts,
+    NAMES: NAMES, COLORS: COLORS, INKS: INKS, EMOJI: EMOJI, PAINTS: PAINTS, CARS: CARS, dress: dress, proper: proper, carIcon: carIcon, use: function (c) { ctx = c; }, outlined: outlined, truck: truck, piece: piece, shots: shots, backdrop: backdrop, ground: ground, posts: posts,
     plot: plot, reach: reach, ghost: ghost, tag: tag, text: text, disc: disc, pieceIcon: pieceIcon, truckIcon: truckIcon, hash: hash
   };
 })();

@@ -29,13 +29,24 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   await until('the link joins', async function () { return (await one.innerText('#online-title')) === 'You’re in'; });
   await two.tap('#go-online'); await two.fill('#code', code.toLowerCase()); await two.tap('#join button');
   if (!await until('the phone joins', async function () { return (await two.innerText('#online-title')) === 'You’re in'; }, 25000)) console.log('the phone says:', await two.innerText('#online-note'));
-  await until('a wrong code says so', async function () { return /No game/.test(await lost.innerText('#online-note')); });
+  await until('a wrong code says so', async function () { return /Waiting for the host/.test(await lost.innerText('#online-title')); });
   check(await peek(host, function () { return window.BAD_ROAD.peek().net.seats.join(); }) === 'person,person,person,off', 'the host sees both guests');
-  await host.locator('#crew button').nth(3).click(); await snap(host, 'lobby'); await snap(two, 'lobby-phone');
+  await host.locator('#crew .role').nth(3).click();
+  // Choosing trucks: the link guest takes a plum pickup, the phone tries for plum too, and a computer gives up sage.
+  var looks = function (p) { return peek(p, function () { return JSON.stringify(window.BAD_ROAD_DRAW.NAMES) + window.BAD_ROAD.peek().net.looks.map(function (l) { return l[0]; }).join(''); }); };
+  await two.locator('#crew .look').nth(2).tap();
+  await one.locator('#crew .look').nth(1).click(); await one.click('#paints-4'); await until('a guest gets plum', async function () { return /Plum/.test(await looks(two)); }); await one.click('#cars-2');
+  check(await two.locator('#paints-4').isDisabled() && await two.locator('#garage').isVisible(), 'plum is taken for the others, and their garage stays open'); await snap(two, 'garage-phone');
+  await peek(two, function () { window.BAD_ROAD_NET.send({ t: 'look', car: 2, paint: 4 }); }); // As if both pressed at once.
+  await until('the same truck in another color is fine', async function () { return (await looks(host)) === '["Rust","Plum","Ochre","Sage"]0223'; });
+  await two.tap('#paints-3'); await until('a computer gives up its color', async function () { return (await looks(host)) === '["Rust","Plum","Sage","Ochre"]0223'; });
+  await until('all three agree on trucks', async function () { var l = await Promise.all([host, one, two].map(looks)); return l[0] === l[1] && l[1] === l[2]; });
+  check(await one.locator('#crew .look').nth(0).isDisabled(), 'guests can only change their own truck'); await one.click('#garage-done');
+   await snap(host, 'lobby'); await snap(two, 'lobby-phone');
   await host.click('#online-start');
   var all = [host, one, two];
   await until('everyone starts', async function () { return (await Promise.all(all.map(state))).every(function (s) { return s === 'pick'; }); });
-  await lost.fill('#code', code); await lost.click('#join button');
+  await lost.click('#online-back'); await lost.fill('#code', code); await lost.click('#join button');
   await until('a late joiner is told', async function () { return /already started/.test(await lost.innerText('#online-note')); });
   await lost.close();
 
@@ -71,7 +82,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   await Promise.all([play(host, 2), play(one, 2, true), play(two, 2, false, true)]);
   check(await state(two) === 'scores', 'a guest who never places does not hold up the round');
   f = await Promise.all([host, two].map(facts)); check(f[0] === f[1], 'round 2 is the same after a guest closed their page'); if (f[0] !== f[1]) console.log(f.join('\n'));
-  check(/Slate: (left|Trapped)/.test(await host.innerText('#bars')), 'the scores say who left'); check(await peek(host, function () { return window.BAD_ROAD.peek().game.kinds[1]; }) === 'computer', 'a computer took over');
+  check(/Plum: (left|Trapped)/.test(await host.innerText('#bars')), 'the scores say who left'); check(await peek(host, function () { return window.BAD_ROAD.peek().game.kinds[1]; }) === 'computer', 'a computer took over');
   await host.close();
   await until('the guest is told the host has gone', async function () { return /host was lost/.test(await two.innerText('#online-note')); }, 20000);
   await snap(two, 'lost-phone'); check(await two.locator('#choose').isVisible(), 'and can start again');
