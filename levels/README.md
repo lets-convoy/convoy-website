@@ -14,4 +14,5 @@ Levels run in the order `index.html` loads these files, top to bottom. To add on
 | `mud`, `ramps` | Chance per row of a mud patch or a ramp |
 | `lanes`, `cliff` | 3 or 4 lanes, and whether the near side is a drop |
 | `grip` | How fast steering bites. 12 is normal, 2.6 is ice |
+| `surface` | What the tires sound like: `road`, `dirt` (normal), `rock`, `sand` or `snow` |
 | `landmark` | `arch`, `spires`, `dome`, `falls`, `mine`, `cabin`, `lake`, `windmill` or `bridge` |

@@ -28,7 +28,8 @@
   var touch = window.matchMedia('(hover: none) and (pointer: coarse)');
   var finger = null, touchY = null;  // the finger that steers, and where it wants the lead truck
   var picked = 0;                    // the level chosen on the panel, on touch screens
-  var state = 'closed', frame = 0, last = 0, endedAt = 0, audio = null;
+  var state = 'closed', frame = 0, last = 0, endedAt = 0;
+  var SOUND = window.CONVOY_SOUND;
   var S, vw, vh, top, depth;         // screen scale, view size, road top and road depth
   var g, env;                        // the current run and its current level
 
@@ -138,6 +139,7 @@
     document.body.classList.add('playing');
     page.inert = true;
     fullscreen();
+    SOUND.start();
     resize();
     play(1);
   }
@@ -156,6 +158,7 @@
   function close() {
     if (state === 'closed') return;
     state = 'closed';
+    SOUND.quiet(); SOUND.sleep();
     cancelAnimationFrame(frame);
     root.hidden = true;
     document.body.classList.remove('playing');
@@ -179,6 +182,7 @@
   function pause() {
     if (state !== 'playing') return;
     state = 'paused';
+    SOUND.quiet();
     letGo();
     show('Paused', env.name + ', score ' + g.score.toLocaleString(), 'Keep driving', true);
   }
@@ -201,6 +205,7 @@
   }
 
   function go() {
+    SOUND.wake();
     if (touch.matches && state !== 'playing') fullscreen();
     if (picked && (state === 'paused' || state === 'over')) play(picked);
     else if (state === 'paused') resume();
@@ -227,6 +232,7 @@
     // Pressed just before landing: jump again on touchdown.
     if (g.z > 0) { g.jumpAt = g.time; return; }
     buzz(12);
+    SOUND.jump();
     g.vz = JUMP; g.z = 0.01;
     for (var i = 0; i < 5; i++) puff(g.x - 40 + i * 18, g.y, env.dust);
   }
@@ -234,18 +240,12 @@
   function honk() {
     if (state !== 'playing' || g.honk > 0.15) return;
     g.honk = 0.45;
+    var startled = false;
     g.things.forEach(function (o) {
-      if (o.kind === 'elk' && !o.run && o.x > g.x - 80 && o.x < g.x + 900) o.run = o.y < top + depth / 2 ? -1 : 1;
+      if (o.kind === 'elk' && !o.run && o.x > g.x - 80 && o.x < g.x + 900) { o.run = o.y < top + depth / 2 ? -1 : 1; startled = true; }
       if (o.kind === 'car' && o.x > g.x && o.x < g.x + 520) o.v = 900; // Slow traffic gets the message.
     });
-    try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      if (audio.resume) audio.resume();
-      var gain = audio.createGain(), t = audio.currentTime;
-      gain.gain.setValueAtTime(0.05, t); gain.gain.setValueAtTime(0.05, t + 0.25); gain.gain.linearRampToValueAtTime(0, t + 0.32);
-      gain.connect(audio.destination);
-      [311, 392].forEach(function (f) { var o = audio.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(gain); o.start(t); o.stop(t + 0.33); });
-    } catch (e) {}
+    SOUND.honk(startled && env.animal);
   }
 
   // ---------- The run ----------
@@ -306,6 +306,7 @@
     if (o.kind === 'elk') o.run = o.y < top + depth / 2 ? -1 : 1;
     else if (!WIDE[o.kind]) o.gone = true;
     burst({ x: g.x + 30, y: g.y }, '#FBF6EA', '#8FA3AB');
+    SOUND.crash(o.kind);
     buzz(g.convoy.length > 1 ? 90 : [120, 60, 200]);
     var lost = g.convoy.pop();
     g.wrecks.push({ model: lost.model, x: lost.x, y: lost.y, next: 0 });
@@ -321,6 +322,7 @@
     pop(g.x + 40, g.y - 80, (env.trail ? 'Trail badge earned! +' : 'Level complete! +') + bonus);
     g.things = [];
     g.wipe = 1.6;
+    SOUND.fanfare();
   }
 
   function update(dt) {
@@ -350,7 +352,7 @@
 
     if (g.z > 0) {
       g.vz -= GRAVITY * dt; g.z += g.vz * dt;
-      if (g.z <= 0) { g.z = 0; g.vz = 0; for (var n = 0; n < 7; n++) puff(g.x - 50 + n * 16, g.y, env.dust, 1.2); if (g.time - g.jumpAt < 0.16) jump(); }
+      if (g.z <= 0) { SOUND.land(g.vz < -500); g.z = 0; g.vz = 0; for (var n = 0; n < 7; n++) puff(g.x - 50 + n * 16, g.y, env.dust, 1.2); if (g.time - g.jumpAt < 0.16) jump(); }
     }
 
     g.trail.push({ x: g.x, y: g.y, z: g.z });
@@ -371,6 +373,7 @@
 
     while (!g.wipe && g.nextRow < g.x + vw + 200 && g.nextRow < g.finish - 380) addRow();
 
+    var wet = '';
     for (var i = 0; i < g.things.length && state === 'playing'; i++) {
       var o = g.things[i];
       if (o.v) { o.x += o.v * dt; if (o.v > 500 && o.x > g.x + vw + 200) o.gone = true; }
@@ -378,30 +381,33 @@
       var dx = Math.abs(o.x - g.x), dy = Math.abs(o.y - g.y);
       if (o.gone) continue;
       if (o.kind === 'can') {
-        if (dx < 66 && dy < 32) { o.gone = true; g.bonus += 50; g.fuel = Math.min(1, g.fuel + 0.3); pop(o.x, o.y - 50, '+50'); }
+        if (dx < 66 && dy < 32) { o.gone = true; g.bonus += 50; g.fuel = Math.min(1, g.fuel + 0.3); pop(o.x, o.y - 50, '+50'); SOUND.pickup(); }
       } else if (o.kind === 'truck') {
         if (dx < 80 && dy < 52 && g.convoy.length < 3) {
           o.gone = true;
           g.convoy.push({ model: o.model, x: o.x, y: o.y, z: 0, tow: true, settle: 0.8 });
           pop(o.x, o.y - 70, 'Hooked up!');
+          SOUND.hook();
         }
       } else if (o.kind === 'mud' || o.kind === 'ford') {
         if (g.z < 5 && (o.kind === 'ford' ? dx < 130 : dx < 72 * o.size && dy < 30)) {
           g.drag = o.kind === 'ford' ? 0.6 : 0.45;
+          wet = o.kind;
           if (Math.random() < dt * 40) puff(g.x + rand(-50, 50), g.y, o.kind === 'ford' ? '#CFE0DF' : '#5A4028', 1.3);
         }
       } else if (o.kind === 'ramp') {
-        if (dx < 40 && dy < 28 && !g.z) { g.vz = 540; g.z = 0.01; g.bonus += 25; pop(g.x, g.y - 70, 'Air! +25'); }
+        if (dx < 40 && dy < 28 && !g.z) { g.vz = 540; g.z = 0.01; g.bonus += 25; pop(g.x, g.y - 70, 'Air! +25'); SOUND.jump(); }
       } else if (g.blink) continue;
       else if (WIDE[o.kind]) { if (dx < 44 && g.z < (o.kind === 'ledge' ? 14 : 5)) hit(o); }
       else if (o.kind === 'elk') { if (dx < 62 && dy < 22) hit(o); }
       else if (dx < 40 + 20 * o.size && dy < 24) {
         if (g.z > (LOW[o.kind] ? 24 : 72)) continue;
-        if (g.boosting && o.kind !== 'car' && o.kind !== 'oncoming') { o.gone = true; g.bonus += 25; burst(o, env.dust, '#8FA3AB'); pop(o.x, o.y - 55, 'Smash! +25'); }
+        if (g.boosting && o.kind !== 'car' && o.kind !== 'oncoming') { o.gone = true; g.bonus += 25; burst(o, env.dust, '#8FA3AB'); pop(o.x, o.y - 55, 'Smash! +25'); SOUND.smash(o.kind); }
         else hit(o);
       }
     }
-    if (state !== 'playing') return; // The final score is already set.
+    if (state !== 'playing') { SOUND.quiet(); return; } // The final score is already set.
+    SOUND.frame({ speed: g.speed, cruise: cruise, boosting: g.boosting, vy: g.vy, air: g.z > 0, mud: wet === 'mud', ford: wet === 'ford', trucks: g.convoy.length }, env);
     if (!g.gate && g.x > g.finish) crossFinish();
     if (g.wipe) {
       var before = g.wipe;
@@ -899,6 +905,7 @@
       return;
     }
     if (e.code === 'KeyP' && !e.repeat) { if (state === 'playing') pause(); else if (state === 'paused') resume(); return; }
+    if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
     if (e.code === 'KeyH' && !e.repeat) { honk(); return; }
     if (KEYS[e.code] && state === 'playing') { e.preventDefault(); held[KEYS[e.code]] = true; }
   });
@@ -974,6 +981,19 @@
     });
     $('game-tiles').appendChild(b);
   });
+
+  function soundLabel() {
+    $('game-mute').setAttribute('aria-pressed', SOUND.muted());
+    $('game-sound').textContent = SOUND.muted() ? 'Sound: off' : 'Sound: on';
+  }
+  function toggleSound() {
+    SOUND.mute(!SOUND.muted());
+    soundLabel();
+    if (state === 'playing') pop(g.x, g.y - 80, SOUND.muted() ? 'Sound off' : 'Sound on');
+  }
+  soundLabel();
+  $('game-sound').addEventListener('click', toggleSound);
+  $('game-mute').addEventListener('click', toggleSound);
 
   playButton.addEventListener('click', open);
   again.addEventListener('click', go);

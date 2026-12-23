@@ -70,8 +70,15 @@
       <span id="game-level">Level 1</span><i><i id="game-progress"></i></i>
       <span class="keys">Boost</span><i class="keys"><i id="game-fuel"></i></i>
     </div>
+    <button id="game-mute" type="button" aria-label="Mute" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6a8.4 8.4 0 0 1 0 12"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/>
+      </svg>
+    </button>
     <button id="game-exit" class="keys" type="button">Exit</button>
-    <button id="touch-pause" class="touch" type="button">Pause</button>
+    <button id="touch-pause" class="touch" type="button" aria-label="Pause">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+    </button>
   </div>
   <div id="game-banner" class="banner">
     <strong id="banner-title"></strong>
@@ -88,6 +95,7 @@
     <div id="game-note"></div>
     <div class="actions">
       <button id="game-again" type="button"></button>
+      <button id="game-sound" type="button"></button>
       <button id="game-leave" type="button">Exit</button>
     </div>
     <div id="game-levels" class="levels"><span id="game-pick"></span><div id="game-tiles"></div></div>
@@ -253,6 +261,7 @@
 <script src="levels/southwest.js"></script>
 <script src="levels/heartland.js"></script>
 <script src="levels/california.js"></script>
+<script src="sound.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

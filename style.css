@@ -114,6 +114,7 @@ kbd {
   .keys, .gauges > .keys { display: none; }
   .touch { display: inline; }
   .pads.touch { display: flex; }
+  #touch-pause.touch { display: grid; }
 }
 
 /* The game, in game.js */
@@ -147,7 +148,12 @@ body.playing { overflow: hidden; overscroll-behavior: none; }
 }
 
 .hud b { display: block; font-size: 2.25rem; font-weight: 800; line-height: 0.9; font-variant-numeric: tabular-nums; }
-.hud button { margin-left: auto; pointer-events: auto; }
+.hud button { pointer-events: auto; }
+#game-mute, #touch-pause { flex: none; place-items: center; width: 48px; height: 48px; padding: 0; }
+#game-mute { display: grid; margin-left: auto; margin-right: -0.25rem; }
+#game-mute .off, #game-mute[aria-pressed="true"] .on { display: none; }
+#game-mute[aria-pressed="true"] .off { display: inline; }
+.game.night #game-mute { background: var(--slate); }
 
 .game.night .hud { color: var(--sky); }
 .game.night #game-exit { background: var(--slate); }
@@ -221,7 +227,7 @@ body.playing { overflow: hidden; overscroll-behavior: none; }
 #game-tiles button { padding: 0; border: 4px solid; font-size: 1.125rem; }
 #game-tiles button[aria-pressed="true"] { outline: 4px solid var(--night); outline-offset: 1px; }
 #game-tiles button:disabled { opacity: 0.22; cursor: default; }
-#game-leave { background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); }
+#game-sound, #game-leave { background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); }
 
 @media (max-width: 760px) {
   main {
@@ -233,6 +239,8 @@ body.playing { overflow: hidden; overscroll-behavior: none; }
   .logo { order: -1; justify-self: center; width: min(100%, 22rem); max-width: 38vh; }
   .ground { height: 24%; }
   .hud { font-size: 1.125rem; flex-wrap: wrap; gap: 0.75rem 1.25rem; }
+  .hud b { font-size: clamp(1.25rem, 5.6vw, 2.25rem); }
+  #game-mute { margin-right: -0.5rem; }
   .gauges { order: 1; width: 100%; grid-template-columns: max-content 1fr max-content 1fr; }
   .banner strong { font-size: 1.625rem; }
   .banner { top: calc(7.5rem + env(safe-area-inset-top)); width: calc(100% - 2rem); line-height: 1.35; }
@@ -245,10 +253,10 @@ body.playing { overflow: hidden; overscroll-behavior: none; }
 
 /* A phone on its side: everything in one slim row above and below the road */
 @media (max-height: 480px) and (orientation: landscape) {
-  .hud { flex-wrap: nowrap; top: 0.6rem; gap: 1.25rem; font-size: 1rem; }
-  .hud > div:not(.gauges) { display: flex; align-items: baseline; gap: 0.4rem; }
-  .hud b { font-size: 1.5rem; }
-  .gauges { order: 0; width: auto; grid-template-columns: max-content 6rem; }
+  .hud { flex-wrap: nowrap; top: 0.6rem; gap: 1rem; font-size: 1rem; }
+  .hud > div:not(.gauges) { white-space: nowrap; display: flex; align-items: baseline; gap: 0.4rem; }
+  .hud b { font-size: 1.25rem; }
+  .gauges { order: 0; width: auto; grid-template-columns: max-content clamp(2.5rem, 12vw, 7rem); }
   .banner { top: 3.75rem; width: max-content; padding: 0.4rem 1.25rem 0.5rem; font-size: 1.0625rem; line-height: 1.2; }
   .banner strong { font-size: 1.25rem; }
   .banner strong, .banner em { display: inline; margin: 0 0.3rem; }
@@ -261,4 +269,10 @@ body.playing { overflow: hidden; overscroll-behavior: none; }
   .actions { margin-top: 0.75rem; }
   .levels { margin-top: 0.75rem; }
   #game-pick { min-height: 0; }
+}
+
+/* The narrowest phones: keep the score and both buttons on one row */
+@media (max-width: 360px) {
+  .hud { column-gap: 0.75rem; font-size: 1rem; }
+  #game-mute { margin-right: -0.35rem; }
 }
