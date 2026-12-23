@@ -90,7 +90,7 @@
         : map.name + ' held out until convoy ' + s.wave + '. You stopped ' + s.stopped + ' trucks and scored ' + s.score.toLocaleString() + '.' + (record ? '' : ' The high score is ' + best.toLocaleString() + '.'), 'Play again');
     if (record) $('note').textContent += ' That’s a new high score!';
     $('more').hidden = !won; $('restart').hidden = false; $('share').hidden = false;
-    var mine = run = { score: s.score, wave: s.wave, map: map.name, won: won || s.wave > SIM.WAVES, record: record, stopped: s.stopped, marks: s.marks.slice() };
+    var mine = run = { score: s.score, wave: s.wave, map: map.name, won: won, record: record, stopped: s.stopped, marks: s.marks.slice() };
     $('recap').textContent = SHARE.text(run).split('\n').slice(2, -1).join('\n');
     photo = null;
     // Ready before it is asked for: phones only share straight from a tap.
@@ -256,7 +256,7 @@
 
   function draw() {
     var look = D.use(ctx, map.id), items = [], n;
-    D.clock(clock);
+    D.clock(clock, s.time);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     var sx = 0, sy = 0;
     if (shake > 0 && !still.matches) { sx = Math.sin(clock * 71) * 6 * shake * dpr; sy = Math.cos(clock * 57) * 4 * shake * dpr; }

@@ -13,7 +13,7 @@ window.PASS_DRAW = (function () {
     peak: [0, 0.35, 150, 1, 215, 0.72, 262, 0.86, 430, 0.1, 520, 0.5, 580, 0.36, 700, 0.8, 760, 0.6],
     mesa: [0, 0.18, 80, 0.18, 104, 0.74, 250, 0.74, 262, 0.5, 300, 0.42, 420, 0.3, 440, 1, 556, 1, 580, 0.24, 740, 0.18, 756, 0.52, 820, 0.52, 836, 0.18]
   };
-  var ctx, look = LOOKS.ophir, ratio = 0.5, rise = 38, UP = 38, time = 0, pass = 0;
+  var ctx, look = LOOKS.ophir, ratio = 0.5, rise = 38, UP = 38, time = 0, played = 0, pass = 0;
 
   function hash(n) { return Math.abs(Math.sin(n * 12.9898 + 4.1) * 43758.5453) % 1; }
   function shade(hex, k) {
@@ -203,7 +203,7 @@ window.PASS_DRAW = (function () {
     },
     weed: function (o, s) {
       shadow(0, 3, 26);
-      var hop = o.fired !== undefined && time - o.fired < 0.3 ? 4 : 0;
+      var hop = o.fired !== undefined && played - o.fired < 0.3 ? 4 : 0;
       lines(look.snow ? '#4F6672' : '#5A3A26', 3, [[-20, 6, -20, -14], [0, 14, 0, -6], [20, 6, 20, -14], [-22, -8, 0, 1, 22, -8]]);
       weed(-9, 5, 10, hop); if (o.level > 1) weed(-1, -7, 9, 1); weed(9, 6 - hop, 11 + o.level, 2 + hop);
     },
@@ -218,7 +218,7 @@ window.PASS_DRAW = (function () {
       var c = look.stone, h = 24 + o.level * 5;
       shape(c[0], [-24, 2, -20, -h, 2, -h + 9, 2, 16]); shape(c[1], [2, 16, 2, -h + 9, 23, -h - 1, 25, 2]);
       shape(shade(c[0], 1.35), [-20, -h, 1, -h - 10, 23, -h - 1, 2, -h + 9]);
-      if (o.fired === undefined || time - o.fired > 0.9) boulder(2, -h + 5, 9 + o.level * 1.5, 0, ['#C9774B', '#7E3B27']);
+      if (o.fired === undefined || played - o.fired > 0.9) boulder(2, -h + 5, 9 + o.level * 1.5, 0, ['#C9774B', '#7E3B27']);
     },
     storm: function (o, s) {
       shadow(0, 3, 26);
@@ -326,7 +326,8 @@ window.PASS_DRAW = (function () {
     elk: function () { var a = arguments; outlined(function () { elk.apply(null, a); }); }, poly: poly, disc: disc, lines: lines,
     use: function (context, mapId) { ctx = context; if (mapId) look = LOOKS[mapId]; return look; },
     tilt: function (r) { if (r) { ratio = r; rise = 38 + (r - 0.5) * 90; } return ratio; },
-    clock: function (t) { time = t; },
+    // Two clocks: one for things that always move, and the game's own, which pauses and can run at double speed.
+    clock: function (t, game) { time = t; played = game; },
     TOP: TOP,
     // A picture of a piece for its button.
     icon: function (canvas, kind) {

@@ -132,7 +132,7 @@
     var no = this.refuse(kind, c);
     if (no) return no;
     this.power -= PIECES[kind].cost;
-    this.board[c] = { kind: kind, cell: c, level: 1, spent: PIECES[kind].cost, wait: 0.4, born: this.time, wave: this.wave, joined: 1 };
+    this.board[c] = { kind: kind, cell: c, level: 1, spent: PIECES[kind].cost, wait: 0.4, born: this.time, wave: this.running ? -1 : this.wave, joined: 1 };
     this.reroute();
     return '';
   };
@@ -143,7 +143,7 @@
     this.power -= cost; o.spent += cost; o.level++;
     return true;
   };
-  // Full price back until the next convoy sets off, then most of it.
+  // Full price back until it has seen a convoy, then most of it.
   P.refund = function (o) { return !this.running && o.wave === this.wave ? o.spent : Math.floor(o.spent * 0.7); };
   P.remove = function (c) {
     var o = this.board[c];
@@ -211,12 +211,12 @@
     Object.keys(this.board).forEach(function (k) {
       var o = s.board[k], K = PIECES[o.kind];
       if (!K || o.kind === 'peak') return;
-      var at = { x: k % N, y: (k / N) | 0 }, power = Math.pow(1.75, o.level - 1);
+      var at = { x: k % N, y: (k / N) | 0 }, power = Math.pow(1.75, o.level - 1) * (o.kind === 'river' ? 1 + 0.12 * Math.min(7, o.joined - 1) : 1);
       if (o.kind === 'river' || o.kind === 'storm') {
         s.trucks.forEach(function (t) {
           if (t.down || t.gone) return;
           if (o.kind === 'river' ? Math.abs(t.x - at.x) > 0.5 || Math.abs(t.y - at.y) > 0.5 : dist2(t, at) > K.reach) return;
-          if (o.kind === 'river') { t.wet = true; power *= 1 + 0.12 * Math.min(7, o.joined - 1); }
+          if (o.kind === 'river') t.wet = true;
           t.slow = Math.min(t.slow, K.slow[o.level - 1]);
           s.hurt(t, K.drain * power * dt, 'drain');
         });
