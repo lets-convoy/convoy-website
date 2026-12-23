@@ -8,13 +8,14 @@
 <meta name="description" content="Everyone adds a piece to the trail, then everyone has to drive it. A party game for 1 to 4 people.">
 <meta name="theme-color" content="#F3E6CB">
 <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <canvas id="view" aria-label="The trail"></canvas>
 
 <div class="hud" id="hud">
   <div id="chips"></div>
+  <button id="refresh" type="button" hidden></button>
   <span id="timer" role="timer" hidden></span>
   <span id="round"></span>
   <button id="mute" class="square" type="button" aria-label="Mute" aria-pressed="false">
@@ -55,6 +56,13 @@
   </div>
   <p class="small">You score by getting through, and by trapping rivals. If everybody gets through, nobody scores.</p>
 </main>
+
+<section id="garage" class="panel" hidden>
+  <h2 id="garage-title"></h2>
+  <div id="cars" role="group" aria-label="Truck"></div>
+  <div id="paints" role="group" aria-label="Color"></div>
+  <div class="actions"><button id="garage-done" class="main" type="button">Done</button></div>
+</section>
 
 <section id="online" class="panel" hidden>
   <h2 id="online-title"></h2>
@@ -116,15 +124,15 @@
   </div>
 </section>
 
-<script src="sim.js"></script>
-<script src="trails.js"></script>
-<script src="pieces.js"></script>
-<script src="rules.js"></script>
-<script src="bots.js"></script>
-<script src="draw.js"></script>
-<script src="sound.js"></script>
-<script src="share.js"></script>
-<script src="net.js"></script>
-<script src="game.js"></script>
+<script src="sim.js?v=3"></script>
+<script src="trails.js?v=3"></script>
+<script src="pieces.js?v=3"></script>
+<script src="rules.js?v=3"></script>
+<script src="bots.js?v=3"></script>
+<script src="draw.js?v=3"></script>
+<script src="sound.js?v=3"></script>
+<script src="share.js?v=3"></script>
+<script src="net.js?v=3"></script>
+<script src="game.js?v=3"></script>
 </body>
 </html>

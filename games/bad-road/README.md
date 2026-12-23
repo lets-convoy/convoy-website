@@ -17,11 +17,19 @@ A party platformer with the Convoy trucks. Each round everyone picks a piece and
 
 Finishing is worth 3, being first through 1 more, and each rival your trap catches 1. Nobody scores if everybody gets through. First to 15 wins, or whoever leads after 12 rounds. A rival who falls within 2.5 seconds of touching your mud, elk or spring counts as caught.
 
+## Trucks and colors
+
+Four trucks and eight colors, listed at the top of `draw.js`. A driver is named after their color, so no two drivers can share one, though any number can drive the same truck. A person's color is locked to everyone else. A computer's can be taken, and it gets the old one in exchange. Online, the host settles it.
+
 ## Online play
 
 One device hosts, and up to three others join with a link (`#join-CODE`) or the code. They connect directly over WebRTC. PeerJS's free public service only introduces them, along with the public STUN and TURN servers in PeerJS's defaults. To use our own, set `SERVICE` in `net.js`.
 
 The host deals, checks placements, runs the computer drivers and keeps score. Each device drives its own truck and reports its position 20 times a second, so nobody's controls lag. If a guest leaves, a computer takes over. If the host leaves, the game ends. Raise `VERSION` in `net.js` whenever the messages change.
+
+A phone loses its line to PeerJS while the host is in another app, usually sending the link. So a friend's device keeps trying for ten minutes, and the host reconnects under the same code on return, even after a reload.
+
+Raise every `?v=` number in `index.html` with each release. Open copies look for a higher number when they open, return to the menu or meet another version, and then reload themselves.
 
 People have 20 seconds to pick and 30 to place (`PICK` and `PLACE` in `rules.js`). When time runs out a piece is picked at random, or goes down where it's held, or is skipped if it can't go there.
 
@@ -29,7 +37,9 @@ People have 20 seconds to pick and 30 to place (`PICK` and `PLACE` in `rules.js`
 
 - `node tests/check.js [games] [easy|normal|hard]` plays whole games without a screen, and fails if any trail can't be finished bare. Run it after changing the driving, a trail or a piece.
 - `node tests/play.js <desktop|two|upright|sideways> [folder]` plays the real page in a browser (needs Playwright), and saves pictures if given a folder.
+- `node tests/trucks.js [folder]` checks choosing trucks and colors.
 - `node tests/timer.js [folder]` checks the countdowns, and placing pieces in the air.
+- `node tests/joining.js` checks joining while the host is away, reloading or offline (`PUBLIC=1` as below).
 - `node tests/online.js [folder]` plays online with three browser sessions and a local PeerJS server (needs `npm install peer`). `PUBLIC=1` uses the public service.
 - `node tests/speed.js [slowdown]` times it with the processor slowed down.
 
