@@ -33,7 +33,7 @@
   var finger = null, touchY = null;  // the finger that steers, and where it wants the lead truck
   var picked = 0;                    // the level chosen on the panel, on touch screens
   var state = 'closed', frame = 0, last = 0, endedAt = 0;
-  var SOUND = window.CONVOY_SOUND;
+  var SOUND = window.CONVOY_SOUND, SHARE = window.CONVOY_SHARE;
   var S, vw, vh, top, depth;         // screen scale, view size, road top and road depth
   var g, env;                        // the current run and its current level
 
@@ -102,7 +102,7 @@
     resize();
     g = {
       time: 0, x: 0, y: laneY(1), vy: 0, z: 0, vz: 0, speed: cruising(level), screenX: vw * seat(),
-      start: level, level: level, score: 0, bonus: 0, fuel: 0.5, boosting: false, honk: 0, drag: 1, jumpAt: -1, safe: 1, blink: 0, wipe: 0,
+      start: level, level: level, marks: [], score: 0, bonus: 0, fuel: 0.5, boosting: false, honk: 0, drag: 1, jumpAt: -1, safe: 1, blink: 0, wipe: 0,
       convoy: [], trail: [], things: [], wrecks: [], puffs: [], pops: []
     };
     for (var i = 0; i < 3; i++) g.convoy.push({ model: i, x: -i * GAP, y: g.y, z: 0, tow: false });
@@ -186,9 +186,33 @@
   }
 
   var resumeText = '';
+  // The recap to share, on the end screen only.
+  var run = null, photo = null;
+  function recap(result) {
+    var mine = run = result;
+    photo = null;
+    $('game-recap').textContent = SHARE.text(run).split('\n').slice(2, -1).join('\n');
+    $('game-share').hidden = false;
+    // Taken once the dust starts to settle, and ready before it is asked for: phones only share straight from a tap.
+    setTimeout(function () {
+      if (state === 'over' && run === mine) photo = SHARE.picture(canvas, (top + depth / 2) / vh, run);
+    }, 500);
+  }
+  function shareWith(id, task) {
+    var b = $(id), label = b.innerHTML;
+    b.addEventListener('click', function () {
+      if (state !== 'over') return;
+      function say(words) {
+        if (!words) return;
+        b.textContent = words;
+        clearTimeout(b.timer); b.timer = setTimeout(function () { b.innerHTML = label; }, 2000);
+      }
+      task().then(say, function () { say('Didn’t work'); });
+    });
+  }
   function show(heading, text, button, levels) {
     title.textContent = heading; note.textContent = text; again.textContent = button;
-    banner.hidden = true; picked = 0; resumeText = button;
+    banner.hidden = true; $('game-share').hidden = true; picked = 0; resumeText = button;
     picker.hidden = !levels || unlocked < 2;
     $('game-pick').textContent = 'Pick a level to start from';
     [].forEach.call(picker.querySelectorAll('button'), function (b, i) { b.disabled = i >= unlocked; b.setAttribute('aria-pressed', false); });
@@ -220,6 +244,8 @@
     hud();
     show(record ? 'New high score!' : 'Convoy stranded',
       'You scored ' + g.score.toLocaleString() + ' and made it to ' + env.name + ', level ' + g.level + '.' + (record ? '' : ' The high score is ' + best.toLocaleString() + '.'), 'Drive again', true);
+    g.marks.push(0);
+    recap({ score: g.score, level: g.level, name: env.name, place: env.place, start: g.start, record: record, marks: g.marks });
   }
 
   function go() {
@@ -427,6 +453,7 @@
 
   function crossFinish() {
     g.gate = true;
+    g.marks.push(g.convoy.length);
     var bonus = 200 + 100 * g.convoy.length;
     g.bonus += bonus;
     pop(g.x + 40, g.y - 80, (env.trail ? 'Trail badge earned! +' : 'Level complete! +') + bonus);
@@ -1232,6 +1259,12 @@
   $('game-mute').addEventListener('click', toggleSound);
 
   playButton.addEventListener('click', open);
+  shareWith('share-text', function () { return SHARE.shareText(run, touch.matches); });
+  shareWith('share-picture', function () {
+    var taken = photo || (photo = SHARE.picture(canvas, (top + depth / 2) / vh, run));
+    return taken.then(function (blob) { return SHARE.sharePicture(blob, run, touch.matches); });
+  });
+
   again.addEventListener('click', go);
   $('game-exit').addEventListener('click', close);
   $('game-leave').addEventListener('click', close);
