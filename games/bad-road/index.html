@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bad Road</title>
+<meta name="claude:search" content="Bad Road, a party platformer with trucks, from the Convoy games. Each round everyone adds one piece to the trail, such as a log, a ramp, a cactus or a rockslide, then everyone tries to drive it. Nobody scores if everybody gets through. For 1 to 4 people on one computer or phone, with computer-driven rivals. Flat cream, slate, ochre and rust mountains seen from the side. Also: trap-building, couch multiplayer.">
+<meta name="description" content="Everyone adds a piece to the trail, then everyone has to drive it. A party game for 1 to 4 people.">
+<meta name="theme-color" content="#F3E6CB">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="The trail"></canvas>
+
+<div class="hud" id="hud">
+  <div id="chips"></div>
+  <span id="round"></span>
+  <button id="mute" class="square" type="button" aria-label="Mute" aria-pressed="false">
+    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6a8.4 8.4 0 0 1 0 12"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/>
+    </svg>
+  </button>
+  <button id="pause" class="square" type="button" aria-label="Pause">
+    <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+  </button>
+</div>
+
+<div id="banner" class="banner" aria-live="polite" hidden></div>
+
+<div id="placing" class="pads" hidden>
+  <button id="turn" type="button">Turn</button>
+  <button id="put" class="main" type="button">Place</button>
+</div>
+<div id="driving" class="pads" hidden>
+  <div id="steer" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor"><path d="M16 4v16L5 12z"/></svg>
+    <svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor"><path d="M8 4v16l11-8z"/></svg>
+  </div>
+  <button id="jump" class="main" type="button">Jump</button>
+</div>
+
+<main id="menu" class="panel">
+  <h1>Bad Road</h1>
+  <p>Everyone adds a piece to the trail. Then everyone has to drive it.</p>
+  <div id="drivers"></div>
+  <div class="row" id="skill" role="group" aria-label="How well the computer drives"><span>Computer drivers</span></div>
+  <div class="actions">
+    <button id="start" class="main" type="button">Start</button>
+    <a class="button plain" href="../../">All games</a>
+  </div>
+  <p class="small">You score by getting through, and by trapping rivals. If everybody gets through, nobody scores.</p>
+</main>
+
+<section id="pick" class="panel wide" aria-live="polite" hidden>
+  <h2 id="pick-title"></h2>
+  <div id="offers"></div>
+  <p id="pick-about" class="small"></p>
+</section>
+
+<section id="pass" class="panel" hidden>
+  <canvas id="pass-truck"></canvas>
+  <h2 id="pass-title"></h2>
+  <p id="pass-note"></p>
+  <div class="actions"><button id="pass-go" class="main" type="button">Drive</button></div>
+</section>
+
+<section id="scores" class="panel" aria-live="polite" hidden>
+  <h2 id="scores-title"></h2>
+  <p id="scores-note"></p>
+  <div id="bars"></div>
+  <div class="actions" id="end-share" hidden>
+    <div id="recap" aria-hidden="true"></div>
+    <button id="share-text" class="main" type="button">Share</button>
+    <button id="share-picture" class="plain" type="button"><span class="keys">Copy picture</span><span class="touch">Share picture</span></button>
+  </div>
+  <div class="actions">
+    <button id="next" class="main" type="button"></button>
+    <button id="change" class="plain" type="button" hidden>Change drivers</button>
+    <a id="leave" class="button plain" href="../../" hidden>All games</a>
+  </div>
+</section>
+
+<section id="paused" class="panel" hidden>
+  <h2>Paused</h2>
+  <div id="keys" class="small"></div>
+  <div class="actions">
+    <button id="resume" class="main" type="button">Keep playing</button>
+    <button id="sound" class="plain" type="button"></button>
+    <button id="quit" class="plain" type="button">Start over</button>
+    <a class="button plain" href="../../">All games</a>
+  </div>
+</section>
+
+<script src="sim.js"></script>
+<script src="trails.js"></script>
+<script src="pieces.js"></script>
+<script src="rules.js"></script>
+<script src="bots.js"></script>
+<script src="draw.js"></script>
+<script src="sound.js"></script>
+<script src="share.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
