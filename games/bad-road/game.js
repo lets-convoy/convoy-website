@@ -73,7 +73,8 @@
 
   window.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
-    if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) { if (e.code === 'KeyP' && paused) resume(); else pause(); } return; }
+    if (e.code === 'Escape' || e.code === 'KeyP') { if ($('help').open && e.code === 'Escape') return; // Closes the help by itself.
+      if (!e.repeat) { if (e.code === 'KeyP' && paused) resume(); else pause(); } return; }
     if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
     if (paused || ['pick', 'place', 'ready', 'drive'].indexOf(state) < 0) return;
     var used = false;
@@ -108,7 +109,7 @@
       Object.keys(now).forEach(function (a) {
         if (now[a] && !h.was[a]) {
           if (a === 'start') { if (paused) resume(); else pause(); }
-          else if (paused || ['pick', 'place', 'ready', 'drive'].indexOf(state) < 0) { if (a === 'ok') { var m = document.querySelector('.panel:not([hidden]) .actions:not([hidden]):last-of-type .main') || document.querySelector('.panel:not([hidden]) .main'); if (m) m.click(); } }
+          else if (paused || ['pick', 'place', 'ready', 'drive'].indexOf(state) < 0) { if (a === 'ok') { if ($('help').open) { unhelp(); return; } var m = document.querySelector('.panel:not([hidden]) .actions:not([hidden]):last-of-type .main') || document.querySelector('.panel:not([hidden]) .main'); if (m) m.click(); } }
           else if (a !== 'jump') press(h.who, a);
         }
         if (a !== 'start') h.held[a] = now[a];
@@ -244,7 +245,7 @@
   window.addEventListener('gamepaddisconnected', function () { if (state === 'menu') drivers(); });
 
   // The stage chooser, in the menu and the host's lobby. The stage itself shows behind it.
-  function visit(i) { trail = TRAILS[i] || TRAILS[0]; document.body.classList.toggle('dark', !!window.BAD_ROAD_THEMES[trail.theme].night); }
+  function visit(i) { trail = TRAILS[i] || TRAILS[0]; DRAW.enter(trail); document.body.classList.toggle('dark', !!window.BAD_ROAD_THEMES[trail.theme].night); }
   function stages() {
     if (stage >= 0) visit(stage);
     [].forEach.call(document.querySelectorAll('.stage'), function (box) {
@@ -274,7 +275,7 @@
     else { NET.send({ t: 'begin', seats: net.seats, looks: net.looks, trail: TRAILS.indexOf(trail) }); start(net.seats); }
   }
   function start(kinds) {
-    SOUND.wake(); setTimeout(SOUND.start, 400); paused = false;
+    SOUND.wake(); setTimeout(SOUND.start, 400); paused = false; unhelp();
     hands = deal(kinds.map(function (s, i) { return net && s === 'person' && i !== net.me ? 'computer' : s; })); letGo();
     if (touch.matches && document.documentElement.requestFullscreen) { var r = document.documentElement.requestFullscreen(); if (r && r.catch) r.catch(function () {}); }
     g = { seats: [], points: [], round: 0, pieces: [], ids: 1, hopeless: false, path: null, history: [], trucks: [], time: 0, kinds: kinds.slice(), far: {} };
@@ -295,7 +296,7 @@
   function nextRound(dealt) {
     g.round++; g.trucks = []; g.bumps = {}; puffs = []; pops = []; falls = [];
     show('scores', false); show('driving', false); show('placing', false);
-    g.offers = dealt ? dealt.offers : RULES.offers(g.seats.length, g.round, g.hopeless, Math.random);
+    g.offers = dealt ? dealt.offers : RULES.offers(g.seats.length, g.round, g.hopeless, Math.random, trail);
     g.queue = dealt ? dealt.queue : RULES.order(g.points).map(function (n) { return g.seats[n]; });
     if (dealt) { g.round = dealt.round; g.points = dealt.points; g.pieces = dealt.pieces; g.world = PIECES.world(trail, g.pieces); }
     else if (net) NET.send({ t: 'round', round: g.round, offers: g.offers, queue: g.queue, points: g.points, pieces: g.pieces });
@@ -322,7 +323,7 @@
     if (g.offers[g.at].taken) look(1, true);
     g.offers.forEach(function (o, i) {
       var b = document.createElement('button'), c = document.createElement('canvas');
-      b.type = 'button'; b.append(c, PIECES.KINDS[o.kind].name); b.disabled = !!o.taken || !mine; b.tabIndex = -1;
+      b.type = 'button'; b.append(c, PIECES.on(trail, o.kind).name); b.disabled = !!o.taken || !mine; b.tabIndex = -1;
       b.style.setProperty('--of', COLORS[who]);
       if (o.taken) { b.className = 'taken'; b.style.setProperty('--by', COLORS[o.by]); }
       else if (mine && i === g.at && !touch.matches) b.className = 'at';
@@ -335,7 +336,7 @@
   function mark() {
     var mine = person(g.queue[0]);
     [].forEach.call($('offers').children, function (b, i) { b.classList.toggle('at', mine && !touch.matches && i === g.at && !g.offers[i].taken); });
-    var about = PIECES.KINDS[g.offers[g.at].kind];
+    var about = PIECES.on(trail, g.offers[g.at].kind);
     $('pick-about').textContent = mine && !touch.matches ? about.about : '';
   }
   function look(way, quiet) {
@@ -372,11 +373,11 @@
     var list = active(), h = list[0];
     show('placing', touch.matches && !!h && state === 'place');
     if (!h) { var b = g.hands.filter(function (p) { return !p.done; })[0]; if (b) say(human(b.who) && net ? 'Waiting for ' + NAMES[b.who] : NAMES[b.who] + ' is building'); return; }
-    var name = PIECES.KINDS[h.kind].name, many = g.seats.filter(person).length > 1;
+    var name = PIECES.on(trail, h.kind).name, many = g.seats.filter(person).length > 1;
     show('turn', PIECES.KINDS[h.kind].turns > 1);
     if (touch.matches) say((many ? NAMES[h.who] + ': place' : 'Place') + ' your piece', name + '. Drag to move it');
     else if (list.length > 1) say('Place your pieces', keysFor(list));
-    else say('Place your piece', PIECES.KINDS[h.kind].about + '<br>' + keysFor(list));
+    else say('Place your piece', PIECES.on(trail, h.kind).about + '<br>' + keysFor(list));
   }
   function keysFor(list) {
     return list.map(function (h) {
@@ -588,7 +589,7 @@
       for (i = 0; i < 16; i++) puff(t.x + rand(-30, 30), t.y + rand(-20, 20), i % 2 ? '#F3E6CB' : '#8FA3AB', 1.7);
     }
     var y = Math.min(t.y - 60, 900);
-    if (by !== undefined && by !== null) pop(t.x, y, by === t.who ? 'Caught by their own ' + PIECES.KINDS[t.killer.kind].name.toLowerCase() + '!' : 'Trapped by ' + NAMES[by] + '!');
+    if (by !== undefined && by !== null) pop(t.x, y, by === t.who ? 'Caught by their own ' + PIECES.on(trail, t.killer.kind).name.toLowerCase() + '!' : 'Trapped by ' + NAMES[by] + '!');
     else pop(t.x, y, NAMES[t.who] + ' is out');
   }
 
@@ -610,7 +611,7 @@
     g.seats.map(function (w, i) { return i; }).sort(function (a, b) { return end ? g.points[b] - g.points[a] : a - b; }).forEach(function (i) {
       var row = document.createElement('div'), c = document.createElement('canvas'), why = document.createElement('span'), bar = document.createElement('i'), n = document.createElement('b'), t = g.trucks[i];
       row.className = 'bar'; row.style.setProperty('--of', COLORS[g.seats[i]]);
-      why.textContent = NAMES[g.seats[i]] + (net && g.seats[i] === net.me ? ' (you): ' : ': ') + (r.parts[i].length ? r.parts[i].map(function (p) { return p[0] + ' +' + p[1]; }).join(', ') : t.done ? 'finished' : { fell: 'fell', cactus: 'hit a cactus', weed: 'hit by a tumbleweed', rock: 'hit by a rock', time: 'ran out of time', left: 'left the game' }[t.dead]);
+      why.textContent = NAMES[g.seats[i]] + (net && g.seats[i] === net.me ? ' (you): ' : ': ') + (r.parts[i].length ? r.parts[i].map(function (p) { return p[0] + ' +' + p[1]; }).join(', ') : t.done ? 'finished' : { fell: 'fell', cactus: PIECES.on(trail, 'cactus').hit, weed: PIECES.on(trail, 'weed').hit, rock: PIECES.on(trail, 'slide').hit, time: 'ran out of time', left: 'left the game' }[t.dead]);
       var old = document.createElement('i'), fresh = document.createElement('i');
       old.style.width = before[i] / scale * 100 + '%'; fresh.style.width = r.points[i] / scale * 100 + '%'; if (r.points[i]) fresh.className = 'new';
       bar.append(old, fresh); n.textContent = g.points[i]; row.append(c, why, n, bar); box.appendChild(row); DRAW.truckIcon(c, g.seats[i], 56);
@@ -649,6 +650,32 @@
     return c;
   }
 
+  // ---------- Help ----------
+
+  // Written from the rules, keys and pieces themselves, so it stays true when they change.
+  function help() {
+    function rows(list) { return '<table>' + list.map(function (r) { return '<tr><th scope="row">' + r[0] + '</th><td>' + r[1] + '</td></tr>'; }).join('') + '</table>'; }
+    function key(k) { return '<kbd>' + k + '</kbd>'; }
+    var out = '<ol><li><b>Pick</b> a piece. Whoever’s behind goes first. You get ' + RULES.PICK + ' seconds.</li><li><b>Place</b> it on the trail, to help yourself or to trap the others. You get ' + RULES.PLACE + ' seconds.</li><li><b>Drive</b> to the flag within ' + RULES.LIMIT + ' seconds.</li></ol>' +
+      '<p>Pieces stay until someone blows them up. First to ' + RULES.TARGET + ' points wins.</p><h3>Points</h3>' +
+      rows([['Reach the flag', '+3'], ['First there, or the only one', '+1'], ['Each rival your pieces wreck', '+1'], ['Everybody gets through', 'Nobody scores']]) + '<h3>Controls</h3>';
+    if (touch.matches) out += rows([['Pick', 'Tap a piece'], ['Place', 'Drag it, then press Place. Some pieces have a Turn button'], ['Drive', 'Hold the arrows'], ['Jump', 'Hold for a higher jump']]);
+    else out += '<div class="keys-table"><table><tr><td></td><th scope="col">Drive</th><th scope="col">Jump, pick, place</th><th scope="col">Move a piece</th><th scope="col">Turn it</th></tr>' +
+      SETS.map(function (s, i) { return '<tr><th scope="row">Player ' + (i + 1) + '</th>' + [0, 1, 2, 3].map(function (n) { return '<td>' + key(s.says[n]) + '</td>'; }).join('') + '</tr>'; }).join('') +
+      '<tr><th scope="row">Gamepad</th><td>Stick</td><td>' + key('A') + '</td><td>Stick</td><td>' + key('B') + '</td></tr></table></div><p>On your own, either of the first two sets works, and so does the mouse for pieces. ' + key('P') + ' pauses and ' + key('M') + ' mutes.</p>';
+    out += '<p>Hold jump for longer to go higher. You can steer in the air.</p><h3>Pieces on ' + trail.name + '</h3><p>Every stage has its own.</p><div id="help-pieces"></div>';
+    $('help-text').innerHTML = out;
+    Object.keys(PIECES.KINDS).forEach(function (k) {
+      var box = document.createElement('div'), c = document.createElement('canvas'), words = document.createElement('p'), name = document.createElement('b');
+      name.textContent = PIECES.on(trail, k).name; words.append(name, PIECES.on(trail, k).about); box.append(c, words); $('help-pieces').appendChild(box); DRAW.pieceIcon(c, k);
+    });
+    letGo(); $('help').showModal(); $('help').scrollTop = 0; $('help-title').focus({ preventScroll: true });
+  }
+  function unhelp() { if ($('help').open) $('help').close(); }
+  [].forEach.call(document.querySelectorAll('.ask'), function (b) { b.addEventListener('click', help); });
+  $('help-close').addEventListener('click', unhelp);
+  $('help').addEventListener('click', function (e) { if (e.target === this) unhelp(); }); // Outside it.
+
   // ---------- Pausing and sound ----------
 
   function pause() {
@@ -659,7 +686,7 @@
     if (net) $('keys').innerHTML += '<br>The game carries on while this is open.';
     if (!touch.matches) $('resume').focus();
   }
-  function resume() { if (!paused) return; paused = false; last = 0; show('paused', false); SOUND.wake(); if (document.activeElement) document.activeElement.blur(); }
+  function resume() { if (!paused) return; unhelp(); paused = false; last = 0; show('paused', false); SOUND.wake(); if (document.activeElement) document.activeElement.blur(); }
   function soundLabel() { $('mute').setAttribute('aria-pressed', SOUND.muted()); $('sound').textContent = SOUND.muted() ? 'Sound: off' : 'Sound: on'; }
   function toggleSound() { SOUND.mute(!SOUND.muted()); soundLabel(); }
   soundLabel();

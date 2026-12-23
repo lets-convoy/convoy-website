@@ -141,15 +141,94 @@ window.BAD_ROAD_DRAW = (function () {
     ctx.lineCap = 'butt'; for (var i = 1; i * 20 < w; i++) line('#5A3A26', 2.5, [x + i * 20, y, x + i * 20, y + h]);
   }
 
+  // How this stage draws a kind of piece. See BAD_ROAD_KITS in trails.js.
+  var kit = {};
+  function enter(trail) {
+    env = window.BAD_ROAD_THEMES[trail.theme]; rim = env.rim || '#FBF6EA'; kit = {};
+    Object.keys(PIECES.KINDS).forEach(function (k) { kit[k] = PIECES.on(trail, k).look; });
+  }
+  function oval(color, x, y, rx, ry) { ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); }
+
+  // Things to steer clear of, one cell wide and two tall, standing at x, y.
+  var SPIKES = {
+    cactus: function (x, y) { cactus(x, y, 1.18); },
+    post: function (x, y) {
+      shape('#7E5636', [x - 11, y, x - 11, y - 52, x - 7, y - 66, x - 3, y - 50, x + 2, y - 70, x + 6, y - 54, x + 11, y - 62, x + 11, y]);
+      ctx.lineCap = 'round'; line('#5A3A26', 2.5, [x - 5, y - 8, x - 5, y - 42, x + 5, y - 14, x + 5, y - 48]); shape('#C98529', [x - 11, y - 26, x - 20, y - 40, x - 11, y - 37]); shape('#C98529', [x + 11, y - 20, x + 20, y - 35, x + 11, y - 32]);
+    },
+    ice: function (x, y) {
+      [[-11, 34, 8], [11, 42, 8], [0, 68, 11]].forEach(function (s) { shape('#7FB4C6', [x + s[0] - s[2], y, x + s[0], y - s[1], x + s[0] + s[2], y]); shape('#DCEEF2', [x + s[0] - s[2], y, x + s[0], y - s[1], x + s[0] - 1, y]); });
+    },
+    wire: function (x, y) {
+      ctx.fillStyle = '#7E5636'; ctx.fillRect(x - 5, y - 70, 10, 70); ctx.lineCap = 'round';
+      [-14, -34, -54].forEach(function (d, i) { var k = i % 2 ? 5 : -5; line('#8FA3AB', 3, [x - 20, y + d - k, x + 20, y + d + k]); [-14, 13].forEach(function (o) { var q = y + d + k * o / 20; line('#8FA3AB', 2.5, [x + o - 4, q - 7, x + o + 4, q + 7, x + o + 4, q - 7, x + o - 4, q + 7]); }); });
+    },
+    pear: function (x, y) {
+      [[0, -16, 11, 17], [-9, -40, 9, 13], [10, -38, 9, 13], [2, -58, 8, 11]].forEach(function (p, i) { oval(i % 2 ? '#5F7A3C' : '#4C6A38', x + p[0], y + p[1], p[2], p[3]); });
+      [[-13, -53], [13, -51], [3, -69], [-4, -20], [6, -36], [-9, -38]].forEach(function (p, i) { disc(i < 3 ? '#C94F6D' : '#F3E6CB', x + p[0], y + p[1], i < 3 ? 4 : 1.8); });
+    },
+    bramble: function (x, y) {
+      ctx.lineCap = 'round'; ctx.strokeStyle = '#4A3324'; ctx.lineWidth = 6; ctx.beginPath();
+      ctx.moveTo(x - 10, y); ctx.bezierCurveTo(x - 24, y - 30, x + 20, y - 36, x - 4, y - 66); ctx.moveTo(x + 10, y); ctx.bezierCurveTo(x + 22, y - 34, x - 20, y - 34, x + 8, y - 60); ctx.stroke();
+      shape('#4A3324', [x - 14, y - 16, x - 20, y - 24, x - 10, y - 24]); shape('#4A3324', [x + 13, y - 20, x + 20, y - 28, x + 10, y - 28]); shape('#4A3324', [x - 6, y - 58, x - 15, y - 62, x - 3, y - 65]);
+      [[-12, -34], [12, -42], [0, -20], [-2, -52]].forEach(function (p) { oval('#5F7A3C', x + p[0], y + p[1], 7, 4.5); }); [[6, -30], [-7, -44], [8, -56]].forEach(function (p) { disc('#7B2F52', x + p[0], y + p[1], 4); });
+    }
+  };
+  // Things that come flying or rolling across, and things that drop. They fill a circle of radius r.
+  var SHOTS = {
+    weed: weed,
+    tire: function (x, y, r, turn) { disc('#111B22', x, y, r); disc('#3C5361', x, y, r * 0.72); disc('#8FA3AB', x, y, r * 0.5); ctx.lineCap = 'round'; for (var a = 0; a < 3; a++) { var c = Math.cos(turn + a * 1.047) * r * 0.42, s = Math.sin(turn + a * 1.047) * r * 0.42; line('#22333F', 2.5, [x - c, y - s, x + c, y + s]); } },
+    snowball: function (x, y, r, turn) { disc('#FBF6EA', x, y, r); ctx.fillStyle = '#C6D5DC'; ctx.beginPath(); ctx.arc(x, y, r, 0.2, 2.2); ctx.quadraticCurveTo(x + r * 0.2, y + r * 0.6, x + r * 0.98, y + r * 0.2); ctx.fill(); disc('#A9BFCA', x + Math.cos(turn) * r * 0.45, y + Math.sin(turn) * r * 0.45, 2.5); },
+    bat: function (x, y, r, turn) {
+      var f = Math.sin(turn * 5) * 9;
+      shape('#5B4A78', [x, y - 3, x - 9, y - 9 - f, x - r - 7, y - 5 - f, x - r, y + 5 - f * 0.4, x - 13, y + 2, x - 7, y + 9, x, y + 6, x + 7, y + 9, x + 13, y + 2, x + r, y + 5 - f * 0.4, x + r + 7, y - 5 - f, x + 9, y - 9 - f]);
+      oval('#3D3056', x, y + 1, 7, 9.5); shape('#3D3056', [x - 6, y - 5, x - 6, y - 14, x, y - 8, x + 6, y - 14, x + 6, y - 5]); disc('#EDBE68', x - 2.7, y - 3, 1.8); disc('#EDBE68', x + 2.7, y - 3, 1.8);
+    },
+    devil: function (x, y, r, turn) {
+      ctx.lineCap = 'round';
+      for (var i = 0; i < 5; i++) { var w = r * (1.05 - i * 0.19), o = Math.sin(turn * 2 + i * 1.1) * 3; oval(i % 2 ? '#C99C52' : '#A87C3C', x + o, y - r + 4 + i * r * 0.46, w, 4.6); }
+    },
+    roller: function (x, y, r, turn) { disc('#5A3A26', x, y, r); disc('#D9B877', x, y, r * 0.8); ctx.strokeStyle = '#A9672F'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r * 0.52, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, r * 0.24, 0, 7); ctx.stroke(); ctx.lineCap = 'round'; line('#A9672F', 2.5, [x, y, x + Math.cos(turn) * r * 0.75, y + Math.sin(turn) * r * 0.75]); },
+    slide: function (x, y, r, turn) { rolling(x, y, r, turn); },
+    icicle: function (x, y, r) { shape('#7FB4C6', [x - r * 0.62, y - r, x + r * 0.62, y - r, x + r * 0.3, y + r * 0.2, x, y + r * 1.15, x - r * 0.3, y + r * 0.2]); shape('#DCEEF2', [x - r * 0.62, y - r, x - r * 0.05, y - r, x, y + r * 1.15, x - r * 0.3, y + r * 0.2]); },
+    sand: function (x, y, r) { disc('#C99C52', x, y + r * 0.2, r * 0.8); shape('#C99C52', [x - r * 0.72, y, x, y - r * 1.1, x + r * 0.72, y]); disc('#EBD09A', x - r * 0.25, y + r * 0.1, r * 0.34); disc('#A87C3C', x + r * 0.32, y + r * 0.4, r * 0.16); },
+    acorn: function (x, y, r) { ctx.fillStyle = '#B9783A'; ctx.beginPath(); ctx.moveTo(x - r * 0.72, y - r * 0.2); ctx.quadraticCurveTo(x - r * 0.65, y + r * 0.8, x, y + r); ctx.quadraticCurveTo(x + r * 0.65, y + r * 0.8, x + r * 0.72, y - r * 0.2); ctx.fill(); ctx.fillStyle = '#5A3A26'; ctx.beginPath(); ctx.ellipse(x, y - r * 0.2, r * 0.88, r * 0.62, 0, Math.PI, 0); ctx.fill(); ctx.lineCap = 'round'; line('#5A3A26', 4, [x, y - r * 0.7, x + 2, y - r]); }
+  };
+  // Wildlife, standing at x, y.
+  function legs(color, width, list, step, top) { ctx.lineCap = 'round'; ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); list.forEach(function (l, i) { ctx.moveTo(l, top); ctx.lineTo(l + (i % 3 ? -step : step), -2); }); ctx.stroke(); }
+  function bear(body, dark) {
+    return function (step) {
+      legs(body, 12, [-22, -11, 12, 22], step * 0.7, -22); oval(body, -2, -36, 32, 18); disc(body, 29, -46, 13); disc(body, 22, -58, 5); disc(body, 34, -58, 5);
+      oval(dark, 40, -42, 7, 5.5); disc('#111B22', 45, -44, 2.6); disc('#111B22', 32, -49, 2);
+    };
+  }
+  var BEASTS = {
+    polar: bear('#FBF6EA', '#C6D5DC'), bear: bear('#2B211C', '#A9774B'),
+    sheep: function (step) {
+      legs('#5F4130', 5, [-20, -13, 13, 20], step, -26); shape('#A98A63', [-28, -46, 14, -50, 24, -62, 36, -66, 46, -58, 45, -52, 34, -50, 27, -30, 18, -22, -22, -22, -29, -32]); shape('#F3E6CB', [-28, -46, -20, -45, -22, -30, -29, -32]);
+      ctx.strokeStyle = '#6B4632'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(26, -58, 10, -1.2, 3.4, true); ctx.stroke(); disc('#111B22', 38, -60, 1.8);
+    },
+    camel: function (step) {
+      legs('#9A6E3F', 5.5, [-22, -14, 12, 19], step, -30); shape('#C08A4F', [-30, -44, -22, -52, -14, -70, -6, -52, 2, -52, 8, -68, 16, -50, 24, -44, 32, -62, 34, -78, 48, -76, 50, -68, 40, -66, 38, -48, 26, -30, -24, -28]);
+      shape('#7E5636', [-17, -62, -14, -70, -10, -62]); shape('#7E5636', [5, -61, 8, -68, 12, -60]); disc('#111B22', 41, -73, 1.8);
+    }
+  };
+  function beast(x, y, face, step) {
+    var b = BEASTS[kit.elk];
+    if (!b) { elk(x, y, face, step); if (kit.elk === 'eyes') { disc('#F6D77A', x + 31 * face, y - 53, 3.6); disc('#F6D77A', x + 24 * face, y - 53, 3.2); } return; }
+    ctx.save(); ctx.translate(x, y); ctx.scale(face * 0.82, 0.82); b(step); ctx.restore();
+  }
+
   // x, y, w, h is the piece's space. t is the time on the trail, bump the time since it last did something.
   var PAINT = {
     log: function (x, y, w, h, p) {
       ctx.save();
       if (p.turn) { ctx.translate(x + 8, y + h); ctx.rotate(-Math.PI / 2); w = h; } else ctx.translate(x, y);
-      ctx.fillStyle = '#7E5636'; ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(w - 6, 0); ctx.lineTo(w - 6, 24); ctx.lineTo(4, 24); ctx.quadraticCurveTo(-3, 12, 4, 0); ctx.fill();
+      ctx.fillStyle = kit.log === 'drift' ? '#A58A68' : '#7E5636'; ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(w - 6, 0); ctx.lineTo(w - 6, 24); ctx.lineTo(4, 24); ctx.quadraticCurveTo(-3, 12, 4, 0); ctx.fill();
       ctx.lineCap = 'round'; line('#5A3A26', 2.5, [22, 7, 74, 7, 92, 15, 150, 15, 34, 18, 60, 18, 118, 6, 160, 6]);
       ctx.fillStyle = '#F3E6CB'; ctx.beginPath(); ctx.ellipse(w - 7, 12, 7, 12, 0, 0, 7); ctx.fill();
       ctx.strokeStyle = '#A9672F'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(w - 7, 12, 3, 6, 0, 0, 7); ctx.stroke();
+      if (kit.log[0] === '#') { ctx.fillStyle = kit.log; ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(w - 12, 0); for (var n = 7; n >= 0; n--) ctx.lineTo(8 + n * (w - 24) / 7, n % 2 ? 9 : 4); ctx.fill(); } // Snow or moss.
       ctx.restore();
     },
     ramp: function (x, y, w, h, p) {
@@ -159,7 +238,12 @@ window.BAD_ROAD_DRAW = (function () {
     },
     boulder: function (x, y, w, h) {
       shape(env.rock[0], [x + 12, y, x + 68, y, x + 80, y + 22, x + 78, y + h, x + 2, y + h, x, y + 22]);
+      if (kit.boulder === 'ice') {
+        shape('#7FB4C6', [x + 12, y, x + 68, y, x + 80, y + 22, x + 78, y + h, x + 2, y + h, x, y + 22]); shape('#DCEEF2', [x + 12, y, x + 68, y, x + 80, y + 22, x, y + 22]);
+        ctx.lineCap = 'round'; line('#DCEEF2', 5, [x + 14, y + 62, x + 30, y + 38, x + 26, y + 66, x + 36, y + 51]); return;
+      }
       shape(env.rock[1], [x + 12, y, x + 68, y, x + 52, y + 26, x + 24, y + 36, x, y + 22]);
+      if (kit.boulder === 'moss') shape('#6F8043', [x + 12, y, x + 68, y, x + 80, y + 22, x + 66, y + 14, x + 54, y + 22, x + 40, y + 12, x + 24, y + 24, x + 12, y + 14, x, y + 22]);
     },
     lift: function (x, y, w, h, p, t) {
       var l = SIM.liftAt({ rise: h - C, period: 5, phase: (p.id || 0) % 4 * 1.25 }, t), d = y + h - 20 + l.y, m = x + w / 2;
@@ -175,7 +259,7 @@ window.BAD_ROAD_DRAW = (function () {
       ctx.fillStyle = '#C9602B'; ctx.fillRect(x + 2, top, w - 4, 8);
       ctx.fillStyle = '#E0A23A'; ctx.fillRect(x + w / 2 - 7, b - 12, 14, 12);
     },
-    cactus: function (x, y, w, h) { cactus(x + w / 2, y + h, 1.18); ctx.fillStyle = '#7E5636'; ctx.beginPath(); ctx.ellipse(x + w / 2, y + h, 17, 9, 0, Math.PI, 0); ctx.fill(); },
+    cactus: function (x, y, w, h) { SPIKES[kit.cactus](x + w / 2, y + h); ctx.fillStyle = env.snow ? '#A9BFCA' : '#7E5636'; ctx.beginPath(); ctx.ellipse(x + w / 2, y + h, 17, 9, 0, Math.PI, 0); ctx.fill(); },
     weed: function (x, y, w, h, p) {
       ctx.save(); if (p.turn) { ctx.translate(x * 2 + w, 0); ctx.scale(-1, 1); }
       ctx.fillStyle = '#8FA3AB'; ctx.fillRect(x, y, w - 8, h); ctx.lineCap = 'butt';
@@ -185,18 +269,19 @@ window.BAD_ROAD_DRAW = (function () {
     },
     slide: function (x, y, w, h, p, t) {
       var c = ((t + (p.id || 0) % 5 * 0.56) % 2.8), shake = c < 0.9 && c > 0.3 ? Math.sin(t * 60) * 1.8 : 0;
-      [[14, 11], [38, 15], [62, 12], [27, 9], [52, 9]].forEach(function (r, i) { rolling(x + r[0] + shake, y - r[1] + 2 - (i > 2 ? 16 : 0), r[1], i * 2); });
+      [[14, 11], [38, 15], [62, 12], [27, 9], [52, 9]].forEach(function (r, i) { SHOTS[kit.slide](x + r[0] + shake, y - r[1] + 2 - (i > 2 ? 16 : 0), r[1], i * 2); });
       planks(x, y, w, 14);
-      if (c < 0.9) rolling(x + w / 2 + shake, y + 32, 20 * Math.min(1, c / 0.35), 0);
+      if (c < 0.9) SHOTS[kit.slide](x + w / 2 + shake, y + 32, 20 * Math.min(1, c / 0.35), 0);
     },
     mud: function (x, y, w, h) {
-      ctx.fillStyle = '#5A4028'; ctx.beginPath(); ctx.ellipse(x + w / 2, y + h + 3, w / 2, 11, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = '#7A5A3C'; ctx.beginPath(); ctx.ellipse(x + w / 2 - 16, y + h, w * 0.24, 4, 0, 0, 7); ctx.fill();
+      var c = kit.mud === 'mud' ? ['#5A4028', '#7A5A3C'] : kit.mud;
+      ctx.fillStyle = c[0]; ctx.beginPath(); ctx.ellipse(x + w / 2, y + h + 3, w / 2, 11, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = c[1]; ctx.beginPath(); ctx.ellipse(x + w / 2 - 16, y + h, w * 0.24, 4, 0, 0, 7); ctx.fill();
     },
     elk: function (x, y, w, h, p, t, bump, e) {
-      if (!e) { elk(x + w / 2, y + h, 1, 0); return; }
+      if (!e) { beast(x + w / 2, y + h, 1, 0); return; }
       var q = SIM.elkAt(e, t), kick = bump < 0.35 ? Math.sin(bump / 0.35 * Math.PI) * 14 : 0;
-      elk(q.x, e.y - kick, q.face, e.x1 > e.x0 ? Math.sin(t * 9) * 6 : 0);
+      beast(q.x, e.y - kick, q.face, e.x1 > e.x0 ? Math.sin(t * 9) * 6 : 0);
     },
     blast: function (x, y, w, h, p, t) {
       var m = x + w / 2, n = y + h / 2 + 8;
@@ -228,7 +313,7 @@ window.BAD_ROAD_DRAW = (function () {
     world.shots.forEach(function (h) {
       var s = SIM.shotAt(h, t);
       if (!s) return;
-      outlined(function () { if (h.kind === 'weed') weed(s.x, s.y - Math.abs(Math.sin(s.gone / 42)) * 5, h.r + 2, s.gone / h.r * h.dx); else rolling(s.x, s.y, h.r, s.age * 3); });
+      outlined(function () { if (h.kind === 'weed') SHOTS[kit.weed](s.x, s.y - Math.abs(Math.sin(s.gone / 42)) * 5, h.r + 2, s.gone / h.r * h.dx); else SHOTS[kit.slide](s.x, s.y, h.r, s.age * 3); });
     });
   }
 
@@ -279,7 +364,6 @@ window.BAD_ROAD_DRAW = (function () {
     }
   };
   function backdrop(trail, view, t) {
-    env = window.BAD_ROAD_THEMES[trail.theme]; rim = env.rim || '#FBF6EA';
     ctx.fillStyle = env.sky; ctx.fillRect(view.x, view.y, view.w, view.h);
     var sunX = view.x + view.w * 0.7, sunY = Math.max(view.y + 150, 190);
     if (env.night) for (var s = 0; s < 70; s++) disc(s % 5 ? '#8FA3AB' : '#FBF6EA', view.x + hash(s + 1) * view.w, view.y + hash(s + 200) * Math.min(view.h * 0.6, 760), s % 5 ? 2.4 : 4);
@@ -395,10 +479,10 @@ window.BAD_ROAD_DRAW = (function () {
   }
 
   // Draw onto a small canvas of its own, for the cards.
-  function onto(canvas, wide, tall, paint) {
+  function onto(canvas, wide, tall, paint, edge) {
     var back = ctx, ratio = Math.min(3, window.devicePixelRatio || 1);
     canvas.width = wide * ratio; canvas.height = tall * ratio; ctx = canvas.getContext('2d'); ctx.scale(ratio, ratio);
-    var was = rim; rim = '#FBF6EA'; paint(); rim = was; ctx = back;
+    var was = rim; rim = edge || '#FBF6EA'; paint(); rim = was; ctx = back;
   }
   function pieceIcon(canvas, kind) {
     var s = PIECES.size(kind, 0), w = s.w * C, h = s.h * C, extra = kind === 'lift' ? 34 : kind === 'slide' ? 40 : kind === 'elk' ? 14 : 0, low = kind === 'slide' ? 34 : 0;
@@ -406,14 +490,14 @@ window.BAD_ROAD_DRAW = (function () {
       var k = Math.min(100 / w, 70 / (h + extra + low), 1);
       ctx.translate(60 - w * k / 2, 42 - (h - extra + low) * k / 2); ctx.scale(k, k);
       piece({ kind: kind, x: 0, y: 0, turn: 0, id: 0 }, kind === 'lift' ? 1 : 0.35);
-      if (kind === 'weed') outlined(function () { weed(w + 4, h / 2, 16, 0); });
-    });
+      if (kind === 'weed') outlined(function () { SHOTS[kit.weed](w + 4, h / 2, 16, 0); });
+    }, env.rim);
   }
   function truckIcon(canvas, who, wide) { carIcon(canvas, LOOKS[who][0], COLORS[who], wide); }
   function carIcon(canvas, car, color, wide) { onto(canvas, wide, wide * 0.62, function () { ctx.scale(wide / 112, wide / 112); ctx.translate(56, 34); outlined(function () { vehicle(car, color, 0, 0, 0, 1, [3, 3], 0.3); }); }); }
 
   return {
-    theme: function () { return env; }, lights: lights, NAMES: NAMES, COLORS: COLORS, INKS: INKS, EMOJI: EMOJI, PAINTS: PAINTS, CARS: CARS, dress: dress, proper: proper, carIcon: carIcon, use: function (c) { ctx = c; }, outlined: outlined, truck: truck, piece: piece, shots: shots, backdrop: backdrop, ground: ground, posts: posts,
+    enter: enter, theme: function () { return env; }, lights: lights, NAMES: NAMES, COLORS: COLORS, INKS: INKS, EMOJI: EMOJI, PAINTS: PAINTS, CARS: CARS, dress: dress, proper: proper, carIcon: carIcon, use: function (c) { ctx = c; }, outlined: outlined, truck: truck, piece: piece, shots: shots, backdrop: backdrop, ground: ground, posts: posts,
     plot: plot, reach: reach, ghost: ghost, tag: tag, text: text, disc: disc, pieceIcon: pieceIcon, truckIcon: truckIcon, hash: hash
   };
 })();
