@@ -13,7 +13,8 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     // `away` cuts the line to the service and keeps it cut, as a phone does to a page in the background.
     await p.addInitScript(function () {
       var W = window.WebSocket, all = [], away = false, hidden = false;
-      window.WebSocket = class extends W { constructor(u, q) { super(away ? 'ws://127.0.0.1:1/' : u, q); all.push(this); } };
+      window.WebSocket = class extends W { constructor(u, q) { super(away ? 'ws://127.0.0.1:1/' : u, q); all.push(this);
+        var told = 0; this.addEventListener('message', function (e) { if (/"EXPIRE"/.test(e.data) && told++) e.stopImmediatePropagation(); }); } }; // The public service only says it once.
       Object.defineProperty(document, 'hidden', { get: function () { return hidden; } });
       window.away = function (on) { away = hidden = on; if (on) all.forEach(function (s) { s.close(); }); document.dispatchEvent(new Event('visibilitychange')); };
     });
@@ -28,8 +29,8 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   var early = await device(link); await until(early, IN, 'a friend joins');
   await h.evaluate(function () { window.away(true); });
   var one = await device(link); await until(one, WAIT, 'while the host is in another app, a friend waits');
-  await one.waitForTimeout(3000); check(await title(one) === WAIT, 'and keeps waiting');
-  await h.evaluate(function () { window.away(false); }); await until(one, IN, 'and joins when the host is back');
+  await one.waitForTimeout(real ? 24000 : 14000); check(await title(one) === WAIT, 'and keeps waiting');
+  await h.evaluate(function () { window.away(false); }); await until(one, IN, 'and joins when the host is back', 9000);
   check(await title(early) === IN, 'the friend who was already in stayed in'); check(await seats() === 'person,person,person,off', 'the host sees both');
 
   await one.reload(); await until(one, IN, 'a friend who reloads gets back in');

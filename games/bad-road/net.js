@@ -112,13 +112,16 @@ window.BAD_ROAD_NET = (function () {
         if (!now) { again(2500); return; }
         conns = [now]; wire(now); now.retry = miss; now.outdated = function () { drop(); call('stale'); again(4000); };
         now.on('open', function () { if (now.gone) return; now.heard = Date.now(); watch(); put(now, { t: 'hello', v: VERSION }); });
-        timer = setTimeout(miss, 15000);
+        // The service only says once that the host is missing, and later tries just go unanswered. If the host did answer
+        // and the devices still can't connect, that's the network.
+        timer = setTimeout(function () { var pc = now.peerConnection; if (pc && pc.remoteDescription) timer = setTimeout(miss, 12000); else absent(); }, 3000);
       }
+      function absent() { if (over()) return; drop(); if (Date.now() - since > PATIENCE) fail('nobody'); else { call('missing'); again(700); } }
       own.on('open', function () { if (over()) return; up = true; again(0); });
       own.on('error', function (e) {
         if (over()) return;
         if (!up) fail('service');
-        else if (e.type === 'peer-unavailable') { drop(); if (Date.now() - since > PATIENCE) fail('nobody'); else { call('missing'); again(2500); } }
+        else if (e.type === 'peer-unavailable') { absent(); again(2500); }
         else again(2500);
       });
     });
