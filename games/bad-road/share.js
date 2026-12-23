@@ -53,7 +53,7 @@ window.BAD_ROAD_SHARE = (function () {
   function sheet(data) { return navigator.share(data).then(function () { return true; }, function (e) { return e.name === 'AbortError'; }); }
 
   return {
-    text: text, recap: recap, picture: picture,
+    text: text, recap: recap, copy: copyText, picture: picture,
     // Each answers with what to tell the player, or nothing if the share sheet handled it.
     shareText: function (game, phone) {
       function copy() { return copyText(text(game)).then(function () { return 'Copied!'; }); }

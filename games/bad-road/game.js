@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var SIM = window.BAD_ROAD_SIM, PIECES = window.BAD_ROAD_PIECES, RULES = window.BAD_ROAD_RULES, BOTS = window.BAD_ROAD_BOTS;
-  var DRAW = window.BAD_ROAD_DRAW, SOUND = window.BAD_ROAD_SOUND, SHARE = window.BAD_ROAD_SHARE, C = SIM.CELL, NAMES = DRAW.NAMES, COLORS = DRAW.COLORS;
+  var DRAW = window.BAD_ROAD_DRAW, NET = window.BAD_ROAD_NET, SOUND = window.BAD_ROAD_SOUND, SHARE = window.BAD_ROAD_SHARE, C = SIM.CELL, NAMES = DRAW.NAMES, COLORS = DRAW.COLORS;
   var $ = function (id) { return document.getElementById(id); };
   var canvas = $('view'), ctx = canvas.getContext('2d');
   var touch = window.matchMedia('(hover: none) and (pointer: coarse)');
@@ -14,6 +14,9 @@
   var cam = null, shotAll = false;
   var setup = load(SETUP_KEY, ['person', 'computer', 'computer', 'off']), skill = load(SKILL_KEY, 'normal');
   var g = null; // the game
+  // Online: { host, me (this device's seat), seats, ids (seat to connection) }. The host deals, drives the computers and
+  // keeps score. Each device drives its own truck and tells the others where it is.
+  var net = null;
   var puffs = [], pops = [], falls = [];
 
   function load(key, or) { try { var v = JSON.parse(localStorage.getItem(key)); return v || or; } catch (e) { return or; } }
@@ -55,10 +58,15 @@
     if (!h.sets.length) return 'Gamepad';
     return ['W A S D', 'Arrows', 'I J K L'][h.sets[0]];
   }
-  function person(who) { return !!hands[who]; }
+  function person(who) { return !!hands[who]; }                    // someone at this device
+  function far(who) { return !!(net && g && g.far[who]); }         // driven by another device
+  function bot(who) { return !person(who) && !far(who); }          // a computer driver this device runs
+  function human(who) { return person(who) || far(who) && g.kinds[who] === 'person'; }
+  function guest() { return !!net && !net.host; }
+  function turnwise() { return touch.matches && !net; }            // passing one phone around
 
   window.addEventListener('keydown', function (e) {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
     if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) { if (e.code === 'KeyP' && paused) resume(); else pause(); } return; }
     if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
     if (paused || ['pick', 'place', 'ready', 'drive'].indexOf(state) < 0) return;
@@ -122,8 +130,9 @@
   // ---------- The menu ----------
 
   function menu() {
+    NET.close(); net = null; notice('');
     state = 'menu'; g = null; hands = []; paused = false; shotAll = true;
-    ['pick', 'pass', 'scores', 'paused', 'placing', 'driving', 'banner', 'hud'].forEach(function (id) { show(id, id === 'hud'); });
+    ['pick', 'pass', 'scores', 'paused', 'online', 'placing', 'driving', 'banner', 'hud'].forEach(function (id) { show(id, id === 'hud'); });
     show('menu', true); show('round', false); show('pause', false); $('chips').innerHTML = '';
     drivers(); SOUND.quiet();
     if (!touch.matches) $('start').focus();
@@ -164,24 +173,34 @@
   // ---------- A game ----------
 
   function begin() {
-    SOUND.wake(); setTimeout(SOUND.start, 400);
-    hands = deal(setup); letGo();
+    if (!net) start(setup);
+    else if (net.host) { NET.send({ t: 'begin', seats: net.seats }); start(net.seats); }
+  }
+  function start(kinds) {
+    SOUND.wake(); setTimeout(SOUND.start, 400); paused = false;
+    hands = deal(kinds.map(function (s, i) { return net && s === 'person' && i !== net.me ? 'computer' : s; })); letGo();
     if (touch.matches && document.documentElement.requestFullscreen) { var r = document.documentElement.requestFullscreen(); if (r && r.catch) r.catch(function () {}); }
-    g = { seats: [], points: [], round: 0, pieces: [], ids: 1, hopeless: false, path: null, history: [], trucks: [], time: 0 };
-    setup.forEach(function (s, i) { if (s !== 'off') { g.seats.push(i); } });
+    g = { seats: [], points: [], round: 0, pieces: [], ids: 1, hopeless: false, path: null, history: [], trucks: [], time: 0, kinds: kinds.slice(), far: {} };
+    kinds.forEach(function (s, i) {
+      if (s !== 'off') g.seats.push(i);
+      if (net && s !== 'off' && i !== net.me && (guest() || s === 'person')) g.far[i] = true;
+    });
     g.points = g.seats.map(function () { return 0; });
     g.world = PIECES.world(trail, []); g.start = RULES.waiting(g.world);
     var plan = new BOTS.Plan(g.world, g.start, {}); plan.run(400); g.path = plan.path || [];
-    ['menu', 'scores', 'paused'].forEach(function (id) { show(id, false); }); show('round', true); show('pause', true);
-    nextRound();
+    ['menu', 'scores', 'paused', 'online', 'pick'].forEach(function (id) { show(id, false); }); show('round', true); show('pause', true);
+    if (!guest()) nextRound();
   }
   function seat(who) { return g.seats.indexOf(who); }
 
-  function nextRound() {
+  // `dealt` is the host's word on the round, for guests.
+  function nextRound(dealt) {
     g.round++; g.trucks = []; g.bumps = {}; puffs = []; pops = []; falls = [];
-    show('scores', false);
-    g.offers = RULES.offers(g.seats.length, g.round, g.hopeless, Math.random);
-    g.queue = RULES.order(g.points).map(function (n) { return g.seats[n]; });
+    show('scores', false); show('driving', false); show('placing', false);
+    g.offers = dealt ? dealt.offers : RULES.offers(g.seats.length, g.round, g.hopeless, Math.random);
+    g.queue = dealt ? dealt.queue : RULES.order(g.points).map(function (n) { return g.seats[n]; });
+    if (dealt) { g.round = dealt.round; g.points = dealt.points; g.pieces = dealt.pieces; g.world = PIECES.world(trail, g.pieces); }
+    else if (net) NET.send({ t: 'round', round: g.round, offers: g.offers, queue: g.queue, points: g.points, pieces: g.pieces });
     g.hands = []; g.at = 0; g.wait = 0.9; state = 'pick'; shotAll = true;
     $('round').textContent = 'Round ' + g.round;
     show('banner', false); cards(); chips();
@@ -225,9 +244,11 @@
     for (var n = 0; n < g.offers.length; n++) { g.at = (g.at + way + g.offers.length) % g.offers.length; if (!g.offers[g.at].taken) break; }
     if (!quiet) mark();
   }
-  function take(who, i) {
+  function take(who, i, told) {
     var o = g.offers[i];
     if (!o || o.taken) return;
+    if (guest() && !told) { NET.send({ t: 'want', i: i }); return; }
+    if (net && net.host) NET.send({ t: 'take', who: who, i: i });
     o.taken = true; o.by = who; g.queue.shift(); SOUND.pick(); g.wait = 0.75;
     g.hands.push({ who: who, kind: o.kind, x: 0, y: 0, turn: 0, done: false, wait: 0 });
     chips();
@@ -236,23 +257,23 @@
 
   // Placing: everyone at once on a computer, one after another on a phone.
   function build() {
-    state = 'place'; shotAll = !touch.matches;
+    state = 'place'; shotAll = !turnwise() && !(net && touch.matches);
     g.hands.forEach(function (h, i) {
       var s = PIECES.size(h.kind, 0);
       h.x = clamp(18 + i * 4 - s.w / 2, PIECES.START, PIECES.FINISH - s.w); h.y = 11; refit(h);
-      if (!person(h.who)) h.placer = 1;
+      if (bot(h.who)) h.placer = 1;
     });
     chips(); guide();
   }
   function holding(who) { return active().filter(function (h) { return h.who === who; })[0]; }
   function active() {
-    var list = g.hands.filter(function (h) { return !h.done && person(h.who); });
-    return touch.matches ? list.slice(0, 1) : list;
+    var list = g.hands.filter(function (h) { return !h.done && !h.asked && person(h.who); });
+    return turnwise() ? list.slice(0, 1) : list;
   }
   function guide() {
     var list = active(), h = list[0];
     show('placing', touch.matches && !!h && state === 'place');
-    if (!h) { var b = g.hands.filter(function (p) { return !p.done; })[0]; if (b) say(NAMES[b.who] + ' is building'); return; }
+    if (!h) { var b = g.hands.filter(function (p) { return !p.done; })[0]; if (b) say(human(b.who) && net ? 'Waiting for ' + NAMES[b.who] : NAMES[b.who] + ' is building'); return; }
     var name = PIECES.KINDS[h.kind].name, many = g.seats.filter(person).length > 1;
     show('turn', PIECES.KINDS[h.kind].turns > 1);
     if (touch.matches) say((many ? NAMES[h.who] + ': place' : 'Place') + ' your piece', name + '. Drag to move it');
@@ -288,9 +309,19 @@
   }
   function put(h) {
     refit(h);
-    if (!h.fit.ok) { SOUND.no(); buzz(40); h.shake = 0.3; return false; }
-    var f = h.fit, r = PIECES.rect(f), x = (r.x + r.w / 2) * C, y = (r.y + r.h) * C;
-    h.done = true;
+    if (!h.fit.ok) { if (!far(h.who)) refuse(h); return false; }
+    if (guest()) { h.asked = true; NET.send({ t: 'put', x: h.fit.x, y: h.fit.y, turn: h.fit.turn }); guide(); return true; }
+    settle(h, h.fit);
+    if (g.hands.every(function (o) { return o.done; })) setTimeout(function () { if (state === 'place') ready(0); }, 450);
+    return true;
+  }
+  function refuse(h) { SOUND.no(); buzz(40); h.shake = 0.3; }
+  // A piece goes down, or dynamite goes off. The host has the last word on where, and `f` is null if there was no room.
+  function settle(h, f) {
+    h.done = true; h.asked = false;
+    if (net && net.host) NET.send({ t: 'placed', who: h.who, fit: f && { kind: f.kind, x: f.x, y: f.y, turn: f.turn }, hits: f && f.hits ? f.hits.map(function (p) { return p.id; }) : [] });
+    if (!f) { guide(); return; }
+    var r = PIECES.rect(f), x = (r.x + r.w / 2) * C, y = (r.y + r.h) * C;
     if (h.kind === 'blast') {
       g.pieces = g.pieces.filter(function (p) { return f.hits.indexOf(p) < 0; });
       SOUND.blast(); for (var i = 0; i < 40; i++) puff(x + rand(-60, 60), y - rand(0, 120), i % 3 ? '#8FA3AB' : '#E0A23A', 2.6);
@@ -298,14 +329,13 @@
       g.pieces.push({ kind: f.kind, x: f.x, y: f.y, turn: f.turn, id: g.ids++, owner: h.who });
       SOUND.place(h.kind); for (i = 0; i < 10; i++) puff(x + rand(-r.w * 18, r.w * 18), y, '#F3E6CB', 1.2);
     }
-    buzz(20);
+    if (person(h.who)) buzz(20);
     g.world = PIECES.world(trail, g.pieces);
     g.hands.forEach(function (o) { if (!o.done) { refit(o); if (o.placer) { o.placer = 1; } } });
     guide();
-    if (g.hands.every(function (o) { return o.done; })) setTimeout(function () { if (state === 'place') ready(0); }, 450);
-    return true;
   }
   function building(dt) {
+    if (net) showGhosts(dt);
     active().forEach(function (h) {
       var d = hands[h.who];
       h.wait -= dt;
@@ -317,7 +347,7 @@
     if (!b) return;
     if (b.placer === 1) { b.placer = new BOTS.Placer(trail, g.pieces, b.kind, g.path, g.start); b.glide = 0; }
     if (!b.placer.over) { b.placer.run(7); return; }
-    if (!b.placer.best) { b.done = true; guide(); if (g.hands.every(function (o) { return o.done; })) ready(0); return; }
+    if (!b.placer.best) { settle(b, null); if (g.hands.every(function (o) { return o.done; })) ready(0); return; }
     if (!b.glide) { b.from = [b.x, b.y]; guide(); }
     b.glide += dt / 0.7;
     var k = clamp(b.glide, 0, 1), e = k * k * (3 - 2 * k), to = b.placer.best;
@@ -330,12 +360,13 @@
   // Driving. On a phone each person has their own run at the trail, and the computers go with the first.
   function groups() {
     var people = g.seats.filter(person), bots = g.seats.filter(function (w) { return !person(w); });
-    if (!touch.matches || people.length < 2) return [people.concat(bots)];
+    if (!turnwise() || people.length < 2) return [people.concat(bots)];
     return people.map(function (w, i) { return i ? [w] : [w].concat(bots); });
   }
   function ready(turnNumber) {
     g.runs = groups(); g.turn = turnNumber; g.now = g.runs[turnNumber]; g.time = 0; g.after = 0; g.limit = RULES.LIMIT; g.bumps = {};
     show('placing', false); show('driving', false); letGo();
+    if (net && net.host) NET.send({ t: 'ready' });
     if (!turnNumber) { g.trucks = []; g.check = new BOTS.Plan(g.world, g.start, {}); }
     if (g.runs.length > 1) {
       state = 'pass'; shotAll = true; show('banner', false);
@@ -347,7 +378,8 @@
     show('pass', false);
     g.now.forEach(function (who) {
       var t = SIM.copy(g.start); t.who = who; t.person = person(who); t.face = 1; t.way = 1; t.shown = true;
-      if (!t.person) t.driver = new BOTS.Driver(g.world, t, skill);
+      t.snaps = [];
+      if (bot(who)) t.driver = new BOTS.Driver(g.world, t, skill);
       g.trucks[seat(who)] = t;
     });
     state = 'ready'; g.count = 2.6; g.told = 9; shotAll = true; hint();
@@ -363,27 +395,33 @@
     }).join('<br>') + (people.length === 1 ? ', hold it to go higher' : ''));
   }
   function counting(dt) {
-    var set = true;
-    if (!g.check.over) { g.check.run(5); set = g.check.over; }
+    var set = !guest(); // Guests wait for the host's word.
+    if (set && !g.check.over) { g.check.run(5); set = g.check.over; }
     g.trucks.forEach(function (t) { if (set && t.driver && t.driver.plan) set = t.driver.think(9); });
     g.count -= dt;
     if (g.count < 1.6) shotAll = false;
-    if (g.count <= 0 && !set) { g.count = 0.05; if (!g.scouting) { g.scouting = true; say('The computers are looking for a way through'); } return; }
+    if (g.count <= 0 && !set) { g.count = 0.05; if (!g.scouting && !guest()) { g.scouting = true; say('The computers are looking for a way through'); } return; }
     if (g.count <= 0) {
-      g.scouting = false; state = 'drive'; shotAll = false; g.carry = 0; show('banner', false); SOUND.count(true);
       g.hopeless = !g.check.solved; if (g.check.solved) g.path = g.check.path;
-      pop(g.start.x + 40, g.start.y - 90, 'Go!');
+      if (net) NET.send({ t: 'go' });
+      go();
     }
+  }
+  function go() {
+    g.scouting = false; state = 'drive'; shotAll = false; g.carry = 0; g.beam = 0; show('banner', false); SOUND.count(true);
+    pop(g.start.x + 40, g.start.y - 90, 'Go!');
   }
 
   function running() { return g.now.map(function (w) { return g.trucks[seat(w)]; }).filter(function (t) { return !t.done && !t.dead; }); }
   function driving(dt) {
-    var out = running(), people = out.some(function (t) { return t.person; });
+    var out = running(), people = out.some(function (t) { return human(t.who); });
     // No need to watch the computers at length once everyone else is through or out.
-    g.carry += dt * (people || !g.now.some(person) ? 1 : 2.4);
+    g.carry += dt * (people || !g.now.some(human) ? 1 : 2.4);
     var steps = Math.min(16, Math.floor(g.carry / SIM.STEP)), n;
     g.carry -= steps * SIM.STEP; if (g.carry > 0.1) g.carry = 0;
     for (n = 0; n < steps; n++) advance();
+    if (net) { follow(); beam(dt); }
+    if (guest()) return;
     if (!g.after && !running().length) g.after = 1.3;
     if (g.after > 0 && (g.after -= dt) <= 0) { if (g.turn + 1 < g.runs.length) ready(g.turn + 1); else score(); }
   }
@@ -391,10 +429,14 @@
     g.time += SIM.STEP;
     var left = running();
     if (left.length === 1 && g.now.length > 1) g.limit = Math.min(g.limit, g.time + 12);
-    if (g.time > g.limit) left.forEach(function (t) { t.dead = 'time'; pop(t.x, t.y - 60, 'Out of time'); });
+    if (g.time > g.limit) left.forEach(function (t) {
+      // Another device ends its own truck. The host only steps in if it never does.
+      if (far(t.who) && (guest() || g.time < g.limit + 5)) return;
+      t.dead = 'time'; pop(t.x, t.y - 60, 'Out of time'); tellEnd(t);
+    });
     g.now.forEach(function (who) {
       var t = g.trucks[seat(who)], dir = 0, jump = false;
-      if (t.dead) return;
+      if (t.dead || far(who)) return;
       if (t.done) { // Roll in past the flag and stop.
         t.parkAt = t.parkAt || trail.finish * C + 60 + g.trucks.filter(function (o) { return o && o.done && o !== t && o.parkAt; }).length * 26;
         dir = t.x < t.parkAt - 45 ? 1 : 0; if (t.x > 1880) { t.x = 1880; t.vx = 0; }
@@ -414,6 +456,7 @@
       if (t.wheels && Math.abs(t.vx) > 160 && Math.random() < 0.07) puff(t.x - t.way * 34, t.y + 28, t.mud ? '#5A4028' : '#F3E6CB', 0.8);
       if (t.done && !was) { SOUND.finish(); pop(t.x, t.y - 60, NAMES[who] + ' made it!'); buzz(30); }
       if (t.dead) wreck(t);
+      if (t.dead || t.done && !was) tellEnd(t);
     });
   }
   function wreck(t) {
@@ -434,12 +477,13 @@
   // ---------- Scores ----------
 
   function score() {
+    if (net && net.host) NET.send({ t: 'score', hopeless: g.hopeless, points: g.points, fates: g.trucks.map(function (t) { return { done: t.done, at: t.at, dead: t.dead, by: t.killer ? t.killer.owner : null }; }) });
     var r = RULES.score(g.trucks), end, best = -1;
     r.points.forEach(function (p, i) { if (p && (best < 0 || p > r.points[best])) best = i; });
     g.history.push(r.all ? 'easy' : best < 0 ? 'hard' : g.seats[best]);
     var before = g.points.slice();
     g.points = g.points.map(function (p, i) { return p + r.points[i]; });
-    end = RULES.over(g.points, g.round); state = 'scores'; letGo(); show('driving', false); show('banner', false); SOUND.quiet(); chips();
+    end = RULES.over(g.points, g.round); state = 'scores'; letGo(); show('driving', false); show('pick', false); show('placing', false); show('banner', false); SOUND.quiet(); chips();
     var most = Math.max.apply(null, g.points), won = g.seats.filter(function (w, i) { return g.points[i] === most; }).map(function (w) { return NAMES[w]; });
     $('scores-title').textContent = end ? (won.length > 1 ? won.join(' and ') + ' tie!' : won[0] + ' wins!') : r.all ? 'Too easy!' : r.none ? 'Too hard!' : 'Round ' + g.round;
     $('scores-note').textContent = r.all ? 'Everybody got through, so nobody scores.' : r.none ? 'Nobody got through.' + (g.hopeless ? ' There’s dynamite next round.' : '') : end ? 'After ' + g.round + ' rounds.' : '';
@@ -448,23 +492,25 @@
     g.seats.map(function (w, i) { return i; }).sort(function (a, b) { return end ? g.points[b] - g.points[a] : a - b; }).forEach(function (i) {
       var row = document.createElement('div'), c = document.createElement('canvas'), why = document.createElement('span'), bar = document.createElement('i'), n = document.createElement('b'), t = g.trucks[i];
       row.className = 'bar'; row.style.setProperty('--of', COLORS[g.seats[i]]);
-      why.textContent = NAMES[g.seats[i]] + ': ' + (r.parts[i].length ? r.parts[i].map(function (p) { return p[0] + ' +' + p[1]; }).join(', ') : t.done ? 'finished' : { fell: 'fell', cactus: 'hit a cactus', weed: 'hit by a tumbleweed', rock: 'hit by a rock', time: 'ran out of time' }[t.dead]);
+      why.textContent = NAMES[g.seats[i]] + (net && g.seats[i] === net.me ? ' (you): ' : ': ') + (r.parts[i].length ? r.parts[i].map(function (p) { return p[0] + ' +' + p[1]; }).join(', ') : t.done ? 'finished' : { fell: 'fell', cactus: 'hit a cactus', weed: 'hit by a tumbleweed', rock: 'hit by a rock', time: 'ran out of time', left: 'left the game' }[t.dead]);
       var old = document.createElement('i'), fresh = document.createElement('i');
       old.style.width = before[i] / scale * 100 + '%'; fresh.style.width = r.points[i] / scale * 100 + '%'; if (r.points[i]) fresh.className = 'new';
       bar.append(old, fresh); n.textContent = g.points[i]; row.append(c, why, n, bar); box.appendChild(row); DRAW.truckIcon(c, g.seats[i], 56);
     });
     g.over = end;
-    $('next').textContent = end ? 'Play again' : 'Next round'; show('change', end); show('leave', end); show('end-share', end);
+    $('next').textContent = end ? 'Play again' : 'Next round'; show('change', end && !guest()); show('leave', end); show('end-share', end);
     if (end) {
       g.result = { winners: won, rounds: g.history, points: g.seats.map(function (w, i) { return { name: NAMES[w], color: COLORS[w], points: g.points[i] }; }) };
       g.photo = null; $('recap').textContent = SHARE.recap(g.result); SOUND.fanfare();
     }
     show('scores', true); $('scores').scrollTop = 0;
     // A moment's grace, so a last press of Jump doesn't skip the scores.
-    $('next').disabled = true; setTimeout(function () { $('next').disabled = false; if (state === 'scores' && !paused && !touch.matches) $('next').focus({ preventScroll: true }); }, 600);
+    $('next').disabled = true;
+    if (guest()) { $('next').textContent = 'Waiting for the host'; return; }
+    setTimeout(function () { $('next').disabled = false; if (state === 'scores' && !paused && !touch.matches) $('next').focus({ preventScroll: true }); }, 600);
   }
-  $('next').addEventListener('click', function () { if (state !== 'scores') return; SOUND.wake(); if (g.over) begin(); else nextRound(); });
-  $('change').addEventListener('click', menu);
+  $('next').addEventListener('click', function () { if (state !== 'scores' || guest()) return; SOUND.wake(); if (g.over) begin(); else nextRound(); });
+  $('change').addEventListener('click', function () { if (net) lobby(); else menu(); });
   function shareWith(id, task) {
     var b = $(id), label = b.innerHTML;
     b.addEventListener('click', function () {
@@ -488,9 +534,11 @@
   // ---------- Pausing and sound ----------
 
   function pause() {
-    if (paused || state === 'menu' || state === 'scores' || state === 'pass' || !g) return;
-    paused = true; letGo(); SOUND.quiet(); show('paused', true);
+    if (paused || state === 'menu' || state === 'lobby' || state === 'scores' && (!net || g.over) || state === 'pass' || !g) return;
+    paused = true; letGo(); if (!net) SOUND.quiet();
+    $('paused-title').textContent = net ? 'Menu' : 'Paused'; $('quit').textContent = net ? 'Leave game' : 'Start over'; show('paused', true);
     $('keys').innerHTML = touch.matches ? 'First to ' + RULES.TARGET + ' points wins.' : 'First to ' + RULES.TARGET + ' points wins. <kbd>M</kbd> sound, <kbd>P</kbd> pause';
+    if (net) $('keys').innerHTML += '<br>The game carries on while this is open.';
     if (!touch.matches) $('resume').focus();
   }
   function resume() { if (!paused) return; paused = false; last = 0; show('paused', false); SOUND.wake(); if (document.activeElement) document.activeElement.blur(); }
@@ -498,11 +546,11 @@
   function toggleSound() { SOUND.mute(!SOUND.muted()); soundLabel(); }
   soundLabel();
   $('mute').addEventListener('click', function () { toggleSound(); $('mute').blur(); }); $('sound').addEventListener('click', toggleSound);
-  $('pause').addEventListener('click', pause); $('resume').addEventListener('click', resume); $('quit').addEventListener('click', menu);
+  $('pause').addEventListener('click', pause); $('resume').addEventListener('click', resume); $('quit').addEventListener('click', function () { menu(); });
   $('start').addEventListener('click', begin);
   $('pass-go').addEventListener('click', function () { SOUND.wake(); line(); });
-  window.addEventListener('blur', pause);
-  document.addEventListener('visibilitychange', function () { if (document.hidden) { pause(); SOUND.sleep(); } });
+  window.addEventListener('blur', function () { if (net) letGo(); else pause(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { if (g && !paused) SOUND.wake(); return; } if (net) letGo(); else pause(); SOUND.sleep(); });
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
   // ---------- Mouse and touch ----------
@@ -543,6 +591,188 @@
   ['pointerup', 'pointercancel'].forEach(function (n) { steer.addEventListener(n, function (e) { if (e.pointerId !== steering) return; steering = null; steer.className = ''; var h = me(); if (h) h.held.left = h.held.right = false; }); });
   $('jump').addEventListener('pointerdown', function (e) { e.preventDefault(); try { $('jump').setPointerCapture(e.pointerId); } catch (err) {} $('jump').classList.add('down'); var h = me(); if (h) h.held.jump = true; });
   ['pointerup', 'pointercancel'].forEach(function (n) { $('jump').addEventListener(n, function () { $('jump').classList.remove('down'); var h = me(); if (h) h.held.jump = false; }); });
+
+  // ---------- Playing online ----------
+
+  var WHY = {
+    service: 'Couldn’t reach the service that connects players. Check your connection and try again.',
+    nobody: 'No game has that code. Check it with whoever is hosting.',
+    unreachable: 'Couldn’t connect to that game. Some mobile, work and school networks block direct connections, so try another network.',
+    full: 'That game is full.', busy: 'That game has already started. Try again when it’s over.',
+    version: 'You have different versions of the game. Both of you: reload the page.', gone: 'The connection to the host was lost, so the game is over.'
+  };
+  function notice(text) { $('notice').textContent = text; show('notice', !!text); }
+
+  // The first online screen, with a note if something went wrong.
+  function online(note) {
+    menu(); state = 'lobby'; show('menu', false); show('online', true); show('choose', true); show('lobby', false);
+    $('online-title').textContent = 'Play online'; $('online-note').textContent = note || 'Everyone plays on their own device. One person hosts and invites up to three friends.';
+    if (!touch.matches) $('host').focus();
+  }
+  function waiting(title, note) { $('online-title').textContent = title; $('online-note').textContent = note; show('choose', false); show('lobby', true); show('invite', false); show('crew', false); show('online-start', false); }
+  function hostGame() {
+    online(); waiting('One moment', 'Setting up your game.');
+    net = { host: true, me: 0, seats: ['person', 'computer', 'computer', 'off'], ids: {} };
+    NET.host({
+      ready: function (code) { net.code = code; lobby(); }, lost: function (why) { online(WHY[why]); },
+      allow: function () { return state === 'lobby'; },
+      joined: function (id) {
+        for (var i = 1; i < 4; i++) if (net.seats[i] !== 'person') break;
+        net.seats[i] = 'person'; net.ids[i] = id; SOUND.pick(); crew();
+      },
+      left: function (id) { var who = whose(id); if (who < 0) return; delete net.ids[who]; net.seats[who] = 'computer'; notice(''); if (g) standIn(who); else crew(); },
+      aside: function (id, away) { var who = whose(id); if (g && who >= 0) notice(away ? NAMES[who] + ' has stepped away' : ''); },
+      message: function (id, m) { var who = whose(id); if (g && who >= 0) fromGuest(who, id, m); }
+    });
+  }
+  function joinGame(code) {
+    code = NET.clean(code);
+    if (code.length < 6) { $('online-note').textContent = 'The code is six letters.'; $('code').focus(); return; }
+    online(); waiting('Joining ' + code, 'Looking for the game.'); net = { host: false, me: -1, seats: [], ids: {} };
+    NET.join(code, {
+      lost: function (why) { online(WHY[why] || WHY.unreachable); }, message: function (id, m) { fromHost(m); },
+      aside: function (id, away) { notice(away ? 'Waiting for the host, who has stepped away' : ''); }
+    });
+  }
+  function whose(id) { for (var i = 1; i < 4; i++) if (net.ids[i] === id) return i; return -1; }
+
+  // Everyone waits here until the host starts. The host comes back here from the end screen.
+  function lobby() {
+    g = null; hands = []; paused = false; state = 'lobby'; shotAll = true; letGo(); SOUND.quiet(); notice('');
+    ['pick', 'scores', 'paused', 'placing', 'driving', 'banner', 'round', 'pause', 'choose', 'menu'].forEach(function (id) { show(id, false); });
+    $('chips').innerHTML = ''; show('online', true); show('lobby', true); show('crew', true);
+    show('invite', net.host); show('online-start', net.host);
+    $('online-title').textContent = net.host ? 'Invite friends' : 'You’re in';
+    $('online-note').textContent = net.host ? 'Send them the link, or tell them the code.' : 'Waiting for the host to start.';
+    if (net.host) { $('the-code').textContent = net.code; show('copy-link', !!NET.link()); }
+    crew();
+  }
+  function crew() {
+    if (net.host) Object.keys(net.ids).forEach(function (i) { NET.tell(net.ids[i], { t: 'lobby', seats: net.seats, you: +i }); });
+    var box = $('crew'); box.innerHTML = '';
+    net.seats.forEach(function (s, i) {
+      var b = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('b'), d = document.createElement('small');
+      b.type = 'button'; b.style.setProperty('--of', COLORS[i]); b.className = s === 'off' ? 'off' : ''; b.disabled = !net.host || s === 'person';
+      n.textContent = NAMES[i]; d.textContent = i === net.me ? 'You' : s === 'person' ? (i ? 'Friend' : 'Host') : s === 'computer' ? 'Computer' : 'Not playing';
+      b.append(c, n, d); b.addEventListener('click', function () { net.seats[i] = s === 'computer' ? 'off' : 'computer'; crew(); $('crew').children[i].focus(); });
+      box.appendChild(b); DRAW.truckIcon(c, i, 84);
+    });
+    $('online-start').disabled = net.seats.filter(function (s) { return s !== 'off'; }).length < 2;
+  }
+  // Someone left mid-game, so a computer takes their truck from here on.
+  function standIn(who) {
+    g.kinds[who] = 'computer'; NET.send({ t: 'left', who: who }); notice(NAMES[who] + ' left, so a computer takes over'); setTimeout(function () { if (g) notice(''); }, 4000);
+    var t = g.trucks[seat(who)], h = g.hands.filter(function (o) { return o.who === who; })[0];
+    if ((state === 'drive' || state === 'ready') && t && !t.done && !t.dead) { t.dead = 'left'; t.shown = false; tellEnd(t); }
+    delete g.far[who];
+    if (state === 'pick') cards();
+    if (state === 'place' && h && !h.done) { h.placer = 1; guide(); }
+  }
+
+  function num(v, a, b) { v = +v; return v >= a && v <= b ? v : a; } // Also catches anything that isn't a number.
+  function fromGuest(who, id, m) {
+    var h = g.hands.filter(function (o) { return o.who === who && !o.done; })[0];
+    if (m.t === 'want') { if (state === 'pick' && g.queue[0] === who) take(who, num(m.i, 0, 9)); }
+    else if (m.t === 'ghost') { if (state === 'place' && h) { moveGhost(h, m); NET.send({ t: 'ghost', who: who, x: h.x, y: h.y, turn: h.turn }, id); } }
+    else if (m.t === 'put') { if (state === 'place' && h) { moveGhost(h, m); if (!put(h)) NET.tell(id, { t: 'no' }); } }
+    else if (m.t === 'p') { if (state === 'drive' && Array.isArray(m.l) && m.l[0]) { m.l = [m.l[0]]; m.l[0][0] = who; snapshot(m); NET.send(m, id); } }
+    else if (m.t === 'end') { if (state === 'drive') { m.who = who; if (ended(m)) NET.send(m, id); } }
+  }
+  function fromHost(m) {
+    if (m.t === 'lobby') { net.seats = m.seats; net.me = m.you; lobby(); return; }
+    if (m.t === 'begin') { net.seats = m.seats; start(m.seats); return; }
+    if (!g) return;
+    var h = g.hands && g.hands.filter(function (o) { return o.who === m.who; })[0], mine = g.hands && g.hands.filter(function (o) { return person(o.who); })[0];
+    if (m.t === 'round') nextRound(m);
+    else if (m.t === 'take') take(m.who, m.i, true);
+    else if (m.t === 'ghost') { if (h && far(m.who)) moveGhost(h, m); }
+    else if (m.t === 'no') { if (mine) { mine.asked = false; refit(mine); refuse(mine); guide(); } }
+    else if (m.t === 'placed') { if (h) { if (m.fit) m.fit.hits = g.pieces.filter(function (p) { return m.hits.indexOf(p.id) >= 0; }); settle(h, m.fit); } }
+    else if (m.t === 'ready') ready(0);
+    else if (m.t === 'go') go();
+    else if (m.t === 'p') snapshot(m);
+    else if (m.t === 'end') ended(m);
+    else if (m.t === 'left') { g.kinds[m.who] = 'computer'; notice(NAMES[m.who] + ' left, so a computer takes over'); setTimeout(function () { if (g) notice(''); }, 4000); if (state === 'place') guide(); }
+    else if (m.t === 'score') {
+      g.hopeless = m.hopeless; g.points = m.points;
+      g.trucks = m.fates.map(function (f, i) { var t = g.trucks[i] || SIM.copy(g.start); t.who = g.seats[i]; t.done = f.done; t.at = f.at; t.dead = f.dead; t.killer = f.by === null ? null : { owner: f.by }; return t; });
+      score();
+    }
+  }
+
+  function moveGhost(h, m) { h.x = num(m.x, 0, 48); h.y = num(m.y, 0, 27); h.turn = m.turn ? 1 : 0; h.seen = true; refit(h); }
+  // Let the others watch pieces being moved about.
+  function showGhosts(dt) {
+    g.ghosts = (g.ghosts || 0) - dt;
+    if (g.ghosts > 0) return;
+    g.ghosts = 0.1;
+    g.hands.forEach(function (h) {
+      if (h.done || h.asked || far(h.who) || h.placer && !h.glide) return;
+      var key = [h.x.toFixed(1), h.y.toFixed(1), h.turn].join();
+      if (key !== h.told) { h.told = key; NET.send({ t: 'ghost', who: h.who, x: +h.x.toFixed(1), y: +h.y.toFixed(1), turn: h.turn }); }
+    });
+  }
+  // Twenty times a second, where this device's trucks are.
+  function beam(dt) {
+    g.beam -= dt;
+    if (g.beam > 0) return;
+    g.beam = 0.05;
+    var list = g.now.map(function (w) { return g.trucks[seat(w)]; }).filter(function (t) { return !far(t.who) && !t.dead; });
+    if (list.length) NET.send({ t: 'p', l: list.map(function (t) { return [t.who, t.x, t.y, t.a, t.vx, t.way, t.spin, t.sink[0], t.sink[1]].map(function (v) { return Math.round(v * 100) / 100; }); }) });
+  }
+  function snapshot(m) {
+    m.l.forEach(function (p) {
+      var t = g.trucks[seat(p[0])];
+      if (!t || !t.snaps || !far(p[0]) || p.length !== 9 || !p.every(isFinite)) return;
+      t.snaps.push({ at: performance.now(), p: p }); if (t.snaps.length > 12) t.snaps.shift();
+    });
+  }
+  // Other devices' trucks are shown a tenth of a second late, which leaves room to smooth between reports.
+  function follow() {
+    var now = performance.now() - 110;
+    g.now.forEach(function (who) {
+      var t = g.trucks[seat(who)], s = t.snaps, n = 0;
+      if (!far(who) || t.dead || !s.length) return;
+      while (n < s.length - 1 && s[n + 1].at <= now) n++;
+      var a = s[n].p, b = (s[n + 1] || s[n]).p, k = s[n + 1] ? clamp((now - s[n].at) / (s[n + 1].at - s[n].at || 1), 0, 1) : 0, turn = b[3] - a[3];
+      if (turn > Math.PI) turn -= Math.PI * 2; else if (turn < -Math.PI) turn += Math.PI * 2;
+      t.x = a[1] + (b[1] - a[1]) * k; t.y = a[2] + (b[2] - a[2]) * k; t.a = a[3] + turn * k; t.vx = a[4]; t.way = a[5] < 0 ? -1 : 1; t.spin = a[6] + (b[6] - a[6]) * k; t.sink = [a[7], a[8]];
+    });
+  }
+  function tellEnd(t) { if (net) NET.send({ t: 'end', who: t.who, done: t.done, at: t.at, dead: t.dead, by: t.killer ? t.killer.id : null, x: Math.round(t.x), y: Math.round(t.y) }); }
+  // Word that a truck finished or crashed. False if we already knew.
+  function ended(m) {
+    var t = g.trucks[seat(m.who)];
+    if (!t || t.done || t.dead) return false;
+    if (m.done) { t.done = true; t.at = num(m.at, 1, 99); SOUND.finish(); pop(t.x, t.y - 60, NAMES[t.who] + ' made it!'); return true; }
+    t.dead = ['fell', 'cactus', 'weed', 'rock', 'time', 'left'].indexOf(m.dead) < 0 ? 'fell' : m.dead;
+    t.killer = g.pieces.filter(function (p) { return p.id === m.by; })[0] || null;
+    if (t.dead === 'left') { t.shown = false; return true; }
+    t.x = num(m.x, 0, 1920); t.y = num(m.y, -500, 1200);
+    if (t.dead === 'time') pop(t.x, t.y - 60, 'Out of time'); else wreck(t);
+    return true;
+  }
+
+  $('go-online').addEventListener('click', function () { SOUND.wake(); online(); });
+  $('host').addEventListener('click', hostGame);
+  $('join').addEventListener('submit', function (e) { e.preventDefault(); SOUND.wake(); joinGame($('code').value); });
+  $('online-start').addEventListener('click', begin);
+  $('online-back').addEventListener('click', function () { if (net) online(); else menu(); });
+  $('copy-link').addEventListener('click', function () {
+    var b = $('copy-link'), link = NET.link();
+    function tell(words) { b.textContent = words; clearTimeout(b.timer); b.timer = setTimeout(function () { b.textContent = touch.matches ? 'Send link' : 'Copy link'; }, 2000); }
+    function copy() { SHARE.copy(link).then(function () { tell('Copied!'); }, function () { tell('Didn’t work'); }); }
+    if (touch.matches && navigator.share) navigator.share({ title: 'Bad Road', text: 'Join my game of Bad Road', url: link }).catch(function (e) { if (e.name !== 'AbortError') copy(); }); else copy();
+  });
+  if (touch.matches) $('copy-link').textContent = 'Send link';
+  // An invite link ends in #join- and the code.
+  function invited() {
+    var m = /^#join-([A-Za-z]{6})$/.exec(location.hash);
+    if (!m) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    joinGame(m[1]);
+  }
+  window.addEventListener('hashchange', invited);
 
   // ---------- Drawing ----------
 
@@ -607,7 +837,7 @@
     ctx.globalAlpha = 1;
     if (!g) return;
     if (state === 'place') g.hands.forEach(function (h) {
-      if (h.done || (h.placer && (h.placer === 1 || !h.glide)) || (!h.placer && active().indexOf(h) < 0)) return;
+      if (h.done || far(h.who) && !h.seen || (h.placer && (h.placer === 1 || !h.glide)) || (!h.placer && !h.asked && !far(h.who) && active().indexOf(h) < 0)) return;
       ctx.save(); if (h.shake > 0) { h.shake -= dt; ctx.translate(Math.sin(h.shake * 50) * 6, 0); }
       DRAW.ghost(h.fit, h.who, clock, h.preview); ctx.restore();
     });
@@ -636,10 +866,10 @@
   function tick(now) {
     var dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
     readPads();
-    if (!paused) {
+    if (!paused || net) {
       clock += dt;
       if (state === 'pick') {
-        if (g.queue.length && !person(g.queue[0]) && (g.wait -= dt) <= 0) take(g.queue[0], BOTS.choose(g.offers, g.hopeless));
+        if (g.queue.length && bot(g.queue[0]) && (g.wait -= dt) <= 0) take(g.queue[0], BOTS.choose(g.offers, g.hopeless));
       } else if (state === 'place') building(dt);
       else if (state === 'ready') counting(dt);
       else if (state === 'drive') driving(dt);
@@ -656,7 +886,7 @@
   }
 
   window.addEventListener('resize', resize);
-  DRAW.use(ctx); resize(); menu();
+  DRAW.use(ctx); resize(); menu(); invited();
   requestAnimationFrame(tick);
-  window.BAD_ROAD = { peek: function () { return { state: state, paused: paused, game: g, cam: cam }; } }; // For the browser checks in tests/.
+  window.BAD_ROAD = { peek: function () { return { state: state, paused: paused, game: g, cam: cam, net: net }; } }; // For the browser checks in tests/.
 })();

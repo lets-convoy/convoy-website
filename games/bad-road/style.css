@@ -74,13 +74,13 @@ h2 { font-size: 2.4rem; font-weight: 800; line-height: 1.05; margin-bottom: 0.3r
 .actions, .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.75rem; margin-top: 1.1rem; }
 .actions + .small { margin-top: 1rem; }
 
-#drivers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1.1rem; }
-#drivers button { padding: 0.7rem 0.25rem 0.6rem; border-radius: 16px; background: var(--pale); color: var(--night); box-shadow: inset 0 0 0 4px var(--of); line-height: 1.15; }
-#drivers button.off { background: none; box-shadow: inset 0 0 0 3px #CDBF9F; }
-#drivers button.off canvas { opacity: 0.25; }
-#drivers canvas { display: block; width: 84px; height: 52px; margin: 0 auto 0.3rem; }
-#drivers b { display: block; font-weight: 800; }
-#drivers small { font-size: 1.0625rem; font-weight: 500; }
+.drivers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1.1rem; }
+.drivers button { padding: 0.7rem 0.25rem 0.6rem; border-radius: 16px; background: var(--pale); color: var(--night); box-shadow: inset 0 0 0 4px var(--of); line-height: 1.15; }
+.drivers button.off { background: none; box-shadow: inset 0 0 0 3px #CDBF9F; }
+.drivers button.off canvas { opacity: 0.25; }
+.drivers canvas { display: block; width: 84px; height: 52px; margin: 0 auto 0.3rem; }
+.drivers b { display: block; font-weight: 800; }
+.drivers small { font-size: 1.0625rem; font-weight: 500; }
 #skill button { min-height: 40px; padding: 0.3rem 0.9rem; background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); }
 #skill button[aria-pressed="true"] { background: var(--night); color: var(--sky); }
 
@@ -108,7 +108,7 @@ h2 { font-size: 2.4rem; font-weight: 800; line-height: 1.05; margin-bottom: 0.3r
 #recap { width: 100%; letter-spacing: 0.1em; }
 
 @media (max-width: 600px) {
-  #drivers { grid-template-columns: 1fr 1fr; }
+  .drivers { grid-template-columns: 1fr 1fr; }
   .panel { padding: 1.25rem 1rem; }
   h1 { font-size: 3.75rem; }
   h2 { font-size: 2rem; }
@@ -130,7 +130,7 @@ h2 { font-size: 2.4rem; font-weight: 800; line-height: 1.05; margin-bottom: 0.3r
   .panel { padding: 0.8rem 1.25rem; width: min(44rem, calc(100% - 2rem)); }
   .panel.wide { width: calc(100% - 2rem); }
   h1 { font-size: 2.5rem; } h2 { font-size: 1.6rem; }
-  .actions, .row, #drivers { margin-top: 0.6rem; }
+  .actions, .row, .drivers { margin-top: 0.6rem; }
   #offers { grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0.5rem 0; }
   #offers canvas { width: 90px; height: 63px; }
   #steer svg { height: 58px; padding: 0.7rem 0; }
@@ -138,12 +138,21 @@ h2 { font-size: 2.4rem; font-weight: 800; line-height: 1.05; margin-bottom: 0.3r
   .small { font-size: 1rem; }
   #menu { padding-block: 0.6rem; }
   #menu h1 { margin-bottom: 0.1rem; }
-  #menu .actions, #menu .row, #menu #drivers { margin-top: 0.45rem; }
+  #menu .actions, #menu .row, .drivers { margin-top: 0.45rem; }
   #menu .actions + .small { margin-top: 0.4rem; }
-  #drivers button { padding: 0.35rem 0.25rem; }
-  #drivers canvas { width: 65px; height: 40px; margin-bottom: 0; }
+  .drivers button { padding: 0.35rem 0.25rem; }
+  .drivers canvas { width: 65px; height: 40px; margin-bottom: 0; }
   #bars { gap: 0.3rem; margin-top: 0.3rem; }
   .bar { grid-template-columns: 44px 1fr 2rem; }
   .bar canvas { width: 44px; height: 27px; }
   .bar i { height: 14px; }
 }
+
+/* Playing online */
+#notice { top: auto; bottom: calc(8rem + env(safe-area-inset-bottom)); z-index: 5; }
+#the-code { font-size: 2.4rem; font-weight: 800; letter-spacing: 0.12em; user-select: text; -webkit-user-select: text; }
+input { width: 9rem; min-height: 44px; padding: 0.3rem 0.75rem; border: 3px solid var(--night); border-radius: 12px; background: var(--pale); color: var(--night); font: inherit; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; user-select: text; -webkit-user-select: text; }
+#choose .small { margin-top: 1.1rem; }
+.drivers button:disabled { cursor: default; }
+@media (max-height: 480px) { #online .actions, .drivers { margin-top: 0.5rem; } #the-code { font-size: 1.6rem; } #notice { bottom: 5.5rem; } }
+.actions button:disabled { opacity: 0.6; cursor: default; }

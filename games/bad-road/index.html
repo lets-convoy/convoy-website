@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bad Road</title>
-<meta name="claude:search" content="Bad Road, a party platformer with trucks, from the Convoy games. Each round everyone adds one piece to the trail, such as a log, a ramp, a cactus or a rockslide, then everyone tries to drive it. Nobody scores if everybody gets through. For 1 to 4 people on one computer or phone, with computer-driven rivals. Flat cream, slate, ochre and rust mountains seen from the side. Also: trap-building, couch multiplayer.">
+<meta name="claude:search" content="Bad Road, a party platformer with trucks, from the Convoy games. Each round everyone adds one piece to the trail, such as a log, a ramp, a cactus or a rockslide, then everyone tries to drive it. Nobody scores if everybody gets through. For 1 to 4 people on one computer, one phone or online, with computer-driven rivals. Flat cream, slate, ochre and rust mountains seen from the side. Also: trap-building, couch multiplayer.">
 <meta name="description" content="Everyone adds a piece to the trail, then everyone has to drive it. A party game for 1 to 4 people.">
 <meta name="theme-color" content="#F3E6CB">
 <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
@@ -28,6 +28,8 @@
 
 <div id="banner" class="banner" aria-live="polite" hidden></div>
 
+<div id="notice" class="banner" aria-live="polite" hidden></div>
+
 <div id="placing" class="pads" hidden>
   <button id="turn" type="button">Turn</button>
   <button id="put" class="main" type="button">Place</button>
@@ -43,14 +45,35 @@
 <main id="menu" class="panel">
   <h1>Bad Road</h1>
   <p>Everyone adds a piece to the trail. Then everyone has to drive it.</p>
-  <div id="drivers"></div>
+  <div id="drivers" class="drivers"></div>
   <div class="row" id="skill" role="group" aria-label="How well the computer drives"><span>Computer drivers</span></div>
   <div class="actions">
     <button id="start" class="main" type="button">Start</button>
+    <button id="go-online" class="plain" type="button">Play online</button>
     <a class="button plain" href="../../">All games</a>
   </div>
   <p class="small">You score by getting through, and by trapping rivals. If everybody gets through, nobody scores.</p>
 </main>
+
+<section id="online" class="panel" hidden>
+  <h2 id="online-title"></h2>
+  <p id="online-note" aria-live="polite"></p>
+  <div id="choose">
+    <div class="actions"><button id="host" class="main" type="button">Host a game</button></div>
+    <form id="join" class="actions">
+      <label for="code">Got a code?</label>
+      <input id="code" type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button type="submit">Join</button>
+    </form>
+    <p class="small">Your devices connect directly, so the people you play with could see your internet address. Only play with people you know.</p>
+  </div>
+  <div id="lobby">
+    <div id="invite" class="actions"><strong id="the-code"></strong><button id="copy-link" type="button">Copy link</button></div>
+    <div id="crew" class="drivers"></div>
+    <div class="actions"><button id="online-start" class="main" type="button">Start</button></div>
+  </div>
+  <div class="actions"><button id="online-back" class="plain" type="button">Back</button></div>
+</section>
 
 <section id="pick" class="panel wide" aria-live="polite" hidden>
   <h2 id="pick-title"></h2>
@@ -82,7 +105,7 @@
 </section>
 
 <section id="paused" class="panel" hidden>
-  <h2>Paused</h2>
+  <h2 id="paused-title">Paused</h2>
   <div id="keys" class="small"></div>
   <div class="actions">
     <button id="resume" class="main" type="button">Keep playing</button>
@@ -100,6 +123,7 @@
 <script src="draw.js"></script>
 <script src="sound.js"></script>
 <script src="share.js"></script>
+<script src="net.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
