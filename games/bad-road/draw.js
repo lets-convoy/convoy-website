@@ -469,6 +469,15 @@ window.BAD_ROAD_DRAW = (function () {
     if (f.hits) f.hits.forEach(function (p) { var r = PIECES.rect(p); ctx.strokeStyle = '#C9402B'; ctx.lineWidth = 5; ctx.strokeRect(r.x * C - 3, r.y * C - 3, r.w * C + 6, r.h * C + 6); });
     text(f.ok ? NAMES[who] : f.why, x + w / 2, y - 18, 26, f.ok ? '#22333F' : '#A3352A', '#FBF6EA');
   }
+  // The sound coming off a honking truck. age runs from 0 to 1.
+  function honk(x, y, face, age) {
+    ctx.save(); ctx.translate(x + 40 * face, y); ctx.scale(face, 1); ctx.lineCap = 'round'; ctx.globalAlpha = 1 - age * age;
+    [['#22333F', 11], ['#E0A23A', 6]].forEach(function (c) {
+      ctx.strokeStyle = c[0]; ctx.lineWidth = c[1];
+      for (var i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(0, 0, 14 + i * 15 + age * 12, -0.6, 0.6); ctx.stroke(); }
+    });
+    ctx.restore();
+  }
   function tag(who, x, y, words) {
     ctx.font = '700 22px Rokkitt, Rockwell, serif';
     var w = ctx.measureText(words).width + 18;
@@ -497,7 +506,8 @@ window.BAD_ROAD_DRAW = (function () {
   function carIcon(canvas, car, color, wide) { onto(canvas, wide, wide * 0.62, function () { ctx.scale(wide / 112, wide / 112); ctx.translate(56, 34); outlined(function () { vehicle(car, color, 0, 0, 0, 1, [3, 3], 0.3); }); }); }
 
   return {
+    car: function (who) { return LOOKS[who][0]; },
     enter: enter, theme: function () { return env; }, lights: lights, NAMES: NAMES, COLORS: COLORS, INKS: INKS, EMOJI: EMOJI, PAINTS: PAINTS, CARS: CARS, dress: dress, proper: proper, carIcon: carIcon, use: function (c) { ctx = c; }, outlined: outlined, truck: truck, piece: piece, shots: shots, backdrop: backdrop, ground: ground, posts: posts,
-    plot: plot, reach: reach, ghost: ghost, tag: tag, text: text, disc: disc, pieceIcon: pieceIcon, truckIcon: truckIcon, hash: hash
+    plot: plot, reach: reach, ghost: ghost, honk: honk, tag: tag, text: text, disc: disc, pieceIcon: pieceIcon, truckIcon: truckIcon, hash: hash
   };
 })();

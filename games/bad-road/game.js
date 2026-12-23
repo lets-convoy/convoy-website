@@ -38,9 +38,9 @@
 
   // Each keyboard set drives one truck. A person on their own can use the first two.
   var SETS = [
-    { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], jump: ['Space', 'KeyW'], ok: ['Space', 'KeyE'], turn: ['KeyQ', 'KeyR'], says: ['A D', 'Space', 'W A S D', 'Q'] },
-    { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], jump: ['Enter', 'ArrowUp', 'NumpadEnter'], ok: ['Enter', 'NumpadEnter'], turn: ['ShiftRight', 'Slash'], says: ['← →', 'Enter', 'Arrows', '/'] },
-    { left: ['KeyJ'], right: ['KeyL'], up: ['KeyI'], down: ['KeyK'], jump: ['KeyO', 'KeyI'], ok: ['KeyO'], turn: ['KeyU'], says: ['J L', 'O', 'I J K L', 'U'] }
+    { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], jump: ['Space', 'KeyW'], ok: ['Space', 'KeyE'], turn: ['KeyQ', 'KeyR'], honk: ['KeyH'], says: ['A D', 'Space', 'W A S D', 'Q', 'H'] },
+    { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], jump: ['Enter', 'ArrowUp', 'NumpadEnter'], ok: ['Enter', 'NumpadEnter'], turn: ['ShiftRight', 'Slash'], honk: ['Slash'], says: ['← →', 'Enter', 'Arrows', '/', '/'] },
+    { left: ['KeyJ'], right: ['KeyL'], up: ['KeyI'], down: ['KeyK'], jump: ['KeyO', 'KeyI'], ok: ['KeyO'], turn: ['KeyU'], honk: ['KeyY'], says: ['J L', 'O', 'I J K L', 'U', 'Y'] }
   ];
   var down = {}, hands = [], pads = []; // hands[driver] = { sets, pad, held }
 
@@ -105,7 +105,7 @@
       if (!p) return;
       function b(n) { return p.buttons[n] && p.buttons[n].pressed; }
       var x = p.axes[0] || 0, y = p.axes[1] || 0;
-      var now = { left: x < -0.4 || b(14), right: x > 0.4 || b(15), up: y < -0.5 || b(12), down: y > 0.5 || b(13), jump: b(0), ok: b(0), turn: b(1) || b(2) || b(3), start: b(9) };
+      var now = { left: x < -0.4 || b(14), right: x > 0.4 || b(15), up: y < -0.5 || b(12), down: y > 0.5 || b(13), jump: b(0), ok: b(0), turn: b(1) || b(2) || b(3), honk: b(2), start: b(9) };
       Object.keys(now).forEach(function (a) {
         if (now[a] && !h.was[a]) {
           if (a === 'start') { if (paused) resume(); else pause(); }
@@ -121,6 +121,7 @@
 
   // A press, as opposed to a hold.
   function press(who, action) {
+    if (action === 'honk') { if (honk(who) && net) NET.send({ t: 'honk', who: who }); return; }
     if (state === 'pick' && who === g.queue[0]) {
       if (action === 'ok') take(who, g.at);
       else if (action === 'left' || action === 'up') look(-1);
@@ -132,6 +133,14 @@
       else if (action === 'turn') turn(h);
       else { nudge(h, action); h.wait = 0.22; }
     }
+  }
+
+  // Just for fun, from the countdown on, by any truck that's still in one piece. The others hear it too. True if it honked.
+  function honk(who) {
+    var t = (state === 'ready' || state === 'drive') && (!paused || net) && g.now.indexOf(who) >= 0 && g.trucks[seat(who)];
+    if (!t || t.dead || clock - (g.honks[who] || -9) < 0.4) return false;
+    g.honks[who] = clock; SOUND.honk(DRAW.car(who), person(who) ? 1 : 0.6);
+    return true;
   }
 
   // ---------- The menu ----------
@@ -294,7 +303,7 @@
 
   // `dealt` is the host's word on the round, for guests.
   function nextRound(dealt) {
-    g.round++; g.trucks = []; g.bumps = {}; puffs = []; pops = []; falls = [];
+    g.round++; g.trucks = []; g.honks = {}; g.bumps = {}; puffs = []; pops = []; falls = [];
     show('scores', false); show('driving', false); show('placing', false);
     g.offers = dealt ? dealt.offers : RULES.offers(g.seats.length, g.round, g.hopeless, Math.random, trail);
     g.queue = dealt ? dealt.queue : RULES.order(g.points).map(function (n) { return g.seats[n]; });
@@ -483,7 +492,7 @@
     return people.map(function (w, i) { return i ? [w] : [w].concat(bots); });
   }
   function ready(turnNumber) {
-    g.runs = groups(); g.turn = turnNumber; g.now = g.runs[turnNumber]; g.time = 0; g.after = 0; g.limit = RULES.LIMIT; g.bumps = {};
+    g.runs = groups(); g.turn = turnNumber; g.now = g.runs[turnNumber]; g.time = 0; g.after = 0; g.limit = RULES.LIMIT; g.honks = {}; g.bumps = {};
     show('placing', false); show('driving', false); letGo();
     if (net && net.host) NET.send({ t: 'ready' });
     if (!turnNumber) { g.trucks = []; g.check = new BOTS.Plan(g.world, g.start, {}); }
@@ -659,10 +668,10 @@
     var out = '<ol><li><b>Pick</b> a piece. Whoever’s behind goes first. You get ' + RULES.PICK + ' seconds.</li><li><b>Place</b> it on the trail, to help yourself or to trap the others. You get ' + RULES.PLACE + ' seconds.</li><li><b>Drive</b> to the flag within ' + RULES.LIMIT + ' seconds.</li></ol>' +
       '<p>Pieces stay until someone blows them up. First to ' + RULES.TARGET + ' points wins.</p><h3>Points</h3>' +
       rows([['Reach the flag', '+3'], ['First there, or the only one', '+1'], ['Each rival your pieces wreck', '+1'], ['Everybody gets through', 'Nobody scores']]) + '<h3>Controls</h3>';
-    if (touch.matches) out += rows([['Pick', 'Tap a piece'], ['Place', 'Drag it, then press Place. Some pieces have a Turn button'], ['Drive', 'Hold the arrows'], ['Jump', 'Hold for a higher jump']]);
-    else out += '<div class="keys-table"><table><tr><td></td><th scope="col">Drive</th><th scope="col">Jump, pick, place</th><th scope="col">Move a piece</th><th scope="col">Turn it</th></tr>' +
-      SETS.map(function (s, i) { return '<tr><th scope="row">Player ' + (i + 1) + '</th>' + [0, 1, 2, 3].map(function (n) { return '<td>' + key(s.says[n]) + '</td>'; }).join('') + '</tr>'; }).join('') +
-      '<tr><th scope="row">Gamepad</th><td>Stick</td><td>' + key('A') + '</td><td>Stick</td><td>' + key('B') + '</td></tr></table></div><p>On your own, either of the first two sets works, and so does the mouse for pieces. ' + key('P') + ' pauses and ' + key('M') + ' mutes.</p>';
+    if (touch.matches) out += rows([['Pick', 'Tap a piece'], ['Place', 'Drag it, then press Place. Some pieces have a Turn button'], ['Drive', 'Hold the arrows'], ['Jump', 'Hold for a higher jump'], ['Honk', 'Just for fun']]);
+    else out += '<div class="keys-table"><table><tr><td></td><th scope="col">Drive</th><th scope="col">Jump, pick, place</th><th scope="col">Move a piece</th><th scope="col">Turn it</th><th scope="col">Honk</th></tr>' +
+      SETS.map(function (s, i) { return '<tr><th scope="row">Player ' + (i + 1) + '</th>' + [0, 1, 2, 3, 4].map(function (n) { return '<td>' + key(s.says[n]) + '</td>'; }).join('') + '</tr>'; }).join('') +
+      '<tr><th scope="row">Gamepad</th><td>Stick</td><td>' + key('A') + '</td><td>Stick</td><td>' + key('B') + '</td><td>' + key('X') + '</td></tr></table></div><p>On your own, either of the first two sets works, and so does the mouse for pieces. ' + key('P') + ' pauses and ' + key('M') + ' mutes.</p>';
     out += '<p>Hold jump for longer to go higher. You can steer in the air.</p><h3>Pieces on ' + trail.name + '</h3><p>Every stage has its own.</p><div id="help-pieces"></div>';
     $('help-text').innerHTML = out;
     Object.keys(PIECES.KINDS).forEach(function (k) {
@@ -736,6 +745,8 @@
   ['pointerup', 'pointercancel'].forEach(function (n) { steer.addEventListener(n, function (e) { if (e.pointerId !== steering) return; steering = null; steer.className = ''; var h = me(); if (h) h.held.left = h.held.right = false; }); });
   $('jump').addEventListener('pointerdown', function (e) { e.preventDefault(); try { $('jump').setPointerCapture(e.pointerId); } catch (err) {} $('jump').classList.add('down'); var h = me(); if (h) h.held.jump = true; });
   ['pointerup', 'pointercancel'].forEach(function (n) { $('jump').addEventListener(n, function () { $('jump').classList.remove('down'); var h = me(); if (h) h.held.jump = false; }); });
+
+  $('honk').addEventListener('pointerdown', function (e) { e.preventDefault(); SOUND.wake(); var h = me(); if (h) press(h.who, 'honk'); });
 
   // ---------- Playing online ----------
 
@@ -826,7 +837,8 @@
   function num(v, a, b) { v = +v; return v >= a && v <= b ? v : a; } // Also catches anything that isn't a number.
   function fromGuest(who, id, m) {
     var h = g.hands.filter(function (o) { return o.who === who && !o.done; })[0];
-    if (m.t === 'want') { if (state === 'pick' && g.queue[0] === who) take(who, num(m.i, 0, 9)); }
+    if (m.t === 'honk') { if (honk(who)) NET.send({ t: 'honk', who: who }, id); }
+    else if (m.t === 'want') { if (state === 'pick' && g.queue[0] === who) take(who, num(m.i, 0, 9)); }
     else if (m.t === 'ghost') { if (state === 'place' && h) { moveGhost(h, m); NET.send({ t: 'ghost', who: who, x: h.x, y: h.y, turn: h.turn }, id); } }
     else if (m.t === 'put') { if (state === 'place' && h) { moveGhost(h, m); if (!put(h)) NET.tell(id, { t: 'no' }); } }
     else if (m.t === 'p') { if (state === 'drive' && Array.isArray(m.l) && m.l[0]) { m.l = [m.l[0]]; m.l[0][0] = who; snapshot(m); NET.send(m, id); } }
@@ -849,6 +861,7 @@
     else if (m.t === 'ghost') { if (h && far(m.who)) moveGhost(h, m); }
     else if (m.t === 'no') { if (mine) { mine.asked = false; refit(mine); refuse(mine); guide(); } }
     else if (m.t === 'placed') { if (h) { if (m.fit) m.fit.hits = g.pieces.filter(function (p) { return m.hits.indexOf(p.id) >= 0; }); settle(h, m.fit); } }
+    else if (m.t === 'honk') { if (far(m.who)) honk(m.who); }
     else if (m.t === 'ready') ready(0);
     else if (m.t === 'go') go();
     else if (m.t === 'p') snapshot(m);
@@ -1009,6 +1022,7 @@
         t.face += clamp(t.way - t.face, -dt * 12, dt * 12);
         if (t.shown && !t.dead) DRAW.lights(t.x, t.y, t.a, t.face);
         DRAW.outlined(function () { DRAW.truck(t.who, t.x, t.y, t.a, t.face, t.sink, t.spin); });
+        var loud = (clock - (g.honks[t.who] || -9)) / 0.45; if (loud >= 0 && loud < 1 && !t.dead) DRAW.honk(t.x, t.y, t.way < 0 ? -1 : 1, loud);
       });
       falls.forEach(function (f) { DRAW.outlined(function () { DRAW.truck(f.who, f.x, f.y, f.a, f.face, [0, 0], 0); }); });
       // Names, stacked where trucks are bunched up.
