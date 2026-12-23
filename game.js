@@ -909,11 +909,13 @@
   });
 
   // Touch: drag anywhere and the lead truck moves by the same amount, so your thumb never has to cover it.
-  // Lifting settles it into the nearest lane. A quick tap, or a tap from a second finger, jumps.
+  // Lifting settles it into the nearest lane. A quick tap, or a tap from a second finger, honks on the
+  // left half of the screen and jumps on the right half.
+  function tap(x) { if (x < root.clientWidth / 2) { honk(); buzz(20); } else jump(); }
   canvas.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'mouse' || state !== 'playing') return;
-    if (finger) { jump(); return; }
-    finger = { id: e.pointerId, y: e.clientY, lastY: e.clientY, from: g.y, at: performance.now(), moved: false };
+    if (finger) { tap(e.clientX); return; }
+    finger = { id: e.pointerId, x: e.clientX, y: e.clientY, lastY: e.clientY, from: g.y, at: performance.now(), moved: false };
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
   });
   canvas.addEventListener('pointermove', function (e) {
@@ -931,7 +933,7 @@
     canvas.addEventListener(n, function (e) {
       if (!finger || e.pointerId !== finger.id) return;
       if (finger.moved) { if (touchY !== null) touchY = laneY(clamp(Math.round((touchY - laneY(0)) / 76), 0, lanes() - 1)); }
-      else if (n === 'pointerup' && performance.now() - finger.at < 250) jump();
+      else if (n === 'pointerup' && performance.now() - finger.at < 250) tap(finger.x);
       finger = null;
     });
   });
