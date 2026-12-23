@@ -9,8 +9,8 @@
     parent.appendChild(el);
     return el;
   }
-  function best(key) {
-    try { return +localStorage.getItem(key) || 0; } catch (e) { return 0; }
+  function best(keys) {
+    try { return Math.max.apply(null, keys.map(function (key) { return +localStorage.getItem(key) || 0; })); } catch (e) { return 0; }
   }
   function fill() {
     list.textContent = '';

@@ -5,6 +5,12 @@ window.CONVOY_GAMES = [
     folder: 'convoy',
     name: 'Convoy',
     about: 'Lead three trucks over 50 levels, from the highway to the hardest trails.',
-    best: 'convoy-high-score' // Where the game saves its high score, to show on the card. Optional.
+    best: ['convoy-high-score'] // Where the game saves its high scores. The card shows the highest. Optional.
+  },
+  {
+    folder: 'hold-the-pass',
+    name: 'Hold the Pass',
+    about: 'You are the mountain. Stop the trucks before they plant ten flags on your summit.',
+    best: ['hold-the-pass-best-ophir', 'hold-the-pass-best-mesa', 'hold-the-pass-best-winter']
   }
 ];
