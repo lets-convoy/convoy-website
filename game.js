@@ -1,7 +1,7 @@
 // Convoy, the game. Space on the landing page opens it.
 // You drive the lead truck and the others follow your tracks. Each hit strands the
 // last truck in line; pass close to a broken-down truck to tow it back in.
-// To add a level, add an entry to LEVELS. After the last one they repeat, faster.
+// The levels live in levels/, in the order index.html loads them. After the last one they repeat, faster.
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var root = $('game'), canvas = $('game-canvas'), ctx = canvas.getContext('2d');
@@ -10,36 +10,20 @@
 
   var LENGTH = 0.56;      // truck drawing scale
   var GAP = 158;          // distance between trucks
-  var LANES = 4;
   var JUMP = 430, GRAVITY = 1120;
   var BEST_KEY = 'convoy-high-score', LEVEL_KEY = 'convoy-level';
 
-  // kinds: what blocks single lanes. gaps and herds: chance that a row is a full-width one.
-  // ridge: shape of the skyline. grip: how quickly steering bites (lower slides more).
-  var LEVELS = [
-    { name: 'Mountain Pass', kinds: ['rock', 'log', 'tree'], gaps: 0.1, herds: 0, grip: 12, ridge: 'peak', scenery: 'tree',
-      sky: '#F3E6CB', far: '#8FA3AB', mid: '#3C5361', near: '#22333F', edge: '#A9672F', road: '#E0A23A', low: '#C98529', rut: '#EDBE68', gap: '#6B3F23', dust: '#F3E6CB',
-      keys: '<kbd>W</kbd> <kbd>S</kbd> steer, <kbd>A</kbd> brake, <kbd>D</kbd> gas<br><kbd>Space</kbd> jump, <kbd>Shift</kbd> boost', touch: 'Drag up and down to steer' },
-    { name: 'Red Canyon', kinds: ['rock', 'cactus', 'weed', 'weed'], gaps: 0.14, herds: 0, grip: 12, ridge: 'mesa', scenery: 'cactus', sun: '#FBF6EA',
-      sky: '#F4D29C', far: '#DC9C6B', mid: '#B8623A', near: '#7E3B27', edge: '#7E3B27', road: '#E8B874', low: '#C4803F', rut: '#F4D29C', gap: '#5A2A1D', dust: '#F4D29C',
-      rock: ['#7E3B27', '#C9774B'],
-      keys: 'Tumbleweeds! Jump them, or boost straight through', touch: 'Tumbleweeds! Jump them, or boost straight through' },
-    { name: 'River Valley', kinds: ['log', 'tree', 'rock'], gaps: 0.18, herds: 0.16, grip: 12, ridge: 'hill', scenery: 'tree', leaf: '#2F5446', water: true,
-      sky: '#E3E8D3', far: '#A9BFA8', mid: '#6B8F78', near: '#2F5446', edge: '#5B7A3A', road: '#CFA062', low: '#7D9148', rut: '#E0BC85', gap: '#4F8597', dust: '#EBDDBB',
-      keys: 'Elk crossing. Press <kbd>H</kbd> to honk, and jump the streams', touch: 'Elk crossing. Tap Honk, and jump the streams' },
-    { name: 'Snowfields', kinds: ['rock', 'tree', 'log'], gaps: 0.16, herds: 0.06, grip: 2.6, ridge: 'peak', scenery: 'tree', snow: true,
-      sky: '#CFDDE3', far: '#B3C5CE', mid: '#7390A0', near: '#3C5361', edge: '#A9BFCA', road: '#F4F1E8', low: '#D5E0E4', rut: '#C6D5DC', gap: '#5F8FA6', dust: '#B3C5CE',
-      keys: 'Icy road. The trucks slide, so turn early', touch: 'Icy road. The trucks slide, so turn early' },
-    { name: 'Night Run', kinds: ['rock', 'log', 'tree', 'weed'], gaps: 0.14, herds: 0.14, grip: 10, ridge: 'peak', scenery: 'tree', night: true, sun: '#F3E6CB',
-      sky: '#16232D', far: '#34495A', mid: '#22333F', near: '#111B22', edge: '#5E3D24', road: '#9A6E38', low: '#6B4A25', rut: '#B38548', gap: '#0B1217', dust: '#C9A26B',
-      keys: 'Lights on. Everything is out here tonight', touch: 'Lights on. Everything is out here tonight' }
-  ];
+  // Each level is its theme plus its own settings. See levels/README.md for what they mean.
+  var LEVELS = window.CONVOY_LEVELS.map(function (l) { return Object.assign({ lanes: 4, grip: 12, max: 2, wides: 0, herds: 0, animal: 'elk' }, window.CONVOY_THEMES[l.theme], l); });
 
   var KEYS = {
     KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'slow', ArrowLeft: 'slow', KeyD: 'fast', ArrowRight: 'fast',
     ShiftLeft: 'boost', ShiftRight: 'boost', KeyE: 'boost'
   };
-  var LOW = { rock: 1, log: 1, weed: 1 };     // can be jumped
+  var LOW = { rock: 1, log: 1, weed: 1, cone: 1 };     // can be jumped
+  var WIDE = { gap: 1, water: 1, ledge: 1, ford: 1 };  // right across the road
+  var FLAT = { mud: 1, ramp: 1 };
+  var CARS = ['#A9672F', '#3C5361', '#FBF6EA', '#7E3B27'];
   var held = {}, touchY = null;
   var state = 'closed', frame = 0, last = 0, endedAt = 0, audio = null;
   var S, vw, vh, top, depth;         // screen scale, view size, road top and road depth
@@ -67,7 +51,8 @@
     };
   });
 
-  function laneY(i) { return top + 46 + i * (depth - 72) / (LANES - 1); }
+  function lanes() { return env ? env.lanes : 4; }
+  function laneY(i) { return top + 46 + i * 76; }
   function rand(a, b) { return a + Math.random() * (b - a); }
   function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -80,7 +65,7 @@
     canvas.width = w * dpr; canvas.height = h * dpr;
     S = Math.min(h / 640, w / 820);
     vw = w / S; vh = h / S;
-    depth = 300;
+    depth = 72 + (lanes() - 1) * 76;
     top = Math.max(vh * 0.46, vh - depth - 150);
     // Leave room below the road for the touch buttons, where they show.
     var pads = document.querySelector('.pads').offsetHeight, below = pads ? (pads + 32) / S : 24;
@@ -89,15 +74,18 @@
     // Keep everything in its place on the road when the window changes size.
     if (g && oldDepth) {
       var move = top - oldTop;
-      g.y += move;
+      g.y = clamp(g.y + move, laneY(0) - 14, laneY(lanes() - 1) + 14);
       [g.trail, g.things, g.wrecks, g.puffs, g.convoy, g.pops].forEach(function (list) { list.forEach(function (o) { o.y += move; }); });
+      g.trail.forEach(function (o) { o.y = clamp(o.y, laneY(0) - 14, laneY(lanes() - 1) + 14); });
     }
   }
 
   function reset(level) {
+    g = null; env = LEVELS[(level - 1) % LEVELS.length];
+    resize();
     g = {
-      time: 0, x: 0, y: laneY(1.5), vy: 0, z: 0, vz: 0, speed: 300, screenX: vw * 0.42,
-      start: level, level: level, score: 0, bonus: 0, fuel: 0.5, boosting: false, honk: 0, safe: 1, blink: 0, wipe: 0,
+      time: 0, x: 0, y: laneY((lanes() - 1) / 2), vy: 0, z: 0, vz: 0, speed: 300, screenX: vw * 0.42,
+      start: level, level: level, score: 0, bonus: 0, fuel: 0.5, boosting: false, honk: 0, drag: 1, safe: 1, blink: 0, wipe: 0,
       convoy: [], trail: [], things: [], wrecks: [], puffs: [], pops: []
     };
     for (var i = 0; i < 3; i++) g.convoy.push({ model: i, x: -i * GAP, y: g.y, z: 0, tow: false });
@@ -110,17 +98,21 @@
   function enter(level) {
     g.level = level;
     env = LEVELS[(level - 1) % LEVELS.length];
+    g.things = []; g.wrecks = [];
+    resize();
+    g.safe = Math.min(g.safe, lanes() - 1);
     g.from = g.x;
-    g.finish = g.x + 10500 + Math.min(level, 8) * 1300;
+    g.finish = g.x + 8500 + Math.min(level, LEVELS.length) * 200;
     g.gate = false;
     g.nextRow = g.x + 1250;
-    g.things = []; g.wrecks = []; g.lastWide = '';
+    g.lastWide = '';
     if (level <= LEVELS.length && level > unlocked) { unlocked = level; save(LEVEL_KEY, unlocked); }
     root.classList.toggle('night', !!env.night);
     $('game-level').textContent = 'Level ' + level;
     $('banner-title').textContent = 'Level ' + level + ': ' + env.name;
-    $('banner-keys').innerHTML = env.keys;
-    $('banner-touch').textContent = env.touch;
+    $('banner-place').textContent = env.place || '';
+    $('banner-keys').innerHTML = env.tip;
+    $('banner-touch').innerHTML = env.touch || env.tip;
     banner.hidden = false;
     g.bannerFor = level === g.start ? 6 : 4.5;
   }
@@ -166,6 +158,7 @@
     title.textContent = heading; note.textContent = text; again.textContent = button;
     banner.hidden = true;
     picker.hidden = !levels || unlocked < 2;
+    $('game-pick').textContent = 'Pick a level to start from';
     [].forEach.call(picker.querySelectorAll('button'), function (b, i) { b.disabled = i >= unlocked; });
     panel.hidden = false;
     again.focus();
@@ -175,7 +168,7 @@
     if (state !== 'playing') return;
     state = 'paused';
     held = {}; touchY = null;
-    show('Paused', 'Level ' + g.level + ', score ' + g.score.toLocaleString(), 'Keep driving');
+    show('Paused', env.name + ', score ' + g.score.toLocaleString(), 'Keep driving', true);
   }
 
   function resume() {
@@ -192,7 +185,7 @@
     if (record) { best = g.score; save(BEST_KEY, best); }
     hud();
     show(record ? 'New high score!' : 'Convoy stranded',
-      'You scored ' + g.score.toLocaleString() + ' and reached level ' + g.level + '.' + (record ? '' : ' The high score is ' + best.toLocaleString() + '.'), 'Drive again', true);
+      'You scored ' + g.score.toLocaleString() + ' and made it to ' + env.name + ', level ' + g.level + '.' + (record ? '' : ' The high score is ' + best.toLocaleString() + '.'), 'Drive again', true);
   }
 
   function go() {
@@ -221,6 +214,7 @@
     g.honk = 0.45;
     g.things.forEach(function (o) {
       if (o.kind === 'elk' && !o.run && o.x > g.x - 80 && o.x < g.x + 900) o.run = o.y < top + depth / 2 ? -1 : 1;
+      if (o.kind === 'car' && o.x > g.x && o.x < g.x + 520) o.v = 900; // Slow traffic gets the message.
     });
     try {
       audio = audio || new (window.AudioContext || window.webkitAudioContext)();
@@ -248,27 +242,34 @@
   // One row of the road. The safe lane moves at most one lane a row, so there is always a way through.
   // Full-width rows need a jump (gap) or the horn (elk), and never come twice running.
   function addRow() {
-    var x = g.nextRow, roll = Math.random(), wide = '';
-    if (!g.lastWide && roll < env.gaps) wide = 'gap';
-    else if (!g.lastWide && roll < env.gaps + env.herds) wide = 'elk';
+    var x = g.nextRow, roll = Math.random(), wide = '', n = lanes(), l;
+    if (!g.lastWide && roll < env.wides) wide = pick(env.wide);
+    else if (!g.lastWide && roll < env.wides + env.herds) wide = 'herd';
     g.lastWide = wide;
-    if (wide === 'gap') g.things.push({ kind: 'gap', x: x, y: top, seed: rand(0, 99) });
-    else if (wide === 'elk') {
-      for (var l = 0; l < LANES; l++) g.things.push({ kind: 'elk', x: x + (l % 2 ? 22 : -22), y: laneY(l), face: Math.random() < 0.5 ? 1 : -1, run: 0, lead: !l });
-    } else {
-      g.safe = clamp(g.safe + Math.floor(rand(-1, 2)), 0, LANES - 1);
-      var free = [0, 1, 2, 3].filter(function (l) { return l !== g.safe; });
-      var count = Math.random() < Math.min(0.85, 0.2 + g.level * 0.11) ? 2 : 1;
+    if (wide === 'herd') {
+      for (l = 0; l < n; l++) g.things.push({ kind: 'elk', x: x + (l % 2 ? 22 : -22), y: laneY(l), face: Math.random() < 0.5 ? 1 : -1, run: 0, lead: !l });
+    } else if (wide) g.things.push({ kind: wide, x: x, y: top, seed: rand(0, 99) });
+    else {
+      g.safe = clamp(g.safe + Math.floor(rand(-1, 2)), 0, n - 1);
+      var free = [];
+      for (l = 0; l < n; l++) if (l !== g.safe) free.push(l);
+      var count = Math.random() < Math.min(0.8, 0.2 + g.level * 0.03) ? env.max : 1;
       while (count--) {
-        var lane = free.splice(Math.floor(Math.random() * free.length), 1)[0];
-        g.things.push({ kind: pick(env.kinds), x: x + rand(-25, 25), y: laneY(lane), size: rand(0.9, 1.15) });
+        var lane = free.splice(Math.floor(Math.random() * free.length), 1)[0], kind = pick(env.kinds);
+        var o = { kind: kind, x: x + rand(-25, 25), y: laneY(lane), size: rand(0.9, 1.15) };
+        if (kind === 'weed') o.v = -90;
+        if (kind === 'car') { o.v = 130; o.size = 1.2; o.color = pick(CARS); }
+        if (kind === 'oncoming') { o.v = -110; o.size = 1.2; o.color = pick(CARS); }
+        g.things.push(o);
       }
       var waiting = g.things.some(function (t) { return t.kind === 'truck'; });
       if (g.convoy.length < 3 && !waiting && Math.random() < 0.2) {
         g.things.push({ kind: 'truck', x: x + 20, y: laneY(g.safe), model: g.convoy.length });
       } else if (Math.random() < 0.5) {
-        g.things.push({ kind: 'can', x: x + rand(-20, 20), y: laneY(Math.random() < 0.6 ? g.safe : free[0]) });
+        g.things.push({ kind: 'can', x: x + rand(-20, 20), y: laneY(Math.random() < 0.6 || !free.length ? g.safe : free[0]) });
       }
+      if (Math.random() < (env.mud || 0)) g.things.push({ kind: 'mud', x: x + 165, y: laneY(Math.floor(rand(0, n))), size: rand(0.9, 1.2) });
+      if (free.length && Math.random() < (env.ramps || 0)) g.things.push({ kind: 'ramp', x: x, y: laneY(pick(free)) });
     }
     g.nextRow += Math.max(300, g.speed * 0.8) * rand(0.95, 1.2) * (wide ? 1.25 : 1);
   }
@@ -281,7 +282,7 @@
 
   function hit(o) {
     if (o.kind === 'elk') o.run = o.y < top + depth / 2 ? -1 : 1;
-    else if (o.kind !== 'gap') o.gone = true;
+    else if (!WIDE[o.kind]) o.gone = true;
     burst({ x: g.x + 30, y: g.y }, '#FBF6EA', '#8FA3AB');
     var lost = g.convoy.pop();
     g.wrecks.push({ model: lost.model, x: lost.x, y: lost.y, next: 0 });
@@ -294,7 +295,7 @@
     g.gate = true;
     var bonus = 200 + 100 * g.convoy.length;
     g.bonus += bonus;
-    pop(g.x + 40, g.y - 80, 'Level complete! +' + bonus);
+    pop(g.x + 40, g.y - 80, (env.trail ? 'Trail badge earned! +' : 'Level complete! +') + bonus);
     g.things = [];
     g.wipe = 1.6;
   }
@@ -308,9 +309,10 @@
 
     g.boosting = !!held.boost && g.fuel > 0;
     if (g.boosting) g.fuel = Math.max(0, g.fuel - dt * 0.42);
-    var cruise = 320 + Math.min(g.level - 1, 5) * 52 + Math.max(0, g.level - 6) * 22 + (g.x - g.from) / (g.finish - g.from) * 60;
-    var target = cruise * (g.boosting ? 1.65 : held.fast ? 1.3 : held.slow ? 0.62 : 1);
-    g.speed += (target - g.speed) * Math.min(1, dt * (g.boosting ? 6 : 3));
+    var cruise = 295 + Math.min(g.level - 1, 26) * 11 + Math.max(0, g.level - 27) * 8 + (g.x - g.from) / (g.finish - g.from) * 60;
+    var target = cruise * (g.boosting ? 1.65 : held.fast ? 1.3 : held.slow ? 0.62 : 1) * g.drag;
+    g.speed += (target - g.speed) * Math.min(1, dt * (g.boosting || g.drag < 1 ? 6 : 3));
+    g.drag = 1;
     g.x += g.speed * dt;
     g.screenX += (vw * (0.42 + (g.boosting ? 0.14 : held.fast ? 0.1 : held.slow ? -0.1 : 0)) - g.screenX) * Math.min(1, dt * 2);
 
@@ -318,7 +320,7 @@
     if (!want && touchY !== null) want = clamp((touchY - g.y) * 9, -340, 340);
     g.vy += (want - g.vy) * Math.min(1, dt * (g.z > 0 ? 6 : env.grip));
     g.y += g.vy * dt;
-    var lowest = laneY(0) - 14, highest = laneY(LANES - 1) + 14;
+    var lowest = laneY(0) - 14, highest = laneY(lanes() - 1) + 14;
     if (g.y < lowest || g.y > highest) { g.y = clamp(g.y, lowest, highest); g.vy = 0; }
 
     if (g.z > 0) {
@@ -346,7 +348,7 @@
 
     for (var i = 0; i < g.things.length && state === 'playing'; i++) {
       var o = g.things[i];
-      if (o.kind === 'weed') o.x -= 90 * dt;
+      if (o.v) { o.x += o.v * dt; if (o.v > 500 && o.x > g.x + vw + 200) o.gone = true; }
       if (o.run) { o.y += o.run * 540 * dt; o.x += 60 * dt; if (o.y < top - 25 || o.y > vh + 70) o.gone = true; }
       var dx = Math.abs(o.x - g.x), dy = Math.abs(o.y - g.y);
       if (o.gone) continue;
@@ -358,12 +360,19 @@
           g.convoy.push({ model: o.model, x: o.x, y: o.y, z: 0, tow: true, settle: 0.8 });
           pop(o.x, o.y - 70, 'Hooked up!');
         }
+      } else if (o.kind === 'mud' || o.kind === 'ford') {
+        if (g.z < 5 && (o.kind === 'ford' ? dx < 130 : dx < 72 * o.size && dy < 30)) {
+          g.drag = o.kind === 'ford' ? 0.6 : 0.45;
+          if (Math.random() < dt * 40) puff(g.x + rand(-50, 50), g.y, o.kind === 'ford' ? '#CFE0DF' : '#5A4028', 1.3);
+        }
+      } else if (o.kind === 'ramp') {
+        if (dx < 40 && dy < 28 && !g.z) { g.vz = 540; g.z = 0.01; g.bonus += 25; pop(g.x, g.y - 70, 'Air! +25'); }
       } else if (g.blink) continue;
-      else if (o.kind === 'gap') { if (dx < 44 && g.z < 5) hit(o); }
+      else if (WIDE[o.kind]) { if (dx < 44 && g.z < (o.kind === 'ledge' ? 14 : 5)) hit(o); }
       else if (o.kind === 'elk') { if (dx < 62 && dy < 22) hit(o); }
       else if (dx < 40 + 20 * o.size && dy < 24) {
-        if (LOW[o.kind] && g.z > 24) continue;
-        if (g.boosting) { o.gone = true; g.bonus += 25; burst(o, env.dust, '#8FA3AB'); pop(o.x, o.y - 55, 'Smash! +25'); }
+        if (g.z > (LOW[o.kind] ? 24 : 72)) continue;
+        if (g.boosting && o.kind !== 'car' && o.kind !== 'oncoming') { o.gone = true; g.bonus += 25; burst(o, env.dust, '#8FA3AB'); pop(o.x, o.y - 55, 'Smash! +25'); }
         else hit(o);
       }
     }
@@ -446,16 +455,113 @@
     var step = o.run ? Math.sin(g.time * 26 + o.x) * 7 : 0, f = o.face;
     ctx.save(); ctx.translate(x, y); ctx.scale(f, 1);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    var kind = env.animal, body = kind === 'cow' ? '#3A2418' : kind === 'sheep' ? '#A98A63' : '#7A4A2B', horn = env.night || kind === 'cow' ? '#F3E6CB' : '#3A2418';
     ctx.strokeStyle = '#3A2418'; ctx.lineWidth = 5; ctx.beginPath();
     [[-20, step], [-13, -step], [13, step], [20, -step]].forEach(function (l) { ctx.moveTo(l[0], -26); ctx.lineTo(l[0] + l[1], 0); });
     ctx.stroke();
-    shape('#7A4A2B', [-28, -46, 14, -48, 26, -68, 34, -72, 46, -64, 45, -58, 34, -58, 27, -30, 18, -22, -22, -22, -29, -32]); outline();
-    shape('#3A2418', [14, -48, 26, -68, 34, -60, 27, -30, 18, -30]);
-    shape('#F3E6CB', [-28, -46, -20, -45, -22, -30, -29, -32]);
-    ctx.strokeStyle = env.night ? '#F3E6CB' : '#3A2418'; ctx.lineWidth = 3.5; ctx.beginPath();
-    ctx.moveTo(30, -71); ctx.lineTo(24, -86); ctx.lineTo(28, -102); ctx.moveTo(25, -84); ctx.lineTo(12, -94); ctx.moveTo(35, -71); ctx.lineTo(42, -86); ctx.lineTo(40, -102); ctx.moveTo(41, -84); ctx.lineTo(53, -94);
+    if (kind === 'cow') {
+      shape(body, [-32, -52, 22, -54, 34, -60, 50, -56, 52, -42, 34, -38, 26, -24, -28, -22, -34, -32]); outline();
+      shape('#FBF6EA', [-14, -52, 6, -53, 2, -34, -10, -30]); shape('#FBF6EA', [44, -57, 51, -55, 52, -42, 44, -41]);
+    } else {
+      shape(body, [-28, -46, 14, -48, 26, -68, 34, -72, 46, -64, 45, -58, 34, -58, 27, -30, 18, -22, -22, -22, -29, -32]); outline();
+      if (kind === 'elk') shape('#3A2418', [14, -48, 26, -68, 34, -60, 27, -30, 18, -30]);
+      shape('#F3E6CB', [-28, -46, -20, -45, -22, -30, -29, -32]);
+    }
+    ctx.strokeStyle = horn; ctx.lineWidth = kind === 'elk' ? 3.5 : 6; ctx.beginPath();
+    if (kind === 'cow') { ctx.moveTo(34, -59); ctx.quadraticCurveTo(26, -70, 34, -76); ctx.moveTo(41, -59); ctx.quadraticCurveTo(50, -70, 44, -77); }
+    else if (kind === 'sheep') { ctx.arc(27, -64, 10, -1.2, 3.4, true); }
+    else { ctx.moveTo(30, -71); ctx.lineTo(24, -86); ctx.lineTo(28, -102); ctx.moveTo(25, -84); ctx.lineTo(12, -94); ctx.moveTo(35, -71); ctx.lineTo(42, -86); ctx.lineTo(40, -102); ctx.moveTo(41, -84); ctx.lineTo(53, -94); }
     ctx.stroke();
     ctx.restore();
+  }
+
+  function oak(x, y, k, color, edge) {
+    ctx.fillStyle = edge ? '#5A4028' : color; ctx.fillRect(x - 4 * k, y - 26 * k, 8 * k, 27 * k);
+    if (edge) [[-13, -32, 14], [13, -34, 15], [0, -47, 17]].forEach(function (c) { disc('#FBF6EA', x + c[0] * k, y + c[1] * k, c[2] * k + 2.5); });
+    [[-13, -32, 14], [13, -34, 15], [0, -47, 17], [0, -34, 13]].forEach(function (c) { disc(color, x + c[0] * k, y + c[1] * k, c[2] * k); });
+  }
+  function car(o, x, y) {
+    var k = 1.05;
+    ctx.save(); ctx.translate(x, y); ctx.scale(o.kind === 'oncoming' ? -k : k, k);
+    shape(o.color, [-52, -12, -52, -30, -44, -34, -30, -52, 10, -52, 26, -34, 48, -30, 53, -24, 53, -12]);
+    shape('#22333F', [-38, -35, -27, -47, -10, -47, -10, -35]); shape('#22333F', [-5, -35, -5, -47, 8, -47, 19, -35]);
+    [-30, 30].forEach(function (w) { disc('#111B22', w, -11, 11.5); disc('#F3E6CB', w, -11, 5); });
+    ctx.restore();
+  }
+
+  // What stands along the far side of the road.
+  function scenery(x, r) {
+    var y = top + 5;
+    if (env.scenery === 'cactus') { if (r > 0.6) cactus(x, y, 0.5 + r * 0.45, env.near); }
+    else if (env.scenery === 'oak') oak(x, y, 0.7 + r * 0.6, env.near);
+    else if (env.scenery === 'bush') { disc(env.near, x, y - 4, 8 + r * 7); disc(env.near, x + 13, y - 2, 6 + r * 5); }
+    else if (env.scenery === 'grass') { for (var i = 0; i < 5; i++) shape(env.near, [x + i * 6, y, x + i * 6 + 3 + (i - 2) * 3, y - 14 - r * 16, x + i * 6 + 5, y]); }
+    else if (env.scenery === 'pole') {
+      if (r > 0.55) { ctx.fillStyle = env.near; ctx.fillRect(x - 3, y - 92, 6, 92); ctx.fillRect(x - 19, y - 84, 38, 5); ctx.fillRect(x - 15, y - 72, 30, 4); }
+      else { ctx.fillStyle = env.near; ctx.fillRect(x - 40, y - 13, 80, 5); ctx.fillRect(x - 30, y - 12, 4, 12); ctx.fillRect(x + 26, y - 12, 4, 12); }
+    } else {
+      pine(x, y - 2, 0.9 + r * 0.8, env.near);
+      if (env.snow) snowcap(x, y - 2, 0.9 + r * 0.8);
+    }
+  }
+
+  // One big thing to drive past, about halfway along.
+  var LANDMARKS = {
+    arch: function (x, y) {
+      ctx.fillStyle = env.mid; ctx.beginPath(); ctx.moveTo(x - 130, y); ctx.lineTo(x - 104, y - 118); ctx.quadraticCurveTo(x - 40, y - 176, x + 50, y - 158); ctx.quadraticCurveTo(x + 116, y - 140, x + 130, y);
+      ctx.lineTo(x + 74, y); ctx.quadraticCurveTo(x + 66, y - 104, x + 4, y - 112); ctx.quadraticCurveTo(x - 58, y - 104, x - 66, y); ctx.fill(); outline();
+    },
+    spires: function (x, y) {
+      [[-100, 120, 30], [-48, 176, 34], [6, 140, 26], [52, 196, 38], [108, 110, 30]].forEach(function (p, i) {
+        shape(i % 2 ? env.mid : env.far, [x + p[0] - p[2] / 2, y, x + p[0] - p[2] / 3, y - p[1] * 0.8, x + p[0] - p[2] / 2.2, y - p[1], x + p[0] + p[2] / 2.4, y - p[1] * 0.97, x + p[0] + p[2] / 3.4, y - p[1] * 0.7, x + p[0] + p[2] / 2, y]); outline();
+      });
+    },
+    dome: function (x, y) {
+      ctx.fillStyle = env.mid; ctx.beginPath(); ctx.ellipse(x, y, 190, 120, 0, Math.PI, 0); ctx.fill(); outline();
+      ctx.strokeStyle = env.near; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, 160, 88, 0, Math.PI * 1.08, Math.PI * 1.7); ctx.moveTo(x - 120, y - 20); ctx.ellipse(x, y, 125, 52, 0, Math.PI * 1.15, Math.PI * 1.8); ctx.stroke();
+    },
+    falls: function (x, y) {
+      shape(env.near, [x - 120, y, x - 96, y - 176, x - 30, y - 206, x + 44, y - 196, x + 108, y - 150, x + 124, y]); outline();
+      ctx.fillStyle = '#CFE0DF'; ctx.fillRect(x - 12, y - 198, 20, 198);
+      ctx.fillStyle = '#FBF6EA'; for (var i = 0; i < 5; i++) ctx.fillRect(x - 9 + i % 3 * 6, y - 198 + (i * 43 + g.time * 210) % 176, 3, 22);
+      for (i = 0; i < 4; i++) disc('#FBF6EA', x - 24 + i * 15, y - 4, 10 + Math.sin(g.time * 5 + i) * 3);
+    },
+    mine: function (x, y) {
+      shape('#7E5636', [x - 92, y, x - 92, y - 70, x - 40, y - 104, x + 10, y - 70, x + 10, y]); outline();
+      shape('#5A3A26', [x + 10, y, x + 10, y - 52, x + 96, y - 34, x + 96, y]); outline();
+      shape('#8FA3AB', [x - 100, y - 66, x - 40, y - 110, x + 20, y - 66, x + 12, y - 60, x - 40, y - 98, x - 94, y - 60]);
+      ctx.fillStyle = '#22333F'; ctx.fillRect(x - 56, y - 44, 32, 44); ctx.fillRect(x - 50, y - 78, 20, 18); ctx.fillRect(x + 40, y - 28, 24, 16);
+    },
+    cabin: function (x, y) {
+      ctx.fillStyle = '#7E5636'; ctx.fillRect(x - 64, y - 54, 128, 54);
+      ctx.strokeStyle = '#5A3A26'; ctx.lineWidth = 3; ctx.beginPath(); for (var i = 1; i < 5; i++) { ctx.moveTo(x - 64, y - i * 11); ctx.lineTo(x + 64, y - i * 11); } ctx.stroke();
+      shape('#3C5361', [x - 80, y - 50, x - 44, y - 96, x + 44, y - 96, x + 80, y - 50]); outline();
+      ctx.fillStyle = '#22333F'; ctx.fillRect(x - 14, y - 38, 26, 38); ctx.fillStyle = '#EDBE68'; ctx.fillRect(x + 28, y - 38, 20, 16); ctx.fillRect(x - 48, y - 38, 20, 16);
+    },
+    lake: function (x, y) {
+      ctx.fillStyle = '#6FA0B0'; ctx.beginPath(); ctx.ellipse(x, y - 4, 290, 30, 0, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#CFE0DF'; for (var i = 0; i < 9; i++) ctx.fillRect(x - 210 + i * 48 + Math.sin(g.time * 2 + i) * 6, y - 8 - (i % 3) * 7, 26, 3);
+    },
+    windmill: function (x, y) {
+      ctx.strokeStyle = '#22333F'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x - 24, y); ctx.lineTo(x, y - 138); ctx.lineTo(x + 24, y); ctx.moveTo(x - 18, y - 38); ctx.lineTo(x + 18, y - 38); ctx.moveTo(x - 11, y - 78); ctx.lineTo(x + 11, y - 78); ctx.stroke();
+      shape('#A9672F', [x, y - 141, x + 44, y - 156, x + 44, y - 124]);
+      ctx.save(); ctx.translate(x, y - 140); ctx.rotate(g.time * 1.6);
+      for (var i = 0; i < 10; i++) { ctx.rotate(Math.PI / 5); shape('#FBF6EA', [-3, -6, 3, -6, 8, -38, -8, -38]); ctx.strokeStyle = '#22333F'; ctx.lineWidth = 1.5; ctx.stroke(); }
+      ctx.restore(); disc('#22333F', x, y - 140, 7);
+    },
+    bridge: function (x, y) {
+      ctx.fillStyle = env.mid; ctx.fillRect(x - 210, y - 96, 420, 16);
+      ctx.strokeStyle = env.mid; ctx.lineWidth = 7; ctx.beginPath(); for (var i = -4; i <= 4; i++) { ctx.moveTo(x + i * 50, y - 88); ctx.lineTo(x + i * 50, y); } ctx.moveTo(x - 200, y); ctx.quadraticCurveTo(x, y - 150, x + 200, y); ctx.stroke();
+    }
+  };
+  // A sign with the level's name on it near the start.
+  function sign(x, y) {
+    ctx.font = '700 24px Rokkitt, Rockwell, serif'; ctx.textAlign = 'center';
+    var w = Math.max(120, ctx.measureText(env.name).width + 44);
+    ctx.fillStyle = '#5A3A26'; ctx.fillRect(x - w / 2 + 14, y - 80, 9, 82); ctx.fillRect(x + w / 2 - 23, y - 80, 9, 82);
+    shape(env.paved ? '#2F5446' : '#7E5636', [x - w / 2, y - 92, x + w / 2, y - 92, x + w / 2, y - 48, x - w / 2, y - 48]);
+    ctx.strokeStyle = '#FBF6EA'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = '#FBF6EA'; ctx.fillText(env.name, x, y - 62);
   }
 
   function shadow(x, y, w) {
@@ -490,7 +596,7 @@
 
   function thing(o, x) {
     var y = o.y, k = o.size || 1;
-    if (o.kind === 'gap') return;
+    if (WIDE[o.kind] || o.kind === 'mud') return;
     if (o.kind === 'truck') {
       truck(o.model, x, y, 0, 0);
       if (g.time % 0.8 < 0.45) {
@@ -499,7 +605,7 @@
       }
       return;
     }
-    shadow(x, y, o.kind === 'can' ? 14 : 30 * k);
+    shadow(x, y, o.kind === 'can' || o.kind === 'cone' ? 14 : o.color ? 58 : 30 * k);
     if (o.kind === 'elk') {
       elk(o, x, y);
     } else if (o.kind === 'rock') {
@@ -512,8 +618,20 @@
       ctx.fillStyle = '#F3E6CB'; ctx.beginPath(); ctx.ellipse(x + 22 * k, y - 11 * k, 7 * k, 9 * k, 0, 0, 7); ctx.fill();
       ctx.strokeStyle = '#A9672F'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x + 22 * k, y - 11 * k, 3 * k, 4.5 * k, 0, 0, 7); ctx.stroke();
     } else if (o.kind === 'tree') {
+      if (env.scenery === 'oak') { oak(x, y, 1.15 * k, env.leaf, true); return; }
       pine(x, y, 1.75 * k, env.leaf || '#22333F'); outline();
       if (env.snow) { snowcap(x, y, 1.75 * k); outline(); }
+    } else if (o.color) {
+      car(o, x, y);
+    } else if (o.kind === 'cone') {
+      shape('#C9602B', [x - 15, y, x - 4, y - 34, x + 4, y - 34, x + 15, y]); shape('#FBF6EA', [x - 9, y - 14, x - 6, y - 23, x + 6, y - 23, x + 9, y - 14]);
+    } else if (o.kind === 'boulder') {
+      var b = env.rock || ['#3C5361', '#8FA3AB'];
+      shape(b[0], [x - 40 * k, y, x - 42 * k, y - 34 * k, x - 18 * k, y - 66 * k, x + 18 * k, y - 62 * k, x + 41 * k, y - 28 * k, x + 38 * k, y]); outline();
+      shape(b[1], [x - 38 * k, y - 34 * k, x - 17 * k, y - 63 * k, x + 17 * k, y - 59 * k, x + 6 * k, y - 38 * k, x - 14 * k, y - 26 * k]);
+    } else if (o.kind === 'ramp') {
+      var t = env.slab || ['#8FA3AB', '#3C5361'];
+      shape(t[1], [x - 46, y + 8, x + 40, y - 26, x + 46, y + 8]); shape(t[0], [x - 46, y + 6, x - 26, y - 14, x + 52, y - 40, x + 40, y - 24]);
     } else if (o.kind === 'cactus') {
       cactus(x, y, k, '#2F5446', '#FBF6EA');
     } else if (o.kind === 'weed') {
@@ -531,6 +649,33 @@
     }
   }
 
+  // Below a shelf road: the cut bank, then treetops a long way down.
+  function drop(cam) {
+    var y = top + depth, pts = [0, y], n;
+    ctx.fillStyle = env.far; ctx.fillRect(0, y, vw, vh - y);
+    for (n = Math.floor(cam * 0.5 / 44) - 1; n * 44 - cam * 0.5 < vw + 44; n++) pine(n * 44 - cam * 0.5 + hash(n) * 20, y + 118 + hash(n + 9) * 30, 1.1 + hash(n + 3) * 0.7, env.mid);
+    ctx.fillStyle = env.mid; ctx.fillRect(0, y + 138, vw, vh);
+    pts = [0, y];
+    for (n = Math.floor(cam / 60) - 1; n * 60 - cam < vw + 120; n++) pts.push(n * 60 - cam, y + 26 + hash(n * 3.7) * 34);
+    pts.push(vw + 120, y);
+    shape(env.near, pts);
+    ctx.fillStyle = env.edge; ctx.fillRect(0, y - 4, vw, 12);
+  }
+
+  function across(o, x) {
+    var y0 = top + 4, y1 = top + depth, h = vh + 20, n;
+    if (o.kind === 'ford') {
+      ctx.fillStyle = env.rut; ctx.fillRect(x - 142, y0, 284, h);
+      ctx.fillStyle = '#6FA0B0'; ctx.fillRect(x - 130, y0, 260, h);
+      ctx.fillStyle = '#CFE0DF';
+      for (n = 0; n < 22; n++) ctx.fillRect(x - 118 + hash(n + o.seed) * 200, y0 + (n * 41 + g.time * 60) % (vh - y0), 30, 3);
+    } else if (o.kind === 'ledge') {
+      var c = env.slab || ['#8FA3AB', '#3C5361'];
+      shape(c[1], [x - 34, y0 + 14, x - 20, y0 - 8, x + 34, y0 - 8, x + 34, h, x - 34, h]);
+      for (n = 0; y0 + n * 38 < (env.cliff ? y1 : h); n++) shape(c[0], [x - 18 + hash(o.seed + n) * 8, y0 - 8 + n * 38, x + 34, y0 - 8 + n * 38, x + 34, y0 + 26 + n * 38, x - 22 + hash(o.seed + n) * 8, y0 + 26 + n * 38]);
+    } else gap(o, x);
+  }
+
   // A washout, stream or crevasse right across the road.
   function gap(o, x) {
     var left = [], right = [], n = 0;
@@ -538,9 +683,9 @@
       left.push(x - 27 - hash(o.seed + n) * 11, y);
       right.unshift(x + 27 + hash(o.seed + n + 50) * 11, y);
     }
-    shape(env.snow ? '#B3C5CE' : env.water ? '#EBDDBB' : env.low, left.map(function (v, i) { return i % 2 ? v : v - 8; }).concat(right.map(function (v, i) { return i % 2 ? v : v + 8; })));
-    shape(env.gap, left.concat(right));
-    if (env.water) {
+    shape(env.snow ? '#B3C5CE' : o.kind === 'water' ? '#EBDDBB' : env.low, left.map(function (v, i) { return i % 2 ? v : v - 8; }).concat(right.map(function (v, i) { return i % 2 ? v : v + 8; })));
+    shape(o.kind === 'water' ? '#4F8597' : env.gap, left.concat(right));
+    if (o.kind === 'water') {
       ctx.strokeStyle = '#CFE0DF'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath();
       for (n = 0; n < 12; n++) {
         var wy = top + (n * 53 + g.time * 90) % (vh - top + 30), wx = x - 14 + hash(n + o.seed) * 22;
@@ -582,14 +727,14 @@
   }
 
   function draw() {
-    var cam = g.x - g.screenX, n, r;
+    var cam = g.x - g.screenX, n, r, l;
     ctx.fillStyle = env.sky; ctx.fillRect(0, 0, vw, vh);
     if (env.night) for (n = 0; n < 70; n++) disc(n % 5 ? '#8FA3AB' : '#FBF6EA', hash(n + 1) * vw, hash(n + 200) * top * 0.75, n % 5 ? 1.3 : 2.2);
     if (env.sun) {
       disc(env.sun, vw * 0.72, top * 0.36, env.night ? 34 : 52);
       if (env.night) disc(env.sky, vw * 0.72 + 15, top * 0.36 - 8, 29);
     }
-    var tall = Math.min(top * 0.62, 260);
+    var tall = Math.min(top * 0.62, 260) * (env.rise || 1);
     ridge(env.far, cam + 300, 0.06, tall, 1.25);
     ridge(env.mid, cam, 0.14, tall * 0.72, 1);
     ridge(env.near, cam + 500, 0.26, tall * 0.42, 0.8);
@@ -598,23 +743,34 @@
       r = hash(n * 12.9898);
       if (r < 0.35) continue;
       var sx = n * 95 + r * 60 - cam * 0.6;
-      if (env.scenery === 'cactus') { if (r > 0.65) cactus(sx, top + 6, 0.5 + r * 0.4, '#5A2A1D'); }
-      else {
-        pine(sx, top + 3, 0.9 + r * 0.8, env.near);
-        if (env.snow) snowcap(sx, top + 3, 0.9 + r * 0.8);
-      }
+      scenery(sx, r);
     }
+    var mark = g.from + (g.finish - g.from) * 0.55 - cam, post = g.from + 2500 - cam;
+    if (env.landmark && mark > -320 && mark < vw + 320) LANDMARKS[env.landmark](mark, top + 6);
+    if (post > -200 && post < vw + 200) sign(post, top + 6);
 
     ctx.fillStyle = env.edge; ctx.fillRect(0, top, vw, vh - top);
     ctx.fillStyle = env.road; ctx.fillRect(0, top + 16, vw, vh - top);
-    ctx.fillStyle = env.low; ctx.fillRect(0, top + depth, vw, vh - top);
+    if (!env.cliff) { ctx.fillStyle = env.low; ctx.fillRect(0, top + depth, vw, vh - top); }
     // Ruts and pebbles, so the speed shows.
     for (n = Math.floor((cam - 80) / 46); n * 46 - cam < vw + 80; n++) {
+      if (env.paved) continue;
       var a = hash(n * 78.233), b = hash(n * 39.425);
       ctx.fillStyle = b > 0.5 ? env.low : env.rut;
       ctx.fillRect(n * 46 - cam, top + 28 + a * (depth - 40), 14 + b * 44, 3);
     }
-    g.things.forEach(function (o) { if (o.kind === 'gap') gap(o, o.x - cam); });
+    if (env.paved) {
+      ctx.fillStyle = env.rut;
+      for (l = 0; l < lanes() - 1; l++) for (n = Math.floor(cam / 130); n * 130 - cam < vw; n++) ctx.fillRect(n * 130 - cam, laneY(l + 0.5) - 8, 62, 4);
+    }
+    g.things.forEach(function (o) {
+      if (WIDE[o.kind]) across(o, o.x - cam);
+      else if (o.kind === 'mud') {
+        ctx.fillStyle = '#5A4028'; ctx.beginPath(); ctx.ellipse(o.x - cam, o.y - 2, 78 * o.size, 22, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#7A5A3C'; ctx.beginPath(); ctx.ellipse(o.x - cam - 14, o.y - 7, 40 * o.size, 7, 0, 0, 7); ctx.fill();
+      }
+    });
+    if (env.cliff) drop(cam);
 
     var gate = g.finish - cam, gateOn = gate > -420 && gate < vw + 60;
     if (gateOn) {
@@ -678,7 +834,7 @@
     g.things.forEach(function (o) {
       if (o.x < g.x || o.x > g.x + 900) return;
       if (o.kind === 'elk' && o.lead && !o.run) label('Honk!', o.x - cam, o.y - 116, 1);
-      if (o.kind === 'gap' && g.level === g.start) label('Jump!', o.x - cam, top - 14, 1);
+      if ((o.kind === 'gap' || o.kind === 'water' || o.kind === 'ledge') && g.time < 60) label('Jump!', o.x - cam, top - 16, 1);
     });
     g.pops.forEach(function (p) { label(p.text, p.x - cam, p.y - 40 * p.age, 1 - p.age * p.age); });
 
@@ -741,9 +897,11 @@
   LEVELS.forEach(function (l, i) {
     var b = document.createElement('button');
     b.type = 'button'; b.textContent = i + 1; b.title = l.name;
+    b.style.background = l.near; b.style.borderColor = l.road; b.style.color = '#FBF6EA';
+    ['pointerenter', 'focus'].forEach(function (n) { b.addEventListener(n, function () { $('game-pick').textContent = (i + 1) + '. ' + l.name + (l.place ? ', ' + l.place : ''); }); });
     b.setAttribute('aria-label', 'Start at level ' + (i + 1) + ', ' + l.name);
-    b.addEventListener('click', function () { if (state === 'over') play(i + 1); });
-    picker.appendChild(b);
+    b.addEventListener('click', function () { if (state === 'over' || state === 'paused') play(i + 1); });
+    $('game-tiles').appendChild(b);
   });
 
   playButton.addEventListener('click', open);

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Convoy</title>
-<meta name="claude:search" content="Placeholder landing page for the Convoy website. Shows the Convoy logo, three off-road trucks climbing a mountain pass, beside the name and a line saying the team website is coming soon. Cream, dark slate and ochre, with dirt-road stripes along the bottom and an animated convoy of three trucks driving up them. Pressing Space opens a full-screen driving game steered with WASD, with jumping, boosting, a horn, five levels in different landscapes and a high score. Also: coming soon page, splash page, endless runner.">
+<meta name="claude:search" content="Placeholder landing page for the Convoy website. Shows the Convoy logo, three off-road trucks climbing a mountain pass, beside the name and a line saying the team website is coming soon. Cream, dark slate and ochre, with dirt-road stripes along the bottom and an animated convoy of three trucks driving up them. Pressing Space opens a full-screen driving game steered with WASD, with jumping, boosting, a horn, 29 levels, from the highway to rocky trails named after real off-road routes, and a high score. Also: coming soon page, splash page, endless runner.">
 <meta name="description" content="The Convoy team website is coming soon.">
 <meta name="theme-color" content="#F3E6CB">
 <link rel="icon" type="image/svg+xml" href="assets/convoy-logo.svg">
@@ -74,6 +74,7 @@
   </div>
   <div id="game-banner" class="banner">
     <strong id="banner-title"></strong>
+    <em id="banner-place"></em>
     <span id="banner-keys" class="keys"></span><span id="banner-touch" class="touch"></span>
   </div>
   <div class="pads touch">
@@ -88,7 +89,7 @@
       <button id="game-again" type="button"></button>
       <button id="game-leave" type="button">Exit</button>
     </div>
-    <div id="game-levels" class="levels"><span>Start at level</span></div>
+    <div id="game-levels" class="levels"><span id="game-pick"></span><div id="game-tiles"></div></div>
   </div>
 </section>
 <script>
@@ -245,6 +246,12 @@
   start();
 })();
 </script>
+<script src="levels/themes.js"></script>
+<script src="levels/start.js"></script>
+<script src="levels/rockies.js"></script>
+<script src="levels/southwest.js"></script>
+<script src="levels/heartland.js"></script>
+<script src="levels/california.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

@@ -173,6 +173,7 @@ body.playing { overflow: hidden; }
   pointer-events: none;
 }
 
+.banner em { display: block; font-style: normal; opacity: 0.8; line-height: 1.2; margin-bottom: 0.3rem; }
 .banner strong { display: block; font-size: 2rem; font-weight: 800; line-height: 1.2; }
 .game.night .banner { background: var(--slate); }
 
@@ -184,9 +185,11 @@ body.playing { overflow: hidden; }
   position: absolute;
   inset: 0;
   margin: auto;
-  width: min(26rem, calc(100% - 2rem));
+  width: min(30rem, calc(100% - 2rem));
   height: max-content;
-  padding: 2rem;
+  max-height: calc(100% - 2rem);
+  overflow-y: auto;
+  padding: 1.75rem;
   border-radius: 24px;
   background: var(--sky);
   box-shadow: 0 0 0 8px var(--night);
@@ -197,10 +200,11 @@ body.playing { overflow: hidden; }
 
 .panel h2 { margin-bottom: 0.5rem; font-size: 2.75rem; font-weight: 800; line-height: 1; }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: 1.5rem; }
-.levels { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; margin-top: 1.5rem; font-size: 1.125rem; }
-.levels span { width: 100%; }
-.levels button { width: 44px; padding: 0; }
-.levels button:disabled { opacity: 0.3; cursor: default; }
+.levels { margin-top: 1.25rem; font-size: 1.125rem; line-height: 1.2; }
+#game-pick { display: block; min-height: 2.4em; align-content: end; padding-bottom: 0.5rem; }
+#game-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 0.4rem; }
+#game-tiles button { padding: 0; border: 4px solid; font-size: 1.125rem; }
+#game-tiles button:disabled { opacity: 0.22; cursor: default; }
 #game-leave { background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); }
 
 @media (max-width: 760px) {
