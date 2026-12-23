@@ -181,6 +181,7 @@
       for (var r = 0; r < 2; r++) for (var i = 0; i < o.bite[r].length; i++) if (o.bite[r][i] > n + 1) o.bite[r][i] = 0;
     });
     t.safe = 1.2; t.i = n; t.f = 0;
+    this.wait = 0.9; // A moment to let go of the wheel, so one mistake doesn't take two trucks.
   };
 
   // Moves the front wheels along, leaving the line behind them.
