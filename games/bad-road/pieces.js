@@ -80,7 +80,7 @@ window.BAD_ROAD_PIECES = (function () {
 
   // Everything on the trail, ready to drive.
   function world(trail, pieces) {
-    var W = { solids: [], zones: [], elk: [], spikes: [], shots: [], near: [], finish: trail.finish * C, floor: trail.water * C + 20, trail: trail, pieces: pieces };
+    var W = { solids: [], zones: [], elk: [], spikes: [], shots: [], near: [], finish: trail.finish * C, floor: trail.water * C + 20, trail: trail, pieces: pieces, grip: trail.grip || 1 };
     land(trail).forEach(function (r) { if (!r.slope) W.solids.push(SIM.solid(SIM.box(r.x * C, r.y * C, r.w * C, r.h === 1 ? 26 : r.h * C))); });
     trail.slopes.forEach(function (s) {
       var x = s[0] * C, y = s[1] * C, w = s[2] * C, h = s[3] * C;

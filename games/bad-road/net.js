@@ -5,7 +5,7 @@
 window.BAD_ROAD_NET = (function () {
   'use strict';
   var SERVICE = {};                                 // {} is PeerJS's own
-  var PREFIX = 'letsconvoy-bad-road-', VERSION = 3; // raise VERSION when the messages change
+  var PREFIX = 'letsconvoy-bad-road-', VERSION = 4; // raise VERSION when the messages change
   var LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', MAX = 3;    // no vowels, so no words; at most three guests
   var PATIENCE = 600000, QUIET = 15000, ASIDE = 60000;                 // how long to wait for a silent device, and for one whose page is in the background
   var peer = null, conns = [], on = {}, hosting = false, code = '', beat = 0, live = 0, joined = false, token = '', hid = 0;

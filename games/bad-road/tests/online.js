@@ -43,7 +43,11 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   await until('all three agree on trucks', async function () { var l = await Promise.all([host, one, two].map(looks)); return l[0] === l[1] && l[1] === l[2]; });
   check(await one.locator('#crew .look').nth(0).isDisabled(), 'guests can only change their own truck'); await one.click('#garage-done');
    await snap(host, 'lobby'); await snap(two, 'lobby-phone');
+  await host.locator('#lobby .stage button').last().click(); await host.locator('#lobby .stage button').last().click();
+  await until('guests see the host’s stage', async function () { return (await one.innerText('#lobby .stage b')) === 'Snowfields' && (await two.innerText('#lobby .stage b')) === 'Snowfields'; });
+  check(await one.locator('#lobby .stage button:visible').count() === 0, 'only the host can change it');
   await host.click('#online-start');
+  await until('everyone is on that stage', async function () { return (await Promise.all([host, one, two].map(function (p) { return peek(p, function () { var g = window.BAD_ROAD.peek().game; return g && g.world.trail.name; }); }))).every(function (n) { return n === 'Snowfields'; }); });
   var all = [host, one, two];
   await until('everyone starts', async function () { return (await Promise.all(all.map(state))).every(function (s) { return s === 'pick'; }); });
   await lost.click('#online-back'); await lost.fill('#code', code); await lost.click('#join button');

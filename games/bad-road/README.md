@@ -17,6 +17,10 @@ A party platformer with the Convoy trucks. Each round everyone picks a piece and
 
 Finishing is worth 3, being first through 1 more, and each rival your trap catches 1. Nobody scores if everybody gets through. First to 15 wins, or whoever leads after 12 rounds. A rival who falls within 2.5 seconds of touching your mud, elk or spring counts as caught.
 
+## Stages
+
+Six, in `trails.js`: the shape of each trail, how slippery it is, and its colors. Settings and colors come from the main game's levels. To add one, add a trail (and a theme if it needs one), then run `node tests/check.js 3 normal "Its Name"`, which makes sure it can be finished and plays test games on it. Online, the host chooses.
+
 ## Trucks and colors
 
 Four trucks and eight colors, listed at the top of `draw.js`. A driver is named after their color, so no two drivers can share one, though any number can drive the same truck. A person's color is locked to everyone else. A computer's can be taken, and it gets the old one in exchange. Online, the host settles it.
@@ -37,6 +41,7 @@ People have 20 seconds to pick and 30 to place (`PICK` and `PLACE` in `rules.js`
 
 - `node tests/check.js [games] [easy|normal|hard]` plays whole games without a screen, and fails if any trail can't be finished bare. Run it after changing the driving, a trail or a piece.
 - `node tests/play.js <desktop|two|upright|sideways> [folder]` plays the real page in a browser (needs Playwright), and saves pictures if given a folder.
+- `node tests/stages.js [folder]` chooses and starts every stage.
 - `node tests/trucks.js [folder]` checks choosing trucks and colors.
 - `node tests/timer.js [folder]` checks the countdowns, and placing pieces in the air.
 - `node tests/joining.js` checks joining while the host is away, reloading or offline (`PUBLIC=1` as below).

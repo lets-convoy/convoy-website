@@ -51,12 +51,12 @@ window.BAD_ROAD_DRAW = (function () {
 
   // One rule, as in the main game: anything solid gets the same thin pale outline, and ground, water and far scenery stay flat.
   // `paint` runs twice: first everything is widened into one pale silhouette, then it draws as normal on top.
-  var RIM = 3;
+  var RIM = 3, rim = '#FBF6EA'; // Blue-grey on snow.
   function outlined(paint) {
     var full = ctx.getTransform(), unit = Math.hypot(full.a, full.b), own = ctx;
     function wide(draw, extra) {
       var t = own.getTransform(), color = own.strokeStyle, width = own.lineWidth, j = own.lineJoin;
-      own.strokeStyle = '#FBF6EA'; own.lineJoin = 'round';
+      own.strokeStyle = rim; own.lineJoin = 'round';
       own.lineWidth = (extra ? width : 0) + RIM * 2 * unit / Math.hypot(t.a, t.b);
       draw();
       own.strokeStyle = color; own.lineWidth = width; own.lineJoin = j;
@@ -77,6 +77,14 @@ window.BAD_ROAD_DRAW = (function () {
     ctx.strokeStyle = '#8FA3AB'; ctx.lineWidth = 3.5; ctx.beginPath();
     for (var a = 0; a < 3; a++) { var c = Math.cos(a * Math.PI / 3) * 18, s = Math.sin(a * Math.PI / 3) * 18; ctx.moveTo(-c, -s); ctx.lineTo(c, s); }
     ctx.stroke(); disc('#FBF6EA', 0, 0, 10.5);
+    ctx.restore();
+  }
+  // Headlights, on night stages.
+  function lights(x, y, tilt, face) {
+    if (!env.night) return;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(tilt); ctx.scale(face < 0 ? -1 : 1, 1);
+    ctx.fillStyle = 'rgba(243,230,203,.13)';
+    [[330, 70], [230, 44]].forEach(function (b) { ctx.beginPath(); ctx.moveTo(34, -4); ctx.lineTo(b[0], -b[1]); ctx.quadraticCurveTo(b[0] + 26, 0, b[0], b[1] * 0.75); ctx.lineTo(34, 5); ctx.fill(); });
     ctx.restore();
   }
   // `face` runs from -1 to 1 while a truck turns around.
@@ -201,7 +209,7 @@ window.BAD_ROAD_DRAW = (function () {
   // Pieces that never move are painted once at each size and then copied, which is much quicker on phones.
   var STILL = { log: 1, ramp: 1, boulder: 1, cactus: 1, weed: 1 }, prints = {}, EDGE = 12;
   function print(p, r) {
-    var m = ctx.getTransform(), scale = Math.pow(1.12, Math.ceil(Math.log(Math.hypot(m.a, m.b)) / Math.log(1.12))), key = p.kind + (p.turn || 0) + scale.toFixed(3), c = prints[key];
+    var m = ctx.getTransform(), scale = Math.pow(1.12, Math.ceil(Math.log(Math.hypot(m.a, m.b)) / Math.log(1.12))), key = p.kind + (p.turn || 0) + scale.toFixed(3) + env.sky, c = prints[key];
     if (!c) {
       c = prints[key] = document.createElement('canvas'); c.width = Math.ceil((r.w * C + EDGE * 2) * scale); c.height = Math.ceil((r.h * C + EDGE * 2) * scale);
       var back = ctx; ctx = c.getContext('2d'); ctx.scale(scale, scale); ctx.translate(EDGE, EDGE);
@@ -226,9 +234,14 @@ window.BAD_ROAD_DRAW = (function () {
 
   // ---------- The trail ----------
 
-  var SKY = [0, 0.35, 150, 1, 215, 0.72, 262, 0.86, 430, 0.1, 520, 0.5, 580, 0.36, 700, 0.8, 760, 0.6];
+  var SKYLINES = {
+    peak: [0, 0.35, 150, 1, 215, 0.72, 262, 0.86, 430, 0.1, 520, 0.5, 580, 0.36, 700, 0.8, 760, 0.6],
+    mesa: [0, 0.18, 80, 0.18, 104, 0.74, 250, 0.74, 262, 0.5, 300, 0.42, 420, 0.3, 440, 1, 556, 1, 580, 0.24, 740, 0.18, 756, 0.52, 820, 0.52, 836, 0.18],
+    hill: []
+  };
+  for (var hx = 0; hx < 860; hx += 20) SKYLINES.hill.push(hx, 0.5 + 0.32 * Math.sin(hx / 860 * 6.2832) + 0.18 * Math.sin(hx / 860 * 12.5664 + 1));
   function ridge(color, view, slow, base, height, stretch, shift) {
-    var period = 860 * stretch, from = view.x - 20, to = view.x + view.w + 20, start = view.x * slow - shift, pts;
+    var SKY = SKYLINES[env.ridge], period = 860 * stretch, from = view.x - 20, to = view.x + view.w + 20, start = view.x * slow - shift, pts;
     start += Math.floor((from - start) / period) * period;
     pts = [start, view.y + view.h + 20];
     for (; start < to + period; start += period) for (var i = 0; i < SKY.length; i += 2) pts.push(start + SKY[i] * stretch, base - SKY[i + 1] * height);
@@ -237,18 +250,52 @@ window.BAD_ROAD_DRAW = (function () {
   }
   function pine(x, y, k, color) { shape(color, [x, y - 40 * k, x + 9 * k, y - 21 * k, x + 5 * k, y - 21 * k, x + 13 * k, y + 2, x - 13 * k, y + 2, x - 5 * k, y - 21 * k, x - 9 * k, y - 21 * k]); }
 
+  // What grows on the nearest hills. The trees, cactus and landmarks match the main game's.
+  var GROWS = {
+    pine: function (x, y, r) {
+      var k = 1.3 + r; pine(x, y, k, env.snow ? '#22333F' : env.near);
+      if (env.snow) shape('#FBF6EA', [x, y - 40 * k, x + 6 * k, y - 27 * k, x + 2 * k, y - 30 * k, x - k, y - 26 * k, x - 6 * k, y - 27 * k]);
+    },
+    oak: function (x, y, r) {
+      var k = 1.3 + r * 0.9; ctx.fillStyle = env.near; ctx.fillRect(x - 4 * k, y - 26 * k, 8 * k, 27 * k);
+      disc(env.near, x - 13 * k, y - 32 * k, 14 * k); disc(env.near, x + 13 * k, y - 34 * k, 15 * k); disc(env.near, x, y - 47 * k, 17 * k); disc(env.near, x, y - 34 * k, 13 * k);
+    },
+    cactus: function (x, y, r) {
+      if (r < 0.4) return;
+      var k = 0.9 + r * 0.8; ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = env.near; ctx.lineWidth = 13 * k; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 58 * k); ctx.stroke();
+      ctx.lineWidth = 9 * k; ctx.beginPath(); ctx.moveTo(x, y - 22 * k); ctx.lineTo(x + 18 * k, y - 22 * k); ctx.lineTo(x + 18 * k, y - 42 * k); ctx.moveTo(x, y - 30 * k); ctx.lineTo(x - 17 * k, y - 30 * k); ctx.lineTo(x - 17 * k, y - 48 * k); ctx.stroke();
+    },
+    grass: function (x, y, r) { for (var i = 0; i < 5; i++) shape(env.near, [x + i * 9, y, x + i * 9 + 4 + (i - 2) * 5, y - 24 - r * 26, x + i * 9 + 8, y]); }
+  };
+  // One big thing on the skyline, standing at x, y.
+  var LANDMARKS = {
+    arch: function () {
+      ctx.fillStyle = env.near; ctx.beginPath(); ctx.moveTo(-130, 60); ctx.lineTo(-104, -118); ctx.quadraticCurveTo(-40, -176, 50, -158); ctx.quadraticCurveTo(116, -140, 130, 60);
+      ctx.lineTo(74, 60); ctx.quadraticCurveTo(66, -104, 4, -112); ctx.quadraticCurveTo(-58, -104, -66, 60); ctx.fill();
+    },
+    falls: function (t) {
+      shape('#5B5F55', [-124, 60, -96, -176, -30, -206, 44, -196, 108, -150, 128, 60]); ctx.fillStyle = '#CFE0DF'; ctx.fillRect(-12, -200, 24, 260);
+      ctx.fillStyle = '#FBF6EA'; for (var i = 0; i < 6; i++) ctx.fillRect(-9 + i % 3 * 7, -198 + (i * 43 + t * 210) % 220, 4, 24);
+    }
+  };
   function backdrop(trail, view, t) {
-    env = window.BAD_ROAD_THEMES[trail.theme];
+    env = window.BAD_ROAD_THEMES[trail.theme]; rim = env.rim || '#FBF6EA';
     ctx.fillStyle = env.sky; ctx.fillRect(view.x, view.y, view.w, view.h);
+    var sunX = view.x + view.w * 0.7, sunY = Math.max(view.y + 150, 190);
+    if (env.night) for (var s = 0; s < 70; s++) disc(s % 5 ? '#8FA3AB' : '#FBF6EA', view.x + hash(s + 1) * view.w, view.y + hash(s + 200) * Math.min(view.h * 0.6, 760), s % 5 ? 2.4 : 4);
+    if (env.sun) { disc(env.sun, sunX, sunY, env.night ? 52 : 76); if (env.night) disc(env.sky, sunX + 23, sunY - 12, 45); }
     ridge(env.far, view, 0.5, 900, 560, 1.5, 420);
     ridge(env.mid, view, 0.35, 960, 370, 1.25, 900);
+    var mark = trail.landmark;
+    if (mark) { ctx.save(); ctx.translate(mark[1] + view.x * 0.25, 900); ctx.scale(2.1, 2.1); LANDMARKS[mark[0]](t); ctx.restore(); }
     ridge(env.near, view, 0.2, 1010, 170, 0.9, 200);
-    for (var n = Math.floor(view.x * 0.8 / 74) - 1; n * 74 + view.x * 0.2 < view.x + view.w + 60; n++) if (hash(n * 12.9898) > 0.3) pine(n * 74 + view.x * 0.2 + hash(n) * 40, 1012, 1.3 + hash(n + 5), env.near);
+    for (var n = Math.floor(view.x * 0.8 / 74) - 1; n * 74 + view.x * 0.2 < view.x + view.w + 60; n++) if (hash(n * 12.9898) > 0.3) GROWS[env.scenery](n * 74 + view.x * 0.2 + hash(n) * 40, 1012 - (env.scenery === 'pine' ? 0 : 90), hash(n + 5));
     var y = trail.water * C, left = view.x, w = view.w;
-    ctx.fillStyle = '#4F8597'; ctx.fillRect(left, y, w, view.y + view.h - y + 20);
+    ctx.fillStyle = env.pit[0]; ctx.fillRect(left, y, w, view.y + view.h - y + 20);
     if (view.y + view.h > y + 150) { ctx.fillStyle = env.deep; ctx.fillRect(left, y + 150, w, view.y + view.h - y); }
-    ctx.fillStyle = '#6FA0B0'; ctx.fillRect(left, y, w, 7);
-    ctx.fillStyle = '#CFE0DF';
+    ctx.fillStyle = env.pit[1]; ctx.fillRect(left, y, w, 7);
+    if (!env.pit[2]) return;
+    ctx.fillStyle = env.pit[2];
     for (n = Math.floor((left - t * 34) / 90); n * 90 + t * 34 < left + w; n++) ctx.fillRect(n * 90 + t * 34 + hash(n) * 50, y + 18 + hash(n + 40) * 40, 34, 3);
   }
 
@@ -268,7 +315,7 @@ window.BAD_ROAD_DRAW = (function () {
         ctx.fillStyle = b > 0.5 ? env.edge : env.road; if (a > 0.4) ctx.fillRect(px + 4, y + 44 + b * 56, Math.min(18 + a * 16, to - px - 4), 4);
       }
     });
-    trail.slopes.forEach(function (s) { var x = s[0] * C, y = s[1] * C, w = s[2] * C, h = s[3] * C; shape(env.road, [x, y + h, x + w, y, x + w, y + h]); });
+    trail.slopes.forEach(function (s) { var x = s[0] * C, y = s[1] * C, w = s[2] * C, h = s[3] * C; shape(env.road, [x, y + h + 8, x, y + h, x + w, y, x + w, y + h + 8]); ctx.lineCap = 'round'; line(env.edge, 5, [x, y + h + 2, x + w, y + 2]); });
     trail.slabs.forEach(function (s) {
       var x = s[0] * C, y = s[1] * C, w = s[2] * C;
       outlined(function () {
@@ -310,22 +357,23 @@ window.BAD_ROAD_DRAW = (function () {
     for (var n = 0; n < 12; n++) { ctx.fillStyle = (n % 4 + (n >> 2)) % 2 ? '#22333F' : '#FBF6EA'; ctx.fillRect(x - 18 + n % 4 * 9, y + (n >> 2) * 8.7, 9, 8.7); }
   }
 
+  function danger() { return env.night ? '#E26858' : '#A3352A'; }
   // While building: the two ends where nothing can go, and a light grid.
   function plot(view) {
-    ctx.fillStyle = 'rgba(17,27,34,.12)'; ctx.beginPath();
+    ctx.fillStyle = env.night ? 'rgba(251,246,234,.16)' : 'rgba(17,27,34,.12)'; ctx.beginPath();
     for (var x = 0; x <= 48; x++) for (var y = 0; y < 26; y++) if (x >= PIECES.START && x <= PIECES.FINISH && y > 1) ctx.rect(x * C - 1.5, y * C - 1.5, 3, 3);
     ctx.fill();
-    ctx.fillStyle = 'rgba(163,53,42,.14)';
+    ctx.fillStyle = env.night ? 'rgba(226,104,88,.2)' : 'rgba(163,53,42,.14)';
     ctx.fillRect(view.x, view.y, PIECES.START * C - view.x, view.h); ctx.fillRect(PIECES.FINISH * C, view.y, view.x + view.w - PIECES.FINISH * C, view.h);
     ctx.setLineDash([14, 10]); ctx.lineCap = 'butt';
-    line('#A3352A', 3, [PIECES.START * C, view.y, PIECES.START * C, 1000, PIECES.FINISH * C, view.y, PIECES.FINISH * C, 1000]);
+    line(danger(), 3, [PIECES.START * C, view.y, PIECES.START * C, 1000, PIECES.FINISH * C, view.y, PIECES.FINISH * C, 1000]);
     ctx.setLineDash([]);
   }
   // Where a trap reaches: the line a tumbleweed or rock takes, or an elk's walk.
   function reach(world, only) {
     ctx.setLineDash([4, 12]); ctx.lineCap = 'round';
-    world.shots.forEach(function (h) { if (!only || h.piece === only) line('#A3352A', 4, [h.x, h.y, h.x + h.dx * h.range, h.y + h.dy * h.range]); });
-    world.elk.forEach(function (e) { if (!only || e.piece === only) line('#A3352A', 4, [e.x0 - 28, e.y - 12, e.x1 + 28, e.y - 12]); });
+    world.shots.forEach(function (h) { if (!only || h.piece === only) line(danger(), 4, [h.x, h.y, h.x + h.dx * h.range, h.y + h.dy * h.range]); });
+    world.elk.forEach(function (e) { if (!only || e.piece === only) line(danger(), 4, [e.x0 - 28, e.y - 12, e.x1 + 28, e.y - 12]); });
     ctx.setLineDash([]);
   }
   function ghost(f, who, t, world) {
@@ -350,7 +398,7 @@ window.BAD_ROAD_DRAW = (function () {
   function onto(canvas, wide, tall, paint) {
     var back = ctx, ratio = Math.min(3, window.devicePixelRatio || 1);
     canvas.width = wide * ratio; canvas.height = tall * ratio; ctx = canvas.getContext('2d'); ctx.scale(ratio, ratio);
-    paint(); ctx = back;
+    var was = rim; rim = '#FBF6EA'; paint(); rim = was; ctx = back;
   }
   function pieceIcon(canvas, kind) {
     var s = PIECES.size(kind, 0), w = s.w * C, h = s.h * C, extra = kind === 'lift' ? 34 : kind === 'slide' ? 40 : kind === 'elk' ? 14 : 0, low = kind === 'slide' ? 34 : 0;
@@ -365,7 +413,7 @@ window.BAD_ROAD_DRAW = (function () {
   function carIcon(canvas, car, color, wide) { onto(canvas, wide, wide * 0.62, function () { ctx.scale(wide / 112, wide / 112); ctx.translate(56, 34); outlined(function () { vehicle(car, color, 0, 0, 0, 1, [3, 3], 0.3); }); }); }
 
   return {
-    NAMES: NAMES, COLORS: COLORS, INKS: INKS, EMOJI: EMOJI, PAINTS: PAINTS, CARS: CARS, dress: dress, proper: proper, carIcon: carIcon, use: function (c) { ctx = c; }, outlined: outlined, truck: truck, piece: piece, shots: shots, backdrop: backdrop, ground: ground, posts: posts,
+    theme: function () { return env; }, lights: lights, NAMES: NAMES, COLORS: COLORS, INKS: INKS, EMOJI: EMOJI, PAINTS: PAINTS, CARS: CARS, dress: dress, proper: proper, carIcon: carIcon, use: function (c) { ctx = c; }, outlined: outlined, truck: truck, piece: piece, shots: shots, backdrop: backdrop, ground: ground, posts: posts,
     plot: plot, reach: reach, ghost: ghost, tag: tag, text: text, disc: disc, pieceIcon: pieceIcon, truckIcon: truckIcon, hash: hash
   };
 })();

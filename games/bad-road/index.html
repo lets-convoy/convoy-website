@@ -8,7 +8,7 @@
 <meta name="description" content="Everyone adds a piece to the trail, then everyone has to drive it. A party game for 1 to 4 people.">
 <meta name="theme-color" content="#F3E6CB">
 <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <canvas id="view" aria-label="The trail"></canvas>
@@ -48,6 +48,7 @@
   <h1>Bad Road</h1>
   <p>Everyone adds a piece to the trail. Then everyone has to drive it.</p>
   <div id="drivers" class="drivers"></div>
+  <div class="row stage" role="group" aria-label="Stage"></div>
   <div class="row" id="skill" role="group" aria-label="How well the computer drives"><span>Computer drivers</span></div>
   <div class="actions">
     <button id="start" class="main" type="button">Start</button>
@@ -79,6 +80,7 @@
   <div id="lobby">
     <div id="invite" class="actions"><strong id="the-code"></strong><button id="copy-link" type="button">Copy link</button></div>
     <div id="crew" class="drivers"></div>
+    <div class="row stage" role="group" aria-label="Stage"></div>
     <div class="actions"><button id="online-start" class="main" type="button">Start</button></div>
   </div>
   <div class="actions"><button id="online-back" class="plain" type="button">Back</button></div>
@@ -124,15 +126,15 @@
   </div>
 </section>
 
-<script src="sim.js?v=4"></script>
-<script src="trails.js?v=4"></script>
-<script src="pieces.js?v=4"></script>
-<script src="rules.js?v=4"></script>
-<script src="bots.js?v=4"></script>
-<script src="draw.js?v=4"></script>
-<script src="sound.js?v=4"></script>
-<script src="share.js?v=4"></script>
-<script src="net.js?v=4"></script>
-<script src="game.js?v=4"></script>
+<script src="sim.js?v=5"></script>
+<script src="trails.js?v=5"></script>
+<script src="pieces.js?v=5"></script>
+<script src="rules.js?v=5"></script>
+<script src="bots.js?v=5"></script>
+<script src="draw.js?v=5"></script>
+<script src="sound.js?v=5"></script>
+<script src="share.js?v=5"></script>
+<script src="net.js?v=5"></script>
+<script src="game.js?v=5"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// Plays whole games without a screen: node tests/check.js [games] [easy|normal|hard]
+// Plays whole games without a screen: node tests/check.js [games] [easy|normal|hard] [part of a trail's name]
 // Checks that every trail can be finished bare, and reports how the rounds turn out.
 var fs = require('fs'), path = require('path');
 global.window = {};
@@ -6,7 +6,7 @@ global.window = {};
 var S = window.BAD_ROAD_SIM, P = window.BAD_ROAD_PIECES, B = window.BAD_ROAD_BOTS, R = window.BAD_ROAD_RULES;
 var games = +process.argv[2] || 3, skill = process.argv[3] || 'normal', failed = false;
 
-window.BAD_ROAD_TRAILS.forEach(function (trail) {
+window.BAD_ROAD_TRAILS.filter(function (t) { return !process.argv[4] || t.name.indexOf(process.argv[4]) >= 0; }).forEach(function (trail) {
   var bare = P.world(trail, []), start = R.waiting(bare), plan = new B.Plan(bare, start, {});
   plan.run(1e9);
   console.log(trail.name + ': bare trail ' + (plan.solved ? 'finished in ' + plan.time.toFixed(1) + ' s' : 'CANNOT BE FINISHED'));
