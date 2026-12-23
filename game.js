@@ -14,7 +14,7 @@
   var BEST_KEY = 'convoy-high-score', LEVEL_KEY = 'convoy-level';
 
   // Each level is its theme plus its own settings. See levels/README.md for what they mean.
-  var LEVELS = window.CONVOY_LEVELS.map(function (l) { return Object.assign({ lanes: 4, grip: 12, max: 2, wides: 0, herds: 0, gardens: 0, slides: 0, climbs: 0, animal: 'elk' }, window.CONVOY_THEMES[l.theme], l); });
+  var LEVELS = window.CONVOY_LEVELS.map(function (l) { return Object.assign({ lanes: 4, grip: 12, max: 2, wides: 0, herds: 0, gardens: 0, slides: 0, climbs: 0, dropoffs: 0, animal: 'elk' }, window.CONVOY_THEMES[l.theme], l); });
 
   var KEYS = {
     KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'slow', ArrowLeft: 'slow', KeyD: 'fast', ArrowRight: 'fast',
@@ -23,7 +23,7 @@
   var LOW = { rock: 1, log: 1, weed: 1, cone: 1, roller: 1 };     // can be jumped
   var WIDE = { gap: 1, water: 1, ledge: 1, ford: 1, deep: 1 };    // right across the road
   var MOVES = { weed: 1, car: 1, oncoming: 1, roller: 1, elk: 1 }; // can reach the trucks behind you
-  var SCENE = { track: 1, climb: 1 };                             // drawn on the road, never hit
+  var SCENE = { track: 1, climb: 1, dropoff: 1 };                             // drawn on the road, never hit
   var REACH = 40;         // how far to each side an obstacle hits. Over half a lane, so there is no safe line between lanes
   var TALL = 90;          // height needed to clear a tree. A jump peaks at 82, so only a ramp does it
   var DEEP = 230;         // half the length of a deep crossing
@@ -78,7 +78,8 @@
     S = Math.min(h / 640, w / (touch.matches ? 920 : 820)); // Upright phones see a little further ahead.
     vw = w / S; vh = h / S;
     depth = 72 + (lanes() - 1) * 76;
-    top = Math.max(vh * 0.46, vh - depth - 150);
+    // A four-lane shelf road sits higher, so the drop below it shows.
+    top = Math.max(vh * (env && env.cliff && lanes() > 3 ? 0.38 : 0.46), vh - depth - 150);
     // Leave room below the road for the touch buttons, where they show.
     var pads = document.querySelector('.pads').offsetHeight, below = pads ? (pads + 26) / S : 24;
     if (top + depth > vh - below) top = vh - depth - below;
@@ -87,7 +88,7 @@
     if (g && oldDepth) {
       var move = top - oldTop;
       g.y = clamp(g.y + move, laneY(0) - 14, laneY(lanes() - 1) + 14);
-      [g.trail, g.things, g.wrecks, g.puffs, g.convoy, g.pops].forEach(function (list) { list.forEach(function (o) { o.y += move; }); });
+      [g.trail, g.things, g.wrecks, g.puffs, g.convoy, g.pops, g.falls].forEach(function (list) { list.forEach(function (o) { o.y += move; }); });
       if (touchY !== null) touchY = clamp(touchY + move, laneY(0), laneY(lanes() - 1));
       if (finger) { finger.y = finger.lastY; finger.from = g.y; }
       g.trail.forEach(function (o) { o.y = clamp(o.y, laneY(0) - 14, laneY(lanes() - 1) + 14); });
@@ -103,7 +104,7 @@
     g = {
       time: 0, x: 0, y: laneY(1), vy: 0, z: 0, vz: 0, speed: cruising(level), screenX: vw * seat(),
       start: level, level: level, marks: [], score: 0, bonus: 0, fuel: 0.5, boosting: false, honk: 0, drag: 1, jumpAt: -1, safe: 1, blink: 0, wipe: 0,
-      convoy: [], trail: [], things: [], wrecks: [], puffs: [], pops: []
+      convoy: [], trail: [], things: [], wrecks: [], puffs: [], pops: [], falls: []
     };
     for (var i = 0; i < 3; i++) g.convoy.push({ model: i, x: -i * GAP, y: g.y, z: 0, tow: false });
     for (var x = -900; x <= 0; x += 12) g.trail.push({ x: x, y: g.y, z: 0 });
@@ -138,7 +139,7 @@
   // Everything a level is known for turns up at least once, spread along it in a random order.
   function plan() {
     var list = (env.wides ? env.wide.filter(function (k, i) { return env.wide.indexOf(k) === i; }) : []);
-    ['herd', 'garden', 'slide', 'climb'].forEach(function (k) { if (env[k + 's']) list.push(k); });
+    ['herd', 'garden', 'slide', 'climb', 'dropoff'].forEach(function (k) { if (env[k + 's']) list.push(k); });
     for (var i = list.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = list[i]; list[i] = list[j]; list[j] = t; }
     var from = g.nextRow + 500, step = (g.finish - 2600 - from) / Math.max(1, list.length);
     g.due = list.map(function (k, i) { return { kind: k, x: from + step * (i + rand(0, 0.7)) }; });
@@ -306,7 +307,7 @@
   }
 
   // One row of the road. The safe lane moves at most one lane a row, so there is always a way through.
-  // Full-width rows, herds, rock gardens, rockslides and climbs never come twice running.
+  // Full-width rows, herds, rock gardens, rockslides, climbs and drop-offs never come twice running.
   function addRow() {
     var x = g.nextRow, roll = Math.random(), wide = '', n = lanes(), l;
     // Rows are timed for the level's normal speed, and get closer together from level 8 to 40.
@@ -315,10 +316,10 @@
     if (!g.lastWide) {
       if (g.due.length && x >= g.due[0].x) wide = g.due.shift().kind;
       else if (roll < env.wides) wide = pick(env.wide);
-      else ['herd', 'garden', 'slide', 'climb'].reduce(function (sum, k) { sum += env[k + 's']; if (!wide && roll < sum) wide = k; return sum; }, env.wides);
+      else ['herd', 'garden', 'slide', 'climb', 'dropoff'].reduce(function (sum, k) { sum += env[k + 's']; if (!wide && roll < sum) wide = k; return sum; }, env.wides);
     }
     // The long ones need room before the finish.
-    if (x + ({ garden: pace * 2.4, climb: 1500, deep: DEEP * 2 + 200 }[wide] || 0) > g.finish - 300) wide = '';
+    if (x + ({ garden: pace * 2.4, climb: 1500, dropoff: pace * 3 + 200, deep: DEEP * 2 + 200 }[wide] || 0) > g.finish - 300) wide = '';
     g.lastWide = wide;
     var blocked = [];
     if (wide === 'herd') {
@@ -332,7 +333,8 @@
       g.things.push({ kind: 'climb', x: x, y: top, len: 1000, next: 0.2 });
       g.things.push({ kind: 'can', x: x + 40, y: laneY(g.safe) });
       x += 1000;
-    } else if (wide === 'deep') {
+    } else if (wide === 'dropoff') x = dropoff(x, pace, space);
+    else if (wide === 'deep') {
       g.safe = clamp(g.safe + Math.floor(rand(-1, 2)), 0, n - 1);
       g.things.push({ kind: 'deep', x: x + DEEP, y: top, lane: g.safe, seed: rand(0, 99) });
       x += DEEP * 2;
@@ -386,6 +388,53 @@
     }
     g.safe = lane;
     return x + (rows - 1) * step;
+  }
+
+  // The cliff side of the road has fallen away, taking one or two lanes with it for a second or two.
+  // Returns where the road is whole again.
+  function dropoff(x, pace, space) {
+    var n = lanes(), lost = g.level > 4 && !env.view && Math.random() < 0.5 ? 2 : 1, left = n - lost, len = pace * rand(1.3, 2.1);
+    x += space * 0.35 * lost; // Time to steer clear of it.
+    g.safe = Math.min(g.safe, left - 1);
+    g.things.push({ kind: 'dropoff', x: x, y: top, len: len, left: left, seed: rand(0, 99) });
+    // Something to steer around on what's left of the road.
+    var still = env.kinds.filter(function (k) { return !MOVES[k]; });
+    if (left > 1 && still.length && Math.random() < 0.6) {
+      var lane = pick([0, 1, 2].filter(function (l) { return l < left && l !== g.safe; }));
+      g.things.push({ kind: pick(still), x: x + len * 0.6, y: laneY(lane), size: rand(0.9, 1.1) });
+    } else if (Math.random() < 0.6) g.things.push({ kind: 'can', x: x + len * 0.6, y: laneY(left - 1) });
+    return x + len;
+  }
+
+  // Driving beside a drop-off, or over it.
+  function besideDrop(o, dt) {
+    var from = o.x + 40, to = o.x + o.len - 40, edge = laneY(o.left - 1);
+    // Traffic and tumbleweeds go over too.
+    g.things.forEach(function (c) { if (c.v && c.x > from && c.x < to && c.y > edge + 40) { c.gone = true; burst(c, env.dust, '#8FA3AB'); } });
+    if (g.x < from || g.x > to) return;
+    if (g.blink) {
+      // Just been hit, or just taken over: the truck is steered back onto the road.
+      if (g.y > edge + 24) { g.y = Math.max(edge + 24, g.y - 700 * dt); g.vy = Math.min(0, g.vy); }
+      if (touchY !== null) touchY = Math.min(touchY, edge);
+      if (finger) { finger.y = finger.lastY; finger.from = Math.min(g.y, edge); }
+    } else if (g.z < 5 && g.y > edge + REACH) goOver();
+  }
+
+  // The lead truck goes over the cliff, and the next one in line takes the lead from where it is.
+  function goOver() {
+    var lost = g.convoy.shift(), next = g.convoy[0];
+    g.falls.push({ model: lost.model, x: g.x, y: g.y, v: 40, speed: g.speed, turn: 0 });
+    burst({ x: g.x, y: g.y }, env.dust, '#8FA3AB');
+    pop(g.x, g.y - 80, 'Over the edge!');
+    SOUND.crash('ledge'); SOUND.slide();
+    buzz(next ? 90 : [120, 60, 200]);
+    if (!next) return finish();
+    next.tow = false;
+    g.screenX = Math.max(70, g.screenX - (g.x - next.x)); // The view stays put, then catches up.
+    g.x = next.x; g.y = next.y; g.z = next.z; g.vy = g.vz = 0;
+    while (g.trail.length > 2 && g.trail[g.trail.length - 1].x > g.x) g.trail.pop();
+    g.speed *= 0.6;
+    g.blink = 1.8;
   }
 
   // A rockslide picks your lane as you come up to it, and lands about a second later.
@@ -519,6 +568,7 @@
       var dx = Math.abs(o.x - g.x), dy = Math.abs(o.y - g.y);
       if (o.gone) continue;
       if (o.kind === 'climb') { climbing(o, dt); continue; }
+      if (o.kind === 'dropoff') { besideDrop(o, dt); continue; }
       if (SCENE[o.kind]) continue;
       if (o.kind === 'slide') {
         if (!o.fall && o.x - g.x < g.speed * 1.25) slide(o);
@@ -586,6 +636,8 @@
     g.puffs = g.puffs.filter(function (p) { return p.age < 1; });
     g.pops.forEach(function (p) { p.age += dt; });
     g.pops = g.pops.filter(function (p) { return p.age < 1; });
+    g.falls.forEach(function (f) { f.v += 1100 * dt; f.y += f.v * dt; f.x += f.speed * 0.6 * dt; f.turn += 2.4 * dt; });
+    g.falls = g.falls.filter(function (f) { return f.y < vh + 200; });
     g.wrecks.forEach(function (w) {
       w.next -= dt;
       if (w.next <= 0) { w.next = 0.12; puff(w.x + 40, w.y - 45, '#3C5361', 1.2); }
@@ -778,7 +830,7 @@
 
   function truck(index, x, y, worldX, tilt, z) {
     var m = models[index], mid = (m.rear + m.front) / 2;
-    shadow(x, y, 62 - (z || 0) * 0.2);
+    if (z !== null) shadow(x, y, 62 - (z || 0) * 0.2); // Nothing under a falling truck to cast one on.
     ctx.save();
     ctx.translate(x, y - (z || 0)); ctx.rotate(tilt); ctx.scale(LENGTH, LENGTH); ctx.translate(-mid, 0);
     ctx.save();
@@ -955,15 +1007,47 @@
 
   // Below a shelf road: the cut bank, then treetops a long way down.
   function drop(cam) {
-    var y = top + depth, pts = [0, y], n;
-    ctx.fillStyle = env.far; ctx.fillRect(0, y, vw, vh - y);
+    var y = top + depth;
+    valley(cam, y);
+    bank(cam, y, 0, vw + 120);
+    ctx.fillStyle = env.edge; ctx.fillRect(0, y - 4, vw, 12);
+  }
+  function valley(cam, from) {
+    var y = top + depth, n;
+    ctx.fillStyle = env.far; ctx.fillRect(0, from, vw, vh - from);
     for (n = Math.floor(cam * 0.5 / 44) - 1; n * 44 - cam * 0.5 < vw + 44; n++) pine(n * 44 - cam * 0.5 + hash(n) * 20, y + 118 + hash(n + 9) * 30, 1.1 + hash(n + 3) * 0.7, env.mid);
     ctx.fillStyle = env.mid; ctx.fillRect(0, y + 138, vw, vh);
-    pts = [0, y];
-    for (n = Math.floor(cam / 60) - 1; n * 60 - cam < vw + 120; n++) pts.push(n * 60 - cam, y + 26 + hash(n * 3.7) * 34);
-    pts.push(vw + 120, y);
+  }
+  function bank(cam, y, from, to) {
+    var pts = [from, y];
+    for (var n = Math.floor((cam + from) / 60) - 1; n * 60 - cam < to; n++) pts.push(n * 60 - cam, y + 26 + hash(n * 3.7) * 34);
+    pts.push(to, y);
     shape(env.near, pts);
-    ctx.fillStyle = env.edge; ctx.fillRect(0, y - 4, vw, 12);
+  }
+
+  // Where the cliff side of the road has fallen away: a bite out of it with the valley showing through.
+  function bite(o, x, cam) {
+    var y = laneY(o.left - 1) + 32, y1 = top + depth, end = x + o.len, line = [x - 14, y1 + 12, x + 4, (y + y1) / 2 + 8], n, count = Math.round(o.len / 45);
+    if (x > vw + 60 || end < -60) return;
+    for (n = 0; n <= count; n++) line.push(x + 26 + n * (o.len - 52) / count, y + hash(o.seed + n) * 9);
+    line.push(end - 4, (y + y1) / 2 + 8, end + 14, y1 + 12);
+    ctx.save();
+    ctx.beginPath();
+    for (n = 0; n < line.length; n += 2) ctx.lineTo(line[n], line[n + 1]);
+    ctx.lineTo(end + 14, vh + 20); ctx.lineTo(x - 14, vh + 20); ctx.closePath(); ctx.clip();
+    valley(cam, y);
+    var dim = ctx.createLinearGradient(0, y, 0, vh);
+    dim.addColorStop(0, 'rgba(17,27,34,.6)'); dim.addColorStop(1, 'rgba(17,27,34,.2)');
+    ctx.fillStyle = dim; ctx.fillRect(x - 20, y, o.len + 40, vh);
+    bank(cam, y, x - 20, end + 80);
+    ctx.restore();
+    ctx.strokeStyle = env.edge; ctx.lineWidth = 9; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.beginPath(); for (n = 0; n < line.length; n += 2) ctx.lineTo(line[n], line[n + 1]); ctx.stroke();
+    // Stakes mark the first of it.
+    outlined(function () { for (n = 0; n < 3; n++) {
+      var sx = x - 40 + n * 26, sy = y1 - 14 - n * (y1 - y - 8) / 2;
+      ctx.fillStyle = '#5A3A26'; ctx.fillRect(sx - 3, sy - 26, 6, 28); ctx.fillStyle = '#C9602B'; ctx.fillRect(sx - 4, sy - 28, 8, 10);
+    } });
   }
 
   function across(o, x) {
@@ -1085,6 +1169,7 @@
       }
     });
     if (env.cliff) drop(cam);
+    g.things.forEach(function (o) { if (o.kind === 'dropoff') bite(o, o.x - cam, cam); });
 
     var gate = g.finish - cam, gateOn = gate > -420 && gate < vw + 60;
     if (gateOn) {
@@ -1114,6 +1199,7 @@
         outlined(function () { truck(t.model, t.x - cam, t.y, t.x, (i ? (t.z ? -0.05 : 0) : clamp(g.vy / 2600 - g.vz / 2600, -0.17, 0.17)) - (slope(t.x) ? 0.13 : 0), t.z); });
       } });
     });
+    g.falls.forEach(function (f) { items.push({ y: vh * 2, draw: function () { outlined(function () { truck(f.model, f.x - cam, f.y, f.x, f.turn, null); }); } }); });
     items.sort(function (p, q) { return p.y - q.y; }).forEach(function (o) { o.draw(); });
     if (gateOn) outlined(function () { bunting(gate); });
 
@@ -1151,6 +1237,7 @@
       if (o.kind === 'climb' && g.climb === o && !g.boosting && g.fuel > 0.02 && g.x < o.x + 500) label('Boost!', g.screenX, g.y - 96, 1);
       if (o.x < g.x || o.x > g.x + Math.min(900, env.view ? cruising(g.level) * env.view : 900)) return;
       if (o.kind === 'slide' && !o.second && o.fall) label('Rockslide!', o.x - cam, top - 16, 1);
+      if (o.kind === 'dropoff' && !g.blink) label('Drop-off!', o.x - cam + 100, laneY(o.left) + 14, 1);
       if (o.kind === 'deep') label('Shallow', o.x - cam - 120, laneY(o.lane) - 40, 1);
       if (o.kind === 'elk' && o.lead && !o.run) label('Honk!', o.x - cam, o.y - 116, 1);
       if ((o.kind === 'gap' || o.kind === 'water' || o.kind === 'ledge') && g.time < 60) label('Jump!', o.x - cam, top - 16, 1);

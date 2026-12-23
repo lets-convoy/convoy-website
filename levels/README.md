@@ -14,6 +14,7 @@ Levels run in the order `index.html` loads these files, top to bottom. To add on
 | `gardens`, `rows` | Chance of a rock garden: 2 to `rows` (normally 3) linked rows of boulders with one winding way through |
 | `slides`, `slideRocks` | Chance of a rockslide, which lands in your lane about a second after it starts. `slideRocks: 2` drops a pair on 4 lanes |
 | `climbs` | Chance of a steep climb. Rocks roll down it, and only boost gets you up quickly |
+| `dropoffs` | Chance that the cliff side falls away for 1 to 2 seconds, taking 1 lane, or 2 from level 5 (always 1 with `view`). Driving over it loses the lead truck. Needs `cliff` |
 | `view` | How far ahead you can see, in seconds of driving. Dust, snow or darkness hides the rest. A wide screen already ends at about 1.1 on late levels, so 0.9 is hard |
 | `tail` | `true` if moving things (tumbleweeds, traffic, herds, rolling and falling rocks) can also hit the trucks behind you |
 | `mud`, `ramps` | Chance per row of a mud patch or a ramp |
@@ -22,12 +23,13 @@ Levels run in the order `index.html` loads these files, top to bottom. To add on
 | `surface` | What the tires sound like: `road`, `dirt` (normal), `rock`, `sand` or `snow` |
 | `landmark` | `arch`, `spires`, `dome`, `falls`, `mine`, `cabin`, `lake`, `windmill` or `bridge` |
 
-Everything in `wide`, plus a herd, garden, slide and climb if the level has them, turns up at least once per level. The chances add more. They never come twice running.
+Everything in `wide`, plus a herd, garden, slide, climb and drop-off if the level has them, turns up at least once per level. The chances add more. They never come twice running.
 
 Rows also get closer together from level 8 to 40, and speed rises with the level number, so moving a level changes how hard it is.
 
 | Introduced at | What |
 | --- | --- |
+| 4, Ophir Pass | Drop-offs |
 | 7, Holy Cross | Deep crossings |
 | 10, Hell’s Revenge | Climbs |
 | 13, Elephant Hill | Rock gardens |
