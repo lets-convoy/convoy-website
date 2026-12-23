@@ -12,5 +12,11 @@ window.CONVOY_GAMES = [
     name: 'Hold the Pass',
     about: 'You are the mountain. Stop the trucks before they plant ten flags on your summit.',
     best: ['hold-the-pass-best-ophir', 'hold-the-pass-best-mesa', 'hold-the-pass-best-winter']
+  },
+  {
+    folder: 'bad-road',
+    name: 'Bad Road',
+    about: 'Everyone adds a piece to the trail. Then everyone has to drive it. For 1 to 4 people, on one device or online.',
+    picture: 'cover.png' // Only needed if it isn't picture.png.
   }
 ];

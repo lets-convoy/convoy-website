@@ -18,7 +18,7 @@
       var link = add(add(list, 'li'), 'a'), words, score = game.best ? best(game.best) : 0;
       link.href = 'games/' + game.folder + '/index.html';
       var picture = add(link, 'img');
-      picture.src = 'games/' + game.folder + '/picture.png'; picture.alt = ''; picture.width = 640; picture.height = 480;
+      picture.src = 'games/' + game.folder + '/' + (game.picture || 'picture.png'); picture.alt = ''; picture.width = 640; picture.height = 480;
       words = add(link, 'span');
       add(words, 'strong', game.name);
       add(words, 'span', game.about);
