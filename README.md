@@ -6,5 +6,5 @@ Placeholder landing page. Plain HTML and CSS with no build step: open `index.htm
 - `style.css`: styles, with colors taken from the logo
 - `game.js`: the driving game that opens when you press Space
 - `sound.js`: the game's sound. The recordings are in `assets/sounds.js`, all public domain, with sources in `assets/sounds-credits.md`
-- `levels/`: the game's 29 levels, one file per region. See `levels/README.md` to add more
+- `levels/`: the game's 50 levels, one file per region, then `expedition.js` for the hard ones. See `levels/README.md` to add more
 - `assets/`: logo and the Rokkitt font (license alongside)

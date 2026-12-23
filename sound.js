@@ -19,7 +19,7 @@ window.CONVOY_SOUND = (function () {
   // What each thing sounds like when it is hit or smashed.
   var HITS = {
     rock: ['rock1', 'rock2'], boulder: ['rock2', 'rock1'], ledge: ['rock1', 'metal2'], log: ['wood1', 'wood2'], tree: ['wood1', 'wood2'],
-    cactus: ['wood2'], weed: ['wood2'], cone: ['thud2'], car: ['metal1'], oncoming: ['metal1'], gap: ['metal2'], water: ['splash1'], elk: ['thud1']
+    cactus: ['wood2'], weed: ['wood2'], cone: ['thud2'], car: ['metal1'], oncoming: ['metal1'], gap: ['metal2'], roller: ['rock1', 'rock2'], deep: ['splash1'], water: ['splash1'], elk: ['thud1']
   };
 
   function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
@@ -74,7 +74,8 @@ window.CONVOY_SOUND = (function () {
   function set(name, gain, rate, cut) {
     var l = loops[name];
     if (!l) return;
-    ease(l.gain, gain * 0.6); // The steady sounds sit under the horn and the one-offs. if (rate) ease(l.rate, rate); if (cut) ease(l.cut, cut);
+    ease(l.gain, gain * 0.6); // The steady sounds sit under the horn and the one-offs.
+    if (rate) ease(l.rate, rate); if (cut) ease(l.cut, cut);
   }
 
   function play(name, volume, rate, cut) {
@@ -120,6 +121,7 @@ window.CONVOY_SOUND = (function () {
     hook: function () { play('lock', 0.5); play('metal1', 0.25, 1.3); },
     jump: function () { play('spring', 0.22); },
     land: function (hard) { play('thud1', hard ? 0.65 : 0.5, 0.8); play('spring', 0.12, 0.8); },
+    slide: function () { play('rock2', 0.35, 0.55); setTimeout(play, 220, 'rock1', 0.3, 0.6); setTimeout(play, 480, 'rock2', 0.35, 0.65); },
     smash: function (kind) { play(pick(HITS[kind] || ['rock1']), 0.6); },
     crash: function (kind) { play(pick(HITS[kind] || ['metal1']), 0.75); play('metal2', 0.45, 0.8); play('thud2', 0.55, 0.7); },
 
