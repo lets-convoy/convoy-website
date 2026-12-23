@@ -40,6 +40,8 @@ kbd { display: inline-block; min-width: 1.5em; padding: 0 0.4em; border-radius: 
 .chip b { font-size: 1.5rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .chip.now { box-shadow: 0 0 0 3px var(--pale), 0 0 0 7px var(--night); }
 .c2 { color: var(--night) !important; }
+#timer { min-width: 2.6rem; padding: 0.2rem 0.5rem; border-radius: 10px; background: var(--night); color: var(--sky); font-size: 1.5rem; font-weight: 800; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
+#timer.soon { background: #A3352A; color: var(--pale); }
 #round { font-weight: 700; white-space: nowrap; }
 
 .banner {

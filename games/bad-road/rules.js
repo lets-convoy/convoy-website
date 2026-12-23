@@ -2,7 +2,7 @@
 window.BAD_ROAD_RULES = (function () {
   'use strict';
   var SIM = window.BAD_ROAD_SIM, PIECES = window.BAD_ROAD_PIECES;
-  var TARGET = 15, ROUNDS = 12, LIMIT = 30; // points to win, most rounds, seconds to finish
+  var TARGET = 15, ROUNDS = 12, LIMIT = 30, PICK = 20, PLACE = 30; // points to win, most rounds, then seconds to finish, to pick and to place
 
   // One more piece than there are drivers, with at least one trap and one helper. Dynamite turns up when a trail is blocked, or now and then later on.
   function offers(drivers, round, hopeless, random) {
@@ -53,5 +53,5 @@ window.BAD_ROAD_RULES = (function () {
     t.t = 0; t.hard = 0;
     return t;
   }
-  return { TARGET: TARGET, ROUNDS: ROUNDS, LIMIT: LIMIT, offers: offers, order: order, score: score, over: over, waiting: waiting };
+  return { TARGET: TARGET, ROUNDS: ROUNDS, LIMIT: LIMIT, PICK: PICK, PLACE: PLACE, offers: offers, order: order, score: score, over: over, waiting: waiting };
 })();

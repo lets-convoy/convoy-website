@@ -150,7 +150,7 @@ window.BAD_ROAD_DRAW = (function () {
       ctx.fillStyle = '#C9602B'; ctx.fillRect(x + 2, top, w - 4, 8);
       ctx.fillStyle = '#E0A23A'; ctx.fillRect(x + w / 2 - 7, b - 12, 14, 12);
     },
-    cactus: function (x, y, w, h) { cactus(x + w / 2, y + h, 1.18); },
+    cactus: function (x, y, w, h) { cactus(x + w / 2, y + h, 1.18); ctx.fillStyle = '#7E5636'; ctx.beginPath(); ctx.ellipse(x + w / 2, y + h, 17, 9, 0, Math.PI, 0); ctx.fill(); },
     weed: function (x, y, w, h, p) {
       ctx.save(); if (p.turn) { ctx.translate(x * 2 + w, 0); ctx.scale(-1, 1); }
       ctx.fillStyle = '#8FA3AB'; ctx.fillRect(x, y, w - 8, h); ctx.lineCap = 'butt';

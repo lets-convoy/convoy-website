@@ -40,11 +40,12 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   await lost.close();
 
   // Plays one device until its scores come up.
-  async function play(p, round, quits) {
+  async function play(p, round, quits, idle) {
     for (var end = Date.now() + 45000, down = false, n = 0; Date.now() < end; n++) {
       var v = await peek(p, function () { var k = window.BAD_ROAD.peek(), g = k.game, me = k.net && k.net.me; if (!g) return { s: k.state }; var h = (g.hands || []).filter(function (o) { return o.who === me; })[0], t = g.trucks[g.seats.indexOf(me)]; return { s: k.state, round: g.round, turn: g.queue && g.queue[0] === me, h: h && !h.done && !h.asked, ok: h && h.fit && h.fit.ok, x: t && t.x, over: t && (t.done || t.dead) }; });
       if (v.s === 'scores' && v.round === round) break;
       if (v.s === 'pick' && v.turn) { if (p.phone) await p.locator('#offers button:not([disabled])').first().tap({ timeout: 800 }).catch(function () {}); else await p.keyboard.press('Space'); }
+      else if (v.s === 'place' && v.h && idle) { await host.waitForTimeout(300); await peek(host, function () { var k = window.BAD_ROAD.peek(); if (k.state === 'place') k.game.left = Math.min(k.game.left, 0.2); }); }
       else if (v.s === 'place' && v.h) {
         if (p.phone) { if (v.ok) await p.locator('#put').tap({ timeout: 800 }).catch(function () {}); else await peek(p, function () { var k = window.BAD_ROAD.peek(), h = k.game.hands.filter(function (o) { return o.who === k.net.me; })[0]; h.x = 8 + Math.random() * 26; h.y = 8; h.fit = window.BAD_ROAD_PIECES.fit(window.BAD_ROAD_TRAILS[0], k.game.pieces, h.kind, h.x, h.y, h.turn); }); }
         else await p.keyboard.press(v.ok && n % 2 ? 'Space' : ['KeyD', 'KeyD', 'KeyW', 'KeyA'][Math.floor(Math.random() * 4)]);
@@ -67,7 +68,8 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   gaps.sort(function (a, b) { return a - b; }); check(gaps.length > 3 && gaps[gaps.length >> 1] < 120, 'trucks match between devices: middle gap ' + Math.round(gaps[gaps.length >> 1]) + ' of 1920 over ' + gaps.length + ' looks');
   await snap(one, 'scores'); check(await one.locator('#next').isDisabled(), 'guests wait for the host after a round');
   await host.waitForTimeout(700); await host.click('#next');
-  await Promise.all([play(host, 2), play(one, 2, true), play(two, 2)]);
+  await Promise.all([play(host, 2), play(one, 2, true), play(two, 2, false, true)]);
+  check(await state(two) === 'scores', 'a guest who never places does not hold up the round');
   f = await Promise.all([host, two].map(facts)); check(f[0] === f[1], 'round 2 is the same after a guest closed their page'); if (f[0] !== f[1]) console.log(f.join('\n'));
   check(/Slate: (left|Trapped)/.test(await host.innerText('#bars')), 'the scores say who left'); check(await peek(host, function () { return window.BAD_ROAD.peek().game.kinds[1]; }) === 'computer', 'a computer took over');
   await host.close();

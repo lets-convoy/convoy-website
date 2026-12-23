@@ -135,12 +135,12 @@ window.BAD_ROAD_BOTS = (function () {
       else {
         var at = this.path && n < 50 && Math.random() < 0.85 ? this.path[Math.floor(Math.random() * this.path.length)] : [Math.random() * 1500 + 220, Math.random() * 640 + 160];
         x = at[0] / C - s.w / 2; y = at[1] / C - s.h / 2;
-        if (k.ground) y -= 1;
+        if (k.ground || k.sits) y -= 1;
         else if (kind === 'slide') y -= 5 + Math.random() * 3;
         else if (kind === 'weed') { turn = Math.random() < 0.7 ? 1 : 0; x += turn ? 5 + Math.random() * 6 : -6; }
         else if (k.type === 'help') { x += Math.random() * 6 - 3; y += Math.random() * 5 - 2; }
       }
-      var f = PIECES.fit(this.trail, this.pieces, kind, x, y, turn);
+      var f = PIECES.fit(this.trail, this.pieces, kind, x, y, turn, k.sits && Math.random() < 0.65);
       if (f.ok) return f;
     }
     return null;

@@ -23,10 +23,13 @@ One device hosts, and up to three others join with a link (`#join-CODE`) or the 
 
 The host deals, checks placements, runs the computer drivers and keeps score. Each device drives its own truck and reports its position 20 times a second, so nobody's controls lag. If a guest leaves, a computer takes over. If the host leaves, the game ends. Raise `VERSION` in `net.js` whenever the messages change.
 
+People have 20 seconds to pick and 30 to place (`PICK` and `PLACE` in `rules.js`). When time runs out a piece is picked at random, or goes down where it's held, or is skipped if it can't go there.
+
 ## Checks
 
 - `node tests/check.js [games] [easy|normal|hard]` plays whole games without a screen, and fails if any trail can't be finished bare. Run it after changing the driving, a trail or a piece.
 - `node tests/play.js <desktop|two|upright|sideways> [folder]` plays the real page in a browser (needs Playwright), and saves pictures if given a folder.
+- `node tests/timer.js [folder]` checks the countdowns, and placing pieces in the air.
 - `node tests/online.js [folder]` plays online with three browser sessions and a local PeerJS server (needs `npm install peer`). `PUBLIC=1` uses the public service.
 - `node tests/speed.js [slowdown]` times it with the processor slowed down.
 
