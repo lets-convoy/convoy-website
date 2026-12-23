@@ -146,10 +146,11 @@ window.BAD_ROAD_DRAW = (function () {
   }
 
   // How this stage draws a kind of piece. See BAD_ROAD_KITS in trails.js.
-  var kit = {};
+  var kit = {}, drop = null;
   function enter(trail) {
     env = window.BAD_ROAD_THEMES[trail.theme]; rim = env.rim || '#FBF6EA'; kit = {};
     Object.keys(PIECES.KINDS).forEach(function (k) { kit[k] = PIECES.on(trail, k).look; });
+    drop = PIECES.on(trail, 'slide');
   }
   function oval(color, x, y, rx, ry) { ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); }
 
@@ -272,10 +273,10 @@ window.BAD_ROAD_DRAW = (function () {
       ctx.restore();
     },
     slide: function (x, y, w, h, p, t) {
-      var c = ((t + (p.id || 0) % 5 * 0.56) % 2.8), shake = c < 0.9 && c > 0.3 ? Math.sin(t * 60) * 1.8 : 0;
+      var c = ((t + (p.id || 0) % 5 * drop.period / 5) % drop.period), shake = c < drop.wait && c > drop.wait / 3 ? Math.sin(t * 60) * 1.8 : 0;
       [[14, 11], [38, 15], [62, 12], [27, 9], [52, 9]].forEach(function (r, i) { SHOTS[kit.slide](x + r[0] + shake, y - r[1] + 2 - (i > 2 ? 16 : 0), r[1], i * 2); });
       planks(x, y, w, 14);
-      if (c < 0.9) SHOTS[kit.slide](x + w / 2 + shake, y + 32, 20 * Math.min(1, c / 0.35), 0);
+      if (c < drop.wait) SHOTS[kit.slide](x + w / 2 + shake, y + 32, drop.r * Math.min(1, c / 0.35), 0);
     },
     mud: function (x, y, w, h) {
       var c = kit.mud === 'mud' ? ['#5A4028', '#7A5A3C'] : kit.mud;
@@ -317,7 +318,7 @@ window.BAD_ROAD_DRAW = (function () {
     world.shots.forEach(function (h) {
       var s = SIM.shotAt(h, t);
       if (!s) return;
-      outlined(function () { if (h.kind === 'weed') SHOTS[kit.weed](s.x, s.y - Math.abs(Math.sin(s.gone / 42)) * 5, h.r + 2, s.gone / h.r * h.dx); else SHOTS[kit.slide](s.x, s.y, h.r, s.age * 3); });
+      outlined(function () { if (h.kind === 'weed') SHOTS[kit.weed](s.x, s.y - (h.hop || h.wave ? 0 : Math.abs(Math.sin(s.gone / 42)) * 5), s.r + 2, s.gone / h.r * h.dx); else SHOTS[kit.slide](s.x, s.y, s.r, s.age * 3); });
     });
   }
 

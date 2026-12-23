@@ -1,6 +1,7 @@
 // The pieces players place. Sizes are in cells. `ground` pieces drop onto whatever is below them, and the rest can hang in the air.
 // `sits` pieces can hang too, but the computer mostly stands them on something.
-// `turns` is how many ways a piece can face. build() adds the piece to the world in sim.js's terms.
+// `turns` is how many ways a piece can face. build() adds the piece to the world in sim.js's terms,
+// from numbers here (such as `speed`) that a stage can change.
 // To add one: an entry here, a picture in draw.js, and its place in the offers (`odds`).
 window.BAD_ROAD_PIECES = (function () {
   'use strict';
@@ -9,35 +10,35 @@ window.BAD_ROAD_PIECES = (function () {
 
   var KINDS = {
     log: { name: 'Log', type: 'help', w: 5, h: 1, turns: 2, odds: 3, about: 'Drive on it, or stand it up as a wall',
-      build: function (p, W, x, y, w, h) { W.solids.push(SIM.solid(p.turn ? SIM.box(x + 8, y, 24, h) : SIM.box(x, y, w, 24), { piece: p })); } },
+      build: function (p, W, x, y, w, h, k) { W.solids.push(SIM.solid(p.turn ? SIM.box(x + 8, y, 24, h) : SIM.box(x, y, w, 24), { piece: p })); } },
     ramp: { name: 'Ramp', type: 'help', w: 3, h: 1, turns: 2, sits: true, odds: 2, about: 'Hit it fast to fly further',
-      build: function (p, W, x, y, w, h) { W.solids.push(SIM.solid(p.turn ? [x, y, x + w, y + h, x, y + h] : [x + w, y, x + w, y + h, x, y + h], { piece: p })); } },
+      build: function (p, W, x, y, w, h, k) { W.solids.push(SIM.solid(p.turn ? [x, y, x + w, y + h, x, y + h] : [x + w, y, x + w, y + h, x, y + h], { piece: p })); } },
     boulder: { name: 'Boulder', type: 'help', w: 2, h: 2, turns: 1, odds: 2, about: 'A step up, or something in the way',
-      build: function (p, W, x, y, w, h) { W.solids.push(SIM.solid([x + 12, y, x + 68, y, x + 80, y + 22, x + 78, y + h, x + 2, y + h, x, y + 22], { piece: p })); } },
+      build: function (p, W, x, y, w, h, k) { W.solids.push(SIM.solid([x + 12, y, x + 68, y, x + 80, y + 22, x + 78, y + h, x + 2, y + h, x, y + 22], { piece: p, slick: k.slick })); } },
     lift: { name: 'Winch lift', type: 'help', w: 4, h: 5, turns: 1, odds: 2, about: 'A deck on a cable that goes up and down',
-      build: function (p, W, x, y, w, h) {
+      build: function (p, W, x, y, w, h, k) {
         W.solids.push(SIM.solid(SIM.box(x, y + h - 20, w, 20), { piece: p, lift: { rise: h - C, period: 5, phase: p.id % 4 * 1.25, y: 0, v: 0 } })); } },
     spring: { name: 'Leaf spring', type: 'help', w: 2, h: 1, turns: 1, sits: true, odds: 2, about: 'Throws trucks high in the air',
-      build: function (p, W, x, y, w, h) { W.zones.push({ kind: 'spring', piece: p, x0: x + 4, x1: x + w - 4, y0: y + h - 16, y1: y + h }); } },
+      build: function (p, W, x, y, w, h, k) { W.zones.push({ kind: 'spring', piece: p, x0: x + 4, x1: x + w - 4, y0: y + h - 16, y1: y + h }); } },
     cactus: { name: 'Cactus', type: 'trap', w: 1, h: 2, turns: 1, sits: true, odds: 3, about: 'Don’t touch it', hit: 'hit a cactus',
-      build: function (p, W, x, y, w, h) { W.spikes.push({ piece: p, x0: x + 10, x1: x + w - 10, y0: y + 12, y1: y + h }); } },
-    weed: { name: 'Tumbleweeds', type: 'trap', w: 2, h: 1, turns: 2, odds: 3, about: 'Blow across until they hit something', hit: 'hit by a tumbleweed',
-      build: function (p, W, x, y, w, h) {
+      build: function (p, W, x, y, w, h, k) { W.spikes.push({ piece: p, x0: x + 10, x1: x + w - 10, y0: y + 12, y1: y + h, tangles: k.tangles }); } },
+    weed: { name: 'Tumbleweeds', type: 'trap', w: 2, h: 1, turns: 2, odds: 3, about: 'Blow across until they hit something', hit: 'hit by a tumbleweed', speed: 300, r: 15,
+      build: function (p, W, x, y, w, h, k) {
         var dx = p.turn ? -1 : 1, from = dx > 0 ? x + w - 10 : x + 10;
         W.solids.push(SIM.solid(SIM.box(x, y, w, h), { piece: p }));
-        W.shots.push({ kind: 'weed', piece: p, x: from, y: y + h / 2, dx: dx, dy: 0, speed: 300, accel: 0, r: 15, period: 2.6, wait: 0.5, phase: p.id % 5 * 0.52, range: 0 }); } },
-    slide: { name: 'Rockslide', type: 'trap', w: 2, h: 1, turns: 1, odds: 3, about: 'Drops a rock every few seconds', hit: 'hit by a rock',
-      build: function (p, W, x, y, w, h) {
+        W.shots.push({ kind: 'weed', piece: p, x: from, y: y + h / 2, dx: dx, dy: 0, speed: k.speed, accel: 0, r: k.r, period: 2.6, wait: 0.5, phase: p.id % 5 * 0.52, range: 0, hop: k.hop, wave: k.wave, grow: k.grow, flings: k.flings }); } },
+    slide: { name: 'Rockslide', type: 'trap', w: 2, h: 1, turns: 1, odds: 3, about: 'Drops a rock every few seconds', hit: 'hit by a rock', accel: 1100, r: 20, period: 2.8, wait: 0.9,
+      build: function (p, W, x, y, w, h, k) {
         W.solids.push(SIM.solid(SIM.box(x, y, w, 14), { piece: p }));
-        W.shots.push({ kind: 'rock', piece: p, x: x + w / 2, y: y + 32, dx: 0, dy: 1, speed: 0, accel: 1100, r: 20, period: 2.8, wait: 0.9, phase: p.id % 5 * 0.56, range: 0 }); } },
-    mud: { name: 'Mud', type: 'trap', w: 4, h: 1, turns: 1, ground: true, odds: 2, about: 'Slow, and hard to jump from',
-      build: function (p, W, x, y, w, h) { W.zones.push({ kind: 'mud', piece: p, x0: x + 4, x1: x + w - 4, y0: y + h - 6, y1: y + h }); } },
-    elk: { name: 'Elk', type: 'trap', w: 2, h: 2, turns: 1, ground: true, odds: 2, about: 'Wanders about and kicks',
-      build: function (p, W, x, y, w, h) { W.elk.push({ piece: p, x0: x + 28, x1: x + w - 28, y: y + h, speed: 62, phase: p.id * 37 % 90 }); } },
+        W.shots.push({ kind: 'rock', piece: p, x: x + w / 2, y: y + 32, dx: 0, dy: 1, speed: 0, accel: k.accel, r: k.r, period: k.period, wait: k.wait, phase: p.id % 5 * k.period / 5, range: 0, dumps: k.dumps }); } },
+    mud: { name: 'Mud', type: 'trap', w: 4, h: 1, turns: 1, ground: true, odds: 2, about: 'Slow, and hard to jump from', hit: 'got stuck', top: 0.42, jump: 0.76,
+      build: function (p, W, x, y, w, h, k) { W.zones.push({ kind: 'mud', piece: p, top: k.top, jump: k.jump, sinks: k.sinks, x0: x + 4, x1: x + w - 4, y0: y + h - 6, y1: y + h }); } },
+    elk: { name: 'Elk', type: 'trap', w: 2, h: 2, turns: 1, ground: true, odds: 2, about: 'Wanders about and kicks', hit: 'got too close', speed: 62, kick: [560, 430],
+      build: function (p, W, x, y, w, h, k) { W.elk.push({ piece: p, x0: x + 28, x1: x + w - 28, y: y + h, speed: k.speed, phase: p.id * 37 % 90, kick: k.kick, bites: k.bites }); } },
     blast: { name: 'Dynamite', type: 'tool', w: 3, h: 3, turns: 1, odds: 0, about: 'Clears away what others have built', build: function () {} }
   };
 
-  // A piece as a stage has it: the entry above, with that stage's name, look and odds from trails.js.
+  // A piece as a stage has it: the entry above, with that stage's name, look, odds and ways from trails.js.
   function on(trail, kind) { return Object.assign({ look: kind }, KINDS[kind], (window.BAD_ROAD_KITS[trail.theme] || {})[kind]); }
   function size(kind, turn) { var k = KINDS[kind]; return kind === 'log' && turn ? { w: k.h, h: k.w } : { w: k.w, h: k.h }; }
   function rect(p) { var s = size(p.kind, p.turn); return { x: p.x, y: p.y, w: s.w, h: s.h }; }
@@ -88,7 +89,7 @@ window.BAD_ROAD_PIECES = (function () {
       var x = s[0] * C, y = s[1] * C, w = s[2] * C, h = s[3] * C;
       W.solids.push(SIM.solid(w > 0 ? [x + w, y, x + w, y + h, x, y + h] : [x + w, y, x, y + h, x + w, y + h]));
     });
-    pieces.forEach(function (p) { var r = rect(p); if (KINDS[p.kind]) KINDS[p.kind].build(p, W, r.x * C, r.y * C, r.w * C, r.h * C); });
+    pieces.forEach(function (p) { var r = rect(p); if (KINDS[p.kind]) KINDS[p.kind].build(p, W, r.x * C, r.y * C, r.w * C, r.h * C, on(trail, p.kind)); });
     SIM.join(W.solids);
     var still = W.solids.filter(function (s) { return !s.lift; });
     // How far each throw goes before something solid, the start or the finish stops it.

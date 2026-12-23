@@ -66,7 +66,9 @@ window.BAD_ROAD_SIM = (function () {
     if (age < 0) return null;
     var gone = h.accel ? h.accel * age * age / 2 : h.speed * age;
     if (gone > h.range) return null;
-    return { x: h.x + h.dx * gone, y: h.y + h.dy * gone, age: age, gone: gone };
+    // Some bounce (`hop`), some flutter (`wave`), and snowballs get bigger as they go (`grow`).
+    var r = h.r + (h.grow ? Math.min(h.grow, gone / 22) : 0), up = (h.hop ? Math.abs(Math.sin(gone / 62)) * h.hop : 0) + (h.wave ? Math.sin(gone / 52) * h.wave : 0) + r - h.r;
+    return { x: h.x + h.dx * gone, y: h.y + h.dy * gone - up, r: r, age: age, gone: gone };
   }
   function elkAt(e, t) {
     var span = e.x1 - e.x0, k = span ? ((t * e.speed + e.phase) % (span * 2)) : 0;
@@ -74,7 +76,7 @@ window.BAD_ROAD_SIM = (function () {
   }
 
   function truck(x, y) {
-    return { x: x, y: y, a: 0, vx: 0, vy: 0, w: 0, t: 0, ground: 0, buffer: 0, rising: false, held: false, mud: false, stun: 0, cool: 0,
+    return { x: x, y: y, a: 0, vx: 0, vy: 0, w: 0, t: 0, ground: 0, buffer: 0, rising: false, held: false, mud: null, deep: 0, snag: false, stun: 0, cool: 0,
       sink: [0, 0], wheels: 0, roof: 0, dead: null, done: false, by: null, byAt: -9, event: null, hard: 0, spin: 0, jumped: false };
   }
   function copy(t) { var c = Object.assign({}, t); c.sink = [t.sink[0], t.sink[1]]; return c; }
@@ -104,7 +106,7 @@ window.BAD_ROAD_SIM = (function () {
     }
 
     // Wheels: a spring along whatever they rest on, and a hard stop once they run out of travel.
-    var wheels = 0, mud = false, cos = Math.cos(t.a), sin = Math.sin(t.a), top = mudNow ? TOP * 0.42 : TOP;
+    var wheels = 0, mud = null, cos = Math.cos(t.a), sin = Math.sin(t.a), top = mudNow ? TOP * mudNow.top : TOP;
     for (k = 0; k < 2; k++) {
       var lx = (k ? 0.5 : -0.5) * BASE, wx = t.x + lx * cos - REACH * sin, wy = t.y + lx * sin + REACH * cos, sink = 0, face = false, kept = null, pass;
       for (pass = 0; pass < 2; pass++) for (i = 0; i < near.length; i++) {
@@ -126,7 +128,7 @@ window.BAD_ROAD_SIM = (function () {
             if (vn < 0) { t.hard = Math.max(t.hard, -vn); push(t, nx, ny, rx, ry, -vn * 0.85 / (1 + arm * arm / TURN)); }
           }
           // Drive along the surface. It acts at the middle of the truck, with a little squat, so nobody loops out.
-          var gx = -ny, gy = nx, speed = t.vx * gx + (t.vy - lv) * gy, want = dir * top, most = (dir ? (dir * speed < 0 ? 2600 : 1250) : 1700) * (mudNow ? 0.8 : 1) * (world.grip || 1) / 2 * dt;
+          var gx = -ny, gy = nx, speed = t.vx * gx + (t.vy - lv) * gy, want = dir * top, most = (dir ? (dir * speed < 0 ? 2600 : 1250) : 1700) * (mudNow ? 0.8 : 1) * (world.grip || 1) * (s.slick || 1) / 2 * dt;
           var gain = Math.max(-most, Math.min(most, (want - speed) * 0.5));
           t.vx += gx * gain; t.vy += gy * gain;
           t.w -= gain * 0.0028 * (dir || 0.4);
@@ -139,13 +141,15 @@ window.BAD_ROAD_SIM = (function () {
       for (i = 0; i < world.zones.length; i++) {
         var z = world.zones[i], bottom = wy + WHEEL;
         if (wx < z.x0 || wx > z.x1 || bottom < z.y0 - 4 || bottom > z.y1 + 14) continue;
-        if (z.kind === 'mud') { mud = true; blame(t, z.piece); }
+        if (z.kind === 'mud') { mud = z; blame(t, z.piece); }
         else if (z.kind === 'spring' && t.cool <= 0 && t.vy > -150) {
           t.vy = -LAUNCH; t.w *= 0.3; t.rising = false; t.cool = 0.25; t.ground = 0; t.buffer = 0; t.event = 'spring'; blame(t, z.piece);
         }
       }
     }
     t.mud = mud;
+    t.deep = mud && mud.sinks ? t.deep + dt : 0;
+    if (t.deep > 0 && t.deep > mud.sinks) return die(t, 'mud', mud.piece);
 
     // Body.
     var roof = false;
@@ -177,8 +181,8 @@ window.BAD_ROAD_SIM = (function () {
       if (t.roof > 0.35) { t.vy = -260; t.w += t.a > 0 ? -7 : 7; t.roof = 0; }
     } else t.w += (-t.w * 5 - (wheels < 2 ? t.a * 14 : 0)) * dt;
 
-    if (t.buffer > 0 && t.ground > 0 && t.stun <= 0) {
-      t.vy = Math.min(t.vy, 0) * 0.35 - JUMP * (mudNow ? 0.76 : 1);
+    if (t.buffer > 0 && t.ground > 0 && t.stun <= 0 && !(mudNow && !mudNow.jump)) {
+      t.vy = Math.min(t.vy, 0) * 0.35 - JUMP * (mudNow ? mudNow.jump : 1);
       t.w *= 0.4; t.w -= 0.5 * (dir || 0); t.rising = true; t.buffer = 0; t.ground = 0; t.jumped = true;
     }
 
@@ -187,18 +191,26 @@ window.BAD_ROAD_SIM = (function () {
     for (i = 0; i < world.elk.length; i++) {
       var e = world.elk[i], q = elkAt(e, time);
       if (t.cool <= 0 && over(t, q.x - 24 - pad, e.y - 56 - pad, q.x + 24 + pad, e.y, 0)) {
+        if (e.bites) return die(t, 'elk', e.piece);
         var side = t.x < q.x ? -1 : 1;
-        t.vx = side * 560; t.vy = -430; t.w = side * 5; t.rising = false; t.stun = 0.4; t.cool = 0.5; t.ground = 0; t.event = 'elk'; blame(t, e.piece);
+        t.vx = side * e.kick[0]; t.vy = -e.kick[1]; t.w = side * 5; t.rising = false; t.stun = 0.4; t.cool = 0.5; t.ground = 0; t.event = 'elk'; blame(t, e.piece);
       }
     }
+    t.snag = false;
     for (i = 0; i < world.spikes.length; i++) {
       var c = world.spikes[i];
-      if (over(t, c.x0 - pad, c.y0 - pad, c.x1 + pad, c.y1, 0)) return die(t, 'cactus', c.piece);
+      if (!over(t, c.x0 - pad, c.y0 - pad, c.x1 + pad, c.y1, 0)) continue;
+      if (!c.tangles) return die(t, 'cactus', c.piece);
+      t.vx *= 0.9; t.vy *= 0.94; t.w *= 0.94; t.snag = true; blame(t, c.piece);
     }
     for (i = 0; i < world.shots.length; i++) {
       var h = world.shots[i], p;
-      if (h.dx ? Math.abs(t.y - h.y) > 70 : Math.abs(t.x - h.x) > 80) continue;
-      if ((p = shotAt(h, time)) && over(t, p.x, p.y, p.x, p.y, h.r + pad)) return die(t, h.kind, h.piece);
+      if (h.dx ? Math.abs(t.y - h.y) > 70 + (h.hop || h.wave || h.grow || 0) * 2 : Math.abs(t.x - h.x) > 80) continue;
+      if (!(p = shotAt(h, time)) || !over(t, p.x, p.y, p.x, p.y, p.r + pad)) continue;
+      if (!h.flings && !h.dumps) return die(t, h.kind, h.piece);
+      if (t.cool > 0 || t.done) continue;
+      if (h.flings) { t.vx = h.dx * 300; t.vy = -820; t.w = h.dx * 9; } else { t.vx *= 0.2; t.vy = Math.max(0, t.vy) + 420; }
+      t.rising = false; t.stun = 0.5; t.cool = 0.8; t.ground = 0; t.event = h.kind; blame(t, h.piece);
     }
     if (t.y > world.floor) return die(t, 'fell', t.t - t.byAt < 2.5 ? t.by : null);
     if (t.x < 24) { t.x = 24; t.vx = Math.max(0, t.vx); }

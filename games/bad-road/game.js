@@ -591,15 +591,16 @@
       } else {
         var m = t.driver.drive(t); dir = m[0]; jump = !!m[1]; if (m[1] === 'again') t.held = false;
       }
-      var was = t.done, fall = t.vy, near = t.person ? 1 : 0.35;
+      var was = t.done, fall = t.vy, near = t.person ? 1 : 0.35, snag = t.snag;
       SIM.step(t, dir, jump, g.world, 0);
       if (t.driver && !t.done && !t.dead) t.driver.tick(t, 2);
       t.dir = dir;
       if (dir && t.stun <= 0) t.way = dir;
       if (t.jumped) { SOUND.jump(near); dust(t, 4); }
+      if (t.snag && !snag) { SOUND.snag(near); if (t.person) buzz(40); }
       if (t.event) { g.bumps[t.by.id] = g.time; if (t.event === 'spring') SOUND.bounce(near); else { SOUND.kick(near); buzz(50); } dust(t, 8); }
       else if (t.hard > 330 && fall > 200) { SOUND.land(near, t.hard); dust(t, 6); }
-      if (t.wheels && Math.abs(t.vx) > 160 && Math.random() < 0.07) puff(t.x - t.way * 34, t.y + 28, t.mud ? '#5A4028' : '#F3E6CB', 0.8);
+      if (t.wheels && Math.abs(t.vx) > 160 && Math.random() < 0.07) puff(t.x - t.way * 34, t.y + 28, t.mud ? PIECES.on(trail, 'mud').look[0].length > 1 ? PIECES.on(trail, 'mud').look[0] : '#5A4028' : '#F3E6CB', 0.8);
       if (t.done && !was) { SOUND.finish(); pop(t.x, t.y - 60, NAMES[who] + ' made it!'); buzz(30); }
       if (t.dead) wreck(t);
       if (t.dead || t.done && !was) tellEnd(t);
@@ -638,7 +639,7 @@
     g.seats.map(function (w, i) { return i; }).sort(function (a, b) { return end ? g.points[b] - g.points[a] : a - b; }).forEach(function (i) {
       var row = document.createElement('div'), c = document.createElement('canvas'), why = document.createElement('span'), bar = document.createElement('i'), n = document.createElement('b'), t = g.trucks[i];
       row.className = 'bar'; row.style.setProperty('--of', COLORS[g.seats[i]]);
-      why.textContent = NAMES[g.seats[i]] + (net && g.seats[i] === net.me ? ' (you): ' : ': ') + (r.parts[i].length ? r.parts[i].map(function (p) { return p[0] + ' +' + p[1]; }).join(', ') : t.done ? 'finished' : { fell: 'fell', cactus: PIECES.on(trail, 'cactus').hit, weed: PIECES.on(trail, 'weed').hit, rock: PIECES.on(trail, 'slide').hit, time: 'ran out of time', left: 'left the game' }[t.dead]);
+      why.textContent = NAMES[g.seats[i]] + (net && g.seats[i] === net.me ? ' (you): ' : ': ') + (r.parts[i].length ? r.parts[i].map(function (p) { return p[0] + ' +' + p[1]; }).join(', ') : t.done ? 'finished' : { fell: 'fell', cactus: PIECES.on(trail, 'cactus').hit, weed: PIECES.on(trail, 'weed').hit, rock: PIECES.on(trail, 'slide').hit, elk: PIECES.on(trail, 'elk').hit, mud: PIECES.on(trail, 'mud').hit, time: 'ran out of time', left: 'left the game' }[t.dead]);
       var old = document.createElement('i'), fresh = document.createElement('i');
       old.style.width = before[i] / scale * 100 + '%'; fresh.style.width = r.points[i] / scale * 100 + '%'; if (r.points[i]) fresh.className = 'new';
       bar.append(old, fresh); n.textContent = g.points[i]; row.append(c, why, n, bar); box.appendChild(row); DRAW.truckIcon(c, g.seats[i], 56);
@@ -951,7 +952,7 @@
     var t = g.trucks[seat(m.who)];
     if (!t || t.done || t.dead) return false;
     if (m.done) { t.done = true; t.at = num(m.at, 1, 99); SOUND.finish(); pop(t.x, t.y - 60, NAMES[t.who] + ' made it!'); return true; }
-    t.dead = ['fell', 'cactus', 'weed', 'rock', 'time', 'left'].indexOf(m.dead) < 0 ? 'fell' : m.dead;
+    t.dead = ['fell', 'cactus', 'weed', 'rock', 'elk', 'mud', 'time', 'left'].indexOf(m.dead) < 0 ? 'fell' : m.dead;
     t.killer = g.pieces.filter(function (p) { return p.id === m.by; })[0] || null;
     if (t.dead === 'left') { t.shown = false; return true; }
     t.x = num(m.x, 0, 1920); t.y = num(m.y, -500, 1200);
@@ -1053,7 +1054,7 @@
         if (!t.shown) return;
         t.face += clamp(t.way - t.face, -dt * 12, dt * 12);
         if (t.shown && !t.dead) DRAW.lights(t.x, t.y, t.a, t.face);
-        DRAW.outlined(function () { DRAW.truck(t.who, t.x, t.y, t.a, t.face, t.sink, t.spin); });
+        DRAW.outlined(function () { DRAW.truck(t.who, t.x, t.y + Math.min(24, t.deep * 14), t.a, t.face, t.sink, t.spin); }); // Lower as quicksand takes it.
         var loud = (clock - (g.honks[t.who] || -9)) / 0.45; if (loud >= 0 && loud < 1 && !t.dead) DRAW.honk(t.x, t.y, t.way < 0 ? -1 : 1, loud);
       });
       falls.forEach(function (f) { DRAW.outlined(function () { DRAW.truck(f.who, f.x, f.y, f.a, f.face, [0, 0], 0); }); });

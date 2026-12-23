@@ -21,7 +21,7 @@ Finishing is worth 3, being first through 1 more, and each rival your trap catch
 
 Six, in `trails.js`: the shape of each trail, how slippery it is, and its colors. Settings and colors come from the main game's levels. To add one, add a trail (and a theme if it needs one), then run `node tests/check.js 3 normal "Its Name"`, which makes sure it can be finished and plays test games on it. Online, the host chooses.
 
-Each stage has its own set of pieces, in `BAD_ROAD_KITS` in `trails.js`: names, looks and how often they turn up. They behave the same on every stage.
+Each stage has its own set of pieces, in `BAD_ROAD_KITS` in `trails.js`: names, looks, how often they turn up and what they do. The computer's drivers plan with the same physics, so they allow for all of it.
 
 ## Trucks and colors
 
@@ -45,6 +45,7 @@ People have 20 seconds to pick and 30 to place (`PICK` and `PLACE` in `rules.js`
 - `node tests/play.js <desktop|two|upright|sideways> [folder]` plays the real page in a browser (needs Playwright), and saves pictures if given a folder.
 - `node tests/stages.js [folder]` chooses and starts every stage.
 - `node tests/dropped.js` loses messages and connections at bad moments, and checks everyone still gets into the game.
+- `node tests/ways.js` checks what each stage's pieces do to a truck.
 - `node tests/honk.js [folder]` honks by key and by touch.
 - `node tests/help.js [folder]` opens the help everywhere it's offered.
 - `node tests/trucks.js [folder]` checks choosing trucks and colors.
