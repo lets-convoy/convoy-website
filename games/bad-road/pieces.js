@@ -19,14 +19,14 @@ window.BAD_ROAD_PIECES = (function () {
         W.solids.push(SIM.solid(SIM.box(x, y + h - 20, w, 20), { piece: p, lift: { rise: h - C, period: 5, phase: p.id % 4 * 1.25, y: 0, v: 0 } })); } },
     spring: { name: 'Leaf spring', type: 'help', w: 2, h: 1, turns: 1, sits: true, odds: 2, about: 'Throws trucks high in the air',
       build: function (p, W, x, y, w, h) { W.zones.push({ kind: 'spring', piece: p, x0: x + 4, x1: x + w - 4, y0: y + h - 16, y1: y + h }); } },
-    cactus: { name: 'Cactus', type: 'trap', w: 1, h: 2, turns: 1, sits: true, odds: 3, about: 'Don’t touch it',
+    cactus: { name: 'Cactus', type: 'trap', w: 1, h: 2, turns: 1, sits: true, odds: 3, about: 'Don’t touch it', hit: 'hit a cactus',
       build: function (p, W, x, y, w, h) { W.spikes.push({ piece: p, x0: x + 10, x1: x + w - 10, y0: y + 12, y1: y + h }); } },
-    weed: { name: 'Tumbleweeds', type: 'trap', w: 2, h: 1, turns: 2, odds: 3, about: 'Blow across until they hit something',
+    weed: { name: 'Tumbleweeds', type: 'trap', w: 2, h: 1, turns: 2, odds: 3, about: 'Blow across until they hit something', hit: 'hit by a tumbleweed',
       build: function (p, W, x, y, w, h) {
         var dx = p.turn ? -1 : 1, from = dx > 0 ? x + w - 10 : x + 10;
         W.solids.push(SIM.solid(SIM.box(x, y, w, h), { piece: p }));
         W.shots.push({ kind: 'weed', piece: p, x: from, y: y + h / 2, dx: dx, dy: 0, speed: 300, accel: 0, r: 15, period: 2.6, wait: 0.5, phase: p.id % 5 * 0.52, range: 0 }); } },
-    slide: { name: 'Rockslide', type: 'trap', w: 2, h: 1, turns: 1, odds: 3, about: 'Drops a rock every few seconds',
+    slide: { name: 'Rockslide', type: 'trap', w: 2, h: 1, turns: 1, odds: 3, about: 'Drops a rock every few seconds', hit: 'hit by a rock',
       build: function (p, W, x, y, w, h) {
         W.solids.push(SIM.solid(SIM.box(x, y, w, 14), { piece: p }));
         W.shots.push({ kind: 'rock', piece: p, x: x + w / 2, y: y + 32, dx: 0, dy: 1, speed: 0, accel: 1100, r: 20, period: 2.8, wait: 0.9, phase: p.id % 5 * 0.56, range: 0 }); } },
@@ -37,6 +37,8 @@ window.BAD_ROAD_PIECES = (function () {
     blast: { name: 'Dynamite', type: 'tool', w: 3, h: 3, turns: 1, odds: 0, about: 'Clears away what others have built', build: function () {} }
   };
 
+  // A piece as a stage has it: the entry above, with that stage's name, look and odds from trails.js.
+  function on(trail, kind) { return Object.assign({ look: kind }, KINDS[kind], (window.BAD_ROAD_KITS[trail.theme] || {})[kind]); }
   function size(kind, turn) { var k = KINDS[kind]; return kind === 'log' && turn ? { w: k.h, h: k.w } : { w: k.w, h: k.h }; }
   function rect(p) { var s = size(p.kind, p.turn); return { x: p.x, y: p.y, w: s.w, h: s.h }; }
   function meet(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
@@ -113,5 +115,5 @@ window.BAD_ROAD_PIECES = (function () {
     return W;
   }
 
-  return { KINDS: KINDS, START: START, FINISH: FINISH, size: size, rect: rect, fit: fit, world: world };
+  return { KINDS: KINDS, on: on, START: START, FINISH: FINISH, size: size, rect: rect, fit: fit, world: world };
 })();

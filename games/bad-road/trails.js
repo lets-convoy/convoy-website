@@ -37,3 +37,47 @@ window.BAD_ROAD_THEMES = {
   dunes: { ridge: 'hill', scenery: 'grass', sun: '#FBF6EA', sky: '#CFE0E2', far: '#7FA9B8', mid: '#E3C585', near: '#CFA45C', edge: '#CFA45C', road: '#EBD09A', low: '#D9B877', deep: '#C99C52', rut: '#F6E5BD', rock: ['#8A5C3C', '#C99C52'], pit: ['#A87C3C', '#C99C52'], splash: ['#F6E5BD', '#CFA45C'] },
   forest: { ridge: 'hill', scenery: 'oak', sky: '#ECE8CF', far: '#B9BE90', mid: '#7F9058', near: '#46583A', edge: '#5F7A3C', road: '#B98A5A', low: '#8F6C45', deep: '#6E5236', rut: '#CDA377', rock: ['#5B5F55', '#A9AD9B'], pit: ['#4F8597', '#6FA0B0', '#CFE0DF'], splash: ['#CFE0DF', '#6FA0B0'] }
 };
+// What each stage calls its pieces, how they look (`look` is a picture in draw.js) and how often they turn up (`odds`).
+// They work the same everywhere, as set out in pieces.js, and anything left out here is as it is there.
+// `hit` finishes the line on the scores for whoever it wrecks.
+window.BAD_ROAD_KITS = {
+  alpine: {
+    cactus: { name: 'Broken post', about: 'Splintered. Don’t touch it', look: 'post', hit: 'hit a broken post' },
+    weed: { name: 'Runaway tires', about: 'Roll across until they hit something', look: 'tire', hit: 'hit by a tire' },
+    slide: { odds: 4 }
+  },
+  redrock: {
+    log: { name: 'Juniper log' }, cactus: { odds: 4 }, weed: { odds: 4 },
+    mud: { name: 'Quicksand', look: ['#A4532F', '#D99A66'] },
+    elk: { name: 'Bighorn sheep', about: 'Wanders about and butts', look: 'sheep' }
+  },
+  snow: {
+    log: { name: 'Snowy log', look: '#FBF6EA' }, ramp: { name: 'Snow ramp' }, boulder: { name: 'Ice block', look: 'ice', odds: 3 },
+    cactus: { name: 'Ice spikes', look: 'ice', hit: 'hit the ice spikes' },
+    weed: { name: 'Snowballs', about: 'Fly across until they hit something', look: 'snowball', hit: 'hit by a snowball', odds: 4 },
+    slide: { name: 'Icicles', about: 'Drop one every few seconds', look: 'icicle', hit: 'hit by an icicle' },
+    mud: { name: 'Deep snow', look: ['#9FB8C4', '#C9DAE1'] },
+    elk: { name: 'Polar bear', about: 'Wanders about and swats', look: 'polar' }
+  },
+  night: {
+    cactus: { name: 'Barbed wire', look: 'wire', hit: 'hit barbed wire' },
+    weed: { name: 'Bats', about: 'Fly across until they hit something', look: 'bat', hit: 'hit by a bat', odds: 4 },
+    elk: { about: 'Look for the eyes. It kicks', look: 'eyes' }, spring: { odds: 3 }
+  },
+  dunes: {
+    log: { name: 'Driftwood', look: 'drift' }, ramp: { name: 'Sand ramp', odds: 3 }, boulder: { name: 'Sandstone' }, spring: { odds: 3 },
+    cactus: { name: 'Prickly pear', look: 'pear', hit: 'hit a prickly pear' },
+    weed: { name: 'Dust devils', about: 'Spin across until they hit something', look: 'devil', hit: 'hit by a dust devil' },
+    slide: { name: 'Sandfall', about: 'Drops a load every few seconds', look: 'sand', hit: 'hit by falling sand' },
+    mud: { name: 'Soft sand', look: ['#B98A4C', '#D3AC68'], odds: 3 },
+    elk: { name: 'Camel', look: 'camel' }
+  },
+  forest: {
+    log: { name: 'Mossy log', look: '#6F8043', odds: 4 }, boulder: { name: 'Mossy boulder', look: 'moss' }, lift: { odds: 3 },
+    cactus: { name: 'Brambles', look: 'bramble', hit: 'hit the brambles' },
+    weed: { name: 'Rolling logs', about: 'Roll across until they hit something', look: 'roller', hit: 'hit by a rolling log' },
+    slide: { name: 'Acorns', about: 'Drop a big one every few seconds', look: 'acorn', hit: 'hit by an acorn' },
+    mud: { name: 'Bog', look: ['#46532C', '#6F8043'], odds: 3 },
+    elk: { name: 'Black bear', about: 'Wanders about and swats', look: 'bear' }
+  }
+};

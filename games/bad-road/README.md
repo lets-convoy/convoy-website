@@ -21,6 +21,8 @@ Finishing is worth 3, being first through 1 more, and each rival your trap catch
 
 Six, in `trails.js`: the shape of each trail, how slippery it is, and its colors. Settings and colors come from the main game's levels. To add one, add a trail (and a theme if it needs one), then run `node tests/check.js 3 normal "Its Name"`, which makes sure it can be finished and plays test games on it. Online, the host chooses.
 
+Each stage has its own set of pieces, in `BAD_ROAD_KITS` in `trails.js`: names, looks and how often they turn up. They behave the same on every stage.
+
 ## Trucks and colors
 
 Four trucks and eight colors, listed at the top of `draw.js`. A driver is named after their color, so no two drivers can share one, though any number can drive the same truck. A person's color is locked to everyone else. A computer's can be taken, and it gets the old one in exchange. Online, the host settles it.

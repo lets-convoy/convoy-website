@@ -16,7 +16,7 @@ window.BAD_ROAD_TRAILS.filter(function (t) { return !process.argv[4] || t.name.i
     var pieces = [], points = [0, 0, 0, 0], line = plan.path, id = 1, hopeless = false, round = 0;
     while (!R.over(points, round)) {
       round++; tally.rounds++;
-      var offers = R.offers(4, round, hopeless, Math.random);
+      var offers = R.offers(4, round, hopeless, Math.random, trail);
       R.order(points).forEach(function (who) {
         var i = B.choose(offers, hopeless), o = offers[i]; o.taken = true;
         var place = new B.Placer(trail, pieces, o.kind, line, start), at = performance.now();

@@ -5,12 +5,13 @@ window.BAD_ROAD_RULES = (function () {
   var TARGET = 15, ROUNDS = 12, LIMIT = 30, PICK = 20, PLACE = 30; // points to win, most rounds, then seconds to finish, to pick and to place
 
   // One more piece than there are drivers, with at least one trap and one helper. Dynamite turns up when a trail is blocked, or now and then later on.
-  function offers(drivers, round, hopeless, random) {
+  function offers(drivers, round, hopeless, random, trail) {
     var list = [], count = drivers + 1;
+    function odds(k) { return PIECES.on(trail, k).odds; }
     function draw(type) {
-      var kinds = Object.keys(PIECES.KINDS).filter(function (k) { return PIECES.KINDS[k].odds && (!type || PIECES.KINDS[k].type === type) && list.filter(function (o) { return o.kind === k; }).length < (count > 4 ? 2 : 1); });
-      var sum = kinds.reduce(function (s, k) { return s + PIECES.KINDS[k].odds; }, 0), at = random() * sum;
-      for (var i = 0; i < kinds.length - 1 && (at -= PIECES.KINDS[kinds[i]].odds) > 0; i++);
+      var kinds = Object.keys(PIECES.KINDS).filter(function (k) { return odds(k) && (!type || PIECES.KINDS[k].type === type) && list.filter(function (o) { return o.kind === k; }).length < (count > 4 ? 2 : 1); });
+      var sum = kinds.reduce(function (s, k) { return s + odds(k); }, 0), at = random() * sum;
+      for (var i = 0; i < kinds.length - 1 && (at -= odds(kinds[i])) > 0; i++);
       list.push({ kind: kinds[i], taken: false });
     }
     draw('trap'); draw('help');
