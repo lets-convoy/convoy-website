@@ -1,4 +1,4 @@
-// Convoy, the game. Space on the landing page opens it.
+// Convoy, the game. Space on its start page opens it.
 // You drive the lead truck and the others follow your tracks. Each hit strands the
 // last truck in line; pass close to a broken-down truck to tow it back in.
 // The levels live in levels/, in the order index.html loads them. After the last one they repeat, faster.
@@ -44,7 +44,7 @@
   } catch (e) {}
   function save(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
 
-  // The truck art is the same SVG the landing page animates.
+  // The truck art is the same SVG that assets/scene.js animates.
   var models = [].map.call(document.querySelectorAll('.convoy .truck'), function (el) {
     return {
       rear: +el.dataset.rear, front: +el.dataset.front,

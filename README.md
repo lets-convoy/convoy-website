@@ -1,11 +1,32 @@
 # Convoy website
 
-Placeholder landing page. Plain HTML and CSS with no build step: open `index.html` in a browser.
+A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browser. Pushing to `main` puts it live.
 
-- `index.html`: page content
-- `style.css`: styles, with colors taken from the logo
-- `game.js`: the driving game that opens when you press Space
+- `index.html`, `style.css`, `portal.js`: the front page, with a card for each game
+- `games.js`: the list of games on the front page
+- `games/convoy/`: Convoy, the driving game
+- `games/hold-the-pass/`: Hold the Pass, a tower defense game where you play as the mountain
+- `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), the logo, the Rokkitt font (license alongside) and the sound recordings, all public domain, with sources in `sounds-credits.md`
+
+## Adding a game
+
+1. Put it in its own folder, `games/<folder>/`, with an `index.html` that works when opened directly and a 4:3 `picture.png` for its card (640 × 480).
+2. Add it to `games.js`.
+
+Every game should:
+
+- Use relative paths, and leave the other games' folders alone. Changing a file in `assets/` changes every page that uses it.
+- Link back to the front page (`../../index.html`).
+- Start its saved keys (`localStorage`) with its own name. Every game shares one store.
+- Work with a keyboard and by touch, and have a mute button.
+- Use Escape only to pause or leave full screen, never to quit.
+
+## Convoy
+
+In `games/convoy/`:
+
+- `index.html`, `style.css`: its start page and the game's screens
+- `game.js`: the game
 - `share.js`: the end screen's Share buttons, which make the emoji recap and the picture
-- `sound.js`: the game's sound. The recordings are in `assets/sounds.js`, all public domain, with sources in `assets/sounds-credits.md`
-- `levels/`: the game's 50 levels, one file per region, then `expedition.js` for the hard ones. See `levels/README.md` to add more
-- `assets/`: logo and the Rokkitt font (license alongside)
+- `sound.js`: the game's sound, using the recordings in `assets/sounds.js`
+- `levels/`: the 50 levels, one file per region, then `expedition.js` for the hard ones. See `levels/README.md` to add more

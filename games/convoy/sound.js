@@ -46,7 +46,7 @@ window.CONVOY_SOUND = (function () {
     if (asked) return;
     asked = true;
     var s = document.createElement('script');
-    s.src = 'assets/sounds.js';
+    s.src = '../../assets/sounds.js';
     s.onload = function () {
       Object.keys(window.CONVOY_SOUNDS).forEach(function (name) {
         var text = atob(window.CONVOY_SOUNDS[name][1]), length = window.CONVOY_SOUNDS[name][0], bytes = new Uint8Array(text.length);

@@ -10,7 +10,7 @@ window.CONVOY_SHARE = (function () {
     var rows = [], line = run.marks.slice(-50).map(function (n) { return EMOJI[n]; });
     while (line.length) rows.push(line.splice(0, 10).join(''));
     return 'Convoy 🚙🚙🚙 ' + run.score.toLocaleString() + (run.record ? ' 🏆' : '') +
-      '\nLevel ' + run.level + ': ' + run.name + '\n' + rows.join('\n') + '\nhttps://' + SITE;
+      '\nLevel ' + run.level + ': ' + run.name + '\n' + rows.join('\n') + '\nhttps://' + SITE + '/games/convoy/';
   }
 
   // The scene as it stood, `middle` being the road's height in it from 0 to 1, over a band with the result.

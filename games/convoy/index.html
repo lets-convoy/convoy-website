@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Convoy: the driving game</title>
+<meta name="claude:search" content="An off-road driving game. The start page shows the Convoy logo, three off-road trucks climbing a mountain pass, over an animated road in cream, dark slate and ochre. Pressing Space opens a full-screen game steered with WASD, with jumping, boosting, a horn, 50 levels, from the highway to rocky trails named after real off-road routes, and a high score. Also: endless runner, truck game.">
+<meta name="description" content="Lead three trucks over 50 levels, from the highway to the hardest trails.">
+<meta name="theme-color" content="#F3E6CB">
+<link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
+<link rel="stylesheet" href="../../assets/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <div class="words">
+    <h1>Convoy</h1>
+    <p>Lead three trucks from the highway to the hardest trails. Get them all home.</p>
+    <div class="start">
+      <button id="play" type="button"><span class="keys">Press <kbd>Space</kbd> to drive</span><span class="touch">Tap to drive</span></button>
+      <a class="button" href="../../index.html">All games</a>
+    </div>
+  </div>
+  <img class="logo" src="../../assets/convoy-logo.svg" width="512" height="512" alt="Convoy logo: three off-road trucks climbing a mountain pass">
+</main>
+<section id="game" class="game" role="dialog" aria-label="Convoy driving game" tabindex="-1" hidden>
+  <canvas id="game-canvas"></canvas>
+  <div class="hud">
+    <div>Score <b id="game-score">0</b></div>
+    <div>High score <b id="game-best">0</b></div>
+    <div class="gauges">
+      <span id="game-level">Level 1</span><i><i id="game-progress"></i></i>
+      <span class="keys">Boost</span><i class="keys"><i id="game-fuel"></i></i>
+    </div>
+    <button id="game-mute" type="button" aria-label="Mute" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6a8.4 8.4 0 0 1 0 12"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/>
+      </svg>
+    </button>
+    <button id="game-exit" class="keys" type="button">Exit</button>
+    <button id="touch-pause" class="touch" type="button" aria-label="Pause">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+    </button>
+  </div>
+  <div id="game-banner" class="banner">
+    <strong id="banner-title"></strong>
+    <em id="banner-place"></em>
+    <span id="banner-keys" class="keys"></span><span id="banner-touch" class="touch"></span>
+  </div>
+  <div class="pads touch">
+    <button id="touch-honk" type="button">Honk</button>
+    <button id="touch-boost" type="button"><i id="touch-fuel"></i><span>Boost</span></button>
+    <button id="touch-jump" type="button">Jump</button>
+  </div>
+  <div id="game-panel" class="panel" aria-live="polite" hidden>
+    <h2 id="game-title"></h2>
+    <div id="game-note"></div>
+    <div class="actions">
+      <button id="game-again" type="button"></button>
+      <button id="game-sound" type="button"></button>
+      <button id="game-leave" type="button">Exit</button>
+    </div>
+    <div id="game-share" class="share" hidden>
+      <div id="game-recap" aria-hidden="true"></div>
+      <button id="share-text" type="button">Share</button>
+      <button id="share-picture" type="button"><span class="keys">Copy picture</span><span class="touch">Share picture</span></button>
+    </div>
+    <div id="game-levels" class="levels"><span id="game-pick"></span><div id="game-tiles"></div></div>
+  </div>
+</section>
+<script src="../../assets/scene.js"></script>
+<script src="levels/themes.js"></script>
+<script src="levels/start.js"></script>
+<script src="levels/rockies.js"></script>
+<script src="levels/southwest.js"></script>
+<script src="levels/heartland.js"></script>
+<script src="levels/california.js"></script>
+<script src="levels/expedition.js"></script>
+<script src="sound.js"></script>
+<script src="share.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

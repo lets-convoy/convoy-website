@@ -1,0 +1,16 @@
+// Every game on the front page, in order. Space opens the first one.
+// To add a game, put it in games/<folder>/ with an index.html and a 4:3 picture.png, then list it here.
+window.CONVOY_GAMES = [
+  {
+    folder: 'convoy',
+    name: 'Convoy',
+    about: 'Lead three trucks over 50 levels, from the highway to the hardest trails.',
+    best: ['convoy-high-score'] // Where the game saves its high scores. The card shows the highest. Optional.
+  },
+  {
+    folder: 'hold-the-pass',
+    name: 'Hold the Pass',
+    about: 'You are the mountain. Stop the trucks before they plant ten flags on your summit.',
+    best: ['hold-the-pass-best-ophir', 'hold-the-pass-best-mesa', 'hold-the-pass-best-winter']
+  }
+];

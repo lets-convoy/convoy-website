@@ -10,7 +10,7 @@ window.PASS_SHARE = (function () {
     var rows = [], line = run.marks.slice(-50).map(function (n) { return EMOJI[level(n)]; });
     while (line.length) rows.push(line.splice(0, 10).join(''));
     return 'Hold the Pass ⛰️ ' + run.score.toLocaleString() + (run.record ? ' 🏆' : '') +
-      '\n' + run.map + (run.won ? ': closed for winter' : ': held until convoy ' + run.wave) + '\n' + rows.join('\n') + '\nhttps://' + SITE;
+      '\n' + run.map + (run.won ? ': closed for winter' : ': held until convoy ' + run.wave) + '\n' + rows.join('\n') + '\nhttps://' + SITE + '/games/hold-the-pass/';
   }
 
   // The mountain as it stood, `box` being where it is on the canvas, over a band with the result.
