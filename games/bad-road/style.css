@@ -57,6 +57,9 @@ kbd { display: inline-block; min-width: 1.5em; padding: 0 0.4em; border-radius: 
 .pads > * { pointer-events: auto; min-height: 84px; border-radius: 20px; font-size: 1.5rem; touch-action: none; box-shadow: 0 0 0 3px var(--pale); }
 .pads .main { flex: 0 1 11rem; margin-left: auto; }
 #turn { flex: 0 1 9rem; }
+#honk { flex: 0 0 auto; margin-left: auto; padding-inline: 0.7rem; background: var(--night); color: var(--sky); } #honk + .main { margin-left: 0; }
+@media (max-width: 40rem) { #honk { position: absolute; right: 0; bottom: calc(100% + 0.75rem); min-height: 60px; } #honk + .main { margin-left: auto; } }
+#honk:active { filter: brightness(1.25); }
 #steer { flex: 0 1 13rem; display: flex; overflow: hidden; background: var(--night); color: var(--sky); }
 #steer svg { flex: 1; height: 100%; padding: 1.4rem 0; }
 #steer svg + svg { border-left: 3px solid var(--slate); }

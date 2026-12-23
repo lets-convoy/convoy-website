@@ -54,6 +54,13 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   await until('a late joiner is told', async function () { return /already started/.test(await lost.innerText('#online-note')); });
   await lost.close();
 
+  // Counts the horns each device plays. A guest honks in the first round, and everybody should hear that truck's horn.
+  for (var q of all) await peek(q, function () { var was = window.BAD_ROAD_SOUND.honk; window.HONKS = []; window.BAD_ROAD_SOUND.honk = function (car, near) { window.HONKS.push(car); was(car, near); }; });
+  var heard = (async function () {
+    await until('the first countdown', async function () { return /ready|drive/.test(await state(one)); }, 60000); await one.keyboard.press('KeyH');
+    await until('everyone hears a guest’s horn, once', async function () { return (await Promise.all(all.map(function (p) { return peek(p, function () { return window.HONKS.join(); }); }))).every(function (h) { return h === '2'; }); });
+  })();
+
   // Plays one device until its scores come up.
   async function play(p, round, quits, idle) {
     for (var end = Date.now() + 45000, down = false, n = 0; Date.now() < end; n++) {
@@ -78,7 +85,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   var watch = (async function () { var shot = 0; while (watching) { try { var r = await Promise.all([host, one].map(function (p) { return peek(p, function () { var k = window.BAD_ROAD.peek(), t = k.game && k.state === 'drive' && k.game.trucks[1]; return t && !t.dead && !t.done && t.x > 130 ? [t.x, t.y] : null; }); })); if (r[0] && r[1]) { gaps.push(Math.hypot(r[0][0] - r[1][0], r[0][1] - r[1][1])); if (++shot === 4) { await snap(host, 'drive'); await snap(two, 'drive-phone'); } } } catch (e) {} await new Promise(function (r) { setTimeout(r, 40); }); } })();
   var facts = function (p) { return peek(p, function () { var g = window.BAD_ROAD.peek().game; return JSON.stringify([g.round, g.points, g.pieces, document.getElementById('bars').innerText.replace(' (you)', '')]); }); };
   await Promise.all(all.map(function (p) { return play(p, 1); }));
-  watching = false; await watch;
+  watching = false; await watch; await heard;
   var f = await Promise.all(all.map(facts)); check(f[0] === f[1] && f[1] === f[2], 'round 1 is the same on all three'); if (f[0] !== f[1] || f[1] !== f[2]) console.log(f.join('\n'));
   gaps.sort(function (a, b) { return a - b; }); check(gaps.length > 3 && gaps[gaps.length >> 1] < 120, 'trucks match between devices: middle gap ' + Math.round(gaps[gaps.length >> 1]) + ' of 1920 over ' + gaps.length + ' looks');
   await snap(one, 'scores'); check(await one.locator('#next').isDisabled(), 'guests wait for the host after a round');

@@ -81,6 +81,8 @@ window.BAD_ROAD_SOUND = (function () {
     count: function (last) { horn(last ? [466, 622] : [311, 392], 0, last ? 0.35 : 0.12, 0.05); },
     finish: function () { horn([622], 0, 0.07, 0.04); horn([932], 0.08, 0.14, 0.04); },
     fanfare: function () { [[311, 392], [311, 392], [392, 494], [466, 622]].forEach(function (n, i) { horn(n, i * 0.15, i === 3 ? 0.5 : 0.12, 0.045); }); },
+    // Each type of truck has its own horn.
+    honk: function (car, near) { horn([[370, 466], [277, 349], [185, 233], [415, 523]][car] || [311, 392], 0, 0.38, 0.09 * near); },
     pick: function () { play('lock', 0.35, 1.2); },
     place: function (kind) { play(pick(HITS[kind] || ['thud1']), 0.55); play('thud1', 0.35, 0.8); },
     blast: function () { play('rock2', 0.9, 0.5); play('thud2', 0.9, 0.5); setTimeout(play, 130, 'rock1', 0.5, 0.7); },
