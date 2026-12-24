@@ -1,11 +1,14 @@
-// Plays the real page. node tests/play.js <desktop|upright|sideways|sizes|speed> [folder for pictures]
-// The first three go from a fresh start to the first upgrade by keyboard, mouse or touch, then through the other screens.
+// Plays the real page. node tests/play.js <desktop|upright|sideways|pad|sizes|speed> [folder for pictures]
+// The first four go from a fresh start to the first upgrade by keyboard, mouse, touch or a pretend controller, then through the other screens.
 var path = require('path'), chromium = require('playwright').chromium, M = require('../map.js'), mode = process.argv[2] || 'desktop', out = process.argv[3], bad = 0;
-var url = 'file://' + path.join(__dirname, '../index.html'), SIZE = { desktop: [1200, 750], upright: [390, 844], sideways: [844, 390] };
+var url = 'file://' + path.join(__dirname, '../index.html'), SIZE = { desktop: [1200, 750], upright: [390, 844], sideways: [844, 390], pad: [1280, 800] };
 function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words); }
 (async function () {
   var b = await chromium.launch();
   async function open(w, h, phone) { var c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: phone, isMobile: phone }), p = await c.newPage(); p.on('pageerror', function (e) { bad++; console.log('ERROR', e.stack); }); await p.goto(url); await p.waitForTimeout(300); return p; }
+  // A pretend controller: what the browser would report, set by the test.
+  function plug(p, id) { return p.evaluate(function (id) { var g = window.PAD = { id: id, index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: [] }; for (var i = 0; i < 17; i++) g.buttons.push({ pressed: false, value: 0 }); navigator.getGamepads = function () { return [window.PAD, null, null, null]; }; }, id); }
+  async function hit(p, i) { for (var on of [true, false]) { await p.evaluate(function (a) { PAD.buttons[a[0]].pressed = a[1]; }, [i, on]); await p.waitForTimeout(80); } }
   function snap(p, n) { return out ? p.screenshot({ path: path.join(out, mode + '-' + n + '.png') }) : null; }
   function peek(p, f, a) { return p.evaluate(f, a); }
   // Anything off the screen, too small to press, cut short or lying on top of something else.
@@ -50,15 +53,16 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     }
   } else {
     var phone = mode !== 'desktop', p = await open(SIZE[mode][0], SIZE[mode][1], phone), held = [], down = false; await snap(p, '1-menu');
-    if (phone) await p.tap('#go'); else await p.keyboard.press('Space');
+    if (mode === 'pad') { await plug(p, 'Xbox Wireless Controller (Vendor: 045e)'); await hit(p, 0); } else if (phone) await p.tap('#go'); else await p.keyboard.press('Space');
     check(await peek(p, function () { return CREW_GAME.state(); }) === 'playing', 'the game starts');
     // Steers with the arrow keys or a thumb, the way a person would: toward the next bend.
     async function steer(dx, dy) {
+      if (mode === 'pad') { var r = Math.hypot(dx, dy * 0.62) || 1; await peek(p, function (a) { PAD.axes = [a[0], a[1], 0, 0]; }, [dx / r, dy * 0.62 / r]); return; }
       if (phone) { var x = SIZE[mode][0] * 0.6, y = SIZE[mode][1] * 0.7, l = Math.hypot(dx, dy * 0.62) || 1; if (!down) { await p.mouse.move(x, y); await p.mouse.down(); down = true; } await p.mouse.move(x + dx / l * 45, y + dy * 0.62 / l * 45); return; }
       var a = Math.atan2(dy * 0.62, dx), want = []; if (Math.cos(a) > 0.38) want.push('KeyD'); if (Math.cos(a) < -0.38) want.push('KeyA'); if (Math.sin(a) > 0.38) want.push('KeyS'); if (Math.sin(a) < -0.38) want.push('KeyW');
       for (var k of held) if (want.indexOf(k) < 0) await p.keyboard.up(k); for (k of want) if (held.indexOf(k) < 0) await p.keyboard.down(k); held = want;
     }
-    async function rest() { if (down) { await p.mouse.up(); down = false; } for (var k of held) await p.keyboard.up(k); held = []; }
+    async function rest() { if (mode === 'pad') await peek(p, function () { PAD.axes = [0.12, -0.1, 0, 0]; }); if (down) { await p.mouse.up(); down = false; } for (var k of held) await p.keyboard.up(k); held = []; }
     async function drive(what, x, y, close, until, ms) {
       for (var end = Date.now() + (ms || 25000); Date.now() < end;) {
         var g = await peek(p, function (o) { var w = CREW_GAME.world(), t = w.truck(1), inside = CREW_MAP.inCamp(t.x, t.y), there = CREW_MAP.inCamp(o[0], o[1]), n = CREW_MAP.nearest(t.x, t.y), a = { x: o[0], y: o[1] }; if (inside && !there) a = { x: 0, y: -10 }; if (!inside || !there && t.y < -8.6) { var goal = there ? w.home : (function (m) { return w.field(m.e, m.s); })(CREW_MAP.nearest(o[0], o[1])), legs = n && goal.path(n.e, n.s); if (legs && CREW_SIM.length(legs) > 1.6) a = CREW_SIM.onPath(legs, 2); } return [a.x - t.x, a.y - t.y, Math.hypot(o[0] - t.x, o[1] - t.y)]; }, [x, y]);
@@ -74,8 +78,32 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     await drive('fills up', M.spots.pump[0], M.spots.pump[1], 0, 'CREW_GAME.world().truck(1).gas > 69'); await snap(p, '5-pump');
     var b2 = M.blocks[1], near = M.along(b2.e, b2.s - 2.4); await drive('clears the next one', near.x, near.y, 0, 'CREW_GAME.world().cleared === 2 || CREW_GAME.world().truck(1).cargo.length === 6', 40000);
     await drive('unloads again', M.spots.yard[0], M.spots.yard[1], 0, 'CREW_GAME.world().count.trips === 2'); await drive('sells enough for an upgrade', M.spots.garage[0], M.spots.garage[1], 0, 'CREW_GAME.world().money >= 3000', 40000); await p.waitForTimeout(300); await snap(p, '6-garage');
-    if (phone) await p.locator('#card button').first().tap(); else await p.keyboard.press('Digit1'); await p.waitForTimeout(300);
+    if (mode === 'pad') await hit(p, 0); else if (phone) await p.locator('#card button').first().tap(); else await p.keyboard.press('Digit1'); await p.waitForTimeout(300);
     check(await peek(p, function () { var w = CREW_GAME.world(); return w.up.bed === 1 && w.stats.bed === 10 && w.money < 3000; }), 'buys a bigger bed'); await snap(p, '7-bought'); console.log('     after ' + Math.round(await peek(p, function () { return CREW_GAME.world().time; })) + ' s of play');
+
+    if (mode === 'pad') {
+      var state = function () { return peek(p, function () { return CREW_GAME.state(); }); }, on = function () { return peek(p, function () { return document.activeElement.id; }); };
+      var lean = async function (x, y) { await peek(p, function (a) { PAD.axes = [a[0], a[1], 0, 0]; }, [x, y]); await p.waitForTimeout(120); };
+      var x = await peek(p, function () { return CREW_GAME.world().truck(1).x; }); await p.waitForTimeout(500); check(Math.abs(x - await peek(p, function () { return CREW_GAME.world().truck(1).x; })) < 0.02, 'a worn stick doesn’t creep');
+      check(await peek(p, function () { return document.querySelectorAll('#card button')[1].dataset.pad; }) === 'B', 'choices show their button');
+      await lean(0, 1); await hit(p, 9); check(await state() === 'paused' && await on() === 'go', 'Menu pauses, and a held stick doesn’t move the choice'); await p.waitForTimeout(700); check(await on() === 'go', 'even if it’s held for a while'); await lean(0, 0); await snap(p, '8-paused');
+      await lean(0, 1); check(await on() !== 'go', 'the stick moves the choice'); await lean(0, 0); await snap(p, '9-moved');
+      var seen = {}; for (var d of [[0, -1], [0, -1], [0, -1], [0, -1], [0, 1], [1, 0], [0, 1], [-1, 0], [0, 1], [1, 0], [0, 1], [-1, 0], [0, 1]]) { await lean(d[0], d[1]); seen[await on()] = 1; await lean(0, 0); }
+      check(['mute', 'go', 'together', 'fresh', 'leave'].every(function (i) { return seen[i]; }), 'every button on the pause screen can be reached: ' + Object.keys(seen).join(' '));
+      await hit(p, 1); check(await state() === 'playing', 'B goes back to driving'); await hit(p, 8); check(await p.locator('#map').isVisible(), 'View opens the map'); await hit(p, 8); check(await state() === 'playing', 'and closes it');
+      await hit(p, 9); await peek(p, function () { document.getElementById('together').focus(); }); await hit(p, 0); check(await p.locator('#host').isVisible(), 'A opens Play together'); await hit(p, 1); check(await p.locator('#go').isVisible() && await state() === 'paused', 'B goes back a screen'); await hit(p, 9); check(await state() === 'playing', 'Menu carries on');
+      await p.keyboard.press('KeyM'); check(!await p.locator('#game.pad').count(), 'touching the keyboard brings its words back'); await hit(p, 5); check(await p.locator('#game.pad').count(), 'and the controller its own');
+      await peek(p, function () { var g = PAD; window.PAD = null; var e = new Event('gamepaddisconnected'); e.gamepad = g; window.dispatchEvent(e); }); check(await state() === 'paused', 'pulling the controller out pauses');
+      await peek(p, function () { var w = CREW_GAME.world(), t = w.truck(1), b = CREW_MAP.blocks[40]; w.left = w.left.map(function (n, i) { return i === 40 ? 1 : 0; }); w.changed(); t.x = b.x - b.dx * 2; t.y = b.y - b.dy * 2; t.gas = 60; }); await plug(p, 'DualSense'); await hit(p, 9);
+      await p.waitForFunction(function () { return CREW_GAME.state() === 'over'; }, null, { timeout: 9000 }); await hit(p, 0); await hit(p, 1); await hit(p, 9); check(await state() === 'over', 'mashing buttons doesn’t skip the end screen'); await p.waitForTimeout(700); await hit(p, 0); check(await state() === 'playing', 'then ✕ carries on');
+      // The button names have to fit too.
+      await Promise.all([[320, 568, 1], [390, 844, 1], [568, 320, 1], [844, 390, 1], [768, 1024, 1], [1280, 800, 0], [1920, 1080, 0]].map(async function (s) {
+        var p = await open(s[0], s[1], !!s[2]), n = s[0] + '×' + s[1] + ' '; await plug(p, s[2] ? 'Pro Controller (Vendor: 057e)' : 'DualSense Wireless Controller (Vendor: 054c)'); await hit(p, 5); await neat(p, n + 'menu'); await hit(p, 9);
+        for (var big of [false, true]) { await rich(p, big); for (var spot of ['garage', 'pump', 'bunk', '0']) { await park(p, spot); await p.waitForTimeout(200); await neat(p, n + spot + (big ? ' at the end' : '')); if (spot === 'garage' && !big) await snap(p, s[0] + '-garage'); } }
+        await hit(p, 9); await neat(p, n + 'paused'); await snap(p, s[0] + '-paused');
+      }));
+      console.log(bad ? bad + ' problems' : 'all ok'); await b.close(); process.exit(bad ? 1 : 0);
+    }
 
     // Escape, pausing, saving and coming back.
     await p.keyboard.press('Escape'); check(await peek(p, function () { return CREW_GAME.state(); }) === 'paused', 'Escape pauses'); await snap(p, '8-paused'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); check(await p.locator('#panel').isVisible() && /trail-crew/.test(p.url()), 'and pressing it again does nothing');

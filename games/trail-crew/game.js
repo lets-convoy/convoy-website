@@ -43,7 +43,7 @@
     PARTS.forEach(function (id) { $(id).hidden = parts.indexOf(id) < 0; });
     $('fresh').textContent = 'Start over'; $('fresh').sure = false;
     panel.hidden = false; panel.scrollTop = 0; stick = null; keys = {};
-    if (!touch.matches) (parts.indexOf('go') < 0 ? $('back') : $('go')).focus({ preventScroll: true });
+    if (!touch.matches || pad) (parts.indexOf('go') < 0 ? $('back') : $('go')).focus({ preventScroll: true });
   }
   function menu(note) {
     if (net) { NET.close(); net = null; }
@@ -126,7 +126,7 @@
       if (there && t.cargo.length < w.stats.bed) list.push({ name: 'Load up', small: 'Room for ' + (w.stats.bed - t.cargo.length), act: ['take'] });
     }
     if (p && list.length < 4 && !t.out) list.push(p.out ? { name: 'Share gas', small: 'Half of yours', act: ['gas'] } : { name: 'Hand over load', small: p.o.helper ? 'To your helper' : 'To ' + (p.o.name || 'your friend'), act: ['give'] });
-    var key = words + JSON.stringify(list) + list.map(function (o) { return o.price > w.money ? 0 : 1; }).join('');
+    var key = pad + words + JSON.stringify(list) + list.map(function (o) { return o.price > w.money ? 0 : 1; }).join('');
     if (key === cardKey) return;
     cardKey = key; offers = list; var box = $('card'), had = document.activeElement && box.contains(document.activeElement) ? [].indexOf.call(box.lastElementChild.children, document.activeElement) : -1;
     box.hidden = !words && !list.length; box.firstElementChild.textContent = words;
@@ -135,7 +135,7 @@
       var b = old[i] || document.createElement('button');
       if (!old[i]) { b.type = 'button'; b.append(document.createElement('strong'), document.createElement('small'), document.createElement('b')); b.addEventListener('click', function () { press(i); }); div.appendChild(b); }
       b.children[0].textContent = o.name; b.children[1].textContent = o.small || ''; b.children[2].textContent = o.price ? dollars(o.price) : o.most ? '✓' : '';
-      b.className = o.most ? 'most' : o.price ? o.price > w.money ? 'poor quiet' : 'buy' : ''; b.disabled = !!o.most; b.setAttribute('aria-disabled', o.price > w.money);
+      b.dataset.pad = pad && !o.most ? PADS[pad][i] : ''; b.className = o.most ? 'most' : o.price ? o.price > w.money ? 'poor quiet' : 'buy' : ''; b.disabled = !!o.most; b.setAttribute('aria-disabled', o.price > w.money);
     });
     while (old.length > list.length) old[old.length - 1].remove();
     if (had >= 0 && !box.contains(document.activeElement)) view.focus({ preventScroll: true });
@@ -151,7 +151,7 @@
     function home(x, y) { if (camp || M.inCamp(t.x, t.y)) return { x: x, y: y }; var n = M.nearest(t.x, t.y), legs = w.home.path(n.e, n.s); if (!legs || S.length(legs) < 4) return { x: x, y: y }; return S.onPath(legs, 4); }
     var yard = M.spots.yard, spent = c.spent > 0, need = w.toHome(t.x, t.y);
     if (!w.cleared && !c.trips) {
-      if (!t.cargo.length) { words = touch.matches ? 'Drag anywhere to drive. Head for the fallen tree.' : 'W A S D to drive, or hold the mouse. Head for the fallen tree.'; if (t.hit >= 0) words = 'Stay close and it breaks up by itself.'; arrow = camp && t.y > -5 ? { x: 0, y: -9 } : M.blocks[0]; }
+      if (!t.cargo.length) { words = pad ? 'Left stick to drive. Head for the fallen tree.' : touch.matches ? 'Drag anywhere to drive. Head for the fallen tree.' : 'W A S D to drive, or hold the mouse. Head for the fallen tree.'; if (t.hit >= 0) words = 'Stay close and it breaks up by itself.'; arrow = camp && t.y > -5 ? { x: 0, y: -9 } : M.blocks[0]; }
       else words = 'Stay until the trail is clear.';
     } else if (!c.trips) { words = camp ? 'Park in Unload.' : 'Take the logs back to camp.'; arrow = home(yard[0], yard[1]); }
     else if (!spent && w.money >= 3000 && c.trips < 12) { words = 'You can afford an upgrade. Park at the Garage.'; arrow = home(M.spots.garage[0], M.spots.garage[1]); if (w.atSpot(t) === 'garage') { words = 'Pick one.'; arrow = null; } }
@@ -201,6 +201,7 @@
   function steer(t) {
     var x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), y = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0), n = 1;
     if (stick) { x = stick.x - stick.ax; y = stick.y - stick.ay; n = Math.min(1, Math.max(0, Math.hypot(x, y) - 6) / 34); }
+    else if (!x && !y && lean.n) { x = lean.x; y = lean.y; n = lean.n; }
     // The ground is seen at a slant, so up and down on the screen covers more of it.
     y /= D.R; var l = Math.hypot(x, y);
     if (state !== 'playing' || !l) { t.ix = t.iy = 0; return; }
@@ -220,6 +221,7 @@
     var dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now; requestAnimationFrame(tick);
     if (!w) return;
+    readPads(dt);
     if (state === 'playing' || net) advance(dt);
     if (state !== 'paused' || net) { clock += dt; effects(dt); }
     if (state === 'playing') { hud(dt); saved += dt; if (saved > 4) save(); }
@@ -435,6 +437,67 @@
     else if (e.code === 'Space' && !onButton) { e.preventDefault(); var i = offers.findIndex(function (o) { return !o.most && !(o.price > w.money); }); if (i >= 0) press(i); }
   });
   window.addEventListener('keyup', function (e) { delete keys[e.code]; });
+
+  // Controllers. The left stick or the pad of arrows drives, and the four round buttons press what's offered, in order.
+  // On a panel, the stick moves between buttons. Buttons are named by where they sit, as on the player's own controller.
+  var PADS = {
+    xbox: ['A', 'B', 'X', 'Y', 'View', 'Menu'], sony: ['✕', '○', '□', '△', 'Create', 'Options'], nintendo: ['B', 'A', 'Y', 'X', '−', '+']
+  };
+  var pad = '', lean = { x: 0, y: 0, n: 0 }, held = {}, way = '', again = 0, words = $('keys').innerHTML;
+  function brand(id) { return /054c|sony|playstation|dualsh|dualsen|^wireless controller/i.test(id) ? 'sony' : /057e|nintendo|joy-?con|switch/i.test(id) ? 'nintendo' : 'xbox'; }
+  // The words on screen follow whatever was touched last.
+  function using(kind) {
+    if (pad === kind) return;
+    pad = kind; root.classList.toggle('pad', !!kind); var k = PADS[kind];
+    $('keys').innerHTML = !k ? words : '<kbd>Left stick</kbd> drive, ' + k.slice(0, 4).map(function (n) { return '<kbd>' + n + '</kbd>'; }).join(' ') + ' press what’s offered, <kbd>' + k[4] + '</kbd> trail map, <kbd>' + k[5] + '</kbd> pause';
+  }
+  function readPads(dt) {
+    var list = [], x = 0, y = 0, far = 0;
+    if (window.top !== window || document.hasFocus()) try { list = [].filter.call(navigator.getGamepads(), function (p) { return p && p.connected; }); } catch (e) {}
+    var pressed = [];
+    list.forEach(function (p) {
+      var was = held[p.index] || {}, now = {}, on = function (i) { return p.buttons[i] && p.buttons[i].pressed ? 1 : 0; };
+      p.buttons.forEach(function (b, i) { now[i] = b.pressed; if (b.pressed && !was[i]) { using(brand(p.id)); pressed.push(i); } });
+      held[p.index] = now;
+      var sx = p.axes[0] || 0, sy = p.axes[1] || 0, ax = on(15) - on(14), ay = on(13) - on(12); if (ax || ay) { sx = ax; sy = ay; }
+      var l = Math.hypot(sx, sy); if (l > far) { far = l; x = sx; y = sy; } if (l > 0.5) using(brand(p.id));
+    });
+    // Worn sticks don't rest at zero, so the middle does nothing.
+    lean = { x: x, y: y, n: Math.min(1, Math.max(0, far - 0.2) / 0.7) };
+    if (lean.n || pressed.length) SOUND.wake();
+    pressed.forEach(padPress);
+    var to = far < 0.6 ? '' : Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up', turned = to !== way; way = to;
+    if (state === 'playing' || !to) again = Infinity; // Pausing in the middle of a turn doesn't move the choice.
+    else if (turned) { again = 0.4; choose(to); }
+    else if ((again -= dt) <= 0) { again = 0.15; choose(to); }
+  }
+  function padPress(i) {
+    if (i === 9) { if (state === 'playing') pause(); else if (state === 'paused') play(); else if (state === 'menu' && !$('go').hidden) go(); }
+    else if (i === 8) { if (state === 'playing') chart(); else if (page === 'map') play(); }
+    else if (state === 'playing') { if (i < 4) press(i); }
+    else if (i === 0) { var b = choices().indexOf(document.activeElement) < 0 ? $($('go').hidden ? 'back' : 'go') : document.activeElement; b.click(); }
+    else if (i === 1) { if (!$('back').hidden) $('back').click(); else if (state === 'paused') play(); }
+  }
+  function choices() {
+    return [].filter.call(root.querySelectorAll('#panel button, #panel a, #panel input, #mute'), function (e) {
+      var q = e.getBoundingClientRect(); if (!q.width || e.disabled || getComputedStyle(e).visibility === 'hidden') return false;
+      return e.id !== 'mute' || e.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2));
+    });
+  }
+  function choose(to) {
+    var all = choices(), from = document.activeElement, best = null, least = Infinity, side = to === 'left' || to === 'right', sign = to === 'right' || to === 'down' ? 1 : -1;
+    if (all.indexOf(from) < 0) { best = $($('go').hidden ? 'back' : 'go'); best.focus(); return; }
+    var a = from.getBoundingClientRect();
+    all.forEach(function (e) {
+      if (e === from) return;
+      var b = e.getBoundingClientRect(), dx = (b.left + b.right - a.left - a.right) / 2, dy = (b.top + b.bottom - a.top - a.bottom) / 2, on = (side ? dx : dy) * sign, off = Math.abs(side ? dy : dx);
+      if (on > 8 && (!side || off < on * 2) && on + off * (side ? 3 : 0.3) < least) { least = on + off * (side ? 3 : 0.3); best = e; }
+    });
+    if (best) best.focus();
+  }
+  window.addEventListener('gamepaddisconnected', function (e) { delete held[e.gamepad.index]; if (pad && state === 'playing') pause(); });
+  window.addEventListener('pointerdown', function () { using(''); }, true);
+  window.addEventListener('keydown', function () { using(''); }, true);
 
   function sound() { SOUND.wake(); SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
   $('mute').setAttribute('aria-pressed', SOUND.muted());

@@ -22,6 +22,10 @@ An upgrade game. Fallen trees and boulders block an old trail network. Drive out
 | Helpers | Up to three. They fetch whatever is loose, and only go if the load is worth more than its gas |
 | Wind | Drops a few branches and stones on open trails, always some within reach of the free gas, so nobody runs out of things to sell |
 
+## Controllers
+
+The left stick or arrow pad drives, the four round buttons press what's offered, View opens the map and Menu pauses. On a panel the stick moves between buttons, A presses and B goes back. The names on screen follow the controller (Xbox, PlayStation or Nintendo), and go away when a key, mouse or finger is used. Typing a friend's code still needs a keyboard, or their link.
+
 ## Playing together
 
 One device hosts, and up to three others join with a link (`#join-CODE`) or the code, at any time. The money, camp, upgrades and trails are shared. The world belongs to the host, is saved only on the host's device, and stops when they leave. If a guest leaves, their load stays: in the yard if they were at camp, or on the trail where they stopped.
@@ -35,5 +39,5 @@ Every sound is a CC0 recording from `../../assets/sounds.js` (sources in `../../
 - `node tests/map.js [picture.svg]`: trails keep apart, and no blockage can be driven around. Run it after changing the map.
 - `node tests/pace.js [careful|unhurried|careless|no-helpers|three-together|never]`: plays whole games without a screen, and says how long everything takes.
 - `node tests/rules.js [rounds]`: random play with up to four trucks, hand-overs, drop-outs, false messages, saving and loading.
-- `node tests/play.js <desktop|upright|sideways|sizes|speed> [folder]`: plays the real page (needs Playwright), and saves pictures if given a folder.
+- `node tests/play.js <desktop|upright|sideways|pad|sizes|speed> [folder]`: plays the real page (needs Playwright), and saves pictures if given a folder.
 - `node tests/online.js [folder]`: three browsers and a local PeerJS server (needs `npm install peer`). `PUBLIC=1` uses the public service.
