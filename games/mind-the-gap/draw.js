@@ -145,6 +145,23 @@ window.BAD_ROAD_DRAW = (function () {
     ctx.lineCap = 'butt'; for (var i = 1; i * 20 < w; i++) line('#5A3A26', 2.5, [x + i * 20, y, x + i * 20, y + h]);
   }
 
+  // An eagle with its back at y, facing right. `flap` runs from -1 to 1. Its wings stay low, so whoever rides it can be seen.
+  function eagle(x, y, face, flap) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(face, 1);
+    shape('#FBF6EA', [-26, 6, -47, 2, -42, 10, -47, 17, -26, 18]);
+    shape('#5A3A26', [-32, 5, -16, 0, 20, 0, 34, 6, 32, 18, 14, 26, -12, 26, -32, 16]);
+    shape('#FBF6EA', [20, 0, 28, -7, 38, -6, 42, 1, 38, 11, 28, 14]); shape('#E0A23A', [40, -3, 51, 2, 47, 9, 39, 6]); disc('#111B22', 35, -1, 2);
+    shape('#7E5636', [16, 5, 12, 14, -4, 17 + flap * 15, -34, 20 + flap * 22, -26, 13 + flap * 13, -36, 11 + flap * 13, -18, 4]);
+    ctx.restore();
+  }
+  function birds(world, t) {
+    world.birds.forEach(function (b) {
+      var f = SIM.liftAt(b.fly, t), up = f.gone * f.gone * 900; // Off into the sky.
+      if (up > 1200) return;
+      outlined(function () { eagle(b.x + f.x, b.y + f.y - up, f.dx, f.vx ? Math.sin(t * 9) : -0.2); });
+    });
+  }
+
   // How this stage draws a kind of piece. See BAD_ROAD_KITS in trails.js.
   var kit = {}, drop = null;
   function enter(trail) {
@@ -256,6 +273,12 @@ window.BAD_ROAD_DRAW = (function () {
       planks(x, d, w, 20);
       shape('#A9672F', [m - 26, y - 34, m + 26, y - 34, m + 20, y - 12, m - 20, y - 12]);
       ctx.save(); ctx.translate(m, y - 20); ctx.rotate(l.y / 14); disc('#22333F', 0, 0, 12); disc('#E0A23A', 0, 0, 7); line('#22333F', 2.5, [-7, 0, 7, 0]); ctx.restore();
+    },
+    eagle: function (x, y, w, h, p, t, bump, e) {
+      var m = x + w / 2, b = y + h;
+      if (!e) eagle(m, b - 52, p.turn ? -1 : 1, -0.2); // While driving, birds() draws them.
+      shape('#7E5636', [x, b - 24, x + w, b - 24, x + w - 12, b, x + 12, b]);
+      ctx.lineCap = 'round'; line('#5A3A26', 3, [x + 6, b - 17, x + 44, b - 9, x + 28, b - 19, x + 72, b - 13, x + 20, b - 4, x + 58, b - 7]); line('#C98529', 3, [x - 4, b - 25, x + 34, b - 21, x + 40, b - 23, x + w + 4, b - 27]);
     },
     spring: function (x, y, w, h, p, t, bump) {
       var up = bump < 0.4 ? 16 * Math.exp(-bump * 9) * Math.cos(bump * 34) : 0, b = y + h, top = b - 20 - up;
@@ -469,6 +492,7 @@ window.BAD_ROAD_DRAW = (function () {
   function reach(world, only) {
     ctx.setLineDash([4, 12]); ctx.lineCap = 'round';
     world.shots.forEach(function (h) { if (!only || h.piece === only) line(danger(), 4, [h.x, h.y, h.x + h.dx * h.range, h.y + h.dy * h.range]); });
+    world.birds.forEach(function (b) { if (!only || b.piece === only) line(danger(), 4, [b.x, b.y + 15, b.x + b.fly.dx * (b.fly.range + C), b.y + 15]); });
     world.elk.forEach(function (e) { if (!only || e.piece === only) line(danger(), 4, [e.x0 - 28, e.y - 12, e.x1 + 28, e.y - 12]); });
     ctx.setLineDash([]);
   }
@@ -519,7 +543,7 @@ window.BAD_ROAD_DRAW = (function () {
 
   return {
     car: function (who) { return LOOKS[who][0]; },
-    enter: enter, theme: function () { return env; }, lights: lights, NAMES: NAMES, COLORS: COLORS, INKS: INKS, EMOJI: EMOJI, PAINTS: PAINTS, CARS: CARS, dress: dress, proper: proper, carIcon: carIcon, use: function (c) { ctx = c; }, outlined: outlined, truck: truck, piece: piece, shots: shots, backdrop: backdrop, ground: ground, posts: posts,
+    enter: enter, theme: function () { return env; }, lights: lights, NAMES: NAMES, COLORS: COLORS, INKS: INKS, EMOJI: EMOJI, PAINTS: PAINTS, CARS: CARS, dress: dress, proper: proper, carIcon: carIcon, use: function (c) { ctx = c; }, outlined: outlined, truck: truck, piece: piece, shots: shots, birds: birds, backdrop: backdrop, ground: ground, posts: posts,
     plot: plot, reach: reach, ghost: ghost, honk: honk, tag: tag, text: text, disc: disc, pieceIcon: pieceIcon, truckIcon: truckIcon, hash: hash
   };
 })();

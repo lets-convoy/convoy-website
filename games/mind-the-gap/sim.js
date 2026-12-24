@@ -51,13 +51,28 @@ window.BAD_ROAD_SIM = (function () {
     return true;
   }
 
-  // Height and speed of a winch lift at time t. It rests at each end.
+  // How far a winch lift or an eagle has moved at time t, and how fast it's going. Sets x, y, vx, v, and `off` while it's not there.
+  // A lift rests at each end.
   function liftAt(l, t) {
+    if (l.fly) return flyAt(l, t);
     var k = ((t + l.phase) / l.period) % 1, u, m = 0.32, r = 0.18; // move, rest, move, rest
     if (k < m) { u = k / m; l.y = -l.rise * u * u * (3 - 2 * u); l.v = -l.rise * 6 * u * (1 - u) / (m * l.period); }
     else if (k < m + r) { l.y = -l.rise; l.v = 0; }
     else if (k < m * 2 + r) { u = (k - m - r) / m; l.y = -l.rise * (1 - u * u * (3 - 2 * u)); l.v = l.rise * 6 * u * (1 - u) / (m * l.period); }
     else { l.y = 0; l.v = 0; }
+    return l;
+  }
+  // An eagle climbs out of its nest, perches, then flies level until something's in the way (`range`). Then it's off into the sky,
+  // too high to touch, and the next one climbs out. The first is already perched when a round starts. `gone` is how long it's been leaving.
+  var CLIMB = 0.5, PERCH = 0.5, PICKUP = 0.4;
+  function flyAt(l, t) {
+    var period = Math.max(3, CLIMB + PERCH + PICKUP + l.range / l.speed + 1), u = t - l.delay, c = u < 0 ? CLIMB : (u + CLIMB) % period, age = c - CLIMB - PERCH, k;
+    l.x = l.y = l.v = l.vx = l.gone = 0; l.off = false;
+    if (c < CLIMB) { k = c / CLIMB; l.y = l.deep * (1 - k * k * (3 - 2 * k)); l.v = -l.deep * 6 * k * (1 - k) / CLIMB; return l; }
+    if (age <= 0) return l;
+    var gone = age < PICKUP ? l.speed * age * age / PICKUP / 2 : l.speed * (age - PICKUP / 2);
+    l.vx = l.dx * l.speed * Math.min(1, age / PICKUP); l.x = l.dx * gone;
+    if (gone > l.range) { l.off = true; l.gone = (gone - l.range) / l.speed; }
     return l;
   }
   // Where a tumbleweed or falling rock is, or null between throws. `age` is the time since it set off.
@@ -103,8 +118,9 @@ window.BAD_ROAD_SIM = (function () {
     var near = world.near; near.length = 0;
     for (i = 0; i < solids.length; i++) {
       s = solids[i];
-      var oy = s.lift ? liftAt(s.lift, time).y : 0;
-      if (t.x > s.x0 - 60 && t.x < s.x1 + 60 && t.y > s.y0 + oy - 60 && t.y < s.y1 + oy + 60) near.push(s);
+      var ox = 0, oy = 0;
+      if (s.lift) { if (liftAt(s.lift, time).off) continue; ox = s.lift.x; oy = s.lift.y; }
+      if (t.x > s.x0 + ox - 60 && t.x < s.x1 + ox + 60 && t.y > s.y0 + oy - 60 && t.y < s.y1 + oy + 60) near.push(s);
     }
 
     // Wheels: a spring along whatever they rest on, and a hard stop once they run out of travel.
@@ -113,13 +129,14 @@ window.BAD_ROAD_SIM = (function () {
       var lx = (k ? 0.5 : -0.5) * BASE, wx = t.x + lx * cos - REACH * sin, wy = t.y + lx * sin + REACH * cos, sink = 0, face = false, kept = null, pass;
       for (pass = 0; pass < 2; pass++) for (i = 0; i < near.length; i++) {
         s = near[i];
-        var ly = s.lift ? s.lift.y : 0, lv = s.lift ? s.lift.v : 0;
-        if (!touch(s, wx, wy - ly, WHEEL)) continue;
+        var mx = 0, ly = 0, lu = 0, lv = 0;
+        if (s.lift) { mx = s.lift.x; ly = s.lift.y; lu = s.lift.vx; lv = s.lift.v; }
+        if (!touch(s, wx - mx, wy - ly, WHEEL)) continue;
         if (!pass) { if (!HIT[3]) face = true; continue; }
         if (HIT[3] && face) continue; // The join between two solids, already covered by the flat of one of them.
         var d = HIT[0], nx = HIT[1], ny = HIT[2], up = nx * sin - ny * cos;
         var rx = wx - nx * (WHEEL - d) - t.x, ry = wy - ny * (WHEEL - d) - t.y;
-        var vx = t.vx - t.w * ry, vy = t.vy + t.w * rx - lv, vn = vx * nx + vy * ny, arm = rx * ny - ry * nx;
+        var vx = t.vx - t.w * ry - lu, vy = t.vy + t.w * rx - lv, vn = vx * nx + vy * ny, arm = rx * ny - ry * nx;
         if (up > 0.35 && ny < -0.2) {
           wheels++;
           sink = Math.max(sink, Math.min(d, TRAVEL));
@@ -130,12 +147,13 @@ window.BAD_ROAD_SIM = (function () {
             if (vn < 0) { t.hard = Math.max(t.hard, -vn); push(t, nx, ny, rx, ry, -vn * 0.85 / (1 + arm * arm / TURN)); }
           }
           // Drive along the surface. It acts at the middle of the truck, with a little squat, so nobody loops out.
-          var gx = -ny, gy = nx, speed = t.vx * gx + (t.vy - lv) * gy, want = dir * top, most = (dir ? (dir * speed < 0 ? 2600 : 1250) : 1700) * (mudNow ? 0.8 : 1) * (world.grip || 1) * (s.slick || 1) / 2 * dt;
+          var gx = -ny, gy = nx, speed = (t.vx - lu) * gx + (t.vy - lv) * gy, want = dir * top, most = (dir ? (dir * speed < 0 ? 2600 : 1250) : 1700) * (mudNow ? 0.8 : 1) * (world.grip || 1) * (s.slick || 1) / 2 * dt;
           var gain = Math.max(-most, Math.min(most, (want - speed) * 0.5));
           t.vx += gx * gain; t.vy += gy * gain;
           t.w -= gain * 0.0028 * (dir || 0.4);
         } else {
           t.x += nx * d * 0.8; t.y += ny * d * 0.8;
+          if (lu) shove(t, s, nx);
           if (vn < 0) push(t, nx, ny, rx, ry, -vn / (1 + arm * arm / TURN));
         }
       }
@@ -159,8 +177,11 @@ window.BAD_ROAD_SIM = (function () {
       var b = BODY[k], bx = t.x + b[0] * cos - b[1] * sin, by = t.y + b[0] * sin + b[1] * cos;
       for (i = 0; i < near.length; i++) {
         s = near[i];
-        if (!touch(s, bx, by - (s.lift ? s.lift.y : 0), b[2])) continue;
-        var qx = bx - HIT[1] * b[2] - t.x, qy = by - HIT[2] * b[2] - t.y, ux = t.vx - t.w * qy, uy = t.vy + t.w * qx - (s.lift ? s.lift.v : 0), un = ux * HIT[1] + uy * HIT[2], ar = qx * HIT[2] - qy * HIT[1];
+        var hx = 0, hy = 0, hu = 0, hv = 0;
+        if (s.lift) { hx = s.lift.x; hy = s.lift.y; hu = s.lift.vx; hv = s.lift.v; }
+        if (!touch(s, bx - hx, by - hy, b[2])) continue;
+        if (hu) shove(t, s, HIT[1]);
+        var qx = bx - HIT[1] * b[2] - t.x, qy = by - HIT[2] * b[2] - t.y, ux = t.vx - t.w * qy - hu, uy = t.vy + t.w * qx - hv, un = ux * HIT[1] + uy * HIT[2], ar = qx * HIT[2] - qy * HIT[1];
         t.x += HIT[1] * HIT[0] * 0.8; t.y += HIT[2] * HIT[0] * 0.8;
         if (HIT[2] < -0.5) roof = true;
         if (un < 0) {
@@ -220,6 +241,8 @@ window.BAD_ROAD_SIM = (function () {
     t.spin += t.vx * dt / WHEEL;
   }
   function blame(t, piece) { t.by = piece; t.byAt = t.t; }
+  // An eagle's owner gets the credit for whoever it pushes, but not for a rider who falls off.
+  function shove(t, s, nx) { if (nx * s.lift.vx > 0 && Math.abs(nx) > 0.5) blame(t, s.piece); }
   function die(t, how, piece) { if (!t.done) { t.dead = how; t.killer = piece || null; } }
   // Is any part of the truck within r of this box?
   function over(t, x0, y0, x1, y1, r) {

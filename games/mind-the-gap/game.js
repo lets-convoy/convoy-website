@@ -1182,9 +1182,10 @@
     DRAW.backdrop(trail, view, clock); DRAW.ground(trail); DRAW.posts(trail, clock);
     if (!g) return;
     if (state === 'place') DRAW.plot(view);
+    if (live) DRAW.birds(g.world, t); // Behind their nests.
     g.pieces.forEach(function (p) {
       var bump = g.bumps && g.bumps[p.id] !== undefined && live ? t - g.bumps[p.id] : 9;
-      DRAW.piece(p, t, bump, g.world.elk.filter(function (e) { return e.piece === p; })[0], view);
+      DRAW.piece(p, t, bump, g.world.elk.concat(live ? g.world.birds : []).filter(function (e) { return e.piece === p; })[0], view);
     });
     if (live) DRAW.shots(g.world, t);
     if (state === 'place') { DRAW.reach(g.world); }
