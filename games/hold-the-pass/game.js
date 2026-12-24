@@ -150,7 +150,7 @@
       if (o.kind === 'stone') words = 'Old stone. It was here before you.';
       else words = SIM.PIECES[o.kind].name + (SIM.PIECES[o.kind].top > 1 ? ', level ' + o.level + (o.level === SIM.PIECES[o.kind].top ? ', the top level' : '') : '') + (o.fixed ? '. It was here before you.' : '');
     }
-    if (!words) words = tool ? SIM.PIECES[tool].tip : 'Pick something to place, or tap a piece to upgrade it.';
+    if (!words) words = tool ? SIM.PIECES[tool].tip : pad ? 'Pick something to place with ' + PADS[pad][4] + ' and ' + PADS[pad][5] + '.' : 'Pick something to place, or tap a piece to upgrade it.';
     text('tip', words);
     tipFor = message ? 1.8 : 0;
   }
@@ -330,6 +330,7 @@
   function tick(now) {
     var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
     last = now;
+    readPads(dt);
     if (state === 'playing') update(dt);
     if (state !== 'paused') {
       clock += dt; shake = Math.max(0, shake - dt * 1.4);
@@ -356,7 +357,7 @@
   }
   view.addEventListener('pointermove', function (e) {
     if (state !== 'playing') return;
-    if (e.pointerType === 'mouse') { hover = cellAt(e.clientX, e.clientY); keys = false; }
+    if (e.pointerType === 'mouse') { using(''); hover = cellAt(e.clientX, e.clientY); keys = false; }
     else if (finger === e.pointerId) hover = cellAt(e.clientX, e.clientY);
   });
   view.addEventListener('pointerleave', function (e) { if (!keys && e.pointerType === 'mouse') hover = -1; });
@@ -370,12 +371,18 @@
   });
   view.addEventListener('pointerup', function (e) { if (finger !== e.pointerId) return; finger = null; var c = hover; hover = -1; act(c); });
   view.addEventListener('pointercancel', function (e) { if (finger === e.pointerId) { finger = null; hover = -1; } });
+  root.addEventListener('pointerdown', function () { using(''); }, true);
   root.addEventListener('contextmenu', function (e) { e.preventDefault(); if (state === 'playing' && !touch.matches) { tool = ''; picked = -1; tip(); hud(); } });
 
   // Up, down, left and right run along the board's two diagonals.
   var MOVES = { KeyW: [-1, 0], ArrowUp: [-1, 0], KeyS: [1, 0], ArrowDown: [1, 0], KeyA: [0, 1], ArrowLeft: [0, 1], KeyD: [0, -1], ArrowRight: [0, -1] };
+  function step(by) {
+    var p = cellXY(hover), x = Math.max(0, Math.min(N - 1, p[0] + by[0])), y = Math.max(0, Math.min(N - 1, p[1] + by[1]));
+    hover = y * N + x; keys = true;
+  }
   window.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    using('');
     if (e.code === 'Escape') { pause(); return; } // Never leaves the game.
     if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
     if (e.code === 'KeyP' && !e.repeat) { if (state === 'playing') pause(); else if (state === 'paused') resume(); return; }
@@ -385,8 +392,7 @@
       e.preventDefault();
       if (onButton) view.focus({ preventScroll: true });
       if (hover < 0) { hover = 40; keys = true; return; }
-      var p = cellXY(hover), x = Math.max(0, Math.min(N - 1, p[0] + MOVES[e.code][0])), y = Math.max(0, Math.min(N - 1, p[1] + MOVES[e.code][1]));
-      hover = y * N + x; keys = true;
+      step(MOVES[e.code]);
       return;
     }
     if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; }
@@ -398,6 +404,100 @@
     else if (e.code === 'KeyR') rumble();
     else if (e.code === 'KeyF') speed();
   });
+
+  // Controllers. The stick or the pad of arrows moves the spot on the mountain, and each button has one job.
+  // On a panel, they move between buttons instead. Round buttons are named by where they sit, as on the player's own controller.
+  var PADS = {
+    xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu'],
+    sony: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options'],
+    nintendo: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '−', '+']
+  };
+  // The stick goes where it points on the screen, starting from the right and turning clockwise. The arrows match the keyboard's.
+  var STICK = [[1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1]];
+  var pad = '', held = {}, way = '', again = 0, words = $('keys').innerHTML;
+  function brand(id) { return /054c|sony|playstation|dualsh|dualsen|^wireless controller/i.test(id) ? 'sony' : /057e|nintendo|joy-?con|switch/i.test(id) ? 'nintendo' : 'xbox'; }
+  // The words on screen follow whatever was touched last.
+  function using(kind) {
+    if (pad === kind) return;
+    pad = kind; root.classList.toggle('pad', !!kind);
+    var k = PADS[kind], b = function (i) { return '<kbd>' + k[i] + '</kbd>'; };
+    $('keys').innerHTML = !k ? words : '<kbd>Left stick</kbd> aim, ' + b(0) + ' place, ' + b(4) + ' ' + b(5) + ' change piece, ' + b(7) + ' next convoy, ' + b(2) + ' upgrade, ' + b(3) + ' remove, ' + b(6) + ' rumble, ' + b(8) + ' speed, ' + b(9) + ' pause';
+    if (k) { $('upgrade').dataset.pad = k[2]; $('remove').dataset.pad = k[3]; $('rumble').dataset.pad = k[6]; $('send').dataset.pad = k[7]; $('tools').style.setProperty('--lb', '"' + k[4] + '"'); $('tools').style.setProperty('--rb', '"' + k[5] + '"'); }
+    if (state === 'playing') tip();
+  }
+  function readPads(dt) {
+    var list = [], pressed = [], x = 0, y = 0, far = 0, arrows = false;
+    if (window.top !== window || document.hasFocus()) try { list = [].filter.call(navigator.getGamepads(), function (p) { return p && p.connected; }); } catch (e) {}
+    list.forEach(function (p) {
+      var was = held[p.index] || {}, now = {};
+      p.buttons.forEach(function (b, i) { now[i] = b.pressed || b.value > 0.5; if (now[i] && !was[i]) { using(brand(p.id)); pressed.push(i); } });
+      held[p.index] = now;
+      var ax = (now[15] ? 1 : 0) - (now[14] ? 1 : 0), ay = (now[13] ? 1 : 0) - (now[12] ? 1 : 0), by = !!(ax || ay);
+      var sx = by ? ax : p.axes[0] || 0, sy = by ? ay : p.axes[1] || 0, l = Math.hypot(sx, sy);
+      if (l > far) { far = l; x = sx; y = sy; arrows = by; }
+      if (l > 0.6) using(brand(p.id));
+    });
+    if (pressed.length) SOUND.wake();
+    pressed.forEach(padPress);
+    // A worn stick doesn't rest at zero, and one step should never come from a nudge.
+    var side = Math.abs(x) > Math.abs(y), to = far < 0.6 ? '' : side ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up', by = null;
+    if (to && state === 'playing') {
+      var turn = (Math.round(Math.atan2(y, x) / Math.PI * 4) + 8) % 8;
+      by = arrows ? MOVES['Arrow' + to[0].toUpperCase() + to.slice(1)] : STICK[turn];
+    }
+    // A stick held while a panel opens or closes does nothing until it is let go or turned.
+    var now = to && state + (by || to), fresh = now !== way, same = way && now && way.indexOf(state) !== 0; way = now;
+    if (!now || same) { again = Infinity; return; }
+    if (fresh) again = 0.32; else if ((again -= dt) > 0) return; else again = 0.12;
+    if (by) aim(by); else choices(to);
+  }
+  // Resting on a piece shows its buttons, so there is nothing to press first.
+  function aim(by) {
+    if (hover < 0) { hover = 40; keys = true; } else step(by);
+    look();
+  }
+  function look() { picked = s.board[hover] ? hover : -1; tip(); hud(); }
+  function padPress(i) {
+    if (state !== 'playing') {
+      if (state === 'over' && performance.now() - endedAt < 1000) return; // Still hammering away at the last convoy.
+      if (i === 9 && state === 'paused' || i === 1 && state === 'paused') resume();
+      else if (i === 9 && state === 'menu') go();
+      else if (i === 0) (offered().indexOf(document.activeElement) < 0 ? $('again') : document.activeElement).click();
+      return;
+    }
+    if (i === 9) pause();
+    else if (i === 8) speed();
+    else if (i === 7) send();
+    else if (i === 6) rumble();
+    else if (i === 5 || i === 4) {
+      var n = SIM.ORDER.length, at = SIM.ORDER.indexOf(tool);
+      choose(SIM.ORDER[at < 0 ? (i === 5 ? 0 : n - 1) : (at + (i === 5 ? 1 : n - 1)) % n]);
+    }
+    else if (i === 1) { tool = ''; picked = -1; tip(); hud(); }
+    else if (i > 3) return;
+    else if (hover < 0) { hover = 40; keys = true; look(); }
+    else if (i === 0) { if (!s.board[hover]) { act(hover); if (s.board[hover]) look(); } else if (picked !== hover) look(); }
+    else if (s.board[hover]) { if (picked !== hover) look(); else if (i === 2) { if (!$('upgrade').hidden) upgrade(); } else remove(); }
+  }
+  function offered() {
+    return [].filter.call(root.querySelectorAll('#panel button, #panel a, #mute'), function (e) {
+      var q = e.getBoundingClientRect(); if (!q.width || e.disabled || getComputedStyle(e).visibility === 'hidden') return false;
+      return e.id !== 'mute' || e.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2));
+    });
+  }
+  function choices(to) {
+    var all = offered(), from = document.activeElement, best = null, least = Infinity, side = to === 'left' || to === 'right', sign = to === 'right' || to === 'down' ? 1 : -1;
+    if (all.indexOf(from) < 0) { $('again').focus(); return; }
+    var a = from.getBoundingClientRect();
+    all.forEach(function (e) {
+      if (e === from) return;
+      var b = e.getBoundingClientRect(), dx = (b.left + b.right - a.left - a.right) / 2, dy = (b.top + b.bottom - a.top - a.bottom) / 2, on = (side ? dx : dy) * sign, off = Math.abs(side ? dy : dx);
+      var far = on + off * (side ? 3 : 0.3) - (!side && e.id === 'again' ? 80 : 0); // Up and down favor the main button.
+      if (on > 8 && (!side || off < on * 2) && far < least) { least = far; best = e; }
+    });
+    if (best) best.focus();
+  }
+  window.addEventListener('gamepaddisconnected', function (e) { delete held[e.gamepad.index]; if (pad) pause(); });
 
   SIM.ORDER.forEach(function (kind, i) {
     var b = document.createElement('button'), c = document.createElement('canvas'), K = SIM.PIECES[kind];
@@ -457,5 +557,5 @@
   if (document.fonts) document.fonts.load('700 20px Rokkitt').then(resize, function () {});
   menu();
   frame = requestAnimationFrame(tick);
-  window.PASS_GAME = { sim: function () { return s; }, at: function (c) { var p = middle(c); return [ox + p[0] * scale, oy + p[1] * scale]; } }; // For testing.
+  window.PASS_GAME = { sim: function () { return s; }, state: function () { return state; }, spot: function () { return hover; }, at: function (c) { var p = middle(c); return [ox + p[0] * scale, oy + p[1] * scale]; } }; // For testing.
 })();
