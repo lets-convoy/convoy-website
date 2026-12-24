@@ -111,7 +111,7 @@ The long version of Trail Crew opens and levels up its campsites by having peopl
 
 ## Playing online
 
-Mind the Gap and Trail Crew do this. Devices connect directly through PeerJS, which introduces them and carries no game data. Start from their `net.js`.
+Mind the Gap and Trail Crew do this. Devices connect directly through PeerJS. Our server (`server/`) introduces them and relays the game when they can't connect. If it's down, PeerJS's public service takes over: `assets/server.js` picks, and the join code's first letter tells guests which one the host used. Start from their `net.js`.
 
 - Each device drives its own truck, so controls never lag. Only the host decides everything shared, such as pieces, money and scores.
 - **Expect lost messages and dropped connections,** above all when someone switches apps. Guests confirm important messages, and the host repeats them until they do. Sending "start" once left players stuck in the lobby.
@@ -121,6 +121,16 @@ Mind the Gap and Trail Crew do this. Devices connect directly through PeerJS, wh
 - Players on different versions can't join each other. Raise the version numbers the game's README describes with each release.
 - Players can see each other's internet address, so say so before they connect.
 - Claude.ai artifacts block these connections, so test on a real web address.
+
+## High scores and playing offline
+
+Both are explained in `README.md`, and the server in `server/README.md`.
+
+- Never depend on the server. Games must start, play and end the same when it's off, slow or blocked.
+- Don't trust the browser. The server decides what's believable, so put each new table's limits in `server/boards.json`, and check them against the fastest bot and the best possible points.
+- A score must never go down during a run, or the server stops believing it.
+- Load `assets/offline.js` on every new page, and name files that load later in `data-keep`.
+- Changing what's collected means changing `privacy.html` too.
 
 ## Before you push
 

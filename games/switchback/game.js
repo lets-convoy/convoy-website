@@ -1,6 +1,8 @@
 // Switchback: input, screens and the frame loop. The rules are in sim.js and the pictures in draw.js.
 (function () {
   'use strict';
+  // The game works without the high scores.
+  var SCORES = window.CONVOY_SCORES || ['start', 'finish', 'drop', 'pad', 'choices'].reduce(function (o, name) { o[name] = function () {}; return o; }, {});
   var SIM = window.SWITCHBACK_SIM, D = window.SWITCHBACK_DRAW, SOUND = window.SWITCHBACK_SOUND, SHARE = window.SWITCHBACK_SHARE, PAD = window.CONVOY_PAD;
   var $ = function (id) { return document.getElementById(id); };
   var root = $('game'), view = $('view'), ctx = view.getContext('2d'), panel = $('panel');
@@ -45,7 +47,7 @@
     // Phones get the whole screen. A mouse needs no such thing.
     if (touch.matches && root.requestFullscreen && !document.fullscreenElement) try { root.requestFullscreen().catch(function () {}); } catch (e) {}
     best = readBest(road); driver = null; hinted = false;
-    fresh(); state = 'playing'; root.classList.remove('menu'); panel.hidden = true; last = 0;
+    fresh(); SCORES.start({ board: 'switchback-' + road.id, time: true, read: function () { return hundredths(s.clock); } }); state = 'playing'; root.classList.remove('menu'); panel.hidden = true; last = 0;
     resize(); hud();
     say(road.name, road.id === 'grade' ? 'Take hairpins wide. The long truck at the back cuts in.' : road.id === 'mesa' ? 'Loose edges break off a bit more under every truck.' : road.id === 'winter' ? 'Snow. Brake early and turn gently.' : road.id === 'long' ? 'Four trucks now, and the longest is last.' : 'Six hairpins, one after another.', 3.2);
     if (PAD.using() && !told) { told = true; $('banner').lastChild.insertAdjacentHTML('beforeend', ' The stick steers, and <kbd data-pad="0"></kbd> brakes.'); PAD.label(); bannerFor = 5; }
@@ -60,6 +62,7 @@
     $('again').focus({ preventScroll: true });
   }
   function menu() {
+    SCORES.drop();
     state = 'menu'; root.classList.add('menu'); preview();
     show('Switchback', 'Get the whole convoy down the mountain, fast. Every truck behind you drives your exact line, but longer trucks cut corners with their back wheels.', 'Start');
     $('roads').hidden = false; tiles();
@@ -82,6 +85,7 @@
   };
   var run = null, photo = null, why = '';
   function finish() {
+    if (s.over === 'clean') SCORES.finish(hundredths(s.clock)); else SCORES.drop();
     state = 'over'; endedAt = performance.now(); calm = endedAt + 700; SOUND.quiet();
     var clean = s.over === 'clean', made = s.trucks.length, time = hundredths(s.clock) / 100, before = readBest(road), record = clean && (!before || time < before.time);
     var words, title;

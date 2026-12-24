@@ -1,0 +1,35 @@
+# Convoy's play server, as a Portainer stack. Set the values in Portainer, not here: this file is public.
+# README.md says what each one is for and which ports to open.
+services:
+  play:
+    build: .
+    image: convoy-play
+    restart: unless-stopped
+    environment:
+      PLAY_HOST: ${PLAY_HOST:?The name players reach this server by, such as play.example.com}
+      PUBLIC_IP: ${PUBLIC_IP:-}
+      ORIGINS: ${ORIGINS:-https://letsconvoy.dev}
+      RELAY_PORTS: 49160-49259
+    ports:
+      - "${WEB_PORT:-8090}:8080"     # for the reverse proxy
+      - "3478:3478/udp"              # open these on the router
+      - "3478:3478/tcp"
+      - "49160-49259:49160-49259/udp"
+    volumes:
+      - ${DATA_PATH:-scores}:/data
+    healthcheck:
+      test: ["CMD", "/play", "health"]
+      interval: 1m
+      timeout: 5s
+      start_period: 10s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 200
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "3" }
+
+volumes:
+  scores:

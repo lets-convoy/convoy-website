@@ -1,0 +1,22 @@
+[
+  {"id": "convoy", "game": "Convoy", "name": "", "kind": "points", "least": 1, "most": 2000000, "rate": 120, "burst": 3000},
+  {"id": "hold-the-pass-ophir", "game": "Hold the Pass", "name": "Ophir Pass", "kind": "points", "least": 1, "most": 1000000, "rate": 1000, "burst": 8000},
+  {"id": "hold-the-pass-mesa", "game": "Hold the Pass", "name": "Red Mesa", "kind": "points", "least": 1, "most": 1000000, "rate": 1000, "burst": 8000},
+  {"id": "hold-the-pass-winter", "game": "Hold the Pass", "name": "Winter Ridge", "kind": "points", "least": 1, "most": 1000000, "rate": 1000, "burst": 8000},
+  {"id": "switchback-grade", "game": "Switchback", "name": "Easy Grade", "kind": "time", "least": 1530, "most": 60000, "speed": 1},
+  {"id": "switchback-ladder", "game": "Switchback", "name": "The Ladder", "kind": "time", "least": 1960, "most": 60000, "speed": 1},
+  {"id": "switchback-mesa", "game": "Switchback", "name": "Loose Mesa", "kind": "time", "least": 2120, "most": 60000, "speed": 1},
+  {"id": "switchback-long", "game": "Switchback", "name": "Long Haul", "kind": "time", "least": 2440, "most": 60000, "speed": 1},
+  {"id": "switchback-winter", "game": "Switchback", "name": "Winter Ridge", "kind": "time", "least": 2370, "most": 60000, "speed": 1},
+  {"id": "last-light", "game": "Last Light", "name": "", "kind": "points", "least": 1, "most": 1000000, "rate": 150, "burst": 15000},
+  {"id": "winch-out-ledge", "game": "Winch Out", "name": "First Ledge", "kind": "time", "least": 6325, "most": 720000, "speed": 1},
+  {"id": "winch-out-mud", "game": "Winch Out", "name": "Mud Season", "kind": "time", "least": 11000, "most": 720000, "speed": 1},
+  {"id": "winch-out-boulders", "game": "Winch Out", "name": "Boulder Garden", "kind": "time", "least": 8250, "most": 720000, "speed": 1},
+  {"id": "winch-out-drop", "game": "Winch Out", "name": "The Drop", "kind": "time", "least": 10175, "most": 720000, "speed": 1},
+  {"id": "winch-out-chain", "game": "Winch Out", "name": "Chain Gang", "kind": "time", "least": 13200, "most": 720000, "speed": 1},
+  {"id": "winch-out-pass", "game": "Winch Out", "name": "Winter Pass", "kind": "time", "least": 15400, "most": 720000, "speed": 1},
+  {"id": "supply-line-gorge", "game": "Supply Line", "name": "Ochre Gorge", "kind": "time", "least": 108000, "most": 36000000, "speed": 3, "saved": true},
+  {"id": "supply-line-frost", "game": "Supply Line", "name": "Frostpine Pass", "kind": "time", "least": 94000, "most": 36000000, "speed": 3, "saved": true},
+  {"id": "supply-line-bay", "game": "Supply Line", "name": "Lantern Bay", "kind": "time", "least": 96000, "most": 36000000, "speed": 3, "saved": true},
+  {"id": "trail-crew", "game": "Trail Crew", "name": "", "kind": "time", "least": 60000, "most": 36000000, "speed": 1, "saved": true}
+]

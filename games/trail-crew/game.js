@@ -1,6 +1,8 @@
 // Trail Crew: screens, controls, the frame loop and playing together. The rules are in sim.js and the pictures in draw.js.
 (function () {
   'use strict';
+  // The game works without the high scores.
+  var SCORES = window.CONVOY_SCORES || ['start', 'finish', 'drop', 'pad', 'choices'].reduce(function (o, name) { o[name] = function () {}; return o; }, {});
   var M = window.CREW_MAP, S = window.CREW_SIM, D = window.CREW_DRAW, SOUND = window.CREW_SOUND, SHARE = window.CREW_SHARE, NET = window.CREW_NET;
   var $ = function (id) { return document.getElementById(id); };
   var root = $('game'), view = $('view'), ctx = view.getContext('2d'), panel = $('panel');
@@ -46,6 +48,7 @@
     if (!touch.matches || pad) (parts.indexOf('go') < 0 ? $('back') : $('go')).focus({ preventScroll: true });
   }
   function menu(note) {
+    SCORES.drop();
     if (net) { NET.close(); net = null; }
     try { if (/^#join-/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     state = 'menu'; root.classList.add('menu'); SOUND.quiet();
@@ -56,6 +59,8 @@
   }
   function play() {
     SOUND.wake();
+    // Only the host's own game counts, whoever is helping.
+    if (state === 'menu') { if (guest() || w.won) SCORES.drop(); else SCORES.start({ board: 'trail-crew', time: true, saved: true, again: w.time > 5, read: function () { return w.time * 100; } }); }
     if (state === 'menu') { SOUND.start(); shown = w.money; var t = mine(); if (t) { cam.x = t.x; cam.y = t.y; } said = {}; cardKey = ''; tipKey = ''; tipFor = 0; $('tip').hidden = true; $('shot').hidden = true; }
     state = 'playing'; root.classList.remove('menu'); panel.hidden = true; last = 0; owed = 0; page = '';
     if (touch.matches && web && root.requestFullscreen && !document.fullscreenElement) try { root.requestFullscreen().catch(function () {}); } catch (e) {}
@@ -79,6 +84,7 @@
     c.style.width = size + 'px'; c.style.marginInline = 'auto'; c.width = size * dpr; c.height = size * 1.06 * dpr; D.chart(c, w, me);
   }
   function finish() {
+    if (!guest()) SCORES.finish(w.time * 100);
     state = 'over'; overAt = performance.now(); save(); SOUND.quiet(); SOUND.won();
     show('over', 'Every trail is open!', 'It took ' + SHARE.clock(w.time) + '. You hauled ' + w.count.trips + (w.count.trips === 1 ? ' load, earned ' : ' loads, earned ') + dollars(w.count.earned) + ' and found ' + S.sum(w.photos) + ' of the 8 picture spots.', 'Keep driving', ['share', 'go', 'leave'].concat(guest() ? [] : ['fresh']));
     var c = document.createElement('canvas'); c.width = c.height = 675; D.chart(c, w, me);
@@ -474,6 +480,7 @@
     else if ((again -= dt) <= 0) { again = 0.15; choose(to); }
   }
   function padPress(i) {
+    if (SCORES.pad(i)) return;
     if (i === 9) { if (state === 'playing') pause(); else if (state === 'paused') play(); else if (state === 'menu' && !$('go').hidden) go(); }
     else if (i === 8) { if (state === 'playing') chart(); else if (page === 'map') play(); }
     else if (state === 'playing') { if (i < 4) press(i); }
@@ -481,6 +488,7 @@
     else if (i === 1) { if (!$('back').hidden) $('back').click(); else if (state === 'paused') play(); }
   }
   function choices() {
+    if (SCORES.choices()) return SCORES.choices();
     return [].filter.call(root.querySelectorAll('#panel button, #panel a, #panel input, #mute'), function (e) {
       var q = e.getBoundingClientRect(); if (!q.width || e.disabled || getComputedStyle(e).visibility === 'hidden') return false;
       return e.id !== 'mute' || e.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2));

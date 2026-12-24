@@ -1,6 +1,8 @@
 // Last Light: input, screens and the frame loop. The rules are in sim.js and the pictures in draw.js.
 (function () {
   'use strict';
+  // The game works without the high scores.
+  var SCORES = window.CONVOY_SCORES || ['start', 'finish', 'drop', 'pad', 'choices'].reduce(function (o, name) { o[name] = function () {}; return o; }, {});
   var SIM = window.LIGHT_SIM, D = window.LIGHT_DRAW, SOUND = window.LIGHT_SOUND, SHARE = window.LIGHT_SHARE, PAD = window.CONVOY_PAD;
   var $ = function (id) { return document.getElementById(id); };
   var root = $('game'), view = $('view'), panel = $('panel');
@@ -29,6 +31,7 @@
   function begin() {
     s = new SIM.Sim(Math.floor(Math.random() * 4294967296));
     moment = null; start();
+    SCORES.start({ board: 'last-light', read: function () { return s.score; } });
   }
   // The start of the first night or any after it.
   function start() {
@@ -49,6 +52,7 @@
     if (main) $('again').focus({ preventScroll: true });
   }
   function menu() {
+    SCORES.drop();
     state = 'menu'; root.classList.add('menu'); s = new SIM.Sim(Math.floor(Math.random() * 4294967296));
     var best = read('best'); trail = []; puffs = []; pops = []; bright = 1; dawnFor = 0;
     show('Last Light', 'Eight trucks are stranded in the dark. Find them and tow them home before your fuel runs out.' + (best ? ' Your best is ' + best.toLocaleString() + '.' : ''), 'Start');
@@ -87,6 +91,7 @@
 
   var run = null, photo = null;
   function finish(won) {
+    SCORES.finish(s.score, { more: won });
     state = 'over'; endedAt = performance.now(); calm = endedAt + 600; SOUND.quiet(); held = {}; stick = mouse = null;
     var best = read('best'), record = s.score > best;
     if (record) save('best', s.score);

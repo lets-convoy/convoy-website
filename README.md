@@ -3,7 +3,10 @@
 A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browser. Pushing to `main` puts it live.
 
 - `index.html`, `style.css`, `portal.js`: the front page, with a card for each game
+- `scores.html`: every game's high scores, linked from the front page when the server is there
 - `privacy.html`: the privacy note, linked from the front page
+- `sw.js`: keeps a copy of the pages you've opened, so they work without a connection
+- `server/`: our small server for high scores and online play. See [server/README.md](server/README.md)
 - `games.js`: the list of games on the front page
 - `games/convoy/`: Convoy, the driving game
 - `games/hold-the-pass/`: Hold the Pass, a tower defense game where you play as the mountain
@@ -15,7 +18,7 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `games/winch-out/`: Winch Out, a slow physics crawl with a winch
 - `games/supply-line/`: Supply Line, a factory game where trucks on roads are the conveyor belts
 - `games/trail-crew/`: Trail Crew, clearing old trails and upgrading a truck and camp, for 1 to 4 people
-- `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), the logo, the Rokkitt font (license alongside), game controllers (`pad.js`), visitor counts (`stats.js`) and the sound recordings, all public domain, with sources in `sounds-credits.md`
+- `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), the logo, the Rokkitt font (license alongside), game controllers (`pad.js`), visitor counts (`stats.js`), our server (`server.js`), high scores (`scores.js`), playing offline (`offline.js`) and the sound recordings, all public domain, with sources in `sounds-credits.md`
 
 ## Adding a game
 
@@ -31,6 +34,22 @@ Every game should:
 - Use Escape only to pause or leave full screen, never to quit.
 
 To let your game open and level up a Trail Crew campsite, see [docs/trail-crew-hooks.md](docs/trail-crew-hooks.md).
+
+## High scores
+
+`assets/scores.js` adds a High scores button to a game's end screen. The scores live on [our server](server/README.md), which tells apart the ones it followed live from the ones played offline. **A game must work the same without the server or the file.** A score made without a connection waits in the browser, and is sent the next time any page opens with one.
+
+To add it to a game, give it a table in `server/boards.json`, load `scores.css`, and load `server.js` and `scores.js` before the game. Its end screen needs a row of buttons called `#share`. Then:
+
+    SCORES.start({ board: 'last-light', read: function () { return s.score; } });  // a run begins
+    SCORES.finish(s.score);                                                        // it's over
+    SCORES.drop();                                                                 // it was left
+
+The top of `scores.js` explains timed games and saved ones. `node assets/tests/scores.js` plays games to the end against a real server (needs Playwright).
+
+## Playing offline
+
+`sw.js` keeps a copy of each page you open and its files. The internet always comes first, so there's nothing to update or clear when the site changes. Every page loads `assets/offline.js`, last. Name anything a game loads later, such as the sounds, in its `data-keep`. It's off on localhost. `node assets/tests/offline.js` opens every game, takes the website away and plays them again.
 
 ## Counting visits
 

@@ -1,0 +1,47 @@
+/* The high score window and tables (scores.js) */
+#scores-open { background: none; color: #22333F; box-shadow: inset 0 0 0 3px #22333F; }
+.scores {
+  width: min(38rem, 100% - 1rem); max-height: calc(100% - 1rem); margin: auto; padding: 1.25rem clamp(0.9rem, 4vw, 2rem) 1.5rem; overflow-y: auto; overscroll-behavior: contain;
+  border: 4px solid #22333F; border-radius: 20px; background: #F3E6CB; color: #22333F; font-family: "Rokkitt", Rockwell, Georgia, serif; font-size: 1.125rem; line-height: 1.25; text-align: center;
+  touch-action: pan-y;
+}
+.scores::backdrop { background: rgb(34 51 63 / 0.6); }
+.scores [hidden] { display: none; }
+.scores h2 { margin: 0; font-size: 2.25rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; color: inherit; }
+.scores p { margin: 0.35rem 0 0; color: #3C5361; font-size: 1.125rem; line-height: 1.25; }
+.scores p:empty { display: none; }
+.scores form { margin: 0.75rem 0 0; }
+.scores .scores-value { margin: 0 0 0.5rem; color: #A9672F; font-size: 2.5rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.scores label { font-weight: 600; }
+.scores button {
+  min-height: 44px; padding: 0.4rem 1.1rem; border: 0; border-radius: 12px; background: #22333F; color: #F3E6CB; box-shadow: none; font: inherit; font-size: 1.1875rem; font-weight: 600; cursor: pointer;
+}
+.scores button:disabled { opacity: 0.4; cursor: default; }
+.scores button:focus, .scores input:focus ~ span b { outline: 3px solid #A9672F; outline-offset: 2px; }
+.scores .scores-add { background: #A9672F; color: #FBF6EA; min-width: 11rem; }
+.scores .scores-name { position: relative; display: flex; justify-content: center; gap: 0.6rem; margin: 0.35rem 0 0.9rem; }
+.scores .scores-name span { display: grid; gap: 0.3rem; width: 4rem; }
+.scores .scores-name b { display: grid; place-items: center; height: 3.5rem; border-radius: 12px; background: #FBF6EA; font-size: 2.75rem; font-weight: 800; line-height: 1; }
+.scores .scores-name button { padding: 0; background: none; color: #22333F; box-shadow: inset 0 0 0 3px #22333F; font-size: 1rem; }
+/* The real text box lies over the three letters, so a tap on them brings up the keyboard. */
+.scores .scores-name input { position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: 13.2rem; height: 3.5rem; margin: 0; padding: 0; border: 0; opacity: 0; font-size: 1rem; cursor: text; user-select: text; -webkit-user-select: text; }
+.scores .scores-said { color: #22333F; font-weight: 600; }
+.scores .scores-tables { margin-top: 1rem; }
+.scores-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem clamp(0.75rem, 4vw, 2rem); text-align: left; }
+.scores-lists h3 { margin: 0; padding-bottom: 0.2rem; border-bottom: 3px solid #22333F; color: #22333F; font-size: 1.25rem; font-weight: 800; line-height: 1.1; }
+.scores-lists p { margin: 0.4rem 0 0; color: #3C5361; font-size: 1.125rem; }
+.scores-lists ol { margin: 0.25rem 0 0; padding: 0; list-style: none; }
+.scores-lists li { display: grid; grid-template-columns: 1.6rem 1fr auto; gap: 0.3rem; padding: 0.12rem 0.3rem; font-size: 1.1875rem; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.scores-lists li i { color: #3C5361; font-style: normal; }
+.scores-lists li b { font-weight: 700; }
+.scores-lists li.mine { border-radius: 8px; background: #22333F; color: #F3E6CB; }
+.scores-lists li.mine i { color: inherit; }
+.scores .scores-end { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 1.1rem; }
+.scores .scores-forget { background: none; color: #3C5361; font-size: 1.0625rem; font-weight: 500; text-decoration: underline; }
+@media (max-width: 24rem) { .scores-lists li { grid-template-columns: 1.35rem 1fr auto; padding-inline: 0; font-size: 1.0625rem; } }
+@media (max-height: 30rem) and (min-width: 34rem) {
+  .scores { width: min(46rem, 100% - 1rem); padding-block: 0.8rem; }
+  .scores form { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 0 1.5rem; }
+  .scores label { align-self: end; } .scores .scores-value { align-self: center; margin: 0; } .scores .scores-name { grid-area: 1 / 1 / 4 / 2; margin: 0; }
+  .scores .scores-name b { height: 2.75rem; }
+}

@@ -96,6 +96,8 @@
   }
 
   // Anonymous counts, to learn where people stop. See the README.
+  // The game works without the high scores.
+  var SCORES = window.CONVOY_SCORES || ['start', 'finish', 'drop', 'pad', 'choices'].reduce(function (o, name) { o[name] = function () {}; return o; }, {});
   function count(name, data) { if (window.CONVOY_STATS) window.CONVOY_STATS.event(name, data); }
   // Each run ends once: lost (and what to), left, or restarted from the pause screen.
   function ended(how, by) {
@@ -178,6 +180,7 @@
     ended('restarted');
     reset(level);
     count('game-started', { level: level });
+    SCORES.start({ board: 'convoy', read: function () { return g.score; } });
     state = 'playing';
     panel.hidden = true;
     root.focus();
@@ -190,6 +193,7 @@
   function close() {
     if (state === 'closed') return;
     ended('left');
+    SCORES.drop();
     state = 'closed';
     SOUND.quiet(); SOUND.sleep();
     cancelAnimationFrame(frame);
@@ -257,6 +261,7 @@
   function finish(by) {
     state = 'over';
     ended('lost', by);
+    SCORES.finish(g.score);
     endedAt = performance.now();
     var record = g.score > best;
     if (record) { best = g.score; save(BEST_KEY, best); }

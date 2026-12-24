@@ -1,6 +1,8 @@
 // Winch Out: input, screens, camera and the frame loop. The physics and rules are in sim.js and the pictures in draw.js.
 (function () {
   'use strict';
+  // The game works without the high scores.
+  var SCORES = window.CONVOY_SCORES || ['start', 'finish', 'drop', 'pad', 'choices'].reduce(function (o, name) { o[name] = function () {}; return o; }, {});
   var SIM = window.WINCH_SIM, TRAILS = window.WINCH_TRAILS, D = window.WINCH_DRAW, SOUND = window.WINCH_SOUND, SHARE = window.WINCH_SHARE, PAD = window.CONVOY_PAD;
   var $ = function (id) { return document.getElementById(id); };
   var root = $('game'), view = $('view'), panel = $('panel'), map = $('map');
@@ -48,7 +50,7 @@
     $('tip').hidden = true;
   }
   function begin() {
-    fresh(); state = 'playing'; root.classList.remove('menu', 'done'); panel.hidden = true;
+    fresh(); SCORES.start({ board: 'winch-out-' + trail.id, time: true, read: function () { return s.time * 100; } }); state = 'playing'; root.classList.remove('menu', 'done'); panel.hidden = true;
     look(); resize(); hud(); view.focus({ preventScroll: true });
   }
   function show(title, note, main) {
@@ -59,6 +61,7 @@
     $('main').focus({ preventScroll: true });
   }
   function menu() {
+    SCORES.drop();
     fresh(); state = 'menu'; root.classList.add('menu'); root.classList.remove('done');
     resize();
     show('Winch Out', 'Get all three trucks over the pass. Drive what you can, winch what you can’t, and don’t roll one.', 'Start');
@@ -76,6 +79,7 @@
   var run = null, photo = null;
   function medals() { return TRAILS.map(function (t) { return SIM.clamp(read('marks-' + t.id), 0, 3); }); }
   function finish() {
+    SCORES.finish(s.time * 100);
     var r = s.result(), best = read('best-' + trail.id), record = r.score > best, n = TRAILS.indexOf(trail);
     state = 'over'; endedAt = performance.now(); SOUND.quiet(); root.classList.add('done');
     if (record) save('best-' + trail.id, r.score);

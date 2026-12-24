@@ -1,0 +1,52 @@
+// Talks to our play server (server/ in this repo): high scores, and introductions and a relay for online games.
+// Every game works without it. It's only used on letsconvoy.dev, and if it's slow, down or not set up, nothing waits for it.
+// To try a page against a server of your own, set window.CONVOY_PLAY_SERVER before this file loads.
+window.CONVOY_SERVER = (function () {
+  'use strict';
+  var HOME = 'letsconvoy.dev', ADDRESS = 'https://play.letsconvoy.dev', KNOWN = 'high-scores-server';
+  var at = window.CONVOY_PLAY_SERVER || (location.protocol === 'https:' && location.hostname === HOME && window.top === window ? ADDRESS : '');
+  var down = 0, wait = 0; // After a failure it's left alone for a while.
+  // The first letter of a join code says where its host is waiting: ours or PeerJS's free public service.
+  var OURS = 'BCDFGHJKLM', PUBLIC = 'NPQRSTVWXZ';
+  var OUTSIDE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }]; // What PeerJS uses by itself.
+  window.addEventListener('online', function () { down = wait = 0; });
+
+  function known() { try { return !!localStorage.getItem(KNOWN); } catch (e) { return false; } }
+  // Fails with an error whose status is 0 if the server couldn't be reached. more: { ms: how long to wait, insist: try even if it was just down }
+  function ask(method, path, body, more) {
+    more = more || {};
+    function failed(status, what) { var e = new Error('Play server: ' + (what || status)); e.status = status; e.what = what || ''; return e; }
+    if (!at || navigator.onLine === false || Date.now() < down && !more.insist) return Promise.reject(failed(0));
+    var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, more.ms || 8000);
+    var how = { method: method, signal: stop.signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'origin' };
+    if (body) { how.body = JSON.stringify(body); how.headers = { 'Content-Type': 'application/json' }; }
+    return fetch(at + path, how).then(function (r) {
+      return r.json().catch(function () { throw 0; }).then(function (a) {
+        if (r.status >= 500) throw 0;
+        down = wait = 0;
+        if (!r.ok) throw failed(r.status, a && a.error);
+        if (!known()) try { localStorage.setItem(KNOWN, '1'); } catch (e) {}
+        return a;
+      });
+    }).catch(function (e) {
+      if (e && e.status) throw e;
+      wait = Math.min(600000, wait * 2 || 15000); down = Date.now() + wait;
+      throw failed(0);
+    }).finally(function () { clearTimeout(timer); });
+  }
+
+  // Where to meet for an online game: { ours, letters: what a new code may start with, options: for new Peer() }.
+  // Joining goes wherever the code says. Hosting uses our server if it answers. `skip` is for when it answered but then didn't work.
+  function meet(code, skip) {
+    var ours = !!code && OURS.indexOf(code[0]) >= 0;
+    if (!at) return Promise.resolve({ ours: false, letters: PUBLIC, options: {} });
+    return ask('GET', '/ice', null, { ms: 3000, insist: ours }).then(function (a) { return a.iceServers || []; }, function () { return null; }).then(function (relay) {
+      if (!code) ours = !!relay && !skip;
+      var options = { config: { iceServers: (relay || []).concat(OUTSIDE) } }, url = new URL(at);
+      if (ours) { options.host = url.hostname; options.secure = url.protocol === 'https:'; options.port = +url.port || (options.secure ? 443 : 80); options.path = '/'; }
+      return { ours: ours, letters: ours ? OURS : PUBLIC, options: options };
+    });
+  }
+
+  return { on: !!at, known: known, ask: ask, meet: meet };
+})();

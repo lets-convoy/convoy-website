@@ -1,6 +1,8 @@
 // Supply Line: input, screens and the frame loop. The rules are in sim.js, the pictures in draw.js and the maps in regions.js.
 (function () {
   'use strict';
+  // The game works without the high scores.
+  var SCORES = window.CONVOY_SCORES || ['start', 'finish', 'drop', 'pad', 'choices'].reduce(function (o, name) { o[name] = function () {}; return o; }, {});
   var DATA = window.SUPPLY_DATA, SIM = window.SUPPLY_SIM, D = window.SUPPLY_DRAW, SOUND = window.SUPPLY_SOUND, SHARE = window.SUPPLY_SHARE;
   var GOODS = DATA.GOODS, KINDS = DATA.BUILDINGS, SPOTS = DATA.SPOTS, STEP = SIM.STEP, INK = '#22333F', RED = '#A3352A', CREAM = '#FBF6EA';
   var $ = function (id) { return document.getElementById(id); };
@@ -114,6 +116,7 @@
     clean();
     s = old && SIM.load(old.sim) || new SIM.Sim(region, 1 + Math.floor(Math.random() * 1e9));
     lesson = old ? old.lesson : 0; seen = old ? old.seen || {} : {}; drops = old && old.drops || []; speed = 1; $('fast').textContent = '1×';
+    if (s.won) SCORES.drop(); else SCORES.start({ board: 'supply-line-' + region.id, time: true, saved: true, again: !!old, read: function () { return s.time * 100; } });
     state = 'playing'; root.classList.remove('menu'); panel.hidden = true; room = null; last = 0;
     tools(); choose('road', true); resize(); hud();
     if (!old) say(region.name, job().hello, 4);
@@ -144,6 +147,7 @@
     });
   }
   function menu() {
+    SCORES.drop();
     state = 'menu'; root.classList.add('menu'); clean(); s = demo(); room = null; resize();
     saved = kept();
     var best = +read('best4-' + region.id);
@@ -169,6 +173,7 @@
 
   var run = null, photo = null, before = 0; // before: the best time until this one.
   function finish() {
+    SCORES.finish(s.won * 100);
     state = 'over'; endedAt = performance.now(); SOUND.quiet(); picked = stroke = null; hover = -1; noteFor = 0; info();
     unseen = true;
     var best = before, time = Math.round(s.won), record = !best || time < best;
@@ -869,6 +874,7 @@
   }
   function shut() { picked = null; info(); canvas.focus({ preventScroll: true }); }
   function padPress(i, who) {
+    if (SCORES.pad(i)) return;
     var now = performance.now(), since = now - pressedAt; if (i < 4 || i === 9) pressedAt = now;
     if (state === 'playing') {
       if (i === 9) pause();
@@ -897,6 +903,7 @@
     else if (i === 9 && state !== 'over') go();
   }
   function choices() {
+    if (SCORES.choices()) return SCORES.choices();
     return [].filter.call(root.querySelectorAll(state === 'playing' ? '#info button' : '#panel button, #panel a, #mute'), function (e) {
       var q = e.getBoundingClientRect(); if (!q.width || e.disabled || getComputedStyle(e).visibility === 'hidden') return false;
       return e.id !== 'mute' || e.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2));
