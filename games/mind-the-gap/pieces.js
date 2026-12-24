@@ -35,7 +35,8 @@ window.BAD_ROAD_PIECES = (function () {
       build: function (p, W, x, y, w, h, k) { W.zones.push({ kind: 'mud', piece: p, top: k.top, jump: k.jump, sinks: k.sinks, x0: x + 4, x1: x + w - 4, y0: y + h - 6, y1: y + h }); } },
     elk: { name: 'Elk', type: 'trap', w: 2, h: 2, turns: 1, ground: true, odds: 2, about: 'Wanders about and kicks', hit: 'got too close', speed: 62, kick: [560, 430],
       build: function (p, W, x, y, w, h, k) { W.elk.push({ piece: p, x0: x + 28, x1: x + w - 28, y: y + h, speed: k.speed, phase: p.id * 37 % 90, kick: k.kick, bites: k.bites }); } },
-    blast: { name: 'Dynamite', type: 'tool', w: 3, h: 3, turns: 1, odds: 0, about: 'Clears away what others have built', build: function () {} }
+    blast: { name: 'Dynamite', type: 'tool', w: 3, h: 3, turns: 1, odds: 0, about: 'Clears away what others have built', build: function () {} },
+    bomb: { name: 'Big bomb', type: 'tool', w: 7, h: 7, turns: 1, odds: 0, about: 'Clears a huge area. Only when the trail is packed', build: function () {} }
   };
 
   // A piece as a stage has it: the entry above, with that stage's name, look, odds and ways from trails.js.
@@ -71,7 +72,7 @@ window.BAD_ROAD_PIECES = (function () {
     function blocked() { return land(trail).some(function (r) { return meet(me, r); }) || pieces.some(function (p) { return meet(me, rect(p)); }); }
     // Held a little too low, it steps up onto the surface.
     if (k.sits && blocked()) { me.y--; if (me.y > 1 && !blocked()) out.y = me.y; else me.y++; }
-    if (kind === 'blast') {
+    if (k.type === 'tool') {
       out.hits = pieces.filter(function (p) { return meet(me, rect(p)); });
       if (!out.hits.length && pieces.length) { out.ok = false; out.why = 'Nothing to clear here'; }
       return out;

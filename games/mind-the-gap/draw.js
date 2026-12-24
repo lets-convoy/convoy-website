@@ -294,6 +294,13 @@ window.BAD_ROAD_DRAW = (function () {
       [-15, 0, 15].forEach(function (o) { ctx.fillStyle = '#A3352A'; ctx.fillRect(m + o - 7, n - 26, 14, 52); });
       ctx.fillStyle = '#22333F'; ctx.fillRect(m - 23, n - 6, 46, 9);
       disc('#E0A23A', m + 23, n - 42, 5 + Math.sin(t * 22) * 2);
+    },
+    bomb: function (x, y, w, h, p, t) {
+      var m = x + w / 2, n = y + h / 2 + 10;
+      ctx.lineCap = 'round'; ctx.strokeStyle = '#A9672F'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(m + 20, n - 34); ctx.quadraticCurveTo(m + 28, n - 58, m + 46, n - 48); ctx.stroke();
+      disc('#22333F', m, n, 38); shape('#3C5361', [m + 8, n - 38, m + 24, n - 46, m + 34, n - 30, m + 20, n - 22]);
+      disc('#8FA3AB', m - 14, n - 14, 8);
+      disc('#E0A23A', m + 47, n - 48, 8 + Math.sin(t * 22) * 3);
     }
   };
   // Pieces that never move are painted once at each size and then copied, which is much quicker on phones.
@@ -501,7 +508,7 @@ window.BAD_ROAD_DRAW = (function () {
   function pieceIcon(canvas, kind) {
     var s = PIECES.size(kind, 0), w = s.w * C, h = s.h * C, extra = kind === 'lift' ? 34 : kind === 'slide' ? 40 : kind === 'elk' ? 14 : 0, low = kind === 'slide' ? 34 : 0;
     onto(canvas, 120, 84, function () {
-      var k = Math.min(100 / w, 70 / (h + extra + low), 1);
+      var k = kind === 'bomb' ? 0.62 : Math.min(100 / w, 70 / (h + extra + low), 1); // The bomb's space is its blast, far bigger than its picture.
       ctx.translate(60 - w * k / 2, 42 - (h - extra + low) * k / 2); ctx.scale(k, k);
       piece({ kind: kind, x: 0, y: 0, turn: 0, id: 0 }, kind === 'lift' ? 1 : 0.35);
       if (kind === 'weed') outlined(function () { SHOTS[kit.weed](w + 4, h / 2, 16, 0); });

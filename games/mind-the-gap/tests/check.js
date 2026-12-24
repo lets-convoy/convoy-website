@@ -16,14 +16,14 @@ window.BAD_ROAD_TRAILS.filter(function (t) { return !process.argv[4] || t.name.i
     var pieces = [], points = [0, 0, 0, 0], line = plan.path, id = 1, hopeless = false, round = 0;
     while (!R.over(points, round)) {
       round++; tally.rounds++;
-      var offers = R.offers(4, round, hopeless, Math.random, trail);
+      var offers = R.offers(4, round, hopeless, Math.random, trail, pieces.length);
       R.order(points).forEach(function (who) {
-        var i = B.choose(offers, hopeless), o = offers[i]; o.taken = true;
+        var i = B.choose(offers, hopeless, pieces.length), o = offers[i]; o.taken = true;
         var place = new B.Placer(trail, pieces, o.kind, line, start), at = performance.now();
         place.run(1e9); tally.slow = Math.max(tally.slow, performance.now() - at); tally.place += performance.now() - at;
         tally.placed++;
         if (!place.best) { tally.bad++; return; }
-        if (o.kind === 'blast') pieces = pieces.filter(function (p) { return place.best.hits.indexOf(p) < 0; });
+        if (P.KINDS[o.kind].type === 'tool') pieces = pieces.filter(function (p) { return place.best.hits.indexOf(p) < 0; });
         else pieces.push(Object.assign({ id: id++, owner: who }, place.best));
       });
       var world = P.world(trail, pieces), open = new B.Plan(world, start, {});
