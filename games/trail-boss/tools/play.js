@@ -208,8 +208,9 @@ async function rough(browser) {
   await page.keyboard.press('Escape'); g = await get(page); if (g.state !== 'menu') wrong('Escape left the menu');
   await page.keyboard.press('Space');
   for (i = 0; i < 400; i++) await page.keyboard.press(['1', '2', '3', 'Space', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'z', 'r', 'h', 'w', 'a', 's', 'd', 'Tab', 'Enter', 'Escape', 'p', 'm'][Math.floor(Math.random() * 20)]);
-  g = await get(page); if (!/playing|paused|over|menu/.test(g.state)) wrong('mashing keys broke it');
+  await page.waitForTimeout(500);
   if (await page.evaluate(function () { return !/trail-boss\/index\.html$/.test(location.href); })) { console.log('rough: mashing Tab and Enter followed the All games link, as it should'); await page.goto(URL); }
+  g = await get(page); if (!/playing|paused|over|menu/.test(g.state)) wrong('mashing keys broke it');
   // Undo and restart.
   await page.evaluate(function () { window.TRAIL_GAME.load(5); });
   var start = (await get(page)).s.join();
