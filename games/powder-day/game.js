@@ -72,7 +72,7 @@
     state = 'menu'; paused = ''; match = null; build = null; heat = null; SOUND.skis(0);
     $('hud').hidden = $('builder').hidden = $('touch').hidden = true;
     demo();
-    show('Powder Day', 'Build a ski run for the others, then race down theirs. Mind the bear.', 'Start', start);
+    show('Powder Day', 'Build a ski run, then race the others down everyone’s.', 'Start', start);
     var rows = function (focus) {
       $('body').innerHTML = '';
       seats.forEach(function (seat, i) {
@@ -109,9 +109,11 @@
   }
 
   function start() {
-    var players = seats.filter(function (s) { return s.role !== 'off'; }).map(function (s, i) { return { look: s.look, cpu: s.role === 'computer', points: 0, tricks: 0, crashes: 0, caught: 0 }; });
+    var players = seats.filter(function (s) { return s.role !== 'off'; }).map(function (s, i) { return { look: s.look, cpu: s.role === 'computer', points: 0, tricks: 0, crashes: 0 }; });
     if (players.length < 2) { $('note').textContent = 'Add at least one more skier.'; return; }
-    match = { players: players, round: 1, rounds: players.length > 3 ? 2 : 3, seed: Math.floor(Math.random() * 1e9) };
+    // Everyone skis every run, so people taking turns on one device get fewer rounds.
+    var people = players.filter(function (p) { return !p.cpu; }).length;
+    match = { players: players, round: 1, rounds: people > 3 ? 1 : people > 2 || players.length > 3 ? 2 : 3, seed: Math.floor(Math.random() * 1e9) };
     if (touch.matches && root.requestFullscreen && !document.fullscreenElement) try { root.requestFullscreen().catch(function () {}); } catch (e) {}
     round();
   }
@@ -124,7 +126,7 @@
     var p = match.players[i], random = BOTS.seeded(match.seed + match.round * 101 + i);
     if (p.cpu) { finishCourse(i, BOTS.fill([], BOTS.hand(), random)); return; }
     state = 'handover'; heat = null; $('hud').hidden = $('touch').hidden = $('builder').hidden = true;
-    show('Round ' + match.round + ' of ' + match.rounds, (humans() > 1 ? name(i) + ', build' : 'Build') + ' your ski run. The others have to get down it, and you’ll drive the bear.', 'Build', function () {
+    show('Round ' + match.round + ' of ' + match.rounds, (humans() > 1 ? name(i) + ', build' : 'Build') + ' your ski run. Everyone has to get down it, you too.', 'Build', function () {
       state = 'build'; hidePanel();
       build = { i: i, pieces: [], left: {}, tool: 'kicker', time: BUILD_TIME, random: random, camY: SIM.CLEAR_TOP + 14, ghost: null, drag: null, half: 20 };
       SIM.ORDER.forEach(function (k) { build.left[k] = SIM.PIECES[k].hand; });
@@ -214,77 +216,50 @@
 
   // ---------- Skiing ----------
 
-  // One person at a time, with all the computer's skiers in the first turn. Earlier turns come back as ghosts.
+  // Everyone skis every run. One person at a time, with all the computer's skiers in the first turn.
+  // Earlier turns come back as ghosts.
   function ski(c) {
     match.course = c;
-    var course = match.courses[c], others = match.players.map(function (p, i) { return i; }).filter(function (i) { return i !== c; });
-    var people = others.filter(function (i) { return !match.players[i].cpu; }), cpus = others.filter(function (i) { return match.players[i].cpu; });
-    course.queue = people.length ? people.map(function (i, n) { return n ? [i] : [i].concat(cpus); }) : [cpus];
+    var all = match.players.map(function (p, i) { return i; });
+    var people = all.filter(function (i) { return !match.players[i].cpu; }), cpus = all.filter(function (i) { return match.players[i].cpu; });
+    match.courses[c].queue = people.map(function (i, n) { return n ? [i] : [i].concat(cpus); });
     turn();
   }
   function turn() {
-    var course = match.courses[match.course], ids = course.queue.shift(), owner = course.owner;
-    var me = match.players[ids[0]].cpu ? -1 : ids[0], driver = match.players[owner].cpu ? -1 : owner;
+    var course = match.courses[match.course], ids = course.queue.shift(), owner = course.owner, me = ids[0];
     var run = new SIM.Run(course.course, ids);
-    heat = { run: run, me: me, driver: driver, bots: {}, count: 2.4, ended: 0, steering: 0, trace: {}, tick: 0, said: {} };
+    heat = { run: run, me: me, bots: {}, count: 2.4, ended: 0, trace: {}, tick: 0 };
     ids.forEach(function (i) { heat.trace[i] = []; if (match.players[i].cpu) heat.bots[i] = new BOTS.Skier(STYLES[i], 'normal', match.seed + match.round * 17 + i * 5 + match.course); });
     state = 'ready'; $('hud').hidden = $('touch').hidden = true; puffs = []; pops = []; tracks = [];
     skiView(); v.camX = 0; v.camY = 4; follow(1);
-    var title = owner === me ? '' : who(owner) === 'You' ? 'Your mountain' : name(owner) + '’s mountain';
-    var line = me >= 0 ? (humans() > 1 ? name(me) + ', you’re up.' : 'You’re up.') + (driver >= 0 && driver !== me ? ' ' + name(driver) + ' has the bear.' : '') :
-      driver >= 0 ? (humans() > 1 ? name(driver) + ', you’re' : 'You’re') + ' the bear. Catch them.' : 'The computer’s skiers head down.';
-    show(title, line, 'Drop in', function () {
+    show(who(owner) === 'You' ? 'Your mountain' : name(owner) + '’s mountain', humans() > 1 ? name(me) + ', you’re up.' : 'You’re up.', 'Drop in', function () {
       state = 'ski'; hidePanel(); owed = 0; keys = {}; releaseTouch();
       $('hud').hidden = false; $('label-a').textContent = 'Time'; $('label-b').textContent = 'Tricks'; $('label-c').textContent = 'Speed +';
-      $('touch').hidden = !(touch.matches && (heat.me >= 0 || heat.driver >= 0));
-      var bearOnly = heat.me < 0;
-      $('jump').textContent = bearOnly ? 'Lunge' : 'Jump'; $('grab').hidden = bearOnly;
+      $('touch').hidden = !touch.matches;
     });
-    if (me >= 0) $('keys').textContent = touch.matches ? 'Pull the stick down to tuck. In the air it spins and flips.' :
-      driver >= 0 && driver !== me ? 'Skier: WASD, Space, Shift. Bear: arrows and Enter.' : 'A D steer, S tuck, Space jump. In the air: A D spin, W S flip, Shift grab.';
-    else if (driver >= 0) $('keys').textContent = touch.matches ? 'Steer with the stick. Lunge when you’re close.' : 'A D or arrows steer the bear. Space lunges.';
+    $('keys').textContent = touch.matches ? 'Pull the stick down to tuck. In the air it spins and flips.' : 'A D steer, S tuck, Space jump. In the air: A D spin, W S flip, Shift grab.';
   }
 
   // ---------- Input ----------
 
-  var LEFT = ['KeyA'], RIGHT = ['KeyD'], UP = ['KeyW'], DOWN = ['KeyS'];
-  function any(list) { return list.some(function (k) { return keys[k]; }); }
+  function down(codes) { return codes.some(function (k) { return keys[k]; }); }
   function pads() { try { return [].filter.call(navigator.getGamepads(), function (p) { return p && p.connected; }); } catch (e) { return []; } }
   function padInput(p) {
-    function down(i) { return !!p.buttons[i] && p.buttons[i].pressed; }
-    var x = (down(15) ? 1 : 0) - (down(14) ? 1 : 0), y = (down(13) ? 1 : 0) - (down(12) ? 1 : 0);
+    function held(i) { return !!p.buttons[i] && p.buttons[i].pressed; }
+    var x = (held(15) ? 1 : 0) - (held(14) ? 1 : 0), y = (held(13) ? 1 : 0) - (held(12) ? 1 : 0);
     if (!x && Math.abs(p.axes[0]) > 0.25) x = p.axes[0];
     if (!y && Math.abs(p.axes[1]) > 0.45) y = p.axes[1];
-    return { x: x, y: y, jump: down(0), grab: down(2) };
+    return { x: x, y: y, jump: held(0), grab: held(2) };
   }
   function mix(a, b) { return { x: Math.abs(b.x) > Math.abs(a.x) ? b.x : a.x, y: Math.abs(b.y) > Math.abs(a.y) ? b.y : a.y, jump: a.jump || b.jump, grab: a.grab || b.grab }; }
-  // set: 'all' keys, the left hand's ('skier') or the arrows ('bear').
-  function keyInput(set) {
-    var arrows = set !== 'skier', wasd = set !== 'bear';
-    var l = (wasd && any(LEFT)) || (arrows && keys.ArrowLeft), r = (wasd && any(RIGHT)) || (arrows && keys.ArrowRight);
-    var u = (wasd && any(UP)) || (arrows && keys.ArrowUp), d = (wasd && any(DOWN)) || (arrows && keys.ArrowDown);
-    return {
-      x: (r ? 1 : 0) - (l ? 1 : 0), y: (d ? 1 : 0) - (u ? 1 : 0),
-      jump: !!((wasd && keys.Space) || (arrows && (keys.Enter || (set === 'all' && keys.Space)))),
-      grab: !!((wasd && (keys.ShiftLeft || keys.KeyE || keys.KeyJ)) || (set === 'all' && keys.ShiftRight))
+  // One person skis at a time, so every key, the screen and any controller all drive them.
+  function input() {
+    var keyboard = {
+      x: (down(['KeyD', 'ArrowRight']) ? 1 : 0) - (down(['KeyA', 'ArrowLeft']) ? 1 : 0),
+      y: (down(['KeyS', 'ArrowDown']) ? 1 : 0) - (down(['KeyW', 'ArrowUp']) ? 1 : 0),
+      jump: down(['Space']), grab: down(['ShiftLeft', 'ShiftRight', 'KeyE', 'KeyJ'])
     };
-  }
-  function touchInput() { return { x: stick.x, y: stick.y, jump: pressed.jump, grab: pressed.grab }; }
-  function inputs() {
-    var me = heat.me, driver = heat.driver, two = me >= 0 && driver >= 0 && me !== driver, list = pads(), mine = null, bear = null;
-    if (me >= 0) {
-      mine = mix(keyInput(two ? 'skier' : 'all'), touchInput());
-      if (list[0]) mine = mix(mine, padInput(list[0]));
-    }
-    if (driver >= 0 && driver !== me) {
-      var b = two ? keyInput('bear') : mix(keyInput('all'), touchInput());
-      var p = list[two ? 1 : 0];
-      if (p) b = mix(b, padInput(p));
-      // Whenever the builder isn't touching anything, the bear hunts by itself.
-      if (b.x || b.jump) heat.steering = 1.5;
-      if (heat.steering > 0) { heat.steering -= SIM.STEP; bear = b; }
-    }
-    return { mine: mine, bear: bear };
+    return pads().map(padInput).reduce(mix, mix(keyboard, { x: stick.x, y: stick.y, jump: pressed.jump, grab: pressed.grab }));
   }
 
   function releaseTouch() { stick.x = stick.y = 0; stick.id = null; pressed.jump = pressed.grab = false; $('jump').classList.remove('held'); $('grab').classList.remove('held'); knob(0, 0); }
@@ -359,7 +334,7 @@
       else if (c === 'ArrowRight' || c === 'KeyD') cursor(1, 0);
       else if (c === 'ArrowUp' || c === 'KeyW') cursor(0, -step);
       else if (c === 'ArrowDown' || c === 'KeyS') cursor(0, step);
-      else if (/^Digit[1-8]$/.test(c)) { build.tool = SIM.ORDER[+c.slice(5) - 1]; tray(); tip(); }
+      else if (/^Digit[1-7]$/.test(c)) { build.tool = SIM.ORDER[+c.slice(5) - 1]; tray(); tip(); }
       else if (c === 'KeyQ' || c === 'KeyE') cycle(c === 'KeyQ' ? -1 : 1);
       // Space places, unless a button has the focus.
       else if (c === 'Space' && !/BUTTON|A/.test(document.activeElement.tagName) && build.ghost) placeAt(build.ghost.x, build.ghost.y);
@@ -424,20 +399,15 @@
     else if (e.type === 'land') { if (mine) SOUND.land(); for (var i = 0; i < 6; i++) puff(s.x, s.y, 0.5); }
     else if (e.type === 'trick') { if (mine) { SOUND.trick(e.mult); pop(s.x, s.y, e.name + ' +' + e.points, '#A9672F'); } }
     else if (e.type === 'bank') { if (mine) { SOUND.bank(); pop(s.x, s.y - 2, 'Banked ' + e.points, '#22333F'); } }
-    else if (e.type === 'crash') { for (i = 0; i < 12; i++) puff(s.x, s.y, 1); if (mine) { SOUND.crash(); shake = 1; if (e.why !== 'The bear got you') banner(e.why, 1.4); if (navigator.vibrate && touch.matches) navigator.vibrate(60); } }
-    else if (e.type === 'wake') { SOUND.wake_bear(); banner(mine ? 'Something’s waking up behind you' : e.who >= 0 && heat.me < 0 ? 'The bear is up' : 'The bear is up', 1.6, true); }
-    else if (e.type === 'chase') { if (mine) banner('Bear! Tuck or dodge', 1.8, true); }
-    else if (e.type === 'caught') { SOUND.caught(); shake = 1; banner(mine ? 'The bear got you' : 'The bear got ' + name(e.who), 2, true); for (i = 0; i < 20; i++) puff(s.x, s.y, 1.4); }
-    else if (e.type === 'tired') { if (mine) banner('You lost the bear', 1.4); else if (heat.me < 0) banner('The bear gave up', 1.4); }
+    else if (e.type === 'crash') { for (i = 0; i < 12; i++) puff(s.x, s.y, 1); if (mine) { SOUND.crash(); shake = 1; banner(e.why, 1.4); if (navigator.vibrate && touch.matches) navigator.vibrate(60); } }
     else if (e.type === 'finish' && mine) { banner('Down in ' + s.time.toFixed(1) + ' seconds', 2); SOUND.bank(); }
   }
 
   function follow(snap) {
-    var run = heat.run, f = heat.me >= 0 ? skierOf(heat.me) : null;
-    if (!f) f = run.bear.state === 'chase' ? skierOf(run.bear.target) : run.skiers.filter(function (s) { return !s.done; }).sort(function (a, b) { return b.y - a.y; })[0] || run.skiers[0];
+    var f = skierOf(heat.me);
     var room = Math.max(0, 18 - W / 2 / v.k), x = Math.max(-room, Math.min(room, f.x));
     v.camX += (x - v.camX) * (snap || 0.12);
-    v.camY = snap ? f.y : v.camY + (f.y - v.camY) * (heat.me >= 0 ? 1 : 0.15);
+    v.camY = f.y;
   }
 
   function step(dt) {
@@ -445,10 +415,10 @@
     owed += dt;
     while (owed >= SIM.STEP && !run.over) {
       owed -= SIM.STEP;
-      var mine = inputs(), all = {};
-      if (heat.me >= 0) all[heat.me] = mine.mine;
+      var all = {};
+      all[heat.me] = input();
       run.skiers.forEach(function (s) { if (heat.bots[s.id]) all[s.id] = s.done ? { x: 0, y: 0 } : heat.bots[s.id].step(run, s, SIM.STEP); });
-      run.step(all, mine.bear);
+      run.step(all);
       if (++heat.tick % 4 === 0) run.skiers.forEach(function (s) { heat.trace[s.id].push([s.x, s.y, s.z, s.a + s.spin, s.flip, s.down, s.done]); });
       run.events.splice(0).forEach(handle);
     }
@@ -459,14 +429,14 @@
     });
     if (tracks.length > 900) tracks.splice(0, tracks.length - 900);
     follow();
-    var me = heat.me >= 0 ? skierOf(heat.me) : null;
+    var me = skierOf(heat.me);
     SOUND.skis(me && !me.done && !me.air && me.down <= 0 ? me.v : 0, me && !me.rail);
     hud(me);
     if (run.over) { heat.ended += dt; if (heat.ended > 1.6) endTurn(); }
   }
   function text(id, value) { if ($(id).textContent !== String(value)) $(id).textContent = value; }
   function hud(me) {
-    var s = me || heat.run.skiers[0];
+    var s = me;
     text('stat-a', (s.done ? s.time : heat.run.time).toFixed(1));
     text('stat-b', s.style.toLocaleString()); text('stat-c', Math.round(s.fast));
     var show = me && me.chain > 0;
@@ -479,7 +449,7 @@
     heat.run.skiers.forEach(function (s) {
       course.results.push(SIM.result(s, course.par));
       course.tracks[s.id] = heat.trace[s.id];
-      var p = match.players[s.id]; p.crashes += s.crashes; p.caught += s.caught; p.tricks += Object.keys(s.used).filter(function (k) { return !/^gate|Gate|Close/.test(k); }).length;
+      var p = match.players[s.id]; p.crashes += s.crashes; p.tricks += Object.keys(s.used).filter(function (k) { return !/^gate|Gate|Close/.test(k); }).length;
     });
     SOUND.skis(0);
     if (course.queue.length) turn(); else courseResults();
@@ -487,9 +457,9 @@
   function courseResults() {
     var course = match.courses[match.course], owner = course.owner, results = SIM.standings(course.results).sort(function (a, b) { return b.total - a.total; });
     state = 'results'; $('hud').hidden = $('touch').hidden = true;
-    var caught = 0, crashes = 0;
-    results.forEach(function (r) { match.players[r.id].points += r.total; caught += r.caught; crashes += r.crashes; });
-    var pay = caught * SIM.SCORE.catchPay + crashes * SIM.SCORE.trap;
+    var crashes = 0;
+    results.forEach(function (r) { match.players[r.id].points += r.total; if (r.id !== owner) crashes += r.crashes; });
+    var pay = crashes * SIM.SCORE.trap;
     match.players[owner].points += pay;
     var more = match.course + 1 < match.players.length;
     show(who(owner) === 'You' ? 'Your mountain' : name(owner) + '’s mountain', '', 'Next', function () { if (more) ski(match.course + 1); else roundResults(); });
@@ -499,10 +469,9 @@
       if (r.speed) bits.push('speed +' + r.speed);
       if (r.place) bits.push('order +' + r.place);
       if (r.crashes) bits.push(r.crashes + (r.crashes > 1 ? ' crashes' : ' crash') + ' −' + r.crashes * SIM.SCORE.crash);
-      if (r.caught) bits.push('caught −' + SIM.SCORE.caught);
       row(match.players[r.id].look, who(r.id), bits.join(', '), points(r.total));
     });
-    row(match.players[owner].look, who(owner) + ' built it', caught || crashes ? (caught ? 'Bear caught ' + caught + '. ' : '') + (crashes ? crashes + (crashes > 1 ? ' crashes' : ' crash') + '.' : '') : 'Everyone got down clean.', points(pay));
+    row(match.players[owner].look, who(owner) + ' built it', crashes ? 'The others crashed ' + (crashes > 1 ? crashes + ' times.' : 'once.') : 'The others got down clean.', points(pay));
   }
   function ranked() { return match.players.map(function (p, i) { return i; }).sort(function (a, b) { return match.players[b].points - match.players[a].points; }); }
   function roundResults() {
@@ -559,17 +528,10 @@
           if (s.id === heat.me && run.skiers.length > 1) { var X = D.sx(v, s.x), Y = D.sy(v, s.y) - s.z * v.k - v.k * 2.9; D.shape('#A9672F', [X - 6, Y - 7, X + 6, Y - 7, X, Y + 1]); }
         } });
       });
-      var b = run.bear;
-      if (b.state === 'chase' || b.state === 'eat') extra.push({ y: b.y, draw: function () { D.bear(v, b, clock); } });
     }
     D.standing(v, course, extra);
     puffs.forEach(function (p) { ctx.globalAlpha = Math.max(0, 0.9 - p.age * 1.6); D.disc('#FFFFFF', D.sx(v, p.x), D.sy(v, p.y) - p.age * v.k, v.k * 0.18 * p.size * (1 + p.age * 2)); });
     ctx.globalAlpha = 1;
-    if (heat && !build) {
-      // A bear just off the top of the screen still shows where it is.
-      var bear = heat.run.bear;
-      if (bear.state === 'chase' && D.sy(v, bear.y) < skyHeight()) { var bx = D.sx(v, bear.x), by = skyHeight() + 14; D.disc('#A3352A', bx, by, 13); D.shape('#FBF6EA', [bx - 5, by + 3, bx, by - 6, bx + 5, by + 3]); }
-    }
     ctx.textAlign = 'center'; ctx.font = '800 ' + Math.max(16, v.k) + 'px Rokkitt, Rockwell, Georgia, serif';
     pops.forEach(function (p) {
       var X = Math.max(80, Math.min(W - 80, D.sx(v, p.x))), Y = D.sy(v, p.y) - v.k * 3 - p.age * 30;
@@ -583,7 +545,6 @@
       var top = skyHeight() + 34, tall = H * 0.3, lx = W - 12;
       D.line('#3C5361', 3, [lx, top, lx, top + tall]);
       heat.run.skiers.forEach(function (s) { var c = D.LOOKS[match.players[s.id].look]; D.disc(c.jacket, lx, top + tall * s.y / SIM.LENGTH, s.id === heat.me ? 6 : 4); });
-      if (heat.run.bear.state !== 'gone') D.disc('#7A4A2B', lx - 9, top + tall * (heat.run.bear.state === 'asleep' ? heat.run.den.y : heat.run.bear.y) / SIM.LENGTH, 4);
     }
     if (state === 'ski' && heat.count > 0) {
       ctx.font = '800 ' + Math.min(W, H) * 0.22 + 'px Rokkitt, Rockwell, Georgia, serif';
@@ -602,7 +563,7 @@
     // The whole run down the right-hand side.
     var tall = H - $('builder').offsetHeight - 70, top = 62, x = W - 26;
     ctx.fillStyle = '#FBF6EA'; ctx.fillRect(x, top, 20, tall); ctx.strokeStyle = '#22333F'; ctx.lineWidth = 2; ctx.strokeRect(x, top, 20, tall);
-    var colors = { kicker: '#A9672F', rail: '#22333F', gate: '#A3352A', grove: '#2F5446', rocks: '#3C5361', moguls: '#8FA3AB', ice: '#6FA0B0', den: '#7A4A2B' };
+    var colors = { kicker: '#A9672F', rail: '#22333F', gate: '#A3352A', grove: '#2F5446', rocks: '#3C5361', moguls: '#8FA3AB', ice: '#6FA0B0' };
     course.pieces.forEach(function (p) { ctx.fillStyle = colors[p.kind]; ctx.fillRect(x + 10 + p.x / SIM.HALF * 8 - 2, top + p.y / SIM.LENGTH * tall - 2, 4, 4); });
     ctx.strokeStyle = '#E0A23A'; ctx.lineWidth = 3;
     ctx.strokeRect(x - 1, top + Math.max(0, build.camY - build.half) / SIM.LENGTH * tall, 22, Math.min(1, 2 * build.half / SIM.LENGTH) * tall);
@@ -627,7 +588,7 @@
         var was = Math.ceil(heat.count / 0.8);
         heat.count -= dt;
         if (Math.ceil(heat.count / 0.8) !== was) SOUND.count(heat.count <= 0);
-        hud(heat.me >= 0 ? skierOf(heat.me) : null);
+        hud(skierOf(heat.me));
       } else step(dt);
     }
     if (bannerFor > 0 && (bannerFor -= dt) <= 0) $('banner').hidden = true;

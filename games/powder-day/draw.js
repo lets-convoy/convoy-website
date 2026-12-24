@@ -180,11 +180,6 @@ window.POWDER_DRAW = (function () {
       shape('#A9672F', [-0.55, -half - 0.1, 0.55, -half - 0.1, 0.22, -half - 0.75, -0.22, -half - 0.75]);
     },
     gate: function () { flag(-2.3, '#A3352A'); flag(2.3, '#3C5361'); },
-    den: function () {
-      shape('#3C5361', [-2.4, 0.3, -2.1, -1.5, -0.8, -2.5, 0.9, -2.3, 2.1, -1.3, 2.4, 0.3]);
-      shape('#111B22', [-1.1, 0.3, -0.9, -0.9, 0, -1.4, 0.9, -0.9, 1.1, 0.3]);
-      shape(PALE, [-1.6, -2, -0.8, -2.5, 0.9, -2.3, 1.5, -1.85, 0.3, -1.8, -0.6, -1.95]);
-    },
     tree: function () { pine(0, 0, 1); },
     cat: function () { snowcat(0, 0); }
   };
@@ -203,7 +198,7 @@ window.POWDER_DRAW = (function () {
     }
   };
   // How far above and below its middle each picture reaches, for the sprites.
-  var BOX = { grove: [3.5, 5.5, 2.5], rocks: [2.5, 1.8, 1.2], kicker: [3, 2.7, 1.2], rail: [1, 7, 5.8], gate: [3.8, 2.7, 0.5], den: [3, 3, 0.8], tree: [1.7, 4.7, 0.5], cat: [2.8, 3, 1] };
+  var BOX = { grove: [3.5, 5.5, 2.5], rocks: [2.5, 1.8, 1.2], kicker: [3, 2.7, 1.2], rail: [1, 7, 5.8], gate: [3.8, 2.7, 0.5], tree: [1.7, 4.7, 0.5], cat: [2.8, 3, 1] };
 
   // Many small outlined things are slow to draw, so each is drawn once to a spare canvas and reused.
   var sprites = {}, spriteK = 0;
@@ -287,27 +282,5 @@ window.POWDER_DRAW = (function () {
     });
   }
 
-  // A shaggy brown bear, galloping downhill towards us.
-  function bear(v, b, time) {
-    var u = v.k * 1.25, gallop = Math.sin(time * 14), eating = b.state === 'eat';
-    ctx.save(); ctx.translate(sx(v, b.x), sy(v, b.y)); ctx.scale(u, u);
-    oval('rgba(17,27,34,.18)', 0, 0.1, 1.2, 0.5);
-    ctx.translate(0, eating ? 0 : -Math.abs(gallop) * 0.25);
-    outlined(function () {
-      var coat = '#7A4A2B', dark = '#5A3320';
-      [[-0.85, -0.35, 1], [0.85, -0.35, -1], [-0.6, -1.1, -1], [0.6, -1.1, 1]].forEach(function (l) { line(dark, 0.45, [l[0] * 0.7, l[1] - 0.4, l[0], l[1] + (eating ? 0.35 : gallop * l[2] * 0.3 + 0.2)]); });
-      oval(coat, 0, -1.25, 1.1, 0.95);
-      disc(coat, 0, -0.95, 0.68);
-      disc(coat, -0.52, -1.48, 0.26); disc(coat, 0.52, -1.48, 0.26);
-      disc(dark, -0.52, -1.48, 0.12); disc(dark, 0.52, -1.48, 0.12);
-      oval('#C98529', 0, -0.66, 0.36, 0.3);
-      oval('#111B22', 0, -0.8, 0.15, 0.1);
-      disc('#111B22', -0.27, -1.12, 0.09); disc('#111B22', 0.27, -1.12, 0.09);
-      line('#111B22', 0.06, [-0.42, -1.33, -0.16, -1.24]); line('#111B22', 0.06, [0.42, -1.33, 0.16, -1.24]);
-      line('#111B22', 0.05, [-0.14, -0.55, 0, -0.5 + (b.lunge > 0 ? 0.12 : 0), 0.14, -0.55]);
-    });
-    ctx.restore();
-  }
-
-  return { BOX: BOX, use: use, dpr: dpr, LOOKS: LOOKS, skier: skier, portrait: portrait, ground: ground, standing: standing, bear: bear, skyline: skyline, put: put, sx: sx, sy: sy, SQUASH: SQUASH, outlined: outlined, disc: disc, oval: oval, line: line, shape: shape };
+  return { BOX: BOX, use: use, dpr: dpr, LOOKS: LOOKS, skier: skier, portrait: portrait, ground: ground, standing: standing, skyline: skyline, put: put, sx: sx, sy: sy, SQUASH: SQUASH, outlined: outlined, disc: disc, oval: oval, line: line, shape: shape };
 })();

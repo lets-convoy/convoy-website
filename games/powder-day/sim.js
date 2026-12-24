@@ -10,9 +10,8 @@
     push: 9, friction: 1, drag: 0.030, tuckDrag: 0.016, brake: 9, turn: 2.6, tuckTurn: 1.7, settle: 1.2, maxTurn: 1.45,
     hop: 4.2, gravity: 12, spin: 7.6, flip: 7.2, assist: 4.5, spinSlack: 0.65, flipSlack: 0.8, down: 1.3, safe: 1.4, radius: 0.35, fast: 18
   };
-  var BEAR = { speed: 18.5, side: 7, warn: 1.3, chase: 8, start: 11, lunge: 28, lungeFor: 0.6, rest: 3, reach: 1.1 };
   var SCORE = {
-    pace: 1600, drop: 2, place: [500, 250, 100, 50], fast: 30, crash: 150, caught: 600, catchPay: 250, trap: 40,
+    pace: 1600, drop: 2, place: [500, 250, 100, 50], fast: 30, crash: 150, trap: 40,
     spin: [0, 50, 110, 200, 320, 460], flip: [0, 170, 440, 800], grab: 60, grabRate: 110, rail: 70, gate: 70, close: 30,
     hold: 3, maxMult: 3
   };
@@ -25,10 +24,9 @@
     grove: { name: 'Trees', w: 5, h: 3, hand: 8, tip: 'Three trees. Go around.' },
     rocks: { name: 'Rocks', w: 4, h: 2, hand: 5, tip: 'Low enough to jump.' },
     moguls: { name: 'Moguls', w: 8, h: 12, hand: 3, tip: 'Bumps that slow a skier down.' },
-    ice: { name: 'Ice', w: 8, h: 14, hand: 2, tip: 'Hard to turn and no braking.' },
-    den: { name: 'Bear den', w: 3, h: 3, hand: 1, tip: 'The bear wakes when a skier passes it.' }
+    ice: { name: 'Ice', w: 8, h: 14, hand: 2, tip: 'Hard to turn and no braking.' }
   };
-  var ORDER = ['kicker', 'rail', 'gate', 'grove', 'rocks', 'moguls', 'ice', 'den'];
+  var ORDER = ['kicker', 'rail', 'gate', 'grove', 'rocks', 'moguls', 'ice'];
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
@@ -91,24 +89,21 @@
     return {
       id: i, x: x, y: 0, z: 0, vz: 0, a: 0, v: 3, air: false, rail: null, spin: 0, flip: 0, grabT: 0, grabbing: false,
       down: 0, safe: 0, done: false, time: 0, style: 0, pending: 0, chain: 0, hold: 0, fast: 0, speed: 0,
-      crashes: 0, caught: 0, seen: {}, used: {}, held: { x: 0, y: 0 }, jumpWas: false, tuck: false
+      crashes: 0, seen: {}, used: {}, held: { x: 0, y: 0 }, jumpWas: false, tuck: false
     };
   }
 
-  // One heat: a course and whoever is skiing it. owner is who built it.
+  // One heat: a course and whoever is skiing it.
   function Run(course, ids) {
     this.course = course; this.time = 0; this.over = false; this.events = [];
     var n = ids.length;
     this.skiers = ids.map(function (id, i) { return skier(id, (i - (n - 1) / 2) * 2.2); });
-    var things = [], den = null;
+    var things = [];
     course.pieces.forEach(function (p, i) {
       solids(p).forEach(function (s) { s.i = i; things.push(s); });
-      if (p.kind === 'den') den = p;
     });
     things.sort(function (a, b) { return a.y - b.y; });
     this.things = things;
-    this.den = den || { kind: 'den', x: -HALF + 2, y: LENGTH * 0.55 };
-    this.bear = { state: 'asleep', x: this.den.x, y: this.den.y, t: 0, target: -1, lunge: 0, rest: 0, got: {}, had: {} };
   }
   var R = Run.prototype;
 
@@ -254,66 +249,12 @@
     s.rail = p; s.air = false; s.grind = 0; this.say('grind', s);
   };
 
-  // The bear. Whoever built the course may steer it: input.x from -1 to 1, and input.jump to lunge.
-  // It hunts each skier once: after a chase it lies in wait for the next one past its den.
-  R.stepBear = function (input, dt) {
-    var b = this.bear, self = this;
-    function free(s) { return !s.done && !b.got[s.id]; }
-    function byId(id) { for (var i = 0; i < self.skiers.length; i++) if (self.skiers[i].id === id) return self.skiers[i]; return null; }
-    if (b.state === 'asleep') {
-      var first = this.skiers.filter(function (s) { return free(s) && !b.had[s.id] && s.y > self.den.y + 3; })[0];
-      if (first) { b.state = 'warn'; b.t = BEAR.warn; b.target = first.id; this.say('wake', first); }
-      return;
-    }
-    var s = byId(b.target);
-    if (b.state === 'warn') {
-      b.t -= dt;
-      if (b.t <= 0) { b.state = 'chase'; b.t = BEAR.chase; b.x = this.den.x; b.y = s.y - BEAR.start; b.lunge = 0; b.had[s.id] = true; this.say('chase', s); }
-      return;
-    }
-    if (b.state === 'eat') { b.t -= dt; if (b.t <= 0) b.state = 'asleep'; return; }
-    // Chasing: a skier who's down comes first, then the nearest one ahead. With nobody ahead it goes back for its own.
-    var down = null, near = null;
-    this.skiers.forEach(function (o) {
-      if (!free(o) || o.y < self.den.y) return;
-      if (o.down > 0 && (!down || Math.abs(o.y - b.y) < Math.abs(down.y - b.y))) down = o;
-      if (o.y > b.y - 1 && (!near || o.y < near.y)) near = o;
-    });
-    if (down || near) { s = down || near; b.target = s.id; b.had[s.id] = true; }
-    b.t -= dt;
-    if (b.t <= 0 || !free(s)) { b.state = 'asleep'; this.say('tired', s); return; }
-    var steer = input ? clamp(input.x, -1, 1) : clamp((s.x - b.x) / 2, -1, 1);
-    if (b.rest > 0) b.rest -= dt;
-    var want = input ? input.jump : Math.abs(s.x - b.x) < 2 && s.y - b.y < 7 && s.y > b.y;
-    if (want && b.rest <= 0 && b.lunge <= 0) { b.lunge = BEAR.lungeFor; b.rest = BEAR.rest; this.say('lunge', s); }
-    var speed = BEAR.speed;
-    if (b.lunge > 0) { b.lunge -= dt; speed = BEAR.lunge; }
-    b.x = clamp(b.x + steer * BEAR.side * dt, -HALF, HALF);
-    // It can't run past someone lying in the snow, or leave them behind: it pulls up level and comes for them.
-    if (s.down > 0 || s.y < b.y - 1) b.y += clamp(s.y - b.y, -speed * dt, speed * dt);
-    else b.y += speed * dt;
-    // It never falls hopelessly behind.
-    b.y = Math.max(b.y, s.y - BEAR.start - 5);
-    for (var i = 0; i < this.skiers.length; i++) {
-      var o = this.skiers[i], lying = o.down > 0;
-      // Up in the air, on a rail, or just back on their feet, a skier is safe.
-      if (!free(o) || Math.hypot(o.x - b.x, o.y - b.y) >= BEAR.reach + SKI.radius || !lying && (o.z >= 0.6 || o.rail || o.safe > SKI.safe)) continue;
-      b.got[o.id] = true; o.caught++;
-      if (!lying) { o.safe = 0; this.crash(o, 'The bear got you'); o.crashes--; }
-      o.down = 3; o.safe = 3 + SKI.safe;
-      this.say('caught', o);
-      b.state = 'eat'; b.t = 2.5; b.lunge = 0;
-      return;
-    }
-  };
-
-  // inputs is by skier id: { x, y, jump, grab }. bear is the builder's input, or nothing to let it hunt by itself.
-  R.step = function (inputs, bear) {
+  // inputs is by skier id: { x, y, jump, grab }.
+  R.step = function (inputs) {
     if (this.over) return;
     var dt = STEP, self = this;
     this.time += dt;
     this.skiers.forEach(function (s) { self.stepSkier(s, inputs[s.id] || { x: 0, y: 0 }, dt); });
-    this.stepBear(bear, dt);
     if (this.time >= LIMIT) this.skiers.forEach(function (s) { if (!s.done) { s.done = true; s.time = LIMIT; self.bank(s); } });
     this.over = this.skiers.every(function (s) { return s.done; });
   };
@@ -321,8 +262,8 @@
   // What a finished run is worth. par is the computer's time on a clean line.
   function result(s, par) {
     var pace = s.y >= LENGTH ? Math.round(SCORE.pace * clamp(1 - SCORE.drop * (s.time / par - 1), 0, 1.3)) : 0;
-    var r = { id: s.id, time: s.time, pace: pace, speed: Math.round(s.fast), style: s.style, crashes: s.crashes, caught: s.caught, place: 0 };
-    r.lost = s.crashes * SCORE.crash + s.caught * SCORE.caught;
+    var r = { id: s.id, time: s.time, pace: pace, speed: Math.round(s.fast), style: s.style, crashes: s.crashes, place: 0 };
+    r.lost = s.crashes * SCORE.crash;
     return r;
   }
   // Adds the points for finishing order, when there's someone to beat, and totals each run.
@@ -333,7 +274,7 @@
     return results;
   }
 
-  var api = { HALF: HALF, LENGTH: LENGTH, STEP: STEP, LIMIT: LIMIT, CLEAR_TOP: CLEAR_TOP, CLEAR_END: CLEAR_END, SKI: SKI, BEAR: BEAR, SCORE: SCORE, PIECES: PIECES, ORDER: ORDER,
+  var api = { HALF: HALF, LENGTH: LENGTH, STEP: STEP, LIMIT: LIMIT, CLEAR_TOP: CLEAR_TOP, CLEAR_END: CLEAR_END, SKI: SKI, SCORE: SCORE, PIECES: PIECES, ORDER: ORDER,
     solids: solids, overlap: overlap, laneOpen: laneOpen, refuse: refuse, Run: Run, result: result, standings: standings, mult: mult };
   root.POWDER_SIM = api;
   if (typeof module !== 'undefined') module.exports = api;

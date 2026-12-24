@@ -43,8 +43,6 @@ window.POWDER_SOUND = (function () {
     trick: function (mult) { tone(440 * Math.pow(1.19, (mult - 1) * 2), 0.14, 'triangle', 0.16); tone(660 * Math.pow(1.19, (mult - 1) * 2), 0.18, 'triangle', 0.12, 0, 0.07); },
     bank: function () { [523, 659, 784].forEach(function (f, i) { tone(f, 0.16, 'triangle', 0.14, 0, i * 0.07); }); },
     crash: function () { tone(180, 0.35, 'sawtooth', 0.2, 50); tone(90, 0.3, 'square', 0.14, 40, 0.08); },
-    wake_bear: function () { tone(95, 0.7, 'sawtooth', 0.3, 60); tone(130, 0.5, 'sawtooth', 0.22, 80, 0.45); },
-    caught: function () { tone(110, 0.6, 'sawtooth', 0.35, 45); [392, 330, 262].forEach(function (f, i) { tone(f, 0.22, 'triangle', 0.16, 0, 0.3 + i * 0.18); }); },
     count: function (go) { tone(go ? 880 : 440, go ? 0.3 : 0.12, 'square', 0.1); },
     place: function () { tone(330, 0.08, 'triangle', 0.2); },
     no: function () { tone(150, 0.15, 'square', 0.12); }

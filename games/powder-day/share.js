@@ -2,12 +2,12 @@
 window.POWDER_SHARE = (function () {
   'use strict';
   var MEDALS = ['🥇', '🥈', '🥉', '⛷️', '⛷️'];
-  // rows: [{ name, points, mine }], best first. stats: { tricks, crashes, caught }
+  // rows: [{ name, points, mine }], best first. stats: { tricks, crashes }
   function text(rows, stats) {
     var place = rows.map(function (r) { return !!r.mine; }).indexOf(true), me = rows[place] || rows[0];
     var bar = function (n, icon) { return n ? new Array(Math.min(8, n) + 1).join(icon) + (n > 8 ? '+' : '') : '➖'; };
     return ['Powder Day ' + MEDALS[place < 0 ? 0 : place] + ' ' + me.points.toLocaleString() + ' points',
-      '🌀 ' + bar(stats.tricks, '✨'), '💥 ' + bar(stats.crashes, '❄️'), '🐻 ' + bar(stats.caught, '🐾'),
+      '🌀 ' + bar(stats.tricks, '✨'), '💥 ' + bar(stats.crashes, '❄️'),
       /^https?:$/.test(location.protocol) && !/claude/.test(location.hostname) ? location.origin + location.pathname : 'letsconvoy.dev'].join('\n');
   }
   function send(words, button) {

@@ -60,7 +60,7 @@ a.quiet { display: inline-grid; place-items: center; text-decoration: none; }
   background: var(--sky); border-top: 3px solid var(--night);
 }
 #tip { min-height: 1.25em; text-align: center; font-size: 1.0625rem; }
-#tray { display: grid; grid-template-columns: repeat(8, minmax(0, 5.5rem)); gap: 0.35rem; justify-content: center; width: 100%; }
+#tray { display: grid; grid-template-columns: repeat(7, minmax(0, 5.5rem)); gap: 0.35rem; justify-content: center; width: 100%; }
 #tray button { display: grid; justify-items: center; min-width: 0; padding: 0.25rem 1px; border-radius: 12px; background: var(--sky); color: var(--night); box-shadow: inset 0 0 0 3px var(--night); font-size: 0.875rem; line-height: 1.05; }
 #tray canvas { width: 40px; height: 32px; }
 #tray b { font-weight: 800; color: var(--rust); }

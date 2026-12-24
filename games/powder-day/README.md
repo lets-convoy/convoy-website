@@ -1,8 +1,8 @@
 # Powder Day
 
-A ski game with friends. Each round everyone builds a ski run, then everyone tries to get down the others', while whoever built it drives the bear. For 2 to 5 skiers, any of them the computer. Plain HTML, CSS and JavaScript with no build step: open `index.html`. "Powder Day" is a working name.
+A ski game with friends. Each round everyone builds a ski run, then everyone races down all of them. For 2 to 5 skiers, any of them the computer. Plain HTML, CSS and JavaScript with no build step: open `index.html`. "Powder Day" is a working name.
 
-- `sim.js`: the rules, the skiing, the bear and the scoring. Steps of 1/120 s and nothing random. The tuning is in the tables at the top
+- `sim.js`: the rules, the skiing and the scoring. Steps of 1/120 s and nothing random. The tuning is in the tables at the top
 - `bots.js`: computer skiers and course builders, and each course's par time
 - `draw.js`: all the pictures, including the five skiers
 - `game.js`: screens, controls, camera and the order of play
@@ -10,11 +10,10 @@ A ski game with friends. Each round everyone builds a ski run, then everyone tri
 
 ## How a round goes
 
-1. Everyone gets the same hand of pieces (jumps, rails, gates, trees, rocks, moguls, ice and a bear den) and 90 seconds to place them. Whatever is left is placed for them.
-2. Each run is skied by everyone except its builder. On one device, people take turns, and earlier turns come back as ghosts. The computer's skiers go with the first person.
-3. The builder steers the bear. Whenever they aren't touching anything, it hunts by itself. It chases each skier once, goes for anyone who has crashed, then waits for the next one past its den.
+1. Everyone gets the same hand of pieces (jumps, rails, gates, trees, rocks, moguls and ice) and 90 seconds to place them. Whatever is left is placed for them.
+2. Everyone skis every run, their own too. On one device, people take turns, and earlier turns come back as ghosts. The computer's skiers go with the first person.
 
-A game is 3 rounds, or 2 with four or five skiers.
+A game is 3 rounds. It's 2 with four or five skiers or three people, and 1 with four or five people.
 
 ## Scoring
 
@@ -25,8 +24,7 @@ A game is 3 rounds, or 2 with four or five skiers.
 | Speed bonus | 30 a second while going flat out |
 | Tricks | Spins, flips, grabs, rails, gates and close calls. Each one in a combo raises the multiplier, up to 3×. Repeats are worth half |
 | Crash | −150, and the combo in the air is lost |
-| Caught by the bear | −600 |
-| Builder | 250 for each catch, 40 for each crash |
+| Builder | 40 each time another skier crashes on their run |
 
 A combo counts once you've stayed on your feet for 3 seconds, or crossed the finish.
 
@@ -37,11 +35,9 @@ A combo counts once you've stayed on your feet for 3 seconds, or crossed the fin
 | Steer, or spin in the air | A D or left and right | Left stick | Stick |
 | Tuck, or frontflip | S or down | Stick down | Stick down |
 | Brake, or backflip | W or up | Stick up | Stick up |
-| Jump, or lunge as the bear | Space | Jump | A |
+| Jump | Space | Jump | A |
 | Grab | Shift or E | Grab | X |
 | Pause | P or Escape | Pause | Menu |
-
-When one person skis and another has the bear on the same keyboard, the skier uses WASD, Space and Shift, and the bear uses the arrows and Enter.
 
 ## Not done yet
 

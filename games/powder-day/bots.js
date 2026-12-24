@@ -89,7 +89,6 @@
   // A clean, quick line with nobody else on the mountain. Its time is par for the course.
   function par(course) {
     var run = new SIM.Run(course, [0]), bot = new Skier('race', 'expert', 7), inputs = {}, still = { x: 0, y: 0 };
-    run.bear.state = 'gone';
     while (!run.over) { inputs[0] = bot.step(run, run.skiers[0], SIM.STEP) || still; run.step(inputs); run.events.length = 0; }
     return run.skiers[0].time;
   }
@@ -97,7 +96,7 @@
   // Everything a designer has to place, in the order a computer places it.
   function hand() {
     var list = [];
-    ['den', 'ice', 'moguls', 'kicker', 'rail', 'gate', 'grove', 'rocks'].forEach(function (k) { for (var i = 0; i < SIM.PIECES[k].hand; i++) list.push(k); });
+    ['ice', 'moguls', 'kicker', 'rail', 'gate', 'grove', 'rocks'].forEach(function (k) { for (var i = 0; i < SIM.PIECES[k].hand; i++) list.push(k); });
     return list;
   }
   // Finds a spot for one piece, spread down the slope, or gives up.
@@ -105,8 +104,7 @@
     var P = SIM.PIECES[kind], top = SIM.CLEAR_TOP + P.h / 2, bottom = SIM.LENGTH - SIM.CLEAR_END - P.h / 2;
     for (var tries = 0; tries < 200; tries++) {
       var y = tries < 20 && count > 1 ? top + (bottom - top) * (index + random()) / count : top + (bottom - top) * random();
-      if (kind === 'den') y = SIM.LENGTH * (0.3 + random() * 0.4);
-      var p = { kind: kind, x: Math.round((random() * 2 - 1) * (SIM.HALF - P.w / 2) * (kind === 'den' ? 0 : 1) + (kind === 'den' ? (random() < 0.5 ? -1 : 1) * (SIM.HALF - 2) : 0)), y: Math.round(y) };
+      var p = { kind: kind, x: Math.round((random() * 2 - 1) * (SIM.HALF - P.w / 2)), y: Math.round(y) };
       if (!SIM.refuse(pieces, p)) return p;
     }
     return null;
