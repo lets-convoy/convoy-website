@@ -9,8 +9,9 @@
   var cam = { x: 0, y: 0, k: 40, cy: 300 }, tipTall = 0, room = { x: 0, y: 0, w: 1, h: 1 }, pan = { x: 0, y: 0 }, drag = null, faced = 1;
   var held = {}, targets = [], choice = '', looked = 0, puffs = [], told = {}, tipFor = 0, warned = {}, quiet = 0;
 
-  function read(key) { try { return +localStorage.getItem('winch-out-' + key) || 0; } catch (e) { return 0; } }
-  function save(key, value) { try { localStorage.setItem('winch-out-' + key, value); } catch (e) {} }
+  var kept = {}; // Where scores live when the browser blocks storage.
+  function read(key) { try { return +localStorage.getItem('winch-out-' + key) || kept[key] || 0; } catch (e) { return kept[key] || 0; } }
+  function save(key, value) { kept[key] = value; try { localStorage.setItem('winch-out-' + key, value); } catch (e) {} }
   function text(id, value) { if ($(id).textContent !== String(value)) $(id).textContent = value; }
 
   // ---------- Fitting the view ----------
