@@ -21,6 +21,11 @@ button, a.quiet {
 @media (hover: hover) { button:hover { background: var(--slate); } }
 :focus-visible { outline: 3px solid var(--rust); outline-offset: 3px; }
 button.quiet, a.quiet, .quiet:hover { background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); }
+#versions { display: flex; justify-content: center; gap: 0.5rem; margin: 0.6rem 0; }
+#versions[hidden] { display: none; }
+#versions a { display: grid; place-content: center; min-height: 44px; padding: 0.2rem 0.9rem; border-radius: 12px; box-shadow: inset 0 0 0 3px var(--night); color: var(--night); font-weight: 800; line-height: 1.1; text-align: center; text-decoration: none; }
+#versions small { font-size: 0.8em; font-weight: 600; }
+#versions a[aria-current] { background: var(--night); color: var(--sky); }
 a.quiet { display: inline-grid; place-items: center; text-decoration: none; }
 
 /* Money, gas and load share one plate, so they read over any ground */

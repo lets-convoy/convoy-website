@@ -4,7 +4,7 @@ Levels run in the order `index.html` loads these files, top to bottom. To add on
 
 | Setting | What it does |
 | --- | --- |
-| `name`, `place`, `tip` | Text on the level card. `touch` replaces `tip` on phones |
+| `name`, `place`, `tip` | Text on the level card. `touch` replaces `tip` on phones, and `pad` replaces it with a controller |
 | `theme` | A look from `themes.js`. Any theme value can be overridden here |
 | `trail` | `true` for a real trail, which earns a trail badge |
 | `kinds` | What blocks single lanes: `rock`, `log`, `weed`, `cone` (jumpable), `tree`, `cactus`, `boulder` (steer or boost), `car` (steer or honk), `oncoming` (steer) |
