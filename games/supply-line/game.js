@@ -17,7 +17,7 @@
   var tool = 'road', picked = null, hover = -1, keys = false, stroke = null, undo = [], lesson = 0, seen = {}, speed = 1;
   var view = { x: 0, y: 0, k: 1, dpr: 1 }, room = null, low = 1, high = 2, glide = null, sky = document.createElement('canvas'), settle = 0;
   var clock = 0, last = 0, owed = 0, endedAt = 0, bannerFor = 0, note = '', noteFor = 0, savedAt = 0, crossing = -1, wonAt = 0;
-  var bodies = {}, puffs = [], pops = [], stopped = {}, jams = [], drops = [], infoKey = '', goalKey = '';
+  var bodies = {}, puffs = [], pops = [], stopped = {}, jams = [], queues = {}, drops = [], infoKey = '', goalKey = '';
 
   function read(key) { try { return localStorage.getItem('supply-line-' + key); } catch (e) { return null; } }
   function write(key, value) { try { if (value === null) localStorage.removeItem('supply-line-' + key); else localStorage.setItem('supply-line-' + key, value); } catch (e) {} }
@@ -54,7 +54,8 @@
   function keep() {
     var b = D.bounds(s), w = (b.x1 - b.x0) * view.k, h = (b.y1 - b.y0) * view.k, pad = 24;
     if (w <= room.width) view.x = room.left + (room.width - w) / 2 - b.x0 * view.k; else view.x = clamp(view.x, room.right - pad - b.x1 * view.k, room.left + pad - b.x0 * view.k);
-    if (h <= room.height) view.y = room.top + (room.height - h) / 2 - b.y0 * view.k; else view.y = clamp(view.y, room.bottom - pad - b.y1 * view.k, room.top + 40 - b.y0 * view.k);
+    var top = room.top + 40 - b.y0 * view.k, bottom = room.bottom - pad - b.y1 * view.k, slack = touch.matches ? room.height * 0.35 : 0;
+    if (h <= room.height && !slack) view.y = room.top + (room.height - h) / 2 - b.y0 * view.k; else view.y = clamp(view.y, Math.min(top, bottom) - slack, Math.max(top, bottom));
   }
   function zoom(k, x, y) {
     k = clamp(k, low, high);
@@ -62,9 +63,10 @@
     keep(); settle = 0.2; glide = null;
   }
   function goTo(u, v) {
-    var p = toScreen(u, v), m = 60;
-    if (p[0] > room.left + m && p[0] < room.right - m && p[1] > room.top + m && p[1] < room.bottom - m) return;
-    var was = [view.x, view.y]; center(u, v); keep(); glide = { x: view.x, y: view.y }; view.x = was[0]; view.y = was[1];
+    // The box can cover the bottom of the map.
+    var p = toScreen(u, v), m = 50, box = $('info').getBoundingClientRect(), floor = box.width > room.width * 0.8 ? Math.min(room.bottom, box.top) : room.bottom;
+    if (p[0] > room.left + m && p[0] < room.right - m && p[1] > room.top + m && p[1] < floor - m * 0.7) return;
+    var was = [view.x, view.y]; center(u, v); view.y -= (room.bottom - floor) / 2; keep(); glide = { x: view.x, y: view.y }; view.x = was[0]; view.y = was[1];
   }
 
   // ---------- Screens ----------
@@ -83,7 +85,7 @@
     g.events.length = 0;
     return g;
   }
-  function clean() { bodies = {}; puffs = []; pops = []; stopped = {}; jams = []; drops = []; undo = []; picked = null; stroke = null; hover = -1; keys = false; glide = null; owed = 0; note = ''; noteFor = 0; crossing = -1; wonAt = 0; infoKey = goalKey = ''; }
+  function clean() { bodies = {}; puffs = []; pops = []; stopped = {}; jams = []; queues = {}; drops = []; undo = []; picked = null; stroke = null; hover = -1; keys = false; glide = null; owed = 0; note = ''; noteFor = 0; crossing = -1; wonAt = 0; infoKey = goalKey = ''; }
   function begin(old) {
     clean();
     s = old && SIM.load(old.sim) || new SIM.Sim(region);
@@ -120,7 +122,7 @@
 
   var run = null, photo = null;
   function finish() {
-    state = 'over'; endedAt = performance.now(); SOUND.quiet(); picked = stroke = null; hover = -1;
+    state = 'over'; endedAt = performance.now(); SOUND.quiet(); picked = stroke = null; hover = -1; noteFor = 0; info();
     var key = 'best-' + region.id, best = +read(key), time = Math.round(s.won), record = !best || time < best;
     if (record) write(key, time);
     var flags = time <= region.par[0] ? 3 : time <= region.par[1] ? 2 : 1;
@@ -297,7 +299,7 @@
       if (!t) { picked = null; } else { title = 'Truck'; words = truckNews(t); }
     }
     if (picked && !picked.truck) {
-      var j = s.jams().filter(function (j) { return j.cell === c; })[0];
+      var j = jams.filter(function (j) { return j.cell === c; })[0] || s.jams().filter(function (j) { return j.cell === c; })[0];
       if (s.buildings[c]) { title = nameOf(c); words = j && j.why === 'gate' && j.count > 2 ? reason(j) : status(c); rows = s.options(c); if (!rows.length && KINDS[s.buildings[c].kind].makes) words += ' Nothing takes ' + GOODS[KINDS[s.buildings[c].kind].makes].name.toLowerCase() + ' yet.'; }
       else if (s.spot(c)) { title = SPOTS[s.spot(c)].name; builds = s.choices(c); words = builds.length ? 'Build here:' : { rock: 'Stone, once the bridge needs it.', seam: 'Ore, once the bridge needs steel.' }[s.spot(c)] || ''; }
       else if (s.isRoad(c)) { title = s.over[c] ? 'Overpass' : s.junction(c) ? 'Junction' : 'Road'; words = j ? reason(j) : s.over[c] ? 'Two roads, no turning, no waiting.' : s.junction(c) ? 'Trucks slow down and take turns here.' : 'Clear road.'; }
@@ -420,8 +422,8 @@
   function news() {
     s.events.splice(0).forEach(function (e) {
       if (e.type === 'drop' && e.cell === s.site) { drops.push({ good: e.good, time: s.time }); if (drops.length > 400) drops.shift(); SOUND.drop(e.good); }
-      else if (e.type === 'tow') { SOUND.tow(); for (var i = 0; i < 4; i++) puff(e.x, e.y, 1.4); if (state === 'playing') tell('A truck lost its road and was towed home.'); }
-      else if (e.type === 'gridlock' && !seen.gridlock) { seen.gridlock = 1; tell('Gridlock! Trucks in a ring, each waiting for the next. They will squeeze past, slowly. ' + advice(), 9); }
+      else if (e.type === 'tow') { SOUND.tow(); for (var i = 0; i < 4; i++) puff(e.x, e.y, 1.4); if (state === 'playing' && !picked) tell('A truck lost its road and was towed home.'); }
+      else if (e.type === 'gridlock' && !seen.gridlock && !picked && state === 'playing') { seen.gridlock = 1; tell('Gridlock! Trucks in a ring, each waiting for the next. They will squeeze past, slowly. ' + advice(), 9); }
       else if (e.type === 'stage') {
         lesson = 0; lessons().forEach(function (l) { l.read = false; }); tools(); choose(tool, true); picked = null; stroke = null; noteFor = 0; SOUND.stage();
         say(region.stages[s.stage - 1].name + ' done', '+' + s.stageNow().trucks + ' trucks. Next: ' + s.stageNow().name.toLowerCase() + '.', 4); changed();
@@ -436,10 +438,21 @@
       var st = s.status(s.buildings[c]); if (st.state === 'full' && enough(+c)) st = { state: 'enough' }; var key = st.state + (st.good || ''), was = stopped[c];
       if (!was || was.key !== key) stopped[c] = { key: key, state: st.state, good: st.good, since: s.time };
     });
-    jams = s.jams().filter(function (j) { return j.count > 2 && j.longest > 2.5 || j.why === 'gridlock'; });
+    // A line that creeps forward is still a jam, so count over a few seconds.
+    var now = {};
+    s.jams().forEach(function (j) { now[j.cell] = j; });
+    Object.keys(now).concat(Object.keys(queues)).forEach(function (c) {
+      var q = queues[c] = queues[c] || { cell: +c, level: 0, tick: -1 }, j = now[c];
+      if (q.tick === s.tick) return;
+      q.tick = s.tick; q.level += ((j ? j.count : 0) - q.level) * 0.14 * Math.min(2, speed); if (j) q.why = j.why;
+      if (q.level < 0.2) delete queues[c];
+    });
+    jams = Object.keys(queues).map(function (c) { return queues[c]; }).filter(function (q) { return q.level > (q.shown ? 1.4 : 2) || q.why === 'gridlock' && now[q.cell]; });
+    Object.keys(queues).forEach(function (c) { queues[c].shown = jams.indexOf(queues[c]) >= 0; });
+    jams.forEach(function (q) { q.count = Math.max(2, Math.round(q.level)); });
     var worst = jams.reduce(function (a, b) { return !a || b.count > a.count ? b : a; }, null);
     if (worst && worst.count > 4) SOUND.honk();
-    if (worst && worst.count > 3 && !seen[worst.why] && noteFor <= 0 && !current()) { seen[worst.why] = 1; tell(reason(worst), 10); }
+    if (worst && worst.count > 2 && !seen[worst.why] && noteFor <= 0 && !current() && !picked) { seen[worst.why] = 1; tell(reason(worst), 10); }
     info();
   }
 
@@ -611,6 +624,8 @@
   }
   canvas.addEventListener('pointerup', lift);
   canvas.addEventListener('pointercancel', lift);
+  // Without this the click that follows a tap lands on whatever has just opened under the finger.
+  canvas.addEventListener('touchend', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
   canvas.addEventListener('pointerleave', function (e) { if (!keys && e.pointerType === 'mouse') hover = -1; });
   canvas.addEventListener('wheel', function (e) { e.preventDefault(); if (state === 'playing') zoom(view.k * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0022), e.clientX, e.clientY); }, { passive: false });
   root.addEventListener('contextmenu', function (e) { e.preventDefault(); });
