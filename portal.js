@@ -45,9 +45,14 @@
     if (card) card.click();
   });
 
+  // The link to the high scores shows once our server has answered this browser. scores.js also sends any scores still waiting.
+  var server = window.CONVOY_SERVER, link = document.getElementById('scores-link');
+  function reachable() { link.hidden = !server.known(); }
+  if (server) { reachable(); if (link.hidden && server.on) server.ask('GET', '/scores').then(reachable, function () {}); }
+
   // Controllers: the stick moves between cards, and A opens one.
   window.CONVOY_PAD.start({
-    choices: function () { return [].slice.call(list.querySelectorAll('a')); },
+    choices: function () { return [].filter.call(document.querySelectorAll('#games a, #scores-link'), function (a) { return a.offsetWidth; }); },
     first: function () { return list.querySelector('a'); }
   });
 })();

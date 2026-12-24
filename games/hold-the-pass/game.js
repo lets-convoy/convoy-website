@@ -1,6 +1,8 @@
 // Hold the Pass: input, screens and the frame loop. The rules are in sim.js and the pictures in draw.js.
 (function () {
   'use strict';
+  // The game works without the high scores.
+  var SCORES = window.CONVOY_SCORES || ['start', 'finish', 'drop', 'pad', 'choices'].reduce(function (o, name) { o[name] = function () {}; return o; }, {});
   var SIM = window.PASS_SIM, D = window.PASS_DRAW, SOUND = window.PASS_SOUND, SHARE = window.PASS_SHARE, N = SIM.N;
   var $ = function (id) { return document.getElementById(id); };
   var root = $('game'), view = $('view'), ctx = view.getContext('2d'), panel = $('panel');
@@ -48,8 +50,12 @@
 
   // ---------- Screens ----------
 
+  // Anonymous counts, to learn where people stop. See the README.
+  function stats(what, a, b) { var c = window.CONVOY_STATS; if (c && c[what]) c[what](a, b); }
   function begin(chosen) {
     map = chosen; s = new SIM.Sim(map); state = 'playing'; root.classList.remove('menu');
+    stats('start', { level: 1, map: map.id });
+    SCORES.start({ board: 'hold-the-pass-' + map.id, read: function () { return s.score; } });
     puffs = []; pops = []; picked = -1; hover = -1; tool = 'peak'; shake = 0; owed = 0; keys = false; finger = null;
     panel.hidden = true;
     resize(); hud(); tip();
@@ -65,6 +71,8 @@
     $('again').focus({ preventScroll: true });
   }
   function menu() {
+    stats('end', 'left');
+    SCORES.drop();
     state = 'menu'; root.classList.add('menu'); tool = ''; picked = hover = -1; s = new SIM.Sim(map);
     resize(); hud(); tip();
     show('Hold the Pass', 'You are the mountain. Trucks want your summit. Stop them before they plant ten flags on it.', 'Start');
@@ -80,6 +88,8 @@
 
   var run = null, photo = null;
   function finish(how) {
+    stats('end', how);
+    SCORES.finish(s.score, { more: how === 'won' });
     state = 'over'; endedAt = performance.now(); SOUND.quiet();
     var best = read('best-' + map.id), record = s.score > best, won = how === 'won';
     if (record) save('best-' + map.id, s.score);
@@ -182,7 +192,7 @@
   function remove() { if (picked >= 0 && state === 'playing' && s.remove(picked)) { SOUND.remove(); picked = -1; preview.key = ''; tip(); hud(); } }
   function send() {
     if (state !== 'playing' || !s.send()) return;
-    SOUND.wake(); SOUND.send();
+    SOUND.wake(); SOUND.send(); stats('reach', { level: s.wave, map: map.id });
     var names = {}, list = SIM.convoy(s.wave).split('');
     list.forEach(function (k) { names[k] = (names[k] || 0) + 1; });
     say('Convoy ' + s.wave, SIM.NEWS[s.wave] || Object.keys(names).map(function (k) { var n = names[k], t = SIM.TRUCKS[k].name.toLowerCase(); return n + ' ' + (n > 1 ? (t === 'buggy' ? 'buggies' : t + 's') : t); }).join(', '), 3);
@@ -459,6 +469,7 @@
   }
   function look() { picked = s.board[hover] ? hover : -1; tip(); hud(); }
   function padPress(i) {
+    if (SCORES.pad(i)) return;
     if (state !== 'playing') {
       if (state === 'over' && performance.now() - endedAt < 1000) return; // Still hammering away at the last convoy.
       if (i === 9 && state === 'paused' || i === 1 && state === 'paused') resume();
@@ -481,6 +492,7 @@
     else if (s.board[hover]) { if (picked !== hover) look(); else if (i === 2) { if (!$('upgrade').hidden) upgrade(); } else remove(); }
   }
   function offered() {
+    if (SCORES.choices()) return SCORES.choices();
     return [].filter.call(root.querySelectorAll('#panel button, #panel a, #mute'), function (e) {
       var q = e.getBoundingClientRect(); if (!q.width || e.disabled || getComputedStyle(e).visibility === 'hidden') return false;
       return e.id !== 'mute' || e.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2));
@@ -488,7 +500,7 @@
   }
   function choices(to) {
     var all = offered(), from = document.activeElement, best = null, least = Infinity, side = to === 'left' || to === 'right', sign = to === 'right' || to === 'down' ? 1 : -1;
-    if (all.indexOf(from) < 0) { $('again').focus(); return; }
+    if (all.indexOf(from) < 0) { (SCORES.choices() ? all[0] : $('again')).focus(); return; }
     var a = from.getBoundingClientRect();
     all.forEach(function (e) {
       if (e === from) return;
@@ -533,7 +545,7 @@
   $('remove').addEventListener('click', remove);
   $('again').addEventListener('click', go);
   $('restart').addEventListener('click', menu);
-  $('more').addEventListener('click', function () { s.carryOn(); state = 'playing'; tool = 'peak'; panel.hidden = true; hud(); tip(); say('Winter came early', 'Convoys keep coming, tougher every time.', 4); });
+  $('more').addEventListener('click', function () { s.carryOn(); stats('start', { level: s.wave + 1, map: map.id, resumed: true }); state = 'playing'; tool = 'peak'; panel.hidden = true; hud(); tip(); say('Winter came early', 'Convoys keep coming, tougher every time.', 4); });
   // A clicked button gives the keyboard back to the mountain.
   root.addEventListener('pointerup', function (e) { setTimeout(function () { if (state === 'playing' && document.activeElement !== view) view.focus({ preventScroll: true }); }, 0); });
 

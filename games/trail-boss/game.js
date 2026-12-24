@@ -44,13 +44,19 @@
 
   // ---------- Screens ----------
 
+  // Anonymous counts, to learn where people stop. See the README.
+  function stats(what, a, b) { var c = window.CONVOY_STATS; if (c && c[what]) c[what](a, b); }
   function load(n) {
     at = n; puzzle = LIST[n]; L = SIM.read(puzzle.rows); s = L.start;
     past = []; moves = hints = 0; picked = 0; faces = [0, 0, 0]; parked = [0, 0, 0]; drive = bump = null; wonFor = 0; aim = shown = -1; finger = null; puffs = [];
     try { localStorage.setItem('trail-boss-last', puzzle.id); } catch (e) {}
     resize(); tip(); hud();
   }
-  function begin(n) { load(n); state = 'playing'; root.classList.remove('menu'); panel.hidden = true; resize(); hud(); view.focus({ preventScroll: true }); }
+  function begin(n) {
+    stats('end', 'restarted');
+    stats('start', { level: n + 1 }, function () { return { hints: hints }; });
+    load(n); state = 'playing'; root.classList.remove('menu'); panel.hidden = true; resize(); hud(); view.focus({ preventScroll: true });
+  }
   function show(title, note, main) {
     $('title').textContent = title; $('note').textContent = note; $('again').textContent = main;
     $('tiles').hidden = $('share').hidden = $('retry').hidden = $('list').hidden = true;
@@ -59,6 +65,7 @@
     $('again').focus({ preventScroll: true });
   }
   function menu() {
+    stats('end', 'left');
     state = 'menu'; root.classList.add('menu'); SOUND.quiet();
     var n = solved(), best = Object.keys(stars).length, up = done[puzzle.id] && next(at) >= 0 ? next(at) : at;
     load(up);
@@ -75,6 +82,7 @@
 
   var run = null, photo = null;
   function finish() {
+    stats('end', 'won', { extra: moves - puzzle.fewest });
     var before = solved(), was = done[puzzle.id], best = moves <= puzzle.fewest && !hints;
     state = 'over'; endedAt = performance.now(); calm = 0.6; wonFor = 0; SOUND.quiet();
     if (!was || moves < was) { done[puzzle.id] = moves; save('done', done); }

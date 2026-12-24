@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Convoy: high scores</title>
+<meta name="description" content="The best scores on every Convoy game.">
+<meta name="theme-color" content="#F3E6CB">
+<link rel="icon" type="image/svg+xml" href="assets/convoy-logo.svg">
+<link rel="stylesheet" href="assets/base.css">
+<link rel="stylesheet" href="assets/scores.css">
+<style>
+  main { display: block; width: min(100%, 78rem); margin: 0 auto; padding-bottom: 4rem; }
+  h1 { font-size: clamp(3.5rem, 10vw, 5.5rem); }
+  main > p { max-width: 44rem; margin-top: 1rem; font-size: 1.25rem; line-height: 1.4; }
+  #tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 32rem), 1fr)); gap: 1.5rem; margin: 2rem 0; text-align: left; }
+  #tables section { padding: 1rem 1.25rem 1.25rem; border: 4px solid var(--night); border-radius: 20px; }
+  #tables h2 { margin-bottom: 0.6rem; font-size: 1.75rem; font-weight: 800; line-height: 1.1; }
+  #tables h2 span { color: var(--slate); font-weight: 500; }
+</style>
+</head>
+<body>
+<main>
+  <h1>High scores</h1>
+  <p id="note" role="status">Loading…</p>
+  <div id="tables"></div>
+  <a class="button" href="index.html">All games</a>
+</main>
+<script src="assets/stats.js"></script>
+<script src="assets/server.js"></script>
+<script src="assets/scores.js"></script>
+<script src="assets/pad.js"></script>
+<script>
+  (function () {
+    var note = document.getElementById('note'), place = document.getElementById('tables');
+    function show(a) {
+      var used = a.tables.filter(function (t) { return t.watched.length || t.offline.length; });
+      note.textContent = used.length ? 'Live scores were followed by our server while they were played. Scores from offline games are listed apart, because nobody was watching.' : 'No scores yet. Finish a game and add yours.';
+      place.textContent = '';
+      used.forEach(function (t) {
+        var box = document.createElement('section'), title = document.createElement('h2');
+        title.textContent = t.game;
+        if (t.name) { var more = document.createElement('span'); more.textContent = ' ' + t.name; title.appendChild(more); }
+        box.append(title, window.CONVOY_SCORES.lists(t)); place.appendChild(box);
+      });
+    }
+    // Send anything still waiting first, so it's in the tables.
+    window.CONVOY_SCORES.flush().then(function () { return window.CONVOY_SERVER.ask('GET', '/scores', null, { insist: true }); }).then(show, function () { note.textContent = 'The high scores can’t be reached right now. Please try again later.'; });
+    window.CONVOY_PAD.start({ choices: function () { return [document.querySelector('.button')]; }, first: function () { return document.querySelector('.button'); } });
+  })();
+</script>
+<script src="assets/offline.js"></script>
+</body>
+</html>

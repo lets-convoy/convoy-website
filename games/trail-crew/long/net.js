@@ -1,12 +1,11 @@
 // Playing from separate devices, adapted from ../mind-the-gap/net.js. One device hosts, the others connect straight to it over WebRTC, and the host
-// passes on what everyone needs to know. PeerJS's free public service introduces the devices to each other;
-// nothing about the game goes through it. To use another service, change SERVICE (see peerjs.com/docs).
+// passes on what everyone needs to know. Our play server introduces the devices to each other, and passes the
+// game along when they can't reach each other. If it isn't answering, PeerJS's free public service does both. assets/server.js picks.
 // game.js decides what the messages mean. This file only gets them there.
 window.CREW_NET = (function () {
   'use strict';
-  var SERVICE = {};                                 // {} is PeerJS's own
   var PREFIX = 'letsconvoy-trail-crew-long-', VERSION = 5; // raise VERSION when the messages change
-  var LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', MAX = 3;    // no vowels, so no words; at most three guests
+  var LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', SERVER = window.CONVOY_SERVER || { meet: function () { return { letters: LETTERS, options: {} }; } }, place = null, MAX = 3;    // no vowels, so no words; at most three guests
   var PATIENCE = 600000, QUIET = 15000, ASIDE = 60000;                 // how long to wait for a silent device, and for one whose page is in the background
   var peer = null, conns = [], on = {}, hosting = false, code = '', beat = 0, live = 0, joined = false, token = '', hid = 0;
 
@@ -18,7 +17,7 @@ window.CREW_NET = (function () {
       document.head.appendChild(s);
     });
   }
-  function options(more) { return Object.assign({ debug: 0 }, more, SERVICE, window.CREW_SERVICE); } // The tests point it at a service of their own.
+  function options(more) { return Object.assign({ debug: 0 }, more, place.options, window.CREW_SERVICE); } // The tests point it at a service of their own.
   function call(name, a, b) { if (on[name]) on[name](a, b); }
   function clean(text) { return String(text).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6); }
 
@@ -70,26 +69,30 @@ window.CREW_NET = (function () {
   }
 
   // handlers: ready(code), joined(id), left(id), lost(why), missing(), stale(), message(id, m), aside(id, away), allow()
-  function begin(handlers, start) {
+  // `to` is the join code, if there is one already. It says which service to use.
+  function begin(handlers, to, start) {
     close(); on = handlers; var mine = live;
-    library().then(function () { if (mine === live) start(mine); }, function () { if (mine === live) call('lost', 'service'); });
+    Promise.all([library(), SERVER.meet(to)]).then(function (got) { if (mine !== live) return; place = got[1]; start(mine); }, function () { if (mine === live) call('lost', 'service'); });
   }
   // `was` is an earlier ticket(), which opens the same game again after the page has reloaded.
   function host(handlers, was) {
     hosting = true;
-    begin(handlers, function open(mine) {
+    begin(handlers, was && was.code, function open(mine) {
       code = was ? was.code : ''; token = was ? was.token : Math.random().toString(36).slice(2); was = null;
+      if (!code) code = place.letters[Math.floor(Math.random() * place.letters.length)];
       while (code.length < 6) code += LETTERS[Math.floor(Math.random() * LETTERS.length)];
       peer = new window.Peer(PREFIX + code, options({ token: token })); // The token is how the service knows it's us coming back.
       var up = false, own = peer;
-      var slow = setTimeout(function () { if (mine === live && !up) call('lost', 'service'); }, 15000);
+      // If our server isn't working, start again on the public service, with a new code.
+      function stuck() { clearTimeout(slow); if (mine !== live || up) return; if (!place.ours) { call('lost', 'service'); return; } own.destroy(); SERVER.meet('', true).then(function (p) { if (mine !== live) return; place = p; open(mine); }); }
+      var slow = setTimeout(stuck, place.ours ? 6000 : 15000);
       peer.on('open', function () { clearTimeout(slow); if (mine !== live || up) return; up = true; watch(); call('ready', code); });
       peer.on('connection', function (c) { if (mine !== live) return; conns.push(c); wire(c); });
       peer.on('disconnected', function () { if (mine === live && up) setTimeout(back, 1500); });
       peer.on('error', function (e) {
         if (mine !== live || own !== peer) return;
         if (e.type === 'unavailable-id' && !up) { clearTimeout(slow); own.destroy(); open(mine); return; }
-        if (!up) { clearTimeout(slow); call('lost', 'service'); }
+        if (!up) stuck();
       });
     });
   }
@@ -97,7 +100,7 @@ window.CREW_NET = (function () {
   // they're in another app, sending the link.
   function join(text, handlers) {
     hosting = false;
-    begin(handlers, function (mine) {
+    begin(handlers, clean(text), function (mine) {
       var c = null, up = false, blocked = 0, since = Date.now(), timer = setTimeout(function () { fail('service'); }, 20000), own = peer = new window.Peer(options());
       function over() { return mine !== live || joined; }
       function fail(why) { clearTimeout(timer); if (over()) return; var tell = on.lost; close(); if (tell) tell(why); }

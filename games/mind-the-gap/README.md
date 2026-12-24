@@ -48,7 +48,7 @@ Four trucks and eight colors, listed at the top of `draw.js`. A driver is named 
 
 ## Online play
 
-One device hosts, and up to three others join with a link (`#join-CODE`) or the code. They connect directly over WebRTC. PeerJS's free public service only introduces them, along with the public STUN and TURN servers in PeerJS's defaults. To use our own, set `SERVICE` in `net.js`.
+One device hosts, and up to three others join with a link (`#join-CODE`) or the code. They connect directly over WebRTC. Our own server introduces them and relays for them, or, if it's down, PeerJS's free public service does, along with the public STUN and TURN servers in PeerJS's defaults.
 
 The host deals, checks placements, runs the computer drivers and keeps score. Each device drives its own truck and reports its position 20 times a second, so nobody's controls lag. If a guest leaves, a computer takes over. If the host leaves, the game ends. Raise `VERSION` in `net.js` whenever the messages change.
 
@@ -72,7 +72,7 @@ People have 20 seconds to pick and 30 to place (`PICK` and `PLACE` in `rules.js`
 - `node tests/trucks.js [folder]` checks choosing trucks and colors.
 - `node tests/timer.js [folder]` checks the countdowns, and placing pieces in the air.
 - `node tests/joining.js` checks joining while the host is away, reloading or offline (`PUBLIC=1` as below).
-- `node tests/online.js [folder]` plays online with three browser sessions and a local PeerJS server (needs `npm install peer`). `PUBLIC=1` uses the public service.
+- `node tests/online.js [folder]` plays online with three browser sessions and a local PeerJS server (needs `npm install peer`). `PUBLIC=1` uses the public service, and `PLAY=http://localhost:8099 PORT=8123` our own from the convoy-scores repository.
 - `node tests/speed.js [slowdown]` times it with the processor slowed down.
 
 The game used to be called Bad Road. Saved settings still start with `bad-road-`, so nobody lost theirs, and online play and the code still use the old name inside. `games/bad-road/` sends old links here.
