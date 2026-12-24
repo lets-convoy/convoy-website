@@ -273,7 +273,7 @@ window.BAD_ROAD_DRAW = (function () {
       ctx.restore();
     },
     slide: function (x, y, w, h, p, t) {
-      var c = ((t + (p.id || 0) % 5 * drop.period / 5) % drop.period), shake = c < drop.wait && c > drop.wait / 3 ? Math.sin(t * 60) * 1.8 : 0;
+      var c = ((t + SIM.turnOf(p.id || 0, drop.period)) % drop.period), shake = c < drop.wait && c > drop.wait / 3 ? Math.sin(t * 60) * 1.8 : 0;
       [[14, 11], [38, 15], [62, 12], [27, 9], [52, 9]].forEach(function (r, i) { SHOTS[kit.slide](x + r[0] + shake, y - r[1] + 2 - (i > 2 ? 16 : 0), r[1], i * 2); });
       planks(x, y, w, 14);
       if (c < drop.wait) SHOTS[kit.slide](x + w / 2 + shake, y + 32, drop.r * Math.min(1, c / 0.35), 0);

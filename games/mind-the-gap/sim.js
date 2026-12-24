@@ -61,9 +61,11 @@ window.BAD_ROAD_SIM = (function () {
     return l;
   }
   // Where a tumbleweed or falling rock is, or null between throws. `age` is the time since it set off.
+  // Launchers take turns: the first shots leave a fifth of a second apart, soon after the start.
+  function turnOf(id, period) { return (period - id % 5 * 0.2) % period; }
   function shotAt(h, t) {
     var age = ((t + h.phase) % h.period) - h.wait;
-    if (age < 0) return null;
+    if (age < 0 || age > t) return null; // Nothing sets off before the round does, or it would start in mid-air.
     var gone = h.accel ? h.accel * age * age / 2 : h.speed * age;
     if (gone > h.range) return null;
     // Some bounce (`hop`), some flutter (`wave`), and snowballs get bigger as they go (`grow`).
@@ -232,5 +234,5 @@ window.BAD_ROAD_SIM = (function () {
     return false;
   }
 
-  return { CELL: CELL, STEP: STEP, BASE: BASE, WHEEL: WHEEL, REACH: REACH, box: box, solid: solid, join: join, liftAt: liftAt, shotAt: shotAt, elkAt: elkAt, truck: truck, copy: copy, step: step };
+  return { CELL: CELL, STEP: STEP, BASE: BASE, WHEEL: WHEEL, REACH: REACH, box: box, solid: solid, join: join, liftAt: liftAt, shotAt: shotAt, turnOf: turnOf, elkAt: elkAt, truck: truck, copy: copy, step: step };
 })();

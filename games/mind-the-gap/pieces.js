@@ -26,11 +26,11 @@ window.BAD_ROAD_PIECES = (function () {
       build: function (p, W, x, y, w, h, k) {
         var dx = p.turn ? -1 : 1, from = dx > 0 ? x + w - 10 : x + 10;
         W.solids.push(SIM.solid(SIM.box(x, y, w, h), { piece: p }));
-        W.shots.push({ kind: 'weed', piece: p, x: from, y: y + h / 2, dx: dx, dy: 0, speed: k.speed, accel: 0, r: k.r, period: 2.6, wait: 0.5, phase: p.id % 5 * 0.52, range: 0, hop: k.hop, wave: k.wave, grow: k.grow, flings: k.flings }); } },
+        W.shots.push({ kind: 'weed', piece: p, x: from, y: y + h / 2, dx: dx, dy: 0, speed: k.speed, accel: 0, r: k.r, period: 2.6, wait: 0.5, phase: SIM.turnOf(p.id, 2.6), range: 0, hop: k.hop, wave: k.wave, grow: k.grow, flings: k.flings }); } },
     slide: { name: 'Rockslide', type: 'trap', w: 2, h: 1, turns: 1, odds: 3, about: 'Drops a rock every few seconds', hit: 'hit by a rock', accel: 1100, r: 20, period: 2.8, wait: 0.9,
       build: function (p, W, x, y, w, h, k) {
         W.solids.push(SIM.solid(SIM.box(x, y, w, 14), { piece: p }));
-        W.shots.push({ kind: 'rock', piece: p, x: x + w / 2, y: y + 32, dx: 0, dy: 1, speed: 0, accel: k.accel, r: k.r, period: k.period, wait: k.wait, phase: p.id % 5 * k.period / 5, range: 0, dumps: k.dumps }); } },
+        W.shots.push({ kind: 'rock', piece: p, x: x + w / 2, y: y + 32, dx: 0, dy: 1, speed: 0, accel: k.accel, r: k.r, period: k.period, wait: k.wait, phase: SIM.turnOf(p.id, k.period), range: 0, dumps: k.dumps }); } },
     mud: { name: 'Mud', type: 'trap', w: 4, h: 1, turns: 1, ground: true, odds: 2, about: 'Slow, and hard to jump from', hit: 'got stuck', top: 0.42, jump: 0.76,
       build: function (p, W, x, y, w, h, k) { W.zones.push({ kind: 'mud', piece: p, top: k.top, jump: k.jump, sinks: k.sinks, x0: x + 4, x1: x + w - 4, y0: y + h - 6, y1: y + h }); } },
     elk: { name: 'Elk', type: 'trap', w: 2, h: 2, turns: 1, ground: true, odds: 2, about: 'Wanders about and kicks', hit: 'got too close', speed: 62, kick: [560, 430],

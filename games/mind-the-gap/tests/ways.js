@@ -21,6 +21,20 @@ check(!drive(road('forest', 'mud', 20, 18), 900, G, 2, hop).jumps && drive(road(
 var bush = drive(road('forest', 'cactus', 20, 18), 700, G, 5, go); check(!bush.t.dead && bush.snag > 60 && bush.t.x > 1000, 'brambles hold you up for ' + (bush.snag / 120).toFixed(1) + ' s'); check(drive(road('redrock', 'cactus', 20, 18), 700, G, 5, go).t.dead === 'cactus', 'a cactus wrecks you');
 var devil = drive(road('dunes', 'weed', 8, 18), 700, G, 4, stay), weed = drive(road('redrock', 'weed', 8, 18), 700, G, 4, stay); check(!devil.t.dead && devil.top < G - 120, 'a dust devil flings you up'); check(weed.t.dead === 'weed', 'a tumbleweed wrecks you');
 var sand = drive(road('dunes', 'slide', 20, 12), 840, G, 5, stay); check(!sand.t.dead && sand.events.rock, 'a sandfall knocks you, no more'); check(drive(road('forest', 'slide', 20, 12), 840, G, 5, stay).t.dead === 'rock', 'an acorn wrecks you');
-function flight(theme) { var h = road(theme, 'weed', 8, 14).shots[0], list = []; for (var t = 0; t < 2.6; t += 0.02) { var s = S.shotAt(h, t); if (s) list.push(s); } var ys = list.map(function (s) { return s.y; }), rs = list.map(function (s) { return s.r; }); return { tall: Math.max.apply(0, ys) - Math.min.apply(0, ys), grown: Math.max.apply(0, rs) - Math.min.apply(0, rs) }; }
+function flight(theme) { var h = road(theme, 'weed', 8, 14).shots[0], list = []; for (var t = 2.6; t < 5.2; t += 0.02) { var s = S.shotAt(h, t); if (s) list.push(s); } var ys = list.map(function (s) { return s.y; }), rs = list.map(function (s) { return s.r; }); return { tall: Math.max.apply(0, ys) - Math.min.apply(0, ys), grown: Math.max.apply(0, rs) - Math.min.apply(0, rs) }; }
 check(flight('alpine').tall > 60 && flight('night').tall > 80 && flight('redrock').tall === 0, 'tires bounce, bats flutter, tumbleweeds don’t'); check(flight('snow').grown > 15, 'snowballs grow');
+// Launchers take turns, but a round starts with nothing in the air, and every shot sets off from its launcher.
+var early = 0, away = 0, idle = 0;
+window.BAD_ROAD_TRAILS.forEach(function (trail) {
+  ['weed', 'slide'].forEach(function (kind) {
+    for (var id = 1; id < 6; id++) {
+      var T = { name: 'Test', theme: trail.theme, start: [2, 20], finish: 46, water: 27, ground: [[-10, 20, 80]], slabs: [], slopes: [] };
+      var h = P.world(T, [Object.assign({ id: id, owner: 0 }, P.fit(T, [], kind, 20, 8, 0))]).shots[0], first = null;
+      if (S.shotAt(h, 0)) early++;
+      for (var n = 0; n * S.STEP < h.wait + 0.9 && !first; n++) first = S.shotAt(h, n * S.STEP);
+      if (!first) idle++; else if (first.gone > h.speed * S.STEP * 1.01 + 1) away++;
+    }
+  });
+});
+check(!early, 'nothing is in the air when a round starts'); check(!away && !idle, 'every first shot sets off from its launcher, within a second or so');
 process.exit(bad ? 1 : 0);
