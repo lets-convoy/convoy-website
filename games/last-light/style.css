@@ -21,9 +21,15 @@ button, a.quiet {
 }
 button:hover { background: #FBF6EA; }
 :focus-visible { outline: 3px solid var(--ochre); outline-offset: 3px; }
+.using-pad #panel :is(button, a):focus { outline: 3px solid var(--ochre); outline-offset: 3px; }
 button.quiet, a.quiet, .quiet:hover { background: none; color: var(--cream); box-shadow: inset 0 0 0 3px var(--cream); }
 a.quiet { display: inline-grid; place-items: center; text-decoration: none; }
 kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--cream); color: var(--slate); font: inherit; font-weight: 700; }
+
+/* The words follow what was used last: keys or a controller */
+.pad, .using-pad .key { display: none; }
+.using-pad .pad { display: revert; }
+#keys .pad span { white-space: nowrap; }
 
 /* Readable over the dark, a flare or the morning */
 .hud { display: flex; align-items: flex-start; gap: clamp(0.9rem, 2.6vw, 2.25rem); text-shadow: 0 0 5px var(--night), 0 0 3px var(--night), 0 0 2px var(--night); }
@@ -77,7 +83,7 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 /* The start screen shows just the camp */
 .menu .hud, .menu footer, .busy footer, .busy #banner { visibility: hidden; }
 @media (min-width: 1000px) { .menu #panel { margin-left: 6vw; } }
-@media (hover: none) and (pointer: coarse) { #keys, .acts kbd { display: none; } .acts button { min-width: 5.4rem; min-height: 64px; border-radius: 18px; } }
+@media (hover: none) and (pointer: coarse) { html:not(.using-pad) :is(#keys, .acts kbd) { display: none; } .acts button { min-width: 5.4rem; min-height: 64px; border-radius: 18px; } }
 @media (min-width: 1700px) and (min-height: 900px) { html { font-size: 20px; } .buttons button { width: 54px; height: 54px; } }
 
 /* Narrow and upright */
@@ -121,3 +127,8 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   .actions button, .actions a, #share button { padding: 0.3rem 0.8rem; font-size: 1.0625rem; }
   .hud b { font-size: 1.1875rem; }
 }
+
+/* Button names make Lights and Honk wider, so the tip gives them room */
+.using-pad .acts button { min-width: 0; min-height: 50px; padding: 0.4rem 0.8rem; }
+@media (min-width: 761px), (orientation: landscape) { .using-pad #tip { max-width: min(32rem, calc(100% - 29rem)); } }
+@media (max-height: 520px) and (max-width: 700px) and (orientation: landscape) { .using-pad #tip { max-width: calc(100% - 17rem); } }

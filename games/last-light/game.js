@@ -1,7 +1,7 @@
 // Last Light: input, screens and the frame loop. The rules are in sim.js and the pictures in draw.js.
 (function () {
   'use strict';
-  var SIM = window.LIGHT_SIM, D = window.LIGHT_DRAW, SOUND = window.LIGHT_SOUND, SHARE = window.LIGHT_SHARE;
+  var SIM = window.LIGHT_SIM, D = window.LIGHT_DRAW, SOUND = window.LIGHT_SOUND, SHARE = window.LIGHT_SHARE, PAD = window.CONVOY_PAD;
   var $ = function (id) { return document.getElementById(id); };
   var root = $('game'), view = $('view'), panel = $('panel');
   var touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -9,6 +9,7 @@
   var held = {}, stick = null, mouse = null, letGo = false;
   var camera = { x: 0, y: 0 }, bright = 1, shake = 0, puffs = [], pops = [], trail = [], bannerFor = 0;
   var ratio = 1, quality = 1, slow = 0, frames = 0, moment = null, momentIn = 0, offerIn = 0;
+  var calm = 0, settled = false; // For controllers: when presses count again, and whether the stick has been let go since a panel opened.
 
   function read(key) { try { return +localStorage.getItem('last-light-' + key) || 0; } catch (e) { return 0; } }
   function save(key, value) { try { localStorage.setItem('last-light-' + key, value); } catch (e) {} }
@@ -63,7 +64,7 @@
 
   // Someone just got home, and helps with one thing.
   function offer() {
-    state = 'choosing'; offeredAt = performance.now(); SOUND.quiet(); held = {}; stick = mouse = null;
+    state = 'choosing'; offeredAt = performance.now(); calm = offeredAt + 600; settled = false; SOUND.quiet(); held = {}; stick = mouse = null;
     show(s.owed > 1 ? 'Choose ' + s.owed + ' upgrades' : 'Choose an upgrade', 'Everyone you bring home lends a hand.');
     var box = $('picks'); box.textContent = ''; box.hidden = false;
     s.choices.forEach(function (name, i) {
@@ -86,7 +87,7 @@
 
   var run = null, photo = null;
   function finish(won) {
-    state = 'over'; endedAt = performance.now(); SOUND.quiet(); held = {}; stick = mouse = null;
+    state = 'over'; endedAt = performance.now(); calm = endedAt + 600; SOUND.quiet(); held = {}; stick = mouse = null;
     var best = read('best'), record = s.score > best;
     if (record) save('best', s.score);
     hud();
@@ -142,7 +143,7 @@
       if (s.towed.length) words = 'Now tow it home. The white mark on the fuel gauge is what it takes to get back.';
       else if (d < 260) words = 'Stop beside the truck to hook it up.';
       else if (s.out && d < s.sight()) words = 'Those are hazard lights. Drive that way.';
-      else if (!s.out) words = touch.matches ? 'Drag anywhere to drive. Follow the tire tracks out of camp.' : 'Drive with W A S D or the arrow keys. Follow the tire tracks out of camp.';
+      else if (!s.out) words = PAD.using() ? 'Drive with the left stick. Follow the tire tracks out of camp.' : touch.matches ? 'Drag anywhere to drive. Follow the tire tracks out of camp.' : 'Drive with W A S D or the arrow keys. Follow the tire tracks out of camp.';
       else words = 'Lost the tracks? Honk, and any driver who hears you fires a flare.';
     }
     if (words !== tipIs && clock - tipSince > (words ? 0.6 : 1.6)) { tipIs = words; tipSince = clock; $('tip').textContent = words; $('tip').hidden = !words; }
@@ -182,6 +183,11 @@
     var m = s.me, at;
     if (stick) { var d = Math.hypot(stick.dx, stick.dy); return d > 9 ? { aim: Math.atan2(stick.dy, stick.dx), power: Math.min(1, d / 44) } : { hold: true }; }
     if (mouse) { at = D.toScreen(m.x, m.y); var x = mouse.x - at[0], y = mouse.y - at[1], far = Math.hypot(x, y); return far > 34 ? { aim: Math.atan2(y, x), power: Math.min(1, far / 170) } : { hold: true }; }
+    if (PAD.using()) {
+      var px = PAD.stick.x, py = PAD.stick.y, push = Math.hypot(px, py), floored = PAD.down(7);
+      if (PAD.down(1) || PAD.down(6)) { letGo = true; return { gas: -1, turn: px }; }
+      if (push || floored) { letGo = true; return { aim: push ? Math.atan2(py, px) : m.angle, power: floored ? 1 : push }; }
+    }
     var gas = (held.up ? 1 : 0) - (held.down ? 1 : 0), turn = (held.right ? 1 : 0) - (held.left ? 1 : 0);
     if (gas || turn) letGo = false;
     return { gas: gas, turn: turn, hold: letGo };
@@ -235,6 +241,7 @@
     requestAnimationFrame(tick);
     var gap = last ? (now - last) / 1000 : 0, dt = Math.min(0.05, gap);
     last = now;
+    if (state === 'playing') settled = false; else if (!PAD.stick.x && !PAD.stick.y) settled = true;
     if (state === 'playing') {
       update(dt);
       // Fewer pixels if this machine can't keep up.
@@ -312,6 +319,30 @@
   $('restart').addEventListener('click', menu);
   // A clicked button gives the keyboard back to the truck.
   root.addEventListener('pointerup', function () { setTimeout(function () { if (state === 'playing' && document.activeElement !== view) view.focus({ preventScroll: true }); }, 0); });
+
+  // Controllers. The stick steers the way it's pushed, like a finger, and moves between the buttons on a panel.
+  function main() { return state === 'choosing' ? $('picks').children[0] : $('more').hidden ? $('again') : $('more'); }
+  function choices() { return [].filter.call(panel.querySelectorAll('button, a'), function (b) { return b.getClientRects().length; }); }
+  PAD.start({
+    // A stick still held from driving mustn't move the choice.
+    choices: function () { return state !== 'playing' && settled ? choices() : null; },
+    first: main,
+    press: function (i) {
+      SOUND.wake();
+      if (i === 8) toggleSound();
+      else if (i === 9) { if (state === 'playing') pause(); else if (state === 'paused') resume(); else if (state === 'menu') go(); }
+      else if (state === 'playing') { if (i === 0) honk(); else if (i === 2) flick(); }
+      else if (i === 1) { if (state === 'paused') resume(); }
+      else if (i === 0) {
+        // Someone still honking when a panel opens isn't choosing. Wait for a pause in the presses.
+        var now = performance.now();
+        if (now < calm) calm = Math.max(calm, now + 450);
+        else (choices().indexOf(document.activeElement) < 0 ? main() : document.activeElement).click();
+      }
+      return true;
+    },
+    lost: pause
+  });
 
   function shareWith(id, task) {
     var b = $(id), label = b.textContent;
