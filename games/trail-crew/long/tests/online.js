@@ -61,9 +61,14 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   await two.waitForSelector('#card button.buy'); await snap(two, 'garage-phone'); await two.locator('#card button.buy').first().tap();
   await until('a guest’s purchase reaches everyone', async function () { return (await one.evaluate(function () { return CREW_GAME.world().up.bed; })) === 1 && (await host.evaluate(function () { return CREW_GAME.world().up.bed; })) === 1; });
   // Two presses at once can only be paid for once.
-  await host.evaluate(function () { var w = CREW_GAME.world(); w.pay(w.money - 4500); });
+  await host.evaluate(function () { var w = CREW_GAME.world(); w.pay(w.money - 900); });
   await Promise.all([two.evaluate(function () { CREW_NET.send({ t: 'do', a: 'buy', x: 'tank' }); }), two.evaluate(function () { CREW_NET.send({ t: 'do', a: 'buy', x: 'tools' }); CREW_NET.send({ t: 'do', a: 'buy', x: 'engine' }); })]);
   await two.waitForTimeout(500); check(await whole(host) && await host.evaluate(function () { var u = CREW_GAME.world().up; return u.tank + u.tools + u.engine === 1; }), 'the till can’t be spent twice');
+
+  // A campground opened by a guest is open for everyone.
+  await host.evaluate(function () { var w = CREW_GAME.world(), c = CREW_MAP.photos[0], t = w.truck(3); t.x = c.x; t.y = c.y; t.warp++; });
+  await two.waitForTimeout(600); await two.evaluate(function () { CREW_NET.send({ t: 'do', a: 'unlock' }); });
+  await until('a guest can open a campground for everyone', async function () { return (await one.evaluate(function () { return CREW_GAME.world().found.elk === 1; })) && (await host.evaluate(function () { return CREW_GAME.world().found.elk === 1; })); });
 
   // The connection drops in the middle of a hand-over.
   await host.evaluate(function () { var w = CREW_GAME.world(), a = w.truck(1), t = w.truck(2), p = CREW_MAP.along(0, 14); [a, t].forEach(function (o) { o.x = p.x; o.y = p.y; o.warp++; o.gas = 60; }); for (var i = 0; i < 8; i++) { t.cargo.push(i % 2); w.count.made[i % 2]++; } });

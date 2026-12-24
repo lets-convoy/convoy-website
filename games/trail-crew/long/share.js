@@ -7,7 +7,7 @@ window.CREW_SHARE = (function () {
   function dollars(c) { return '$' + Math.floor(c / 100).toLocaleString('en-US'); }
 
   function text(run) {
-    return 'Trail Crew 🪵🪨\nEvery trail open in ' + clock(run.time) + (run.crew > 1 ? ' with a crew of ' + run.crew : '') + '\n' + new Array(9).join('x').split('').map(function (_, i) { return i < run.photos ? '📷' : '⬜'; }).join('') +
+    return 'Trail Crew 🪵🪨\nEvery trail open in ' + clock(run.time) + (run.crew > 1 ? ' with a crew of ' + run.crew : '') + '\n' + new Array(9).join('x').split('').map(function (_, i) { return i < run.photos ? '🏕️' : '⬜'; }).join('') +
       '\n💰 ' + dollars(run.earned) + ' 🚚 ' + run.trips + (run.trips === 1 ? ' load' : ' loads') + ' 🪝 ' + run.tows + (run.tows === 1 ? ' tow' : ' tows') + '\nhttps://' + SITE + '/games/trail-crew/long/';
   }
 
@@ -23,7 +23,7 @@ window.CREW_SHARE = (function () {
     }
     write('Trail Crew', 88, 800, '#E0A23A', 130); write('Every trail open', 46, 700, '#FBF6EA', 196);
     write(clock(run.time) + (run.crew > 1 ? ', crew of ' + run.crew : ''), 60, 800, '#FBF6EA', 310);
-    write(dollars(run.earned) + ' earned', 38, 500, '#F3E6CB', 380); write(run.trips + (run.trips === 1 ? ' load' : ' loads') + ' hauled, ' + run.tows + (run.tows === 1 ? ' tow' : ' tows'), 38, 500, '#F3E6CB', 432); write(run.photos + ' of 8 pictures', 38, 500, '#F3E6CB', 484);
+    write(dollars(run.earned) + ' earned', 38, 500, '#F3E6CB', 380); write(run.trips + (run.trips === 1 ? ' load' : ' loads') + ' hauled, ' + run.tows + (run.tows === 1 ? ' tow' : ' tows'), 38, 500, '#F3E6CB', 432); write(run.photos + ' of 8 campgrounds', 38, 500, '#F3E6CB', 484);
     write(SITE, 34, 700, '#E0A23A', 620);
     return new Promise(function (done, fail) { c.toBlob(function (blob) { if (blob) done(blob); else fail(new Error('No picture')); }, 'image/png'); });
   }

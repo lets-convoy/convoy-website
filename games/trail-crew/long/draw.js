@@ -414,7 +414,7 @@ window.CREW_DRAW = (function () {
   function words(text, x, y, size, color) { ctx.font = '800 ' + size + 'px Rokkitt, Rockwell, serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = size / 3.6; ctx.strokeStyle = color ? NIGHT : CREAM; ctx.fillStyle = color || NIGHT; ctx.strokeText(text, x, y); ctx.fillText(text, x, y); }
 
   // A post with a camera on it, or a landing's pallet and sign.
-  function camera(i, done) { var p = M.photos[i], q = at(p.x + 1.5, p.y + 0.4), z = zone(p.x, p.y); ctx.save(); ctx.translate(q[0], q[1]); stamp(picture('cam' + z + (done ? 1 : 0), [-30, -60, 60, 70], ZONES[z].pale, function () { shadow(0, 0, 9); lines('#5A3A26', 4, [[0, 0, 0, -26]]); shape(done ? '#8FA3AB' : OCHRE, [-15, -46, -7, -46, -4, -51, 5, -51, 8, -46, 15, -46, 15, -26, -15, -26]); disc(NIGHT, 0, -36, 7); disc(CREAM, 0, -36, 3.5); }), 0, 0); ctx.restore(); }
+  function camera(i, done) { var p = M.photos[i], q = at(p.x + 1.5, p.y + 0.4), z = zone(p.x, p.y); ctx.save(); ctx.translate(q[0], q[1]); stamp(picture('camp' + z + (done ? 1 : 0), [-48, -60, 96, 74], ZONES[z].pale, function () { shadow(0, 0, 30); shape(done ? OCHRE : '#8FA3AB', [-30, 0, -4, -40, 22, 0]); shape(done ? '#C98529' : SLATE, [-4, -40, 30, -8, 22, 0]); shape(NIGHT, [-12, 0, -4, -20, 4, 0]); if (done) { lines('#5A3A26', 4, [[22, 8, 40, 2], [22, 2, 40, 8]]); shape('#A3352A', [24, 4, 31, -18, 38, 4]); shape(OCHRE, [28, 4, 31, -7, 34, 4]); } }), 0, 0); ctx.restore(); }
   function landing(l, n) {
     var z = zone(l.x, l.y), q = at(l.x + 1.9, l.y - 0.6);
     outlined(function () { shadow(q[0], q[1], 9); lines('#5A3A26', 4, [[q[0], q[1], q[0], q[1] - 30]]); shape(OCHRE, [q[0] - 17, q[1] - 48, q[0] + 13, q[1] - 48, q[0] + 22, q[1] - 38, q[0] + 13, q[1] - 28, q[0] - 17, q[1] - 28]); }, ZONES[z].pale);
@@ -492,5 +492,13 @@ window.CREW_DRAW = (function () {
     ctx = was;
   }
 
-  return { scene: scene, chart: chart, photo: photo, zone: zone, U: U, R: R, PAINTS: PAINTS, LOOK: LOOK, words: words, use: function (c) { ctx = c; }, kept: function () { return Object.keys(kept).length; } };
+  // A truck on its own, for the pictures from other games.
+  function portrait(canvas, id) {
+    var was = ctx, wp = pale; ctx = canvas.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.translate(canvas.width / 2, canvas.height * 0.68); ctx.scale(2.6, 2.6); pale = CREAM;
+    body({ x: 0, y: 0, a: 0.45, cargo: [], z: 0 }, { paint: PAINTS[(id - 1) % 4][0] });
+    ctx = was; pale = wp;
+  }
+
+  return { scene: scene, chart: chart, photo: photo, portrait: portrait, zone: zone, U: U, R: R, PAINTS: PAINTS, LOOK: LOOK, words: words, use: function (c) { ctx = c; }, kept: function () { return Object.keys(kept).length; } };
 })();

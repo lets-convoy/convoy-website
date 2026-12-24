@@ -4,9 +4,10 @@ The long version of [Trail Crew](../README.md), at `games/trail-crew/long/`. It 
 
 An upgrade game, about four hours long. Fallen trees and boulders block four old trail networks. Break them up by hand, haul the wood and rock back to camp, split, crush and sell it, and spend the money on tools, machines and helpers that take over the work. Clear all 259 blockages to finish. For 1 to 4 people, alone or online. Plain HTML, CSS and JavaScript with no build step: open `index.html`. It loads the font, logo and recordings from `../../assets/`.
 
-- `map.js`: the four maps: trails, blockages, landings and picture spots. The same every time. `CREW_MAP` is whichever is being played
+- `map.js`: the four maps: trails, blockages, landings and campgrounds. The same every time. `CREW_MAP` is whichever is being played
 - `sim.js`: the rules, with no drawing in them. Cargo, prices and upgrades are the tables at the top
 - `draw.js`: all the pictures
+- `visit.js`: the levels in other games that open campgrounds, and the picture you get
 - `game.js`: screens, controls, the frame loop and what online messages mean
 - `net.js`: connects devices, adapted from `../mind-the-gap/net.js`
 - `sound.js`, `share.js`: adapted from `../hold-the-pass/`
@@ -22,7 +23,8 @@ An upgrade game, about four hours long. Fallen trees and boulders block four old
 | Gas | Driving uses it. The red mark on the gauge is what it takes to get home. Camp fills the first part of the tank for free, and the rest costs money |
 | Out of gas | A tow home. Half the load stays on the trail, to be fetched later |
 | Camp | Logs are split into firewood and rock is crushed into gravel, then campers buy both. Working a machine or the stand by hand speeds it up |
-| Pictures | Eight spots, two on each map, each with money and a lasting perk |
+| Campgrounds | Eight, two on each map. Each opens after a short level of another game on the site, pays once, gives a lasting perk, sells its own upgrades and has gas. Once you move on to a later map, what it sells can be bought at home camp |
+| Visits | `visit.js` runs the other game in a frame and watches it through its test object or its screen. The other games aren’t changed, and their saves are put back afterwards. Needs the website or a local server: a page opened as a file can’t look inside the frame |
 | Landings | Clearings where a load can be left for a helper, a friend or later |
 | Helpers | Up to forty. They fetch whatever is loose, and once trained they break things up too, but always leave the last piece, so only a player opens a trail. Spare ones speed up the camp |
 | Wind | Drops a few branches and stones on open trails, always some within reach of the free gas, so nobody runs out of things to sell |
@@ -45,4 +47,5 @@ Every sound is a CC0 recording from `../../assets/sounds.js` (sources in `../../
 - `node tests/pace.js [careful|unhurried|mashing|careless|no-helpers|two-together|three-together|never]`: plays whole games without a screen, and says how long everything takes. Two together took 31 minutes in the first version, and real players about half an hour.
 - `node tests/rules.js [rounds]`: random play with up to four trucks, hand-overs, drop-outs, false messages, saving and loading.
 - `node tests/play.js <desktop|upright|sideways|pad|sizes|speed> [folder]`: plays the real page (needs Playwright), and saves pictures if given a folder.
+- `node tests/visits.js [folder]`: opens all eight campgrounds through the real page (needs Playwright). Run it after changing another game's screens or test object
 - `node tests/online.js [folder]`: three browsers and a local PeerJS server (needs `npm install peer`). `PUBLIC=1` uses the public service.

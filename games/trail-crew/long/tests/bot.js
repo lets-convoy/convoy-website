@@ -38,9 +38,9 @@ Bot.prototype.choose = function () {
   var w = this.w, st = w.stats, range = (this.me().gas * 0.94 - 6) / st.use / 2, self = this, list = [];
   w.left.forEach(function (n, i) { if (n) { var r = self.reach(i); if (r) { var b = M.blocks[i]; r.v = (w.cleared > M.blocks.length * 0.7 ? 9 : 2.5) * Math.min(n, st.bed) * w.worth(b.kind) / (r.d * 2 / st.engine + Math.min(n, st.bed) * S.KINDS[b.kind].tough * b.hard / st.tools / (4.5 + st.ram) + 12); list.push(r); } } });
   w.piles.forEach(function (p) { if (p.land) return; var n = M.nearest(p.x, p.y), f = w.home.from(n.e, n.s); if (f.d < Infinity) { var c = Math.min(S.sum(p.n), st.bed); list.push({ d: f.d, x: p.x, y: p.y, pile: p.id, v: c * w.worth(S.best(p.n)) / (f.d * 2 / st.engine + 14) }); } });
-  if (this.o.careless) return list[Math.floor(this.roll() * list.length)];
-  // Pictures are worth going for as soon as they can be reached.
+  // Campgrounds are worth going for as soon as they can be reached.
   M.photos.forEach(function (p, i) { if (!w.photos[i]) { var n = M.nearest(p.x, p.y), f = w.home.from(n.e, n.s); if (f.d < Infinity) list.push({ d: f.d, x: p.x, y: p.y, photo: i, v: 1e6 }); } });
+  if (this.o.careless) return list[Math.floor(this.roll() * list.length)];
   var near = list.filter(function (r) { return r.d <= range; });
   this.stuckFar = w.cleared < M.blocks.length && !near.some(function (r) { return r.i >= 0; });
   near.sort(function (a, b) { return b.v - a.v; });
@@ -48,12 +48,14 @@ Bot.prototype.choose = function () {
 };
 Bot.prototype.shop = function () {
   // What to buy next: the cheapest thing, or anything at all when careless. Out of reach means a bigger tank first.
-  var w = this.w, self = this, can = S.ORDER.filter(function (k) { return w.price(k) && !(self.o.skip || []).includes(k); });
+  var w = this.w, self = this, can = S.ORDER.filter(function (k) { var c = w.campFor(k); return w.price(k) && (!c || w.found[c]) && !(self.o.skip || []).includes(k); });
   if (this.o.careless) { can = can.filter(function (k) { return w.price(k) <= w.money; }); return can[Math.floor(this.roll() * can.length)]; }
   if (this.stuckFar) return w.price('tank') ? 'tank' : null;
   can.sort(function (a, b) { return w.price(a) - w.price(b); });
   return can[0];
 };
+// Where on this map to drive to for it, if it's sold at a campground here.
+Bot.prototype.campOf = function (k) { var w = this.w, id = w.campFor(k); return id && M.campMap[id] === w.map ? M.photos.filter(function (p) { return p.id === id; })[0] : null; };
 Bot.prototype.think = function () {
   var w = this.w, t = this.me(), st = w.stats, o = this.o, g = this.goal, camp = M.inCamp(t.x, t.y);
   if (t.tow) { this.goal = null; return; }
@@ -62,7 +64,16 @@ Bot.prototype.think = function () {
     if (t.cargo.length) { if (this.head(M.spots.yard[0], M.spots.yard[1]) < 0.5) this.rest(); return; }
     // Buying means driving to the right spot, like anyone else.
     var k = this.shop();
-    if (k && w.price(k) <= w.money) {
+    var far = k && this.campOf(k);
+    if (far && w.price(k) <= w.money) {
+      var n = M.nearest(far.x, far.y);
+      if (w.home.from(n.e, n.s).d * st.use < st.tank - 8) {
+        if (t.gas < st.tank - 0.5 && (this.head(M.spots.pump[0], M.spots.pump[1]) > 1 || t.filling)) return;
+        this.goal = { x: far.x, y: far.y, shop: far.id, go: true }; return;
+      }
+      k = w.price('tank') ? 'tank' : null;
+    }
+    if (k && w.price(k) <= w.money && !this.campOf(k)) {
       var s = M.spots[S.UP[k].spot];
       if (this.head(s[0], s[1]) < 1.2) { if (w.act(this.id, 'buy', k)) this.log.push([w.time, k, w.up[k]]); }
       return;
@@ -85,8 +96,15 @@ Bot.prototype.think = function () {
     if (next) { var n = M.nearest(t.x, t.y), m = M.nearest(next.x, next.y), far = w.field(m.e, m.s).from(n.e, n.s).d; if (o.careless || (far + next.d) * st.use * 1.07 < t.gas - 5 && (far < 45 || !t.cargo.length)) { this.goal = next; return; } }
     this.goal = { home: true }; return;
   }
+  var here = !camp && w.found[w.atCamp(t)]; if (here && t.gas < Math.min(st.tank, st.free) - 0.5 && g.home) { this.rest(); return; }
   if (g.home) { if (!camp && t.cargo.length < st.bed && w.loose(t)) { this.rest(); return; } this.head(M.spots.yard[0], M.spots.yard[1]); if (camp) this.goal = null; return; }
   if (!camp) g.go = false;
+  // At a campground: open it, or buy what was come for.
+  if (g.photo >= 0 && w.atCamp(t) === M.photos[g.photo].id) w.act(this.id, 'unlock');
+  if (g.shop) {
+    if (w.atCamp(t) === g.shop) { var self = this; S.ORDER.forEach(function (k) { if (w.campFor(k) === g.shop && !(self.o.skip || []).includes(k) && w.act(self.id, 'buy', k)) self.log.push([w.time, k, w.up[k]]); }); this.goal = { home: true, from: g.shop }; return; }
+    this.head(g.x, g.y); return;
+  }
   if (!o.careless && !camp && t.gas < w.toHome(t.x, t.y) * 1.07 + 4 || t.cargo.length >= st.bed) { this.goal = { home: true }; return; }
   if (g.pile && !w.pile(g.pile) || g.photo >= 0 && w.photos[g.photo] || g.i >= 0 && !w.left[g.i]) {
     // Let the last pieces come aboard before moving on.
