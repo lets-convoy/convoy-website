@@ -93,6 +93,11 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 .using-pad .pad { display: inline; }
 .using-pad footer .pad { display: block; }
 .using-pad :is(button, a):focus { outline: 4px solid var(--rust); outline-offset: 3px; }
+/* So the trail that is picked and the one the stick is on look different */
+.using-pad #trails [aria-pressed="true"] { background: var(--ochre); box-shadow: inset 0 0 0 3px var(--night); }
+/* On the top edge, clear of the truck */
+#trucks .pad { top: -0.65rem; left: 50%; transform: translateX(-50%); padding: 0.15rem 0.5rem 0.2rem; border-radius: 7px; background: var(--night); color: var(--sky); opacity: 1; }
+#trucks .pad:empty { display: none; }
 @media (hover: none) and (pointer: coarse) { html:not(.using-pad) :is(#keys, footer kbd) { display: none; } }
 
 /* Big screens get bigger controls */

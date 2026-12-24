@@ -32,7 +32,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   check(await state(p) === 'menu', 'A still held from the front page doesn’t start the game'); await set(p, 0, 0);
   await lean(p, 0.15, 0.12); check(!await using(p) && /Space hook/.test(await text(p, '#keys')), 'a worn stick changes nothing'); await lean(p, 0, 0);
   await flick(p, 0, -1); check(await using(p) && /RT gas, LT brake and reverse, LB RB switch trucks, A hook.*View mute/.test(await text(p, '#keys')), 'the menu names the Xbox buttons'); await snap(p, 'menu');
-  var seen = await reach(p, 'uuulldrrdlldddrrr'); check(seen.length === 8, 'the stick reaches all six trails, Start and All games: ' + seen.length);
+  var seen = await reach(p, 'uuulldrrulddl'); check(seen.length === 8, 'the stick reaches all six trails, Start and All games: ' + seen.join(', '));
   await flick(p, 0, -1); await flick(p, 0, -1); var tile = await on(p); await hit(p, 0); check(await on(p) === 'main' && await p.evaluate(function (t) { return document.querySelector('#trails [aria-pressed="true"]').textContent === t; }, tile), 'A picks a trail, then waits on Start');
   await p.evaluate(function () { document.querySelector('#trails button').click(); document.getElementById('main').focus(); });
   await set(p, 7, 1); await set(p, 0, 1); await p.waitForTimeout(500); check(await state(p) === 'playing' && await sim(p, 'input.gas') === 0, 'A starts, and a trigger held since the menu does nothing yet');
@@ -45,8 +45,9 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   await set(p, 7, 1); await p.waitForTimeout(700); check(await sim(p, 'input.gas') === 1 && await sim(p, 'trucks[WINCH_GAME.sim().active].body.vx') > 1, 'a full pull drives'); await snap(p, 'gas'); await set(p, 7, 0);
   await set(p, 6, 1); await p.waitForTimeout(80); check(await sim(p, 'input.gas') === -1, 'the left trigger brakes'); await set(p, 6, 0);
   await lean(p, -1, 0.1); check(await sim(p, 'input.gas') === -1 && await p.locator('#out.down').count() === 0, 'the stick drives too'); await lean(p, 0, 0);
-  var was = await sim(p, 'active'); await set(p, 7, 1); await hit(p, 5); check(await sim(p, 'active') === (was + 1) % 3 && await sim(p, 'input.gas') === 0, 'RB switches trucks, and held gas doesn’t carry over'); await set(p, 7, 0); await hit(p, 4); check(await sim(p, 'active') === was, 'LB switches back');
-  var target = await p.locator('#hook').getAttribute('data-at'); await hit(p, 2); check(await p.locator('#hook').getAttribute('data-at') !== target, 'X chooses another hook');
+  var was = await sim(p, 'active'), target; await set(p, 7, 1); await hit(p, 5); check(await sim(p, 'active') === (was + 1) % 3 && await sim(p, 'input.gas') === 0, 'RB switches trucks, and held gas doesn’t carry over'); await set(p, 7, 0);
+  target = await p.locator('#hook').getAttribute('data-at'); await hit(p, 2); check(await p.locator('#hook').getAttribute('data-at') !== target, 'X chooses another hook');
+  await hit(p, 4); check(await sim(p, 'active') === was, 'LB switches back');
   await hit(p, 0); check(await p.evaluate('!!WINCH_GAME.sim().cable()'), 'A hooks'); await lean(p, 0.1, -1); check(await sim(p, 'input.reel') === 1 && await sim(p, 'input.gas') === 0, 'stick up reels in, and only that'); await snap(p, 'reel');
   await lean(p, 0.7, -0.7); check(await sim(p, 'input.reel') === 1 && await sim(p, 'input.gas') > 0.9, 'up and right reels and drives'); await lean(p, 0, 1); check(await sim(p, 'input.reel') === -1, 'down lets out'); await lean(p, 0, 0);
   await hit(p, 0); check(!await p.evaluate('!!WINCH_GAME.sim().cable()'), 'A unhooks');
@@ -67,7 +68,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   await p.addScriptTag({ path: path.join(__dirname, 'bot.js') });
   await p.evaluate(function () {
     document.getElementById('again').click();
-    var G = WINCH_GAME, real = G.sim(), want = { gas: 0, reel: 0 }, jobs = [], down = -1, face = Object.create(real, { input: { value: want } }), k = function (o) { return o.tree + ' ' + o.truck; };
+    var G = WINCH_GAME, real = G.sim(), want = { gas: 0, reel: 0 }, jobs = [], down = -1, thought = 0, face = Object.create(real, { input: { value: want } }), k = function (o) { return o.tree + ' ' + o.truck; };
     ['trucks', 'cables', 'over', 'time', 'active'].forEach(function (n) { Object.defineProperty(face, n, { get: function () { return real[n]; }, set: function () {} }); });
     // Each job says which button to press next, or -1 once it's done.
     face.pick = function (i) { jobs.push(function () { return real.active === i ? -1 : 5; }); };
@@ -83,7 +84,8 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
       else {
         while (jobs.length && (down = jobs[0]()) < 0) { jobs.shift(); if (!jobs.length) bot.mark = [real.time, real.trucks[real.active].body.x]; }
         if (down >= 0) { button(down, true); want.gas = want.reel = 0; }
-        else for (var i = 0; i < 3 && !jobs.length; i++) bot.think();
+        else while (thought < real.time && !jobs.length) { bot.think(); thought += 1 / 60; }
+        if (jobs.length) thought = real.time;
       }
       PAD.axes = [0, jobs.length ? 0 : -want.reel, 0, 0]; button(7, !jobs.length && want.gas > 0); button(6, !jobs.length && want.gas < 0);
     };
@@ -94,9 +96,9 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   // Mashes from the moment it's won, well into the end screen.
   await p.evaluate(function () { return new Promise(function (done) { var n = 0, t = setInterval(function () { n++; PAD.buttons[0] = { pressed: n % 2 === 0, value: 0 }; PAD.axes = [0, 0, 0, 0]; if (n > 100) { clearInterval(t); PAD.buttons[0] = { pressed: false, value: 0 }; done(); } }, 40); }); });
   s = await p.evaluate(function () { return [WINCH_GAME.state(), WINCH_GAME.sim().over, Math.round(WINCH_GAME.sim().time)]; });
-  check(s[0] === 'over' && s[1] === 'won', 'finishes a whole trail, and mashing doesn’t skip the end screen: ' + s); if (s[1] !== 'won') console.log(await p.evaluate('BOT.log.slice(-8).join("\\n")'));
+  check(s[0] === 'over' && s[1] === 'won', 'finishes a whole trail, and mashing doesn’t skip the end screen: ' + s); if (s[1] !== 'won') console.log(await p.evaluate('BOT.log.slice(-30).join("\\n")'));
   await p.evaluate('WINCH_GAME.speed = 1'); await p.waitForTimeout(600); await snap(p, 'end');
-  seen = await reach(p, 'rrrlllddrrll'); check(seen.length === 6, 'the stick reaches all six buttons: ' + seen.join(', '));
+  seen = await reach(p, 'rrrlllddrrll'); check(seen.length === 6 && seen.indexOf('view') < 0, 'the stick reaches all six buttons: ' + seen.join(', '));
   await hit(p, 1); check(await state(p) === 'menu', 'B goes back to the trails'); await hit(p, 0); check(await state(p) === 'playing', 'A plays again');
 
   // Other makers' names on every size of screen.
