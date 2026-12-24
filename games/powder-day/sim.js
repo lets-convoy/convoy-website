@@ -12,8 +12,8 @@
   };
   var BEAR = { speed: 19.5, side: 7.5, warn: 1.3, chase: 10, start: 11, lunge: 28, lungeFor: 0.6, rest: 3, reach: 1.1 };
   var SCORE = {
-    pace: 1100, place: [500, 250, 100, 50], fast: 30, crash: 150, caught: 600, catchPay: 250, trap: 40,
-    spin: [0, 60, 150, 280, 450, 650], flip: [0, 250, 650, 1200], grab: 80, grabRate: 160, rail: 100, gate: 100, close: 30,
+    pace: 1600, drop: 2, place: [500, 250, 100, 50], fast: 30, crash: 150, caught: 600, catchPay: 250, trap: 40,
+    spin: [0, 50, 110, 200, 320, 460], flip: [0, 170, 440, 800], grab: 60, grabRate: 110, rail: 70, gate: 70, close: 30,
     hold: 3, maxMult: 3
   };
 
@@ -329,7 +329,7 @@
 
   // What a finished run is worth. par is the computer's time on a clean line.
   function result(s, par) {
-    var pace = s.y >= LENGTH ? Math.round(SCORE.pace * clamp(2 - s.time / par, 0, 1.3)) : 0;
+    var pace = s.y >= LENGTH ? Math.round(SCORE.pace * clamp(1 - SCORE.drop * (s.time / par - 1), 0, 1.3)) : 0;
     var r = { id: s.id, time: s.time, pace: pace, speed: Math.round(s.fast), style: s.style, crashes: s.crashes, caught: s.caught, place: 0 };
     r.lost = s.crashes * SCORE.crash + s.caught * SCORE.caught;
     return r;

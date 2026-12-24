@@ -309,5 +309,5 @@ window.POWDER_DRAW = (function () {
     ctx.restore();
   }
 
-  return { use: use, dpr: dpr, LOOKS: LOOKS, skier: skier, portrait: portrait, ground: ground, standing: standing, bear: bear, skyline: skyline, put: put, sx: sx, sy: sy, SQUASH: SQUASH, outlined: outlined, disc: disc, oval: oval, line: line, shape: shape };
+  return { BOX: BOX, use: use, dpr: dpr, LOOKS: LOOKS, skier: skier, portrait: portrait, ground: ground, standing: standing, bear: bear, skyline: skyline, put: put, sx: sx, sy: sy, SQUASH: SQUASH, outlined: outlined, disc: disc, oval: oval, line: line, shape: shape };
 })();

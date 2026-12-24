@@ -20,7 +20,7 @@ A game is 3 rounds, or 2 with four or five skiers.
 
 | | |
 | --- | --- |
-| Time | 1100 for matching the computer's clean run, up to 30% more for beating it |
+| Time | 1600 for matching the computer's clean run, up to 30% more for beating it. Each 1% slower loses 2% |
 | Finishing order | 500, 250, 100, 50 when more than one is skiing |
 | Speed bonus | 30 a second while going flat out |
 | Tricks | Spins, flips, grabs, rails, gates and close calls. Each one in a combo raises the multiplier, up to 3×. Repeats are worth half |

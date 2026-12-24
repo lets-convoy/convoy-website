@@ -154,9 +154,12 @@
     $('auto').disabled = !left;
   }
   function icon(canvas, kind) {
-    var c = canvas.getContext('2d'), P = SIM.PIECES[kind], tall = { rail: 12, moguls: 10, ice: 11, grove: 7, den: 4.5, gate: 4, kicker: 4, rocks: 3.5 }[kind];
-    var mini = { w: canvas.width / D.dpr(), h: canvas.height / D.dpr(), camX: 0, camY: 0, top: canvas.height / D.dpr() * (kind === 'grove' ? 0.66 : kind === 'den' || kind === 'gate' || kind === 'rocks' ? 0.75 : 0.5) };
-    mini.k = Math.min(mini.w / (P.w + 1), mini.h / tall);
+    // Fitted to everything the picture reaches, so nothing is cut off.
+    var c = canvas.getContext('2d'), P = SIM.PIECES[kind], r = D.dpr();
+    var box = D.BOX[kind] || [P.w / 2, P.h * D.SQUASH / 2, P.h * D.SQUASH / 2];
+    var mini = { w: canvas.width / r, h: canvas.height / r, camX: 0, camY: 0 };
+    mini.k = Math.min(mini.w / (box[0] * 2), mini.h / (box[1] + box[2]));
+    mini.top = (mini.h - (box[1] + box[2]) * mini.k) / 2 + box[1] * mini.k;
     D.use(c); c.setTransform(D.dpr(), 0, 0, D.dpr(), 0, 0);
     var course = { pieces: [{ kind: kind, x: 0, y: 0 }] };
     if (kind === 'ice' || kind === 'moguls') { D.ground(mini, course); }
@@ -513,7 +516,11 @@
     order.forEach(function (i, n) { row(match.players[i].look, (n + 1) + '. ' + who(i), '', points(match.players[i].points)); });
     if (!over) return;
     var mine = order.filter(function (i) { return !match.players[i].cpu; })[0], best = read('best', 0);
-    if (match.players[mine].points > best) { save('best', match.players[mine].points); $('note').textContent = 'A new best score!'; }
+    if (match.players[mine].points > best) {
+      // On their own row, so it can't read as being about whoever won.
+      save('best', match.players[mine].points);
+      $('body').children[order.indexOf(mine)].querySelector('small').textContent = who(mine) === 'You' ? 'Your best score yet' : name(mine) + '’s best score yet';
+    }
     var p = match.players[mine], words = SHARE.text(order.map(function (i) { return { name: name(i), points: match.players[i].points, mine: i === mine }; }), p);
     $('share').onclick = function () { SHARE.send(words, $('share')); };
   }
