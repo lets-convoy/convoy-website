@@ -64,6 +64,8 @@
   // clean hit, worth more, and each in a row adds to that. So a steady rhythm beats hammering the button.
   var BEAT = { rest: 0.26, from: 0.55, to: 0.88, clean: 2.5, each: 0.1, most: 10 };
   var CROWD = [1, 2.5, 3, 3.5]; // More trucks make everything tougher, so a crew's game lasts as long as one person's.
+  // New Game+ has a tank for each map, only just big enough to get from one place with gas to the next campsite.
+  var RANGE = [110, 150, 184, 216];
   var GAS = 8;             // Cents for each unit of gas past the free fill.
   var BLOCK = 1.75, TOUCH = 1.1, REACH = 3.1, NEAR = 3.4, SPOT = 1.6;
   var CREW = 4;            // Most people in one world.
@@ -167,8 +169,9 @@
   W.unlock = function (t, id) {
     var self = this;
     if (!this.canPlay(t, id)) return false;
-    if (this.found[id]) { this.found[id]++; this.changed(); this.tell('stars', { camp: id, n: this.found[id], who: t.id }); return true; }
-    MAP.photos.forEach(function (p, i) { if (p.id === id) { self.photos[i] = 1; self.found[id] = 1; self.earn(p.pay * 100); self.changed(); self.tell('photo', { i: i, who: t.id }); } });
+    if (this.found[id]) { this.found[id]++; this.changed(); this.tell('stars', { camp: id, n: this.found[id], who: t.id }); }
+    else MAP.photos.forEach(function (p, i) { if (p.id === id) { self.photos[i] = 1; self.found[id] = 1; self.earn(p.pay * 100); self.changed(); self.tell('photo', { i: i, who: t.id }); } });
+    this.progress();
     return true;
   };
   W.fresh = function () {
@@ -187,8 +190,7 @@
   // is at its top and every campsite and map is open, except the helpers: they're hired from nothing, at HIRE times the price.
   // The Summit horn starts at its first level. The other two can be bought.
   W.newPlus = function () {
-    this.fresh(); this.plus = true; this.reached = MAP.names.length - 1;
-    for (var id in CAMPS) this.found[id] = LEVELS;
+    this.fresh(); this.plus = true;
     ORDER.forEach(function (k) { this.up[k] = HIRED[k] ? 0 : k === 'god' ? 1 : UP[k].cost.length; }, this);
     this.stage(); this.changed();
   };
@@ -208,7 +210,7 @@
     this.map = i; MAP.use(i); this.helpers = [];
     if (this.stash[i]) { parts.forEach(function (k) { self[k] = self.stash[i][k]; }); this.stash[i] = null; } else this.stage();
     this.changed();
-    this.trucks.forEach(function (t, n) { t.x = (n % 3 - 1) * 2; t.y = 3 + n % 2 * 3; t.vx = t.vy = 0; t.a = -Math.PI / 2; t.tow = null; t.out = 0; t.to = 0; t.hit = -1; t.warp++; t.gas = Math.max(t.gas, self.stats.free); });
+    this.trucks.forEach(function (t, n) { t.x = (n % 3 - 1) * 2; t.y = 3 + n % 2 * 3; t.vx = t.vy = 0; t.a = -Math.PI / 2; t.tow = null; t.out = 0; t.to = 0; t.hit = -1; t.warp++; t.gas = Math.min(self.stats.tank, Math.max(t.gas, self.stats.free)); });
     this.tell('moved', { map: i });
     return true;
   };
@@ -223,6 +225,7 @@
     KEEP.forEach(function (k) { this[k] = o[k]; }, this);
     ORDER.forEach(function (k) { this.up[k] = Math.max(0, Math.min(UP[k].cost.length, this.up[k] | 0)); }, this);
     this.changed();
+    (this.trucks || []).forEach(function (t) { t.gas = Math.min(t.gas, this.stats.tank); }, this);
   };
   // Works out what follows from the upgrades, photos and open trails. Call it after any of those change.
   W.changed = function () {
@@ -232,16 +235,27 @@
     s.bed += has.cabin ? 3 : 0; s.use = has.arch ? 0.85 : 1; s.tools *= has.falls ? 1.2 : 1; s.engine *= has.spring ? 1.1 : 1;
     s.free = Math.min(s.tank, s.pump + (has.lake ? 60 : 0));
     if (s.god) { s.engine *= 1.5; s.use = 0; }
+    // Gas stations only, so no drums, and nothing that stretches a tank.
+    if (this.plus) { s.tank = s.free = RANGE[this.map]; s.use = 1; s.drums = 0; }
     s.pay = 1 + s.tents / 100 + (has.elk ? 0.1 : 0) + (has.balance ? 0.1 : 0) + (has.summit ? 0.25 : 0);
     this.on = MAP.edges.map(function () { return []; });
     MAP.blocks.forEach(function (b, i) { if (self.left[i] > 0) self.on[b.e].push(i); });
     this.home = this.field(0, 0);
+    this.stations = MAP.photos.filter(function (p) { return has[p.id]; }).map(function (p) { var n = MAP.nearest(p.x, p.y); return self.field(n.e, n.s); });
     this.cleared = this.left.filter(function (n) { return n === 0; }).length;
   };
   W.blocked = function (e, a, b) { return this.on[e].some(function (i) { var s = MAP.blocks[i].s; return s > a && s < b; }); };
   W.field = function (e, s) { return new Field(e, s, this.blocked.bind(this)); };
   // How much gas it takes to get back to the gate from here.
   W.toHome = function (x, y) { if (MAP.inCamp(x, y)) return 0; var n = MAP.nearest(x, y); return n ? this.home.from(n.e, n.s).d * this.stats.use : Infinity; };
+  // The nearest place that will fill a tank, home or an opened campsite, and the gas it takes to get there.
+  W.toFuel = function (x, y) {
+    if (MAP.inCamp(x, y)) return { d: 0 };
+    var n = MAP.nearest(x, y), near = { d: Infinity };
+    if (n) [this.home].concat(this.stations).forEach(function (f) { var d = f.from(n.e, n.s).d; if (d < near.d) near = { d: d, field: f }; });
+    near.d *= this.stats.use;
+    return near;
+  };
   W.open = function (e, s) { return this.home.from(e, s).d < Infinity; };
   W.roll = function () { this.seed = (this.seed * 1103515245 + 12345) % 2147483648; return this.seed / 2147483648; };
   W.tell = function (type, more) { if (this.events.length < 400) this.events.push(Object.assign({ type: type }, more)); };
@@ -374,7 +388,21 @@
   W.opened = function (i) {
     var b = MAP.blocks[i];
     this.work[i] = 0; this.changed(); this.tell('open', { x: b.x, y: b.y, i: i });
-    if (this.cleared < MAP.blocks.length) return;
+    this.progress();
+  };
+  // Campsites on this map that still hold it up. Only New Game+ asks for them to be built all the way.
+  W.waiting = function () {
+    var found = this.found;
+    return this.plus ? MAP.photos.filter(function (p) { return (found[p.id] || 0) < LEVELS; }).map(function (p) { return p.id; }) : [];
+  };
+  // How many more upgrades a campsite has to sell.
+  W.toBuy = function (id) {
+    var up = this.up, plus = this.plus;
+    return Object.keys(CAMPS[id]).reduce(function (n, k) { return n + (k === 'god' && !plus ? 0 : Math.max(0, UP[k].top - Math.max(up[k], CAMPS[id][k]))); }, 0);
+  };
+  // Opens the next map, or wins, once this one is done.
+  W.progress = function () {
+    if (this.cleared < MAP.blocks.length || this.waiting().length) return;
     if (this.map === MAP.names.length - 1) { if (!this.won) { this.won = true; this.tell('won'); } }
     else if (this.reached === this.map) { this.reached++; this.tell('mapped', { map: this.map }); }
   };
@@ -418,6 +446,7 @@
     if (what === 'buy') return this.sells(t, arg) ? this.buy(arg) : false;
     if (what === 'move') { if (id !== 1) return false; if (!MAP.inCamp(t.x, t.y) && this.cleared < MAP.blocks.length) return false; return this.enter(+arg); }
     if (t.tow) return false;
+    if (what === 'hop') return this.hop(t, arg);
     if (what === 'unlock') return this.unlock(t, arg);
     if (what === 'swing') return this.swing(t, arg === 'clean');
     if (what === 'load') return this.carry(t);
@@ -435,6 +464,19 @@
   };
 
   // A tow costs half the load, which stays on the trail to be picked up another time.
+  // A free tow between camps: from home or any campsite, to home or a campsite that's open on this map.
+  W.canHop = function (t, to) {
+    var from = MAP.inCamp(t.x, t.y) ? 'home' : this.atCamp(t), found = this.found;
+    if (!from || t.tow || from === to) return false;
+    return to === 'home' || MAP.photos.some(function (p) { return p.id === to && !!found[to]; });
+  };
+  W.hop = function (t, to) {
+    if (!this.canHop(t, to)) return false;
+    var p = MAP.photos.filter(function (p) { return p.id === to; })[0] || { x: 0, y: 3 };
+    t.x = p.x; t.y = p.y; t.vx = t.vy = 0; t.out = 0; t.to = 0; t.hit = -1; t.warp++; t.gas = Math.max(t.gas, this.stats.free);
+    this.tell('hop', { who: t.id });
+    return true;
+  };
   W.towHome = function (t) {
     var n = MAP.nearest(t.x, t.y), legs = this.home.path(n.e, n.s);
     var leave = t.cargo.splice(0, Math.ceil(t.cargo.length / 2));

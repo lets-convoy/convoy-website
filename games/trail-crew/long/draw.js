@@ -497,9 +497,22 @@ window.CREW_DRAW = (function () {
     disc(CREAM, 0, 2, 7.5); disc(NIGHT, 0, 2, 6); shape(OCHRE, [0, -2.5, 4.2, 5, -4.2, 5]);
     M.blocks.forEach(function (b, i) { if (!w.left[i]) return; var near = w.reach && w.reach[i]; disc(near ? CREAM : 'rgba(251,246,234,.5)', b.x, b.y, near ? 3.1 : 2.2); disc(near ? RED : '#7E5A48', b.x, b.y, near ? 2.3 : 1.5); });
     w.piles.forEach(function (p) { if (S.sum(p.n)) { disc(CREAM, p.x, p.y, p.land ? 4 : 2.6); disc('#7A4A2B', p.x, p.y, p.land ? 3 : 1.8); } });
-    M.photos.forEach(function (p, i) { disc(NIGHT, p.x, p.y, 5.2); disc(w.photos[i] ? '#8FA3AB' : OCHRE, p.x, p.y, 4.2); c.fillStyle = NIGHT; c.fillRect(p.x - 2.4, p.y - 1.5, 4.8, 3.3); disc(CREAM, p.x, p.y + 0.1, 1); });
+    M.photos.forEach(function (p) {
+      var n = w.found[p.id] || 0, buy = n && w.toBuy(p.id), done = n === S.LEVELS && !buy;
+      disc(NIGHT, p.x, p.y, 6.2); disc(done ? '#8FA3AB' : OCHRE, p.x, p.y, 5.2); shape(NIGHT, [p.x, p.y - 3, p.x + 3.4, p.y + 2.4, p.x - 3.4, p.y + 2.4]);
+      // A light for each level played, and an arrow while there's something to buy.
+      for (var k = 0; k < S.LEVELS; k++) { disc(NIGHT, p.x + (k - 1) * 4.6, p.y + 9, 2.3); disc(k < n ? OCHRE : CREAM, p.x + (k - 1) * 4.6, p.y + 9, 1.5); }
+      if (buy) { disc(NIGHT, p.x + 6, p.y - 5, 3.8); disc(CREAM, p.x + 6, p.y - 5, 3); shape(RED, [p.x + 6, p.y - 7.2, p.x + 8, p.y - 4.6, p.x + 6.8, p.y - 4.6, p.x + 6.8, p.y - 3, p.x + 5.2, p.y - 3, p.x + 5.2, p.y - 4.6, p.x + 4, p.y - 4.6]); }
+    });
     M.landings.forEach(function (l, i) { if (!S.sum(w.pile(i + 1).n)) { c.strokeStyle = NIGHT; c.lineWidth = 1; c.beginPath(); c.arc(l.x, l.y, 3.4, 0, 7); c.stroke(); } });
-    w.helpers.forEach(function (h) { disc(CREAM, h.x, h.y, 2.8); disc(SLATE, h.x, h.y, 2); });
+    // Helpers are little trucks pointing where they're headed, with a load showing when they have one.
+    w.helpers.forEach(function (h) {
+      if (h.is === 'camp' || h.is === 'yard') return; // Parked ones would only pile up on the camp.
+      c.save(); c.translate(h.x, h.y); c.rotate(h.a || 0);
+      c.fillStyle = CREAM; c.fillRect(-4.3, -2.8, 8.6, 5.6); c.fillStyle = SLATE; c.fillRect(-3.4, -2, 6.8, 4);
+      if (h.cargo.length) { c.fillStyle = OCHRE; c.fillRect(-2.8, -1.4, 3.4, 2.8); }
+      c.restore();
+    });
     w.trucks.forEach(function (t) { disc(NIGHT, t.x, t.y, t.id === me ? 5.4 : 4); disc(CREAM, t.x, t.y, t.id === me ? 4.5 : 3.2); disc(PAINTS[(t.id - 1) % 4][0], t.x, t.y, t.id === me ? 3.3 : 2.3); });
     ctx = was;
   }
