@@ -34,3 +34,7 @@ A star means the fewest moves, without hints.
 `node tools/play.js` plays the real page. It needs Playwright.
 
 Every sound is a CC0 recording from `../../assets/sounds.js` (sources in `../../assets/sounds-credits.md`) or made in code. Saved data uses keys that start with `trail-boss-`.
+
+## Status
+
+The first version is complete: all 27 puzzles are proven and play through on the page by keyboard, mouse and touch. Next: try it on real phones, Safari and Firefox, listen to the sound, see how hard the puzzles feel to people, and add it to `games.js`.
