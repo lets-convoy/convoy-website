@@ -308,7 +308,7 @@
     var t = mine(), gas = $('gas'), box = $('load');
     if (!t) return;
     shown += (w.money - shown) * Math.min(1, dt * 9); if (Math.abs(shown - w.money) < 60) shown = w.money;
-    text('money', dollars(shown)); text('done', w.cleared + '/' + M.blocks.length + ' ' + M.name);
+    text('money', dollars(shown)); $('money').classList.toggle('big', dollars(shown).length > 9); text('done', w.cleared + '/' + M.blocks.length + ' ' + M.name);
     var need = w.toHome(t.x, t.y), camp = M.inCamp(t.x, t.y), low = !camp && t.gas < need * 1.12 + 5, bar = gas.children[1], b = gas.lastElementChild;
     width(bar.children[0], t.gas / w.stats.tank); bar.children[1].hidden = camp || need === Infinity; bar.children[1].style.left = Math.min(100, need / w.stats.tank * 100) + '%';
     if (gas.classList.contains('low') !== low) gas.classList.toggle('low', low);

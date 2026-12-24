@@ -182,3 +182,5 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 }
 @media (min-width: 760px) { #card div:has(button:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-height: 520px) and (orientation: landscape) { #card div:has(button:nth-child(3):last-child) { grid-template-columns: minmax(0, 1fr); } }
+/* Millions have to fit beside three buttons on a small phone */
+@media (max-width: 380px) { #cash #money.big { font-size: 1.2rem; } #cash { padding-inline: 0.5rem; } }
