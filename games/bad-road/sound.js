@@ -91,6 +91,7 @@ window.BAD_ROAD_SOUND = (function () {
     jump: function (near) { play('spring', 0.2 * near); },
     land: function (near, hard) { play('thud1', Math.min(0.55, hard / 1300) * near, 0.8); },
     bounce: function (near) { play('spring', 0.6 * near, 0.7); play('metal2', 0.3 * near, 1.2); },
+    snag: function (near) { play('wood2', 0.45 * near, 0.8); },
     kick: function (near) { play('thud1', 0.7 * near, 1.1); play('metal1', 0.35 * near); },
     wreck: function (how, near) { play(pick(HITS[how] || ['metal1']), 0.7 * near); if (how !== 'fell') { play('metal2', 0.4 * near, 0.8); play('thud2', 0.5 * near, 0.7); } },
 

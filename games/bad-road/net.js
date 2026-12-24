@@ -5,10 +5,15 @@
 window.BAD_ROAD_NET = (function () {
   'use strict';
   var SERVICE = {};                                 // {} is PeerJS's own
-  var PREFIX = 'letsconvoy-bad-road-', VERSION = 4; // raise VERSION when the messages change
+  var PREFIX = 'letsconvoy-bad-road-', VERSION = 5; // raise VERSION when the messages change
   var LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', MAX = 3;    // no vowels, so no words; at most three guests
-  var PATIENCE = 600000, QUIET = 15000, ASIDE = 60000;                 // how long to wait for a silent device, and for one whose page is in the background
+  var PATIENCE = 600000, QUIET = 15000, ASIDE = 60000, LOBBY = 8000; // how long to wait for a silent device, for one whose page is in the background, and for the host before a game
   var peer = null, conns = [], on = {}, hosting = false, code = '', beat = 0, live = 0, joined = false, token = '', hid = 0;
+
+  // Lets the host know a guest who drops out and comes back, so they get their own seat again.
+  var KEY = 'bad-road-guest', key = '';
+  try { key = sessionStorage.getItem(KEY) || ''; } catch (e) {}
+  if (!key) { key = Math.random().toString(36).slice(2) + Date.now().toString(36); try { sessionStorage.setItem(KEY, key); } catch (e) {} }
 
   function library() {
     return new Promise(function (done, fail) {
@@ -43,7 +48,8 @@ window.BAD_ROAD_NET = (function () {
       conns.slice().forEach(function (c) {
         if (!c.open) return;
         put(c, { t: 'beat', aside: document.hidden });
-        if (Date.now() - c.heard > (c.aside ? ASIDE : QUIET)) lose(c);
+        // Coming back to a lobby is quick, so a guest there doesn't wait long. Their line may have died without a word.
+        if (Date.now() - c.heard > (!hosting && on.idle && on.idle() ? LOBBY : c.aside ? ASIDE : QUIET)) lose(c);
       });
     }, 2000);
   }
@@ -54,22 +60,24 @@ window.BAD_ROAD_NET = (function () {
       c.heard = Date.now();
       if (m.t === 'beat') { if (c.aside !== !!m.aside) { c.aside = !!m.aside; call('aside', c.peer, c.aside); } return; }
       if (hosting && !c.welcome) {
-        var no = m.t !== 'hello' ? 'unreachable' : m.v !== VERSION ? 'version' : conns.filter(function (o) { return o.welcome; }).length >= MAX ? 'full' : on.allow && !on.allow() ? 'busy' : '';
+        var who = String(m.key || c.peer).slice(0, 60);
+        if (m.t === 'hello' && m.v === VERSION) conns.slice().forEach(function (o) { if (o !== c && o.welcome && o.key === who) lose(o); }); // Their old line.
+        var no = m.t !== 'hello' ? 'unreachable' : m.v !== VERSION ? 'version' : conns.filter(function (o) { return o.welcome; }).length >= MAX ? 'full' : on.allow && !on.allow(who) ? 'busy' : '';
         if (no === 'version') call('stale');
         if (no) { put(c, { t: 'no', why: no }); c.gone = true; conns = conns.filter(function (o) { return o !== c; }); setTimeout(function () { c.close(); }, 1000); return; }
-        c.welcome = true; call('joined', c.peer); return;
+        c.welcome = true; c.key = who; call('joined', c.peer, who); return;
       }
       if (!hosting && m.t === 'no' && m.why === 'version' && c.outdated) { c.outdated(); return; }
       if (!hosting && m.t === 'no') { lose(c, m.why); return; }
       if (!hosting) joined = true;
       // One bad message shouldn't stop the game.
-      try { call('message', c.peer, m); } catch (e) { console.warn('Bad Road: skipped a message', e); }
+      try { call('message', c.peer, m); } catch (e) { console.warn('Bad Road: skipped a message', e); call('broke', m.t, e); }
     });
     c.on('close', function () { lose(c); }); c.on('error', function () { lose(c); });
     c.on('iceStateChanged', function (s) { if (s === 'failed') lose(c); });
   }
 
-  // handlers: ready(code), joined(id), left(id), lost(why), missing(), stale(), message(id, m), aside(id, away), allow()
+  // handlers: ready(code), joined(id, key), left(id), lost(why), missing(), stale(), message(id, m), aside(id, away), allow(key), idle(), broke(type, error)
   function begin(handlers, start) {
     close(); on = handlers; var mine = live;
     library().then(function () { if (mine === live) start(mine); }, function () { if (mine === live) call('lost', 'service'); });
@@ -111,7 +119,7 @@ window.BAD_ROAD_NET = (function () {
         var now = c = own.connect(PREFIX + clean(text), { reliable: true, serialization: 'json' });
         if (!now) { again(2500); return; }
         conns = [now]; wire(now); now.retry = miss; now.outdated = function () { drop(); call('stale'); again(4000); };
-        now.on('open', function () { if (now.gone) return; now.heard = Date.now(); watch(); put(now, { t: 'hello', v: VERSION }); });
+        now.on('open', function () { if (now.gone) return; now.heard = Date.now(); watch(); put(now, { t: 'hello', v: VERSION, key: key }); });
         // The service only says once that the host is missing, and later tries just go unanswered. If the host did answer
         // and the devices still can't connect, that's the network.
         timer = setTimeout(function () { var pc = now.peerConnection; if (pc && pc.remoteDescription) timer = setTimeout(miss, 12000); else absent(); }, 3000);
