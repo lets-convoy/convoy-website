@@ -10,8 +10,8 @@
   var TOOLS = [
     { id: 'look', name: 'Look', tip: 'Drag to move the map. Tap anything to see what it’s doing.' },
     { id: 'road', name: 'Road', tip: 'Drag to draw a road. Slide back along it to shorten it.' },
-    { id: 'oneway', name: 'One-way', tip: 'Tap a road to turn it one-way, tap again for the other way. Or drag along it.' },
-    { id: 'overpass', name: 'Overpass', tip: 'Draw across a road to go over it, or tap a crossroads.' },
+    { id: 'oneway', name: 'One-way', short: '1-way', tip: 'Tap a road to turn it one-way, tap again for the other way. Or drag along it.' },
+    { id: 'overpass', name: 'Overpass', short: 'Over', tip: 'Draw across a road to go over it, or tap a crossroads.' },
     { id: 'remove', name: 'Remove', tip: 'Tap or drag over what you want to clear. Undo brings it back.' }
   ];
   var tool = 'road', picked = null, hover = -1, keys = false, stroke = null, undo = [], lesson = 0, seen = {}, speed = 1;
@@ -39,7 +39,7 @@
     canvas.width = w * view.dpr; canvas.height = h * view.dpr;
     var b = D.bounds(s), fit = Math.min(r.width / (b.x1 - b.x0), r.height / (b.y1 - b.y0 + 34));
     low = Math.min(fit, 2.2); high = Math.max(low * 1.4, 2);
-    var start = touch.matches ? Math.max(low, 0.86) : low; // On a phone the map runs past the edges, so tiles are big enough to aim at.
+    var start = touch.matches ? Math.max(low, Math.min(0.92, w / 420)) : low; // On a phone the map runs past the edges, so tiles are big enough to aim at.
     if (first || state === 'menu') { view.k = state === 'menu' ? Math.max(low, Math.min(start, low * 1.35)) : start; center(5.5, 6.6); }
     else { if (whole && !touch.matches) view.k = low; view.k = clamp(view.k, low, high); view.x = room.left + room.width / 2 - mid[0] * view.k; view.y = room.top + room.height / 2 - mid[1] * view.k; }
     keep();
@@ -196,7 +196,7 @@
     var box = $('tools'); box.textContent = '';
     TOOLS.concat([{ id: 'undo', name: 'Undo' }]).forEach(function (t, i) {
       var b = make('button', '', box); b.type = 'button'; b.id = t.id === 'undo' ? 'undo' : 'tool-' + t.id;
-      b.innerHTML = (t.id === 'undo' ? '' : '<kbd>' + (i + 1) + '</kbd>') + '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + GLYPHS[t.id] + '</svg><span>' + t.name + '</span>' + (t.id === 'overpass' ? '<small></small>' : '');
+      b.innerHTML = (t.id === 'undo' ? '' : '<kbd>' + (i + 1) + '</kbd>') + '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + GLYPHS[t.id] + '</svg><span class="long">' + t.name + '</span><span class="short" aria-hidden="true">' + (t.short || t.name) + '</span>' + (t.id === 'overpass' ? '<small></small>' : '');
       b.hidden = t.id !== 'look' && t.id !== 'undo' && !s.unlocked(t.id);
       b.addEventListener('click', function () { if (t.id === 'undo') takeBack(); else choose(t.id); });
     });
@@ -258,11 +258,14 @@
     if (j.why === 'road') return 'A truck here has no road to where it’s going.';
     return plural(j.count, 'truck') + ' held up at this junction. Only trucks whose paths don’t cross can go at once. ' + advice();
   }
+  // Full because it isn't needed, not because of the roads.
+  function enough(c) { return s.trucks.some(function (t) { return t.from === c && t.why === 'room'; }); }
   function status(c) {
     var b = s.buildings[c], K = KINDS[b.kind], st = s.status(b), stock = K.makes ? b.stock[K.makes] : 0;
     if (K.site) return progress();
     var has = Object.keys(K.from || {}).map(function (g) { return b.stock[g] + ' ' + GOODS[g].name.toLowerCase(); }), out = stock + ' ' + GOODS[K.makes].name.toLowerCase() + ' ready.';
     if (st.state === 'empty') return 'Idle: no ' + GOODS[st.good].name.toLowerCase() + '. ' + out;
+    if (st.state === 'full' && enough(c)) return 'Resting: there is enough ' + GOODS[K.makes].name.toLowerCase() + ' for now.';
     if (st.state === 'full') return 'Stopped: full of ' + GOODS[K.makes].name.toLowerCase() + '. Send more trucks, or clear their way.';
     return 'Working. ' + (has.length ? 'Has ' + has.join(' and ') + ', ' : '') + out;
   }
@@ -276,7 +279,7 @@
 
   function row(parent, o) {
     var e = make('div', '', parent); e.className = 'row';
-    picto(o.good, e); make('span', 'to ' + nameOf(o.to), e);
+    picto(o.good, e); make('span', nameOf(o.to), e);
     if (!o.road) { var w = make('em', o.trucks ? 'Road cut' : 'No road', e); if (!o.trucks) return; w.className = 'cut'; }
     var less = make('button', '−', e), n = make('b', o.trucks, e), more = make('button', '+', e);
     less.type = more.type = 'button'; less.setAttribute('aria-label', 'Fewer trucks to ' + the(o.to)); more.setAttribute('aria-label', 'More trucks to ' + the(o.to));
@@ -316,7 +319,7 @@
       b.addEventListener('click', function () { build(k, c); });
     });
     if (ok) { var b = make('button', 'Got it', box); b.type = 'button'; b.className = 'build'; b.addEventListener('click', function () { l.read = true; teach(); infoKey = ''; info(); }); }
-    if (picked && s.buildings[c] && c !== s.site) { b = make('button', 'Remove', box); b.type = 'button'; b.className = 'quiet'; b.addEventListener('click', function () { clear([c]); }); }
+    $('scrap').hidden = !picked || !s.buildings[c] || c === s.site;
     if (at >= 0) { var list = box.querySelectorAll('button'), next = list[Math.min(at, list.length - 1)]; if (next && !next.disabled) next.focus(); else canvas.focus({ preventScroll: true }); }
   }
 
@@ -391,6 +394,7 @@
     if (c < 0 || !n && !s.passable(c)) return;
     if (!n) { line.push(c); return; }
     if (c === line[n - 1]) return;
+    if (!stroke.moved) { $('banner').hidden = true; bannerFor = 0; }
     stroke.moved = true;
     var back = line.indexOf(c);
     if (back >= 0) { line.length = back + 1; return; }
@@ -429,7 +433,7 @@
   function watch(dt) {
     // Say why a building has stopped once it has been so for a while, not at every blink.
     Object.keys(s.buildings).forEach(function (c) {
-      var st = s.status(s.buildings[c]), key = st.state + (st.good || ''), was = stopped[c];
+      var st = s.status(s.buildings[c]); if (st.state === 'full' && enough(+c)) st = { state: 'enough' }; var key = st.state + (st.good || ''), was = stopped[c];
       if (!was || was.key !== key) stopped[c] = { key: key, state: st.state, good: st.good, since: s.time };
     });
     jams = s.jams().filter(function (j) { return j.count > 2 && j.longest > 2.5 || j.why === 'gridlock'; });
@@ -454,7 +458,7 @@
     hud();
     // Drawing near the edge of a zoomed map moves it along.
     if (stroke && stroke.x !== undefined && stroke.moved) {
-      var e = 34, mx = stroke.x < room.left + e ? 1 : stroke.x > room.right - e ? -1 : 0, my = stroke.y < room.top + e ? 1 : stroke.y > room.bottom - 8 ? -1 : 0, ox = view.x, oy = view.y;
+      var e = 24, mx = stroke.x < e ? 1 : stroke.x > root.clientWidth - e ? -1 : 0, my = stroke.y < room.top + 6 ? 1 : stroke.y > Math.min(room.bottom + 60, root.clientHeight - e) ? -1 : 0, ox = view.x, oy = view.y;
       if (mx || my) { view.x += mx * 260 * dt; view.y += my * 200 * dt; keep(); if (ox !== view.x || oy !== view.y) extend(cellAt(stroke.x, stroke.y)); }
     }
   }
@@ -659,6 +663,7 @@
   $('mute').addEventListener('click', toggleSound);
   $('fast').addEventListener('click', faster);
   $('pause').addEventListener('click', pause);
+  $('scrap').addEventListener('click', function () { if (picked) clear([picked.cell]); });
   $('close').addEventListener('click', function () { picked = null; info(); });
   $('again').addEventListener('click', go);
   $('restart').addEventListener('click', startOver);
@@ -684,5 +689,5 @@
   if (document.fonts) document.fonts.load('700 20px Rokkitt').then(function () {}, function () {});
   menu();
   requestAnimationFrame(tick);
-  window.SUPPLY_GAME = { sim: function () { return s; }, state: function () { return state; }, at: function (c) { var p = middle(c); return toScreen(p[0], p[1]); }, view: function () { return view; }, lesson: function () { var l = current(); return l && l.say; } }; // For testing.
+  window.SUPPLY_GAME = { sim: function () { return s; }, state: function () { return state; }, at: function (c) { var p = middle(c); return toScreen(p[0], p[1]); }, view: function () { return view; }, still: function () { return !glide; }, lesson: function () { var l = current(); return l && l.say; } }; // For testing.
 })();

@@ -15,9 +15,11 @@
   <canvas id="view" tabindex="0" aria-label="The map. Move with W A S D, use the tool with Space, look with Enter."></canvas>
   <header class="hud">
     <div id="goal"><span id="stage-name"></span><span id="needs"></span></div>
-    <div class="fact">Free trucks <b id="free">0</b></div>
-    <div class="fact" id="flow-box">Moving <b id="flow">100%</b></div>
-    <div class="fact">Time <b id="time">0:00</b></div>
+    <div class="facts">
+      <div>Free<i> trucks</i> <b id="free">0</b></div>
+      <div>Moving <b id="flow">100%</b></div>
+      <div class="when">Time <b id="time">0:00</b></div>
+    </div>
     <span class="buttons">
       <button id="fast" type="button" aria-label="Speed">1×</button>
       <button id="mute" type="button" aria-label="Mute" aria-pressed="false">
@@ -30,7 +32,7 @@
   </header>
   <div id="stage"></div>
   <section id="info" aria-label="Details">
-    <div id="head"><strong id="name"></strong><button id="close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div id="head"><strong id="name"></strong><button id="scrap" class="quiet" type="button" hidden>Remove</button><button id="close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <p id="tip" aria-live="polite"></p>
     <div id="rows"></div>
   </section>

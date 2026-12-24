@@ -24,7 +24,8 @@ var PLANS = {
 (async function () {
   var b = await chromium.launch(), c = await b.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: phone, isMobile: phone, deviceScaleFactor: phone ? 2 : 1 }), p = await c.newPage();
   p.on('pageerror', function (e) { bad++; console.log('ERROR', e.stack); });
-  p.on('console', function (m) { if (m.type() === 'error') { bad++; console.log('CONSOLE', m.text()); } });
+  p.on('console', function (m) { if (m.type() === 'error' && !/cancelable=false/.test(m.text())) { // That one is Chromium's own, about the touches this sends.
+      bad++; console.log('CONSOLE', m.text()); } });
   await p.goto('file://' + path.join(__dirname, '..', 'index.html'));
   await p.waitForTimeout(500);
   var cdp = await c.newCDPSession(p);
@@ -33,14 +34,15 @@ var PLANS = {
   async function fits(name) { // Nothing past the edges, clipped, or too small to press.
     var list = await look(function () {
       var out = [], W = innerWidth, H = innerHeight;
-      document.querySelectorAll('#game button, #game a, .hud > *, #info, #tools, #panel, #banner, #needs > span, #tip, .row > *').forEach(function (e) {
+      document.querySelectorAll('#game button, #game a, .hud > *, .facts > *, #tools span, #info, #tools, #panel, #banner, #needs > span, #tip, .row > *').forEach(function (e) {
         var r = e.getBoundingClientRect(), st = getComputedStyle(e), box = e.closest('#panel, #info'), id = e.id || e.className || e.textContent;
         if (!r.width || st.visibility === 'hidden') return;
         if (r.left < -1 || r.right > W + 1 || (!box || box === e) && (r.top < -1 || r.bottom > H + 1)) out.push(id + ' is off the screen');
+        if (e.closest('#tools button') && e.tagName === 'SPAN') { var o = e.parentElement.getBoundingClientRect(); if (r.left < o.left || r.right > o.right) out.push(id + ' sticks out of its button'); }
         if (e.scrollWidth > e.clientWidth + 1 && st.display !== 'inline') out.push(id + ' is clipped');
         if (/^(BUTTON|A)$/.test(e.tagName) && (r.height < 43.5 || r.width < 43.5)) out.push(id + ' is ' + Math.round(r.width) + 'x' + Math.round(r.height));
       });
-      var parts = [].filter.call(document.querySelectorAll('#goal, .fact, .buttons, #tools, #info'), function (e) { return getComputedStyle(e).visibility !== 'hidden' && e.getClientRects().length; }).map(function (e) { return [e.id || e.className, e.getBoundingClientRect()]; });
+      var parts = [].filter.call(document.querySelectorAll('#goal, .facts, .buttons, #tools, #info'), function (e) { return getComputedStyle(e).visibility !== 'hidden' && e.getClientRects().length; }).map(function (e) { return [e.id || e.className, e.getBoundingClientRect()]; });
       parts.forEach(function (a, i) { parts.slice(i + 1).forEach(function (b) { var x = Math.min(a[1].right, b[1].right) - Math.max(a[1].left, b[1].left), y = Math.min(a[1].bottom, b[1].bottom) - Math.max(a[1].top, b[1].top); if (x > 1 && y > 1) out.push(a[0] + ' covers ' + b[0]); }); });
       return out;
     });
@@ -49,14 +51,25 @@ var PLANS = {
   async function snap(name) { await fits(name); if (out) await p.screenshot({ path: path.join(out, where + '-' + (++shots) + '-' + name + '.png') }); }
   async function press(sel) { if (phone) await p.tap(sel, { timeout: 3000 }); else await p.click(sel, { timeout: 3000 }); }
   // Where a tile is on the screen, after moving the map if it is hidden, by dragging as a player would.
-  async function spot(t, area) {
+  async function spot(t, area) { // The map can be anywhere no button covers it.
+    await p.waitForFunction(function () { return SUPPLY_GAME.still(); }, null, { timeout: 5000 }); // It glides to each new lesson.
     for (var i = 0; i < 8; i++) {
-      var q = await look(function (t) { var s = SUPPLY_GAME.sim(), a = SUPPLY_GAME.at(t[1] * s.W + t[0]), r = document.getElementById('stage').getBoundingClientRect(), i = document.getElementById('info').getBoundingClientRect(); return { x: a[0], y: a[1], l: r.left + 20, r: r.right - 20, t: r.top + 10, b: Math.min(r.bottom, i.width > r.width * 0.8 ? i.top : 1e4) - 14 }; }, t);
+      var q = await look(function (t) { var s = SUPPLY_GAME.sim(), a = SUPPLY_GAME.at(t[1] * s.W + t[0]), r = document.getElementById('stage').getBoundingClientRect(), i = document.getElementById('info').getBoundingClientRect(); return { x: a[0], y: a[1], l: r.left + 20, r: r.right - 20, t: r.top + 10, b: Math.min(r.bottom, i.width > r.width * 0.8 ? i.top : 1e4) - 14, clear: a[0] > 30 && a[1] > r.top + 10 && a[0] < innerWidth - 30 && a[1] < innerHeight - 30 && document.elementFromPoint(a[0], a[1]) === document.getElementById('view') }; }, t);
       var dx = q.x < q.l ? q.l - q.x + 40 : q.x > q.r ? q.r - q.x - 40 : 0, dy = q.y < q.t ? q.t - q.y + 30 : q.y > q.b ? q.b - q.y - 30 : 0;
-      if (!dx && !dy || area) return q;
+      if (q.clear || area) return q;
+      if (!dx && !dy) dy = 40;
+      dx = Math.max(-(q.r - q.l) / 2, Math.min((q.r - q.l) / 2, dx)); dy = Math.max(-(q.b - q.t) / 2, Math.min((q.b - q.t) / 2, dy));
       await press('#tool-look'); await drag([[(q.l + q.r) / 2, (q.t + q.b) / 2], [(q.l + q.r) / 2 + dx, (q.t + q.b) / 2 + dy]]);
     }
     return q;
+  }
+  async function center(t) {
+    for (var n = 0; n < 4; n++) {
+      var q = await spot(t, true), w = (q.r - q.l) / 2, h = (q.b - q.t) / 2, dx = q.l + w - q.x, dy = q.t + h - q.y;
+      if (Math.abs(dx) + Math.abs(dy) < 25) return;
+      dx = Math.max(-w, Math.min(w, dx)); dy = Math.max(-h, Math.min(h, dy));
+      await press('#tool-look'); await drag([[q.l + w - dx / 2, q.t + h - dy / 2], [q.l + w + dx / 2, q.t + h + dy / 2]]);
+    }
   }
   async function drag(points, pic) {
     async function to(type, x, y) { if (phone) await cdp.send('Input.dispatchTouchEvent', { type: 'touch' + type, touchPoints: type === 'End' ? [] : [{ x: x, y: y }] }); else await p.mouse[type === 'Start' ? 'down' : type === 'End' ? 'up' : 'move'](x, y); }
@@ -65,7 +78,7 @@ var PLANS = {
     for (var i = 1; i < points.length; i++) for (var k = 1; k <= 7; k++) { await to('Move', points[i - 1][0] + (points[i][0] - points[i - 1][0]) * k / 7, points[i - 1][1] + (points[i][1] - points[i - 1][1]) * k / 7); await p.waitForTimeout(8); }
     if (pic) { await p.waitForTimeout(60); await snap(pic); }
     if (phone) await to('End'); else await p.mouse.up();
-    await p.waitForTimeout(40);
+    await p.waitForTimeout(phone ? 120 : 60);
   }
   async function tapTile(t) { var q = await spot(t); if (phone) await p.touchscreen.tap(q.x, q.y); else await p.mouse.click(q.x, q.y); await p.waitForTimeout(60); }
   function xy(t) { return t.split(',').map(Number); }
@@ -79,15 +92,19 @@ var PLANS = {
     } else if (k === 'r' || k === 'o') {
       // On a phone a long road may not fit on the screen: draw it in pieces, as people do.
       var list = w.slice(1).map(xy);
-      for (var i = 0; i < list.length - 1;) {
-        await spot(list[i]); await press(k === 'o' ? '#tool-overpass' : '#tool-road');
-        var pts = [], j = i;
-        for (; j < list.length; j++) { var q = await spot(list[j], true); if (q.x < q.l - 12 || q.x > q.r + 12 || q.y < q.t || q.y > q.b + 6) break; pts.push([q.x, q.y]); }
-        if (pts.length < 2) { // Not even the next corner is in sight: drive the pointer half way.
-          var a = list[i], z = list[i + 1], half = [Math.round((a[0] + z[0]) / 2), Math.round((a[1] + z[1]) / 2)];
-          if (half.join() === a.join() || half.join() === z.join()) { check(false, 'could not reach ' + z); break; }
-          list.splice(i + 1, 0, half); await spot([Math.round((a[0] + half[0]) / 2), Math.round((a[1] + half[1]) / 2)]); continue;
+      for (var i = 0, tries = 0; i < list.length - 1 && tries < 30; tries++) {
+        var a = list[i], z = list[i + 1], q = await spot(a, true), e = await spot(z, true);
+        if (!q.clear || !e.clear) { // Bring this piece of road to the middle of the screen, or do half of it if it is too long.
+          await center([(a[0] + z[0]) / 2, (a[1] + z[1]) / 2]); q = await spot(a, true); e = await spot(z, true);
+          if (!q.clear || !e.clear) {
+            var half = [Math.round((a[0] + z[0]) / 2), Math.round((a[1] + z[1]) / 2)];
+            if (half.join() === a.join() || half.join() === z.join()) { await spot(a); await center(z); if (!(await spot(a, true)).clear || !(await spot(z, true)).clear) { check(false, 'could not see ' + a + ' and ' + z + ' at once'); break; } } else list.splice(i + 1, 0, half);
+            continue;
+          }
         }
+        await press(k === 'o' ? '#tool-overpass' : '#tool-road');
+        var pts = [];
+        for (var j = i; j < list.length; j++) { q = await spot(list[j], true); if (!q.clear) break; pts.push([q.x, q.y]); }
         await drag(pts, !drawn++ ? 'drawing' : ''); i = j - 1;
       }
       check(await look(function (l) { var s = SUPPLY_GAME.sim(); return l.every(function (t) { return s.ways(t[1] * s.W + t[0]) > 0; }); }, w.slice(1).map(xy)), '. ' + step);
@@ -104,7 +121,10 @@ var PLANS = {
   await press('#again'); await p.waitForTimeout(400); await snap('begin');
   var stages = PLANS[layout], times = [];
   for (var n = 0; n < stages.length; n++) {
-    for (var i = 0; i < stages[n].length; i++) await act(stages[n][i]);
+    for (var i = 0; i < stages[n].length; i++) {
+      await act(stages[n][i]);
+      if (bad) { if (out) await p.screenshot({ path: path.join(out, where + '-failed.png') }); throw new Error('stopped at ' + stages[n][i]); }
+    }
     await snap('stage' + (n + 1));
     // Skip ahead, a second at a time so the page keeps up with what happens.
     for (var t = 0; t < 1500; t++) {
