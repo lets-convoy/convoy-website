@@ -15,12 +15,12 @@ function nap(ms) { return new Promise(function (go) { setTimeout(go, ms); }); }
   await new Promise(function (go) { web.close(go); web.closeAllConnections(); });
   p.on('pageerror', function (e) { bad++; console.log('ERROR', p.url(), e.stack); });
   p.on('requestfailed', function (r) { lost.push(r.url().replace(home, '')); });
-  await p.goto(home); check(await p.locator('#games a').count() === 9, 'the front page opens without the website'); await nap(500);
+  await p.goto(home); check(await p.locator('#games a').count() === 10, 'the front page opens without the website'); await nap(500);
   for (g of GAMES) {
     lost = []; await p.goto(home + 'games/' + g + '/'); await nap(700); await p.keyboard.press(g === 'convoy' ? 'Space' : 'Enter'); await nap(1200);
     check(!lost.length && await p.locator('canvas').count() > 0 && await p.evaluate(function () { return document.fonts.check('16px Rokkitt') && document.styleSheets.length > 0; }), g + ' plays without it', lost);
   }
-  await p.goto(home + '?from=somewhere'); check(await p.locator('#games a').count() === 9, 'a link with something added still opens');
+  await p.goto(home + '?from=somewhere'); check(await p.locator('#games a').count() === 10, 'a link with something added still opens');
   // A new version shows straight away once the website is back.
   changed = 'New version'; web = await serve(); await p.goto(home); check(await p.title() === 'New version', 'the newest page is used as soon as it can be');
   await b.close(); web.close(); console.log(bad ? bad + ' wrong' : 'all fine'); process.exit(bad ? 1 : 0);
