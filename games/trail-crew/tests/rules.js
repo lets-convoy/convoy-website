@@ -10,15 +10,13 @@ function sound(w) {
   w.helpers.forEach(function (h) { if (h.cargo.length > w.stats.rigs || !isFinite(h.x + h.y + h.a)) ok = false; });
   return ok;
 }
-var rounds = +process.argv[2] || 12, good = 0, gave = 0, stuck = 0, joins = 0, moves = 0, same = 0;
+var rounds = +process.argv[2] || 12, good = 0, gave = 0, stuck = 0, joins = 0, same = 0;
 for (var r = 0; r < rounds; r++) {
   var w = new S.World(), roll = M.dice(100 + r), bots = [], fine = true;
   w.join(1); bots.push(new Bot(w, 1, { careless: r % 2, seed: r + 1 }));
-  w.reached = 3; w.enter(r % 4); w.earn(Math.floor(roll() * 9000000 * Math.pow(6, r % 4))); // Some start rich, so late upgrades get used too.
+  w.earn(Math.floor(roll() * 900000)); // Some start rich, so late upgrades get used too.
   for (var i = 0; i < 30 * 60 * 9 && fine; i++) {
     if (i % 6 === 0) bots.forEach(function (b) { b.think(); });
-    if (i % 2 === 0) bots.forEach(function (b) { b.work(); });
-    if (i % 5000 === 4999) { var to = Math.floor(roll() * 5) - 0; w.trucks[0].x = 0; w.trucks[0].y = 0; w.act(1, 'move', String(to)); bots.forEach(function (b) { b.goal = null; b.fk = ''; }); moves++; }
     if (i % 15 === 0) bots.forEach(function (b) {
       var t = b.me(), q = roll();
       if (q < 0.5) w.act(b.id, 'give'); else if (q < 0.6) w.act(b.id, 'drop'); else if (q < 0.7) w.act(b.id, 'take'); else if (q < 0.704) w.act(b.id, 'tow'); else if (q < 0.76) w.act(b.id, 'gas');
@@ -34,15 +32,15 @@ for (var r = 0; r < rounds; r++) {
   }
   gave += w.count.given; if (fine) good++; else console.log('round ' + r + ' went wrong at ' + w.time.toFixed(1), w.tally().join(), w.count.made.join(), w.money);
 }
-check(good === rounds, good + ' of ' + rounds + ' rounds kept every piece and cent (' + moves + ' moves between maps, ' + joins + ' joins, ' + gave + ' pieces handed over)');
+check(good === rounds, good + ' of ' + rounds + ' rounds kept every piece and cent (' + joins + ' joins, ' + gave + ' pieces handed over)');
 check(same > rounds, same + ' saved games carried on exactly the same as the original');
 
 // Handing a load over, cut off halfway.
 w = new S.World(); w.up.bed = 2; w.changed(); w.left[0] = 0; w.changed();
-var one = w.join(1), two = w.join(2), p = M.along(0, 14); one.x = two.x = p.x; one.y = p.y; two.y = p.y + 0.3; one.cargo = [0, 0, 0, 0, 1, 1, 1, 1]; w.count.made = [4, 4, 0, 0, 0, 0, 0, 0];
+var one = w.join(1), two = w.join(2), p = M.along(0, 14); one.x = two.x = p.x; one.y = p.y; two.y = p.y + 0.3; one.cargo = [0, 0, 0, 0, 1, 1, 1, 1]; w.count.made = [4, 4, 0, 0, 0, 0];
 check(w.act(1, 'give'), 'a truck can hand over its load'); for (i = 0; i < 12; i++) w.step(1 / 30);
 check(two.cargo.length > 0 && one.cargo.length > 0, 'halfway: ' + one.cargo.length + ' and ' + two.cargo.length); w.leave(2);
-check(sound(w), 'dropping out halfway loses nothing'); for (i = 0; i < 90; i++) { w.act(1, 'load'); w.step(1 / 30); }
+check(sound(w), 'dropping out halfway loses nothing'); for (i = 0; i < 90; i++) w.step(1 / 30);
 check(one.cargo.length === 8, 'what the friend had can be picked up again: ' + one.cargo.length);
 
 // A friend out of gas.
@@ -50,26 +48,16 @@ two = w.join(2); two.x = one.x; two.y = one.y; two.gas = 0; two.out = 1; one.gas
 check(Math.abs(one.gas + two.gas - 50) < 1e-9 && two.gas === 25 && !two.out, 'sharing gas splits it, and adds none');
 
 // Broke, empty and far from home.
-w = new S.World(); w.reached = 3; w.enter(3); w.left = w.left.map(function () { return 0; }); w.left[3] = 1; w.changed(); one = w.join(1); one.x = 5; one.y = -161; one.gas = 0; one.out = 1; one.iy = 1;
-for (i = 0; i < 60; i++) w.step(1 / 30); check(one.y === -161, 'an empty tank stops the truck'); one.iy = 0; w.act(1, 'tow'); for (i = 0; i < 30 * 40 && (one.tow || one.gas < 47); i++) w.step(1 / 30);
-check(M.inCamp(one.x, one.y) && one.gas >= 47 && w.money === 0, 'a tow and the free pump get you going with no money, in ' + (i / 30).toFixed(0) + ' s');
+w = new S.World(); w.left = w.left.map(function () { return 0; }); w.left[3] = 1; w.changed(); one = w.join(1); one.x = 5; one.y = -161; one.gas = 0; one.out = 1; one.iy = 1;
+for (i = 0; i < 60; i++) w.step(1 / 30); check(one.y === -161, 'an empty tank stops the truck'); one.iy = 0; w.act(1, 'tow'); for (i = 0; i < 30 * 40 && (one.tow || one.gas < 69); i++) w.step(1 / 30);
+check(M.inCamp(one.x, one.y) && one.gas >= 69 && w.money === 0, 'a tow and the free pump get you going with no money, in ' + (i / 30).toFixed(0) + ' s');
 
 // Lies from another device.
 w = new S.World(); one = w.join(1); one.remote = true; w.step(0.05); w.report(1, { x: 0, y: -60, a: 0, w: 1 }); check(one.y > -10 && one.warp === 2, 'a truck can’t jump across the map');
 var before = JSON.stringify([one.x, one.y]); w.report(1, { x: one.x, y: one.y - 0.1, a: 0, w: 1 }); check(before === JSON.stringify([one.x, one.y]), 'old positions are ignored after a move is refused');
 check(!w.act(1, 'buy', 'bed') && w.up.bed === 0, 'nobody can buy without money');
 ['{}', '{"v":1}', 'null', '{"v":1,"left":[1]}'].forEach(function (text) { var threw = false; try { new S.World(JSON.parse(text) || {}); } catch (e) { threw = true; } if (!threw) check(false, 'a broken save is refused: ' + text); });
-// Every blockage can be reached and removed in some order, on every map.
-M.names.forEach(function (name, m) {
-  w = new S.World(); w.reached = 3; w.enter(m); for (var pass = 0; pass < 90; pass++) w.left.forEach(function (n, i) { var b = M.blocks[i]; if (n && (w.open(b.e, b.s - 2) || w.open(b.e, b.s + 2))) { w.left[i] = 0; w.changed(); } });
-  check(w.cleared === M.blocks.length && M.photos.every(function (p) { var n = M.nearest(p.x, p.y); return w.open(n.e, n.s); }), name + ': every blockage and picture can be reached');
-});
-
-// Working by hand.
-function atTree() { w = new S.World(); var t = w.join(1), p = M.along(0, 8); t.x = p.x; t.y = p.y; t.gas = 40; return t; }
-one = atTree(); for (i = 0; i < 30 * 60; i++) w.step(1 / 30); check(w.left[0] === M.blocks[0].n && w.work[0] === 0, 'waiting beside a tree does nothing');
-function swings(gap, clean) { atTree(); var n = 0; for (var i = 0; i < 30 * 20; i++) { if (i % gap === 0 && w.act(1, 'swing', clean ? 'clean' : '')) n++; w.step(1 / 30); } return { n: n, done: M.blocks[0].n - w.left[0] + w.work[0] }; }
-var beat = swings(21, true), mash = swings(1), lie = swings(1, true); check(beat.done > mash.done * 1.5 && beat.n < mash.n, 'keeping the beat breaks ' + beat.done.toFixed(1) + ' in 20 s with ' + beat.n + ' presses, hammering ' + mash.done.toFixed(1) + ' with ' + mash.n); check(lie.done <= mash.done * 1.01, 'calling every press clean gains nothing');
-w = new S.World(); w.earn(1e9); Object.keys(w.up).forEach(function (k) { if (k !== 'ram') w.up[k] = S.UP[k].cost.length; }); w.changed(); w.join(1); for (i = 0; i < 30 * 60 * 20; i++) { w.step(1 / 30); w.events.length = 0; } check(w.cleared === 0 && w.left.some(function (n) { return n === 1; }), 'forty helpers alone open no trails, and leave the last piece');
-check(!w.act(1, 'move', '1') && !w.act(1, 'move', '-1') && !w.act(1, 'move', 'x') && w.map === 0, 'maps that aren’t open yet can’t be visited');
+// Every blockage can be reached and removed in some order.
+w = new S.World(); for (var pass = 0; pass < 60; pass++) w.left.forEach(function (n, i) { var b = M.blocks[i]; if (n && (w.open(b.e, b.s - 2) || w.open(b.e, b.s + 2))) { w.left[i] = 0; w.changed(); } });
+check(w.cleared === M.blocks.length && M.photos.every(function (p) { var n = M.nearest(p.x, p.y); return w.open(n.e, n.s); }), 'every blockage and picture can be reached');
 console.log(bad ? bad + ' problems' : 'all ok'); process.exit(bad ? 1 : 0);

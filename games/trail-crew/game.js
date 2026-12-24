@@ -5,12 +5,11 @@
   var $ = function (id) { return document.getElementById(id); };
   var root = $('game'), view = $('view'), ctx = view.getContext('2d'), panel = $('panel');
   var touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var STEP = 1 / 60, KEY = 'trail-crew-save-2', web = !/claude/.test(location.hostname);
+  var STEP = 1 / 60, KEY = 'trail-crew-save', web = !/claude/.test(location.hostname);
   var w = null, me = 1, state = 'menu', page = '', last = 0, owed = 0, clock = 0, saved = 0, overAt = 0;
   var cam = { x: 0, y: 0 }, zoom = 1, dpr = 1, stick = null, keys = {}, fx = [], hits = {}, said = {}, tipFor = 0, tipKey = '', shotFor = 0, shown = 0, offers = [], cardKey = '', shake = 0, quietFor = 0, reachKey = '';
   // While playing together: { host, ids: { connection: truck number }, sent: what everyone has, out: news to pass on }
   var net = null;
-  var swungAt = -9, askedMap = 0;
 
   function dollars(cents) { return '$' + Math.floor(cents / 100).toLocaleString('en-US'); }
   function store(v) { try { if (v === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, v); } catch (e) {} }
@@ -38,11 +37,11 @@
 
   // ---------- Screens ----------
 
-  var PARTS = ['map', 'maps', 'invite', 'crew', 'join', 'share', 'host', 'tow', 'together', 'fresh', 'back', 'leave', 'keys', 'go'];
+  var PARTS = ['map', 'invite', 'crew', 'join', 'share', 'host', 'tow', 'together', 'fresh', 'back', 'leave', 'keys', 'go'];
   function show(what, title, note, main, parts) {
-    page = what; $('title').textContent = title; $('note').textContent = note; $('go').textContent = main;
+    page = what; $('versions').hidden = what !== 'menu' || !!net; $('title').textContent = title; $('note').textContent = note; $('go').textContent = main;
     PARTS.forEach(function (id) { $(id).hidden = parts.indexOf(id) < 0; });
-    $('fresh').textContent = 'Start over'; $('fresh').sure = false; $('back').textContent = 'Back';
+    $('fresh').textContent = 'Start over'; $('fresh').sure = false;
     panel.hidden = false; panel.scrollTop = 0; stick = null; keys = {};
     if (!touch.matches || pad) (parts.indexOf('go') < 0 ? $('back') : $('go')).focus({ preventScroll: true });
   }
@@ -52,7 +51,7 @@
     state = 'menu'; root.classList.add('menu'); SOUND.quiet();
     var old = load(); w = old || fresh(); me = 1; cam.x = 1.5; cam.y = 3; fx = [];
     var begun = old && old.time > 5;
-    show('menu', 'Trail Crew', note || (begun ? M.name + ': ' + old.cleared + ' of ' + M.blocks.length + ' blockages cleared, and ' + dollars(old.money) + ' in the till.' : 'Four old trail networks, and everything on them is blocked. It starts with one truck and your own two hands. Build a crew that can clear the lot.'),
+    show('menu', 'Trail Crew', note || (begun ? old.cleared + ' of ' + M.blocks.length + ' blockages cleared, and ' + dollars(old.money) + ' in the till.' : 'Nobody has driven these trails in years. Break up what’s in the way, haul it back to camp, sell it, and go further.'),
       begun ? 'Keep going' : 'Start', ['go', 'together', 'leave', 'keys'].concat(begun ? ['fresh'] : []));
   }
   function play() {
@@ -66,36 +65,24 @@
     if (state !== 'playing' && !(state === 'paused' && page !== 'pause')) return;
     state = 'paused'; save(); if (!net) SOUND.quiet();
     var t = mine(), out = t && !t.tow && !M.inCamp(t.x, t.y);
-    show('pause', net ? 'Still rolling' : 'Paused', (net ? 'The trails don’t stop while you’re playing together. ' : 'Your game is saved. ') + M.name + ': ' + w.cleared + ' of ' + M.blocks.length + ' blockages cleared. ' + found() + ' of ' + M.pictures + ' pictures.', 'Keep driving',
+    show('pause', net ? 'Still rolling' : 'Paused', (net ? 'The trails don’t stop while you’re playing together. ' : 'Your game is saved. ') + w.cleared + ' of ' + M.blocks.length + ' blockages cleared, ' + S.sum(w.photos) + ' of 8 pictures.', 'Keep driving',
       ['go', 'together', 'leave', 'keys'].concat(out ? ['tow'] : [], net ? [] : ['fresh']));
     $('together').textContent = net ? 'Your crew' : 'Play together';
   }
   function chart() {
     if (state !== 'playing') return;
-    state = 'paused'; if (!net) SOUND.quiet(); show('map', M.name, w.cleared + ' of ' + M.blocks.length + ' cleared, map ' + (w.map + 1) + ' of ' + M.names.length, 'Back to driving', ['map', 'go'].concat(w.reached && !guest() ? ['maps'] : [])); places(); sketch();
-  }
-  function found() { return Object.keys(w.found).length; }
-  // Any map that's been opened can be gone back to, from camp or once it's clear.
-  function places() {
-    var box = $('maps'), t = mine(), free = t && (M.inCamp(t.x, t.y) || w.cleared === M.blocks.length); box.textContent = '';
-    M.names.slice(0, w.reached + 1).forEach(function (n, i) { var b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.className = i === w.map ? '' : 'quiet'; b.disabled = i === w.map || !free; b.addEventListener('click', function () { travel(i); }); box.appendChild(b); });
-    if (w.reached && !guest() && !free) $('note').textContent += '. Drive back to camp to change maps.';
-  }
-  function travel(i) { play(); ask('move', String(i)); }
-  function mapped() {
-    state = 'paused'; save(); if (!net) SOUND.quiet(); var n = M.names[w.map + 1], missed = M.photos.filter(function (p) { return !w.found[p.id]; }).length;
-    show('mapped', M.name + ' is open!', 'All ' + M.blocks.length + ' blockages cleared, after ' + SHARE.clock(w.time) + '. Next is ' + n + '. Your money, upgrades and helpers come with you, what’s in the way is tougher, and it pays far more.' + (missed ? ' There’s still a picture spot to find here.' : ''), 'Go to ' + n, ['go', 'back']); $('back').textContent = 'Stay a while';
+    state = 'paused'; if (!net) SOUND.quiet(); show('map', 'Trail map', '', 'Back to driving', ['map', 'go']); sketch();
   }
   function sketch() {
     var c = $('map').querySelector('canvas');
-    var wide = $('map').clientWidth, high = Math.max(110, root.clientHeight - (root.clientHeight < 520 ? 190 : 270) - (w.reached && !guest() ? 54 : 0)), size = Math.min(wide, high * 0.94); reach();
+    var wide = $('map').clientWidth, high = Math.max(110, root.clientHeight - (root.clientHeight < 520 ? 178 : 230)), size = Math.min(wide, high * 0.94); reach();
     c.style.width = size + 'px'; c.style.marginInline = 'auto'; c.width = size * dpr; c.height = size * 1.06 * dpr; D.chart(c, w, me);
   }
   function finish() {
     state = 'over'; overAt = performance.now(); save(); SOUND.quiet(); SOUND.won();
-    show('over', 'Every trail is open!', 'It took ' + SHARE.clock(w.time) + '. You hauled ' + w.count.trips + (w.count.trips === 1 ? ' load, earned ' : ' loads, earned ') + dollars(w.count.earned) + ' and found ' + found() + ' of the ' + M.pictures + ' picture spots.', 'Keep driving', ['share', 'go', 'leave'].concat(guest() ? [] : ['fresh']));
+    show('over', 'Every trail is open!', 'It took ' + SHARE.clock(w.time) + '. You hauled ' + w.count.trips + (w.count.trips === 1 ? ' load, earned ' : ' loads, earned ') + dollars(w.count.earned) + ' and found ' + S.sum(w.photos) + ' of the 8 picture spots.', 'Keep driving', ['share', 'go', 'leave'].concat(guest() ? [] : ['fresh']));
     var c = document.createElement('canvas'); c.width = c.height = 675; D.chart(c, w, me);
-    run = { time: w.time, earned: w.count.earned, photos: found(), trips: w.count.trips, tows: w.count.tows, crew: w.trucks.length, map: c };
+    run = { time: w.time, earned: w.count.earned, photos: S.sum(w.photos), trips: w.count.trips, tows: w.count.tows, crew: w.trucks.length, map: c };
     $('recap').textContent = SHARE.text(run).split('\n').slice(2, 4).join('\n');
     var now = run; photo = null; setTimeout(function () { if (run === now) photo = SHARE.picture(run); }, 300); // Ready before it's asked for: phones only share straight from a tap.
   }
@@ -104,7 +91,7 @@
   // ---------- What's offered, and what to do next ----------
 
   function reach() {
-    var key = w.map + '/' + w.cleared + '/' + w.left.join('');
+    var key = w.cleared + '/' + w.left.join('');
     if (key === reachKey && w.reach) return;
     reachKey = key; w.reach = w.left.map(function (n, i) { var b = M.blocks[i]; return n ? Math.min(w.home.from(b.e, b.s - 2).d, w.home.from(b.e, b.s + 2).d) : Infinity; });
     w.reach = w.reach.map(function (d) { return d < Infinity ? Math.max(1, d) : 0; });
@@ -124,14 +111,14 @@
     else if (spot) {
       S.ORDER.forEach(function (k) {
         var u = S.UP[k], l = w.up[k], cost = w.price(k);
-        if (u.spot !== spot || /rigs|pace|skill/.test(k) && !w.up.helpers) return;
+        if (u.spot !== spot || k === 'rigs' && !w.up.helpers) return;
         list.push({ name: u.name, small: cost ? u.says ? u.says[l] : level(u, l) + ' → ' + (u.show ? u.show(u.is[l + 1]) : u.is[l + 1]) : u.says ? 'Done' : level(u, l), price: cost, most: !cost, act: ['buy', k] });
       });
       if (spot === 'pump') words = 'The first ' + Math.round(w.stats.free) + ' of gas is free. After that it’s ' + S.GAS + '¢ each.';
-      else if (spot === 'yard') words = t.cargo.length ? w.up.unload ? 'Unloading' : 'Throw it off a piece at a time.' : S.sum(w.raw) ? S.sum(w.raw) + ' waiting to be split and crushed' : 'Park here with a load to drop it off.';
-      else if (spot === 'splitter' || spot === 'crusher') { var q = spot === 'crusher' ? 1 : 0, n = S.sum(w.raw.filter(function (c, k) { return k % 2 === q; })); words = n ? n + (q ? ' rocks to crush into gravel.' : ' logs to split into firewood.') + ' Work it by hand to go faster.' : q ? 'Crushes rock into gravel to sell.' : 'Splits logs into firewood to sell.'; }
-      else if (spot === 'stand') words = S.sum(w.ready) ? S.sum(w.ready) + ' for sale. Serve campers yourself to go faster.' : 'Campers buy firewood and gravel here.';
-      else if (spot === 'bunk') { var h = w.helpers.filter(function (h) { return h.why === 'gas'; }).length; words = !w.up.helpers ? 'Helpers haul what’s left on the trails and at the landings.' : h ? 'Waiting for money to buy gas.' : w.up.skill ? 'Helpers haul, and break things down to the last piece. The last piece is yours. Between trips they speed up the camp.' : 'Helpers haul anything that pays for its gas. Between trips they speed up the camp.'; }
+      else if (spot === 'yard') words = t.cargo.length ? 'Unloading' : S.sum(w.raw) ? S.sum(w.raw) + ' waiting to be split and crushed' : 'Park here with a load to drop it off.';
+      else if (spot === 'splitter' || spot === 'crusher') { var q = spot === 'crusher' ? 1 : 0, n = w.raw[q] + w.raw[q + 2] + w.raw[q + 4]; words = n ? n + (q ? ' rocks to crush into gravel.' : ' logs to split into firewood.') + ' It goes twice as fast while you’re here.' : q ? 'Crushes rock into gravel to sell.' : 'Splits logs into firewood to sell.'; }
+      else if (spot === 'stand') words = S.sum(w.ready) ? S.sum(w.ready) + ' for sale. Sales go twice as fast while you’re here.' : 'Campers buy firewood and gravel here.';
+      else if (spot === 'bunk') { var h = w.helpers.filter(function (h) { return h.why === 'gas'; }).length; words = !w.up.helpers ? 'Helpers haul what’s left on the trails and at the landings.' : h ? 'Waiting for money to buy gas.' : 'Helpers only go when a load pays for its gas.'; }
     } else if (land) {
       var name = M.landings[land.id - 1].name, there = S.sum(land.n);
       words = name + (there ? ': ' + there + ' waiting. ' : '. ') + (w.up.helpers ? 'Helpers haul from here.' : 'Leave a load here and come back for it, or hire a helper to.') + (w.stats.drums ? ' Gas is ' + S.GAS + '¢ each.' : '');
@@ -163,19 +150,15 @@
     camp = M.inCamp(t.x, t.y); reach();
     function home(x, y) { if (camp || M.inCamp(t.x, t.y)) return { x: x, y: y }; var n = M.nearest(t.x, t.y), legs = w.home.path(n.e, n.s); if (!legs || S.length(legs) < 4) return { x: x, y: y }; return S.onPath(legs, 4); }
     var yard = M.spots.yard, spent = c.spent > 0, need = w.toHome(t.x, t.y);
-    var key = pad ? PADS[pad][6] : touch.matches ? 'the big button' : 'Space', early = !w.map && c.trips < 4, task = w.task(t), hut = !w.map && !camp ? null : w.atSpot(t);
-    if (!w.map && !w.cleared && !c.trips && !S.sum(w.raw)) {
-      if (task === 'break') words = c.made[0] ? 'Keep going. ' + w.left[0] + ' to break off.' : 'Press ' + key + ' to swing. Hit again as the rings meet: clean hits count far more.';
-      else if (t.cargo.length >= w.stats.bed) { words = 'That’s all it holds. Take it back to camp.'; arrow = home(yard[0], yard[1]); }
-      else { words = pad ? 'Left stick to drive. Head for the fallen tree.' : touch.matches ? 'Drag anywhere to drive. Head for the fallen tree.' : 'W A S D to drive, or hold the mouse. Head for the fallen tree.'; arrow = camp && t.y > -5 ? { x: 0, y: -9 } : M.blocks[0]; }
-    } else if (!camp && task === 'load' && !w.up.grab && early) words = 'Press ' + key + ' to load each piece.';
-    else if (camp && t.cargo.length && !w.up.unload) { words = hut === 'yard' ? early ? 'Press ' + key + ' to throw each piece off.' : '' : 'Park in Unload.'; if (hut !== 'yard') arrow = { x: yard[0], y: yard[1] }; }
-    else if (camp && early && !spent && S.sum(w.raw) && !S.sum(w.ready)) { words = hut === 'splitter' ? 'Split them by hand. Find the beat.' : 'Logs sell once they’re split. Park at the Splitter.'; if (hut !== 'splitter') arrow = { x: M.spots.splitter[0], y: M.spots.splitter[1] }; }
-    else if (camp && early && !spent && S.sum(w.ready) && w.money < 2000) { words = hut === 'stand' ? 'Serve the campers. Keep the beat.' : 'Firewood’s ready. Sell it at the Stand.'; if (hut !== 'stand') arrow = { x: M.spots.stand[0], y: M.spots.stand[1] }; }
-    else if (!spent && w.money >= 2000 && c.trips < 14) { words = 'You can afford better tools. Park at Tools.'; arrow = home(M.spots.shop[0], M.spots.shop[1]); if (hut === 'shop') { words = 'Pick one.'; arrow = null; } }
-    else if (c.trips < 3 && camp && t.gas < w.stats.free - 8) { words = 'Fill up before you go. This much gas is free.'; arrow = { x: M.spots.pump[0], y: M.spots.pump[1] }; }
+    if (!w.cleared && !c.trips) {
+      if (!t.cargo.length) { words = pad ? 'Left stick to drive. Head for the fallen tree.' : touch.matches ? 'Drag anywhere to drive. Head for the fallen tree.' : 'W A S D to drive, or hold the mouse. Head for the fallen tree.'; if (t.hit >= 0) words = 'Stay close and it breaks up by itself.'; arrow = camp && t.y > -5 ? { x: 0, y: -9 } : M.blocks[0]; }
+      else words = 'Stay until the trail is clear.';
+    } else if (!c.trips) { words = camp ? 'Park in Unload.' : 'Take the logs back to camp.'; arrow = home(yard[0], yard[1]); }
+    else if (!spent && w.money >= 3000 && c.trips < 12) { words = 'You can afford an upgrade. Park at the Garage.'; arrow = home(M.spots.garage[0], M.spots.garage[1]); if (w.atSpot(t) === 'garage') { words = 'Pick one.'; arrow = null; } }
+    else if (c.trips === 1 && camp && t.gas < w.stats.free - 8) { words = 'Fill up before you go. This much gas is free.'; arrow = { x: M.spots.pump[0], y: M.spots.pump[1] }; }
+    else if (c.trips < 3 && camp && !spent) words = 'Your logs get split and sold while you’re out. Go and open more trail.';
     else if (!camp && need > 0 && t.gas < need * 1.12 + 5) { words = t.gas < need ? 'You might not make it back.' : 'Low on gas. Head back now.'; arrow = home(0, -6); arrow.color = '#A3352A'; if (!said.low) { said.low = 1; SOUND.full(); } }
-    else if (!camp && t.cargo.length >= w.stats.bed) { words = c.trips < 8 && task !== 'break' ? 'Your truck is full. Take it home.' : ''; arrow = home(yard[0], yard[1]); }
+    else if (!camp && t.cargo.length >= w.stats.bed) { words = c.trips < 8 ? 'Your truck is full. Take it home.' : ''; arrow = home(yard[0], yard[1]); }
     else if (camp && !w.won && !w.reach.some(function (d) { return d && d * 2 * w.stats.use < w.stats.tank - 6; }) && t.gas > w.stats.free * 0.8) words = 'Everything still in the way is a long drive out. A bigger tank gets you there and back.';
     else if (w.won && state === 'playing') words = '';
     if (camp) said.low = 0;
@@ -184,38 +167,6 @@
   function pic(i) {
     var p = M.photos[i], box = $('shot'); D.photo(box.children[0], i);
     box.children[1].textContent = p.name; box.children[2].textContent = '+' + dollars(p.pay * 100) + '. ' + p.perk + '.'; box.hidden = true; void box.offsetWidth; box.hidden = false; shotFor = 6;
-  }
-
-  // ---------- Working by hand ----------
-
-  var JOBS = { 'break': ['Chop', 'Smash'], load: 'Load', unload: 'Unload', split: 'Split', crush: 'Crush', sell: 'Sell' };
-  function onBeat() { var g = clock - swungAt; return g >= S.BEAT.from && g <= S.BEAT.to; }
-  // One press of the work button. Answers whether there was anything to do.
-  function work() {
-    var t = mine(), what = state === 'playing' && t && w.task(t);
-    if (!what) return false;
-    SOUND.wake();
-    if (what === 'load' || what === 'unload') { carry(); return true; }
-    if (clock - swungAt < S.BEAT.rest) return true;
-    var arg = onBeat() ? 'clean' : ''; swungAt = clock;
-    if (guest()) NET.send({ t: 'do', a: 'swing', x: arg }); else w.act(me, 'swing', arg);
-    return true;
-  }
-  function carry() { if (state !== 'playing') return; SOUND.wake(); if (guest()) NET.send({ t: 'do', a: 'load' }); else w.act(me, 'load'); }
-  function hands(t) {
-    var what = w.task(t), b = $('work'), l = $('lift'), n = JOBS[what], extra = what === 'break' && !w.up.grab && !!w.loose(t);
-    if (what === 'break') n = n[M.blocks[w.beside(t)].kind % 2];
-    if (b.hidden !== !what) b.hidden = !what; if (l.hidden !== !extra) l.hidden = !extra;
-    if (what && b.firstElementChild.textContent !== n) b.firstElementChild.textContent = n;
-    var on = !!what && !/load/.test(what) && onBeat(); if (b.classList.contains('beat') !== on) b.classList.toggle('beat', on);
-    var k = pad ? PADS[pad][6] : 'Space'; if (b.lastElementChild.textContent !== k) { b.lastElementChild.textContent = k; l.lastElementChild.textContent = pad ? PADS[pad][7] : 'E'; }
-    var high = $('card').hidden ? 0 : $('card').offsetHeight + 14; if (high !== cardHigh) { cardHigh = high; root.style.setProperty('--card', high + 'px'); }
-  }
-  var cardHigh = 0;
-  function ring() {
-    var t = mine(), what = state === 'playing' && t && w.task(t); if (!what || /load/.test(what)) return null;
-    var i = what === 'break' ? w.beside(t) : -1, at = i < 0 ? M.spots[w.atSpot(t)] : null;
-    return i < 0 ? { x: at[0], y: at[1], r: 1.15, gap: clock - swungAt } : { x: M.blocks[i].x, y: M.blocks[i].y, r: 1.25, gap: clock - swungAt, n: w.left[i] };
   }
 
   // ---------- News from the rules ----------
@@ -228,15 +179,6 @@
     list.forEach(function (e) {
       var self = !e.who || e.who === me, close = e.x === undefined || Math.abs(e.x - cam.x) < 14 && Math.abs(e.y - cam.y) < 20;
       if (e.type === 'chip') { if (close) { SOUND.chip(!(e.kind % 2)); chips(e.x, e.y, 5, D.LOOK[e.kind][1]); } }
-      else if (e.type === 'swing') {
-        if (e.who !== me && !close) return;
-        var wood = e.what === 'break' ? !(M.blocks[e.i] && M.blocks[e.i].kind % 2) : e.what !== 'crush';
-        if (e.clean) SOUND.clean(wood, e.streak); else SOUND.swing(wood);
-        if (e.what !== 'sell') chips(e.x, e.y, e.clean ? 9 : 3, e.what === 'break' && M.blocks[e.i] ? D.LOOK[M.blocks[e.i].kind][1] : wood ? '#93603A' : '#8FA3AB');
-        if (e.clean && e.who === me && e.streak > 1) word(e.x + 1.4, e.y - 0.6, e.streak >= S.BEAT.most ? 'Max!' : '×' + (S.BEAT.clean * (1 + e.streak * S.BEAT.each)).toFixed(1), '#E0A23A');
-      }
-      else if (e.type === 'moved') { reachKey = ''; cardKey = ''; fx = []; swungAt = -9; var t0 = mine(); if (t0) { cam.x = t0.x; cam.y = t0.y; } tip('Welcome to ' + M.name + '.', 4); SOUND.open(); save(); }
-      else if (e.type === 'mapped') { SOUND.won(); save(); if (guest()) tip('Every trail here is open! The host picks when to move on.', 8); else askedMap = clock + 1.6; }
       else if (e.type === 'move') { if (close) { if (e.kind !== undefined) fx.push({ type: 'fly', x: e.x, y: e.y, u: e.u, v: e.v, kind: e.kind, age: 0, life: 0.26 }); SOUND.load(); } }
       else if (e.type === 'unload') { if (close) { SOUND.unload(!(e.kind % 2)); fx.push({ type: 'fly', x: e.x, y: e.y, u: -5.8, v: e.kind % 2 ? -3 : -4.9, kind: e.kind, age: 0, life: 0.3 }); } }
       else if (e.type === 'sold') { bill += e.cents; if (Math.abs(cam.x) < 13 && cam.y > -16) SOUND.sold(); }
@@ -282,7 +224,6 @@
     readPads(dt);
     if (state === 'playing' || net) advance(dt);
     if (state !== 'paused' || net) { clock += dt; effects(dt); }
-    if (askedMap && clock > askedMap && state === 'playing') { askedMap = 0; mapped(); }
     if (state === 'playing') { hud(dt); saved += dt; if (saved > 4) save(); }
     if (state !== 'over' && !(state === 'paused' && !net && page && painted)) paint(dt);
     painted = state === 'paused';
@@ -308,14 +249,14 @@
     var t = mine(), gas = $('gas'), box = $('load');
     if (!t) return;
     shown += (w.money - shown) * Math.min(1, dt * 9); if (Math.abs(shown - w.money) < 60) shown = w.money;
-    text('money', dollars(shown)); text('done', w.cleared + '/' + M.blocks.length + ' ' + M.name);
+    text('money', dollars(shown)); text('done', w.cleared + ' of ' + M.blocks.length + ' cleared');
     var need = w.toHome(t.x, t.y), camp = M.inCamp(t.x, t.y), low = !camp && t.gas < need * 1.12 + 5, bar = gas.children[1], b = gas.lastElementChild;
     width(bar.children[0], t.gas / w.stats.tank); bar.children[1].hidden = camp || need === Infinity; bar.children[1].style.left = Math.min(100, need / w.stats.tank * 100) + '%';
     if (gas.classList.contains('low') !== low) gas.classList.toggle('low', low);
     var g = String(Math.ceil(t.gas)); if (b.textContent !== g) b.textContent = g;
     width(box.children[1].children[0], t.cargo.length / w.stats.bed); g = t.cargo.length + '/' + w.stats.bed; b = box.lastElementChild; if (b.textContent !== g) b.textContent = g;
     box.classList.toggle('full', t.cargo.length >= w.stats.bed);
-    card(); hands(t);
+    card();
     if (shotFor > 0 && (shotFor -= dt) <= 0) $('shot').hidden = true;
     if (tipFor > 0 && (tipFor -= dt) <= 0) tip('');
     var n = next(); aim = n.arrow;
@@ -331,7 +272,7 @@
       if (Math.abs(cam.x - t.x) + Math.abs(cam.y - t.y) > 40) { cam.x = t.x; cam.y = t.y; }
     }
     hits = {}; w.trucks.forEach(function (q) { if (q.hit >= 0) hits[q.hit] = 1; });
-    D.scene(ctx, w, { x: cam.x, y: cam.y, k: zoom * dpr, w: W, h: HH }, { time: clock, still: still.matches, me: state === 'menu' ? 0 : me, spot: state !== 'menu' && t ? w.atSpot(t) : '', hits: hits, ring: ring(), fx: fx, arrow: state === 'playing' ? aim : null, names: !!net, dpr: dpr, shake: still.matches ? 0 : Math.sin(clock * 70) * 5 * shake * dpr });
+    D.scene(ctx, w, { x: cam.x, y: cam.y, k: zoom * dpr, w: W, h: HH }, { time: clock, still: still.matches, me: state === 'menu' ? 0 : me, spot: state !== 'menu' && t ? w.atSpot(t) : '', hits: hits, fx: fx, arrow: state === 'playing' ? aim : null, names: !!net, dpr: dpr, shake: still.matches ? 0 : Math.sin(clock * 70) * 5 * shake * dpr });
     if (stick && state === 'playing') {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); var x = stick.x - stick.ax, y = stick.y - stick.ay, l = Math.hypot(x, y), m = l > 40 ? 40 / l : 1;
       ctx.globalAlpha = 0.85; ctx.lineWidth = 3; ctx.strokeStyle = '#22333F'; ctx.fillStyle = 'rgba(243,230,203,.35)'; ctx.beginPath(); ctx.arc(stick.ax, stick.ay, 46, 0, 7); ctx.fill(); ctx.stroke();
@@ -400,9 +341,9 @@
   function endNet() { NET.close(); if (net && net.host) w.trucks.slice().forEach(function (t) { if (t.id !== 1) w.leave(t.id); }); net = null; }
 
   // Ten times a second the host sends whatever has changed, in whole parts, so nobody can drift out of step.
-  var ALWAYS = ['map', 'reached', 'found', 'money', 'up', 'left', 'photos', 'raw', 'ready', 'piles', 'count', 'won', 'time'];
+  var ALWAYS = ['money', 'up', 'left', 'photos', 'raw', 'ready', 'piles', 'count', 'won', 'time'];
   function round(v) { return Math.round(v * 100) / 100; }
-  function trim(t) { return { id: t.id, name: t.name, x: round(t.x), y: round(t.y), a: round(t.a), vx: round(t.vx || 0), vy: round(t.vy || 0), gas: Math.round(t.gas * 10) / 10, cargo: t.cargo, out: t.out, tow: t.tow ? 1 : 0, warp: t.warp, hit: t.hit, lifted: t.lifted, filling: t.filling, moving: t.moving, helper: t.helper, why: t.why }; }
+  function trim(t) { return { id: t.id, name: t.name, x: round(t.x), y: round(t.y), a: round(t.a), vx: round(t.vx || 0), vy: round(t.vy || 0), gas: Math.round(t.gas * 10) / 10, cargo: t.cargo, out: t.out, tow: t.tow ? 1 : 0, warp: t.warp, hit: t.hit, filling: t.filling, moving: t.moving, helper: t.helper, why: t.why }; }
   function pass(list, dt) {
     list.forEach(function (e) { if (net.out.length < 80) net.out.push(e); });
     net.wait -= dt;
@@ -436,7 +377,6 @@
   }
   function hear(m) {
     var p = m.p || {}, was = mine();
-    if (p.map !== undefined && p.left) { M.use(p.map); reachKey = ''; }
     ALWAYS.forEach(function (k) { if (p[k] !== undefined) w[k] = p[k]; });
     if (p.up || p.left || p.photos) w.changed();
     if (p.trucks) {
@@ -471,20 +411,17 @@
   // ---------- Controls ----------
 
   view.addEventListener('pointerdown', function (e) {
-    if (state !== 'playing' || e.button > 0) return;
-    if (stick) { if (e.pointerType === 'touch') work(); return; } // A tap from another finger, while one steers.
-    SOUND.wake(); stick = { id: e.pointerId, ax: e.clientX, ay: e.clientY, x: e.clientX, y: e.clientY, bx: e.clientX, by: e.clientY, at: performance.now(), far: false };
+    if (state !== 'playing' || e.button > 0 || stick) return;
+    SOUND.wake(); stick = { id: e.pointerId, ax: e.clientX, ay: e.clientY, x: e.clientX, y: e.clientY };
     try { view.setPointerCapture(e.pointerId); } catch (err) {}
   });
   view.addEventListener('pointermove', function (e) {
     if (!stick || stick.id !== e.pointerId) return;
-    stick.x = e.clientX; stick.y = e.clientY; if (Math.hypot(stick.x - stick.bx, stick.y - stick.by) > 10) stick.far = true;
+    stick.x = e.clientX; stick.y = e.clientY;
     // The stick follows a thumb that wanders, so turning back is always quick.
     var x = stick.x - stick.ax, y = stick.y - stick.ay, l = Math.hypot(x, y); if (l > 56) { stick.ax = stick.x - x / l * 56; stick.ay = stick.y - y / l * 56; }
   });
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { view.addEventListener(n, function (e) { if (!stick || stick.id !== e.pointerId) return; var tap = n === 'pointerup' && !stick.far && performance.now() - stick.at < 260; stick = null; if (tap) work(); }); });
-  // Buttons act on the press itself: phones send no click for a second finger while the first is steering.
-  [['work', work], ['lift', carry]].forEach(function (b) { $(b[0]).addEventListener('pointerdown', function (e) { e.preventDefault(); if (e.button > 0) return; b[1](); }); $(b[0]).addEventListener('click', function (e) { if (!e.detail) b[1](); }); $(b[0]).addEventListener('mousedown', function (e) { e.preventDefault(); }); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { view.addEventListener(n, function (e) { if (stick && stick.id === e.pointerId) stick = null; }); });
   root.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   window.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
@@ -497,15 +434,14 @@
     if (state !== 'playing') { if (e.code === 'Space' && !onButton && !$('go').hidden) { e.preventDefault(); go(); } return; }
     if (/^(Key[WASD]|Arrow)/.test(e.code)) { e.preventDefault(); keys[e.code] = true; SOUND.wake(); if (onButton) view.focus({ preventScroll: true }); }
     else if (/^(Digit|Numpad)[1-4]$/.test(e.code)) press(e.code.slice(-1) - 1);
-    else if (e.code === 'KeyE') carry();
-    else if (e.code === 'Space' && !(onButton && $('card').contains(e.target))) { e.preventDefault(); if (work()) return; var i = offers.findIndex(function (o) { return !o.most && !(o.price > w.money); }); if (i >= 0) press(i); }
+    else if (e.code === 'Space' && !onButton) { e.preventDefault(); var i = offers.findIndex(function (o) { return !o.most && !(o.price > w.money); }); if (i >= 0) press(i); }
   });
   window.addEventListener('keyup', function (e) { delete keys[e.code]; });
 
   // Controllers. The left stick or the pad of arrows drives, and the four round buttons press what's offered, in order.
   // On a panel, the stick moves between buttons. Buttons are named by where they sit, as on the player's own controller.
   var PADS = {
-    xbox: ['A', 'B', 'X', 'Y', 'View', 'Menu', 'RB', 'LB'], sony: ['✕', '○', '□', '△', 'Create', 'Options', 'R1', 'L1'], nintendo: ['B', 'A', 'Y', 'X', '−', '+', 'R', 'L']
+    xbox: ['A', 'B', 'X', 'Y', 'View', 'Menu'], sony: ['✕', '○', '□', '△', 'Create', 'Options'], nintendo: ['B', 'A', 'Y', 'X', '−', '+']
   };
   var pad = '', lean = { x: 0, y: 0, n: 0 }, held = {}, way = '', again = 0, words = $('keys').innerHTML;
   function brand(id) { return /054c|sony|playstation|dualsh|dualsen|^wireless controller/i.test(id) ? 'sony' : /057e|nintendo|joy-?con|switch/i.test(id) ? 'nintendo' : 'xbox'; }
@@ -513,7 +449,7 @@
   function using(kind) {
     if (pad === kind) return;
     pad = kind; root.classList.toggle('pad', !!kind); var k = PADS[kind];
-    $('keys').innerHTML = !k ? words : '<kbd>Left stick</kbd> drive, ' + k.slice(0, 4).map(function (n) { return '<kbd>' + n + '</kbd>'; }).join(' ') + ' buy, <kbd>' + k[6] + '</kbd> work, <kbd>' + k[7] + '</kbd> load, <kbd>' + k[4] + '</kbd> trail map, <kbd>' + k[5] + '</kbd> pause';
+    $('keys').innerHTML = !k ? words : '<kbd>Left stick</kbd> drive, ' + k.slice(0, 4).map(function (n) { return '<kbd>' + n + '</kbd>'; }).join(' ') + ' press what’s offered, <kbd>' + k[4] + '</kbd> trail map, <kbd>' + k[5] + '</kbd> pause';
   }
   function readPads(dt) {
     var list = [], x = 0, y = 0, far = 0;
@@ -538,7 +474,7 @@
   function padPress(i) {
     if (i === 9) { if (state === 'playing') pause(); else if (state === 'paused') play(); else if (state === 'menu' && !$('go').hidden) go(); }
     else if (i === 8) { if (state === 'playing') chart(); else if (page === 'map') play(); }
-    else if (state === 'playing') { if (i === 5 || i === 7) work(); else if (i === 4 || i === 6) carry(); else if (i < 4) { if (i || offers.length) press(i); else work(); } }
+    else if (state === 'playing') { if (i < 4) press(i); }
     else if (i === 0) { var b = choices().indexOf(document.activeElement) < 0 ? $($('go').hidden ? 'back' : 'go') : document.activeElement; b.click(); }
     else if (i === 1) { if (!$('back').hidden) $('back').click(); else if (state === 'paused') play(); }
   }
@@ -565,10 +501,10 @@
 
   function sound() { SOUND.wake(); SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
   $('mute').setAttribute('aria-pressed', SOUND.muted());
-  function go() { if (page === 'mapped') { travel(w.map + 1); return; } if (state === 'over' && performance.now() - overAt < 700) return; play(); }
+  function go() { if (state === 'over' && performance.now() - overAt < 700) return; play(); }
   $('mute').addEventListener('click', sound); $('pause').addEventListener('click', pause); $('chart').addEventListener('click', chart); $('go').addEventListener('click', go);
   $('together').addEventListener('click', function () { together(); });
-  $('back').addEventListener('click', function () { if (page === 'mapped') play(); else if (page === 'joining') { NET.close(); net = null; menu(); } else if (state === 'menu') menu(); else if (net) play(); else { page = ''; pause(); } });
+  $('back').addEventListener('click', function () { if (page === 'joining') { NET.close(); net = null; menu(); } else if (state === 'menu') menu(); else if (net) play(); else { page = ''; pause(); } });
   $('host').addEventListener('click', hostGame);
   $('join').addEventListener('submit', function (e) { e.preventDefault(); joinGame($('join-code').value); });
   $('tow').addEventListener('click', function () { play(); ask('tow'); });
@@ -602,5 +538,5 @@
   resize(); menu(); var invited = /^#join-([A-Za-z]{6})$/.exec(window.CREW_HASH || '');
   if (invited && web) joinGame(invited[1]);
   requestAnimationFrame(tick);
-  window.CREW_GAME = { world: function () { return w; }, me: function () { return me; }, state: function () { return state; }, net: function () { return net; }, set: function (n) { w = n; M.use(w.map); reachKey = ''; cardKey = ''; } }; // For testing.
+  window.CREW_GAME = { world: function () { return w; }, me: function () { return me; }, state: function () { return state; }, net: function () { return net; }, set: function (n) { w = n; reachKey = ''; cardKey = ''; } }; // For testing.
 })();

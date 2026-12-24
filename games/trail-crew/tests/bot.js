@@ -17,16 +17,6 @@ Bot.prototype.head = function (x, y) {
   if (d < 0.12) { t.ix = t.iy = 0; } else { t.ix = (tx - t.x) / d * pace; t.iy = (ty - t.y) / d * pace; }
   return Math.hypot(x - t.x, y - t.y);
 };
-// Works by hand the way a person does: mostly on the beat, sometimes early, and never faster than a thumb can go.
-Bot.prototype.work = function () {
-  var w = this.w, t = this.me(), o = this.o, what = w.task(t), gap = w.time - t.swung;
-  if (!what || o.lazy) return what;
-  if (what === 'load' || what === 'unload') { if (w.time - t.lifted > 0.24) w.act(this.id, 'load'); return what; }
-  if (o.mash) { if (gap >= 0.3) w.act(this.id, 'swing'); return what; }
-  if (this.miss === undefined) this.miss = this.roll() < (o.slip || 0.15);
-  if (gap > (this.miss ? 0.45 : 0.7)) { w.act(this.id, 'swing', this.miss || gap > S.BEAT.to ? '' : 'clean'); this.miss = undefined; }
-  return what;
-};
 Bot.prototype.rest = function () { var t = this.me(); t.ix = t.iy = 0; };
 // How far to the near side of a blockage, if it can be reached.
 Bot.prototype.reach = function (i) {
@@ -36,7 +26,7 @@ Bot.prototype.reach = function (i) {
 };
 Bot.prototype.choose = function () {
   var w = this.w, st = w.stats, range = (this.me().gas * 0.94 - 6) / st.use / 2, self = this, list = [];
-  w.left.forEach(function (n, i) { if (n) { var r = self.reach(i); if (r) { var b = M.blocks[i]; r.v = (w.cleared > M.blocks.length * 0.7 ? 9 : 2.5) * Math.min(n, st.bed) * w.worth(b.kind) / (r.d * 2 / st.engine + Math.min(n, st.bed) * S.KINDS[b.kind].tough * b.hard / st.tools / (4.5 + st.ram) + 12); list.push(r); } } });
+  w.left.forEach(function (n, i) { if (n) { var r = self.reach(i); if (r) { r.work = n * S.KINDS[M.blocks[i].kind].tough / st.tools; r.v = (w.cleared > 50 ? 9 : 2.5) * Math.min(n, st.bed) * w.worth(M.blocks[i].kind) / (r.d * 2 / st.engine + Math.min(n, st.bed) * S.KINDS[M.blocks[i].kind].tough / st.tools + 12); list.push(r); } } });
   w.piles.forEach(function (p) { if (p.land) return; var n = M.nearest(p.x, p.y), f = w.home.from(n.e, n.s); if (f.d < Infinity) { var c = Math.min(S.sum(p.n), st.bed); list.push({ d: f.d, x: p.x, y: p.y, pile: p.id, v: c * w.worth(S.best(p.n)) / (f.d * 2 / st.engine + 14) }); } });
   if (this.o.careless) return list[Math.floor(this.roll() * list.length)];
   // Pictures are worth going for as soon as they can be reached.
@@ -59,7 +49,7 @@ Bot.prototype.think = function () {
   if (t.tow) { this.goal = null; return; }
   if (t.out && !camp) { this.rest(); this.lost++; w.act(this.id, 'tow'); this.goal = null; return; }
   if (camp && !(g && g.go)) {
-    if (t.cargo.length) { if (this.head(M.spots.yard[0], M.spots.yard[1]) < 0.5) this.rest(); return; }
+    if (t.cargo.length) { this.head(M.spots.yard[0], M.spots.yard[1]); return; }
     // Buying means driving to the right spot, like anyone else.
     var k = this.shop();
     if (k && w.price(k) <= w.money) {
@@ -67,16 +57,11 @@ Bot.prototype.think = function () {
       if (this.head(s[0], s[1]) < 1.2) { if (w.act(this.id, 'buy', k)) this.log.push([w.time, k, w.up[k]]); }
       return;
     }
-    // With work waiting at a machine and money short, do it by hand for a while.
-    if (!o.lazy && !(this.shift > 40)) {
-      var logs = w.raw.filter(function (n, i) { return i % 2 === 0; }), rocks = w.raw.filter(function (n, i) { return i % 2; }), jobs = [['splitter', S.sum(logs), st.splitter], ['crusher', S.sum(rocks), st.crusher], ['stand', S.sum(w.ready), st.stand]].filter(function (j) { return j[1] / j[2] > 45; });
-      if (jobs.length) { if (this.head(M.spots[jobs[0][0]][0], M.spots[jobs[0][0]][1]) < 1) { this.rest(); this.shift = (this.shift || 0) + 0.2; } return; }
-    }
     var want = o.careless && w.cleared > 3 ? st.tank * (0.3 + 0.7 * this.roll()) : st.tank;
     if (t.gas < want - 0.5) { if (this.head(M.spots.pump[0], M.spots.pump[1]) > 1 || t.filling) return; }
     this.goal = this.choose(); 
     if (!this.goal) { this.head(M.spots[(this.waits = (this.waits || 0) + 1) % 600 < 300 ? 'stand' : 'splitter'][0], 0.8); this.idle = (this.idle || 0) + 1; return; }
-    this.goal.go = true; this.shift = 0; return;
+    this.goal.go = true; return;
   }
   if (!g) {
     // Out on the trail with nothing in mind: more, or home?
@@ -85,7 +70,7 @@ Bot.prototype.think = function () {
     if (next) { var n = M.nearest(t.x, t.y), m = M.nearest(next.x, next.y), far = w.field(m.e, m.s).from(n.e, n.s).d; if (o.careless || (far + next.d) * st.use * 1.07 < t.gas - 5 && (far < 45 || !t.cargo.length)) { this.goal = next; return; } }
     this.goal = { home: true }; return;
   }
-  if (g.home) { if (!camp && t.cargo.length < st.bed && w.loose(t)) { this.rest(); return; } this.head(M.spots.yard[0], M.spots.yard[1]); if (camp) this.goal = null; return; }
+  if (g.home) { this.head(M.spots.yard[0], M.spots.yard[1]); if (camp) this.goal = null; return; }
   if (!camp) g.go = false;
   if (!o.careless && !camp && t.gas < w.toHome(t.x, t.y) * 1.07 + 4 || t.cargo.length >= st.bed) { this.goal = { home: true }; return; }
   if (g.pile && !w.pile(g.pile) || g.photo >= 0 && w.photos[g.photo] || g.i >= 0 && !w.left[g.i]) {

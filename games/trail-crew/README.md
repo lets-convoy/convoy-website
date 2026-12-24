@@ -1,8 +1,8 @@
 # Trail Crew
 
-An upgrade game, about four hours long. Fallen trees and boulders block four old trail networks. Break them up by hand, haul the wood and rock back to camp, split, crush and sell it, and spend the money on tools, machines and helpers that take over the work. Clear all 259 blockages to finish. For 1 to 4 people, alone or online. Plain HTML, CSS and JavaScript with no build step: open `index.html`. It loads the font, logo and recordings from `../../assets/`.
+An upgrade game. Fallen trees and boulders block an old trail network. Drive out, break them up, haul the wood and rock back to camp, get them split, crushed and sold, and spend the money on going further. Clear all 59 blockages to finish. For 1 to 4 people, alone or online. Plain HTML, CSS and JavaScript with no build step: open `index.html`. It loads the font, logo and recordings from `../../assets/`.
 
-- `map.js`: the four maps: trails, blockages, landings and picture spots. The same every time. `CREW_MAP` is whichever is being played
+- `map.js`: the trails, blockages, landings, picture spots and camp. The same map every time
 - `sim.js`: the rules, with no drawing in them. Cargo, prices and upgrades are the tables at the top
 - `draw.js`: all the pictures
 - `game.js`: screens, controls, the frame loop and what online messages mean
@@ -14,15 +14,12 @@ An upgrade game, about four hours long. Fallen trees and boulders block four old
 
 | Thing | Rule |
 | --- | --- |
-| Working by hand | One button does whatever is here: chop, load, unload, split, crush or sell. Swings that land on the beat (`BEAT`) are worth 2.5 times as much, and more for each in a row, so a steady rhythm beats hammering |
-| Automation | Each hand job has an upgrade that does it for you. Pressing still speeds it up |
-| Maps | Clearing one opens the next. Money, upgrades and helpers move along, and opened maps can be gone back to |
 | Gas | Driving uses it. The red mark on the gauge is what it takes to get home. Camp fills the first part of the tank for free, and the rest costs money |
 | Out of gas | A tow home. Half the load stays on the trail, to be fetched later |
-| Camp | Logs are split into firewood and rock is crushed into gravel, then campers buy both. Working a machine or the stand by hand speeds it up |
-| Pictures | Eight spots, two on each map, each with money and a lasting perk |
-| Landings | Clearings where a load can be left for a helper, a friend or later |
-| Helpers | Up to forty. They fetch whatever is loose, and once trained they break things up too, but always leave the last piece, so only a player opens a trail. Spare ones speed up the camp |
+| Camp | Logs are split into firewood and rock is crushed into gravel, then campers buy both. Parking beside a machine or the stand doubles its speed |
+| Pictures | Eight spots, each with money and a lasting perk |
+| Landings | Four clearings where a load can be left for a helper, a friend or later |
+| Helpers | Up to three. They fetch whatever is loose, and only go if the load is worth more than its gas |
 | Wind | Drops a few branches and stones on open trails, always some within reach of the free gas, so nobody runs out of things to sell |
 
 ## Controllers
@@ -40,7 +37,11 @@ Every sound is a CC0 recording from `../../assets/sounds.js` (sources in `../../
 ## Checks
 
 - `node tests/map.js [picture.svg]`: trails keep apart, and no blockage can be driven around. Run it after changing the map.
-- `node tests/pace.js [careful|unhurried|mashing|careless|no-helpers|two-together|three-together|never]`: plays whole games without a screen, and says how long everything takes. Two together took 31 minutes in the first version, and real players about half an hour.
+- `node tests/pace.js [careful|unhurried|careless|no-helpers|three-together|never]`: plays whole games without a screen, and says how long everything takes.
 - `node tests/rules.js [rounds]`: random play with up to four trucks, hand-overs, drop-outs, false messages, saving and loading.
 - `node tests/play.js <desktop|upright|sideways|pad|sizes|speed> [folder]`: plays the real page (needs Playwright), and saves pictures if given a folder.
 - `node tests/online.js [folder]`: three browsers and a local PeerJS server (needs `npm install peer`). `PUBLIC=1` uses the public service.
+
+## Two versions
+
+This folder is the quick game, about 30 minutes. `long/` is the long haul, about four hours, with its own rules, saves, online codes and tests ([its README](long/README.md)). The start screens link to each other. A change to one doesn't change the other.

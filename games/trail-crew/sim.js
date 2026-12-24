@@ -4,53 +4,35 @@
 (function (root) {
   'use strict';
   var MAP = root.CREW_MAP || require('./map.js');
-  // Eight kinds of cargo: wood and rock from each map. `pay` is in cents, after the camp has worked on it, and `tough` is
-  // how much work each piece takes to break off.
+  // Six kinds of cargo: wood and rock from each part of the map. `pay` is in cents, after the camp has worked on it.
   var KINDS = [
-    { name: 'pine', wood: true, pay: 400, tough: 27 }, { name: 'rock', pay: 500, tough: 32 },
-    { name: 'juniper', wood: true, pay: 1800, tough: 80 }, { name: 'red rock', pay: 2200, tough: 92 },
-    { name: 'spruce', wood: true, pay: 7500, tough: 340 }, { name: 'granite', pay: 9000, tough: 390 },
-    { name: 'old cedar', wood: true, pay: 30000, tough: 1100 }, { name: 'ironstone', pay: 36000, tough: 1300 }
+    { name: 'pine', wood: true, pay: 400, tough: 1 }, { name: 'rock', pay: 500, tough: 1.15 },
+    { name: 'juniper', wood: true, pay: 1400, tough: 2.2 }, { name: 'red rock', pay: 1700, tough: 2.6 },
+    { name: 'spruce', wood: true, pay: 4000, tough: 5 }, { name: 'granite', pay: 4800, tough: 6 }
   ];
-  // Everything for sale. Prices multiply by `grow` each level, while what you get multiplies by less, so it takes every
-  // upgrade working together to keep up. `is` is what each level gives, and cost[i] is the price of going from i to i + 1.
-  function up(spot, name, base, grow, is, more) {
-    var cost = is.slice(1).map(function (_, i) { var c = base * Math.pow(grow, i), p = Math.pow(10, Math.max(0, Math.floor(Math.log10(c)) - 1)); return Math.round(c / p) * p; });
-    return Object.assign({ spot: spot, name: name, cost: cost, is: is }, more);
-  }
-  function tens(v) { return Math.round(v * 10); }
-  function minute(v) { return Math.round(v * 60); }
+  // Everything for sale. cost[i] is the price in dollars of going from level i to i + 1, and `is` is what each level gives.
   var UP = {
-    bed: up('garage', 'Bigger bed', 25, 2.7, [4, 6, 9, 13, 19, 27, 38, 54, 76, 105], { tell: 'Holds ' }),
-    tank: up('garage', 'Bigger tank', 22, 2.3, [48, 72, 108, 160, 230, 300, 380, 470, 580], { tell: 'Gas ' }),
-    engine: up('garage', 'Faster engine', 30, 3, [3.6, 4.1, 4.7, 5.4, 6.2, 7, 7.9, 8.8], { tell: 'Speed ', show: tens }),
-    tools: up('shop', 'Better tools', 20, 2.45, [1, 1.6, 2.5, 4, 6.4, 10, 16, 25, 40, 62, 95], { tell: 'Power ', show: tens }),
-    ram: up('shop', 'Breaker arm', 160, 3.1, [0, 1, 1.8, 3, 4.5, 6.5, 9], { says: ['Breaks what’s beside you by itself. Your swings still count', 'A faster arm', 'Faster again', 'Faster again', 'Faster again', 'As fast as they come'] }),
-    grab: up('yard', 'Loading arm', 90, 4, [0, 2.5, 6, 14, 30], { says: ['Picks up loose pieces by itself', 'Loads faster', 'Loads much faster', 'Loads in a blink'] }),
-    unload: up('yard', 'Unloading crew', 60, 5, [0, 4, 11, 30, 80], { says: ['Unloads for you, anywhere in camp', 'Unloads faster', 'Unloads much faster', 'Unloads in a blink'] }),
-    pump: up('pump', 'Bigger free pump', 45, 3.4, [48, 66, 90, 130, 190, 280, 400], { tell: 'Free gas up to ' }),
-    drums: up('pump', 'Gas at the landings', 400, 1, [0, 1], { says: ['Buy gas at every landing'] }),
-    splitter: up('splitter', 'Better splitter', 35, 2.9, [0.05, 0.12, 0.25, 0.5, 1, 2, 4, 8, 15], { tell: 'Logs a minute ', show: minute }),
-    crusher: up('crusher', 'Better crusher', 35, 2.9, [0.05, 0.12, 0.25, 0.5, 1, 2, 4, 8, 15], { tell: 'Rocks a minute ', show: minute }),
-    stand: up('stand', 'Bigger stand', 40, 2.9, [0.07, 0.16, 0.34, 0.7, 1.5, 3, 6, 12, 24], { tell: 'Sales a minute ', show: minute }),
-    tents: up('stand', 'More tents', 55, 3, [0, 12, 26, 42, 60, 85, 115, 150, 200], { tell: 'Campers pay +', show: function (v) { return v + '%'; } }),
-    helpers: up('bunk', 'Hire helpers', 50, 2.25, [0, 1, 2, 4, 7, 10, 14, 19, 25, 32, 40], { tell: 'Helpers ' }),
-    rigs: up('bunk', 'Bigger helper trucks', 70, 2.75, [4, 6, 9, 14, 21, 32, 48, 70, 100], { tell: 'Each holds ' }),
-    pace: up('bunk', 'Faster helpers', 75, 2.9, [3, 3.8, 4.8, 6, 7.4, 9, 11, 13], { tell: 'Helper speed ', show: tens }),
-    skill: up('bunk', 'Train helpers', 240, 2.75, [0, 3, 9, 25, 65, 160, 380, 850], { says: ['Helpers break things up too, and leave the last piece to you', 'They hit harder', 'Harder again', 'Harder again', 'Harder again', 'Harder again', 'As strong as they come'] })
+    bed: { spot: 'garage', name: 'Bigger bed', cost: [30, 100, 240, 550, 1200], is: [6, 10, 16, 24, 36, 50], tell: 'Holds ' },
+    tank: { spot: 'garage', name: 'Bigger tank', cost: [40, 100, 220, 420, 850], is: [70, 115, 185, 300, 400, 520], tell: 'Gas ' },
+    engine: { spot: 'garage', name: 'Faster engine', cost: [35, 100, 260, 580, 1200], is: [4.2, 5, 5.9, 6.8, 7.7, 8.6], tell: 'Speed ', show: function (v) { return Math.round(v * 10); } },
+    tools: { spot: 'garage', name: 'Better tools', cost: [35, 110, 270, 600, 1300], is: [1, 1.7, 3, 5, 8.5, 14], tell: 'Power ', show: function (v) { return Math.round(v * 10); } },
+    unload: { spot: 'yard', name: 'Unloading crew', cost: [70, 300], is: [0.22, 0.09, 0.035], says: ['Unloads for you, anywhere in camp', 'Unloads even faster'] },
+    pump: { spot: 'pump', name: 'Bigger free pump', cost: [60, 200, 450], is: [70, 110, 170, 260], tell: 'Free gas up to ' },
+    drums: { spot: 'pump', name: 'Gas at the landings', cost: [300], is: [0, 1], says: ['Buy gas at all four landings'] },
+    splitter: { spot: 'splitter', name: 'Better splitter', cost: [45, 150, 380, 850], is: [0.4, 0.8, 1.5, 3, 6], tell: 'Logs a minute ', show: function (v) { return Math.round(v * 60); } },
+    crusher: { spot: 'crusher', name: 'Better crusher', cost: [45, 150, 380, 850], is: [0.4, 0.8, 1.5, 3, 6], tell: 'Rocks a minute ', show: function (v) { return Math.round(v * 60); } },
+    stand: { spot: 'stand', name: 'Bigger stand', cost: [50, 160, 420, 900], is: [0.6, 1.2, 2.2, 4.5, 9], tell: 'Sales a minute ', show: function (v) { return Math.round(v * 60); } },
+    tents: { spot: 'stand', name: 'More tents', cost: [60, 170, 400, 800, 1400], is: [0, 10, 20, 35, 50, 70], tell: 'Campers pay +', show: function (v) { return v + '%'; } },
+    helpers: { spot: 'bunk', name: 'Hire a helper', cost: [140, 400, 900], is: [0, 1, 2, 3], says: ['Hauls what’s left on the trails. You pay for the gas', 'A second helper', 'A third helper'] },
+    rigs: { spot: 'bunk', name: 'Better helper trucks', cost: [160, 450, 1000], is: [8, 14, 22, 34], tell: 'Each holds ' }
   };
-  var ORDER = ['bed', 'tank', 'engine', 'tools', 'ram', 'unload', 'grab', 'pump', 'drums', 'splitter', 'crusher', 'stand', 'tents', 'helpers', 'rigs', 'pace', 'skill'];
-  // Working by hand. Swings can't come faster than `rest`. One that lands between `from` and `to` seconds after the last is a
-  // clean hit, worth more, and each in a row adds to that. So a steady rhythm beats hammering the button.
-  var BEAT = { rest: 0.26, from: 0.55, to: 0.88, clean: 2.5, each: 0.1, most: 10 };
-  var CROWD = [1, 2.5, 3, 3.5]; // More trucks make everything tougher, so a crew's game lasts as long as one person's.
+  var ORDER = ['bed', 'tank', 'engine', 'tools', 'unload', 'pump', 'drums', 'splitter', 'crusher', 'stand', 'tents', 'helpers', 'rigs'];
   var GAS = 8;             // Cents for each unit of gas past the free fill.
   var BLOCK = 1.75, TOUCH = 1.1, REACH = 3.1, NEAR = 3.4, SPOT = 1.6;
   var CREW = 4;            // Most people in one world.
-  var YARD = MAP.spots.yard, PUMP = MAP.spots.pump, GATE = MAP.nodes[0]; // The same on every map.
-  function bay(n) { var c = n % 8, side = c % 2 ? 1 : -1; return [side * (3 + (c >> 1) * 1.6), 15 + Math.floor(n / 8) * 1.7]; }
+  var YARD = MAP.spots.yard, PUMP = MAP.spots.pump, BAYS = [[-2.9, 10.4], [2.9, 10.4], [2.1, 12.2]], GATE = MAP.nodes[0];
 
-  function zeros() { return KINDS.map(function () { return 0; }); }
+  function zeros() { return [0, 0, 0, 0, 0, 0]; }
   function sum(list) { return list.reduce(function (a, b) { return a + b; }, 0); }
   function away(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 
@@ -110,43 +92,24 @@
   var W = World.prototype;
   W.fresh = function () {
     this.time = 0; this.money = 0; this.seed = 7;
-    this.map = 0; this.reached = 0; this.stash = []; this.found = {}; MAP.use(0); this.stage();
     this.up = {}; ORDER.forEach(function (k) { this.up[k] = 0; }, this);
+    this.left = MAP.blocks.map(function (b) { return b.n; }); // Pieces still in each blockage,
+    this.work = MAP.blocks.map(function () { return 0; });    // and how far along the next one is.
+    this.photos = MAP.photos.map(function () { return 0; });
     this.raw = zeros(); this.ready = zeros();                 // In the yard, and at the stand.
     this.busy = [0, 0, 0];                                    // The splitter, the crusher and the stand.
+    this.piles = MAP.landings.map(function (l, i) { return { id: i + 1, x: l.x, y: l.y, n: zeros(), land: 1 }; });
     this.next = 10; this.wind = 40;
     this.trucks = []; this.helpers = [];
     this.count = { made: zeros(), sold: zeros(), earned: 0, spent: 0, gas: 0, tows: 0, trips: 0, given: 0 };
     this.won = false;
     this.changed();
   };
-  // A map nobody has touched yet.
-  W.stage = function () {
-    this.left = MAP.blocks.map(function (b) { return b.n; }); // Pieces still in each blockage,
-    this.work = MAP.blocks.map(function () { return 0; });    // and how far along the next one is.
-    this.photos = MAP.photos.map(function () { return 0; });
-    this.piles = MAP.landings.map(function (l, i) { return { id: i + 1, x: l.x, y: l.y, n: zeros(), land: 1 }; });
-  };
-  // Moves the whole camp to another map. Money, upgrades and helpers come along, and the old map stays as it was left.
-  W.enter = function (i) {
-    if (!(i >= 0 && i <= this.reached) || i % 1 || i === this.map) return false;
-    var self = this, parts = ['left', 'work', 'photos', 'piles'], was = {};
-    this.trucks.concat(this.helpers).forEach(function (t) { t.cargo.forEach(function (k) { self.raw[k]++; }); t.cargo = []; });
-    parts.forEach(function (k) { was[k] = self[k]; }); this.stash[this.map] = was;
-    this.map = i; MAP.use(i); this.helpers = [];
-    if (this.stash[i]) { parts.forEach(function (k) { self[k] = self.stash[i][k]; }); this.stash[i] = null; } else this.stage();
-    this.changed();
-    this.trucks.forEach(function (t, n) { t.x = (n % 3 - 1) * 2; t.y = 3 + n % 2 * 3; t.vx = t.vy = 0; t.a = -Math.PI / 2; t.tow = null; t.out = 0; t.to = 0; t.hit = -1; t.warp++; t.gas = Math.max(t.gas, self.stats.free); });
-    this.tell('moved', { map: i });
-    return true;
-  };
   // Everything that matters, as plain data. `parts` keeps it small for sending.
-  var KEEP = ['map', 'reached', 'stash', 'found', 'time', 'money', 'seed', 'up', 'left', 'work', 'photos', 'raw', 'ready', 'busy', 'piles', 'next', 'wind', 'trucks', 'helpers', 'count', 'won'];
-  W.save = function () { var o = { v: 2 }; KEEP.forEach(function (k) { o[k] = this[k]; }, this); return JSON.parse(JSON.stringify(o)); };
+  var KEEP = ['time', 'money', 'seed', 'up', 'left', 'work', 'photos', 'raw', 'ready', 'busy', 'piles', 'next', 'wind', 'trucks', 'helpers', 'count', 'won'];
+  W.save = function () { var o = { v: 1 }; KEEP.forEach(function (k) { o[k] = this[k]; }, this); return JSON.parse(JSON.stringify(o)); };
   W.load = function (o) {
-    if (!o || o.v !== 2 || !(o.map >= 0 && o.map < MAP.names.length) || !Array.isArray(o.stash) || !o.found) throw new Error('Not a Trail Crew save');
-    MAP.use(o.map);
-    if (!Array.isArray(o.left) || o.left.length !== MAP.blocks.length || !o.trucks || !o.count || !(o.money >= 0)) throw new Error('Not a Trail Crew save');
+    if (!o || o.v !== 1 || !Array.isArray(o.left) || o.left.length !== MAP.blocks.length || !o.trucks || !o.count || !(o.money >= 0)) throw new Error('Not a Trail Crew save');
     o = JSON.parse(JSON.stringify(o));
     KEEP.forEach(function (k) { this[k] = o[k]; }, this);
     ORDER.forEach(function (k) { this.up[k] = Math.max(0, Math.min(UP[k].cost.length, this.up[k] | 0)); }, this);
@@ -154,12 +117,13 @@
   };
   // Works out what follows from the upgrades, photos and open trails. Call it after any of those change.
   W.changed = function () {
-    var up = this.up, has, self = this, s = this.stats = {};
-    has = this.found;
+    var up = this.up, has = {}, self = this, s = this.stats = {};
+    MAP.photos.forEach(function (p, i) { has[p.id] = !!self.photos[i]; });
     ORDER.forEach(function (k) { s[k] = UP[k].is[up[k]]; });
     s.bed += has.cabin ? 3 : 0; s.use = has.arch ? 0.85 : 1; s.tools *= has.falls ? 1.2 : 1; s.engine *= has.spring ? 1.1 : 1;
     s.free = Math.min(s.tank, s.pump + (has.lake ? 60 : 0));
     s.pay = 1 + s.tents / 100 + (has.elk ? 0.1 : 0) + (has.balance ? 0.1 : 0) + (has.summit ? 0.25 : 0);
+    s.haul = [4.6, 5.4, 6.4, 7.4][up.rigs];
     this.on = MAP.edges.map(function () { return []; });
     MAP.blocks.forEach(function (b, i) { if (self.left[i] > 0) self.on[b.e].push(i); });
     this.home = this.field(0, 0);
@@ -191,7 +155,7 @@
   // ---------- Trucks ----------
 
   W.join = function (id, name) {
-    var t = { id: id, name: name || '', x: (this.trucks.length % 3 - 1) * 2, y: 3 + this.trucks.length % 2 * 3, vx: 0, vy: 0, a: -Math.PI / 2, ix: 0, iy: 0, gas: this.stats.free, cargo: [], clock: 0, still: 0, out: 0, tow: null, to: 0, warp: 1, hit: -1, swung: -9, lifted: -9, streak: 0, jolt: 0 };
+    var t = { id: id, name: name || '', x: (this.trucks.length % 3 - 1) * 2, y: 3 + this.trucks.length % 2 * 3, vx: 0, vy: 0, a: -Math.PI / 2, ix: 0, iy: 0, gas: this.stats.free, cargo: [], clock: 0, still: 0, out: 0, tow: null, to: 0, warp: 1 };
     this.trucks.push(t);
     return t;
   };
@@ -210,7 +174,7 @@
     if (!p) { p = { id: this.next++, x: x, y: y, n: zeros() }; this.piles.push(p); }
     list.forEach(function (k) { p.n[k]++; });
   };
-  function best(n) { for (var k = n.length - 1; k >= 0; k--) if (n[k] > 0) return k; return -1; }
+  function best(n) { for (var k = 5; k >= 0; k--) if (n[k] > 0) return k; return -1; }
 
   // Moves a truck for one step and returns how far it went. Players' own devices run this too, so there is no lag.
   W.drive = function (t, dt) {
@@ -249,7 +213,7 @@
     var wrong = gone > this.stats.engine * Math.max(0.3, this.time - (t.told || 0)) * 1.6 + 0.6 || Math.hypot(k[0] - x, k[1] - y) > 0.3 || t.gas <= 0 && gone > 0.4 && !MAP.inCamp(x, y)
       || MAP.blocks.some(function (b, i) { return self.left[i] > 0 && Math.hypot(b.x - x, b.y - y) < BLOCK - 0.4; });
     if (wrong) { t.warp++; return; }
-    t.told = this.time; t.vx = (x - t.x) * 20; t.vy = (y - t.y) * 20; t.x = k[0]; t.y = k[1]; t.a = +m.a; t.moved = m.m ? 1 : 0;
+    t.told = this.time; t.vx = (x - t.x) * 20; t.vy = (y - t.y) * 20; t.x = x; t.y = y; t.a = +m.a; t.moved = m.m ? 1 : 0;
     this.burn(t, gone);
   };
 
@@ -272,75 +236,12 @@
   };
   W.room = function (o) { return o.helper ? this.stats.rigs : this.stats.bed; };
 
-  // ---------- Working by hand ----------
-
-  W.beside = function (t) { var self = this; return MAP.blocks.findIndex(function (b, i) { return self.left[i] > 0 && Math.abs(b.x - t.x) < 3 && Math.hypot(b.x - t.x, b.y - t.y) <= BLOCK + TOUCH; }); };
-  W.loose = function (t) { return t.tow || t.cargo.length >= this.stats.bed || MAP.inCamp(t.x, t.y) ? null : this.piles.filter(function (p) { return !p.land && away(p, t) < REACH; })[0] || null; };
-  function some(n, odd) { for (var k = odd; k < n.length; k += 2) if (n[k] > 0) return true; return false; }
-  // What pressing the work button would do here, if anything.
-  W.task = function (t) {
-    if (t.tow) return '';
-    if (MAP.inCamp(t.x, t.y)) {
-      var s = this.atSpot(t);
-      return s === 'yard' && t.cargo.length ? 'unload' : s === 'splitter' && some(this.raw, 0) ? 'split' : s === 'crusher' && some(this.raw, 1) ? 'crush' : s === 'stand' && best(this.ready) >= 0 ? 'sell' : '';
-    }
-    return this.beside(t) >= 0 ? 'break' : this.loose(t) ? 'load' : '';
-  };
-  // Works on a blockage. Helpers leave the last piece, so only a player ever opens a trail.
-  W.hurt = function (i, much, helper) {
-    var b = MAP.blocks[i], tough = KINDS[b.kind].tough * b.hard * CROWD[Math.min(3, this.trucks.length - 1)], last = helper ? 1 : 0;
-    if (this.left[i] <= last) return;
-    this.work[i] += much / tough;
-    while (this.work[i] >= 1 && this.left[i] > last) { this.work[i] -= 1; this.left[i]--; this.count.made[b.kind]++; this.spill(b.x, b.y, [b.kind]); this.tell('chip', { x: b.x, y: b.y, kind: b.kind }); }
-    if (this.left[i] === last && helper) this.work[i] = 0;
-    if (this.left[i]) return;
-    this.work[i] = 0; this.changed(); this.tell('open', { x: b.x, y: b.y, i: i });
-    if (this.cleared < MAP.blocks.length) return;
-    if (this.map === MAP.names.length - 1) { if (!this.won) { this.won = true; this.tell('won'); } }
-    else if (this.reached === this.map) { this.reached++; this.tell('mapped', { map: this.map }); }
-  };
-  W.lift = function (t, p, many) {
-    while (many-- && t.cargo.length < this.stats.bed && sum(p.n)) { var k = best(p.n); p.n[k]--; t.cargo.push(k); this.tell('move', { x: p.x, y: p.y, u: t.x, v: t.y, kind: k }); }
-    if (!sum(p.n)) this.piles.splice(this.piles.indexOf(p), 1);
-    if (t.cargo.length === this.stats.bed) this.tell('full', { who: t.id });
-  };
-  W.lower = function (t, many) {
-    while (many-- && t.cargo.length) { var k = t.cargo.pop(); this.raw[k]++; this.tell('unload', { x: t.x, y: t.y, kind: k }); }
-    if (!t.cargo.length) this.count.trips++;
-  };
-  // One press. `clean` is whether the player's own device saw it land on the beat, which has to be at least possible.
-  W.swing = function (t, clean) {
-    var what = this.task(t), gap = this.time - t.swung, s = this.stats;
-    if (!what) return false;
-    if (what === 'load' || what === 'unload') return this.carry(t);
-    if (gap < BEAT.rest) return false;
-    clean = clean && gap > BEAT.from - 0.12 && gap < BEAT.to + 0.25;
-    t.streak = clean ? Math.min(BEAT.most, t.streak + 1) : 0; t.swung = this.time; t.jolt = 0.22;
-    var q = (clean ? BEAT.clean : 1) * (1 + t.streak * BEAT.each), i, x = t.x, y = t.y;
-    if (what === 'break') { i = this.beside(t); x = MAP.blocks[i].x; y = MAP.blocks[i].y; this.hurt(i, q * s.tools); }
-    // By hand is quicker than the first machines, and better machines make each pull do more.
-    else { i = { split: 0, crush: 1, sell: 2 }[what]; this.busy[i] += q * (0.3 + 0.35 * s[['splitter', 'crusher', 'stand'][i]]); }
-    this.tell('swing', { who: t.id, x: x, y: y, what: what, clean: clean ? 1 : 0, streak: t.streak, i: what === 'break' ? i : undefined });
-    return true;
-  };
-  W.carry = function (t) {
-    var camp = MAP.inCamp(t.x, t.y), p = !camp && this.loose(t);
-    if (t.tow || this.time - t.lifted < 0.1) return false;
-    if (camp ? this.atSpot(t) !== 'yard' || !t.cargo.length : !p) return false;
-    t.lifted = this.time;
-    if (camp) this.lower(t, 1 + this.up.unload * 2); else this.lift(t, p, 1 + this.up.grab * 2);
-    return true;
-  };
-
   // What a player can ask for. Everything goes through here, whichever device it came from.
   W.act = function (id, what, arg) {
     var t = this.truck(id), p;
     if (!t) return false;
     if (what === 'buy') return UP[arg] && this.atSpot(t) === UP[arg].spot ? this.buy(arg) : false;
-    if (what === 'move') { if (id !== 1) return false; if (!MAP.inCamp(t.x, t.y) && this.cleared < MAP.blocks.length) return false; return this.enter(+arg); }
     if (t.tow) return false;
-    if (what === 'swing') return this.swing(t, arg === 'clean');
-    if (what === 'load') return this.carry(t);
     if (what === 'tow') { if (MAP.inCamp(t.x, t.y)) return false; this.towHome(t); return true; }
     if (what === 'give') { p = this.partner(t); if (!p || p.out) return false; t.to = p.o.id; return true; }
     if (what === 'gas') {
@@ -379,14 +280,24 @@
     if (camp && t.out) t.out = 0;
     t.clock -= dt;
 
-    // The breaker arm works on whatever is beside the truck. Without one, it takes swings.
-    t.jolt = Math.max(0, t.jolt - dt); t.hit = -1; i = camp ? -1 : this.beside(t);
-    if (i >= 0) { if (s.ram || t.jolt) t.hit = i; if (s.ram) this.hurt(i, dt * s.tools * s.ram); }
+    // Breaking whatever is in the way.
+    t.hit = -1;
+    if (!camp) MAP.blocks.forEach(function (b, i) {
+      if (self.left[i] < 1 || t.hit >= 0 || Math.abs(b.x - t.x) > 3 || Math.hypot(b.x - t.x, b.y - t.y) > BLOCK + TOUCH) return;
+      t.hit = i; self.work[i] += dt * s.tools / KINDS[b.kind].tough;
+      while (self.work[i] >= 1 && self.left[i] > 0) {
+        self.work[i] -= 1; self.left[i]--; self.count.made[b.kind]++; self.spill(b.x, b.y, [b.kind]); self.tell('chip', { x: b.x, y: b.y, kind: b.kind });
+      }
+      if (!self.left[i]) {
+        self.work[i] = 0; self.changed(); self.tell('open', { x: b.x, y: b.y, i: i });
+        if (self.cleared === MAP.blocks.length && !self.won) { self.won = true; self.tell('won'); }
+      }
+    });
 
     // Pictures.
     MAP.photos.forEach(function (p, i) {
       if (self.photos[i] || Math.hypot(p.x - t.x, p.y - t.y) > 1.6) return;
-      self.photos[i] = 1; self.found[p.id] = 1; self.earn(p.pay * 100); self.changed(); self.tell('photo', { i: i, who: t.id });
+      self.photos[i] = 1; self.earn(p.pay * 100); self.changed(); self.tell('photo', { i: i, who: t.id });
     });
 
     if (t.clock > 0) return;
@@ -405,10 +316,22 @@
       t.to = 0;
     }
     var spot = camp && this.atSpot(t);
-    // Once there's a crew, unloading happens anywhere in camp, and a loading arm picks up what's loose. Until then, by hand.
-    if (t.cargo.length && camp && s.unload) { this.lower(t, Math.ceil(s.unload / 15)); t.clock = Math.ceil(s.unload / 15) / s.unload; return; }
-    var p2 = s.grab && this.loose(t);
-    if (p2) { this.lift(t, p2, Math.ceil(s.grab / 15)); t.clock = Math.ceil(s.grab / 15) / s.grab; }
+    // Unloading: parked in the yard, or anywhere in camp once there's a crew to do it.
+    if (t.cargo.length && camp && (spot === 'yard' || this.up.unload)) {
+      i = t.cargo.pop(); this.raw[i]++; t.clock = s.unload; this.tell('unload', { x: t.x, y: t.y, kind: i });
+      if (!t.cargo.length) this.count.trips++;
+      return;
+    }
+    // Picking up what's loose on the trail.
+    if (t.cargo.length < s.bed && !camp) {
+      var p2 = this.piles.filter(function (p) { return !p.land && away(p, t) < REACH; })[0];
+      if (p2) {
+        i = best(p2.n); p2.n[i]--; t.cargo.push(i); t.clock = 0.09;
+        if (!sum(p2.n)) this.piles.splice(this.piles.indexOf(p2), 1);
+        this.tell('move', { x: p2.x, y: p2.y, u: t.x, v: t.y, kind: i });
+        if (t.cargo.length === s.bed) this.tell('full', { who: t.id });
+      }
+    }
   };
   // Gas. The first part of the tank is free, so nobody is ever stuck at camp.
   W.fill = function (t, dt) {
@@ -430,65 +353,54 @@
 
   W.crew = function (dt) {
     var self = this, s = this.stats;
-    while (this.helpers.length < s.helpers) { var n = this.helpers.length; this.helpers.push({ id: 101 + n, helper: 1, x: bay(n)[0], y: bay(n)[1], a: -Math.PI / 2, cargo: [], is: 'camp', wait: 1 + n * 0.7, legs: null, d: 0, goal: 0, block: -1, hold: 0, clock: 0 }); }
+    while (this.helpers.length < s.helpers) { var n = this.helpers.length; this.helpers.push({ id: 101 + n, helper: 1, x: BAYS[n][0], y: BAYS[n][1], a: -Math.PI / 2, cargo: [], is: 'camp', wait: 2 + n * 2, legs: null, d: 0, goal: 0, hold: 0, clock: 0 }); }
     this.helpers.forEach(function (h, n) {
       h.clock -= dt; h.moving = 0;
       function go(x, y) {
-        var d = Math.hypot(x - h.x, y - h.y), step = dt * s.pace;
+        var d = Math.hypot(x - h.x, y - h.y), step = dt * s.haul;
         if (d <= step) { h.x = x; h.y = y; return true; }
         h.x += (x - h.x) / d * step; h.y += (y - h.y) / d * step; h.a = Math.atan2(y - h.y, x - h.x); h.moving = 1;
         return false;
       }
       function roll(way) {
-        h.d = Math.max(0, Math.min(length(h.legs), h.d + way * dt * s.pace));
+        h.d = Math.max(0, Math.min(length(h.legs), h.d + way * dt * s.haul));
         var p = onPath(h.legs, h.d); h.x = p.x - p.dy * way * 0.55; h.y = p.y + p.dx * way * 0.55; h.a = Math.atan2(p.dy * way, p.dx * way); h.moving = 1;
       }
-      // Bigger trucks load more at a time.
-      function take(p, rest) {
-        for (var m = Math.ceil(s.rigs / 12); m-- && h.cargo.length < s.rigs && sum(p.n);) { var k = best(p.n); p.n[k]--; h.cargo.push(k); self.tell('move', { x: p.x, y: p.y, u: h.x, v: h.y, kind: k }); }
-        h.clock = rest; if (!p.land && !sum(p.n)) self.piles.splice(self.piles.indexOf(p), 1);
-      }
-      h.busy = 0;
       if (h.is === 'camp') {
-        if (!go(bay(n)[0], bay(n)[1])) return;
+        if (!go(BAYS[n][0], BAYS[n][1])) return;
         h.a = -Math.PI / 2; h.wait -= dt;
         if (h.wait > 0) return;
         h.wait = 1.5;
         var job = self.job(h);
         if (!job) { h.why = self.short ? 'gas' : ''; return; }
         h.why = ''; self.pay(job.cost); self.tell('hired', { x: h.x, y: h.y, cents: job.cost });
-        h.goal = job.p ? job.p.id : 0; h.block = job.p ? -1 : job.i; h.legs = job.legs; h.d = 0; h.is = 'leave';
+        h.goal = job.p.id; h.legs = job.legs; h.d = 0; h.is = 'leave';
       } else if (h.is === 'leave') { if (go(GATE.x, GATE.y)) h.is = 'out'; }
       else if (h.is === 'out') {
         if (h.hold > 0) { h.hold -= dt; return; }
         // A player filled it up on the way, or somebody else got there first.
-        if (h.cargo.length >= s.rigs || (h.block < 0 ? !self.pile(h.goal) : self.left[h.block] < 2)) { h.is = 'back'; return; }
+        if (h.cargo.length >= s.rigs || !self.pile(h.goal)) { h.is = 'back'; return; }
         roll(1);
-        if (h.d >= length(h.legs)) h.is = h.block < 0 ? 'load' : 'break';
-      } else if (h.is === 'break') {
-        // Breaking pieces off and loading them as they fall.
-        var bl = MAP.blocks[h.block], heap = self.piles.filter(function (p) { return !p.land && Math.hypot(p.x - bl.x, p.y - bl.y) < 1; })[0], more = self.left[h.block] > 1;
-        if (h.cargo.length >= s.rigs || !more && !heap) { h.is = 'back'; return; }
-        h.moving = 0; h.busy = 1; h.a = Math.atan2(bl.y - h.y, bl.x - h.x); if (more) self.hurt(h.block, dt * s.skill, true);
-        if (heap && h.clock <= 0) take(heap, 0.14);
+        if (h.d >= length(h.legs)) h.is = 'load';
       } else if (h.is === 'load') {
         if (h.clock > 0) return;
-        var p = self.pile(h.goal);
-        if (!p || !sum(p.n) || h.cargo.length >= s.rigs) { h.is = 'back'; return; }
-        take(p, 0.14);
+        var p = self.pile(h.goal), k = p ? best(p.n) : -1;
+        if (k < 0 || h.cargo.length >= s.rigs) { h.is = 'back'; return; }
+        p.n[k]--; h.cargo.push(k); h.clock = 0.14; self.tell('move', { x: p.x, y: p.y, u: h.x, v: h.y, kind: k });
+        if (!p.land && !sum(p.n)) self.piles.splice(self.piles.indexOf(p), 1);
       } else if (h.is === 'back') {
         if (h.hold > 0) { h.hold -= dt; return; }
         roll(-1);
         // Anything loose on the way home is worth stopping for.
         if (h.cargo.length < s.rigs && h.clock <= 0) {
-          var q = self.piles.filter(function (p) { return away(p, h) < REACH && sum(p.n); })[0];
-          if (q) { take(q, 0.1); h.hold = 0.12; }
+          var q = self.piles.filter(function (p) { return away(p, h) < REACH; })[0], kk = q ? best(q.n) : -1;
+          if (kk >= 0) { q.n[kk]--; h.cargo.push(kk); h.clock = 0.1; h.hold = 0.12; self.tell('move', { x: q.x, y: q.y, u: h.x, v: h.y, kind: kk }); if (!q.land && !sum(q.n)) self.piles.splice(self.piles.indexOf(q), 1); }
         }
         if (h.d <= 0) h.is = 'yard';
       } else if (h.is === 'yard') {
         if (!go(YARD[0], YARD[1]) || h.clock > 0) return;
-        if (h.cargo.length) { for (var m = Math.ceil(s.rigs / 12); m-- && h.cargo.length;) { var c = h.cargo.pop(); self.raw[c]++; self.tell('unload', { x: h.x, y: h.y, kind: c }); } h.clock = 0.1; }
-        else { h.is = 'camp'; h.wait = 1; h.goal = 0; h.block = -1; h.legs = null; }
+        if (h.cargo.length) { var c = h.cargo.pop(); self.raw[c]++; h.clock = 0.1; self.tell('unload', { x: h.x, y: h.y, kind: c }); }
+        else { h.is = 'camp'; h.wait = 1; h.goal = 0; h.legs = null; }
       }
     });
   };
@@ -496,24 +408,17 @@
   W.job = function (h) {
     var self = this, s = this.stats, found = null, taken = {};
     this.short = false;
-    this.helpers.forEach(function (o) { if (o === h) return; var g = o.block >= 0 ? 'b' + o.block : o.goal; if (g) taken[g] = (taken[g] || 0) + Math.max(0, s.rigs - o.cargo.length); });
-    function offer(e, at, value, wait, job) {
-      var d = self.home.from(e, at).d;
-      if (d === Infinity) return;
-      var cost = Math.ceil(d * 2 * s.use * GAS), score = (value - cost) / (d * 2 / s.pace + wait + 12);
-      if (value < cost * 1.25 || found && score <= found.score) return;
-      if (cost > self.money) { self.short = true; return; }
-      found = Object.assign(job, { at: { e: e, s: at }, cost: cost, score: score });
-    }
+    this.helpers.forEach(function (o) { if (o !== h && o.goal) taken[o.goal] = (taken[o.goal] || 0) + s.rigs; });
     this.piles.forEach(function (p) {
       var n = p.n.slice(), left = s.rigs, value = 0, skip = taken[p.id] || 0, count = 0;
-      for (var k = n.length - 1; k >= 0; k--) { var cut = Math.min(skip, n[k]); n[k] -= cut; skip -= cut; var got = Math.min(left, n[k]); left -= got; count += got; value += got * self.worth(k); }
-      if (count) { var at = MAP.nearest(p.x, p.y); offer(at.e, at.s, value, 0, { p: p }); }
-    });
-    if (s.skill) MAP.blocks.forEach(function (b, i) {
-      var n = Math.min(s.rigs, self.left[i] - 1 - (taken['b' + i] || 0));
-      if (n < 1) return;
-      [-2.3, 2.3].forEach(function (o) { offer(b.e, b.s + o, n * self.worth(b.kind), n * KINDS[b.kind].tough * b.hard / s.skill, { i: i }); });
+      for (var k = 5; k >= 0; k--) { var cut = Math.min(skip, n[k]); n[k] -= cut; skip -= cut; var got = Math.min(left, n[k]); left -= got; count += got; value += got * self.worth(k); }
+      if (!count) return;
+      var at = MAP.nearest(p.x, p.y), f = self.home.from(at.e, at.s);
+      if (f.d === Infinity) return;
+      var cost = Math.ceil(f.d * 2 * s.use * GAS), score = (value - cost) / (f.d * 2 + 30);
+      if (value < cost * 1.25) return;
+      if (cost > self.money) { self.short = true; return; }
+      if (!found || score > found.score) found = { p: p, at: at, cost: cost, score: score };
     });
     if (found) { this.short = false; found.legs = this.home.path(found.at.e, found.at.s).reverse().map(function (l) { return [l[0], l[2], l[1]]; }); }
     return found;
@@ -522,29 +427,30 @@
   // ---------- Camp ----------
 
   W.camp = function (dt) {
-    var self = this, s = this.stats, spare = 1 + 0.06 * this.helpers.filter(function (h) { return h.is === 'camp'; }).length; // Helpers with nothing to haul lend a hand here.
+    var self = this, s = this.stats, spots = this.trucks.map(function (t) { return self.atSpot(t); });
     [['splitter', 0], ['crusher', 1]].forEach(function (m, i) {
-      var k = [0, 2, 4, 6].map(function (g) { return g + m[1]; }).filter(function (k) { return self.raw[k] > 0; })[0];
+      var k = [0, 2, 4].map(function (g) { return g + m[1]; }).filter(function (k) { return self.raw[k] > 0; })[0];
       if (k === undefined) { self.busy[i] = 0; return; }
-      self.busy[i] += dt * s[m[0]] * spare;
+      // Parking beside a machine lends it a hand.
+      self.busy[i] += dt * s[m[0]] * (spots.indexOf(m[0]) >= 0 ? 2 : 1);
       while (self.busy[i] >= 1 && self.raw[k] > 0) { self.busy[i]--; self.raw[k]--; self.ready[k]++; self.tell('made', { kind: k }); }
     });
     var sell = best(this.ready);
     if (sell < 0) { this.busy[2] = 0; return; }
-    this.busy[2] += dt * s.stand * spare;
+    this.busy[2] += dt * s.stand * (spots.indexOf('stand') >= 0 ? 2 : 1);
     while (this.busy[2] >= 1 && (sell = best(this.ready)) >= 0) { this.busy[2]--; this.ready[sell]--; this.count.sold[sell]++; var c = this.worth(sell); this.earn(c); this.tell('sold', { kind: sell, cents: c }); }
   };
   // Wind drops a few branches and stones on open trails, so there is always something to haul and money to be made.
   W.blow = function (dt) {
     this.wind -= dt;
     if (this.wind > 0) return;
-    this.wind = 38 / Math.max(1, Math.min(CREW, this.trucks.length));
+    this.wind = 20 / Math.max(1, Math.min(CREW, this.trucks.length));
     var self = this, reach = (this.stats.free - 10) / 2, near = 0, out = 0;
     var spots = MAP.falls.filter(function (f) { return self.open(f.e, f.s) && !self.piles.some(function (p) { return Math.hypot(p.x - f.x, p.y - f.y) < 1; }); });
     function close(f) { return self.toHome(f.x, f.y) < reach; }
     this.piles.forEach(function (p) { if (p.wind) { out++; if (close(p)) near++; } });
     // Some always land within reach of the free fill, and a bigger crew gets more.
-    if (near < 1 + this.trucks.length) spots = spots.filter(close); else if (out >= 5 + this.trucks.length) return;
+    if (near < 3 + this.trucks.length) spots = spots.filter(close); else if (out >= 7 + this.trucks.length) return;
     if (!spots.length) return;
     var f = spots[Math.floor(this.roll() * spots.length)], n = 3 + Math.floor(this.roll() * 3), list = [];
     while (n--) { var k = f.grade * 2 + (this.roll() < 0.6 ? 0 : 1); list.push(k); this.count.made[k]++; }
@@ -563,13 +469,12 @@
     var n = zeros(), self = this;
     n.forEach(function (_, k) {
       n[k] = self.raw[k] + self.ready[k] + self.count.sold[k];
-      self.stash.forEach(function (m) { if (m) m.piles.forEach(function (p) { n[k] += p.n[k]; }); });
       self.piles.forEach(function (p) { n[k] += p.n[k]; });
       self.trucks.concat(self.helpers).forEach(function (t) { t.cargo.forEach(function (c) { if (c === k) n[k]++; }); });
     });
     return n;
   };
 
-  root.CREW_SIM = { World: World, KINDS: KINDS, UP: UP, ORDER: ORDER, BEAT: BEAT, GAS: GAS, CREW: CREW, BLOCK: BLOCK, SPOT: SPOT, length: length, onPath: onPath, sum: sum, best: best };
+  root.CREW_SIM = { World: World, KINDS: KINDS, UP: UP, ORDER: ORDER, GAS: GAS, CREW: CREW, BLOCK: BLOCK, SPOT: SPOT, length: length, onPath: onPath, sum: sum, best: best };
   if (typeof module !== 'undefined') module.exports = root.CREW_SIM;
 })(typeof window === 'undefined' ? globalThis : window);

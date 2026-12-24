@@ -35,27 +35,21 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
 
   // The first guest drives out and breaks up the first tree; everyone sees it go.
   await one.keyboard.down('KeyW');
-  await one.waitForSelector('#work:not([hidden])', { timeout: 25000 }); await one.keyboard.up('KeyW');
-  // Guest and host both see work happen as the guest presses.
-  async function labor(p, done) { for (var i = 0; i < 200 && !await done(); i++) { await p.keyboard.press('Space'); await p.waitForTimeout(300); } }
-  await host.evaluate(function () { CREW_GAME.world().left[0] = 1; });
-  await labor(one, function () { return host.evaluate(function () { return CREW_GAME.world().cleared === 1; }); });
   await until('a guest drives, and the host sees it move', async function () { var p = await where(host, 2); return p[1] < -9; });
-  await until('a guest clears a blockage', async function () { return await host.evaluate(function () { return CREW_GAME.world().cleared === 1; }); }, 25000); 
+  await until('a guest clears a blockage', async function () { return await host.evaluate(function () { return CREW_GAME.world().cleared === 1; }); }, 25000); await one.keyboard.up('KeyW');
   await until('everyone sees the trail open', async function () { return (await two.evaluate(function () { return CREW_GAME.world().cleared; })) === 1 && (await one.evaluate(function () { return CREW_GAME.world().cleared; })) === 1; });
-  await labor(one, async function () { return (await where(one, 2))[2] > 0; });
-  await until('the guest has the logs', async function () { return (await where(one, 2))[2] > 0; });
+  await until('the guest has the logs', async function () { return (await where(one, 2))[2] === 4; });
   var g = await Promise.all([where(host, 2), where(one, 2)]); check(Math.hypot(g[0][0] - g[1][0], g[0][1] - g[1][1]) < 0.5, 'both show the truck in the same place');
 
   // The host parks beside it, and the load is handed over with the button.
   await host.evaluate(function () { var w = CREW_GAME.world(), a = w.truck(1), t = w.truck(2); a.x = t.x; a.y = t.y + 0.4; });
   await one.waitForSelector('#card button'); await snap(one, 'give'); check(/Hand over/.test(await one.innerText('#card')), 'the guest is offered a hand-over');
-  await one.click('#card button'); await until('the load moves to the host’s truck', async function () { var a = await where(host, 1), t = await where(host, 2); return a[2] === 1 && t[2] === 0; });
+  await one.click('#card button'); await until('the load moves to the host’s truck', async function () { var a = await where(host, 1), t = await where(host, 2); return a[2] === 4 && t[2] === 0; });
   check(await whole(host), 'nothing lost or doubled'); await until('the guest’s own copy agrees', async function () { return (await facts(host)) === (await facts(one)); });
 
   // It sells, and a guest buys something for everybody.
-  await host.evaluate(function () { var t = CREW_GAME.world().truck(1); t.x = CREW_MAP.spots.yard[0]; t.y = CREW_MAP.spots.yard[1]; var w = CREW_GAME.world(); w.earn(20000); w.up.unload = 1; w.up.splitter = 4; w.up.stand = 4; w.changed(); });
-  await until('the load is sold', async function () { return await host.evaluate(function () { return CREW_GAME.world().count.sold[0] === 1; }); }, 25000);
+  await host.evaluate(function () { var t = CREW_GAME.world().truck(1); t.x = CREW_MAP.spots.yard[0]; t.y = CREW_MAP.spots.yard[1]; CREW_GAME.world().earn(20000); });
+  await until('the load is sold', async function () { return await host.evaluate(function () { return CREW_GAME.world().count.sold[0] === 4; }); }, 25000);
   var garage = await two.evaluate(function () { return CREW_MAP.spots.garage; });
   await host.evaluate(function (s) { var t = CREW_GAME.world().truck(3); t.x = s[0]; t.y = s[1]; t.warp++; }, garage);
   await two.waitForSelector('#card button.buy'); await snap(two, 'garage-phone'); await two.locator('#card button.buy').first().tap();
@@ -69,8 +63,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   await host.evaluate(function () { var w = CREW_GAME.world(), a = w.truck(1), t = w.truck(2), p = CREW_MAP.along(0, 14); [a, t].forEach(function (o) { o.x = p.x; o.y = p.y; o.warp++; o.gas = 60; }); for (var i = 0; i < 8; i++) { t.cargo.push(i % 2); w.count.made[i % 2]++; } });
   await one.waitForTimeout(500); await one.evaluate(function () { CREW_NET.send({ t: 'do', a: 'give' }); }); await one.waitForTimeout(330); await one.context().close();
   await until('the host notices', async function () { return !(await where(host, 2)); }, 25000); check(await whole(host), 'a connection lost halfway through a hand-over loses nothing');
-  await host.evaluate(function () { CREW_GAME.world().up.grab = 1; CREW_GAME.world().changed(); });
-  await until('the host can pick up what was left', async function () { return await host.evaluate(function () { var w = CREW_GAME.world(); return w.truck(1).cargo.length === w.stats.bed; }); }); await snap(host, 'dropped');
+  await until('the host can pick up what was left', async function () { return (await where(host, 1))[2] === 8; }); await snap(host, 'dropped');
   one = await device('back', false, link); await until('someone can come back', async function () { return await one.evaluate(function () { return CREW_GAME.me() === 2 && CREW_GAME.state() === 'playing'; }); });
 
   // Everyone drives about for a while, and every copy still agrees.
