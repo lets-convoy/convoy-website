@@ -104,6 +104,21 @@ async function panels(browser) {
   await hit(page, 9); await hit(page, 9); is(await state() === 'playing', 'Menu carries on'); await hit(page, 1); is(!(await get(page)).moves, 'B undoes');
   await flick(page, m[1]); await hit(page, 2); g = await get(page); is(!g.moves, 'X restarts'); await hit(page, 1); is((await get(page)).moves === 1, 'B undoes the restart');
   await hit(page, 1); await hit(page, 3); is((await get(page)).hints === 1, 'Y hints');
+  // Parking hands over to the next truck. A stick still held doesn't send that one off too, not even after a pause.
+  search: for (var n = 0; n < LIST.length; n++) {
+    var P = SIM.read(LIST[n].rows), q = P.start, sol = SIM.solve(P).moves;
+    for (var k = 0; k < sol.length - 1; k++) {
+      var after = SIM.move(P, q, sol[k][0], sol[k][1]), parkedNow = P.camp[after[sol[k][0]]], nextUp = [1, 2].map(function (i) { return (sol[k][0] + i) % 3; }).filter(function (t) { return !P.camp[after[t]]; })[0];
+      if (parkedNow && SIM.move(P, after, nextUp, sol[k][1])) break search;
+      q = after;
+    }
+  }
+  if (n === LIST.length) wrong('panels: no puzzle to try a held stick on');
+  else {
+    await page.evaluate(function (n) { window.TRAIL_GAME.load(n); }, n);
+    for (i = 0; i <= k; i++) { await pickWith(page, sol[i][0]); if (i < k) await flick(page, sol[i][1]); else await lean(page, SIM.DIRS[sol[i][1]][0], SIM.DIRS[sol[i][1]][1]); }
+    await page.waitForTimeout(1200); is((await get(page)).moves === k + 1, 'a held stick drove the next truck'); await hit(page, 9); await hit(page, 9); await page.waitForTimeout(200); is((await get(page)).moves === k + 1, 'a held stick drove after a pause'); await lean(page, 0, 0);
+  }
   // Held, undo keeps going.
   await page.evaluate(function () { window.TRAIL_GAME.load(26); }); var list = SIM.solve(SIM.read(LIST[26].rows)).moves; for (i = 0; i < 6; i++) { await pickWith(page, list[i][0]); await flick(page, list[i][1]); }
   is((await get(page)).moves === 6, 'six moves'); await hold(page, 1, true); await page.waitForTimeout(1600); await hold(page, 1, false); is(!(await get(page)).moves && await state() === 'playing', 'holding B undoes them all');
@@ -131,6 +146,7 @@ async function panels(browser) {
   await reach('paused', page); await hit(page, 1);
   for (var z of [[1280, 800, 0, XBOX], [320, 568, 1, SWITCH], [568, 320, 1, SONY], [390, 844, 1, SONY]]) {
     var p = await open(browser, z[0], z[1], z[2], 'reach', z[3]), name = z[0] + 'x' + z[1]; await hit(p, 5); await reach(name + ' menu', p);
+    await p.evaluate(function () { document.querySelector('#tiles div:last-child').lastChild.focus(); }); is(await p.evaluate(function () { return document.getElementById('keys').getBoundingClientRect().bottom <= innerHeight; }), name + ' the last puzzles bring the controls into view');
     await p.evaluate(function () { document.getElementById('again').focus(); }); await hit(p, 0); var K = SIM.read(LIST[0].rows); for (var o of SIM.solve(K).moves) { await pickWith(p, o[0]); await flick(p, o[1]); }
     await until(p, function (g) { return g.state === 'over'; }); await p.waitForTimeout(700); await reach(name + ' end', p);
     await p.focus('#share-text'); await hit(p, 0); await p.waitForTimeout(100); if (z[0] === 1280) is(await p.textContent('#share-text') === 'Copied!', 'A shares');
