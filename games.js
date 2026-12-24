@@ -18,5 +18,10 @@ window.CONVOY_GAMES = [
     name: 'Bad Road',
     about: 'Everyone adds a piece to the trail. Then everyone has to drive it. For 1 to 4 people, on one device or online.',
     picture: 'cover.png' // Only needed if it isn't picture.png.
+  },
+  {
+    folder: 'switchback',
+    name: 'Switchback',
+    about: 'Every truck behind drives your exact line. Cut a corner too tight and you lose the last one.'
   }
 ];
