@@ -50,5 +50,11 @@ window.CONVOY_GAMES = [
     folder: 'trail-crew',
     name: 'Trail Crew',
     about: 'Clear an old trail network, haul home the wood and rock, and build up your truck and camp. For 1 to 4 people.'
+  },
+  {
+    folder: 'powder-day',
+    name: 'Powder Day',
+    about: 'Build a ski run, then race everyone down each other’s. For 1 to 5 people, with computer skiers.',
+    best: ['powder-day-best']
   }
 ];

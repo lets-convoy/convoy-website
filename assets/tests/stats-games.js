@@ -51,6 +51,11 @@ var GAMES = {
   'winch-out': { key: 'Space', first: { level: 1 }, play: async function (p, t) {
     await p.evaluate(function () { var s = WINCH_GAME.sim(); s.over = 'won'; s.events.push({ type: 'won' }); }); await t('getting over the pass', 'run-ended', { how: 'won', level: 1, rewinds: 0 });
   } },
+  'powder-day': { key: 'Space', first: { level: 1, players: 1 }, play: async function (p, t) {
+    await slopes(p); await t('the second round', 'level-reached', { level: 2 });
+    await p.evaluate(function () { POWDER_GAME.match.round = POWDER_GAME.match.rounds; POWDER_GAME.match.players[0].points = 99999; });
+    await slopes(p); await t('winning', 'run-ended', { how: 'won', level: 2 });
+  } },
   'trail-crew': { key: 'Space', first: { level: 1 }, play: crew(function () {
     var w = CREW_GAME.world(); w.left = w.left.map(function (n, i) { return i < w.left.length / 5 + 1 ? 0 : n; }); w.changed(); w.tell('open', { x: 0, y: 0, i: 0 });
   }, { level: 3 }) },
@@ -73,6 +78,22 @@ async function round(p) {
       return k.state;
     });
     if (s === 'scores') return;
+  }
+}
+
+// One round of Powder Day, with the run placed for you and every skier put at the finish. Stops at the next round, or the end.
+async function slopes(p) {
+  var from = await p.evaluate(function () { return POWDER_GAME.match.round; });
+  for (var end = Date.now() + 40000; Date.now() < end; await p.waitForTimeout(150)) {
+    var on = await p.evaluate(function (from) {
+      var g = POWDER_GAME, b = document.getElementById('next');
+      if (g.state === 'over' || g.match.round !== from) return false;
+      if (g.state === 'build') document.getElementById('done').click();
+      else if (g.state === 'ski') { g.heat.run.skiers.forEach(function (s) { s.y = Math.max(s.y, 419); }); g.advance(4); }
+      else b.click();
+      return true;
+    }, from);
+    if (!on) return;
   }
 }
 

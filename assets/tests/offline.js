@@ -2,7 +2,7 @@
 // Needs Playwright.
 var http = require('http'), fs = require('fs'), path = require('path'), chromium = require('playwright').chromium;
 var root = path.join(__dirname, '../..'), bad = 0, changed = null, TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2', png: 'image/png' };
-var GAMES = ['convoy', 'hold-the-pass', 'mind-the-gap', 'switchback', 'last-light', 'trail-boss', 'winch-out', 'supply-line', 'trail-crew', 'trail-crew/long'];
+var GAMES = ['convoy', 'hold-the-pass', 'mind-the-gap', 'switchback', 'last-light', 'trail-boss', 'winch-out', 'supply-line', 'trail-crew', 'trail-crew/long', 'powder-day'];
 function check(ok, words, more) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words + (ok || more === undefined ? '' : ' ' + JSON.stringify(more))); }
 function nap(ms) { return new Promise(function (go) { setTimeout(go, ms); }); }
 (async function () {

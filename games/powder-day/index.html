@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Powder Day</title>
+<meta name="claude:search" content="Powder Day, a ski game for 2 to 5 players or computer skiers. Everyone builds a downhill run with jumps, rails, gates, trees and ice, then everyone races down every run, doing tricks. Flat poster style, snow and mountains.">
+<meta name="description" content="Build a ski run for your friends, then race down theirs.">
+<meta name="theme-color" content="#F3E6CB">
+<link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game">
+  <canvas id="view" tabindex="0" aria-label="The ski slope"></canvas>
+  <header id="hud" hidden>
+    <div class="stat"><span id="label-a">Time</span><b id="stat-a">0.0</b></div>
+    <div class="stat"><span id="label-b">Tricks</span><b id="stat-b">0</b></div>
+    <div class="stat"><span id="label-c">Speed +</span><b id="stat-c">0</b></div>
+    <span class="buttons">
+      <button id="mute" type="button" aria-label="Mute" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6a8.4 8.4 0 0 1 0 12"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg>
+      </button>
+      <button id="pause" type="button" aria-label="Pause">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+      </button>
+    </span>
+  </header>
+  <div id="combo" hidden><b></b><i></i></div>
+  <div id="banner" hidden></div>
+  <div id="touch" hidden>
+    <div id="pad-zone"><div id="stick"><i></i></div></div>
+    <div id="presses">
+      <button id="grab" type="button">Grab</button>
+      <button id="jump" type="button">Jump</button>
+    </div>
+  </div>
+  <footer id="builder" hidden>
+    <p id="tip" aria-live="polite"></p>
+    <div id="tray" role="group" aria-label="Things to place"></div>
+    <div class="go">
+      <button id="auto" class="quiet" type="button">Place the rest</button>
+      <button id="done" type="button">Done</button>
+    </div>
+  </footer>
+  <section id="panel" role="dialog" aria-labelledby="title">
+    <h1 id="title">Powder Day</h1>
+    <p id="note"></p>
+    <div id="body"></div>
+    <div class="actions">
+      <button id="next" type="button">Start</button>
+      <button id="share-text" class="quiet" type="button" hidden>Share</button>
+      <button id="quit" class="quiet" type="button" hidden>New game</button>
+      <a class="quiet" href="../../index.html">All games</a>
+    </div>
+    <p id="keys"></p>
+  </section>
+</main>
+<script src="../../assets/stats.js"></script>
+<script src="sim.js"></script>
+<script src="bots.js"></script>
+<script src="draw.js"></script>
+<script src="sound.js"></script>
+<script src="share.js"></script>
+<script src="../../assets/pad.js"></script>
+<script src="game.js"></script>
+<script src="../../assets/offline.js"></script>
+</body>
+</html>
