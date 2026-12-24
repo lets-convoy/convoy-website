@@ -139,8 +139,8 @@ window.TRAIL_DRAW = (function () {
     shape(look.pad, [p[0], p[1] - 2, p[0] + 6, p[1] + 13, p[0] - 6, p[1] + 13]);
   }
   function flag(x, y, color, age) {
-    var p = project(x + 0.12, y + 0.16), h = 46 * Math.min(1, age * 3), w = Math.sin(time * 5 + x) * 2;
-    outlined(function () { lines('#22333F', 2.4, [[p[0], p[1], p[0], p[1] - h]]); shape(color, [p[0] + 1, p[1] - h, p[0] + 17, p[1] - h + 6 + w, p[0] + 1, p[1] - h + 13]); });
+    var p = project(x + 0.1, y + 0.3), h = 33 * Math.min(1, age * 3), w = Math.sin(time * 5 + x) * 2;
+    outlined(function () { lines('#22333F', 2.4, [[p[0], p[1], p[0], p[1] - h]]); shape(color, [p[0] + 1, p[1] - h, p[0] + 14, p[1] - h + 5 + w, p[0] + 1, p[1] - h + 11]); });
   }
 
   // ---------- Things on the board ----------

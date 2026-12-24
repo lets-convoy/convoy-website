@@ -1,8 +1,9 @@
-// Plays the real page: node tools/play.js. Needs Playwright with Chromium. Pass a folder to save screenshots in it.
+// Plays the real page: node tools/play.js. Needs Playwright with Chromium. Pass a folder to save screenshots in it, and then
+// any of keys, drag, tap, sizes and rough to run only those.
 // Solves every puzzle with the keyboard, by dragging and by tapping, then checks the layout at many sizes.
 'use strict';
 var chromium = require('playwright').chromium, path = require('path'), SIM = require('../sim.js').TRAIL_SIM, LIST = require('../puzzles.js').TRAIL_PUZZLES;
-var URL = 'file://' + path.resolve(__dirname, '../index.html'), out = process.argv[2], bad = 0;
+var URL = 'file://' + path.resolve(__dirname, '../index.html'), out = process.argv[2], only = process.argv.slice(3), bad = 0;
 function wrong(what) { bad++; console.log('WRONG  ' + what); }
 var KEYS = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'];
 
@@ -60,6 +61,9 @@ function layout() {
     if (/BUTTON|A/.test(el.tagName) && (r.height < 43.5 || r.width < 43.5)) bad.push(id + ' is ' + Math.round(r.width) + '×' + Math.round(r.height));
     if (!/^P$|^H1$/.test(el.tagName)) { seen.forEach(function (o) { if (r.left < o.r.right - 0.5 && r.right > o.r.left + 0.5 && r.top < o.r.bottom - 0.5 && r.bottom > o.r.top + 0.5) bad.push(id + ' overlaps ' + o.id); }); seen.push({ id: id, r: r }); }
   });
+  var hud = document.querySelector('.hud').getBoundingClientRect(), share = document.getElementById('share-text').getBoundingClientRect();
+  if (!over && hud.top > 40) bad.push('the top bar is not at the top');
+  if (share.height && share.bottom > H) bad.push('Share is out of sight');
   if (!over) {
     var L = window.TRAIL_GAME.get().L, a = window.TRAIL_GAME.point(0), b = window.TRAIL_GAME.point(L.W * L.H - 1), half = L.W > 1 ? (window.TRAIL_GAME.point(1)[0] - a[0]) / 2 : 0;
     var g = { left: a[0] - half, right: b[0] + half, top: a[1] - half * 1.2, bottom: b[1] + half * 0.76 };
@@ -130,7 +134,8 @@ async function rough(browser) {
 
 (async function () {
   var browser = await chromium.launch();
-  await Promise.all([solveAll(browser, 'keys', 1280, 800), solveAll(browser, 'drag', 1024, 768), solveAll(browser, 'tap', 375, 667, true), sizes(browser), rough(browser)].map(function (p) { return p.catch(function (e) { wrong(e.stack); }); }));
+  var jobs = { keys: function () { return solveAll(browser, 'keys', 1280, 800); }, drag: function () { return solveAll(browser, 'drag', 1024, 768); }, tap: function () { return solveAll(browser, 'tap', 375, 667, true); }, sizes: function () { return sizes(browser); }, rough: function () { return rough(browser); } };
+  await Promise.all(Object.keys(jobs).filter(function (j) { return !only.length || only.indexOf(j) >= 0; }).map(function (j) { return jobs[j]().catch(function (e) { wrong(j + ': ' + e.stack); }); }));
   await browser.close();
   console.log(bad ? bad + ' wrong' : 'Everything worked.');
   process.exit(bad ? 1 : 0);
