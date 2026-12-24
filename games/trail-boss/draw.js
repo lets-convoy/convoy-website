@@ -76,7 +76,7 @@ window.TRAIL_DRAW = (function () {
     for (var x = 0; x <= w + 40; x += 40) wave.push([x, line + (h - line) * 0.62 + Math.sin(x / 170) * 14 - x * 0.03]);
     wave.push([w + 40, h]); poly(low, wave);
     for (var n = 0; n < w / 34; n++) if (hash(n * 3.7) > 0.52) {
-      var tx = n * 34 + hash(n) * 26, ty = line + 3 + hash(n + 9) * 8, k = 0.35 + hash(n * 2) * 0.35;
+      var tx = n * 34 + hash(n) * 26, ty = line + 16 + hash(n + 9) * 14, k = 0.35 + hash(n * 2) * 0.35;
       if (look.ridge === 'mesa') lines(look.leaf, 3 * k * 2, [[tx, ty, tx, ty - 26 * k], [tx - 9 * k, ty - 18 * k, tx - 9 * k, ty - 11 * k, tx, ty - 9 * k]]);
       else pine(tx, ty, k, look.leaf);
     }
@@ -95,7 +95,7 @@ window.TRAIL_DRAW = (function () {
   // The part that never changes: the block of land, its checks and camp.
   function board(L) {
     var W = L.W, H = L.H, x, y, a = project(0, H), b = project(W, H), d = DEEP * UP, i;
-    poly('rgba(17,27,34,.16)', [[a[0] - 8, a[1] + d - 12], [b[0] + 8, b[1] + d - 12], [b[0] + 16, b[1] + d + 7], [a[0] - 16, a[1] + d + 7]]);
+    poly('rgba(17,27,34,.16)', [[a[0], a[1] + d - 2], [b[0], b[1] + d - 2], [b[0] - 5, b[1] + d + 7], [a[0] + 5, a[1] + d + 7]]);
     poly(look.front, [a, b, [b[0], b[1] + d], [a[0], a[1] + d]]);
     var rough = [[a[0], a[1] + d]];
     for (i = 0; i <= W * 2; i++) rough.push([i * 32, a[1] + d * (0.52 + hash(i + W) * 0.2)]);
@@ -296,9 +296,9 @@ window.TRAIL_DRAW = (function () {
     ring: ring, arrow: arrow, way: way, disc: disc, poly: poly, quad: quad,
     // A truck from the side, for its button.
     icon: function (canvas, i) {
-      var keep = [ctx, look, time], c = canvas.getContext('2d'), k = canvas.width / 66;
+      var keep = [ctx, look, time], c = canvas.getContext('2d'), k = canvas.width / 78;
       ctx = c; look = LOOKS.pass; time = 0;
-      c.setTransform(k, 0, 0, k, canvas.width / 2 + (i === 1 ? -1 : i ? 2 : 1) * k, canvas.height - 9 * k);
+      c.setTransform(k, 0, 0, k, canvas.width / 2 + (i === 1 ? -1 : i ? 2 : 1) * k, canvas.height - 8 * k);
       truck(i, 0, -0.12, 0);
       ctx = keep[0]; look = keep[1]; time = keep[2];
     }
