@@ -101,6 +101,7 @@
     for (var i = 0; i < legs.length; i++) {
       var l = legs[i], n = Math.abs(l[2] - l[1]);
       if (d <= n || i === legs.length - 1) { var way = l[2] < l[1] ? -1 : 1, p = MAP.along(l[0], l[1] + way * Math.min(n, d)); return { x: p.x, y: p.y, dx: p.dx * way, dy: p.dy * way, e: l[0], s: l[1] + way * Math.min(n, d) }; }
+      d -= n;
     }
   }
 
