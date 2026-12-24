@@ -155,3 +155,25 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   #card button small { font-size: 0.875rem; }
   #card button b { font-size: 1.0625rem; }
 }
+
+/* Working by hand: one big button for whatever's here, and one for loading while something still blocks the way */
+#hands { position: absolute; right: var(--r); bottom: calc(var(--b) + var(--card, 0px)); display: flex; align-items: end; gap: 0.6rem; }
+#hands button { display: grid; place-items: center; align-content: center; gap: 0.15rem; width: 6.4rem; height: 6.4rem; padding: 0; border-radius: 50%; background: var(--rust); color: var(--pale); box-shadow: 0 0 0 4px var(--night), 0 0 0 7px var(--sky); font-size: 1.375rem; font-weight: 800; touch-action: none; }
+#hands #lift { width: 5rem; height: 5rem; background: var(--slate); font-size: 1.1875rem; }
+#hands #work.beat { background: var(--ochre); color: var(--night); }
+#hands button:active { scale: 0.93; }
+#hands kbd { font: inherit; font-size: 0.875rem; font-weight: 600; opacity: 0.85; }
+@media (hover: none) and (pointer: coarse) { #hands kbd { display: none; } }
+.menu #hands, #game:has(#panel:not([hidden])) #hands { visibility: hidden; }
+#maps { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; margin: 0.3rem 0 0.6rem; }
+#maps button { min-height: 44px; padding: 0.2rem 0.7rem; font-size: 1.0625rem; }
+#maps button:disabled { opacity: 0.5; cursor: default; }
+@media (min-width: 760px) and (min-height: 521px) { #hands { bottom: calc(var(--b) + 0.4rem + var(--card, 0px)); right: calc(var(--r) + 0.4rem); } }
+@media (max-height: 520px) and (orientation: landscape) {
+  #hands { bottom: calc(var(--b) + 0.3rem); right: calc(var(--r) + 0.3rem); }
+  #game:has(#card:not([hidden])) #hands { right: calc(var(--r) + min(16.5rem, 44vw) + 0.7rem); }
+  #hands button { width: 5.2rem; height: 5.2rem; font-size: 1.1875rem; } #hands #lift { width: 4.3rem; height: 4.3rem; font-size: 1.0625rem; }
+  #maps { margin: 0; } #maps button { font-size: 0.9375rem; padding: 0.1rem 0.5rem; }
+}
+@media (min-width: 760px) { #card div:has(button:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-height: 520px) and (orientation: landscape) { #card div:has(button:nth-child(3):last-child) { grid-template-columns: minmax(0, 1fr); } }

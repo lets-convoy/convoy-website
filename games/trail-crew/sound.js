@@ -64,6 +64,9 @@ window.CREW_SOUND = (function () {
     frame: function (speed, snow) { if (!ctx) return; set('idle', 0.16 * (1 - speed * 0.6), 0.9 + speed * 0.5); set('rev', 0.13 * speed, 0.7 + speed * 0.35); set('dirt', snow ? 0 : speed * 0.16, 0.9); set('snow', snow ? speed * 0.2 : 0); set('wind', snow ? 0.16 : 0.03); },
     start: function () { play('start', 0.4); },
     hit: function (wood) { play(wood ? 'wood' + (1 + Math.random() * 2 | 0) : 'rock' + (1 + Math.random() * 2 | 0), 0.24, 1.1, 0.27); },
+    swing: function (wood) { play(wood ? 'wood1' : 'rock1', 0.3, 0.95, 0.05); },
+    // Clean hits ring, a little higher each time in a row.
+    clean: function (wood, n) { play(wood ? 'wood2' : 'rock2', 0.5, 0.85, 0.05); play('metal1', 0.1, 1.5 + n * 0.06, 0.05); note(392 * Math.pow(2, Math.min(10, n) / 12), 0, 0.16, 0.05); },
     chip: function (wood) { play(wood ? 'wood2' : 'rock2', 0.34, 1.25, 0.1); },
     // Each piece picked up in a row sounds a little higher.
     load: function () { if (ctx && ctx.currentTime - (last.run || -9) > 0.6) run = 0; if (ctx) last.run = ctx.currentTime; play('thud2', 0.2, 1 + Math.min(12, run++) * 0.05, 0.06); },

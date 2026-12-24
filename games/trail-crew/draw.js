@@ -11,7 +11,7 @@ window.CREW_DRAW = (function () {
     { ground: '#E8EFF1', dab: ['#F6F9FA', '#DCE6EA'], trail: '#BCCCD3', rut: '#A5B8C1', wild: '#D3DFE4', pale: '#7390A0', stone: ['#C3D0D6', '#5E7684'], leaf: '#2F4654', dust: '#FFFFFF' }
   ];
   // How each kind of cargo looks: its side, its top and its cut end.
-  var LOOK = [['#7A4A2B', '#93603A', '#F0CF92'], ['#3C5361', '#8FA3AB'], ['#7E3B27', '#A9522F', '#EDC08A'], ['#A9522F', '#E08A5C'], ['#4F6672', '#6F8896', '#F3E6CB'], ['#7E8F99', '#DCE6EA']];
+  var LOOK = [['#7A4A2B', '#93603A', '#F0CF92'], ['#3C5361', '#8FA3AB'], ['#7E3B27', '#A9522F', '#EDC08A'], ['#A9522F', '#E08A5C'], ['#4F6672', '#6F8896', '#F3E6CB'], ['#7E8F99', '#DCE6EA'], ['#5B2F22', '#8A4632', '#E0A070'], ['#4A3440', '#7C5B66']];
   var PAINTS = [['#A9672F', 'Rust'], ['#E0A23A', 'Ochre'], ['#A3352A', 'Red'], ['#5B7A5E', 'Sage']];
   var ctx, time = 0, pale = CREAM, pass = 0, ratio = 1, still = false;
 
@@ -142,8 +142,10 @@ window.CREW_DRAW = (function () {
   // ---------- Scenery ----------
 
   // Trees, rocks and mountains fill the gaps between trails, but never hide one.
-  var CHUNK = 12, chunks = {};
-  (function () {
+  var CHUNK = 12, chunks = {}, planted = [];
+  function plant() {
+    if (planted[M.id]) { chunks = planted[M.id]; return; }
+    chunks = planted[M.id] = {};
     var roll = M.dice(5);
     function put(o) { var k = Math.floor(o.x / CHUNK) + ',' + Math.floor(o.y / CHUNK); (chunks[k] = chunks[k] || []).push(o); }
     function gap(x, y) { var n = M.nearest(x, y), d = n ? n.d : 9; M.landings.concat(M.photos).forEach(function (l) { d = Math.min(d, Math.hypot(l.x - x, l.y - y) - 2.6); }); var c = M.camp; return Math.min(d, Math.hypot(x, y - Math.max(c.y0, Math.min(c.y1, y))) - c.r + 1); }
@@ -159,7 +161,7 @@ window.CREW_DRAW = (function () {
     }
     // Soft patches on the ground.
     for (var i = 0; i < 1500; i++) { px = -112 + roll() * 234; py = -212 + roll() * 246; put({ x: px, y: py, z: zone(px, py), dab: 1 + (i % 2), k: 1.2 + roll() * 2.6 }); }
-  })();
+  }
   var BOX = { pine: [-26, -66, 52, 76], rock: [-26, -28, 52, 40], cactus: [-26, -48, 52, 58], bush: [-26, -30, 52, 40], peak: [-110, -160, 220, 200] };
 
   // ---------- Trails ----------
@@ -167,7 +169,7 @@ window.CREW_DRAW = (function () {
   // Open trails are pale and worn. Ones nobody can reach yet are overgrown.
   var runs = [], runsFor = '';
   function survey(w) {
-    var key = w.left.map(function (n) { return n ? 1 : 0; }).join('');
+    var key = M.id + ':' + w.left.map(function (n) { return n ? 1 : 0; }).join('');
     if (key === runsFor) return;
     runsFor = key; runs = [];
     M.edges.forEach(function (e) {
@@ -184,7 +186,7 @@ window.CREW_DRAW = (function () {
     function grow(b, p) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); }
   }
   function ground(w, v) {
-    survey(w);
+    survey(w); if (chunks !== planted[M.id]) plant();
     ctx.fillStyle = ZONES[0].ground; ctx.fillRect(v.l * U, v.t * U * R, (v.r - v.l) * U, (v.b - v.t) * U * R);
     [1, 2].forEach(function (z) {
       if (v.t > -(z === 1 ? M.red : M.snow) + 7) return;
@@ -201,7 +203,7 @@ window.CREW_DRAW = (function () {
     seen.forEach(function (r) { if (r.open) { ctx.strokeStyle = ZONES[r.z].rut; ctx.lineWidth = 0.86; ctx.lineCap = 'butt'; ctx.stroke(r.path); ctx.strokeStyle = ZONES[r.z].trail; ctx.lineWidth = 0.6; ctx.stroke(r.path); } });
     // Worn bare where trails meet.
     M.nodes.forEach(function (n) { if (n.ends.length > 2 && n.x > v.l - 2 && n.x < v.r + 2 && n.y > v.t - 2 && n.y < v.b + 2 && w.home.dist[M.nodes.indexOf(n)] < Infinity) { ctx.fillStyle = ZONES[zone(n.x, n.y)].trail; ctx.beginPath(); ctx.arc(n.x, n.y, 1.75, 0, 7); ctx.fill(); } });
-    if (v.b > -12) { ctx.lineCap = 'round'; var c = M.camp; ctx.strokeStyle = ZONES[0].trail; ctx.lineWidth = c.r * 2 + 0.6; ctx.beginPath(); ctx.moveTo(0, c.y0); ctx.lineTo(0, c.y1); ctx.stroke(); }
+    if (v.b > -12) { ctx.lineCap = 'round'; var c = M.camp; ctx.strokeStyle = ZONES[zone(0, 0)].trail; ctx.lineWidth = c.r * 2 + 0.6; ctx.beginPath(); ctx.moveTo(0, c.y0); ctx.lineTo(0, c.y1); ctx.stroke(); }
     ctx.restore();
   }
   function near(v, more, each) {
@@ -226,11 +228,12 @@ window.CREW_DRAW = (function () {
     order.sort(function (a, b) { return a.h - b.h || a.d - b.d; });
     order.forEach(function (i) { piece(o, i.k, i.l, i.w, i.h, step / 2 - 0.015); });
   }
-  function flat(n, most) { var list = []; for (var k = 0; k < 6; k++) for (var i = 0; i < n[k]; i++) list.push(k); if (list.length > most) { var cut = list.length / most, out = []; for (i = 0; i < most; i++) out.push(list[Math.floor(i * cut)]); return out; } return list; }
+  function flat(n, most) { var list = []; for (var k = 0; k < n.length; k++) for (var i = 0; i < n[k]; i++) list.push(k); if (list.length > most) { var cut = list.length / most, out = []; for (i = 0; i < most; i++) out.push(list[Math.floor(i * cut)]); return out; } return list; }
   // Piles change a piece at a time, so each size is painted once and reused. Old ones are cleared out now and then.
   var heaps = 0;
-  function note(key) { if (!kept[key] && ++heaps > 160) { heaps = 0; Object.keys(kept).forEach(function (k) { if (/^heap/.test(k)) delete kept[k]; }); } }
+  function note(key) { if (!kept[key] && ++heaps > 420) { heaps = 0; Object.keys(kept).forEach(function (k) { if (/^heap/.test(k)) delete kept[k]; }); } }
   function heap(x, y, n, most, a) {
+    var all = S.sum(n); if (all > most) { var step = Math.pow(2, Math.floor(Math.log2(all / 8))); n = n.map(function (c) { return Math.ceil(c / step) * step; }); }
     var list = flat(n, most), p = at(x, y); if (!list.length) return;
     a = a === undefined ? 0.5 : a; var key = 'heap' + a + pale + list.join(''); note(key);
     ctx.save(); ctx.translate(p[0], p[1]); stamp(picture(key, [-34, -36 - list.length * 1.3, 68, 60 + list.length * 1.3], pale, function () { shadow(0, 0, 26); stack(new Thing(0, 0, a), list, -0.45, 0.45, 2, 0); }), 0, 0); ctx.restore();
@@ -240,8 +243,9 @@ window.CREW_DRAW = (function () {
 
   // A parked truck is painted once and reused.
   function truck(t, look) {
+    if (t.cargo.length > 45) t = Object.assign({}, t, { cargo: t.cargo.slice(-45) });
     if (look.moving) { body(t, look); return; }
-    var a = Math.round(t.a * 16) / 16, p = at(t.x, t.y), z = zone(t.x, t.y), key = 'heap truck' + look.paint + JSON.stringify(look.up || 0) + a + z + t.cargo.join(''), tall = 70 + t.cargo.length * 1.6; note(key);
+    var a = Math.round(t.a * (look.crew ? 5 : 16)) / (look.crew ? 5 : 16), p = at(t.x, t.y), z = zone(t.x, t.y), key = 'heap truck' + look.paint + JSON.stringify(look.up || 0) + a + z + t.cargo.join(''), tall = 70 + t.cargo.length * 1.6; note(key);
     ctx.save(); ctx.translate(p[0], p[1]); stamp(picture(key, [-75, -tall, 150, tall + 40], ZONES[z].pale, function (c) { body({ x: 0, y: 0, a: a, cargo: t.cargo, z: z }, look); }), 0, 0); ctx.restore();
   }
   function body(t, look) {
@@ -272,7 +276,7 @@ window.CREW_DRAW = (function () {
   // ---------- What blocks the way ----------
 
   function blockage(b, left, shake) {
-    var z = zone(b.x, b.y), n = left / b.n, look = LOOK[b.kind], many = Math.min(4, Math.ceil(b.n / 4)), show = Math.max(1, Math.ceil(n * many)), side = Math.atan2(b.dx, -b.dy), jig = shake ? Math.sin(time * 55) * 0.05 : 0;
+    var z = zone(b.x, b.y), n = left / b.n, look = LOOK[b.kind], many = Math.min(4, Math.ceil(b.n / 6)), show = Math.max(1, Math.ceil(n * many)), side = Math.atan2(b.dx, -b.dy), jig = shake ? Math.sin(time * 55) * 0.05 : 0;
     outlined(function () {
       var p = at(b.x, b.y); shadow(p[0], p[1], 78, 32);
       for (var i = 0; i < show; i++) {
@@ -328,7 +332,7 @@ window.CREW_DRAW = (function () {
 
   // ---------- Camp ----------
 
-  var NAMES = { yard: 'Unload', pump: 'Gas', splitter: 'Splitter', stand: 'Stand', crusher: 'Crusher', garage: 'Garage', bunk: 'Helpers' };
+  var NAMES = { yard: 'Unload', shop: 'Tools', pump: 'Gas', splitter: 'Splitter', stand: 'Stand', crusher: 'Crusher', garage: 'Garage', bunk: 'Helpers' };
   function pads(on) {
     Object.keys(M.spots).forEach(function (k) {
       var p = at(M.spots[k][0], M.spots[k][1]), r = S.SPOT * U;
@@ -372,6 +376,12 @@ window.CREW_DRAW = (function () {
       o.box(-w, w, 0.8, 0, 1.1, SLATE, null, function (q, s) { if (s === 'side') { pane(q, 0.12, 0.62, 0.2, 1, '#8FA3AB'); if (pass !== 1) [0.4, 0.6, 0.8].forEach(function (h) { pane(q, 0.12, 0.62, h - 0.02, h, SLATE); }); pane(q, 0.72, 0.9, 0.25, 0.55, '#F0CF92'); } });
       o.roof(-w - 0.12, w + 0.12, 0.98, 1.05, 1.6, '#8F452C', SLATE);
     },
+    shop: function (u) {
+      var o = new Thing(-6.5, 10.2, 0.45), p = at(-6.5, 10.4), a; shadow(p[0], p[1], 68);
+      o.box(-1.05, 1.05, 0.7, 0, 1, '#93603A', null, function (q, s) { if (s === 'side') { pane(q, 0.1, 0.55, 0.15, 1, NIGHT); pane(q, 0.68, 0.9, 0.3, 0.65, '#F0CF92'); } });
+      o.roof(-1.17, 1.17, 0.88, 0.95, 1.5, OCHRE, '#93603A');
+      a = o.p(-0.3, 1.3, 0); shape(NIGHT, [a[0] - 14, a[1] - 20, a[0] + 16, a[1] - 20, a[0] + 6, a[1] - 11, a[0] + 9, a[1], a[0] - 9, a[1], a[0] - 5, a[1] - 11]);
+    },
     bunk: function (u) {
       var o = new Thing(0, 15.8, 0.4), p = at(0, 16); shadow(p[0], p[1], 70);
       o.box(-1.2, 1.2, 0.7, 0, 0.95, '#7A4A2B', null, function (q, s) { if (s === 'side') { pane(q, 0.42, 0.6, 0.25, 1, NIGHT); pane(q, 0.12, 0.3, 0.3, 0.65, u.helpers ? '#F0CF92' : NIGHT); pane(q, 0.72, 0.9, 0.3, 0.65, u.helpers ? '#F0CF92' : NIGHT); } });
@@ -380,14 +390,16 @@ window.CREW_DRAW = (function () {
     fire: function () { var p = at(11, 4); shadow(p[0], p[1], 18); lines('#5A3A26', 6, [[p[0] - 13, p[1] + 2, p[0] + 13, p[1] - 4], [p[0] - 13, p[1] - 4, p[0] + 13, p[1] + 2]]); }
   };
   function tent(i) { var t = TENTS[i], o = new Thing(t[0], t[1], 0.5 + (i % 3 - 1) * 0.35), p = at(t[0], t[1]), c = [SLATE, RED, '#5B7A5E', CREAM, RUST, SLATE][i]; shadow(p[0], p[1], 40); o.roof(-0.75, 0.75, 0.66, 0, 1.05, c, shade(c, 0.72)); var a = o.p(0.76, 0.2, 0), b = o.p(0.76, -0.2, 0), d = o.p(0.76, 0, 0.7); if (o.s > 0) poly(NIGHT, [a, b, d]); }
+  // The pictures were drawn for shorter lists of upgrades.
+  function small(u) { return Object.assign({}, u, { bed: u.bed * 0.6, tank: Math.ceil(u.tank * 0.6), engine: Math.ceil(u.engine * 0.7), tools: Math.ceil(u.tools / 2), pump: Math.ceil(u.pump / 2), splitter: Math.ceil(u.splitter / 2), crusher: Math.ceil(u.crusher / 2), stand: Math.ceil(u.stand / 2), tents: Math.min(5, u.tents) }); }
   // Buildings are repainted only when something about them is bought.
   function camp(w, add) {
-    var u = w.up, L = { pump: -4.6, splitter: 0.8, crusher: 5.6, stand: 0.5, garage: 5.4, bunk: 16, fire: 4 }, lv = { pump: u.pump + '' + u.drums, splitter: u.splitter, crusher: u.crusher, stand: u.stand, bunk: u.helpers ? 1 : 0 }, C = { pump: [7, -4.8], splitter: [-6.4, 0.3], crusher: [-6.2, 5.4], stand: [6, 0.3], garage: [6.6, 5], bunk: [0, 15.8], fire: [11, 4] };
+    var u = small(w.up), Z = zone(0, 0), rim = ZONES[Z].pale, L = { pump: -4.6, splitter: 0.8, crusher: 5.6, stand: 0.5, garage: 5.4, shop: 10.6, bunk: 16, fire: 4 }, lv = { pump: u.pump + '' + u.drums, splitter: u.splitter, crusher: u.crusher, stand: u.stand, bunk: u.helpers ? 1 : 0 }, C = { pump: [7, -4.8], splitter: [-6.4, 0.3], crusher: [-6.2, 5.4], stand: [6, 0.3], garage: [6.6, 5], shop: [-6.5, 10.3], bunk: [0, 15.8], fire: [11, 4] };
     Object.keys(L).forEach(function (k) {
       var q = at(C[k][0], C[k][1]);
-      add(L[k], function () { stamp(picture('b' + k + (lv[k] || 0), [q[0] - 130, q[1] - 120, 260, 190], CREAM, function () { BUILD[k](u); }), 0, 0); });
+      add(L[k], function () { stamp(picture('b' + Z + k + (lv[k] || 0), [q[0] - 130, q[1] - 120, 260, 190], rim, function () { BUILD[k](u); }), 0, 0); });
     });
-    for (var i = 0; i <= u.tents; i++) (function (i) { var q = at(TENTS[i][0], TENTS[i][1]); add(TENTS[i][1], function () { stamp(picture('t' + i, [q[0] - 70, q[1] - 70, 140, 110], CREAM, function () { tent(i); }), 0, 0); }); })(i);
+    for (var i = 0; i <= u.tents; i++) (function (i) { var q = at(TENTS[i][0], TENTS[i][1]); add(TENTS[i][1], function () { stamp(picture('t' + Z + i, [q[0] - 70, q[1] - 70, 140, 110], rim, function () { tent(i); }), 0, 0); }); })(i);
     add(4.05, function () { var p = at(11, 4), f = still ? 0 : Math.sin(time * 11) * 3; shape('#C9602B', [p[0] - 9, p[1] - 3, p[0] - 5, p[1] - 17, p[0] + f, p[1] - 30, p[0] + 6, p[1] - 15, p[0] + 9, p[1] - 3]); shape('#F0CF92', [p[0] - 4, p[1] - 3, p[0] + f / 2, p[1] - 15, p[0] + 4, p[1] - 3]); });
     if (u.splitter) add(L.splitter + 0.01, function () { var a = new Thing(-6.6, 0.2, 0.45).p(0.1, 0.8, 0.3); ctx.save(); ctx.translate(a[0], a[1]); ctx.rotate(still ? 0 : time * (S.sum(w.raw) ? 7 : 0.6)); for (var i = 0; i < 9; i++) { ctx.rotate(0.698); shape('#8FA3AB', [0, 0, 17, -4, 14, 7]); } disc(NIGHT, 0, 0, 4); ctx.restore(); });
     // Campers: some by the fire, and more of them at the stand when there's something to buy.
@@ -395,7 +407,7 @@ window.CREW_DRAW = (function () {
     for (i = 0; i < shoppers; i++) (function (i) { add(1.5 + i * 0.1, function () { person(5.4 + i * 0.6, 1.5 + i * 0.1, i); }); })(i);
     for (i = 0; i < 2 + u.tents; i++) (function (i) { var a = i * 1.1 + 0.4, x = 11 + Math.cos(a) * 1.25, y = 4 + Math.sin(a) * 1.25; add(y, function () { person(x, y, i + 2); }); })(i);
     // The yard: wood waiting on one side, rock on the other. What's ready goes beside the stand.
-    function rows(n, x, y, a) { var wood = [n[0], 0, n[2], 0, n[4], 0], rock = [0, n[1], 0, n[3], 0, n[5]]; if (S.sum(wood)) { add(y, function () { heap(x, y, wood, 36, a); label(x, y, S.sum(wood)); }); } if (S.sum(rock)) add(y + 1.9, function () { heap(x, y + 1.9, rock, 36, a); label(x, y + 1.9, S.sum(rock)); }); }
+    function rows(n, x, y, a) { var wood = n.map(function (c, k) { return k % 2 ? 0 : c; }), rock = n.map(function (c, k) { return k % 2 ? c : 0; }); if (S.sum(wood)) { add(y, function () { heap(x, y, wood, 36, a); label(x, y, S.sum(wood)); }); } if (S.sum(rock)) add(y + 1.9, function () { heap(x, y + 1.9, rock, 36, a); label(x, y + 1.9, S.sum(rock)); }); }
     rows(w.raw, -5.8, -4.9, 0.4); rows(w.ready, 8.6, -2.2, -0.35);
   }
   function label(x, y, n) { if (n < 4) return; var p = at(x, y); words(n, p[0], p[1] + 21, 17); }
@@ -428,13 +440,21 @@ window.CREW_DRAW = (function () {
     M.landings.forEach(function (p, i) { if (seen(p.x, p.y, 4)) add(p.y - 0.3, function () { landing(p, w.pile(i + 1).n); }); });
     M.blocks.forEach(function (d, i) { if (w.left[i] > 0 && seen(d.x, d.y, 4)) add(d.y, function () { blockage(d, w.left[i], o.hits && o.hits[i]); }); });
     w.piles.forEach(function (p) { if (!p.land && seen(p.x, p.y, 3)) add(p.y - 0.1, function () { pale = ZONES[zone(p.x, p.y)].pale; heap(p.x, p.y, p.n, 30); pale = CREAM; label(p.x, p.y, S.sum(p.n)); }); });
-    w.helpers.forEach(function (h) { if (seen(h.x, h.y, 3)) add(h.y, function () { truck(h, { paint: SLATE, up: { bed: w.up.rigs }, moving: h.moving }); }); });
+    var parked = 0; // A big crew waiting in camp is a lot to draw, so only the front row shows.
+    w.helpers.forEach(function (h) { if (seen(h.x, h.y, 3) && (h.is !== 'camp' && h.is !== 'yard' || ++parked <= 8)) add(h.y, function () { var n = Math.min(12, Math.ceil(h.cargo.length / 4) * 4), few = []; while (few.length < n) few.push(h.cargo[0]); truck(Object.assign({}, h, { cargo: few }), { paint: SLATE, up: { bed: Math.min(5, w.up.rigs * 0.6) }, crew: 1, moving: h.moving && w.helpers.length < 9 }); }); });
     w.trucks.forEach(function (t, i) {
       if (!seen(t.x, t.y, 4)) return;
-      add(t.y, function () { truck(t, { paint: PAINTS[(t.id - 1) % 4][0], up: w.up, moving: t.moved || Math.hypot(t.vx, t.vy) > 0.4 }); });
+      add(t.y, function () { truck(t, { paint: PAINTS[(t.id - 1) % 4][0], up: small(w.up), moving: t.moved || Math.hypot(t.vx, t.vy) > 0.4 }); });
       if (t.tow) add(t.y + 0.01, function () { truck({ x: t.x + Math.cos(t.a) * 2.1, y: t.y + Math.sin(t.a) * 2.1, a: t.a, cargo: [] }, { paint: CREAM, crane: true, moving: 1 }); });
     });
     items.sort(function (a, b) { return a.y - b.y; }).forEach(function (i) { i.draw(); });
+    // The beat: a ring closes on the one that stays still, and pressing as they meet is a clean hit.
+    if (o.ring) {
+      var g = o.ring, c = at(g.x, g.y), B = S.BEAT, mid = (B.from + B.to) / 2, on = g.gap >= B.from && g.gap <= B.to, base = g.r * U, e = function (rad, wide, color) { ctx.lineWidth = wide; ctx.strokeStyle = color; ctx.beginPath(); ctx.ellipse(c[0], c[1], rad, rad * R, 0, 0, 7); ctx.stroke(); };
+      e(base, on ? 13 : 9, NIGHT); e(base, on ? 8 : 4.5, on ? OCHRE : CREAM);
+      if (g.gap < B.to + 0.12) { var m = base * (1 + Math.max(-0.12, (mid - g.gap) * 1.5)); e(m, 7, NIGHT); e(m, 3.5, on ? OCHRE : CREAM); }
+      if (g.n) words(g.n, c[0], c[1] + 8, 30);
+    }
     o.fx.forEach(function (f) {
       var n = f.age / f.life, p;
       if (f.type === 'puff') { p = at(f.x, f.y, f.up * n); ctx.globalAlpha = 0.6 * (1 - n); disc(f.color || ZONES[zone(f.x, f.y)].dust, p[0], p[1], f.r * (1 + 1.5 * n)); ctx.globalAlpha = 1; }
@@ -455,7 +475,7 @@ window.CREW_DRAW = (function () {
 
   // The map: every trail, what's still in the way, and who is where.
   function chart(canvas, w, me) {
-    var c = canvas.getContext('2d'), W = canvas.width, HH = canvas.height, k = Math.min(W / 200, HH / 214), ox = W / 2 - 5.5 * k, oy = HH / 2 + 90 * k, was = ctx;
+    var c = canvas.getContext('2d'), W = canvas.width, HH = canvas.height, xs = M.nodes.map(function (n) { return n.x; }), ys = M.nodes.map(function (n) { return n.y; }), x0 = Math.min.apply(null, xs) - 14, x1 = Math.max.apply(null, xs) + 14, y0 = Math.min.apply(null, ys) - 14, y1 = 24, k = Math.min(W / (x1 - x0), HH / (y1 - y0)), ox = W / 2 - (x0 + x1) / 2 * k, oy = HH / 2 - (y0 + y1) / 2 * k, was = ctx;
     ctx = c; survey(w);
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = ZONES[0].ground; c.fillRect(0, 0, W, HH); c.setTransform(k, 0, 0, k, ox, oy);
     [1, 2].forEach(function (z) { var p = [[-300, -400]]; for (var x = -300; x < 310; x += 4) p.push([x, edge(z, x)]); p.push([310, -400]); poly(ZONES[z].ground, p); });
