@@ -21,8 +21,10 @@ var server = http.createServer(function (q, r) {
     await p.goto(url + at); await p.waitForTimeout(700); return p;
   }
   function set(p, i, on) { return p.evaluate(function (a) { PAD.buttons[a[0]] = { pressed: a[1], value: +a[1] }; }, [i, on]); }
-  async function hit(p, i) { await set(p, i, true); await p.waitForTimeout(80); await set(p, i, false); await p.waitForTimeout(80); }
-  async function lean(p, x, y) { await p.evaluate(function (a) { PAD.axes = [a[0], a[1], 0, 0]; }, [x, y]); await p.waitForTimeout(120); }
+  // Long enough for the page to look at the controller, however slowly this computer is drawing.
+  async function beat(p, ms) { await p.waitForTimeout(ms); await p.evaluate(function () { return new Promise(function (done) { var n = 3; (function next() { if (n--) requestAnimationFrame(next); else done(); })(); }); }); }
+  async function hit(p, i) { await set(p, i, true); await beat(p, 60); await set(p, i, false); await beat(p, 60); }
+  async function lean(p, x, y) { await p.evaluate(function (a) { PAD.axes = [a[0], a[1], 0, 0]; }, [x, y]); await beat(p, 90); }
   async function flick(p, x, y) { await lean(p, x, y); await lean(p, 0, 0); }
   function on(p) { return p.evaluate(function () { var a = document.activeElement; return a.id || a.textContent; }); }
   function text(p, s) { return p.locator(s).innerText(); }
@@ -56,7 +58,7 @@ var server = http.createServer(function (q, r) {
 
   // The start page.
   await flick(p, 0, 1); await flick(p, 1, 0); check(await on(p) === 'All games', 'the stick reaches All games'); await snap(p, 'start');
-  await hit(p, 1); await p.waitForTimeout(500); check(!/convoy\//.test(p.url()), 'B goes back to all games');
+  await set(p, 1, true); check(await p.waitForURL(function (u) { return !/convoy\//.test(u); }, { timeout: 8000 }).then(function () { return true; }, function () { return false; }), 'B goes back to all games');
   await p.evaluate(function () { localStorage.setItem('convoy-level', 50); }); await p.goto(url + 'games/convoy/index.html'); await p.waitForTimeout(700); await hit(p, 0);
   check(await p.locator('#game').isVisible() && !await open_(p), 'A starts the game'); check(/A jump, X or RT boost, B honk/.test(await text(p, '#banner-pad')), 'the first card names its buttons'); await snap(p, 'level');
   // Driving, seen through what's on screen: the fuel gauge drains, and the score climbs faster with gas than braking.
@@ -102,7 +104,7 @@ var server = http.createServer(function (q, r) {
     await hit(p, 5); await neat(p, n + ' front page'); await p.goto(url + 'games/convoy/index.html'); await p.evaluate(function () { localStorage.setItem('convoy-level', 50); }); await p.reload(); await p.waitForTimeout(700);
     await hit(p, 5); await neat(p, n + ' start page'); await snap(p, s[0] + '-start'); await hit(p, 0); await neat(p, n + ' driving'); await snap(p, s[0] + '-level');
     check((await text(p, '#banner-pad')).indexOf(s[2] ? 'B jump, Y or ZR boost, A honk' : '✕ jump, □ or R2 boost, ○ honk') > 0 && !await p.locator('.pads').isVisible() && await p.locator('#game-fuel').isVisible(), n + ' names the right buttons and shows the boost gauge');
-    if (s[2]) { await p.touchscreen.tap(s[0] / 2, s[1] / 2); check(await p.locator('.pads').isVisible() && !await p.locator('#banner-pad').isVisible(), n + ' a finger brings the touch buttons back'); }
+    if (s[2]) { await p.touchscreen.tap(s[0] / 2, s[1] / 2); await beat(p, 0); check(await p.locator('.pads').isVisible() && !await p.locator('#banner-pad').isVisible(), n + ' a finger brings the touch buttons back'); }
     await hit(p, 9); await neat(p, n + ' paused'); await snap(p, s[0] + '-paused');
   }));
   console.log(bad ? bad + ' problems' : 'all ok'); await b.close(); server.close(); process.exit(bad ? 1 : 0);
