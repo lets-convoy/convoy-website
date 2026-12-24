@@ -185,7 +185,7 @@
   };
   // New Game+, for someone who has finished: the trails blocked again, with nearly everything already yours. Every upgrade
   // is at its top and every campsite and map is open, except the helpers: they're hired from nothing, at HIRE times the price.
-  The Summit horn starts at its first level, because the last one brings down
+  // The Summit horn starts at its first level, because the last one brings down
   // the whole mountain at once and there'd be no game left. The other two can be bought.
   W.newPlus = function () {
     this.fresh(); this.plus = true; this.reached = MAP.names.length - 1;
