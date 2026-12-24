@@ -135,9 +135,11 @@ check(!w.act(1, 'move', '1') && !w.act(1, 'move', '-1') && !w.act(1, 'move', 'x'
 (function () {
   var w = new S.World(); w.newPlus(); var t = w.join(1);
   check(w.money === 0 && w.cleared === 0 && w.map === 0 && Object.keys(w.found).length === 8 && w.photos.every(Boolean), 'New Game+ starts with no money, nothing cleared and every campsite open');
-  check(S.ORDER.every(function (k) { return w.up[k] === (k === 'god' ? 1 : S.UP[k].cost.length); }) && w.stats.skill > 0 && t.gas === w.stats.free, 'every upgrade is already owned, with the first Summit horn');
+  var hired = ['helpers', 'rigs', 'pace', 'skill'];
+  check(S.ORDER.every(function (k) { return w.up[k] === (hired.indexOf(k) >= 0 ? 0 : k === 'god' ? 1 : S.UP[k].cost.length); }) && !w.helpers.length && t.gas === w.stats.free, 'everything but the helpers is already owned, with the first Summit horn');
+  check(hired.every(function (k) { return w.price(k) === S.UP[k].cost[0] * 400; }), 'helpers cost four times as much');
   w.earn(1e10); t.x = M.spots.garage[0]; t.y = M.spots.garage[1];
-  check(w.act(1, 'buy', 'god') && w.act(1, 'buy', 'god') && S.ORDER.every(function (k) { return !w.price(k); }), 'the other two horns can be bought from home');
+  check(w.act(1, 'buy', 'god') && w.act(1, 'buy', 'god') && S.ORDER.every(function (k) { return hired.indexOf(k) >= 0 || !w.price(k); }), 'the other two horns can be bought from home');
   var again = new S.World(JSON.parse(JSON.stringify(w.save())));
   check(again.plus && again.up.god === 3 && again.reached === M.names.length - 1, 'it survives saving');
   check(w.act(1, 'move', '3') && w.map === 3 && sound(w), 'every map is open from the start');
