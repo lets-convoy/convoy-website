@@ -33,7 +33,7 @@
   var finger = null, touchY = null;  // the finger that steers, and where it wants the lead truck
   var picked = 0;                    // the level chosen on the panel, on touch screens
   var state = 'closed', frame = 0, last = 0, endedAt = 0;
-  var SOUND = window.CONVOY_SOUND, SHARE = window.CONVOY_SHARE;
+  var SOUND = window.CONVOY_SOUND, SHARE = window.CONVOY_SHARE, PAD = window.CONVOY_PAD;
   var S, vw, vh, top, depth;         // screen scale, view size, road top and road depth
   var g, env;                        // the current run and its current level
 
@@ -132,6 +132,8 @@
     $('banner-place').textContent = env.place || '';
     $('banner-keys').innerHTML = env.tip;
     $('banner-touch').innerHTML = env.touch || env.tip;
+    $('banner-pad').innerHTML = env.pad || env.tip;
+    PAD.label();
     banner.hidden = false;
     g.bannerFor = level === g.start ? 6 : 4.5;
   }
@@ -219,6 +221,8 @@
     [].forEach.call(picker.querySelectorAll('button'), function (b, i) { b.disabled = i >= unlocked; b.setAttribute('aria-pressed', false); });
     panel.scrollTop = 0;
     panel.hidden = false;
+    // Keeps a chosen level clear of the buttons, which stay on top while the levels scroll.
+    panel.style.scrollPaddingTop = panel.querySelector('.actions').offsetHeight + 12 + 'px';
     again.focus();
   }
 
@@ -518,17 +522,20 @@
     g.bannerFor -= dt;
     if (g.bannerFor < 0) banner.hidden = true;
 
-    g.boosting = !!held.boost && g.fuel > 0;
+    var lean = PAD.stick;
+    // The stick steers gently or hard. Leaning it well over to a side brakes or speeds up.
+    var fast = held.fast || lean.x > 0.5, slow = held.slow || lean.x < -0.5;
+    g.boosting = (held.boost || PAD.down(2) || PAD.down(7)) && g.fuel > 0;
     if (g.boosting) g.fuel = Math.max(0, g.fuel - dt * 0.42);
     else if (touch.matches) held.boost = false; // An empty tank switches the Boost button off.
     var cruise = cruising(g.level) + (g.x - g.from) / (g.finish - g.from) * 60;
-    var target = cruise * (g.boosting ? 1.65 : held.fast ? 1.3 : held.slow ? 0.62 : 1) * g.drag;
+    var target = cruise * (g.boosting ? 1.65 : fast ? 1.3 : slow ? 0.62 : 1) * g.drag;
     g.speed += (target - g.speed) * Math.min(1, dt * (g.boosting || g.drag < 1 ? 6 : 3));
     g.drag = 1; g.climb = null;
     g.x += g.speed * dt;
-    g.screenX += (vw * (seat() + (g.boosting ? 0.14 : held.fast ? 0.1 : held.slow ? -0.1 : 0)) - g.screenX) * Math.min(1, dt * 2);
+    g.screenX += (vw * (seat() + (g.boosting ? 0.14 : fast ? 0.1 : slow ? -0.1 : 0)) - g.screenX) * Math.min(1, dt * 2);
 
-    var want = (held.down ? 340 : 0) - (held.up ? 340 : 0);
+    var want = (held.down ? 340 : 0) - (held.up ? 340 : 0) || lean.y * 340;
     if (want) touchY = null;
     else if (touchY !== null) want = clamp((touchY - g.y) * Math.min(10, env.grip * 1.6), -400, 400);
     g.vy += (want - g.vy) * Math.min(1, dt * (g.z > 0 ? Math.min(6, env.grip) : env.grip));
@@ -1319,6 +1326,35 @@
       finger = null;
     });
   });
+
+  // Controllers. On the panel and the start page, the stick moves between buttons and A presses one.
+  function padPress(i) {
+    SOUND.wake();
+    if (state === 'closed') {
+      if (i === 9) open(); else if (i === 1) document.querySelector('.start a').click();
+      return i !== 0;
+    }
+    if (state === 'playing') {
+      if (i === 0) jump(); else if (i === 1) honk(); else if (i === 9) pause();
+      return true;
+    }
+    // Buttons mashed in the final moment don't skip the result.
+    if (state === 'over' && performance.now() - endedAt < 700) return true;
+    if (i === 9) go(); else if (i === 1 && state === 'paused') resume();
+    return i !== 0;
+  }
+  PAD.start({
+    choices: function () {
+      if (state === 'playing') return null;
+      return [].filter.call((state === 'closed' ? page : panel).querySelectorAll('button, a'), function (b) { return !b.disabled && b.offsetWidth; });
+    },
+    first: function () { return state === 'closed' ? playButton : again; },
+    press: padPress,
+    change: function () { if (state !== 'closed') resize(); }, // The touch buttons come and go.
+    lost: pause
+  });
+
+  // The touch buttons.
   function pad(id, down, up) {
     var b = $(id);
     b.addEventListener('pointerdown', function (e) { e.preventDefault(); b.classList.add('down'); down(); });
@@ -1347,7 +1383,7 @@
     b.setAttribute('aria-label', 'Start at level ' + (i + 1) + ', ' + l.name);
     b.addEventListener('click', function () {
       if (state !== 'over' && state !== 'paused') return;
-      if (!touch.matches) { play(i + 1); return; }
+      if (!touch.matches || PAD.using()) { play(i + 1); return; }
       // Fingers can't hover to see the name, so the first tap chooses and the main button starts.
       picked = picked === i + 1 ? 0 : i + 1;
       [].forEach.call($('game-tiles').children, function (t, n) { t.setAttribute('aria-pressed', n + 1 === picked); });

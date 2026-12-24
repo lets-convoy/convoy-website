@@ -25,13 +25,17 @@
       if (score) add(words, 'em', 'Your best: ' + score.toLocaleString());
       if (!i) {
         var hint = add(words, 'span'); hint.className = 'hint';
-        hint.append('Press '); add(hint, 'kbd', 'Space'); hint.append(' to play');
+        hint.append('Press ');
+        add(hint, 'kbd', 'Space').className = 'keys';
+        var button = add(add(hint, 'span'), 'kbd');
+        button.parentNode.className = 'pad'; button.dataset.pad = 0;
+        hint.append(' to play');
       }
     });
   }
   fill();
   // Coming back with the Back button can show the old page, so read the scores again.
-  window.addEventListener('pageshow', function (e) { if (e.persisted) fill(); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) { fill(); window.CONVOY_PAD.label(); } });
 
   window.addEventListener('keydown', function (e) {
     if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -39,5 +43,11 @@
     // A card you have tabbed to wins over the first one.
     var card = e.target.closest && e.target.closest('#games a') || list.querySelector('a');
     if (card) card.click();
+  });
+
+  // Controllers: the stick moves between cards, and A opens one.
+  window.CONVOY_PAD.start({
+    choices: function () { return [].slice.call(list.querySelectorAll('a')); },
+    first: function () { return list.querySelector('a'); }
   });
 })();

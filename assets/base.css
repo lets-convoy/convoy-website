@@ -94,6 +94,10 @@ button {
 
 button:hover { background: var(--slate); }
 :focus-visible { outline: 3px solid #A9672F; outline-offset: 3px; }
+/* While a controller is in use (pad.js) */
+.using-pad :is(button, a):focus { outline: 3px solid #A9672F; outline-offset: 3px; }
+.pad { display: none; }
+.using-pad .pad { display: inline; }
 
 kbd {
   display: inline-block;
