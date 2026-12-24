@@ -14,9 +14,41 @@ window.CONVOY_GAMES = [
     best: ['hold-the-pass-best-ophir', 'hold-the-pass-best-mesa', 'hold-the-pass-best-winter']
   },
   {
-    folder: 'bad-road',
-    name: 'Bad Road',
+    folder: 'mind-the-gap',
+    name: 'Mind the Gap',
     about: 'Everyone adds a piece to the trail. Then everyone has to drive it. For 1 to 4 people, on one device or online.',
     picture: 'cover.png' // Only needed if it isn't picture.png.
+  },
+  {
+    folder: 'switchback',
+    name: 'Switchback',
+    about: 'Every truck behind drives your exact line. Cut a corner too tight and you lose the last one.'
+  },
+  {
+    folder: 'last-light',
+    name: 'Last Light',
+    about: 'Eight trucks are stranded in the dark. Find them and tow them home before your fuel runs out.',
+    best: ['last-light-best']
+  },
+  {
+    folder: 'trail-boss',
+    name: 'Trail Boss',
+    about: 'Three trucks, one camp. Push, jump and tow your way there in 27 puzzles.'
+  },
+  {
+    folder: 'winch-out',
+    name: 'Winch Out',
+    about: 'Get three trucks over ledges, mud and boulders with gas, brakes and a winch. Don’t roll one.',
+    best: ['winch-out-best']
+  },
+  {
+    folder: 'supply-line',
+    name: 'Supply Line',
+    about: 'Draw the roads, send the trucks and build a bridge. Then untangle the traffic.'
+  },
+  {
+    folder: 'trail-crew',
+    name: 'Trail Crew',
+    about: 'Clear an old trail network, haul home the wood and rock, and build up your truck and camp. For 1 to 4 people.'
   }
 ];

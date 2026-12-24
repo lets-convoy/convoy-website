@@ -1,0 +1,152 @@
+# Convoy website
+
+A small arcade of off-road games at https://letsconvoy.dev. Plain HTML, CSS and JavaScript, with no build step, framework or packages. Read `README.md` first for the layout and the rules for adding a game, and a game's own `README.md` before changing it. This file covers what those don't: the look, and what we learned making the games.
+
+**Pushing to `main` puts it live, and this repo is public.** Work on a branch, and merge when the owner says so. Never commit private details.
+
+## The idea
+
+Trucks travel together, and you get all of them home. Usually it's three, driven by one person. In the party games each player has their own. Every game keeps the trucks, the trails and the look, and changes what you do. A new game needs its own answer to "what does being a convoy mean here?": following your exact line, towing each other, being pushed into a trap, or being the mountain that stops them.
+
+Trails, stages and mountains are named after real off-road places or sound like them. The tone is warm and dry. Losing a truck is a comic tumble, never gory.
+
+## The look
+
+Everything comes from `assets/convoy-logo.svg`: three trucks climbing a mountain pass, drawn as flat shapes like an old national park poster. When unsure, open the logo and match it.
+
+| Color | Used for |
+| --- | --- |
+| `#F3E6CB` cream | Sky, page background, panels |
+| `#FBF6EA` pale | Outlines, truck windows, sun, cards |
+| `#22333F` night | Text, borders, main buttons, nearest mountains |
+| `#111B22` | Tires and the darkest details |
+| `#3C5361` slate | Middle mountains, quieter text |
+| `#8FA3AB` mist | Farthest mountains, metal, wheel spokes |
+| `#E0A23A` ochre | Trail surface, highlights |
+| `#C98529` | Lower ground |
+| `#A9672F` rust | Trail edge, focus rings, scores |
+
+Red (`#A3352A`) is for danger, plus small props that are red in real life, such as flags and fuel cans.
+
+- **Flat color only.** No gradients, blurs, soft shadows or textures on objects. The one exception is light and weather, such as headlights, darkness and fog. Depth comes from layers: far mountains pale, near ones dark, then two or three bands of ground.
+- **One outline.** Every solid object has the same thin pale outline: trucks, rocks, trees, animals, cans, signs. Sky, mountains, ground, water and holes have none. Use the `outlined(paint)` helper in a game's `draw.js` (in `game.js` for Convoy). It draws the shape twice, so the outline sits around the whole object and stays the same width at any scale. Never outline shapes by hand. That is how some ended up with outlines and others without.
+- **On snow** the pale outline disappears, so it turns blue-gray (`#7390A0`).
+- **The trucks** are Rust (a short jeep), Slate (a long wagon) and Ochre (a dark pickup with an ochre rack). Keep their shapes and colors so people know them from game to game. A game can add trucks, such as Switchback's long flatbed, and the party games let players choose a truck and color, but never the same color twice. The original art is in `assets/scene.js`.
+- **Other landscapes** are recolors of the same layers, not new styles. `games/convoy/levels/themes.js` has ten, including red rock, snow, dunes and night. Start from those.
+- **Type** is Rokkitt, a slab serif, from `assets/`: 800 for titles, 500 to 700 for the rest. Sentence case.
+- **Panels and buttons** have rounded corners and a thick night-colored border. Main buttons are filled, others outlined. In a night game, swap it: dark panels with a cream border. Icons are simple inline SVGs, not emoji. Emoji are only for shared results.
+- **Motion** is small and physical: bouncing suspension, dust, a tow rope going tight. Calm it when `prefers-reduced-motion` is set.
+- **Light at night:** draw the scene fully lit, then cover it with a dark canvas that has the light cut out. Outlines then show only where light falls. Soft glows with one crisp headlight edge look better than stepped rings.
+- **Things act the way they look.** A bear that only nudged a truck felt wrong, so now it wrecks it. New art for a stage isn't enough: its pieces should behave differently too.
+
+## How a game is built
+
+Copy the structure of `games/hold-the-pass/`. Most later games did. Don't copy Convoy's: it came first, and keeps everything in one file with unseeded chance and uneven time steps.
+
+- `sim.js` holds the rules, with no drawing and no page access, and its tuning in tables at the top. `draw.js` draws. `game.js` handles input, screens and the frame loop. `share.js` and `sound.js` are adapted per game.
+- Run physics in small fixed steps, and keep chance out of the physics. Where a game needs surprises, use a seeded random number. The same input then gives the same run, so scripts can play the game, hints and computer players can use the real rules, and bugs can be repeated.
+- Expose a small `window.<NAME>_GAME` object so tests can see the state.
+- Limit the canvas to a pixel ratio of 2. If a phone can't keep up, draw fewer pixels. Many small outlined objects are slow, so draw them once to a spare canvas and reuse the picture.
+- Pause and go quiet when the page is hidden. A game with no clock only needs to go quiet.
+- `localStorage` can be blocked, so wrap it in `try`, and also keep a copy in memory, or the end screen forgets what was just earned. If a game is renamed, keep its old keys and leave a page at the old address that sends people on.
+- Time everything with the game's own clock, drawing and delays included. Mixing in real time made boulders vanish at 2x speed, and a `setTimeout` could lock a game that was paused at the wrong moment.
+- Work out any number shown in two places with one function.
+- In `games.js`, `best` shows the highest saved number. Leave it out if lower is better, such as a time.
+
+## What makes them good to play
+
+- **Playable in seconds.** Space or a tap starts. Teach by playing: one new thing at a time, a one-line tip when it first matters, then combinations.
+- **Always leave a way through.** Generated obstacles keep a lane open, mazes keep a path open, and puzzles and trails are proven solvable by a script.
+- **Warn before you punish.** Show a danger early enough to react, and make the cause of a loss obvious. If the player can't see why they lost, fix the drawing before the difficulty.
+- **Look for the lazy way to win.** Convoy once had a line between two lanes where nothing could hit you. Try doing nothing, holding one button, and hugging an edge.
+- **Losing a truck is a setback, not the end.** The next one takes over, with a moment to react.
+- **Make mechanics touch each other.** Boulders fill gaps, honking moves elk, mud needs a tow. That beats adding another obstacle.
+- **Get harder by combining and tightening,** not only by going faster. Speed also changes spacing and reaction time, so check late levels at their real speed.
+- **Nobody waits long.** In multiplayer, use time limits, and let the computer take over for people who leave.
+
+## Getting the difficulty right
+
+Build the rules and a script that plays them before drawing anything. The first numbers were wrong in almost every game.
+
+- **Look for exploits before tuning.** While Convoy's safe line was open, adding obstacles changed nothing.
+- **Use several scripted players.** A perfect one shows that a level can be beaten. One with slow reactions and mistakes shows how hard it is. Careless ones, and ones who never buy anything, find dead ends.
+- **Measure seconds between decisions, not speed.** Space things by the level's normal speed, so they don't bunch up after a crash.
+- **Measure the longest wait for something new,** not only the total length.
+- **Schedule one of everything a level promises,** then add random extras. Chance alone left some levels without their main feature.
+- **Change grip and visibility in small steps.** They cause the sharpest jumps in difficulty.
+- **Find out what a truck can do unaided,** then build obstacles just past it. Otherwise the new tool is optional.
+- **Prove a puzzle needs its idea:** switch that rule off, and check that it can't be solved.
+- **Try to cheat any shop:** buy, use, then sell.
+- When a script gets stuck, check the script before blaming the level.
+- Run the balance again after any change to a map or path.
+
+## Controls
+
+- Design for phones as their own game, not as a keyboard with buttons on top. Thumbs shouldn't cover the action, and each should have its own job.
+- Detect touch with `matchMedia('(hover: none) and (pointer: coarse)')`, and change the words too: "Tap", not "Press Space".
+- Touch targets are at least 44px. Allow for notches, and lay out upright and sideways phones separately.
+- Keyboard: WASD and arrows both work, M mutes, P pauses. **Escape only pauses or leaves full screen.** It must never throw away a game or the end screen.
+- Ignore the last frantic key presses when a run ends, so nobody skips their score. When a new truck takes over, freeze everything for about a second, or a key still held down sends it over too.
+- On-screen buttons act on `pointerdown`. Phones send no click for a second finger while the first is steering. Use `click` only for the keyboard (`e.detail` is 0).
+- Stop buttons taking keyboard focus (`preventDefault` on `mousedown`), or Space presses them again.
+- A tap that opens a panel can also press whatever appears under the finger. `preventDefault` on `touchend` stops it.
+- Ignore the mouse until it moves after Start or Resume, or the truck swerves toward the button.
+- If players place things on small squares, show a magnifier beside the finger and place on lift.
+- Steering toward a point has no reverse, so let blocked trucks back out by themselves, and leave no gap slightly narrower than a truck.
+
+## Sound
+
+- Use only CC0 recordings, and list each source in `sounds-credits.md`. Horns and fanfares are made in code.
+- Reuse `assets/sounds.js` before looking for more. Recordings are stored as text there so games also work when opened straight from a folder.
+- Sound starts only after the first tap or key press. Every game has a visible mute button.
+- Engine and tire sounds change pitch with speed. If they sound flat, check that first.
+
+## Sharing results
+
+Like Wordle: a short emoji recap that gives nothing away, and a picture with the score. Phones get the share sheet, computers get the clipboard, and the button says "Copied!". Links go to the game's own page. Check that the recap fits a 320px-wide phone.
+
+## Playing online
+
+Mind the Gap and Trail Crew do this. Devices connect directly through PeerJS, which introduces them and carries no game data. Start from their `net.js`.
+
+- Each device drives its own truck, so controls never lag. Only the host decides everything shared, such as pieces, money and scores.
+- **Expect lost messages and dropped connections,** above all when someone switches apps. Guests confirm important messages, and the host repeats them until they do. Sending "start" once left players stuck in the lobby.
+- Give each guest a random key in `sessionStorage`, so they get their seat back after a reload.
+- Never fail silently. Show the player what went wrong, and don't let extras such as sound or full screen stop a game from starting.
+- Treat everything another player sends as untrusted: check numbers, and never put their text into the page as HTML.
+- Players on different versions can't join each other. Raise the version numbers the game's README describes with each release.
+- Players can see each other's internet address, so say so before they connect.
+- Claude.ai artifacts block these connections, so test on a real web address.
+
+## Before you push
+
+1. Run the game's own checks (in its `tests/` or `tools/` folder, listed in its README).
+2. Play the real page in a browser at computer size, on a tablet, on an upright and a sideways phone, and on a small phone both ways (320 × 568 and 568 × 320). Repeat with the longest names, six-digit scores and saved bests. Look for page errors, missing files, sideways scrolling and covered buttons.
+3. Look at screenshots, including with buttons held down. Tests don't notice ugly: one passed on 480 screens with the top bar at the bottom.
+4. Changed something in `assets/`? Check every game, and the front page.
+5. New game? Its card needs a 4:3 picture of real play with no buttons or scores in it. Space on the front page must still open Convoy.
+6. After pushing, check the live site. It takes a minute or so to update.
+
+Testing traps:
+
+- Play whole games through the real page as well as with the rules alone. Each finds bugs the other misses.
+- Test every speed setting, pausing at awkward moments, and removing something that's in use.
+- Use new random seeds for each batch, and check that a test can fail by switching the fix off.
+- A test that can't press a button may have found a real bug.
+- Run timed browser tests one at a time. Side by side they fail falsely.
+- Leave a margin on jumps and other physics limits, because uneven frame rates shift them.
+- Choose layouts by shape as well as width, and give flexible grid tracks `minmax(0, 1fr)`, or a canvas can hold the page too wide.
+- Share and Start must be visible without scrolling.
+
+Scripts can't judge feel, sound or real phones. So far nearly all difficulty tuning rests on scripted players, and Safari is mostly untested. Say what wasn't tested, and ask a person to try it, on an iPhone or iPad if touch, sound or online play changed.
+
+## Working in several sessions
+
+- One game per session and branch. Stay in your game's folder, and propose its `games.js` and README lines for one session to add.
+- Push early and often. Unpushed work is lost if a session stops.
+- Ask before publishing or renaming, and tell the other sessions when `main` changes.
+- Before showing a game, play-test it, and check button sizes, text and icons for overflow.
+
+## Writing
+
+Short, plain and friendly, in the games and in these files. Name things as a player would. Comments explain why, not what.
