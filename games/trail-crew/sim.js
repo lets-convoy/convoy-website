@@ -7,27 +7,27 @@
   // Six kinds of cargo: wood and rock from each part of the map. `pay` is in cents, after the camp has worked on it.
   var KINDS = [
     { name: 'pine', wood: true, pay: 400, tough: 1 }, { name: 'rock', pay: 500, tough: 1.15 },
-    { name: 'juniper', wood: true, pay: 900, tough: 2.6 }, { name: 'red rock', pay: 1100, tough: 3 },
-    { name: 'spruce', wood: true, pay: 1900, tough: 7 }, { name: 'granite', pay: 2300, tough: 8 }
+    { name: 'juniper', wood: true, pay: 1400, tough: 2.2 }, { name: 'red rock', pay: 1700, tough: 2.6 },
+    { name: 'spruce', wood: true, pay: 4000, tough: 5 }, { name: 'granite', pay: 4800, tough: 6 }
   ];
   // Everything for sale. cost[i] is the price in dollars of going from level i to i + 1, and `is` is what each level gives.
   var UP = {
-    bed: { spot: 'garage', name: 'Bigger bed', cost: [30, 120, 380, 1000, 2400], is: [6, 10, 16, 24, 36, 50], tell: 'Holds ' },
-    tank: { spot: 'garage', name: 'Bigger tank', cost: [40, 150, 420, 1000, 2000], is: [70, 115, 180, 270, 380, 520], tell: 'Gas ' },
-    engine: { spot: 'garage', name: 'Faster engine', cost: [35, 140, 420, 1100, 2600], is: [3.6, 4.3, 5, 5.8, 6.6, 7.4], tell: 'Speed ', show: function (v) { return Math.round(v * 10); } },
-    tools: { spot: 'garage', name: 'Better tools', cost: [35, 150, 460, 1200, 2800], is: [1, 1.7, 3, 5, 8.5, 14], tell: 'Power ', show: function (v) { return Math.round(v * 10); } },
-    unload: { spot: 'yard', name: 'Unloading crew', cost: [90, 500], is: [0.22, 0.09, 0.035], says: ['Unloads for you, anywhere in camp', 'Unloads even faster'] },
-    pump: { spot: 'pump', name: 'Bigger free pump', cost: [80, 350, 900], is: [70, 110, 170, 260], tell: 'Free gas up to ' },
-    drums: { spot: 'pump', name: 'Gas at the landings', cost: [650], is: [0, 1], says: ['Buy gas at all four landings'] },
-    splitter: { spot: 'splitter', name: 'Better splitter', cost: [45, 220, 750, 1900], is: [0.4, 0.8, 1.5, 3, 6], tell: 'Logs a minute ', show: function (v) { return Math.round(v * 60); } },
-    crusher: { spot: 'crusher', name: 'Better crusher', cost: [45, 220, 750, 1900], is: [0.4, 0.8, 1.5, 3, 6], tell: 'Rocks a minute ', show: function (v) { return Math.round(v * 60); } },
-    stand: { spot: 'stand', name: 'Bigger stand', cost: [50, 260, 850, 2000], is: [0.6, 1.2, 2.2, 4.5, 9], tell: 'Sales a minute ', show: function (v) { return Math.round(v * 60); } },
-    tents: { spot: 'stand', name: 'More tents', cost: [60, 240, 700, 1700, 3200], is: [0, 10, 20, 35, 50, 70], tell: 'Campers pay +', show: function (v) { return v + '%'; } },
-    helpers: { spot: 'bunk', name: 'Hire a helper', cost: [200, 700, 1800], is: [0, 1, 2, 3], says: ['Hauls what’s left on the trails. You pay for the gas', 'A second helper', 'A third helper'] },
-    rigs: { spot: 'bunk', name: 'Better helper trucks', cost: [250, 900, 2200], is: [8, 14, 22, 34], tell: 'Each holds ' }
+    bed: { spot: 'garage', name: 'Bigger bed', cost: [30, 100, 240, 550, 1200], is: [6, 10, 16, 24, 36, 50], tell: 'Holds ' },
+    tank: { spot: 'garage', name: 'Bigger tank', cost: [40, 100, 220, 480, 950], is: [70, 115, 180, 270, 380, 520], tell: 'Gas ' },
+    engine: { spot: 'garage', name: 'Faster engine', cost: [35, 100, 260, 580, 1200], is: [4.2, 5, 5.9, 6.8, 7.7, 8.6], tell: 'Speed ', show: function (v) { return Math.round(v * 10); } },
+    tools: { spot: 'garage', name: 'Better tools', cost: [35, 110, 270, 600, 1300], is: [1, 1.7, 3, 5, 8.5, 14], tell: 'Power ', show: function (v) { return Math.round(v * 10); } },
+    unload: { spot: 'yard', name: 'Unloading crew', cost: [70, 300], is: [0.22, 0.09, 0.035], says: ['Unloads for you, anywhere in camp', 'Unloads even faster'] },
+    pump: { spot: 'pump', name: 'Bigger free pump', cost: [60, 200, 450], is: [70, 110, 170, 260], tell: 'Free gas up to ' },
+    drums: { spot: 'pump', name: 'Gas at the landings', cost: [300], is: [0, 1], says: ['Buy gas at all four landings'] },
+    splitter: { spot: 'splitter', name: 'Better splitter', cost: [45, 150, 380, 850], is: [0.4, 0.8, 1.5, 3, 6], tell: 'Logs a minute ', show: function (v) { return Math.round(v * 60); } },
+    crusher: { spot: 'crusher', name: 'Better crusher', cost: [45, 150, 380, 850], is: [0.4, 0.8, 1.5, 3, 6], tell: 'Rocks a minute ', show: function (v) { return Math.round(v * 60); } },
+    stand: { spot: 'stand', name: 'Bigger stand', cost: [50, 160, 420, 900], is: [0.6, 1.2, 2.2, 4.5, 9], tell: 'Sales a minute ', show: function (v) { return Math.round(v * 60); } },
+    tents: { spot: 'stand', name: 'More tents', cost: [60, 170, 400, 800, 1400], is: [0, 10, 20, 35, 50, 70], tell: 'Campers pay +', show: function (v) { return v + '%'; } },
+    helpers: { spot: 'bunk', name: 'Hire a helper', cost: [140, 400, 900], is: [0, 1, 2, 3], says: ['Hauls what’s left on the trails. You pay for the gas', 'A second helper', 'A third helper'] },
+    rigs: { spot: 'bunk', name: 'Better helper trucks', cost: [160, 450, 1000], is: [8, 14, 22, 34], tell: 'Each holds ' }
   };
   var ORDER = ['bed', 'tank', 'engine', 'tools', 'unload', 'pump', 'drums', 'splitter', 'crusher', 'stand', 'tents', 'helpers', 'rigs'];
-  var GAS = 14;            // Cents for each unit of gas past the free fill.
+  var GAS = 8;             // Cents for each unit of gas past the free fill.
   var BLOCK = 1.75, TOUCH = 1.1, REACH = 2.5, NEAR = 3.4, SPOT = 1.7;
   var CREW = 4;            // Most people in one world.
   var YARD = MAP.spots.yard, PUMP = MAP.spots.pump, BUNK = MAP.spots.bunk, GATE = MAP.nodes[0];
@@ -123,7 +123,7 @@
     s.bed += has.cabin ? 3 : 0; s.use = has.arch ? 0.85 : 1; s.tools *= has.falls ? 1.2 : 1; s.engine *= has.spring ? 1.1 : 1;
     s.free = Math.min(s.tank, s.pump + (has.lake ? 60 : 0));
     s.pay = 1 + s.tents / 100 + (has.elk ? 0.1 : 0) + (has.balance ? 0.1 : 0) + (has.summit ? 0.25 : 0);
-    s.haul = [4, 4.6, 5.4, 6.4][up.rigs];
+    s.haul = [4.6, 5.4, 6.4, 7.4][up.rigs];
     this.on = MAP.edges.map(function () { return []; });
     MAP.blocks.forEach(function (b, i) { if (self.left[i] > 0) self.on[b.e].push(i); });
     this.home = this.field(0, 0);
@@ -440,14 +440,18 @@
     this.busy[2] += dt * s.stand * (spots.indexOf('stand') >= 0 ? 2 : 1);
     while (this.busy[2] >= 1 && (sell = best(this.ready)) >= 0) { this.busy[2]--; this.ready[sell]--; this.count.sold[sell]++; var c = this.worth(sell); this.earn(c); this.tell('sold', { kind: sell, cents: c }); }
   };
-  // Wind drops a few branches and stones on open trails, so there is always something to haul.
+  // Wind drops a few branches and stones on open trails, so there is always something to haul and money to be made.
   W.blow = function (dt) {
     this.wind -= dt;
     if (this.wind > 0) return;
-    this.wind = 22;
-    var self = this, spots = MAP.falls.filter(function (f) { return self.open(f.e, f.s) && !self.piles.some(function (p) { return Math.hypot(p.x - f.x, p.y - f.y) < 1; }); });
-    var out = this.piles.filter(function (p) { return p.wind; }).length;
-    if (!spots.length || out >= 5) return;
+    this.wind = 20 / Math.max(1, Math.min(CREW, this.trucks.length));
+    var self = this, reach = (this.stats.free - 10) / 2, near = 0, out = 0;
+    var spots = MAP.falls.filter(function (f) { return self.open(f.e, f.s) && !self.piles.some(function (p) { return Math.hypot(p.x - f.x, p.y - f.y) < 1; }); });
+    function close(f) { return self.toHome(f.x, f.y) < reach; }
+    this.piles.forEach(function (p) { if (p.wind) { out++; if (close(p)) near++; } });
+    // Some always land within reach of the free fill, and a bigger crew gets more.
+    if (near < 3 + this.trucks.length) spots = spots.filter(close); else if (out >= 7 + this.trucks.length) return;
+    if (!spots.length) return;
     var f = spots[Math.floor(this.roll() * spots.length)], n = 2 + Math.floor(this.roll() * 3), list = [];
     while (n--) { var k = f.grade * 2 + (this.roll() < 0.6 ? 0 : 1); list.push(k); this.count.made[k]++; }
     this.spill(f.x, f.y, list); this.piles[this.piles.length - 1].wind = 1;

@@ -127,7 +127,7 @@
         var start = e.a === 0 ? 8 : 6, room = e.len - start - 6;
         s = many === 1 ? start + room * (0.35 + roll() * 0.3) : start + room * (i + 0.25 + roll() * 0.5) / many;
         var p = along(e.id, s), g = grade(p.y), big = roll(), near = -p.y < 40;
-        var n = near ? 4 + Math.round(big * 3) : g === 0 ? 6 + Math.round(big * 6) : g === 1 ? 9 + Math.round(big * 9) : 13 + Math.round(big * 13);
+        var n = near ? 4 + Math.round(big * 3) : g === 0 ? 6 + Math.round(big * 6) : g === 1 ? 8 + Math.round(big * 8) : 9 + Math.round(big * 11);
         blocks.push({ e: e.id, s: s, x: p.x, y: p.y, dx: p.dx, dy: p.dy, kind: g * 2 + (roll() < 0.52 ? 0 : 1), n: n });
       }
       // Somewhere the wind can drop branches and rocks later on.
