@@ -11,7 +11,7 @@
   var cam = { x: 0, y: 0 }, zoom = 1, dpr = 1, stick = null, keys = {}, fx = [], hits = {}, said = {}, tipFor = 0, tipKey = '', shotFor = 0, shown = 0, offers = [], cardKey = '', shake = 0, quietFor = 0, reachKey = '';
   // While playing together: { host, ids: { connection: truck number }, sent: what everyone has, out: news to pass on }
   var net = null;
-  var swungAt = -9, askedMap = 0;
+  var swungAt = -9, askedMap = 0, mapWait = 0;
 
   function dollars(cents) { return '$' + Math.floor(cents / 100).toLocaleString('en-US'); }
   function store(v) { try { if (v === null) Object.keys(localStorage).forEach(function (k) { if (k.indexOf(KEY) === 0) localStorage.removeItem(k); }); else localStorage.setItem(KEY, v); } catch (e) {} }
@@ -81,9 +81,38 @@
   }
   function chart() {
     if (state !== 'playing') return;
-    state = 'paused'; if (!net) SOUND.quiet(); show('map', M.name, w.cleared + ' of ' + M.blocks.length + ' cleared, map ' + (w.map + 1) + ' of ' + M.names.length, 'Back to driving', ['map', 'go'].concat(w.reached && !guest() ? ['maps'] : [])); places(); sketch();
+    state = 'paused'; if (!net) SOUND.quiet(); show('map', M.name, w.cleared + ' of ' + M.blocks.length + ' cleared, map ' + (w.map + 1) + ' of ' + M.names.length + shut(), 'Back to driving', ['map', 'go'].concat(w.reached && !guest() ? ['maps'] : [])); places(); sites(); sketch();
   }
   function found() { return Object.keys(w.found).length; }
+  // What New Game+ still wants before it opens the next map, if the trails aren't what's in the way.
+  function shut() {
+    var n = w.waiting().length, next = M.names[w.map + 1];
+    return n && w.cleared === M.blocks.length ? '. Build ' + (n > 1 ? 'both campsites' : 'the last campsite') + ' to level ' + S.LEVELS + (next ? ' to go on to ' + next : ' to finish') : '';
+  }
+  // Each campsite on this map: how far it's built, what it still sells, and a free tow there.
+  var sitesKey = '';
+  function sites() {
+    var box = $('sites'), t = mine(), list = M.photos.map(function (p) {
+      var n = w.found[p.id] || 0, buy = n ? w.toBuy(p.id) : 0;
+      return { to: p.id, name: V.list[p.id].camp, done: n === S.LEVELS && !buy, small: (n ? 'Level ' + n + ' of ' + S.LEVELS : 'Not open yet') + (buy ? ' · ' + buy + ' to buy' : n === S.LEVELS ? ' · all built' : '') };
+    });
+    list.unshift({ to: 'home', name: 'Home camp', small: '' });
+    list.forEach(function (o) { o.can = !!t && w.canHop(t, o.to); o.here = !!t && (o.to === 'home' ? M.inCamp(t.x, t.y) : w.atCamp(t) === o.to); });
+    // Campsites left behind with work still to do.
+    var left = Object.keys(S.CAMPS).filter(function (id) { var m = M.campMap[id], n = w.found[id] || 0; return m !== w.map && m <= w.reached && (n < S.LEVELS || w.toBuy(id)); }).map(function (id) { return V.list[id].camp + ' (' + M.names[M.campMap[id]] + ')'; });
+    var key = JSON.stringify([list, left]);
+    if (key === sitesKey && box.firstChild) return;
+    sitesKey = key; box.textContent = '';
+    list.forEach(function (o) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.disabled = !o.can; b.className = o.done ? 'done' : '';
+      b.append(document.createElement('strong'), document.createElement('small'), document.createElement('b'));
+      b.children[0].textContent = o.name; b.children[1].textContent = o.small; b.children[2].textContent = o.here ? 'You’re here' : o.can ? 'Free tow' : '';
+      b.addEventListener('click', function () { play(); ask('hop', o.to); });
+      box.appendChild(b);
+    });
+    if (left.length) { var p = document.createElement('p'); p.textContent = 'Also unfinished: ' + left.join(', ') + '.'; box.appendChild(p); }
+  }
   // Any map that's been opened can be gone back to, from camp or once it's clear.
   function places() {
     var box = $('maps'), t = mine(), free = t && (M.inCamp(t.x, t.y) || w.cleared === M.blocks.length); box.textContent = '';
@@ -97,7 +126,7 @@
   }
   function sketch() {
     var c = $('map').querySelector('canvas');
-    var wide = $('map').clientWidth, high = Math.max(110, root.clientHeight - (root.clientHeight < 520 ? 190 : 270) - (w.reached && !guest() ? 54 : 0)), size = Math.min(wide, high * 0.94); reach();
+    var wide = $('map').clientWidth, high = Math.max(110, root.clientHeight - (root.clientHeight < 520 ? 190 : 270) - (w.reached && !guest() ? 54 : 0) - (root.clientHeight < 520 ? 0 : $('sites').offsetHeight)), size = Math.min(wide, high * 0.94, root.clientHeight < 520 && wide > high ? wide * 0.45 : wide); reach();
     c.style.width = size + 'px'; c.style.marginInline = 'auto'; c.width = size * dpr; c.height = size * 1.06 * dpr; D.chart(c, w, me);
   }
   function finish() {
@@ -136,7 +165,7 @@
   function card() {
     var t = mine(), list = [], words = '', spot = t && w.atSpot(t), land = t && w.atLanding(t), p = t && w.partner(t);
     if (!t || t.tow) words = t ? 'The tow truck has you. Hold on.' : '';
-    else if (t.out) { words = 'Out of gas. ' + (t.cargo.length ? 'A tow leaves half your load here on the trail.' : 'A tow takes you back to camp.') + (w.trucks.length > 1 ? ' A friend can also share theirs.' : ''); list.push({ name: 'Call a tow', act: ['tow'] }); }
+    else if (t.out) { words = 'Out of gas. ' + (t.cargo.length ? 'A tow leaves half your load here on the trail.' : 'A tow takes you back to camp.') + (w.trucks.length > 1 ? ' A friend can also share theirs.' : ''); list.push({ name: 'Call a tow', act: ['tow'] }); if (w.atCamp(t)) list.push({ name: 'Free tow', small: 'Pick where on the trail map', act: ['chart'] }); }
     else if (spot) {
       var send = null;
       S.ORDER.forEach(function (k) {
@@ -172,6 +201,7 @@
         if (stars < S.LEVELS) list.push(playCard(id));
         if (kept(id)) list.push({ name: 'Your picture', small: 'From ' + v.game, act: ['look', id] });
       }
+      if (list.length < 4) list.push({ name: 'Free tow', small: 'To camp or a campsite', act: ['chart'] });
     } else if (land) {
       var name = M.landings[land.id - 1].name, there = S.sum(land.n);
       words = name + (there ? ': ' + there + ' waiting. ' : '. ') + (w.up.helpers ? 'Helpers haul from here.' : 'Leave a load here and come back for it, or hire a helper to.') + (w.stats.drums ? ' Gas is ' + S.GAS + '¢ each.' : '');
@@ -193,7 +223,7 @@
     while (old.length > list.length) old[old.length - 1].remove();
     if (had >= 0 && !box.contains(document.activeElement)) view.focus({ preventScroll: true });
   }
-  function press(i) { var o = offers[i]; if (!o || o.most) return; if (o.price > w.money) { SOUND.no(); tip('You need ' + dollars(o.price - w.money + 99) + ' more for that.', 2.5); return; } if (o.act[0] === 'visit') visit(o.act[1]); else if (o.act[0] === 'look') look(o.act[1]); else ask(o.act[0], o.act[1]); }
+  function press(i) { var o = offers[i]; if (!o || o.most) return; if (o.price > w.money) { SOUND.no(); tip('You need ' + dollars(o.price - w.money + 99) + ' more for that.', 2.5); return; } if (o.act[0] === 'visit') visit(o.act[1]); else if (o.act[0] === 'look') look(o.act[1]); else if (o.act[0] === 'chart') chart(); else ask(o.act[0], o.act[1]); }
 
   // ---------- Campgrounds ----------
 
@@ -244,8 +274,8 @@
     var t = mine(), c = w.count, camp, arrow = null, words = '';
     if (!t || t.tow || t.out) return { words: '' };
     camp = M.inCamp(t.x, t.y); reach();
-    function home(x, y) { if (camp || M.inCamp(t.x, t.y)) return { x: x, y: y }; var n = M.nearest(t.x, t.y), legs = w.home.path(n.e, n.s); if (!legs || S.length(legs) < 4) return { x: x, y: y }; return S.onPath(legs, 4); }
-    var yard = M.spots.yard, spent = c.spent > 0, need = w.toHome(t.x, t.y);
+    function home(x, y, to) { if (camp || M.inCamp(t.x, t.y)) return { x: x, y: y }; var n = M.nearest(t.x, t.y), legs = (to || w.home).path(n.e, n.s); if (!legs || S.length(legs) < 4) return { x: x, y: y }; return S.onPath(legs, 4); }
+    var yard = M.spots.yard, spent = c.spent > 0, fuel = w.toFuel(t.x, t.y), need = fuel.d;
     var key = pad ? PADS[pad][6] : touch.matches ? 'the big button' : 'Space', early = !w.map && c.trips < 4, task = w.task(t), hut = !w.map && !camp ? null : w.atSpot(t);
     if (!w.map && !w.cleared && !c.trips && !S.sum(w.raw)) {
       if (task === 'break') words = c.made[0] ? 'Keep going. ' + w.left[0] + ' to break off.' : 'Press ' + key + ' to swing. Hit again as the rings meet: clean hits count far more.';
@@ -257,9 +287,10 @@
     else if (camp && early && !spent && S.sum(w.ready) && w.money < 2000) { words = hut === 'stand' ? 'Serve the campers. Keep the beat.' : 'Firewood’s ready. Sell it at the Stand.'; if (hut !== 'stand') arrow = { x: M.spots.stand[0], y: M.spots.stand[1] }; }
     else if (!spent && w.money >= 2000 && c.trips < 14) { words = 'You can afford better tools. Park at Tools.'; arrow = home(M.spots.shop[0], M.spots.shop[1]); if (hut === 'shop') { words = 'Pick one.'; arrow = null; } }
     else if (c.trips < 3 && camp && t.gas < w.stats.free - 8) { words = 'Fill up before you go. This much gas is free.'; arrow = { x: M.spots.pump[0], y: M.spots.pump[1] }; }
-    else if (!camp && need > 0 && t.gas < need * 1.12 + 5) { words = t.gas < need ? 'You might not make it back.' : 'Low on gas. Head back now.'; arrow = home(0, -6); arrow.color = '#A3352A'; if (!said.low) { said.low = 1; SOUND.full(); } }
+    else if (!camp && need > 0 && t.gas < need * 1.12 + 5) { var camped = fuel.field !== w.home; words = t.gas < need ? 'You might not make it back.' : camped ? 'Low on gas. A campsite is closest.' : 'Low on gas. Head back now.'; arrow = home(0, -6, fuel.field); arrow.color = '#A3352A'; if (!said.low) { said.low = 1; SOUND.full(); } }
     else if (!camp && t.cargo.length >= w.stats.bed) { words = c.trips < 8 && task !== 'break' ? 'Your truck is full. Take it home.' : ''; arrow = home(yard[0], yard[1]); }
-    else if (camp && !w.won && !w.reach.some(function (d) { return d && d * 2 * w.stats.use < w.stats.tank - 6; }) && t.gas > w.stats.free * 0.8) words = 'Everything still in the way is a long drive out. A bigger tank gets you there and back.';
+    else if (camp && shut()) words = shut().slice(2) + '.';
+    else if (camp && !w.won && !w.plus && !w.reach.some(function (d) { return d && d * 2 * w.stats.use < w.stats.tank - 6; }) && t.gas > w.stats.free * 0.8) words = 'Everything still in the way is a long drive out. A bigger tank gets you there and back.';
     else if (w.won && state === 'playing') words = '';
     if (camp) said.low = 0;
     return { words: words, arrow: arrow };
@@ -321,9 +352,10 @@
       else if (e.type === 'move') { if (close) { if (e.kind !== undefined) fx.push({ type: 'fly', x: e.x, y: e.y, u: e.u, v: e.v, kind: e.kind, age: 0, life: 0.26 }); SOUND.load(); } }
       else if (e.type === 'unload') { if (close) { SOUND.unload(!(e.kind % 2)); fx.push({ type: 'fly', x: e.x, y: e.y, u: -5.8, v: e.kind % 2 ? -3 : -4.9, kind: e.kind, age: 0, life: 0.3 }); } }
       else if (e.type === 'sold') { bill += e.cents; if (Math.abs(cam.x) < 13 && cam.y > -16) SOUND.sold(); }
-      else if (e.type === 'open') { SOUND.open(); puff(e.x, e.y, 22, 3); if (close) shake = 1; if (w.cleared < M.blocks.length) tip(w.cleared === 1 ? 'That trail is open for good.' : 'Trail open. ' + w.cleared + ' of ' + M.blocks.length + '.', 3); save(); }
+      else if (e.type === 'open') { SOUND.open(); puff(e.x, e.y, 22, 3); if (close) shake = 1; if (w.cleared === M.blocks.length && shut()) tip(shut().slice(2) + '.', 8); else if (w.cleared < M.blocks.length) tip(w.cleared === 1 ? 'That trail is open for good.' : 'Trail open. ' + w.cleared + ' of ' + M.blocks.length + '.', 3); save(); }
       else if (e.type === 'photo') { SOUND.photo(); pic(e.i); save(); }
       else if (e.type === 'stars') { SOUND.photo(); tip(V.list[e.camp].camp + ' is level ' + e.n + '. There’s more to build there.', 4); save(); }
+      else if (e.type === 'hop') { if (self) { var th = mine(); if (th) { cam.x = th.x; cam.y = th.y; } cardKey = ''; SOUND.wake(); } }
       else if (e.type === 'bought') { SOUND.buy(); var u = S.UP[e.id], s = M.spots[u.spot] || [mine().x, mine().y]; word(s[0], s[1] - 0.4, SITES[e.id] + '!'); puff(s[0], s[1], 12, 2.6); save(); }
       else if (e.type === 'hired') { if (e.cents) word(e.x, e.y, '−' + dollars(e.cents + 99) + ' gas'); }
       else if (e.type === 'gas') { word(e.x, e.y, '+' + e.n + ' gas'); SOUND.gas(); }
@@ -362,8 +394,10 @@
     last = now; requestAnimationFrame(tick);
     if (!w) return;
     readPads(dt);
-    if (state === 'playing' || net) advance(dt);
+    var looking = state === 'paused' && page === 'map';
+    if (state === 'playing' || looking || net) advance(dt);
     if (state !== 'paused' || net) { clock += dt; effects(dt); }
+    if (looking && (mapWait -= dt) <= 0) { mapWait = 0.1; reach(); sites(); D.chart($('map').querySelector('canvas'), w, me); }
     if (askedMap && clock > askedMap && state === 'playing') { askedMap = 0; mapped(); }
     if (state === 'playing') { hud(dt); saved += dt; if (saved > 4) save(); }
     if (state !== 'over' && state !== 'visit' && !(state === 'paused' && !net && page && painted)) paint(dt);
@@ -391,7 +425,7 @@
     if (!t) return;
     shown += (w.money - shown) * Math.min(1, dt * 9); if (Math.abs(shown - w.money) < 60) shown = w.money;
     text('money', dollars(shown)); $('money').classList.toggle('big', dollars(shown).length > 9); text('done', w.cleared + '/' + M.blocks.length + ' ' + M.name);
-    var need = w.toHome(t.x, t.y), camp = M.inCamp(t.x, t.y), low = !camp && t.gas < need * 1.12 + 5, bar = gas.children[1], b = gas.lastElementChild;
+    var need = w.toFuel(t.x, t.y).d, camp = M.inCamp(t.x, t.y), low = !camp && t.gas < need * 1.12 + 5, bar = gas.children[1], b = gas.lastElementChild;
     width(bar.children[0], t.gas / w.stats.tank); bar.children[1].hidden = camp || need === Infinity; bar.children[1].style.left = Math.min(100, need / w.stats.tank * 100) + '%';
     if (gas.classList.contains('low') !== low) gas.classList.toggle('low', low);
     var g = String(Math.ceil(t.gas)); if (b.textContent !== g) b.textContent = g;
@@ -664,7 +698,7 @@
   $('plus').addEventListener('click', function () {
     var b = $('plus'); if (w.time > 5 && !b.sure) { b.sure = true; b.textContent = 'Erase this game and start?'; return; }
     if (net) endNet(); store(null); w = new S.World(); w.newPlus(); w.join(1, ''); me = 1; state = 'menu'; reachKey = ''; play(); save();
-    tip('New Game+. Everything is yours but the helpers, who cost more to hire. Change maps from the trail map at camp.', 8);
+    tip('New Game+. You keep every upgrade but helpers. Build each campsite up to move on, and watch your gas.', 8);
   });
   $('leave').addEventListener('click', save);
   // A clicked button gives the keyboard back to the truck.
