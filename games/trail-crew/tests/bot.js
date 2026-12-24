@@ -26,7 +26,7 @@ Bot.prototype.reach = function (i) {
 };
 Bot.prototype.choose = function () {
   var w = this.w, st = w.stats, range = (this.me().gas * 0.94 - 6) / st.use / 2, self = this, list = [];
-  w.left.forEach(function (n, i) { if (n) { var r = self.reach(i); if (r) { r.work = n * S.KINDS[M.blocks[i].kind].tough / st.tools; r.v = 2.5 * Math.min(n, st.bed) * w.worth(M.blocks[i].kind) / (r.d * 2 / st.engine + Math.min(n, st.bed) * S.KINDS[M.blocks[i].kind].tough / st.tools + 12); list.push(r); } } });
+  w.left.forEach(function (n, i) { if (n) { var r = self.reach(i); if (r) { r.work = n * S.KINDS[M.blocks[i].kind].tough / st.tools; r.v = (w.cleared > 50 ? 9 : 2.5) * Math.min(n, st.bed) * w.worth(M.blocks[i].kind) / (r.d * 2 / st.engine + Math.min(n, st.bed) * S.KINDS[M.blocks[i].kind].tough / st.tools + 12); list.push(r); } } });
   w.piles.forEach(function (p) { if (p.land) return; var n = M.nearest(p.x, p.y), f = w.home.from(n.e, n.s); if (f.d < Infinity) { var c = Math.min(S.sum(p.n), st.bed); list.push({ d: f.d, x: p.x, y: p.y, pile: p.id, v: c * w.worth(S.best(p.n)) / (f.d * 2 / st.engine + 14) }); } });
   if (this.o.careless) return list[Math.floor(this.roll() * list.length)];
   // Pictures are worth going for as soon as they can be reached.

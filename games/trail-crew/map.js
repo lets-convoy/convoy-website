@@ -42,9 +42,9 @@
     { at: 'p8', id: 'summit', name: 'The Summit', pay: 1000, perk: 'Campers pay 25% more' }
   ];
   // Camp is a long clearing south of the gate. Each spot is somewhere to park.
-  var CAMP = { x: 0, y0: -5, y1: 8.6, r: 5.6 };
+  var CAMP = { x: 0, y0: -5, y1: 8.6, r: 4.6 };
   var SPOTS = {
-    yard: [-3.4, -4.4], pump: [3.4, -4.4], splitter: [-3.4, 0.8], stand: [3.4, 0.8], crusher: [-3.4, 6], garage: [3.4, 6], bunk: [0, 10.8]
+    yard: [-2.5, -4.2], pump: [2.5, -4.2], splitter: [-2.5, 0.6], stand: [2.5, 0.6], crusher: [-2.5, 5.4], garage: [2.5, 5.4], bunk: [0, 10]
   };
   var RED = 66, SNOW = 122; // How far north the red rock and the snow start.
 

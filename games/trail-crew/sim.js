@@ -28,9 +28,9 @@
   };
   var ORDER = ['bed', 'tank', 'engine', 'tools', 'unload', 'pump', 'drums', 'splitter', 'crusher', 'stand', 'tents', 'helpers', 'rigs'];
   var GAS = 8;             // Cents for each unit of gas past the free fill.
-  var BLOCK = 1.75, TOUCH = 1.1, REACH = 2.5, NEAR = 3.4, SPOT = 1.7;
+  var BLOCK = 1.75, TOUCH = 1.1, REACH = 2.5, NEAR = 3.4, SPOT = 1.6;
   var CREW = 4;            // Most people in one world.
-  var YARD = MAP.spots.yard, PUMP = MAP.spots.pump, BUNK = MAP.spots.bunk, GATE = MAP.nodes[0];
+  var YARD = MAP.spots.yard, PUMP = MAP.spots.pump, BAYS = [[-2.9, 10.4], [2.9, 10.4], [0, 12.4]], GATE = MAP.nodes[0];
 
   function zeros() { return [0, 0, 0, 0, 0, 0]; }
   function sum(list) { return list.reduce(function (a, b) { return a + b; }, 0); }
@@ -353,7 +353,7 @@
 
   W.crew = function (dt) {
     var self = this, s = this.stats;
-    while (this.helpers.length < s.helpers) { var n = this.helpers.length; this.helpers.push({ id: 101 + n, helper: 1, x: BUNK[0] + (n - 1) * 2, y: BUNK[1] - 0.6, a: -Math.PI / 2, cargo: [], is: 'camp', wait: 2 + n * 2, legs: null, d: 0, goal: 0, hold: 0, clock: 0 }); }
+    while (this.helpers.length < s.helpers) { var n = this.helpers.length; this.helpers.push({ id: 101 + n, helper: 1, x: BAYS[n][0], y: BAYS[n][1], a: -Math.PI / 2, cargo: [], is: 'camp', wait: 2 + n * 2, legs: null, d: 0, goal: 0, hold: 0, clock: 0 }); }
     this.helpers.forEach(function (h, n) {
       h.clock -= dt; h.moving = 0;
       function go(x, y) {
@@ -367,7 +367,7 @@
         var p = onPath(h.legs, h.d); h.x = p.x - p.dy * way * 0.55; h.y = p.y + p.dx * way * 0.55; h.a = Math.atan2(p.dy * way, p.dx * way); h.moving = 1;
       }
       if (h.is === 'camp') {
-        if (!go(BUNK[0] + (n - 1) * 2, BUNK[1] - 0.6)) return;
+        if (!go(BAYS[n][0], BAYS[n][1])) return;
         h.a = -Math.PI / 2; h.wait -= dt;
         if (h.wait > 0) return;
         h.wait = 1.5;
