@@ -18,7 +18,7 @@ function play(name, o, limit) {
     if (step % 30 === 0) check(w, name);
     if (w.won) break;
   }
-  console.log('\n' + name + ': ' + (w.won ? 'cleared in ' + clock(w.time) : 'NOT cleared, ' + M.name + ' ' + w.cleared + ' of ' + M.blocks.length) + ', earned $' + Math.round(w.count.earned / 100) + ', tows ' + w.count.tows + ', trips ' + w.count.trips + ', photos ' + Object.keys(w.found).length + ', longest wait for something new ' + clock(longest) + ' (from ' + clock(when) + ')');
+  console.log('\n' + name + ': ' + (w.won ? 'cleared in ' + clock(w.time) : 'NOT cleared, ' + M.name + ' ' + w.cleared + ' of ' + M.blocks.length) + ', earned $' + Math.round(w.count.earned / 100) + ', tows ' + w.count.tows + ', trips ' + w.count.trips + ', campgrounds ' + Object.keys(w.found).length + ' (plus about ' + Object.keys(w.found).length * 4 + ' min playing to open them)' + ', longest wait for something new ' + clock(longest) + ' (from ' + clock(when) + ')');
   console.log('  ' + marks.join(', '));
   if (o.log) console.log('  ' + bots[0].log.map(function (l) { return clock(l[0]) + ' ' + l[1] + l[2]; }).join(', '));
   if (!w.won) bad++;

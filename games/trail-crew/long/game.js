@@ -5,6 +5,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var root = $('game'), view = $('view'), ctx = view.getContext('2d'), panel = $('panel');
   var touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var V = window.CREW_VISIT;
   var STEP = 1 / 60, KEY = 'trail-crew-save-2', web = !/claude/.test(location.hostname);
   var w = null, me = 1, state = 'menu', page = '', last = 0, owed = 0, clock = 0, saved = 0, overAt = 0;
   var cam = { x: 0, y: 0 }, zoom = 1, dpr = 1, stick = null, keys = {}, fx = [], hits = {}, said = {}, tipFor = 0, tipKey = '', shotFor = 0, shown = 0, offers = [], cardKey = '', shake = 0, quietFor = 0, reachKey = '';
@@ -13,7 +14,7 @@
   var swungAt = -9, askedMap = 0;
 
   function dollars(cents) { return '$' + Math.floor(cents / 100).toLocaleString('en-US'); }
-  function store(v) { try { if (v === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, v); } catch (e) {} }
+  function store(v) { try { if (v === null) Object.keys(localStorage).forEach(function (k) { if (k.indexOf(KEY) === 0) localStorage.removeItem(k); }); else localStorage.setItem(KEY, v); } catch (e) {} }
   function stored() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   function guest() { return !!net && !net.host; }
   function mine() { return w && w.truck(me); }
@@ -47,6 +48,7 @@
     if (!touch.matches || pad) (parts.indexOf('go') < 0 ? $('back') : $('go')).focus({ preventScroll: true });
   }
   function menu(note) {
+    V.close();
     if (net) { NET.close(); net = null; }
     try { if (/^#join-/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     state = 'menu'; root.classList.add('menu'); SOUND.quiet();
@@ -66,7 +68,7 @@
     if (state !== 'playing' && !(state === 'paused' && page !== 'pause')) return;
     state = 'paused'; save(); if (!net) SOUND.quiet();
     var t = mine(), out = t && !t.tow && !M.inCamp(t.x, t.y);
-    show('pause', net ? 'Still rolling' : 'Paused', (net ? 'The trails don’t stop while you’re playing together. ' : 'Your game is saved. ') + M.name + ': ' + w.cleared + ' of ' + M.blocks.length + ' blockages cleared. ' + found() + ' of ' + M.pictures + ' pictures.', 'Keep driving',
+    show('pause', net ? 'Still rolling' : 'Paused', (net ? 'The trails don’t stop while you’re playing together. ' : 'Your game is saved. ') + M.name + ': ' + w.cleared + ' of ' + M.blocks.length + ' blockages cleared. ' + found() + ' of ' + M.pictures + ' campgrounds open.', 'Keep driving',
       ['go', 'together', 'leave', 'keys'].concat(out ? ['tow'] : [], net ? [] : ['fresh']));
     $('together').textContent = net ? 'Your crew' : 'Play together';
   }
@@ -84,7 +86,7 @@
   function travel(i) { play(); ask('move', String(i)); }
   function mapped() {
     state = 'paused'; save(); if (!net) SOUND.quiet(); var n = M.names[w.map + 1], missed = M.photos.filter(function (p) { return !w.found[p.id]; }).length;
-    show('mapped', M.name + ' is open!', 'All ' + M.blocks.length + ' blockages cleared, after ' + SHARE.clock(w.time) + '. Next is ' + n + '. Your money, upgrades and helpers come with you, what’s in the way is tougher, and it pays far more.' + (missed ? ' There’s still a picture spot to find here.' : ''), 'Go to ' + n, ['go', 'back']); $('back').textContent = 'Stay a while';
+    show('mapped', M.name + ' is open!', 'All ' + M.blocks.length + ' blockages cleared, after ' + SHARE.clock(w.time) + '. Next is ' + n + '. Your money, upgrades and helpers come with you, what’s in the way is tougher, and it pays far more.' + (missed ? ' There’s still a campground to open here.' : ''), 'Go to ' + n, ['go', 'back']); $('back').textContent = 'Stay a while';
   }
   function sketch() {
     var c = $('map').querySelector('canvas');
@@ -93,7 +95,7 @@
   }
   function finish() {
     state = 'over'; overAt = performance.now(); save(); SOUND.quiet(); SOUND.won();
-    show('over', 'Every trail is open!', 'It took ' + SHARE.clock(w.time) + '. You hauled ' + w.count.trips + (w.count.trips === 1 ? ' load, earned ' : ' loads, earned ') + dollars(w.count.earned) + ' and found ' + found() + ' of the ' + M.pictures + ' picture spots.', 'Keep driving', ['share', 'go', 'leave'].concat(guest() ? [] : ['fresh']));
+    show('over', 'Every trail is open!', 'It took ' + SHARE.clock(w.time) + '. You hauled ' + w.count.trips + (w.count.trips === 1 ? ' load, earned ' : ' loads, earned ') + dollars(w.count.earned) + ' and found ' + found() + ' of the ' + M.pictures + ' campgrounds.', 'Keep driving', ['share', 'go', 'leave'].concat(guest() ? [] : ['fresh']));
     var c = document.createElement('canvas'); c.width = c.height = 675; D.chart(c, w, me);
     run = { time: w.time, earned: w.count.earned, photos: found(), trips: w.count.trips, tows: w.count.tows, crew: w.trucks.length, map: c };
     $('recap').textContent = SHARE.text(run).split('\n').slice(2, 4).join('\n');
@@ -124,7 +126,9 @@
     else if (spot) {
       S.ORDER.forEach(function (k) {
         var u = S.UP[k], l = w.up[k], cost = w.price(k);
-        if (u.spot !== spot || /rigs|pace|skill/.test(k) && !w.up.helpers) return;
+        if (u.spot !== spot || /rigs|pace|skill/.test(k) && !w.up.helpers && w.sells(t, k)) return;
+        var from = w.campFor(k);
+        if (cost && from && !w.sells(t, k)) { list.push({ name: u.name, small: (w.found[from] ? 'Buy at ' : 'Open ') + V.list[from].camp + (M.campMap[from] > w.map ? ', on a later map' : ''), locked: true, most: true }); return; }
         list.push({ name: u.name, small: cost ? u.says ? u.says[l] : level(u, l) + ' → ' + (u.show ? u.show(u.is[l + 1]) : u.is[l + 1]) : u.says ? 'Done' : level(u, l), price: cost, most: !cost, act: ['buy', k] });
       });
       if (spot === 'pump') words = 'The first ' + Math.round(w.stats.free) + ' of gas is free. After that it’s ' + S.GAS + '¢ each.';
@@ -132,6 +136,20 @@
       else if (spot === 'splitter' || spot === 'crusher') { var q = spot === 'crusher' ? 1 : 0, n = S.sum(w.raw.filter(function (c, k) { return k % 2 === q; })); words = n ? n + (q ? ' rocks to crush into gravel.' : ' logs to split into firewood.') + ' Work it by hand to go faster.' : q ? 'Crushes rock into gravel to sell.' : 'Splits logs into firewood to sell.'; }
       else if (spot === 'stand') words = S.sum(w.ready) ? S.sum(w.ready) + ' for sale. Serve campers yourself to go faster.' : 'Campers buy firewood and gravel here.';
       else if (spot === 'bunk') { var h = w.helpers.filter(function (h) { return h.why === 'gas'; }).length; words = !w.up.helpers ? 'Helpers haul what’s left on the trails and at the landings.' : h ? 'Waiting for money to buy gas.' : w.up.skill ? 'Helpers haul, and break things down to the last piece. The last piece is yours. Between trips they speed up the camp.' : 'Helpers haul anything that pays for its gas. Between trips they speed up the camp.'; }
+    } else if (w.atCamp(t)) {
+      var id = w.atCamp(t), v = V.list[id];
+      if (!w.found[id]) {
+        words = v.camp + ' campground. To open it, play ' + v.game + ': ' + v.goal.toLowerCase() + '. About 4 minutes.';
+        list.push({ name: 'Play ' + v.game, small: 'Opens this campground', act: ['visit', id] });
+      } else {
+        words = v.camp + ' campground. Gas here too.';
+        Object.keys(S.CAMPS[id]).forEach(function (k) {
+          var u = S.UP[k], l = w.up[k], cost = w.price(k);
+          if (list.length > 2 || w.campFor(k) !== id) return;
+          list.push({ name: u.name, small: cost ? u.says ? u.says[l] : level(u, l) + ' → ' + (u.show ? u.show(u.is[l + 1]) : u.is[l + 1]) : 'Done', price: cost, most: !cost, act: ['buy', k] });
+        });
+        if (kept(id)) list.push({ name: 'Your picture', small: 'From ' + v.game, act: ['look', id] });
+      }
     } else if (land) {
       var name = M.landings[land.id - 1].name, there = S.sum(land.n);
       words = name + (there ? ': ' + there + ' waiting. ' : '. ') + (w.up.helpers ? 'Helpers haul from here.' : 'Leave a load here and come back for it, or hire a helper to.') + (w.stats.drums ? ' Gas is ' + S.GAS + '¢ each.' : '');
@@ -147,13 +165,29 @@
     list.forEach(function (o, i) {
       var b = old[i] || document.createElement('button');
       if (!old[i]) { b.type = 'button'; b.append(document.createElement('strong'), document.createElement('small'), document.createElement('b')); b.addEventListener('click', function () { press(i); }); div.appendChild(b); }
-      b.children[0].textContent = o.name; b.children[1].textContent = o.small || ''; b.children[2].textContent = o.price ? dollars(o.price) : o.most ? '✓' : '';
+      b.children[0].textContent = o.name; b.children[1].textContent = o.small || ''; b.children[2].textContent = o.price ? dollars(o.price) : o.most && !o.locked ? '✓' : '';
       b.dataset.pad = pad && !o.most ? PADS[pad][i] : ''; b.className = o.most ? 'most' : o.price ? o.price > w.money ? 'poor quiet' : 'buy' : ''; b.disabled = !!o.most; b.setAttribute('aria-disabled', o.price > w.money);
     });
     while (old.length > list.length) old[old.length - 1].remove();
     if (had >= 0 && !box.contains(document.activeElement)) view.focus({ preventScroll: true });
   }
-  function press(i) { var o = offers[i]; if (!o || o.most) return; if (o.price > w.money) { SOUND.no(); tip('You need ' + dollars(o.price - w.money + 99) + ' more for that.', 2.5); return; } ask(o.act[0], o.act[1]); }
+  function press(i) { var o = offers[i]; if (!o || o.most) return; if (o.price > w.money) { SOUND.no(); tip('You need ' + dollars(o.price - w.money + 99) + ' more for that.', 2.5); return; } if (o.act[0] === 'visit') visit(o.act[1]); else if (o.act[0] === 'look') look(o.act[1]); else ask(o.act[0], o.act[1]); }
+
+  // ---------- Campgrounds ----------
+
+  function kept(id) { try { return localStorage.getItem(KEY + '-pic-' + id); } catch (e) { return null; } }
+  function back() { state = 'playing'; last = 0; owed = 0; cardKey = ''; keys = {}; stick = null; SOUND.start(); view.focus({ preventScroll: true }); }
+  function look(id) { state = 'visit'; SOUND.quiet(); V.show(id, kept(id), back); }
+  function visit(id) {
+    if (state !== 'playing') return;
+    save(); state = 'visit'; keys = {}; stick = null; SOUND.quiet();
+    V.open(id, SOUND.muted(), function (shot) {
+      var url = V.picture(id, shot, me, D.portrait);
+      try { localStorage.setItem(KEY + '-pic-' + id, url); } catch (e) {}
+      if (guest()) NET.send({ t: 'do', a: 'unlock' }); else w.act(me, 'unlock');
+      save(); V.show(id, url, back);
+    }, back);
+  }
 
   function tip(words, time) { $('tip').textContent = words; $('tip').hidden = !words; tipFor = time || 0; tipKey = words; }
   // One line of help and an arrow, only when there's something worth saying.
@@ -209,9 +243,7 @@
     if (what && b.firstElementChild.textContent !== n) b.firstElementChild.textContent = n;
     var on = !!what && !/load/.test(what) && onBeat(); if (b.classList.contains('beat') !== on) b.classList.toggle('beat', on);
     var k = pad ? PADS[pad][6] : 'Space'; if (b.lastElementChild.textContent !== k) { b.lastElementChild.textContent = k; l.lastElementChild.textContent = pad ? PADS[pad][7] : 'E'; }
-    var high = $('card').hidden ? 0 : $('card').offsetHeight + 14; if (high !== cardHigh) { cardHigh = high; root.style.setProperty('--card', high + 'px'); }
   }
-  var cardHigh = 0;
   function ring() {
     var t = mine(), what = state === 'playing' && t && w.task(t); if (!what || /load/.test(what)) return null;
     var i = what === 'break' ? w.beside(t) : -1, at = i < 0 ? M.spots[w.atSpot(t)] : null;
@@ -284,7 +316,7 @@
     if (state !== 'paused' || net) { clock += dt; effects(dt); }
     if (askedMap && clock > askedMap && state === 'playing') { askedMap = 0; mapped(); }
     if (state === 'playing') { hud(dt); saved += dt; if (saved > 4) save(); }
-    if (state !== 'over' && !(state === 'paused' && !net && page && painted)) paint(dt);
+    if (state !== 'over' && state !== 'visit' && !(state === 'paused' && !net && page && painted)) paint(dt);
     painted = state === 'paused';
   }
   var painted = false;
@@ -487,7 +519,7 @@
   [['work', work], ['lift', carry]].forEach(function (b) { $(b[0]).addEventListener('pointerdown', function (e) { e.preventDefault(); if (e.button > 0) return; b[1](); }); $(b[0]).addEventListener('click', function (e) { if (!e.detail) b[1](); }); $(b[0]).addEventListener('mousedown', function (e) { e.preventDefault(); }); });
   root.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   window.addEventListener('keydown', function (e) {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
+    if (state === 'visit' || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
     var onButton = /^(BUTTON|A)$/.test(e.target.tagName);
     if (e.code === 'Escape') { if (state === 'playing') pause(); return; } // Never leaves the game.
     if (e.repeat) { if (/^(Arrow|Space)/.test(e.code) && !onButton) e.preventDefault(); return; }
@@ -517,6 +549,7 @@
   }
   function readPads(dt) {
     var list = [], x = 0, y = 0, far = 0;
+    if (state === 'visit') { lean.n = 0; return; }
     if (window.top !== window || document.hasFocus()) try { list = [].filter.call(navigator.getGamepads(), function (p) { return p && p.connected; }); } catch (e) {}
     var pressed = [];
     list.forEach(function (p) {

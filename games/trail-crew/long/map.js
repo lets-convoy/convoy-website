@@ -133,6 +133,7 @@
   }
   // CREW_MAP is whichever map is being played. use() switches it, and everything else reads it as it goes.
   var built = [], now = {};
+  now.campMap = {}; MAPS.forEach(function (d, i) { d.photos.forEach(function (p) { now.campMap[p.id] = i; }); });
   now.names = MAPS.map(function (d) { return d.name; }); now.pictures = MAPS.reduce(function (n, d) { return n + d.photos.length; }, 0);
   now.use = function (i) { if (now.id === i) return; built[i] = built[i] || build(MAPS[i], i); Object.assign(now, built[i]); };
   now.use(0); root.CREW_MAP = now;

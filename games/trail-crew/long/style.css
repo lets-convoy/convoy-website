@@ -162,7 +162,8 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 }
 
 /* Working by hand: one big button for whatever's here, and one for loading while something still blocks the way */
-#hands { position: absolute; right: var(--r); bottom: calc(var(--b) + var(--card, 0px)); display: flex; align-items: end; gap: 0.6rem; }
+/* The work button never moves, so a thumb can hammer it without looking. Cards make room for it instead. */
+#hands { position: absolute; right: var(--r); bottom: var(--b); display: flex; align-items: end; gap: 0.6rem; }
 #hands button { display: grid; place-items: center; align-content: center; gap: 0.15rem; width: 6.4rem; height: 6.4rem; padding: 0; border-radius: 50%; background: var(--rust); color: var(--pale); box-shadow: 0 0 0 4px var(--night), 0 0 0 7px var(--sky); font-size: 1.375rem; font-weight: 800; touch-action: none; }
 #hands #lift { width: 5rem; height: 5rem; background: var(--slate); font-size: 1.1875rem; }
 #hands #work.beat { background: var(--ochre); color: var(--night); }
@@ -173,10 +174,13 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 #maps { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; margin: 0.3rem 0 0.6rem; }
 #maps button { min-height: 44px; padding: 0.2rem 0.7rem; font-size: 1.0625rem; }
 #maps button:disabled { opacity: 0.5; cursor: default; }
-@media (min-width: 760px) and (min-height: 521px) { #hands { bottom: calc(var(--b) + 0.4rem + var(--card, 0px)); right: calc(var(--r) + 0.4rem); } }
+@media (min-width: 760px) and (min-height: 521px) { #hands { bottom: calc(var(--b) + 0.4rem); right: calc(var(--r) + 0.4rem); } }
+/* Unless the screen is wide enough for both side by side, the card sits above the buttons */
+@media (max-width: 1099px) and (orientation: portrait), (max-width: 1099px) and (min-height: 521px) { #game:has(#work:not([hidden])) #card { bottom: calc(var(--b) + 7.4rem); } }
 @media (max-height: 520px) and (orientation: landscape) {
   #hands { bottom: calc(var(--b) + 0.3rem); right: calc(var(--r) + 0.3rem); }
-  #game:has(#card:not([hidden])) #hands { right: calc(var(--r) + min(16.5rem, 44vw) + 0.7rem); }
+  #game:has(#work:not([hidden])) #card { right: calc(var(--r) + 6.2rem); }
+  #game:has(#lift:not([hidden])) #card { right: calc(var(--r) + 11.1rem); }
   #hands button { width: 5.2rem; height: 5.2rem; font-size: 1.1875rem; } #hands #lift { width: 4.3rem; height: 4.3rem; font-size: 1.0625rem; }
   #maps { margin: 0; } #maps button { font-size: 0.9375rem; padding: 0.1rem 0.5rem; }
 }
@@ -184,3 +188,15 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 @media (max-height: 520px) and (orientation: landscape) { #card div:has(button:nth-child(3):last-child) { grid-template-columns: minmax(0, 1fr); } }
 /* Millions have to fit beside three buttons on a small phone */
 @media (max-width: 380px) { #cash #money.big { font-size: 1.2rem; } #cash { padding-inline: 0.5rem; } }
+
+/* A visit to another game, and the picture that comes of it */
+#visit { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--night); }
+#visit header { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: calc(env(safe-area-inset-top) + 0.25rem) calc(env(safe-area-inset-right) + 0.5rem) 0.25rem calc(env(safe-area-inset-left) + 0.5rem); color: var(--sky); line-height: 1.15; }
+#visit header p { display: flex; flex-wrap: wrap; gap: 0 0.6rem; margin: 0; font-size: 1rem; }
+#visit header button { flex: none; min-height: 44px; padding: 0.2rem 0.7rem; background: var(--sky); color: var(--night); font-size: 0.95rem; }
+#visit iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: var(--sky); }
+#visit.shown { align-items: center; justify-content: center; padding: 0.8rem; }
+#visit figure { display: flex; flex-direction: column; align-items: center; gap: 0.7rem; margin: 0; max-width: 100%; max-height: 100%; }
+#visit img { max-width: min(100%, 900px); max-height: calc(100vh - 7rem); min-height: 0; border: 4px solid var(--sky); border-radius: 14px; object-fit: contain; }
+#visit figure div { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+#visit figure button.quiet { color: var(--sky); box-shadow: inset 0 0 0 3px var(--sky); }

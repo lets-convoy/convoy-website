@@ -14,8 +14,9 @@
   ];
   // Everything for sale. Prices multiply by `grow` each level, while what you get multiplies by less, so it takes every
   // upgrade working together to keep up. `is` is what each level gives, and cost[i] is the price of going from i to i + 1.
+  var PRICE = 0.3; // Turns every price up or down together, to set how long a game is.
   function up(spot, name, base, grow, is, more) {
-    var cost = is.slice(1).map(function (_, i) { var c = base * Math.pow(grow, i), p = Math.pow(10, Math.max(0, Math.floor(Math.log10(c)) - 1)); return Math.round(c / p) * p; });
+    var cost = is.slice(1).map(function (_, i) { var c = base * PRICE * Math.pow(grow, i), p = Math.pow(10, Math.max(0, Math.floor(Math.log10(c)) - 1)); return Math.round(c / p) * p; });
     return Object.assign({ spot: spot, name: name, cost: cost, is: is }, more);
   }
   function tens(v) { return Math.round(v * 10); }
@@ -107,7 +108,32 @@
     this.events = [];
     if (save) this.load(save); else this.fresh();
   }
+  // Campgrounds, and what each sells: from which level of an upgrade. Everything else is sold at home.
+  var CAMPS = {
+    elk: { helpers: 0, rigs: 0 }, cabin: { grab: 0, unload: 0 }, arch: { ram: 0 }, balance: { pace: 0, skill: 0 },
+    lake: { tents: 0, pump: 3 }, spring: { drums: 0, splitter: 6, crusher: 6, stand: 6 }, falls: { tools: 7 }, summit: { bed: 7 }
+  };
+
   var W = World.prototype;
+  // Which campground sells the next level of this, if it isn't sold at home.
+  W.campFor = function (key) { for (var id in CAMPS) if (CAMPS[id][key] !== undefined && this.up[key] >= CAMPS[id][key]) return id; return null; };
+  // The campground a truck is parked at, if any.
+  W.atCamp = function (t) { var p = MAP.photos.filter(function (p) { return Math.hypot(p.x - t.x, p.y - t.y) <= 2.2; })[0]; return p ? p.id : ''; };
+  // Whether this truck can buy that here. A campground on a map you've moved on from sends its goods home.
+  W.sells = function (t, key) {
+    var u = UP[key], id = this.campFor(key);
+    if (!u) return false;
+    if (!id) return this.atSpot(t) === u.spot;
+    if (!this.found[id]) return false;
+    return MAP.campMap[id] === this.map ? this.atCamp(t) === id : this.atSpot(t) === u.spot;
+  };
+  // Opening a campground, once its level has been played.
+  W.unlock = function (t) {
+    var id = this.atCamp(t), self = this;
+    if (!id || this.found[id]) return false;
+    MAP.photos.forEach(function (p, i) { if (p.id === id) { self.photos[i] = 1; self.found[id] = 1; self.earn(p.pay * 100); self.changed(); self.tell('photo', { i: i, who: t.id }); } });
+    return true;
+  };
   W.fresh = function () {
     this.time = 0; this.money = 0; this.seed = 7;
     this.map = 0; this.reached = 0; this.stash = []; this.found = {}; MAP.use(0); this.stage();
@@ -336,9 +362,10 @@
   W.act = function (id, what, arg) {
     var t = this.truck(id), p;
     if (!t) return false;
-    if (what === 'buy') return UP[arg] && this.atSpot(t) === UP[arg].spot ? this.buy(arg) : false;
+    if (what === 'buy') return this.sells(t, arg) ? this.buy(arg) : false;
     if (what === 'move') { if (id !== 1) return false; if (!MAP.inCamp(t.x, t.y) && this.cleared < MAP.blocks.length) return false; return this.enter(+arg); }
     if (t.tow) return false;
+    if (what === 'unlock') return this.unlock(t);
     if (what === 'swing') return this.swing(t, arg === 'clean');
     if (what === 'load') return this.carry(t);
     if (what === 'tow') { if (MAP.inCamp(t.x, t.y)) return false; this.towHome(t); return true; }
@@ -383,12 +410,6 @@
     t.jolt = Math.max(0, t.jolt - dt); t.hit = -1; i = camp ? -1 : this.beside(t);
     if (i >= 0) { if (s.ram || t.jolt) t.hit = i; if (s.ram) this.hurt(i, dt * s.tools * s.ram); }
 
-    // Pictures.
-    MAP.photos.forEach(function (p, i) {
-      if (self.photos[i] || Math.hypot(p.x - t.x, p.y - t.y) > 1.6) return;
-      self.photos[i] = 1; self.found[p.id] = 1; self.earn(p.pay * 100); self.changed(); self.tell('photo', { i: i, who: t.id });
-    });
-
     if (t.clock > 0) return;
     // Handing pieces over, one at a time.
     if (t.to) {
@@ -414,7 +435,8 @@
   W.fill = function (t, dt) {
     if (t.tow || t.gas >= this.stats.tank) return;
     var spot = this.atSpot(t), land = !spot && this.stats.drums && t.still > 0.3 && this.atLanding(t);
-    if (spot !== 'pump' && !land) return;
+    var camp = !spot && !land && this.found[this.atCamp(t)];
+    if (spot !== 'pump' && !land && !camp) return;
     var add = Math.min(this.stats.tank - t.gas, dt * Math.max(45, this.stats.tank / 4)), free = land ? 0 : Math.max(0, Math.min(add, this.stats.free - t.gas));
     t.owe = t.owe || 0;
     var paid = add - free;
@@ -570,6 +592,6 @@
     return n;
   };
 
-  root.CREW_SIM = { World: World, KINDS: KINDS, UP: UP, ORDER: ORDER, BEAT: BEAT, GAS: GAS, CREW: CREW, BLOCK: BLOCK, SPOT: SPOT, length: length, onPath: onPath, sum: sum, best: best };
+  root.CREW_SIM = { World: World, KINDS: KINDS, UP: UP, ORDER: ORDER, BEAT: BEAT, CAMPS: CAMPS, GAS: GAS, CREW: CREW, BLOCK: BLOCK, SPOT: SPOT, length: length, onPath: onPath, sum: sum, best: best };
   if (typeof module !== 'undefined') module.exports = root.CREW_SIM;
 })(typeof window === 'undefined' ? globalThis : window);

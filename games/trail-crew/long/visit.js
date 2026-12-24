@@ -1,0 +1,120 @@
+// Campgrounds are opened by playing a short level of another game on the site. That game runs as it is, in a frame,
+// and this watches it until the goal is met. Nothing in the other games is changed.
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  // Each watch() is made fresh for a visit, and answers how much of the goal is done.
+  function once(set, key) { set[key] = 1; return Object.keys(set).length; }
+  var LIST = {
+    elk: { camp: 'Elk Meadow', game: 'Trail Boss', folder: 'trail-boss', keys: ['trail-boss-'], goal: 'Solve 4 puzzles', did: 'Solved 4 puzzles', of: 4, view: '#view',
+      watch: function () { var solved = {}; return function (w) { var g = w.TRAIL_GAME.get(); if (g.won || g.state === 'over') once(solved, g.at); return Object.keys(solved).length; }; } },
+    cabin: { camp: 'Miner’s Cabin', game: 'Convoy', folder: 'convoy', keys: ['convoy-'], goal: 'Get through 3 levels', did: 'Drove 3 levels', of: 3, view: '#game-canvas',
+      watch: function () { return function (w, d) { var m = /(\d+)/.exec(d.getElementById('game-level').textContent); return m ? +m[1] - 1 : 0; }; } },
+    arch: { camp: 'Red Arch', game: 'Switchback', folder: 'switchback', keys: ['switchback-'], goal: 'Get every truck down 2 roads', did: 'Drove 2 roads without losing a truck', of: 2, view: '#view',
+      watch: function () { var roads = {}; return function (w, d) { var s = w.SWITCHBACK_GAME.sim(); if (s && s.over === 'clean') once(roads, s.road.id); return Object.keys(roads).length; }; } },
+    balance: { camp: 'Balanced Rock', game: 'Winch Out', folder: 'winch-out', keys: ['winch-out-'], goal: 'Get all three trucks over a trail', did: 'Winched three trucks over', of: 1, view: '#view',
+      watch: function () { return function (w) { return w.WINCH_GAME.state() === 'over' ? 1 : 0; }; } },
+    lake: { camp: 'Frozen Lake', game: 'Last Light', folder: 'last-light', keys: ['last-light-'], goal: 'Bring 4 trucks home in one night', did: 'Brought 4 trucks home in the dark', of: 4, view: '#view',
+      watch: function () { return function (w) { var s = w.LIGHT_GAME.sim(); return w.LIGHT_GAME.state() === 'menu' || !s ? 0 : s.home; }; } },
+    spring: { camp: 'Hot Spring', game: 'Supply Line', folder: 'supply-line', keys: ['supply-line-'], goal: 'Finish the first 2 stages of the bridge', did: 'Built 2 stages of the bridge', of: 2, view: '#view',
+      watch: function () { return function (w) { var s = w.SUPPLY_GAME.sim(); return w.SUPPLY_GAME.state() === 'menu' || !s ? 0 : s.won ? 2 : s.stage; }; } },
+    falls: { camp: 'Hidden Falls', game: 'Mind the Gap', folder: 'mind-the-gap', keys: ['bad-road-', 'mind-the-gap'], goal: 'Get your truck across 3 times', did: 'Got across 3 times', of: 3, view: '#view',
+      watch: function () { var rounds = [], game = null, n = 0; return function (w) { var p = w.BAD_ROAD.peek(), g = p.game; if (g !== game) { game = g; rounds = []; } if (g && p.state === 'scores' && !rounds[g.round]) { rounds[g.round] = 1; if (g.trucks[0] && g.trucks[0].done) n++; } return n; }; } },
+    summit: { camp: 'The Summit', game: 'Hold the Pass', folder: 'hold-the-pass', keys: ['hold-the-pass-'], goal: 'Hold off 6 convoys', did: 'Held off 6 convoys', of: 6, view: '#view',
+      watch: function () { return function (w) { var s = w.PASS_GAME.sim(); return s && s.over !== 'lost' ? Math.max(0, s.wave - (s.running ? 1 : 0)) : 0; }; } }
+  };
+
+  // ---------- Leaving the other game's saves as they were ----------
+
+  // A visit starts that game fresh, so someone who has played it before can't walk straight through.
+  var HELD = 'trail-crew-visit';
+  function mine(prefixes) { return Object.keys(localStorage).filter(function (k) { return !/mute|sound/.test(k) && prefixes.some(function (p) { return k.indexOf(p) === 0; }); }); }
+  function hold(v) {
+    restore();
+    try {
+      var kept = {}; mine(v.keys).forEach(function (k) { kept[k] = localStorage.getItem(k); });
+      localStorage.setItem(HELD, JSON.stringify({ keys: v.keys, kept: kept }));
+      Object.keys(kept).forEach(function (k) { localStorage.removeItem(k); });
+    } catch (e) {}
+  }
+  function restore() {
+    try {
+      var h = JSON.parse(localStorage.getItem(HELD)); if (!h) return;
+      mine(h.keys).forEach(function (k) { localStorage.removeItem(k); });
+      Object.keys(h.kept).forEach(function (k) { localStorage.setItem(k, h.kept[k]); });
+      localStorage.removeItem(HELD);
+    } catch (e) {}
+  }
+
+  // ---------- The visit ----------
+
+  var now = null;
+  function el(tag, props, kids) { var e = document.createElement(tag); Object.assign(e, props); (kids || []).forEach(function (k) { e.appendChild(k); }); return e; }
+  function close() {
+    if (!now) return;
+    clearInterval(now.timer); now.box.remove(); now = null; restore();
+  }
+  // done(shot) is called once the goal is met, with the other game's canvas to make a picture from. left() if they give up.
+  function open(id, muted, done, left) {
+    close();
+    var v = LIST[id];
+    hold(v);
+    var frame = el('iframe', { title: v.game, src: '../../' + v.folder + '/index.html' });
+    var words = el('p', {}, [el('strong', { textContent: v.game + ': ' + v.goal.toLowerCase() }), el('span', { id: 'visit-count', textContent: '0 of ' + v.of })]);
+    var back = el('button', { type: 'button', textContent: 'Back to camp' });
+    var box = el('div', { id: 'visit' }, [el('header', {}, [words, back]), frame]);
+    now = { box: box, watch: v.watch(), hushed: !muted };
+    back.addEventListener('click', function () { if (!back.sure && now.count) { back.sure = true; back.textContent = 'Give up this try?'; return; } close(); left(); });
+    frame.addEventListener('load', function () { try { frame.contentWindow.focus(); } catch (e) {} });
+    $('game').appendChild(box);
+    now.timer = setInterval(function () {
+      var w, d, n;
+      try { w = frame.contentWindow; d = w.document; if (!d || d.readyState !== 'complete') return; }
+      catch (e) { $('visit-count').textContent = 'Can’t watch the level here. Play on letsconvoy.dev.'; return; }
+      // Their links lead away from the level, so bring it back.
+      if (w.location.href !== 'about:blank' && w.location.pathname.indexOf('/' + v.folder + '/') < 0) { frame.src = '../../' + v.folder + '/index.html'; return; }
+      try {
+        if (!now.hushed) { var m = d.querySelector('#mute, #game-mute'); if (m) { now.hushed = true; if (m.getAttribute('aria-pressed') !== 'true') m.click(); } }
+        n = Math.min(v.of, now.watch(w, d));
+      } catch (e) { return; } // Still starting up.
+      now.count = n; $('visit-count').textContent = n + ' of ' + v.of;
+      if (n < v.of) return;
+      clearInterval(now.timer);
+      $('visit-count').textContent = 'Done!'; back.hidden = true;
+      // Leave the winning moment on screen before moving on.
+      now.timer = setTimeout(function () { var shot = d.querySelector(v.view), copy = document.createElement('canvas'); try { copy.width = shot.width; copy.height = shot.height; copy.getContext('2d').drawImage(shot, 0, 0); } catch (e) {} close(); done(copy); }, 1800);
+    }, 250);
+  }
+
+  // Your truck, in the game you played: kept with the campground.
+  function picture(id, shot, truck, paint) {
+    var v = LIST[id], c = el('canvas', { width: 900, height: 600 }), x = c.getContext('2d');
+    x.fillStyle = '#F3E6CB'; x.fillRect(0, 0, 900, 600);
+    if (shot.width && shot.height) { var k = Math.max(900 / shot.width, 460 / shot.height); x.drawImage(shot, (900 - shot.width * k) / 2, (460 - shot.height * k) / 2, shot.width * k, shot.height * k); }
+    x.fillStyle = '#22333F'; x.fillRect(0, 460, 900, 140);
+    var t = el('canvas', { width: 280, height: 220 }); paint(t, truck); x.drawImage(t, 0, 340);
+    function write(string, size, weight, color, y) { do { x.font = weight + ' ' + size + 'px Rokkitt, Rockwell, serif'; size -= 2; } while (x.measureText(string).width > 590 && size > 16); x.fillStyle = color; x.fillText(string, 290, y); }
+    write(v.camp + ' is open', 50, 800, '#E0A23A', 525); write(v.did + ' in ' + v.game, 30, 600, '#FBF6EA', 570);
+    return c.toDataURL('image/jpeg', 0.82);
+  }
+
+  // The picture, large, with a way to keep it.
+  function show(id, url, after) {
+    var v = LIST[id];
+    var img = el('img', { src: url, alt: 'Your truck after ' + v.did.toLowerCase() + ' in ' + v.game });
+    var send = el('button', { type: 'button', className: 'quiet', textContent: navigator.share ? 'Share picture' : 'Save picture' }), ok = el('button', { type: 'button', textContent: 'Back to camp' });
+    var box = el('div', { id: 'visit', className: 'shown' }, [el('figure', {}, [img, el('div', {}, [send, ok])])]);
+    var bytes = atob(url.split(',')[1]), data = new Uint8Array(bytes.length); for (var i = 0; i < bytes.length; i++) data[i] = bytes.charCodeAt(i);
+    var file; try { file = new File([data], 'trail-crew-' + id + '.jpg', { type: 'image/jpeg' }); } catch (e) {}
+    send.addEventListener('click', function () {
+      if (navigator.share && file && (!navigator.canShare || navigator.canShare({ files: [file] }))) { navigator.share({ files: [file] }).catch(function () {}); return; }
+      el('a', { href: url, download: 'trail-crew-' + id + '.jpg' }).click();
+    });
+    ok.addEventListener('click', function () { close(); after(); });
+    close(); $('game').appendChild(box); now = { box: box }; ok.focus({ preventScroll: true });
+  }
+
+  restore(); // In case the page was closed in the middle of a visit.
+  window.addEventListener('pagehide', restore);
+  window.CREW_VISIT = { list: LIST, open: open, close: close, picture: picture, show: show };
+})();
