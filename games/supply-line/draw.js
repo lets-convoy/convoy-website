@@ -100,8 +100,8 @@ window.SUPPLY_DRAW = (function () {
 
   var ART = {
     // What was there already.
-    '^': function (s) { shadow(0, 2, 29); var t = peak(3, 0, 26, 48 + s * 16, -3 + s * 6, look.stone); shape(CREAM, [t[0], t[1], t[0] + 8, t[1] + 14, t[0] + 3, t[1] + 12, t[0] - 1, t[1] + 19, t[0] - 4, t[1] + 12, t[0] - 9, t[1] + 16]); peak(-13, 7, 14, 21 + s * 6, -2, look.stone); },
-    't': function (s) { shadow(0, 3, 24); pine(-11, 1, 0.8 + s * 0.2); pine(11, -2, 0.95); pine(2, 11, 0.7); },
+    '^': function (s) { shadow(0, 2, 29); var t = peak(3, 0, 25, 32 + s * 8, -3 + s * 6, look.stone); shape(CREAM, [t[0], t[1], t[0] + 8, t[1] + 10, t[0] + 3, t[1] + 8, t[0] - 1, t[1] + 13, t[0] - 4, t[1] + 8, t[0] - 9, t[1] + 11]); peak(-13, 7, 14, 15 + s * 4, -2, look.stone); },
+    't': function (s) { shadow(0, 3, 24); pine(-11, 1, 0.62 + s * 0.12); pine(11, -2, 0.7); pine(2, 10, 0.55); },
     forest: function () { shadow(0, 2, 30); pine(-2, -8, 0.85); pine(-17, 0, 0.85); pine(16, -1, 0.95); pine(-7, 9, 0.8); pine(9, 13, 0.75); },
     rock: function () { shadow(0, 3, 30); boulder(-9, 4, 15, 0, ['#C3D0D6', '#66808C']); boulder(11, 5, 13, 1, ['#C3D0D6', '#66808C']); boulder(1, 15, 8, 2, ['#C3D0D6', '#66808C']); },
     seam: function () { shadow(0, 3, 30); boulder(-8, 5, 15, 0.3, ['#7E3B27', '#5A2A1D']); boulder(11, 6, 12, 1.4, ['#7E3B27', '#5A2A1D']); boulder(1, 15, 7, 2, ['#C9602B', RED]); disc('#C9602B', -9, -8, 2.6); disc('#C9602B', 12, -5, 2.2); disc('#C9602B', -2, -1, 2); },
@@ -186,10 +186,14 @@ window.SUPPLY_DRAW = (function () {
 
   var ICON = {
     timber: function () { logs(-10, 6, 1.05); },
-    plank: function () { for (var i = 0; i < 3; i++) box(-0.3, -0.16, 0.3, 0.16, i * 0.13 - 0.2, i * 0.13 - 0.09, GOLD); },
-    stone: function () { box(-0.24, -0.24, 0.24, 0.24, -0.2, 0.2, '#C3D0D6'); },
+    plank: function () { [[-0.3, -0.2], [0.02, -0.2], [-0.14, 0]].forEach(function (o) { box(o[0] + 0.02, -0.46, o[0] + 0.28, 0.46, o[1], o[1] + 0.13, GOLD); }); },
+    stone: function () { box(-0.3, -0.26, 0.26, 0.26, -0.24, 0.12, '#C3D0D6'); box(-0.16, -0.16, 0.14, 0.12, 0.12, 0.38, '#C3D0D6'); },
     ore: function () { boulder(-4, 9, 9, 0.2, ['#C9602B', RED]); boulder(7, 10, 6, 1.2, ['#C9602B', RED]); },
-    steel: function () { [0, 1].forEach(function (i) { box(-0.32, -0.12, 0.32, 0.14, i * 0.24 - 0.22, i * 0.24 - 0.16, '#8FA3AB'); box(-0.32, -0.03, 0.32, 0.05, i * 0.24 - 0.16, i * 0.24 - 0.06, '#6F8894'); box(-0.32, -0.12, 0.32, 0.14, i * 0.24 - 0.06, i * 0.24, '#8FA3AB'); }); },
+    steel: function () { // An I-beam, seen from its end.
+      shape('#4F6672', [-3, -12, 13, -20, 13, -15, 7, -12, 7, -1, 13, -4, 13, 2, -3, 12]);
+      shape('#8FA3AB', [-16, -13, 2, -13, 2, -7, -4, -7, -4, 6, 2, 6, 2, 12, -16, 12, -16, 6, -10, 6, -10, -7, -16, -7]);
+      shape('#B9C3C8', [-16, -13, -5, -20, 13, -20, 2, -13]);
+    },
     truck: function () { hauler(0.5, INK, '', null, 2.1); }
   };
   function icon(canvas, name) {
@@ -391,7 +395,7 @@ window.SUPPLY_DRAW = (function () {
     add(sx + sy - 0.5, function () { var p = project(sx + 0.5, sy + 0.5); ctx.save(); ctx.translate(p[0], p[1]); if (mark) sprite('bridge' + mark, 100, 120, 50, function () { outlined(function () { bridge(mark); }); }); ctx.restore(); });
     Object.keys(s.over).forEach(function (c) { var x = c % N, y = (c / N) | 0; add(x + y + 1, function () { var p = project(x + 0.5, y + 0.5); ctx.save(); ctx.translate(p[0], p[1]); overpass(s, +c); ctx.restore(); }); });
     o.trucks.forEach(function (t) {
-      var h = 0, d = t.u + t.v, c = (t.v | 0) * N + (t.u | 0), top = s.over[c];
+      var h = t.h || 0, d = t.d || t.u + t.v, c = (t.v | 0) * N + (t.u | 0), top = s.over[c];
       if (top) {
         var fu = t.u % 1 - 0.5, fv = t.v % 1 - 0.5, alongX = Math.abs(Math.cos(t.angle)) > 0.7, mid = c % N + ((c / N) | 0) + 1;
         if (alongX === (top === 1)) { h = hump(alongX ? fu : fv); d = mid + 0.05 + (fu + fv) * 0.1; }

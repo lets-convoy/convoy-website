@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Supply Line</title>
+<meta name="claude:search" content="Supply Line, a factory and traffic game in the spirit of Factorio and Satisfactory. Trucks are the conveyor belts: draw roads on an isometric map, set up timber camps, mines, sawmills and smelters, and send convoys to build a bridge. Then untangle the traffic jams with one-way roads and overpasses. Cream, slate, ochre and rust.">
+<meta name="description" content="Draw the roads, send the trucks, and untangle the jams to build a bridge.">
+<meta name="theme-color" content="#F3E6CB">
+<link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game" class="menu">
+  <canvas id="view" tabindex="0" aria-label="The map. Move with W A S D, use the tool with Space, look with Enter."></canvas>
+  <header class="hud">
+    <div id="goal"><span id="stage-name"></span><span id="needs"></span></div>
+    <div class="fact">Free trucks <b id="free">0</b></div>
+    <div class="fact" id="flow-box">Moving <b id="flow">100%</b></div>
+    <div class="fact">Time <b id="time">0:00</b></div>
+    <span class="buttons">
+      <button id="fast" type="button" aria-label="Speed">1×</button>
+      <button id="mute" type="button" aria-label="Mute" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6a8.4 8.4 0 0 1 0 12"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg>
+      </button>
+      <button id="pause" type="button" aria-label="Pause">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+      </button>
+    </span>
+  </header>
+  <div id="stage"></div>
+  <section id="info" aria-label="Details">
+    <div id="head"><strong id="name"></strong><button id="close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <p id="tip" aria-live="polite"></p>
+    <div id="rows"></div>
+  </section>
+  <footer id="tools" role="group" aria-label="Tools"></footer>
+  <div id="banner" hidden><strong></strong><span></span></div>
+  <section id="panel" role="dialog" aria-labelledby="title">
+    <h1 id="title">Supply Line</h1>
+    <p id="note"></p>
+    <div class="actions">
+      <button id="again" type="button">Start</button>
+      <button id="more" class="quiet" type="button" hidden>Keep building</button>
+      <button id="restart" class="quiet" type="button" hidden>Start over</button>
+      <a class="quiet" href="../../index.html">All games</a>
+    </div>
+    <p id="keys"><kbd>1</kbd> to <kbd>5</kbd> tools, <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move, <kbd>Space</kbd> start and end a road, <kbd>Enter</kbd> look, <kbd>+</kbd> <kbd>-</kbd> trucks, <kbd>Z</kbd> undo, <kbd>F</kbd> speed, <kbd>M</kbd> mute. Scroll to zoom, right-drag to move the map</p>
+    <div id="share" hidden>
+      <div id="recap" aria-hidden="true"></div>
+      <button id="share-text" type="button">Share</button>
+      <button id="share-picture" class="quiet" type="button">Copy picture</button>
+    </div>
+  </section>
+</main>
+<script src="regions.js"></script>
+<script src="sim.js"></script>
+<script src="draw.js"></script>
+<script src="sound.js"></script>
+<script src="share.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
