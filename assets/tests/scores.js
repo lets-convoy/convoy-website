@@ -1,5 +1,5 @@
 // Plays games to the end and puts the scores on a real play server: node assets/tests/scores.js [folder for pictures]
-// Needs Playwright, and a play server from server/ that allows http://localhost:8123. PLAY says where it is (http://localhost:8099).
+// Needs Playwright, and a play server (https://github.com/lets-convoy/convoy-scores) that allows http://localhost:8123. PLAY says where it is (http://localhost:8099).
 // With ONLY=switchback,queue it runs just those parts.
 var http = require('http'), fs = require('fs'), path = require('path'), chromium = require('playwright').chromium;
 var root = path.join(__dirname, '../..'), out = process.argv[2], play = process.env.PLAY || 'http://localhost:8099', home = 'http://localhost:8123/', bad = 0, TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2', png: 'image/png' };

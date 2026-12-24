@@ -1,6 +1,6 @@
 // Three devices play together over real WebRTC, introduced by a PeerJS server running here: node tests/online.js [folder for pictures]
 // Needs Playwright and `npm install peer`. With PUBLIC=1 it uses PeerJS's public service instead.
-// With PLAY=http://localhost:8099 it uses a play server from server/ running there, and RELAY=1 sends everything through its relay.
+// With PLAY=http://localhost:8099 it uses a play server from the convoy-scores repository running there, and RELAY=1 sends everything through its relay.
 var http = require('http'), fs = require('fs'), path = require('path'), chromium = require('playwright').chromium;
 var root = path.join(__dirname, '../../../..'), out = process.argv[2], real = !!(process.env.PUBLIC || process.env.PLAY), bad = 0, TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
 function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words); }

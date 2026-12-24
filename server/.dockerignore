@@ -1,6 +1,0 @@
-*
-!*.go
-!go.mod
-!go.sum
-!boards.json
-*_test.go

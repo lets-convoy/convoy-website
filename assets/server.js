@@ -1,9 +1,9 @@
-// Talks to our play server (server/ in this repo): high scores, and introductions and a relay for online games.
+// Talks to our play server (https://github.com/lets-convoy/convoy-scores): high scores, and introductions and a relay for online games.
 // Every game works without it. It's only used on letsconvoy.dev, and if it's slow, down or not set up, nothing waits for it.
 // To try a page against a server of your own, set window.CONVOY_PLAY_SERVER before this file loads.
 window.CONVOY_SERVER = (function () {
   'use strict';
-  var HOME = 'letsconvoy.dev', ADDRESS = 'https://play.letsconvoy.dev', KNOWN = 'high-scores-server';
+  var HOME = 'letsconvoy.dev', ADDRESS = 'https://scores.letsconvoy.dev', KNOWN = 'high-scores-server';
   var at = window.CONVOY_PLAY_SERVER || (location.protocol === 'https:' && location.hostname === HOME && window.top === window ? ADDRESS : '');
   var down = 0, wait = 0; // After a failure it's left alone for a while.
   // The first letter of a join code says where its host is waiting: ours or PeerJS's free public service.

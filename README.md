@@ -6,7 +6,6 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `scores.html`: every game's high scores, linked from the front page when the server is there
 - `privacy.html`: the privacy note, linked from the front page
 - `sw.js`: keeps a copy of the pages you've opened, so they work without a connection
-- `server/`: our small server for high scores and online play. See [server/README.md](server/README.md)
 - `games.js`: the list of games on the front page
 - `games/convoy/`: Convoy, the driving game
 - `games/hold-the-pass/`: Hold the Pass, a tower defense game where you play as the mountain
@@ -37,9 +36,9 @@ To let your game open and level up a Trail Crew campsite, see [docs/trail-crew-h
 
 ## High scores
 
-`assets/scores.js` adds a High scores button to a game's end screen. The scores live on [our server](server/README.md), which tells apart the ones it followed live from the ones played offline. **A game must work the same without the server or the file.** A score made without a connection waits in the browser, and is sent the next time any page opens with one.
+`assets/scores.js` adds a High scores button to a game's end screen. The scores live on [our server](https://github.com/lets-convoy/convoy-scores), which tells apart the ones it followed live from the ones played offline. **A game must work the same without the server or the file.** A score made without a connection waits in the browser, and is sent the next time any page opens with one.
 
-To add it to a game, give it a table in `server/boards.json`, load `scores.css`, and load `server.js` and `scores.js` before the game. Its end screen needs a row of buttons called `#share`. Then:
+To add it to a game, give it a table in that repository's `boards.json`, load `scores.css`, and load `server.js` and `scores.js` before the game. Its end screen needs a row of buttons called `#share`. Then:
 
     SCORES.start({ board: 'last-light', read: function () { return s.score; } });  // a run begins
     SCORES.finish(s.score);                                                        // it's over

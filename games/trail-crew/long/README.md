@@ -54,4 +54,4 @@ Every sound is a CC0 recording from `../../assets/sounds.js` (sources in `../../
 - `node tests/play.js <desktop|upright|sideways|pad|sizes|speed> [folder]`: plays the real page (needs Playwright), and saves pictures if given a folder.
 - `node tests/crewplay.js [folder]`: two devices play a campsite level together (needs `npm install peer`)
 - `node tests/visits.js [folder]`: opens all eight campsites and takes each to level 2 through the real page (needs Playwright). Run it after changing another game's screens or test object
-- `node tests/online.js [folder]`: three browsers and a local PeerJS server (needs `npm install peer`). `PUBLIC=1` uses the public service, and `PLAY=http://localhost:8099 PORT=8123` our own from `server/`.
+- `node tests/online.js [folder]`: three browsers and a local PeerJS server (needs `npm install peer`). `PUBLIC=1` uses the public service, and `PLAY=http://localhost:8099 PORT=8123` our own from the convoy-scores repository.

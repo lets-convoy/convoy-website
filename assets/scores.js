@@ -6,7 +6,7 @@
 //   CONVOY_SCORES.finish(value, { more: true })   it ended. Adds a High scores button beside Share. `more` if the player can still carry on
 //   CONVOY_SCORES.drop()    it was abandoned, or nobody is playing now
 //   CONVOY_SCORES.pad(i) and CONVOY_SCORES.choices()   for controllers. Both answer nothing while the window is closed. pad.js already asks
-// Points are whole numbers. Times are in hundredths of a second. The boards and what's possible on each are in server/boards.json.
+// Points are whole numbers. Times are in hundredths of a second. The boards and what's possible on each are in boards.json, in the convoy-scores repository.
 // The server listens to a run while it's played, so it knows the score is real. A score it didn't hear, such as one from a game
 // played offline, waits here until the server can be reached, and goes in a table of its own.
 window.CONVOY_SCORES = (function () {
