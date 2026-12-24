@@ -303,6 +303,7 @@
   // These act on the press: phones send no click for a second finger while the first is steering.
   function press(id, act) {
     $(id).addEventListener('pointerdown', function (e) { if (e.button === 0) { SOUND.wake(); act(); } });
+    $(id).addEventListener('mousedown', function (e) { e.preventDefault(); }); // Keeps the keyboard on the truck.
     $(id).addEventListener('click', function (e) { if (!e.detail) act(); }); // From the keyboard.
   }
   press('honk', honk); press('lights', flick);

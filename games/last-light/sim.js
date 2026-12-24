@@ -102,8 +102,8 @@
     // Start by the fire, facing the nearest truck's tracks.
     var first = this.tracks[0].points[2], face = Math.atan2(first.y, first.x);
     this.me = { x: Math.cos(face) * 95, y: Math.sin(face) * 95, angle: face, vx: 0, vy: 0, steer: 0, speed: 0, gas: 0, sand: false, slip: 0 };
-    // The tents stand behind the start, so they are never in the way.
-    this.tents = [face + Math.PI - 0.62, face + Math.PI + 0.62].map(function (b) { return { x: Math.cos(b) * 74, y: Math.sin(b) * 74 }; });
+    // The tents stand behind the start, close enough to the fire that nobody can wedge a truck in between.
+    this.tents = [face + Math.PI - 0.62, face + Math.PI + 0.62].map(function (b) { return { x: Math.cos(b) * 48, y: Math.sin(b) * 48 }; });
     this.fuel = this.tank();
     this.events.push({ type: 'night' });
   };
@@ -220,8 +220,13 @@
     this.time += dt;
     var m = this.me, gas = input.gas || 0, turn = input.turn || 0, s = this;
     if (input.aim !== undefined) {
-      var off = wrap(input.aim - m.angle);
+      if (m.dodge > 0 && !(m.back > 0)) m.dodge -= dt;
+      var off = wrap(input.aim + (m.dodge > 0 ? m.way * 1.15 : 0) - m.angle);
       turn = clamp(off * 2.4, -1, 1); gas = input.power * (Math.abs(off) > 1.9 ? 0.55 : 1);
+      // A finger has no reverse, so a truck that is stuck on something backs up by itself, then pulls out to one side.
+      if (m.back > 0) { m.back -= dt; gas = -1; turn = -m.way; }
+      else if (gas > 0.3 && Math.abs(m.speed) < 24) { m.jam = (m.jam || 0) + dt; if (m.jam > 0.8) { m.jam = 0; m.back = 0.6; m.dodge = 1; m.jams = this.time - (m.jammed || -99) < 6 ? m.jams + 1 : 0; m.jammed = this.time; if (!m.jams) m.way = off < 0 ? -1 : 1; else if (m.jams % 3 === 0) m.way = -m.way; } }
+      else m.jam = 0;
     }
     if (this.state === 'dry') gas = 0;
     m.gas = gas; m.steer += clamp(turn - m.steer, -8 * dt, 8 * dt);
