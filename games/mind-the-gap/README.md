@@ -15,7 +15,7 @@ A party platformer with the Convoy trucks. Each round everyone picks a piece and
 
 ## Scoring
 
-Finishing is worth 3, being first through 1 more, and each rival your trap catches 1. Nobody scores if everybody gets through. First to 15 wins, or whoever leads after 12 rounds. A rival who falls within 2.5 seconds of touching your mud, elk or spring counts as caught.
+Finishing is worth 3, being first through 1 more, and each rival your trap catches 1. Nobody scores if everybody gets through. First to 15 wins, or whoever leads after 12 rounds. A rival who falls within 2.5 seconds of touching your mud, elk or spring, or being pushed by your eagle, counts as caught. Falling off an eagle's back doesn't.
 
 ## Dynamite
 
