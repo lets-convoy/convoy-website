@@ -35,6 +35,14 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     // Every kind of screen at every size, with the smallest and the largest numbers.
     await Promise.all([[320, 568, 1], [360, 640, 1], [390, 844, 1], [430, 932, 1], [568, 320, 1], [667, 375, 1], [844, 390, 1], [768, 1024, 1], [1024, 768, 0], [1366, 768, 0], [1920, 1080, 0]].map(async function (s) {
       var p = await open(s[0], s[1], !!s[2]), n = s[0] + '×' + s[1] + ' '; await neat(p, n + 'menu'); await p.click('#together'); await neat(p, n + 'play together'); if (out) await snap(p, s[0] + '-together'); await p.click('#back'); await p.click('#go'); await p.waitForTimeout(150); await neat(p, n + 'start');
+      // The work button stays put, whatever card or second button turns up.
+      var places = [];
+      for (var load of [0, 1]) for (var at of ['splitter', 'yard', '0']) {
+        await peek(p, function (a) { var w = CREW_GAME.world(), t = w.truck(1); w.raw[0] = 20; w.piles[0].n[0] = a ? 5 : 0; t.cargo = a && !t.cargo.length ? (w.count.made[0]++, [0]) : t.cargo; w.count.made[0] += 20 + (a ? 5 : 0) - 0; }, load);
+        await park(p, at); await p.waitForTimeout(150); var r = await peek(p, function () { var b = document.getElementById('work'), q = b.getBoundingClientRect(); return q.width ? Math.round(q.right) + ',' + Math.round(q.bottom) : ''; }); if (r) places.push(r);
+      }
+      check(places.length > 1 && places.every(function (r) { return r === places[0]; }), n + 'the work button doesn’t move: ' + places.join(' '));
+      await p.reload(); await p.evaluate(function () { localStorage.clear(); }); await p.reload(); await p.waitForTimeout(300); await p.click('#go');
       for (var big = 0; big < 2; big++) {
         await rich(p, big);
         for (var spot of ['yard', 'pump', 'splitter', 'crusher', 'stand', 'garage', 'shop', 'bunk', '0', 'photo' + big]) { await park(p, spot); await p.waitForTimeout(110); await neat(p, n + spot + (big ? ' at the end' : '')); if (out && (spot === 'garage' || spot === '0')) await snap(p, s[0] + '-' + spot + big); }
