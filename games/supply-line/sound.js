@@ -68,7 +68,7 @@ window.SUPPLY_SOUND = (function () {
     remove: function () { play('rock1', 0.35, 1.2); },
     no: function () { play('thud2', 0.35, 1.4); },
     truck: function () { horn([370, 466], 0, 0.1, 0.03); },
-    drop: function (good) { play(good === 'stone' ? 'rock1' : good === 'steel' ? 'metal1' : 'wood2', 0.13, 1.1, 0.3); },
+    drop: function (good) { play(/stone|ore|brick|clay|sand/.test(good) ? 'rock1' : /steel|engine|lamp/.test(good) ? 'metal1' : 'wood2', 0.13, 1.1, 0.3); },
     honk: function () { if (!ctx || ctx.currentTime - (last.honk || -9) < 5) return; last.honk = ctx.currentTime; horn([330, 415], 0, 0.13, 0.025); horn([330, 415], 0.2, 0.25, 0.025); },
     tow: function () { play('metal2', 0.25, 0.9, 0.3); },
     stage: function () { [[392, 494], [466, 622]].forEach(function (n, i) { horn(n, i * 0.15, i ? 0.4 : 0.12, 0.04); }); },

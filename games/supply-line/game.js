@@ -19,6 +19,13 @@
   var clock = 0, last = 0, owed = 0, endedAt = 0, bannerFor = 0, note = '', noteFor = 0, savedAt = 0, crossing = -1, wonAt = 0, unseen = false;
   var bodies = {}, puffs = [], pops = [], stopped = {}, jams = [], queues = {}, drops = [], infoKey = '', goalKey = '';
 
+  // Controllers: the names of the bottom, right, left and top buttons, the shoulders, the triggers and the two in the middle.
+  var PADS = {
+    xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu'], sony: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options'], nintendo: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '−', '+']
+  };
+  // aim: where the pointer is on the map. grip: the controller holding the button down to draw.
+  var pad = '', held = {}, aim = null, grip = -1, way = '', again = 0, place = '', stuck = false, pressedAt = -1e9, mouseAt = null, keyWords = $('keys').innerHTML;
+
   function read(key) { try { return localStorage.getItem('supply-line-' + key); } catch (e) { return null; } }
   function write(key, value) { try { if (value === null) localStorage.removeItem('supply-line-' + key); else localStorage.setItem('supply-line-' + key, value); } catch (e) {} }
   function cell(x, y) { return y * s.W + x; }
@@ -102,7 +109,7 @@
     g.events.length = 0;
     return g;
   }
-  function clean() { bodies = {}; puffs = []; pops = []; stopped = {}; jams = []; queues = {}; drops = []; undo = []; picked = null; stroke = null; hover = -1; keys = false; glide = null; owed = 0; note = ''; noteFor = 0; crossing = -1; wonAt = 0; unseen = false; infoKey = goalKey = ''; }
+  function clean() { bodies = {}; puffs = []; pops = []; stopped = {}; jams = []; queues = {}; drops = []; undo = []; picked = null; stroke = null; hover = -1; aim = null; grip = -1; keys = false; glide = null; owed = 0; note = ''; noteFor = 0; crossing = -1; wonAt = 0; unseen = false; infoKey = goalKey = ''; }
   function begin(old) {
     clean();
     s = old && SIM.load(old.sim) || new SIM.Sim(region, 1 + Math.floor(Math.random() * 1e9));
@@ -298,6 +305,15 @@
 
   // ---------- The box that explains ----------
 
+  // The lessons are written for a finger or a mouse. A controller has a button instead.
+  function wording(w) {
+    if (!pad) return w;
+    var A = PADS[pad][0], B = PADS[pad][1];
+    return w.replace('Drag to move the map.', 'Move the map with the right stick.').replace('Drag to draw a road. Slide back', 'Hold ' + A + ' and move to draw a road. Go back').replace('Or drag along it.', 'Or hold ' + A + ' and follow it.')
+      .replace('Tap or drag over what you want to clear.', 'Press ' + A + ' on what you want to clear, or hold it and move.').replace('press on the camp and drag to', 'hold ' + A + ' on the camp and move to').replace('Draw a road from', 'Hold ' + A + ' to draw a road from').replace('Draw across', 'Hold ' + A + ' and go across')
+      .replace(/\bTap\b/g, 'Press ' + A + ' on').replace(/\btap again\b/g, 'press again').replace(/\btap\b/g, 'press ' + A + ' on');
+  }
+
   function rate(good) { var from = s.time - 60, n = drops.filter(function (d) { return d.good === good && d.time > from; }).length; return n * 60 / Math.min(60, Math.max(20, s.time)); }
   function progress() {
     var g = s.stageNow().needs, site = s.buildings[s.site], left = 0, none = '';
@@ -358,10 +374,12 @@
       else if (s.isRoad(c)) { title = s.over[c] ? 'Overpass' : s.junction(c) ? 'Junction' : 'Road'; words = j ? reason(j) : s.over[c] ? 'Two roads, no turning, no waiting.' : s.junction(c) ? 'Trucks slow down and take turns here.' : 'Clear road.'; }
       else picked = null;
     }
+    var inside = $('info').contains(document.activeElement);
     if (!picked) { words = noteFor > 0 ? note : l ? l.say : progress(); }
     else if (noteFor > 0) words = note;
     var ok = !picked && l && l.ok && noteFor <= 0;
-    key = [title, words, ok, builds.join(), c, rows.map(function (o) { return o.to + ' ' + o.trucks + o.road; }).join(), s.free() > 0].join('|');
+    words = wording(words);
+    key = [pad, title, words, ok, builds.join(), c, rows.map(function (o) { return o.to + ' ' + o.trucks + o.road; }).join(), s.free() > 0].join('|');
     if (key === infoKey) return;
     infoKey = key;
     // Rebuilding the buttons would lose the keyboard's place.
@@ -373,9 +391,11 @@
       var b = make('button', '', box); b.type = 'button'; b.className = 'build'; picto(KINDS[k].makes, b); make('span', KINDS[k].name, b);
       b.addEventListener('click', function () { build(k, c); });
     });
-    if (ok) { var b = make('button', 'Got it', box); b.type = 'button'; b.className = 'build'; b.addEventListener('click', function () { l.read = true; teach(); infoKey = ''; info(); }); }
+    if (ok) { var b = make('button', 'Got it', box); if (pad) make('kbd', PADS[pad][1], b); b.type = 'button'; b.className = 'build'; b.addEventListener('click', function () { l.read = true; teach(); infoKey = ''; info(); }); }
     $('scrap').hidden = !picked || !s.buildings[c] || s.buildings[c].kind === 'site';
-    if (at >= 0) { var list = box.querySelectorAll('button'), next = list[Math.min(at, list.length - 1)]; if (next && !next.disabled) next.focus(); else canvas.focus({ preventScroll: true }); }
+    if (at >= 0) { var list = box.querySelectorAll('button'), next = list[Math.min(at, list.length - 1)]; if (next && next.disabled && pad) next = next.parentElement.querySelector('button:not(:disabled)') || $('close'); if (next && !next.disabled) next.focus(); else canvas.focus({ preventScroll: true }); }
+    // The box closed, or its last button went: back to the map.
+    else if (pad && inside && state === 'playing' && !document.activeElement.getClientRects().length) canvas.focus({ preventScroll: true });
   }
 
   // ---------- Playing ----------
@@ -485,7 +505,7 @@
       else if (e.type === 'tile') {
         var was = s.region.tiles[s.tile() - 1], p = D.plot(s, s.tile()), last4 = s.tile() === 4;
         // The map may be wider now, so tiles have new numbers.
-        hover = -1; queues = {}; stopped = {}; jams = []; undo = []; drops = [];
+        hover = -1; aim = null; grip = -1; queues = {}; stopped = {}; jams = []; undo = []; drops = [];
         lesson = 0; picked = stroke = null; noteFor = 0; s.stageNow().lessons.forEach(function (l) { l.read = false; }); tools(); choose(tool, true); SOUND.won();
         if (was.project === 'bridge' && s.tile() === 1) crossing = 0;
         for (var k = 0; k < 40; k++) puff(p[0] + Math.random() * (p[2] - p[0]), p[1] + Math.random() * (p[3] - p[1]), 2);
@@ -572,6 +592,7 @@
       above: plain ? null : function (c) {
         if (stroke && stroke.tool === 'remove') stroke.cells.forEach(function (n) { if (s.isRoad(n)) fill(c, n, 'rgba(163,53,42,.55)'); });
         if (hover >= 0 && state === 'playing' && (keys || !stroke)) { fill(c, hover, 'rgba(251,246,234,.22)'); c.strokeStyle = tool === 'remove' ? RED : INK; c.lineWidth = 2; c.stroke(); }
+        if (aim && state === 'playing' && !inBox()) { var q = D.project(aim[0], aim[1]), z = Math.max(1, 0.8 / view.k); c.fillStyle = CREAM; c.strokeStyle = tool === 'remove' ? RED : INK; c.lineWidth = 3 * z; c.beginPath(); c.arc(q[0], q[1], (grip >= 0 ? 6 : 8) * z, 0, 7); c.fill(); c.stroke(); }
         if (stroke && stroke.cells.length > 1 && stroke.tool !== 'remove') { fill(c, stroke.cells[stroke.cells.length - 1], 'rgba(251,246,234,.35)'); c.strokeStyle = INK; c.lineWidth = 2.5; c.stroke(); }
         if (at) pointer(c, at, l);
       }
@@ -634,7 +655,7 @@
     if (settle > 0 && (settle -= dt) <= 0) D.sharpen(view.k * view.dpr);
     // When land opens further back, the mountains move off to make room.
     var to = D.bounds(s).back; back = Math.abs(to - back) < 1 || still.matches ? to : back + (to - back) * Math.min(1, dt * 2.5);
-    paint(ctx); lens();
+    readPads(dt); paint(ctx); lens();
     requestAnimationFrame(tick);
   }
 
@@ -674,6 +695,7 @@
   });
   canvas.addEventListener('pointermove', function (e) {
     if (state !== 'playing') return;
+    if (pad && e.pointerType === 'mouse' && !fingers[e.pointerId]) return; // Nobody has moved it: see using().
     if (e.pointerType === 'mouse' && !fingers[e.pointerId]) { hover = cellAt(e.clientX, e.clientY); keys = false; return; }
     if (!fingers[e.pointerId]) return;
     fingers[e.pointerId] = { x: e.clientX, y: e.clientY };
@@ -758,6 +780,143 @@
   // A clicked button gives the keyboard back to the map.
   root.addEventListener('pointerup', function () { setTimeout(function () { if (state === 'playing' && document.activeElement !== canvas) canvas.focus({ preventScroll: true }); }, 0); });
 
+  // ---------- Controllers ----------
+
+  // The left stick moves a pointer over the map, and holding the bottom button draws. In the box and on panels, the stick
+  // moves between the buttons instead. Buttons are named by where they sit, as on the player's own controller.
+  function brand(id) { return /054c|sony|playstation|dualsh|dualsen|^wireless controller/i.test(id) ? 'sony' : /057e|nintendo|joy-?con|switch/i.test(id) ? 'nintendo' : 'xbox'; }
+  // The words on screen follow whatever was used last.
+  function using(kind) {
+    if (pad === kind) return;
+    pad = kind; root.classList.toggle('pad', !!kind); infoKey = '';
+    var n = PADS[kind], k = function (i) { return '<kbd>' + n[i] + '</kbd>'; };
+    $('keys').innerHTML = !n ? keyWords : '<kbd>Left stick</kbd> move, ' + k(0) + ' choose, or hold it to draw, ' + k(1) + ' cancel, ' + k(2) + ' undo, ' + k(3) + ' look, ' + k(4) + ' ' + k(5) + ' change tool, <kbd>Right stick</kbd> move the map, ' + k(6) + ' ' + k(7) + ' zoom, ' + k(8) + ' speed, ' + k(9) + ' pause';
+    if (n) { root.style.setProperty('--left', '"' + n[4] + '"'); root.style.setProperty('--right', '"' + n[5] + '"'); root.style.setProperty('--undo', '"' + n[2] + '"'); }
+    else { if (grip >= 0) { grip = -1; stroke = null; } aim = null; hover = -1; }
+    if (state === 'playing') info();
+  }
+  function inBox() { return state === 'playing' && document.activeElement !== canvas && $('info').contains(document.activeElement); }
+  function readPads(dt) {
+    var list = [], x = 0, y = 0, far = 0, rx = 0, ry = 0, dx = 0, dy = 0, closer = 0, pressed = [], down = false;
+    if (window.top !== window || document.hasFocus()) try { list = [].filter.call(navigator.getGamepads(), function (p) { return p && p.connected; }); } catch (e) {}
+    list.forEach(function (p) {
+      var was = held[p.index] || {}, now = {}, on = function (i) { return p.buttons[i] && p.buttons[i].pressed ? 1 : 0; }, much = function (i) { return p.buttons[i] ? p.buttons[i].value || on(i) : 0; };
+      p.buttons.forEach(function (b, i) { now[i] = b.pressed; if (b.pressed) down = true; if (b.pressed && !was[i]) { using(brand(p.id)); pressed.push([i, p.index]); } });
+      held[p.index] = now;
+      var sx = p.axes[0] || 0, sy = p.axes[1] || 0, l = Math.hypot(sx, sy); if (l > far) { far = l; x = sx; y = sy; } if (l > 0.5) using(brand(p.id));
+      dx = dx || on(15) - on(14); dy = dy || on(13) - on(12);
+      if (Math.hypot(p.axes[2] || 0, p.axes[3] || 0) > 0.2) { rx = p.axes[2]; ry = p.axes[3]; if (Math.hypot(rx, ry) > 0.5) using(brand(p.id)); }
+      closer += much(7) - much(6);
+    });
+    if (pressed.length) SOUND.wake();
+    pressed.forEach(function (b) { padPress(b[0], b[1]); });
+    if (grip >= 0 && !(held[grip] && held[grip][0])) letGo();
+    // Worn sticks don't rest at zero, so the middle does nothing.
+    var n = Math.min(1, Math.max(0, far - 0.2) / 0.7), mode = state === 'playing' ? inBox() ? 'box' : 'map' : state;
+    // A stick still pushed when a panel opens or closes does nothing until it has been let go.
+    if (mode !== place) { place = mode; stuck = true; way = ''; }
+    if (stuck) { if (n || dx || dy) return; stuck = false; }
+    if (!pad) return;
+    if (mode === 'map') {
+      if (rx || ry) { view.x -= rx * 620 * dt; view.y -= ry * 620 * dt; keep(); glide = null; }
+      if (Math.abs(closer) > 0.1) { var at = aim ? toScreen(aim[0], aim[1]) : [room.left + room.width / 2, room.top + room.height / 2]; zoom(view.k * Math.exp(closer * 1.6 * dt), at[0], at[1]); }
+      if (n) push(x / far, y / far, n, dt);
+      else if (aim && hover >= 0 && !(rx || ry)) { var m = middle(hover), e = Math.min(1, dt * 10); aim[0] += (m[0] - aim[0]) * e; aim[1] += (m[1] - aim[1]) * e; }
+      if (aim && (rx || ry)) hold();
+    }
+    var to = dx || dy ? dx ? dx > 0 ? 'right' : 'left' : dy > 0 ? 'down' : 'up' : mode === 'map' || far < 0.6 ? '' : Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up', turned = to !== way;
+    way = to; if (!to) return;
+    if (turned) again = 0.35; else if ((again -= dt) <= 0) again = 0.12; else return;
+    if (mode === 'map') hop(to); else pickButton(to);
+  }
+  function aimed() { if (aim) return; var l = current(), at = l && points(l), c = hover >= 0 ? middle(hover) : at ? at[0] : middle(s.site); aim = [c[0], c[1]]; }
+  // The pointer goes where the stick points on the screen, and settles onto the roads' two directions when close to them.
+  function push(x, y, n, dt) {
+    aimed(); glide = null;
+    var px = x / 32, py = y / 32 / D.RATIO, u = (px + py) / 2, v = (py - px) / 2, l = Math.pow(n, 1.5) * Math.max(240, 64 * view.k * 6.5) * (grip >= 0 ? 0.7 : 1) / view.k * dt;
+    var line = Math.min(Math.abs(u), Math.abs(v)) < Math.max(Math.abs(u), Math.abs(v)) * 0.3;
+    if (line) { var i = Math.abs(u) > Math.abs(v) ? 1 : 0, mid = Math.floor(aim[i]) + 0.5; if (i) v = 0; else u = 0; aim[i] += (mid - aim[i]) * Math.min(1, dt * 8); }
+    aim[0] += u * l; aim[1] += v * l; hold();
+    // Near an edge the map moves along.
+    var p = toScreen(aim[0], aim[1]), f = frame(), mx = p[0] < f[0] ? f[0] - p[0] : p[0] > f[2] ? f[2] - p[0] : 0, my = p[1] < f[1] ? f[1] - p[1] : p[1] > f[3] ? f[3] - p[1] : 0;
+    if (mx || my) { view.x += mx; view.y += my; keep(); hold(); }
+  }
+  function frame() { var b = $('info').getBoundingClientRect(), m = Math.min(80, room.width / 5, room.height / 5); return [room.left + m, room.top + m, room.right - m, (b.width > room.width * 0.8 ? Math.min(room.bottom, b.top) : room.bottom) - m]; }
+  // Keeps the pointer on the map and on the screen.
+  function hold() {
+    aim[0] = clamp(aim[0], 0.01, s.W - 0.01); aim[1] = clamp(aim[1], 0.01, s.H - 0.01);
+    var p = toScreen(aim[0], aim[1]), x = clamp(p[0], 14, root.clientWidth - 14), y = clamp(p[1], 14, root.clientHeight - 14);
+    if (x !== p[0] || y !== p[1]) { aim = mapAt(x, y); aim[0] = clamp(aim[0], 0.01, s.W - 0.01); aim[1] = clamp(aim[1], 0.01, s.H - 0.01); }
+    hoverAt(cell(Math.floor(aim[0]), Math.floor(aim[1])));
+  }
+  function hoverAt(c) { keys = true; if (c === hover) return; hover = c; if (grip >= 0 && stroke) extend(c); }
+  function hop(to) {
+    aimed(); if (hover < 0) { hold(); return; }
+    var c = s.next(hover, { up: 2, down: 0, left: 1, right: 3 }[to]); if (c < 0) return;
+    hoverAt(c); aim = middle(c); goTo(aim[0], aim[1]);
+  }
+  function letGo() {
+    grip = -1; if (state !== 'playing' || !stroke) return;
+    if (stroke.cells.length < 2 && !stroke.moved) { stroke = null; padTap(); } else commit();
+  }
+  function padTap() {
+    var p = toScreen(aim[0], aim[1]); picked = null; tap(hover, p[0], p[1]);
+    // Straight to what can be done there.
+    var b = picked && !picked.truck && ($('rows').querySelector('.build') || $('rows').querySelector('button[aria-label^="More"]:not(:disabled)') || $('rows').querySelector('button:not(:disabled)'));
+    if (b) b.focus();
+  }
+  function shut() { picked = null; info(); canvas.focus({ preventScroll: true }); }
+  function padPress(i, who) {
+    var now = performance.now(), since = now - pressedAt; if (i < 4 || i === 9) pressedAt = now;
+    if (state === 'playing') {
+      if (i === 9) pause();
+      else if (i === 8) faster();
+      else if (i === 1) {
+        if (stroke) { stroke = null; grip = -1; } else if (picked) shut(); else { var ok = $('rows').querySelector('.build'); if (ok) ok.click(); }
+      }
+      else if (inBox()) { if (i === 0) { var f = document.activeElement, builds = f.className === 'build'; f.click(); if (builds || !picked) shut(); } }
+      else if (i === 0) { aimed(); hold(); if (tool === 'look') padTap(); else { start(hover); grip = who; } }
+      else if (i === 2) takeBack();
+      else if (i === 3) { aimed(); hold(); stroke = null; grip = -1; var was = tool; tool = 'look'; padTap(); tool = was; }
+      else if (i === 4 || i === 5) {
+        var open = TOOLS.filter(function (t) { return !$('tool-' + t.id).hidden; }).map(function (t) { return t.id; });
+        grip = -1; choose(open[(open.indexOf(tool) + (i === 5 ? 1 : open.length - 1)) % open.length]);
+      }
+      return;
+    }
+    // Buttons still being mashed when the last project opens don't skip the end screen.
+    if (state === 'over' && endedAt > 0 && i < 12) { if (now - endedAt < 800 || since < 500) return; endedAt = -1e9; }
+    if (i === 0) {
+      var b = choices().indexOf(document.activeElement) < 0 ? $('again') : document.activeElement;
+      if (b.id === 'restart' && b.sure && since < 500) return;
+      b.click();
+    }
+    else if (i === 1 && state === 'paused') resume();
+    else if (i === 9 && state !== 'over') go();
+  }
+  function choices() {
+    return [].filter.call(root.querySelectorAll(state === 'playing' ? '#info button' : '#panel button, #panel a, #mute'), function (e) {
+      var q = e.getBoundingClientRect(); if (!q.width || e.disabled || getComputedStyle(e).visibility === 'hidden') return false;
+      return e.id !== 'mute' || e.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2));
+    });
+  }
+  function pickButton(to) {
+    var all = choices(), from = document.activeElement, best = null, least = Infinity, side = to === 'left' || to === 'right', sign = to === 'right' || to === 'down' ? 1 : -1;
+    if (all.indexOf(from) < 0) { best = state === 'playing' ? all[0] : $('again'); if (best) best.focus(); return; }
+    var a = from.getBoundingClientRect();
+    all.forEach(function (e) {
+      if (e === from) return;
+      var b = e.getBoundingClientRect(), dx = (b.left + b.right - a.left - a.right) / 2, dy = (b.top + b.bottom - a.top - a.bottom) / 2, on = (side ? dx : dy) * sign, off = Math.abs(side ? dy : dx), cost = on + off * (side ? 3 : 0.3);
+      if (on > 8 && (!side || off < on * 2) && cost < least) { least = cost; best = e; }
+    });
+    if (best) best.focus();
+  }
+  window.addEventListener('gamepaddisconnected', function (e) { delete held[e.gamepad.index]; if (pad && state === 'playing') pause(); });
+  window.addEventListener('pointerdown', function () { using(''); }, true);
+  window.addEventListener('keydown', function () { using(''); }, true);
+  // A map sliding under a resting mouse also sends moves.
+  window.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' && mouseAt && Math.hypot(e.screenX - mouseAt[0], e.screenY - mouseAt[1]) > 3) using(''); if (!pad || !mouseAt) mouseAt = [e.screenX, e.screenY]; }, true);
+
   function shareWith(id, task) {
     var b = $(id), label = b.textContent;
     b.addEventListener('click', function () {
@@ -778,5 +937,5 @@
   DATA.REGIONS.forEach(function (r) { if (r.id === read('map')) region = r; }); // Back to the map played last.
   menu();
   requestAnimationFrame(tick);
-  window.SUPPLY_GAME = { sim: function () { return s; }, state: function () { return state; }, at: function (c) { var p = middle(c); return toScreen(p[0], p[1]); }, view: function () { return view; }, still: function () { return !glide; }, lesson: function () { var l = current(); return l && l.say; } }; // For testing.
+  window.SUPPLY_GAME = { aim: function () { return aim && toScreen(aim[0], aim[1]); }, hover: function () { return hover; }, tool: function () { return tool; }, sim: function () { return s; }, state: function () { return state; }, at: function (c) { var p = middle(c); return toScreen(p[0], p[1]); }, view: function () { return view; }, still: function () { return !glide; }, lesson: function () { var l = current(); return l && l.say; } }; // For testing.
 })();

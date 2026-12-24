@@ -26,15 +26,15 @@ Full size: about 12 materials, 10 buildings and 5 regions of 30 to 60 minutes ea
 
 ## Built so far
 
-The first region, Ochre Gorge, to find out whether untangling the traffic is fun. Timber, ore and stone, a sawmill and a smelter, and a bridge delivered in five orders. Tools: one-way roads, overpasses, and the choice of routes and second camps. The game saves.
+Three maps, each with four pieces of land and four projects: Ochre Gorge, Frostpine Pass and Lantern Bay. After the fourth, new land keeps coming, made from the game's seed, with twelve kinds of project and up to five new goods. Thirteen goods in all. Tools: one-way roads, overpasses, and the choice of routes and second camps. The game saves each map separately, and works with keys, mouse, touch and controllers.
 
 ## Left out on purpose
 
-Fuel, hills, mud, snow and weather, passing lanes, longer convoys, clay and oil, other regions and choosing between them, and production while away.
+Fuel, hills, mud, weather that changes the driving, passing lanes, longer convoys, and production while away.
 
 ## Next, if the traffic is fun
 
-1. Let people play Ochre Gorge and see where they get stuck or bored.
-2. A second region with hills, a tunnel to deliver and one new jam tool (longer convoys or passing lanes).
-3. Fuel, once two regions work without it.
-4. Mud and snow, then production while away.
+1. Let people play all three maps, and well past the fourth piece of land, and see where they get stuck or bored.
+2. One new jam tool (longer convoys or passing lanes), first needed on later land.
+3. Hills and mud, so the maps drive differently as well as look different.
+4. Fuel, then production while away.
