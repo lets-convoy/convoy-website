@@ -17,6 +17,21 @@ A party platformer with the Convoy trucks. Each round everyone picks a piece and
 
 Finishing is worth 3, being first through 1 more, and each rival your trap catches 1. Nobody scores if everybody gets through. First to 15 wins, or whoever leads after 12 rounds. A rival who falls within 2.5 seconds of touching your mud, elk or spring counts as caught.
 
+## Controls
+
+| | Keyboard | Controller |
+| --- | --- | --- |
+| Drive, move a piece, choose | WASD, arrows | Stick or D-pad |
+| Jump, place, press | Space | A (bottom button) |
+| Pause | P | Menu |
+| Back | The Back button | B (right button) |
+
+The help screen lists the rest, including turning a piece, the horn and the other players' keys. Phones and tablets get touch buttons. The words on screen follow whatever was used last, with Xbox, PlayStation or Nintendo names. On a Nintendo controller the same positions work, so the bottom button is B.
+
+With a controller each, everyone drives their own truck, on tablets and phones too. With one controller between them on a phone, people take turns. Plugging one in mid-game gives it to whoever lost theirs, or to someone without one. Unplugging one pauses the game, except online, where it only says so. Typing a join code still needs a keyboard or the screen.
+
+Browsers hide a controller until one of its buttons is pressed. They also don't count that press as a tap, so sound, full screen and sharing may wait for a real click, key or touch.
+
 ## Stages
 
 Six, in `trails.js`: the shape of each trail, how slippery it is, and its colors. Settings and colors come from the main game's levels. To add one, add a trail (and a theme if it needs one), then run `node tests/check.js 3 normal "Its Name"`, which makes sure it can be finished and plays test games on it. Online, the host chooses.
@@ -47,6 +62,7 @@ People have 20 seconds to pick and 30 to place (`PICK` and `PLACE` in `rules.js`
 - `node tests/dropped.js` loses messages and connections at bad moments, and checks everyone still gets into the game.
 - `node tests/ways.js` checks what each stage's pieces do to a truck.
 - `node tests/moved.js` checks that links to the old address still work.
+- `node tests/pad.js [folder] [alone|two|phone|online]` plays with pretend controllers. The online part needs `npm install peer`.
 - `node tests/honk.js [folder]` honks by key and by touch.
 - `node tests/help.js [folder]` opens the help everywhere it's offered.
 - `node tests/trucks.js [folder]` checks choosing trucks and colors.

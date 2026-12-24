@@ -22,6 +22,10 @@ button.main { background: var(--rust); color: var(--pale); font-weight: 700; }
 button.main:hover { background: #8F5526; }
 .plain, .plain:hover { background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); }
 :focus-visible { outline: 4px solid #E0A23A; outline-offset: 2px; }
+/* With a controller. Browsers may not show their own ring when a script moves the choice. */
+.pad :is(button, a, input):focus { outline: 4px solid var(--rust); outline-offset: 3px; }
+.pad button.main:focus { outline-color: var(--night); }
+.pad .pads { display: none; }
 kbd { display: inline-block; min-width: 1.5em; padding: 0 0.4em; border-radius: 6px; background: var(--night); color: var(--sky); font: inherit; font-weight: 700; text-align: center; }
 
 .touch { display: none; }
@@ -49,6 +53,7 @@ kbd { display: inline-block; min-width: 1.5em; padding: 0 0.4em; border-radius: 
 }
 .banner strong { display: block; font-size: 1.6rem; font-weight: 800; line-height: 1.15; }
 .banner kbd { background: var(--sky); color: var(--night); }
+.banner i { font-style: normal; white-space: nowrap; }
 
 .pads {
   position: fixed; z-index: 2; display: flex; justify-content: space-between; gap: 0.75rem;
@@ -93,8 +98,8 @@ h2 { font-size: 2.4rem; font-weight: 800; line-height: 1.05; margin-bottom: 0.3r
 #skill button[aria-pressed="true"] { background: var(--night); color: var(--sky); }
 
 .stage { flex-wrap: nowrap; gap: 0.5rem; }
-.stage b { min-width: 13.5rem; font-weight: 800; }
-.stage button { width: 48px; min-height: 44px; padding: 0; background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); font-size: 1.8rem; line-height: 1; }
+.stage b { flex: 0 1 13.5rem; min-width: 0; font-weight: 800; }
+.stage button { flex: none; width: 48px; min-height: 44px; padding: 0; background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); font-size: 1.8rem; line-height: 1; }
 .dark .hud { color: var(--pale); }
 .dark #refresh { color: var(--pale); }
 .dark .square, .dark #timer { box-shadow: 0 0 0 3px var(--pale); }
@@ -225,3 +230,12 @@ input { width: 9rem; min-height: 44px; padding: 0.3rem 0.75rem; border: 3px soli
 #online-note.wrong { margin-top: 0.4rem; padding: 0.6rem 0.9rem; border-radius: 12px; background: #A3352A; color: var(--pale); font-weight: 600; }
 #refresh { min-height: 44px; padding: 0.2rem 0.8rem; background: none; color: var(--night); box-shadow: none; font-size: 1.0625rem; font-weight: 600; }
 @media (max-height: 480px) { #refresh { position: absolute; top: 3.2rem; right: 0; width: 44px; padding: 0; font-size: 1.6rem; } #refresh span { display: none; } }
+
+/* The smallest phones */
+@media (max-height: 480px) { .drivers { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-height: 480px) and (max-width: 720px) {
+  .banner { top: 3.75rem; }
+  .pad #banner { top: auto; bottom: 0.5rem; } /* No touch buttons down there, and it would hide the piece. */
+}
+@media (max-width: 370px) { .hud { gap: 0.4rem; inset-inline: 0.6rem; } .hud .square { width: 44px; height: 44px; } #chips { gap: 0.4rem; } .chip { padding-inline: 0.45rem; } #timer { min-width: 2.2rem; padding-inline: 0.3rem; } }
+@media (max-width: 600px) and (max-height: 620px) and (min-height: 481px) { #menu > p { display: none; } #menu { padding-block: 0.8rem; } }
