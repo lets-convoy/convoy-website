@@ -1,4 +1,4 @@
-// Opens every campground through the real page: each other game is started in its frame, the goal is reached with that
+// Opens every campsite through the real page: each other game is started in its frame, the goal is reached with that
 // game's own test object, and the picture and the unlock are checked. node tests/visits.js [folder for pictures]
 // It serves the site itself, because a page opened as a file can't look inside a frame. Needs Playwright.
 var http = require('http'), fs = require('fs'), path = require('path'), chromium = require('playwright').chromium;
@@ -38,7 +38,7 @@ web.listen(0, async function () {
           if (id === 'balance') WINCH_GAME.state = function () { return 'over'; };
           if (id === 'lake') { LIGHT_GAME.sim = function () { return { home: 4 }; }; LIGHT_GAME.state = function () { return 'playing'; }; }
           if (id === 'spring') { SUPPLY_GAME.sim = function () { return { stage: 2 }; }; SUPPLY_GAME.state = function () { return 'playing'; }; }
-          if (id === 'falls') BAD_ROAD.peek = function () { return { state: 'scores', game: window.FAKE || (window.FAKE = { trucks: [{ done: true }] }) }; }, window.FAKE && (window.FAKE.round = n);
+          if (id === 'falls') BAD_ROAD.peek = function () { return { state: 'scores', game: window.FAKE || (window.FAKE = { trucks: [{ done: true, who: 0 }], kinds: ['person'] }) }; }, window.FAKE && (window.FAKE.round = n);
           if (id === 'summit') PASS_GAME.sim = function () { return { wave: 6, running: false, over: '' }; };
         }, [id, n]).catch(function () {});
         await p.waitForTimeout(400);
@@ -48,8 +48,18 @@ web.listen(0, async function () {
       check(shown === 1, tag + 'meeting the goal shows a picture'); if (out && shown) await p.screenshot({ path: path.join(out, size[0] + '-' + id + '-picture.png') });
       if (!shown) { await p.evaluate(function () { CREW_VISIT.close(); }); continue; }
       await p.click('#visit button:has-text("Back to camp")'); await p.waitForTimeout(500);
-      check(await p.evaluate(function (id) { return CREW_GAME.world().found[id] === 1 && CREW_GAME.state() === 'playing'; }, id), tag + 'the campground is open');
-      check(await p.locator('#card button', { hasText: 'Your picture' }).count() === 1, tag + 'the picture is kept at the campground');
+      check(await p.evaluate(function (id) { return CREW_GAME.world().found[id] === 1 && CREW_GAME.state() === 'playing'; }, id), tag + 'the campsite is open');
+      check(await p.locator('#card button', { hasText: 'Your picture' }).count() === 1, tag + 'the picture is kept at the campsite');
+      // Level 2, played by a game that offers its own hook.
+      var two = p.locator('#card button', { hasText: 'Play level 2' });
+      check(await two.count() === 1, tag + 'level 2 is offered'); if (!await two.count()) continue;
+      await two.click(); await p.waitForTimeout(1200); frame = p.frames()[p.frames().length - 1];
+      await frame.evaluate(function () { window.TRAIL_CREW_HOOK = { begin: function (l) { window.began = l; }, progress: function (l) { return window.began === l && l === 2 ? window.done || 0 : 0; } }; });
+      await p.waitForTimeout(600); await frame.evaluate(function () { window.done = 99; });
+      await p.locator('#visit.shown img').waitFor({ timeout: 6000 }).catch(function () {});
+      check(await p.locator('#visit.shown img').count() === 1, tag + 'the hook’s progress meets the goal');
+      await p.click('#visit button:has-text("Back to camp")'); await p.waitForTimeout(500);
+      check(await p.evaluate(function (id) { return CREW_GAME.world().found[id] === 2; }, id), tag + 'the campsite is level 2');
     }
     check(await p.evaluate(function () { return localStorage.getItem('trail-boss-done') === '{"kept":1}' && localStorage.getItem('convoy-level') === '9' && localStorage.getItem('supply-line-mine') === 'kept' && !localStorage.getItem('trail-crew-visit'); }), size[0] + ' the other games’ saves are as they were');
     // Giving up opens nothing.

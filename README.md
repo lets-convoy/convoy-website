@@ -30,6 +30,8 @@ Every game should:
 - Work with a keyboard and by touch, and have a mute button.
 - Use Escape only to pause or leave full screen, never to quit.
 
+To let your game open and level up a Trail Crew campsite, see [docs/trail-crew-hooks.md](docs/trail-crew-hooks.md).
+
 ## Counting visits
 
 `assets/stats.js` counts visits and how games go, using [Umami](https://github.com/umami-software/umami) on our own server. The aim is to find out where real people stop playing. It only counts on letsconvoy.dev, never in a local copy, and games must work the same without it.

@@ -67,8 +67,8 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
 
   // A campground opened by a guest is open for everyone.
   await host.evaluate(function () { var w = CREW_GAME.world(), c = CREW_MAP.photos[0], t = w.truck(3); t.x = c.x; t.y = c.y; t.warp++; });
-  await two.waitForTimeout(600); await two.evaluate(function () { CREW_NET.send({ t: 'do', a: 'unlock' }); });
-  await until('a guest can open a campground for everyone', async function () { return (await one.evaluate(function () { return CREW_GAME.world().found.elk === 1; })) && (await host.evaluate(function () { return CREW_GAME.world().found.elk === 1; })); });
+  await two.waitForTimeout(600); await two.evaluate(function () { CREW_NET.send({ t: 'do', a: 'unlock', x: 'elk' }); });
+  await until('a guest can open a campsite for everyone', async function () { return (await one.evaluate(function () { return CREW_GAME.world().found.elk === 1; })) && (await host.evaluate(function () { return CREW_GAME.world().found.elk === 1; })); });
 
   // The connection drops in the middle of a hand-over.
   await host.evaluate(function () { var w = CREW_GAME.world(), a = w.truck(1), t = w.truck(2), p = CREW_MAP.along(0, 14); [a, t].forEach(function (o) { o.x = p.x; o.y = p.y; o.warp++; o.gas = 60; }); for (var i = 0; i < 8; i++) { t.cargo.push(i % 2); w.count.made[i % 2]++; } });
