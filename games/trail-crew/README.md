@@ -41,3 +41,7 @@ Every sound is a CC0 recording from `../../assets/sounds.js` (sources in `../../
 - `node tests/rules.js [rounds]`: random play with up to four trucks, hand-overs, drop-outs, false messages, saving and loading.
 - `node tests/play.js <desktop|upright|sideways|pad|sizes|speed> [folder]`: plays the real page (needs Playwright), and saves pictures if given a folder.
 - `node tests/online.js [folder]`: three browsers and a local PeerJS server (needs `npm install peer`). `PUBLIC=1` uses the public service.
+
+## Two versions
+
+This folder is the quick game, about 30 minutes. `long/` is the long haul, about four hours, with its own rules, saves, online codes and tests ([its README](long/README.md)). The start screens link to each other. A change to one doesn't change the other.

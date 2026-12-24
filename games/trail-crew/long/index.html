@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trail Crew</title>
+<meta name="claude:search" content="Trail Crew, a progressive upgrade game with trucks, from the Convoy games. An old trail network is blocked by fallen trees and boulders. Drive out, break them up, haul the wood and rock back to camp, process and sell it, and buy a bigger truck, a better camp and helpers. Four maps, 130 winding trails and about four hours of play, through meadow, red rock and snow, seen from above. Plays with a keyboard, mouse, touch or a controller. Also: idle, tycoon, hauling, clearing, base building.">
+<meta name="description" content="Clear an old trail network. Break up what’s in the way, haul it home, sell it, and go further.">
+<meta name="theme-color" content="#DA9A31">
+<link rel="icon" type="image/svg+xml" href="../assets/icon.svg">
+<link rel="stylesheet" href="style.css?v=7">
+</head>
+<body>
+<main id="game" class="menu">
+  <canvas id="view" tabindex="0" aria-label="The trails. Drive with W A S D or the arrow keys."></canvas>
+  <header class="hud">
+    <div id="cash"><span class="sr">Money</span><b id="money">$0</b><small id="done"></small></div>
+    <span class="buttons">
+      <button id="chart" type="button" aria-label="Trail map">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.500 9 4l6 2.500L21 4v13.500L15 20l-6-2.500L3 20ZM9 4v13.500M15 6.500V20"/></svg>
+      </button>
+      <button id="mute" type="button" aria-label="Mute" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6a8.4 8.4 0 0 1 0 12"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg>
+      </button>
+      <button id="pause" type="button" aria-label="Pause">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+      </button>
+    </span>
+    <div class="bars">
+      <div class="bar" id="gas"><span>Gas</span><i><em></em><u></u></i><b></b></div>
+      <div class="bar" id="load"><span>Load</span><i><em></em></i><b></b></div>
+    </div>
+  </header>
+  <p id="tip" aria-live="polite" hidden></p>
+  <div id="shot" hidden><canvas width="600" height="400"></canvas><strong></strong><span></span></div>
+  <div id="hands"><button id="lift" type="button" hidden><strong>Load</strong><kbd>E</kbd></button><button id="work" type="button" hidden><strong></strong><kbd>Space</kbd></button></div>
+  <section id="card" aria-live="polite" hidden><p></p><div></div></section>
+
+  <section id="panel" role="dialog" aria-labelledby="title">
+    <h1 id="title">Trail Crew</h1>
+    <nav id="versions" aria-label="Choose a version">
+      <a href="../index.html">Quick <small>30 minutes</small></a>
+      <a href="index.html" aria-current="page">Long haul <small>4 hours</small></a>
+    </nav>
+    <p id="note" aria-live="polite"></p>
+    <div id="map" hidden><div id="maps"></div><canvas></canvas><p><span class="key red"></span>in the way now <span class="key ochre"></span>campground <span class="key brown"></span>left to haul</p></div>
+    <div id="invite" hidden><strong id="code"></strong><button id="copy" type="button">Copy link</button></div>
+    <ul id="crew" hidden></ul>
+    <form id="join" hidden>
+      <label for="join-code">Got a code?</label>
+      <input id="join-code" type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button type="submit">Join</button>
+    </form>
+    <div id="share" hidden>
+      <div id="recap" aria-hidden="true"></div>
+      <button id="share-text" type="button">Share</button>
+      <button id="share-picture" class="quiet" type="button">Copy picture</button>
+    </div>
+    <div class="actions">
+      <button id="go" type="button">Start</button>
+      <button id="host" type="button" hidden>Invite friends</button>
+      <button id="tow" class="quiet" type="button" hidden>Tow me home</button>
+      <button id="together" class="quiet" type="button">Play together</button>
+      <button id="fresh" class="quiet" type="button" hidden>Start over</button>
+      <button id="back" class="quiet" type="button" hidden>Back</button>
+      <a id="leave" class="quiet" href="../../../index.html">All games</a>
+    </div>
+    <p id="keys"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> drive, <kbd>Space</kbd> or click to work, <kbd>E</kbd> load, <kbd>1</kbd> to <kbd>4</kbd> buy, <kbd>T</kbd> trail map, <kbd>M</kbd> mute, <kbd>P</kbd> pause</p>
+  </section>
+</main>
+<script>window.CREW_HASH = location.hash; /* An invite link, read before anything tidies it away. */</script>
+<script src="map.js?v=7"></script>
+<script src="sim.js?v=7"></script>
+<script src="draw.js?v=7"></script>
+<script src="sound.js?v=7"></script>
+<script src="share.js?v=7"></script>
+<script src="net.js?v=7"></script>
+<script src="visit.js?v=7"></script>
+<script src="game.js?v=7"></script>
+</body>
+</html>

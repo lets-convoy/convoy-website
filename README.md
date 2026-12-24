@@ -14,7 +14,7 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `games/winch-out/`: Winch Out, a slow physics crawl with a winch
 - `games/supply-line/`: Supply Line, a factory game where trucks on roads are the conveyor belts
 - `games/trail-crew/`: Trail Crew, clearing old trails and upgrading a truck and camp, for 1 to 4 people
-- `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), the logo, the Rokkitt font (license alongside) and the sound recordings, all public domain, with sources in `sounds-credits.md`
+- `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), the logo, the Rokkitt font (license alongside), game controllers (`pad.js`) and the sound recordings, all public domain, with sources in `sounds-credits.md`
 
 ## Adding a game
 
@@ -37,4 +37,16 @@ In `games/convoy/`:
 - `game.js`: the game
 - `share.js`: the end screen's Share buttons, which make the emoji recap and the picture
 - `sound.js`: the game's sound, using the recordings in `assets/sounds.js`
+- `tests/pad.js`: plays the front page and the game with a pretend controller (needs Playwright): `node games/convoy/tests/pad.js [folder for pictures]`
 - `levels/`: the 50 levels, one file per region, then `expedition.js` for the hard ones. See `levels/README.md` to add more
+
+| | Keyboard | Touch | Controller |
+| --- | --- | --- | --- |
+| Steer | W S or up and down | Drag | Left stick or arrow pad |
+| Brake, gas | A D or left and right | | Left stick or arrow pad |
+| Jump | Space | Tap right, or Jump | A |
+| Boost | Shift or E | Boost | X or right trigger |
+| Honk | H | Tap left, or Honk | B |
+| Pause | P or Escape | Pause | Menu |
+
+On a controller, the stick moves between buttons on every screen, A presses and B goes back. The names on screen follow the controller: Xbox, PlayStation or Nintendo.

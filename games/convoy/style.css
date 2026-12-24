@@ -10,6 +10,10 @@
   #touch-pause.touch { display: grid; }
 }
 
+/* With a controller, its words replace the others, and the touch buttons make way for the boost gauge */
+.using-pad #play :is(.keys, .touch), .using-pad .banner :is(.keys, .touch), .using-pad .pads.touch { display: none; }
+.using-pad .gauges > .keys { display: block; }
+
 /* The game, in game.js */
 body.playing { overflow: hidden; overscroll-behavior: none; }
 
@@ -72,6 +76,7 @@ body.playing { overflow: hidden; overscroll-behavior: none; }
   font-weight: 500;
   line-height: 1.6;
   text-align: center;
+  text-wrap: balance;
   pointer-events: none;
 }
 
@@ -141,7 +146,7 @@ body.playing { overflow: hidden; overscroll-behavior: none; }
 
 /* Upright phones have one gauge, since the Boost button shows the fuel */
 @media (max-width: 760px) and (hover: none) and (pointer: coarse) {
-  .gauges { grid-template-columns: max-content 1fr; }
+  html:not(.using-pad) .gauges { grid-template-columns: max-content 1fr; }
 }
 
 /* A phone on its side: everything in one slim row above and below the road */
