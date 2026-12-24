@@ -40,3 +40,7 @@ The first three need only Node. The rest play the real page and need Playwright.
 | `node tests/speed.js desktop` | Time per frame with a busy network. Also `phone` |
 
 Every sound is a CC0 recording from `../../assets/sounds.js` (sources in `../../assets/sounds-credits.md`) or made in code. Saved data uses keys that start with `supply-line-`.
+
+## Where it stands
+
+The first region plays from start to finish and saves, and the tests above pass in Chromium. Next: try it on real phones and in Safari and Firefox, listen to the sound, and let people play it to see whether the traffic is fun. After that, see `plan.md`.
