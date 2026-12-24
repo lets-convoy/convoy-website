@@ -182,11 +182,13 @@
     this.won = false; this.plus = false;
     this.changed();
   };
-  // New Game+, for someone who has finished: the same trails from the start, with every campsite open at its top level,
-  // so there are no other games to play first and everything can be bought as soon as it can be afforded.
+  // New Game+, for someone who has finished: the trails blocked again, with everything already yours. Every upgrade is at
+  // its top, every campsite and map is open. The Summit horn starts at its first level, because the last one brings down
+  // the whole mountain at once and there'd be no game left. The other two can be bought.
   W.newPlus = function () {
-    this.fresh(); this.plus = true;
+    this.fresh(); this.plus = true; this.reached = MAP.names.length - 1;
     for (var id in CAMPS) this.found[id] = LEVELS;
+    ORDER.forEach(function (k) { this.up[k] = k === 'god' ? 1 : UP[k].cost.length; }, this);
     this.stage(); this.changed();
   };
   // A map nobody has touched yet.

@@ -131,14 +131,16 @@ check(!w.act(1, 'move', '1') && !w.act(1, 'move', '-1') && !w.act(1, 'move', 'x'
   check(w.cleared === M.blocks.length && w.won && sound(w), 'all of it opens the whole mountain');
 })();
 
-// New Game+ starts over with every campsite open.
+// New Game+ blocks the trails again, with everything already owned.
 (function () {
   var w = new S.World(); w.newPlus(); var t = w.join(1);
-  check(w.money === 0 && w.cleared === 0 && w.map === 0 && Object.keys(w.found).length === 8 && w.photos.every(Boolean), 'New Game+ starts from nothing, with every campsite open');
+  check(w.money === 0 && w.cleared === 0 && w.map === 0 && Object.keys(w.found).length === 8 && w.photos.every(Boolean), 'New Game+ starts with no money, nothing cleared and every campsite open');
+  check(S.ORDER.every(function (k) { return w.up[k] === (k === 'god' ? 1 : S.UP[k].cost.length); }) && w.stats.skill > 0 && t.gas === w.stats.free, 'every upgrade is already owned, with the first Summit horn');
   w.earn(1e10); t.x = M.spots.garage[0]; t.y = M.spots.garage[1];
-  check(w.act(1, 'buy', 'god') && S.ORDER.every(function (k) { return !w.needs(k); }), 'nothing waits on another game, and the horn can be bought from home');
+  check(w.act(1, 'buy', 'god') && w.act(1, 'buy', 'god') && S.ORDER.every(function (k) { return !w.price(k); }), 'the other two horns can be bought from home');
   var again = new S.World(JSON.parse(JSON.stringify(w.save())));
-  check(again.plus && again.up.god === 1, 'it survives saving');
+  check(again.plus && again.up.god === 3 && again.reached === M.names.length - 1, 'it survives saving');
+  check(w.act(1, 'move', '3') && w.map === 3 && sound(w), 'every map is open from the start');
 })();
 
 console.log(bad ? bad + ' problems' : 'all ok'); process.exit(bad ? 1 : 0);
