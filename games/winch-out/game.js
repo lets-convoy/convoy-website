@@ -6,7 +6,7 @@
   var root = $('game'), view = $('view'), panel = $('panel'), map = $('map');
   var touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
   var s = null, trail = TRAILS[0], state = 'menu', last = 0, owed = 0, clock = 0, endedAt = 0, ending = 0, dpr = 1;
-  var cam = { x: 0, y: 0, k: 40, cy: 300 }, room = { x: 0, y: 0, w: 1, h: 1 }, pan = { x: 0, y: 0 }, drag = null, faced = 1;
+  var cam = { x: 0, y: 0, k: 40, cy: 300 }, tipTall = 0, room = { x: 0, y: 0, w: 1, h: 1 }, pan = { x: 0, y: 0 }, drag = null, faced = 1;
   var held = {}, targets = [], choice = '', looked = 0, puffs = [], told = {}, tipFor = 0, warned = {}, quiet = 0;
 
   function read(key) { try { return +localStorage.getItem('winch-out-' + key) || 0; } catch (e) { return 0; } }
@@ -28,15 +28,15 @@
   }
   // Keeps the truck being driven, and whatever it is or could be hooked to, in view.
   function aim(ease) {
-    var t = s.trucks[s.active].body, k = SIM.clamp(Math.min(room.w / 15, room.h / 6), 20, 84), c = s.cable(), end = null;
+    var t = s.trucks[s.active].body, c = s.cable(), end = null, tip = state !== 'menu' && !$('tip').hidden && room.h < 420 ? Math.min(tipTall + 14, room.h * 0.36) : 0, tall = room.h - tip, cy = room.y + tip + tall * 0.52, k = SIM.clamp(Math.min(room.w / 15, tall / (tip ? 5 : 6)), 20, 84);
     if (Math.abs(t.vx) > 0.5) faced = t.vx > 0 ? 1 : -1;
     if (state === 'menu') { var m = s.trucks[1].body; t = m; faced = 0; }
     if (state !== 'menu') { if (c) { var e = s.ends(c); end = c.from === s.active ? e[1] : e[0]; } else if (targets[chosen()] && (choice || targets[chosen()].ahead || Math.abs(t.vx) < 0.4)) end = targets[chosen()].at; }
     var x0 = t.x - 3.6 + Math.min(0, faced * 2.4), x1 = t.x + 3.6 + Math.max(0, faced * 2.4), y0 = t.y - 1.5, y1 = t.y + 1.7;
     if (end) { x0 = Math.min(x0, end[0] - 1.3); x1 = Math.max(x1, end[0] + 1.3); y0 = Math.min(y0, end[1] - 0.8); y1 = Math.max(y1, end[1] + 1); }
-    k = Math.max(16, Math.min(k, room.w * 0.98 / (x1 - x0), room.h * 0.92 / (y1 - y0)));
+    k = Math.max(16, Math.min(k, room.w * 0.98 / (x1 - x0), tall * 0.92 / (y1 - y0)));
     var half = room.w / 2 / k, x = SIM.clamp((x0 + x1) / 2 + pan.x, half - 5, s.trail.end + 5 - half), y = (y0 + y1) / 2 + pan.y;
-    cam.k += (k - cam.k) * ease; cam.x += (x - cam.x) * ease; cam.y += (y - cam.y) * ease; cam.cy = room.y + room.h * 0.52;
+    cam.k += (k - cam.k) * ease; cam.x += (x - cam.x) * ease; cam.y += (y - cam.y) * ease; cam.cy += (cy - cam.cy) * ease;
   }
 
   // ---------- Screens ----------
@@ -129,7 +129,7 @@
 
   // ---------- Playing ----------
 
-  function say(words, time) { text('tip', words); $('tip').hidden = false; tipFor = time || 9; }
+  function say(words, time) { text('tip', words); $('tip').hidden = false; tipFor = time || 9; tipTall = $('tip').offsetHeight; }
   // Said once in a while, when it would help.
   function warn(key, words) { if (s.time < (warned[key] || 0) || !$('tip').hidden) return; warned[key] = s.time + 45; say(words, 6); }
 
@@ -209,9 +209,12 @@
   function update(dt) {
     var fast = window.WINCH_GAME.speed;
     owed = Math.min(owed + dt * fast, 0.1 * fast);
-    s.input.gas = s.over ? 0 : (on('gas') ? 1 : 0) - (on('brake') ? 1 : 0);
-    s.input.reel = s.over || !s.cable() ? 0 : (on('in') ? 1 : 0) - (on('out') ? 1 : 0);
-    while (owed >= 1 / 60) { s.step(); owed -= 1 / 60; if (!s.over) advise(); news(); }
+    while (owed >= 1 / 60) {
+      if (window.WINCH_GAME.each) window.WINCH_GAME.each();
+      s.input.gas = s.over ? 0 : (on('gas') ? 1 : 0) - (on('brake') ? 1 : 0);
+      s.input.reel = s.over || !s.cable() ? 0 : (on('in') ? 1 : 0) - (on('out') ? 1 : 0);
+      s.step(); owed -= 1 / 60; if (!s.over) advise(); news();
+    }
     if (ending > 0 && (ending -= dt) <= 0) { if (s.over === 'won') { finish(); return; } if (s.over === 'rolled') { rolled(); return; } }
     if ((looked -= dt) <= 0) { looked = 0.12; look(); }
     if (tipFor > 0 && (tipFor -= dt) <= 0) $('tip').hidden = true;
@@ -362,6 +365,6 @@
   menu();
   requestAnimationFrame(tick);
   // For testing.
-  window.WINCH_GAME = { speed: 1, sim: function () { return s; }, state: function () { return state; }, targets: function () { return targets; }, cam: cam,
+  window.WINCH_GAME = { speed: 1, each: null, sim: function () { return s; }, state: function () { return state; }, targets: function () { return targets; }, cam: cam,
     on: function (x, y) { return [root.clientWidth / 2 + (x - cam.x) * cam.k, cam.cy - (y - cam.y) * cam.k]; } };
 })();

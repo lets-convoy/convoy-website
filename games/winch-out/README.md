@@ -35,6 +35,7 @@ Our own small rigid-body solver, in fixed steps of 1/240 s with nothing random. 
 - `node tests/check.js [trail id] [v]`: a test driver plays every trail without a page. Run it after changing the physics or a trail
 - `node tests/chaos.js [runs] [seed]`: mashes the controls at random, and fails if anything flies off or sinks
 - `node tests/physics.js`, `node tests/limits.js`: how the trucks rest, climb and winch
-- `node tests/play.js <desktop|upright|sideways|small> [trail id] [folder]`: plays the real page at three times normal speed with real keys and taps, checks that everything fits, and saves pictures (needs Playwright)
+- `node tests/play.js <desktop|upright|sideways|small> [trail id] [folder]`: plays the real page at five times normal speed through its own keys and buttons, checks that everything fits, and saves pictures (needs Playwright)
+- `node tests/touch.js [folder]`: real fingers and keys at normal speed, and everything around the driving: pause, Escape, rewind, mute, sharing
 
 Every sound is a CC0 recording from `../../assets/sounds.js` (sources in `../../assets/sounds-credits.md`) or made in code. Saved data uses keys that start with `winch-out-`.

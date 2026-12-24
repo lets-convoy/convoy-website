@@ -32,50 +32,42 @@ var size = { desktop: [1280, 720], upright: [390, 844], sideways: [844, 390], sm
   await p.addScriptTag({ path: path.join(__dirname, 'bot.js') });
   await p.waitForTimeout(300); check(await p.evaluate(function () { return window.WINCH_GAME.state(); }) === 'playing', 'starts');
   await fits('playing');
-  // The driver sees a copy of the controls, and what it does to them is turned into real presses.
-  await p.evaluate(function () {
-    var real = window.WINCH_GAME.sim(), want = window.WANT = { gas: 0, reel: 0, todo: [] };
-    var face = Object.create(real, { input: { value: want } });
-    face.pick = function (i) { if (i !== real.active) want.todo.push(['pick', i]); };
-    face.attach = function (t) { want.todo.push(['hook', t.tree >= 0 ? 't' + t.tree : 'k' + t.truck]); };
-    face.detach = function () { if (real.cable()) want.todo.push(['unhook']); };
-    face.rewind = function () { want.todo.push(['rewind']); };
-    window.WINCH_GAME.speed = 3;
-    var bot = window.BOT = new window.WINCH_BOT(face), seen = real.ticks;
-    window.THINK = function () { var n = Math.round((real.ticks - seen) / 4); seen = real.ticks; if (!want.todo.length) for (var i = 0; i < Math.max(1, Math.min(n, 12)) && !want.todo.length; i++) bot.think(); return { gas: want.gas, reel: want.reel, todo: want.todo.splice(0), state: window.WINCH_GAME.state(), time: real.time, over: real.over }; };
-  });
-  var cdp = await c.newCDPSession(p), down = {}, spots = {}, end = Date.now() + 100000, s, stuck = 0, nextShot = 4;
-  async function hold(id, on) {
-    if (!!down[id] === !!on) return;
-    down[id] = on;
-    if (!phone) { await p.keyboard[on ? 'down' : 'up']({ gas: 'ArrowRight', brake: 'KeyA', in: 'ArrowUp', out: 'KeyS' }[id]); return; }
-    if (!spots[id]) { var r = await p.locator('#' + id).boundingBox(); spots[id] = { x: r.x + r.width / 2, y: r.y + r.height / 2, id: { gas: 1, brake: 2, in: 3, out: 4 }[id] }; }
-    var fingers = Object.keys(down).filter(function (k) { return down[k]; }).map(function (k) { return spots[k]; });
-    await cdp.send('Input.dispatchTouchEvent', { type: on ? 'touchStart' : fingers.length ? 'touchMove' : 'touchEnd', touchPoints: fingers });
-  }
-  async function none() { for (var k in down) await hold(k, false); }
-  while (Date.now() < end) {
-    s = await p.evaluate('THINK()');
-    if (s.state === 'over') break;
-    if (s.state === 'rolled') { await none(); await snap('rolled'); await fits('rolled'); await p.waitForTimeout(600); if (phone) await p.tap('#main'); else await p.keyboard.press('Space'); await p.evaluate('BOT.fresh(), BOT.rewinds++, WANT.todo.length = 0'); continue; }
-    for (var i = 0; i < s.todo.length; i++) {
-      var t = s.todo[i]; await none();
-      if (t[0] === 'pick') { if (phone) await p.locator('#trucks button').nth(t[1]).tap(); else await p.keyboard.press('Digit' + (t[1] + 1)); }
-      else if (t[0] === 'unhook') { if (phone) await p.tap('#hook'); else await p.keyboard.press('Space'); }
-      else if (t[0] === 'hook') {
-        // Tap or click the ring itself, once the camera has it in view.
-        await p.waitForTimeout(350);
-        var at = await p.evaluate(function (k) { var G = window.WINCH_GAME, o = G.targets().filter(function (o) { return (o.tree >= 0 ? 't' + o.tree : 'k' + o.truck) === k; })[0]; return o && G.on(o.at[0], o.at[1]); }, t[1]);
-        if (at) { if (phone) await p.touchscreen.tap(at[0], at[1]); else await p.mouse.click(at[0], at[1]); }
-        var got = await p.evaluate(function () { return !!window.WINCH_GAME.sim().cable(); });
-        if (at && !got) { check(false, 'ring at ' + at.map(Math.round) + ' did not hook'); await snap('missed'); await p.keyboard.press('Space'); }
-      }
+  // The driver sees a copy of the controls. What it does to them becomes key presses or touches on the page's own buttons, once per step.
+  await p.evaluate(function (phone) {
+    var G = window.WINCH_GAME, real = G.sim(), want = { gas: 0, reel: 0 }, down = {}, CODE = { gas: 'ArrowRight', brake: 'KeyA', in: 'ArrowUp', out: 'KeyS' }, $ = function (id) { return document.getElementById(id); };
+    window.MISSED = [];
+    function key(type, code) { document.getElementById('view').dispatchEvent(new KeyboardEvent(type, { code: code, bubbles: true, cancelable: true })); }
+    function finger(el, type, x, y, id) { el.dispatchEvent(new PointerEvent(type, { pointerId: id || 1, pointerType: phone ? 'touch' : 'mouse', button: 0, clientX: x, clientY: y, bubbles: true, cancelable: true })); }
+    function hold(id, on) {
+      if (!!down[id] === !!on) return; down[id] = on;
+      if (phone) finger($(id), on ? 'pointerdown' : 'pointerup', 0, 0, { gas: 11, brake: 12, in: 13, out: 14 }[id]); else key(on ? 'keydown' : 'keyup', CODE[id]);
     }
-    await hold('gas', s.gas > 0); await hold('brake', s.gas < 0); await hold('in', s.reel > 0); await hold('out', s.reel < 0);
-    if (s.time > nextShot) { nextShot += 14; await snap('play'); if (nextShot < 60) await fits('playing'); }
-    await p.waitForTimeout(12);
+    function none() { for (var k in down) hold(k, false); }
+    var face = Object.create(real, { input: { value: want } });
+    ['trucks', 'cables', 'over', 'time', 'active'].forEach(function (k) { Object.defineProperty(face, k, { get: function () { return real[k]; }, set: function () {} }); });
+    face.pick = function (i) { if (i === real.active) return; none(); if (phone) $('trucks').children[i].click(); else key('keydown', 'Digit' + (i + 1)); if (real.active !== i) window.MISSED.push('truck ' + i); };
+    face.attach = function (t) {
+      none();
+      var at = G.on(t.at[0], t.at[1]), k = function (o) { return o.tree + ' ' + o.truck; }, open = document.elementFromPoint(at[0], at[1]) === $('view');
+      if (open && G.targets().some(function (o) { return k(o) === k(t); })) { finger($('view'), 'pointerdown', at[0], at[1]); finger($('view'), 'pointerup', at[0], at[1]); window.RINGS = (window.RINGS || 0) + 1; }
+      else { for (var n = 0; n < 8 && !document.querySelector('#hook[data-at="' + k(t) + '"]'); n++) key('keydown', 'KeyX'); if (phone) $('hook').click(); else key('keydown', 'Space'); }
+      if (!real.cable()) window.MISSED.push('hook ' + k(t));
+    };
+    face.detach = function () { if (!real.cable()) return; none(); if (phone) $('hook').click(); else key('keydown', 'Space'); if (real.cable()) window.MISSED.push('unhook'); };
+    face.rewind = function () {};
+    var bot = window.BOT = new window.WINCH_BOT(face);
+    G.speed = 5;
+    G.each = function () { if (real.over) { none(); return; } want.gas = want.gas; bot.think(); hold('gas', want.gas > 0); hold('brake', want.gas < 0); hold('in', want.reel > 0); hold('out', want.reel < 0); };
+  }, phone);
+  var end = Date.now() + 90000, nextShot = 4, s;
+  while (Date.now() < end) {
+    s = await p.evaluate(function () { return { state: window.WINCH_GAME.state(), time: window.WINCH_GAME.sim().time }; });
+    if (s.state === 'over') break;
+    if (s.state === 'rolled') { await snap('rolled'); await fits('rolled'); await p.waitForTimeout(550); if (phone) await p.tap('#main'); else await p.keyboard.press('Space'); await p.evaluate('BOT.fresh(), BOT.rewinds++'); continue; }
+    if (s.time > nextShot) { nextShot = s.time + 12; await snap('play'); await fits('playing at ' + s.time.toFixed(0) + ' s'); }
+    await p.waitForTimeout(60);
   }
-  await none();
+  var odd = await p.evaluate('MISSED'); check(!odd.length, 'every hook and switch worked, ' + await p.evaluate('window.RINGS || 0') + ' by ring' + (odd.length ? ': ' + odd.slice(0, 5).join(', ') : ''));
   s = await p.evaluate(function () { var s = window.WINCH_GAME.sim(); return { state: window.WINCH_GAME.state(), time: s.time, score: s.result().score, rewinds: s.rewinds, note: document.getElementById('note').textContent, log: window.BOT.log }; });
   check(s.state === 'over', 'finished in ' + s.time.toFixed(0) + ' s with ' + s.score + ' points, ' + s.rewinds + ' rewinds'); if (s.state !== 'over') console.log(s.log.slice(-12).join('\n'), JSON.stringify(await p.evaluate(function () { var b = window.BOT; return [b.stage, b.mode, b.fetch, b.leap, b.called, b.runup, b.stops, b.s.trucks.map(function (t) { return t.body.x; })]; })));
   await p.waitForTimeout(500); await snap('end'); await fits('end');
