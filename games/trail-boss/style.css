@@ -1,0 +1,150 @@
+/* Colors are taken from Convoy's logo. Adapted from Hold the Pass */
+@font-face { font-family: "Rokkitt"; src: url("../../assets/rokkitt.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+:root { --sky: #F3E6CB; --night: #22333F; --slate: #3C5361; --rust: #A9672F; --ochre: #E0A23A; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: var(--sky); color: var(--night); font: 500 1.125rem/1.25 "Rokkitt", Rockwell, Georgia, serif; }
+
+/* The canvas fills the window, and the board is fitted into #stage, whatever room is left between the controls */
+#game {
+  position: fixed; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 0.5rem;
+  padding: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+}
+#view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#view:focus { outline: none; }
+#stage { pointer-events: none; }
+header, footer { position: relative; pointer-events: none; }
+header button, footer button { pointer-events: auto; }
+
+button, a.quiet {
+  min-height: 44px; padding: 0.4rem 1.1rem; border: 0; border-radius: 12px; background: var(--night); color: var(--sky);
+  font: inherit; font-size: 1.1875rem; font-weight: 600; cursor: pointer; touch-action: manipulation;
+}
+button:hover { background: var(--slate); }
+button:disabled { opacity: 0.65; cursor: default; }
+:focus-visible { outline: 3px solid var(--rust); outline-offset: 3px; }
+button.quiet, a.quiet, .quiet:hover { background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); }
+a.quiet { display: inline-grid; place-items: center; text-decoration: none; }
+
+.hud { display: flex; align-items: center; gap: clamp(0.9rem, 3vw, 2.25rem); }
+.hud b { display: block; font-size: 2rem; font-weight: 800; line-height: 0.9; font-variant-numeric: tabular-nums; }
+#moves { color: var(--rust); }
+#moves.over { color: #A3352A; }
+.buttons { display: flex; flex: none; gap: 0.5rem; margin-left: auto; }
+.buttons button { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; }
+#mute .off, #mute[aria-pressed="true"] .on { display: none; }
+#mute[aria-pressed="true"] .off { display: inline; }
+
+footer { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 0.6rem 1rem; }
+#info {
+  grid-column: 1 / -1; justify-self: center; display: flex; align-items: center; justify-content: center;
+  min-height: 48px; max-width: 46rem; padding: 0.35rem 1.1rem; border-radius: 14px; background: var(--sky); box-shadow: 0 0 0 3px var(--night); text-align: center;
+}
+#info p { min-width: 0; text-wrap: balance; }
+#info strong { margin-right: 0.3rem; font-weight: 800; color: var(--rust); }
+#trucks { display: grid; grid-template-columns: repeat(3, minmax(0, 9.5rem)); gap: 0.45rem; }
+#trucks button {
+  position: relative; display: grid; justify-items: center; align-content: start; padding: 0.4rem 3px 0.4rem; border-radius: 14px; background: var(--sky); color: var(--night);
+  box-shadow: inset 0 0 0 3px var(--night); font-size: 1rem; font-weight: 500; line-height: 1.05;
+}
+#trucks canvas { width: 4.6rem; height: 2.65rem; margin-bottom: 0.2rem; }
+#trucks b { font-size: 1.125rem; font-weight: 800; }
+#trucks button[aria-pressed="true"] { background: var(--ochre); }
+#trucks button.parked canvas { opacity: 0.4; }
+#trucks button.stuck span { color: #A3352A; font-weight: 700; }
+#trucks kbd { position: absolute; top: 0.35rem; left: 0.55rem; font: inherit; font-size: 0.9375rem; font-weight: 700; opacity: 0.6; }
+.go { display: grid; grid-template-columns: repeat(2, 6rem); gap: 0.45rem; }
+.go button { padding: 0.3rem; }
+#undo { grid-column: 1 / -1; font-weight: 700; }
+#undo.flash { background: var(--ochre); color: var(--night); }
+
+#panel {
+  position: absolute; inset: 0; margin: auto; width: min(34rem, calc(100% - 2rem)); height: max-content; max-height: calc(100% - 2rem); overflow-y: auto;
+  padding: 1.6rem; border-radius: 24px; background: var(--sky); box-shadow: 0 0 0 8px var(--night); font-size: 1.25rem; text-align: center; touch-action: pan-y;
+}
+h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1; }
+#note { text-wrap: balance; }
+.actions, #share { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 1.1rem; }
+#tiles h2 { margin: 0.9rem 0 0.35rem; font-size: 1.125rem; font-weight: 700; line-height: 1; text-align: left; }
+#tiles div { display: grid; grid-template-columns: repeat(9, minmax(44px, 1fr)); gap: 0.35rem; }
+#tiles button { position: relative; display: grid; place-items: center; min-height: 48px; padding: 0; background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); font-weight: 700; }
+#tiles button.done, #tiles button.star { padding-bottom: 0.6rem; }
+#tiles button.done { background: var(--night); color: var(--sky); }
+#tiles button.star { background: var(--ochre); color: var(--night); }
+#tiles button[aria-current="true"] { box-shadow: inset 0 0 0 3px var(--rust), 0 0 0 2px var(--rust); }
+#tiles svg { position: absolute; bottom: 5px; width: 13px; height: 13px; }
+#recap { width: 100%; font-size: min(1.25rem, 4.8vw); line-height: 1.2; letter-spacing: 0.08em; white-space: pre; }
+#share-text { background: var(--rust); color: #FBF6EA; min-width: 7rem; }
+
+/* The start screen shows just the board behind it */
+.menu .hud, .menu footer { visibility: hidden; }
+#keys { margin-top: 1rem; font-size: 1.0625rem; line-height: 1.6; }
+#keys kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--night); color: var(--sky); font: inherit; font-weight: 700; }
+
+@media (hover: none) and (pointer: coarse) { #keys, #trucks kbd { display: none; } }
+/* Big screens get bigger controls */
+@media (min-width: 1700px) and (min-height: 900px) { html { font-size: 20px; } .buttons button { width: 54px; height: 54px; } }
+
+/* Upright phones */
+@media (max-width: 760px) and (orientation: portrait) {
+  #game { padding-left: max(0.6rem, env(safe-area-inset-left)); padding-right: max(0.6rem, env(safe-area-inset-right)); }
+  .hud { gap: 0.9rem; font-size: 1rem; }
+  .hud b { font-size: 1.5rem; }
+  .buttons { gap: 0.4rem; }
+  footer { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+  /* Room for three lines, so the board stays put as the words change */
+  #info { width: 100%; min-height: 68px; padding: 0.35rem 0.6rem; font-size: 1.0625rem; line-height: 1.15; }
+  #trucks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; }
+  #trucks kbd { display: none; }
+  #trucks button { font-size: clamp(14px, 4.1vw, 1rem); }
+  .go { grid-template-columns: repeat(3, minmax(0, 1fr)); width: auto; gap: 0.35rem; }
+  .go button { min-height: 50px; }
+  #undo { grid-column: auto; }
+  #panel { padding: 1.25rem 1rem; font-size: 1.1875rem; }
+  h1 { font-size: 2.375rem; }
+  #tiles div { grid-template-columns: repeat(5, minmax(44px, 1fr)); }
+}
+
+/* A phone on its side: trucks down the left, actions down the right */
+@media (max-height: 520px) and (orientation: landscape) {
+  #game { grid-template: auto minmax(0, 1fr) / 7.6rem minmax(0, 1fr) 8.4rem; gap: 0 0.5rem; padding-top: 0.5rem; padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+  .hud { grid-area: 1 / 1 / 2 / -1; gap: 1.1rem; font-size: 1rem; }
+  .hud > div { display: flex; align-items: baseline; gap: 0.35rem; white-space: nowrap; }
+  .hud b { font-size: 1.375rem; }
+  .buttons button { width: 44px; height: 44px; }
+  footer { display: contents; }
+  #stage { grid-area: 1 / 2 / 3 / 3; margin-top: 2.2rem; }
+  #trucks { position: relative; grid-area: 2 / 1; align-self: end; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
+  #trucks kbd { display: none; }
+  #trucks button { padding: 0.25rem 3px 0.3rem; font-size: 0.9375rem; line-height: 1; }
+  #trucks canvas { width: 3.4rem; height: 1.96rem; margin: 0; }
+  .go { position: relative; grid-area: 2 / 3; align-self: end; grid-template-columns: minmax(0, 1fr); width: auto; gap: 0.3rem; }
+  #undo { grid-column: auto; }
+  #info { position: relative; grid-area: 2 / 3; align-self: start; width: 100%; min-height: 0; margin-top: 0.3rem; padding: 0.35rem 0.45rem; font-size: 0.9375rem; line-height: 1.1; }
+  #info strong { display: block; margin: 0; }
+  #panel { width: min(40rem, calc(100% - 2rem)); padding: 1rem 1.2rem; font-size: 1.125rem; }
+  h1 { font-size: 1.875rem; }
+  .actions, #share { margin-top: 0.6rem; }
+  #tiles h2 { margin-top: 0.6rem; }
+  #recap { white-space: normal; font-size: min(1rem, 2.2vw); line-height: 1.1; letter-spacing: 0; }
+}
+@media (max-height: 340px) and (orientation: landscape) {
+  #trucks button { min-height: 44px; padding: 0.15rem 3px 0.2rem; }
+  #trucks canvas { height: 1.35rem; object-fit: contain; }
+  .buttons { gap: 0.3rem; }
+}
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 700px) {
+  .hud { gap: 0.8rem; }
+  .actions, #share { gap: 0.45rem; }
+  .actions button, .actions a, #share button { padding: 0.3rem 0.7rem; font-size: 1.0625rem; }
+}
+@media (max-width: 375px) and (orientation: portrait) {
+  .hud { gap: 0.7rem; }
+  #panel { padding: 1.1rem 0.75rem; font-size: 1.125rem; }
+  h1 { font-size: 2rem; }
+  .actions, #share { gap: 0.45rem; margin-top: 0.8rem; }
+  .actions button, .actions a, #share button { padding: 0.3rem 0.8rem; font-size: 1.0625rem; }
+  #info { font-size: 1rem; }
+}
