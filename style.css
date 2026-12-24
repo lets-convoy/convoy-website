@@ -33,3 +33,28 @@
   .games { margin-top: 1rem; }
   .games img { min-height: 7rem; }
 }
+
+/* Tablets and computers: the logo and name share a row, the cards fill the width, and the trucks get the road to themselves */
+@media (min-width: 761px) {
+  main {
+    width: min(100%, 96rem);
+    margin-block: 0;
+    padding: clamp(1.25rem, 4vh, 2.5rem) clamp(1.5rem, 4vw, 4rem) calc(26svh + 2.5rem);
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1.75rem clamp(1.25rem, 2.5vw, 2rem);
+    align-content: start;
+  }
+  .words { display: contents; }
+  h1 { font-size: clamp(4rem, 9vw, 7.5rem); }
+  .logo { order: -1; width: clamp(5rem, 11vw, 8.5rem); max-width: none; }
+  .games { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; width: 100%; margin-top: 0; }
+  .games li { display: grid; }
+  .games a > span { gap: 0.3rem; padding: 0.8rem 1rem; font-size: 1.125rem; line-height: 1.2; }
+  .ground { height: 26svh; }
+}
+@media (min-width: 1100px) { .games { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 761px) and (max-height: 480px) {
+  main { padding-bottom: 6.5rem; gap: 1rem; }
+  h1 { font-size: 4rem; }
+  .logo { width: 4.5rem; }
+}
