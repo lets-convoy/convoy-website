@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Winch Out</title>
+<meta name="claude:search" content="Winch Out, a slow side-view off-road physics game. Drive three trucks over ledges, mud, boulders and steep drops, and winch them to trees and to each other, without rolling one. Six short trails. Flat shapes in cream, slate, ochre and rust.">
+<meta name="description" content="Get three trucks over the pass with gas, brakes and a winch. Don’t roll one.">
+<meta name="theme-color" content="#F3E6CB">
+<link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game">
+  <canvas id="view" tabindex="0" aria-label="The trail. Drive with the left and right arrow keys, hook the winch with Space, and reel with up and down."></canvas>
+  <header class="hud">
+    <div>Time <b id="time">0:00</b></div>
+    <div>Over <b id="over">0/3</b></div>
+    <div class="extra">Rewinds <b id="count">0</b></div>
+    <canvas id="map" aria-hidden="true"></canvas>
+    <span class="buttons">
+      <button id="rewind" type="button" aria-label="Rewind five seconds">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11.5a7.5 7.5 0 1 1 2 5.6"/><path d="M4 5.500v6h6"/></svg>
+      </button>
+      <button id="mute" type="button" aria-label="Mute" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6a8.4 8.4 0 0 1 0 12"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg>
+      </button>
+      <button id="pause" type="button" aria-label="Pause">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+      </button>
+    </span>
+  </header>
+  <div id="stage"><p id="tip" role="status" hidden></p></div>
+  <footer>
+    <div class="winch" role="group" aria-label="Winch">
+      <button id="hook" type="button"><span id="hookword">Hook</span><kbd>Space</kbd></button>
+      <button id="out" type="button"><span>Let out</span><kbd>↓</kbd></button>
+      <button id="in" type="button"><span>Reel in</span><kbd>↑</kbd></button>
+    </div>
+    <div id="trucks" role="group" aria-label="Truck to drive"></div>
+    <div class="pedals" role="group" aria-label="Pedals">
+      <button id="brake" type="button"><span>Brake</span><kbd>←</kbd></button>
+      <button id="gas" type="button"><span>Gas</span><kbd>→</kbd></button>
+    </div>
+  </footer>
+  <section id="panel" role="dialog" aria-labelledby="title">
+    <h1 id="title">Winch Out</h1>
+    <p id="note"></p>
+    <dl id="sums" hidden></dl>
+    <div id="trails" role="group" aria-label="Trail"></div>
+    <div class="actions">
+      <button id="main" type="button">Start</button>
+      <button id="again" class="quiet" type="button" hidden>Start over</button>
+      <button id="pick" class="quiet" type="button" hidden>Pick a trail</button>
+      <a class="quiet" href="../../index.html">All games</a>
+    </div>
+    <p id="keys"><kbd>→</kbd> gas, <kbd>←</kbd> brake and reverse, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> pick a truck, <kbd>Space</kbd> hook or unhook, <kbd>X</kbd> choose another hook, <kbd>↑</kbd> reel in, <kbd>↓</kbd> let out, <kbd>R</kbd> rewind, <kbd>P</kbd> pause, <kbd>M</kbd> mute</p>
+    <div id="share" hidden>
+      <div id="recap" aria-hidden="true"></div>
+      <button id="share-text" type="button">Share</button>
+      <button id="share-picture" class="quiet" type="button">Copy picture</button>
+    </div>
+  </section>
+</main>
+<script src="sim.js"></script>
+<script src="trails.js"></script>
+<script src="draw.js"></script>
+<script src="sound.js"></script>
+<script src="share.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
