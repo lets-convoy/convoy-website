@@ -37,10 +37,11 @@ var ID = { xbox: 'Xbox Wireless Controller (Vendor: 045e)', sony: 'DualSense Wir
   async function trucks(n) { for (; n; n--) await hit(0); }
   await p.addInitScript(function (id) {
     window.C = function (x, y) { var s = SUPPLY_GAME.sim(), r = s.region, a = r.tiles[0].at; return (y + a[1] * r.tileH) * s.W + x + a[0] * r.tileW; };
-    window.PAD = { id: id, index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: [] }; for (var i = 0; i < 17; i++) PAD.buttons.push({ pressed: false, value: 0 });
+    window.PAD = { id: id, index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: [] }; for (var i = 0; i < 17; i++) PAD.buttons.push({ pressed: i === 0, value: i === 0 ? 1 : 0 });
     navigator.getGamepads = function () { return [window.PAD, null, null, null]; };
   }, ID);
-  await p.goto('file://' + path.join(__dirname, '..', 'index.html')); await wait(500);
+  await p.goto('file://' + path.join(__dirname, '..', 'index.html')); await wait(700);
+  ok(await state() === 'menu', 'a button still held from the front page does not start the game'); await button(0, false);
   ok(!await p.locator('#game.pad').count(), 'a controller lying on the desk changes nothing');
   await stick(0, -1); await wait(120); await stick(0, 0); await wait(80); ok(/Ochre|Frost|Bay/.test(await focus()), 'the stick reaches the maps: ' + await focus()); await snap('menu');
   // Whatever way the buttons are laid out.

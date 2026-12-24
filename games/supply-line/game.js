@@ -796,12 +796,14 @@
     if (state === 'playing') info();
   }
   function inBox() { return state === 'playing' && document.activeElement !== canvas && $('info').contains(document.activeElement); }
+  // The front page opens games with a button. If it is still down when this page appears, it has already done its job.
+  var born = performance.now();
   function readPads(dt) {
     var list = [], x = 0, y = 0, far = 0, rx = 0, ry = 0, dx = 0, dy = 0, closer = 0, pressed = [], down = false;
     if (window.top !== window || document.hasFocus()) try { list = [].filter.call(navigator.getGamepads(), function (p) { return p && p.connected; }); } catch (e) {}
     list.forEach(function (p) {
-      var was = held[p.index] || {}, now = {}, on = function (i) { return p.buttons[i] && p.buttons[i].pressed ? 1 : 0; }, much = function (i) { return p.buttons[i] ? p.buttons[i].value || on(i) : 0; };
-      p.buttons.forEach(function (b, i) { now[i] = b.pressed; if (b.pressed) down = true; if (b.pressed && !was[i]) { using(brand(p.id)); pressed.push([i, p.index]); } });
+      var was = held[p.index] || {}, now = {}, fresh = held[p.index] || performance.now() - born > 500, on = function (i) { return p.buttons[i] && p.buttons[i].pressed ? 1 : 0; }, much = function (i) { return p.buttons[i] ? p.buttons[i].value || on(i) : 0; };
+      p.buttons.forEach(function (b, i) { now[i] = b.pressed; if (b.pressed) down = true; if (b.pressed && !was[i] && fresh) { using(brand(p.id)); pressed.push([i, p.index]); } });
       held[p.index] = now;
       var sx = p.axes[0] || 0, sy = p.axes[1] || 0, l = Math.hypot(sx, sy); if (l > far) { far = l; x = sx; y = sy; } if (l > 0.5) using(brand(p.id));
       dx = dx || on(15) - on(14); dy = dy || on(13) - on(12);
