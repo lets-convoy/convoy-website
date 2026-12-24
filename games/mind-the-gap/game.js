@@ -449,7 +449,7 @@
     g.hands = (dealt ? dealt.hands : []).map(function (h) { return hand(h.who, h.kind); });
     g.round++; g.trucks = []; g.honks = {}; g.bumps = {}; puffs = []; pops = []; falls = [];
     show('scores', false); show('driving', false); show('placing', false);
-    g.offers = dealt ? dealt.offers : RULES.offers(g.seats.length, g.round, g.hopeless, Math.random, trail);
+    g.offers = dealt ? dealt.offers : RULES.offers(g.seats.length, g.round, g.hopeless, Math.random, trail, g.pieces.length);
     g.queue = dealt ? dealt.queue : RULES.order(g.points).map(function (n) { return g.seats[n]; });
     if (dealt) { g.round = dealt.round; g.points = dealt.points; g.pieces = dealt.pieces; g.world = PIECES.world(trail, g.pieces); }
     else if (net) NET.send(dealing());
@@ -558,7 +558,7 @@
 
   function refit(h) {
     var f = PIECES.fit(trail, g.pieces, h.kind, h.x, h.y, h.turn), key = [f.x, f.y, f.turn, g.pieces.length].join();
-    if (key !== h.key) { h.key = key; h.preview = f.ok && h.kind !== 'blast' ? PIECES.world(trail, g.pieces.concat(Object.assign({ id: g.ids }, f))) : null; }
+    if (key !== h.key) { h.key = key; h.preview = f.ok && PIECES.KINDS[h.kind].type !== 'tool' ? PIECES.world(trail, g.pieces.concat(Object.assign({ id: g.ids }, f))) : null; }
     h.fit = f;
   }
   function nudge(h, way) {
@@ -609,9 +609,11 @@
     if (turnwise()) g.left = RULES.PLACE;
     if (!f) { if (human(h.who)) pop((h.x + 1) * C, h.y * C, 'Out of time, so no piece'); guide(); return; }
     var r = PIECES.rect(f), x = (r.x + r.w / 2) * C, y = (r.y + r.h) * C;
-    if (h.kind === 'blast') {
+    if (PIECES.KINDS[h.kind].type === 'tool') {
+      var big = h.kind === 'bomb', wide = r.w * 20;
       g.pieces = g.pieces.filter(function (p) { return f.hits.indexOf(p) < 0; });
-      SOUND.blast(); for (var i = 0; i < 40; i++) puff(x + rand(-60, 60), y - rand(0, 120), i % 3 ? '#8FA3AB' : '#E0A23A', 2.6);
+      SOUND.blast(); if (big) setTimeout(SOUND.blast, 160);
+      for (var i = 0; i < (big ? 90 : 40); i++) puff(x + rand(-wide, wide), y - rand(0, r.h * C), i % 3 ? '#8FA3AB' : '#E0A23A', big ? 4.5 : 2.6);
     } else {
       g.pieces.push({ kind: f.kind, x: f.x, y: f.y, turn: f.turn, id: g.ids++, owner: h.who });
       SOUND.place(h.kind); for (i = 0; i < 10; i++) puff(x + rand(-r.w * 18, r.w * 18), y, '#F3E6CB', 1.2);
@@ -1232,7 +1234,7 @@
       if (g) hurry(dt); else show('timer', false);
       if (state === 'pick') {
         if (net && net.host) chase(dt);
-        if (g.queue.length && bot(g.queue[0]) && (g.wait -= dt) <= 0) take(g.queue[0], BOTS.choose(g.offers, g.hopeless));
+        if (g.queue.length && bot(g.queue[0]) && (g.wait -= dt) <= 0) take(g.queue[0], BOTS.choose(g.offers, g.hopeless, g.pieces.length));
       } else if (state === 'place') building(dt);
       else if (state === 'ready') counting(dt);
       else if (state === 'drive') driving(dt);
