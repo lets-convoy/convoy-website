@@ -361,7 +361,7 @@ window.WINCH_SIM = (function () {
       if (home && !t.home) self.events.push({ type: 'home', truck: i });
       t.home = home;
     });
-    this.time += h;
+    if (!this.over) this.time += h;
     if (!this.over && trucks.every(function (t) { return t.home && Math.abs(t.body.a) < 1; })) { this.over = 'won'; this.events.push({ type: 'won' }); }
 
     // A cable that has done its job lets go: the truck has reached its tree.
@@ -388,7 +388,7 @@ window.WINCH_SIM = (function () {
 
   // Moves everything on by one frame of 1/60 s.
   Sim.prototype.step = function () {
-    for (var i = 0; i < 4 && this.over !== 'won'; i++) this.tick();
+    for (var i = 0; i < 4; i++) this.tick();
     if (!this.over && this.time - this.past[this.past.length - 1].time > 0.5) this.keep();
   };
 

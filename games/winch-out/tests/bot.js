@@ -78,7 +78,11 @@
       if (!c) {
         var ahead = s.targets().filter(function (o) { return o.ahead && o.len > 3; })[0];
         if (ahead) { s.attach(ahead); this.say('hooked ' + (ahead.tree >= 0 ? 'tree' : 'truck ' + ahead.truck) + ' ' + ahead.len.toFixed(1) + ' m'); this.mark = [s.time, x]; return; }
-      } else { this.say('cable not enough, pull ' + Math.round(c.pull)); s.detach(); }
+      } else { this.say('cable not enough, pull ' + Math.round(c.pull)); s.detach(); 
+        // Perhaps the truck on top is in the way.
+        var top = who > 0 ? order[who - 1] : -1;
+        if (top >= 0 && s.trucks[top].body.x - x < 7) { this.called = -1; this.leap = top; this.until = s.time + 8; this.say('moving truck ' + top + ' out of the way'); return; }
+      }
       // Bring the truck ahead back within reach, if there is one.
       var near = order[who - 1];
       if (!c && who > 0 && this.tries % 3 === 1 && s.trucks[near].body.x - x > 6) { this.say('calling back truck ' + near); this.fetch = this.called = near; this.until = s.time + 12; return; }

@@ -4,12 +4,12 @@ window.WINCH_DRAW = (function () {
   var SIM = window.WINCH_SIM, U = 50, ctx, look, time = 0, zoom = 1, pass = 0;
   // Colors come from Convoy's levels. top, road and low are the bands of the ground, and slab is for ledges and boulders.
   var LOOKS = {
-    alpine: { ridge: 'peak', sun: '#FBF6EA', sky: '#F3E6CB', far: '#8FA3AB', mid: '#3C5361', near: '#22333F', top: '#F0CF92', road: '#E0A23A', low: '#C98529', deep: '#A9672F', slab: ['#8FA3AB', '#3C5361'], mud: '#6B3F23', leaf: '#22333F', dust: '#F3E6CB', pale: '#FBF6EA' },
+    alpine: { ridge: 'peak', sun: '#FBF6EA', sky: '#F3E6CB', far: '#8FA3AB', mid: '#3C5361', near: '#22333F', top: '#F0CF92', road: '#E0A23A', low: '#C98529', deep: '#A9672F', slab: ['#8FA3AB', '#3C5361'], mud: '#6B3F23', leaf: '#2F5446', dust: '#F3E6CB', pale: '#FBF6EA' },
     forest: { ridge: 'hill', sky: '#ECE8CF', far: '#B9BE90', mid: '#7F9058', near: '#46583A', top: '#CDA377', road: '#B98A5A', low: '#8F6A44', deep: '#5A4630', slab: ['#A9AD9B', '#5B5F55'], mud: '#4A3322', leaf: '#33472F', dust: '#D9BD93', pale: '#FBF6EA' },
     granite: { ridge: 'peak', sky: '#DCE6EA', far: '#B7C3C8', mid: '#8FA3AB', near: '#4F6672', top: '#E4DECF', road: '#CFC8B6', low: '#A9A595', deep: '#7F8781', slab: ['#E4E0D4', '#6F7B80'], mud: '#5B5348', leaf: '#2F5446', dust: '#EFEADD', pale: '#FFFFFF' },
     redrock: { ridge: 'mesa', sun: '#FBF6EA', sky: '#F4D29C', far: '#DC9C6B', mid: '#B8623A', near: '#7E3B27', top: '#F4D29C', road: '#E8B874', low: '#C4803F', deep: '#8F452C', slab: ['#C9774B', '#7E3B27'], mud: '#5A2A1D', leaf: '#2F5446', dust: '#F4D29C', pale: '#FBF6EA' },
-    dusk: { ridge: 'mesa', sun: '#F3E6CB', sky: '#E9B27C', far: '#B8735A', mid: '#6B4650', near: '#2C3644', top: '#E0A872', road: '#B8703F', low: '#8F4F30', deep: '#5E3426', slab: ['#8C7F86', '#46505E'], mud: '#3A2119', leaf: '#1D2B36', dust: '#E9C39A', pale: '#FBF6EA' },
-    snow: { ridge: 'peak', snow: true, sky: '#C9D8DF', far: '#A9BCC6', mid: '#7390A0', near: '#4F6672', top: '#FFFFFF', road: '#EDF2F4', low: '#C6D5DC', deep: '#A9BCC6', slab: ['#A9BCC6', '#4F6672'], mud: '#6B7F8A', leaf: '#22333F', dust: '#FFFFFF', pale: '#7390A0' }
+    dusk: { ridge: 'mesa', sun: '#F3E6CB', sky: '#E9B27C', far: '#B8735A', mid: '#6B4650', near: '#2C3644', top: '#E0A872', road: '#B8703F', low: '#8F4F30', deep: '#5E3426', slab: ['#8C7F86', '#46505E'], mud: '#3A2119', leaf: '#2F5446', dust: '#E9C39A', pale: '#FBF6EA' },
+    snow: { ridge: 'peak', snow: true, sky: '#C9D8DF', far: '#A9BCC6', mid: '#7390A0', near: '#4F6672', top: '#FFFFFF', road: '#EDF2F4', low: '#C6D5DC', deep: '#A9BCC6', slab: ['#A9BCC6', '#4F6672'], mud: '#6B7F8A', leaf: '#2F5446', dust: '#FFFFFF', pale: '#7390A0' }
   };
   var SKYLINES = {
     peak: [0, 0.35, 150, 1, 215, 0.72, 262, 0.86, 430, 0.1, 520, 0.5, 580, 0.36, 700, 0.8, 760, 0.6],

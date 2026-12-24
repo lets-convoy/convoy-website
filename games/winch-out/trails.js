@@ -67,35 +67,35 @@ window.WINCH_TRAILS = (function () {
   // a 0.75 m ledge or a 35° slope stops nobody, a 0.9 m ledge stops Ochre, a 1.1 to 1.6 m ledge or a 39° slope stops
   // everyone but Rust, and a 1.9 m ledge stops everyone. Trees go at least 6.5 m past a ledge, so a long truck gets all the way up.
   return [
-    { id: 'ledge', name: 'First Ledge', note: 'Learn the ropes', look: 'alpine', par: 115, make: function (t) {
+    { id: 'ledge', view: 30, zoom: 25, pose: [35.5, 25.5, 19.5], name: 'First Ledge', note: 'Learn the ropes', look: 'alpine', par: 115, make: function (t) {
       t.say('Hold → to drive. Get all three trucks past the flag.', 'Hold Gas to drive. Get all three trucks past the flag.').to(19, 0.3).rock(1.6, 0.3).to(3, 0.2)
         .say('Too tall to drive up. Press Space to hook the cable to the tree, then hold ↑ and → together.', 'Too tall to drive up. Tap Hook to run the cable to the tree, then hold Reel in and Gas together.').to(6, 0.5).ledge(1.9).to(6.4, 0.1).tree().to(5, 0.3)
         .say('Up! Now press 2 or 3 to bring up the other trucks.', 'Up! Now tap another truck’s button to bring it up.').to(7, 0.4).rest()
         .to(7, 1.6).rock(1.8, 0.35).to(4, 0.3)
         .say('No tree here, but Rust can climb this. Then hook the others to the truck on top.').to(3, 0.1).ledge(1.2).to(17, 0.3).rest().to(5, -0.4);
     } },
-    { id: 'mud', name: 'Mud Season', note: 'Grip is gone', look: 'forest', par: 200, make: function (t) {
+    { id: 'mud', view: 26, zoom: 25, pose: [31.5, 25.2, 18.5], name: 'Mud Season', note: 'Grip is gone', look: 'forest', par: 200, make: function (t) {
       t.to(17, -0.4).say('Mud steals your grip. Take a run at it.').to(5, 0).mud(6.5, 0.45).to(17, 0.4).rest()
         .say('This one is deep. Get the cable out before you sink.').to(3, 0.1).mud(11, 0.85).to(2.4, 0.3).tree().to(16, 0.6).rest()
         .to(6, 1.5).rock(1.6, 0.35).to(4, -0.6).say('No tree here. Whoever gets across can pull the rest.').to(2, 0).mud(8, 0.75).to(2.5, 0.4).ledge(0.9).to(17, 0.2).rest().to(4, 0);
     } },
-    { id: 'boulders', name: 'Boulder Garden', note: 'Slow is smooth', look: 'granite', par: 150, rough: 0.05, make: function (t) {
+    { id: 'boulders', view: 25, zoom: 25, pose: [28.2, 22.6, 17], name: 'Boulder Garden', note: 'Slow is smooth', look: 'granite', par: 150, rough: 0.05, make: function (t) {
       t.to(18, 0.4).say('Ease over these. Let off if the nose climbs too high.').to(2, 0).rock(1.8, 0.45).to(0.8, 0).rock(2.2, 0.6).to(1.4, 0.1).rock(1.6, 0.4).rock(2, 0.55).to(16, 0.6).rest()
         .to(2, 0.2).rock(2.8, 1.25).to(1.2, 0).rock(1.8, 0.5).to(5, 0.4).tree().to(14, 0.8).rest()
         .slope(5, 2).rock(2, 0.5).to(1.2, 0.3).ledge(1).rock(1.7, 0.4).to(1.5, 0.2).ledge(1.4).to(6.8, 0.1).tree().to(14, 0.2).rest().to(4, -0.4);
     } },
-    { id: 'drop', name: 'The Drop', note: 'What goes up', look: 'redrock', par: 185, make: function (t) {
+    { id: 'drop', view: 37, zoom: 19, pose: [44.5, 31.5, 25.5], name: 'The Drop', note: 'What goes up', look: 'redrock', par: 185, make: function (t) {
       t.to(17, 0.5).to(6, 2).say('Too steep to drive down. Hook to the tree behind you, then hold ↓ to let the cable out.', 'Too steep to drive down. Hook to the tree behind you, then hold Let out.').to(6, 0.2).tree().to(5, 0)
         .slope(1, -0.6).slope(5.2, -7.2).to(2, -0.5).to(18, 0).rest()
         .rock(1.8, 0.45).to(4, 0.2).ledge(1.7).to(6.6, 0.1).tree().to(15, 0.2).rest()
         .to(6, 1.6).to(3, 0).tree().to(4, 0).slope(1, -0.7).slope(4, -5.8).to(2, -0.4).to(17, 0).rest().to(3, 0.1);
     } },
-    { id: 'chain', name: 'Chain Gang', note: 'Nobody gets up alone', look: 'dusk', par: 240, make: function (t) {
+    { id: 'chain', view: 29, zoom: 19, pose: [36, 28, 18], name: 'Chain Gang', note: 'Pull together', look: 'dusk', par: 240, make: function (t) {
       t.to(18, 0.3).say('Only Rust can climb this one. Then hook the others to Rust from below.').to(5, 0.5).slope(8.2, 6.6).to(16, 0.3).rest()
         .say('An anchor can slide. If it does, hook it to a tree first.').to(3, 0).ledge(1.2).to(15.5, 0.3).rest().to(2.5, 0.1).tree().to(1.5, 0.1).slope(7.4, 5.9).to(16.5, 0.3).rest().tree(-2)
         .to(6, -1.6).mud(9, 0.8).to(2, 0.2).ledge(1.2).to(17, 0.3).rest().to(3, 0);
     } },
-    { id: 'pass', name: 'Winter Pass', note: 'All of it, on snow', look: 'snow', par: 280, slick: 0.86, make: function (t) {
+    { id: 'pass', view: 30, zoom: 25, pose: [34.5, 25.5, 19], name: 'Winter Pass', note: 'All of it, on snow', look: 'snow', par: 280, slick: 0.86, make: function (t) {
       t.to(18, 0.5).say('Snow is slick. Go easy, and get the cable out sooner.').to(2, 0).rock(1.8, 0.35).to(5, 1).ledge(1.3).to(6.6, 0.1).tree().to(14, 0.4).rest()
         .to(2, 0).mud(9, 0.8).to(2, 0.3).tree().to(16, 0.5).rest()
         .to(3, 0.5).slope(8, 6).to(5, 0.4).tree().to(14, 0.3).rest()
