@@ -1,4 +1,4 @@
-// Supply Line: input, screens and the frame loop. The rules are in sim.js, the pictures in draw.js and the region in regions.js.
+// Supply Line: input, screens and the frame loop. The rules are in sim.js, the pictures in draw.js and the maps in regions.js.
 (function () {
   'use strict';
   var DATA = window.SUPPLY_DATA, SIM = window.SUPPLY_SIM, D = window.SUPPLY_DRAW, SOUND = window.SUPPLY_SOUND, SHARE = window.SUPPLY_SHARE;
@@ -15,8 +15,8 @@
     { id: 'remove', name: 'Remove', tip: 'Tap or drag over what you want to clear. Undo brings it back.' }
   ];
   var tool = 'road', picked = null, hover = -1, keys = false, stroke = null, undo = [], lesson = 0, seen = {}, speed = 1;
-  var view = { x: 0, y: 0, k: 1, dpr: 1 }, room = null, low = 1, high = 2, glide = null, sky = document.createElement('canvas'), settle = 0;
-  var clock = 0, last = 0, owed = 0, endedAt = 0, bannerFor = 0, note = '', noteFor = 0, savedAt = 0, crossing = -1, wonAt = 0;
+  var view = { x: 0, y: 0, k: 1, dpr: 1 }, room = null, low = 1, high = 2, glide = null, back = 0, settle = 0;
+  var clock = 0, last = 0, owed = 0, endedAt = 0, bannerFor = 0, note = '', noteFor = 0, savedAt = 0, crossing = -1, wonAt = 0, unseen = false;
   var bodies = {}, puffs = [], pops = [], stopped = {}, jams = [], queues = {}, drops = [], infoKey = '', goalKey = '';
 
   function read(key) { try { return localStorage.getItem('supply-line-' + key); } catch (e) { return null; } }
@@ -24,7 +24,9 @@
   function cell(x, y) { return y * s.W + x; }
   function middle(c) { return [c % s.W + 0.5, ((c / s.W) | 0) + 0.5]; }
   function toScreen(u, v, h) { var p = D.project(u, v, h); return [view.x + p[0] * view.k, view.y + p[1] * view.k]; }
-  function nameOf(c) { return s.buildings[c] ? KINDS[s.buildings[c].kind].name : 'building'; }
+  function cap(words) { return words.charAt(0).toUpperCase() + words.slice(1); }
+  function job() { return s.region.tiles[s.tile()]; } // What is being built now.
+  function nameOf(c) { return s.buildings[c] && s.buildings[c].kind === 'site' ? cap(s.region.tiles[s.zone[c]].thing) : s.buildings[c] ? KINDS[s.buildings[c].kind].name : 'building'; }
   function the(c) { return 'the ' + nameOf(c).toLowerCase(); }
   function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
 
@@ -33,29 +35,41 @@
   function resize() {
     var w = root.clientWidth, h = root.clientHeight, r = $('stage').getBoundingClientRect();
     if (!w || !h) return;
-    var first = !room, was = room, mid = room && [(room.left + room.width / 2 - view.x) / view.k, (room.top + room.height / 2 - view.y) / view.k], whole = view.k <= low * 1.01;
+    var first = !room, was = room, mid = room && [(room.left + room.width / 2 - view.x) / view.k, (room.top + room.height / 2 - view.y) / view.k], whole = view.k <= closeUp() * 1.01;
     room = { left: r.left, top: r.top, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
     view.dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = w * view.dpr; canvas.height = h * view.dpr;
-    var b = D.bounds(s), fit = Math.min(r.width / (b.x1 - b.x0), r.height / (b.y1 - b.y0 + 34));
-    low = Math.min(fit, 2.2); high = Math.max(low * 1.4, 2);
-    var start = touch.matches ? Math.max(low, Math.min(0.92, w / 420)) : low; // On a phone the map runs past the edges, so tiles are big enough to aim at.
-    if (first || state === 'menu') { view.k = state === 'menu' ? Math.max(low, Math.min(start, low * 1.35)) : start; center(5.5, 6.6); }
-    else { if (whole && !touch.matches) view.k = low; view.k = clamp(view.k, low, high); view.x = room.left + room.width / 2 - mid[0] * view.k; view.y = room.top + room.height / 2 - mid[1] * view.k; }
-    keep();
-    sky.width = canvas.width; sky.height = canvas.height;
-    var c = sky.getContext('2d'); c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-    D.backdrop(c, w, h, Math.max(room.top + 40, room.top + room.height * 0.3));
+    span();
+    var start = closeUp();
+    if (first || state === 'menu') { back = D.bounds(s).back; view.k = state === 'menu' ? Math.max(low, Math.min(start, low * 1.35)) : start; home(); }
+    else { if (whole && !touch.matches) view.k = closeUp(); view.k = clamp(view.k, low, high); view.x = room.left + room.width / 2 - mid[0] * view.k; view.y = room.top + room.height / 2 - mid[1] * view.k; }
+    glide = null; keep();
     D.sharpen(view.k * view.dpr);
+  }
+  // How tall the mountains are on the screen. They stand on the plain behind the land, whatever the zoom.
+  function peaks() { return clamp(room.height * 0.24, 44, 170); }
+  // How far the map can be zoomed: out to all of the open land with the mountains above it.
+  function span() { var b = D.bounds(s); low = Math.min(room.width / (b.x1 - b.x0), (room.height - peaks()) / (b.y1 - b.back + 10), 2.2); high = Math.max(low * 1.4, 2); }
+  // On a phone the map runs past the edges, so tiles are big enough to aim at. On a computer that only happens once it has grown.
+  function closeUp() { return Math.max(low, touch.matches ? Math.min(0.92, root.clientWidth / 420) : 0.62); }
+  function horizon() { return view.y + (back - 9) * view.k; }
+  // The middle of the tile of land being built on.
+  function home() { var p = D.plot(s, s.tile()); center((p[0] + p[2]) / 2, p[1] + (p[3] - p[1]) * 0.55); view.y += peaks() / 2; }
+  // More land: the map can now be seen from further out. The view keeps its size and moves over there.
+  function visit() {
+    var was = [view.x, view.y];
+    span(); view.k = Math.max(view.k, low); home(); keep(); glide = { x: view.x, y: view.y }; view.x = was[0]; view.y = was[1];
   }
   function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
   function center(u, v) { var p = D.project(u, v); view.x = room.left + room.width / 2 - p[0] * view.k; view.y = room.top + room.height / 2 - p[1] * view.k; }
   // The map can't be dragged out of sight.
   function keep() {
-    var b = D.bounds(s), w = (b.x1 - b.x0) * view.k, h = (b.y1 - b.y0) * view.k, pad = 24;
-    if (w <= room.width) view.x = room.left + (room.width - w) / 2 - b.x0 * view.k; else view.x = clamp(view.x, room.right - pad - b.x1 * view.k, room.left + pad - b.x0 * view.k);
-    var top = room.top + 40 - b.y0 * view.k, bottom = room.bottom - pad - b.y1 * view.k, slack = touch.matches ? room.height * 0.35 : 0;
-    if (h <= room.height && !slack) view.y = room.top + (room.height - h) / 2 - b.y0 * view.k; else view.y = clamp(view.y, Math.min(top, bottom) - slack, Math.max(top, bottom));
+    var b = D.bounds(s), w = (b.x1 - b.x0) * view.k, pad = 24, sign = D.gate(s), x0 = Math.min(b.x0, sign[0] - 40), x1 = Math.max(b.x1, sign[0] + 40);
+    if (w <= room.width) view.x = room.left + (room.width - w) / 2 - b.x0 * view.k; else view.x = clamp(view.x, room.right - pad - x1 * view.k, room.left + pad - x0 * view.k);
+    // From the mountains at the top to the front of the land at the bottom.
+    var top = room.top + peaks() + 4 - (b.back - 9) * view.k, bottom = room.bottom - 8 - b.y1 * view.k, spare = bottom - top, slack = touch.matches ? room.height * 0.3 : 0;
+    if (spare >= 0) { slack /= 2; top += spare * 0.5; view.y = slack ? clamp(view.y, top - slack, top + spare * 0.2) : top; if (!slack) return; }
+    else view.y = clamp(view.y, bottom - slack - 16, top);
   }
   function zoom(k, x, y) {
     k = clamp(k, low, high);
@@ -66,14 +80,17 @@
     // The box can cover the bottom of the map.
     var p = toScreen(u, v), m = 50, box = $('info').getBoundingClientRect(), floor = box.width > room.width * 0.8 ? Math.min(room.bottom, box.top) : room.bottom;
     if (p[0] > room.left + m && p[0] < room.right - m && p[1] > room.top + m && p[1] < floor - m * 0.7) return;
-    var was = [view.x, view.y]; center(u, v); view.y -= (room.bottom - floor) / 2; keep(); glide = { x: view.x, y: view.y }; view.x = was[0]; view.y = was[1];
+    var was = [view.x, view.y], high = p[1] > room.top + m && p[1] < floor - m * 0.7;
+    center(u, v); view.y -= (room.bottom - floor) / 2;
+    if (high) view.y = was[1]; // Only sideways when that is enough, so the mountains stay in sight.
+    keep(); glide = { x: view.x, y: view.y }; view.x = was[0]; view.y = was[1];
   }
 
   // ---------- Screens ----------
 
   function demo() {
-    var d = region.demo, g = new SIM.Sim(region), W = g.W;
-    g.stage = region.stages.length - 1;
+    var d = region.demo, g = new SIM.Sim(region, 1), W = g.W;
+    g.stage = region.tiles[0].stages.length - 1; // The first tile, at its busiest.
     d.build.forEach(function (b) { g.build(b[0], b[2] * W + b[1]); });
     d.roads.forEach(function (r) {
       var line = [r[1] * W + r[0]];
@@ -85,65 +102,93 @@
     g.events.length = 0;
     return g;
   }
-  function clean() { bodies = {}; puffs = []; pops = []; stopped = {}; jams = []; queues = {}; drops = []; undo = []; picked = null; stroke = null; hover = -1; keys = false; glide = null; owed = 0; note = ''; noteFor = 0; crossing = -1; wonAt = 0; infoKey = goalKey = ''; }
+  function clean() { bodies = {}; puffs = []; pops = []; stopped = {}; jams = []; queues = {}; drops = []; undo = []; picked = null; stroke = null; hover = -1; keys = false; glide = null; owed = 0; note = ''; noteFor = 0; crossing = -1; wonAt = 0; unseen = false; infoKey = goalKey = ''; }
   function begin(old) {
     clean();
-    s = old && SIM.load(old.sim) || new SIM.Sim(region);
-    lesson = old ? old.lesson : 0; seen = old ? old.seen || {} : {}; speed = 1; $('fast').textContent = '1×';
+    s = old && SIM.load(old.sim) || new SIM.Sim(region, 1 + Math.floor(Math.random() * 1e9));
+    lesson = old ? old.lesson : 0; seen = old ? old.seen || {} : {}; drops = old && old.drops || []; speed = 1; $('fast').textContent = '1×';
     state = 'playing'; root.classList.remove('menu'); panel.hidden = true; room = null; last = 0;
-    if (s.won) { crossing = 0; }
     tools(); choose('road', true); resize(); hud();
-    if (!old) say(region.name, 'Bridge the river. The crew needs supplies.', 4);
+    if (!old) say(region.name, job().hello, 4);
     canvas.focus({ preventScroll: true });
   }
   function show(title, words, main) {
     $('title').textContent = title; $('note').textContent = words; $('again').textContent = main;
-    $('share').hidden = $('more').hidden = $('restart').hidden = true;
+    $('share').hidden = $('more').hidden = $('restart').hidden = $('leave').hidden = $('maps').hidden = true;
     $('restart').textContent = 'Start over'; $('restart').sure = false;
     $('keys').hidden = state === 'over'; $('banner').hidden = true; bannerFor = 0;
     panel.hidden = false; panel.scrollTop = 0; $('again').focus({ preventScroll: true });
   }
+  // Each map keeps its own roads. The first one's are under the plain name, from when it was the only one.
+  function saveKey() { return region === DATA.REGIONS[0] ? 'save' : 'save-' + region.id; }
+  function built() { var old = kept(); if (!old) return 0; return SIM.load(old.sim).tile(); }
+  function kept() { try { var old = JSON.parse(read(saveKey())); return old && SIM.load(old.sim) ? old : null; } catch (e) { return null; } }
+  function pickMap(r) { region = r; write('map', r.id); }
+  function nextMap() { return DATA.REGIONS[DATA.REGIONS.indexOf(region) + 1]; }
+  function maps() {
+    var box = $('maps'); box.textContent = ''; box.hidden = false;
+    var here = region;
+    DATA.REGIONS.forEach(function (r) {
+      region = r; var n = built(); region = here;
+      var b = make('button', r.name, box), best = +read('best4-' + r.id);
+      b.type = 'button'; b.setAttribute('aria-pressed', r === region); b.style.setProperty('--ground', r.look === 'frost' ? '#B3C4CC' : D.LOOKS[r.look].ground[0]);
+      make('span', n > 4 ? n + ' built' : best ? 'Best ' + SHARE.clock(best) : n ? n + ' of 4 built' : '4 to build', b);
+      b.addEventListener('click', function () { if (r === region) return; pickMap(r); menu(); $('maps').children[DATA.REGIONS.indexOf(r)].focus({ preventScroll: true }); });
+    });
+  }
   function menu() {
     state = 'menu'; root.classList.add('menu'); clean(); s = demo(); room = null; resize();
-    saved = null;
-    try { saved = JSON.parse(read('save')); if (saved && !SIM.load(saved.sim)) saved = null; } catch (e) { saved = null; }
-    var best = +read('best-' + region.id);
-    show('Supply Line', 'Draw the roads, send the trucks, build the bridge. Then find out why it’s all stuck.' + (best ? ' Your best time is ' + SHARE.clock(best) + '.' : ''), saved ? 'Continue' : 'Start');
-    $('restart').hidden = !saved;
+    saved = kept();
+    var best = +read('best4-' + region.id);
+    show('Supply Line', region.goal + (best ? ' Your best time is ' + SHARE.clock(best) + '.' : ''), saved ? 'Continue' : 'Start');
+    $('restart').hidden = !saved; maps();
   }
+  function count() { return s.tile() < 4 ? s.tile() + ' of 4 built' : s.tile() + ' built'; }
   function pause() {
     if (state !== 'playing') return;
     state = 'paused'; SOUND.quiet(); stroke = null; store();
-    show('Paused', region.name + ', ' + SHARE.clock(s.time) + '. Your roads are saved.', 'Keep playing');
-    $('restart').hidden = false;
+    show('Paused', region.name + ', ' + count() + ', ' + SHARE.clock(s.time) + '. Your roads are saved.', 'Keep playing');
+    $('restart').hidden = $('leave').hidden = false;
+    // Past the first four there is no finish line, so the map can be shared whenever it stops.
+    if (s.tile() >= 4) { run = { grown: s.tile(), time: s.time, map: region.name }; offer(); }
   }
-  function resume() { state = 'playing'; panel.hidden = true; last = 0; canvas.focus({ preventScroll: true }); }
-  function store() { if (s && (state === 'playing' || state === 'paused' || state === 'over')) write('save', JSON.stringify({ sim: s.save(), lesson: lesson, seen: seen })); savedAt = clock; }
+  function resume() {
+    state = 'playing'; panel.hidden = true; last = 0; canvas.focus({ preventScroll: true });
+    if (unseen) { unseen = false; welcome(); }
+  }
+  // The land that opened with the last project.
+  function welcome(done) { say(done || job().name, done ? 'New land: ' + job().name + '. ' + job().hello : 'New land. ' + job().hello, 8); visit(); }
+  function store() { if (s && (state === 'playing' || state === 'paused' || state === 'over')) write(saveKey(), JSON.stringify({ sim: s.save(), lesson: lesson, seen: seen, drops: drops.slice(-60) })); savedAt = clock; }
 
-  var run = null, photo = null;
+  var run = null, photo = null, before = 0; // before: the best time until this one.
   function finish() {
     state = 'over'; endedAt = performance.now(); SOUND.quiet(); picked = stroke = null; hover = -1; noteFor = 0; info();
-    var key = 'best-' + region.id, best = +read(key), time = Math.round(s.won), record = !best || time < best;
-    if (record) write(key, time);
+    unseen = true;
+    var best = before, time = Math.round(s.won), record = !best || time < best;
     var flags = time <= region.par[0] ? 3 : time <= region.par[1] ? 2 : 1;
-    show('The bridge is open', region.name + ' took you ' + SHARE.clock(time) + '. ' + (record ? 'That’s ' + (best ? 'a new best time.' : 'the time to beat.') : 'Your best is ' + SHARE.clock(best) + '.') +
-      (flags < 3 ? ' Finish in ' + SHARE.clock(region.par[flags === 2 ? 0 : 1]) + ' for ' + (flags === 2 ? 'three' : 'two') + ' flags.' : ' All three flags!'), 'Keep building');
-    $('restart').hidden = false; $('share').hidden = false;
-    var mine = run = { time: time, flags: flags, map: region.name, record: record, marks: s.marks.map(function (m, i) { return { name: region.stages[i].name, time: m - (s.marks[i - 1] || 0), par: region.stages[i].par }; }) };
-    $('recap').textContent = SHARE.text(run).split('\n').slice(1, -1).join('\n').replace(region.name + ': bridge open ', '');
-    store(); photo = null;
+    var next = nextMap();
+    show(region.won, region.name + ' took you ' + SHARE.clock(time) + '. ' + (record ? 'That’s ' + (best ? 'a new best time.' : 'the time to beat.') : 'Your best is ' + SHARE.clock(best) + '.') +
+      (flags < 3 ? ' Finish in ' + SHARE.clock(region.par[flags === 2 ? 0 : 1]) + ' for ' + (flags === 2 ? 'three' : 'two') + ' flags.' : ' All three flags!') + ' There is more land to build on.', 'Keep building');
+    if (next) $('more').textContent = 'Next: ' + next.name;
+    $('restart').hidden = $('leave').hidden = false; $('more').hidden = !next;
+    run = { time: time, flags: flags, map: region.name, done: region.done, record: record, marks: region.tiles.map(function (t, i) { var a = 0; region.tiles.slice(0, i).forEach(function (x) { a += x.stages.length; }); return { name: t.name, time: s.marks[a + t.stages.length - 1] - (s.marks[a - 1] || 0), par: t.par }; }) };
+    store(); offer();
+  }
+  function offer() {
+    var mine = run;
+    $('share').hidden = false; photo = null;
+    $('recap').textContent = run.grown ? '' : SHARE.text(run).split('\n').slice(1, -1).join('\n').replace(region.name + ': ' + region.done + ' ', '');
     // Ready before it is asked for: phones only share straight from a tap.
-    setTimeout(function () { if (state === 'over' && run === mine) photo = picture(); }, 300);
+    setTimeout(function () { if (!panel.hidden && run === mine) photo = picture(); }, 300);
   }
   // The whole map, whatever the player was looking at.
   function picture() {
-    var keepView = view, c = document.createElement('canvas'), x = c.getContext('2d'), b = D.bounds(s);
+    var keepView = view, keepBack = back, c = document.createElement('canvas'), x = c.getContext('2d'), b = D.bounds(s);
     c.width = 1200; c.height = 490;
-    var k = Math.min(1160 / (b.x1 - b.x0), 480 / (b.y1 - b.y0 + 50));
-    D.backdrop(x, 1200, 490, 150);
-    view = { k: k, dpr: 1, x: 600 - (b.x0 + b.x1) / 2 * k, y: 486 - b.y1 * k }; D.sharpen(k);
+    var k = Math.min(1160 / (b.x1 - b.x0), 365 / (b.y1 - b.back), 1.2);
+    view = { k: k, dpr: 1, x: 600 - (b.x0 + b.x1) / 2 * k, y: 486 - b.y1 * k }; back = b.back; D.sharpen(k);
     paint(x, true);
-    view = keepView; D.sharpen(view.k * view.dpr);
+    view = keepView; back = keepBack; D.sharpen(view.k * view.dpr);
     return SHARE.picture(c, { x: 0, y: 0, w: 1200, h: 490 }, run);
   }
   function go() {
@@ -154,10 +199,14 @@
     if (touch.matches && root.requestFullscreen && !document.fullscreenElement) try { root.requestFullscreen().catch(function () {}); } catch (e) {}
     begin(saved);
   }
+  function onward() {
+    if (state !== 'over' || performance.now() - endedAt < 500) return;
+    SOUND.wake(); store(); pickMap(nextMap()); begin(kept());
+  }
   function startOver() {
     var b = $('restart');
     if (state !== 'over' && !b.sure) { b.sure = true; b.textContent = 'Clear all roads?'; return; }
-    SOUND.wake(); write('save', null); begin(null);
+    SOUND.wake(); write(saveKey(), null); begin(null);
   }
   function say(title, words, time) { $('banner').firstChild.textContent = title; $('banner').lastChild.textContent = words; $('banner').hidden = false; bannerFor = time || 3.5; }
   function tell(words, time) { note = words; noteFor = time || 3.5; info(); }
@@ -169,19 +218,19 @@
   function picto(name, parent) { var c = make('canvas', '', parent); c.width = c.height = 92; D.icon(c, name); c.setAttribute('aria-hidden', 'true'); return c; }
 
   function hud() {
-    var g = s.stageNow(), site = s.buildings[s.site], key = s.won ? 'won' : s.stage;
+    var g = s.stageNow(), site = s.buildings[s.site], key = s.stage;
     if (key !== goalKey) {
       goalKey = key; $('needs').textContent = '';
-      $('stage-name').textContent = s.won ? 'Bridge open' : g.name + ' ' + (s.stage + 1) + '/' + region.stages.length;
-      if (!s.won) Object.keys(g.needs).forEach(function (n) { var e = make('span', '', $('needs')); picto(n, e); make('b', '', e); e.title = GOODS[n].name; e.dataset.good = n; });
+      $('stage-name').textContent = (g.tile + 1) + (g.tile < 4 ? '/4 ' : ' ') + cap(job().thing) + ': ' + g.name.toLowerCase();
+      Object.keys(g.needs).forEach(function (n) { var e = make('span', '', $('needs')); picto(n, e); make('b', '', e); e.title = GOODS[n].name; e.dataset.good = n; });
     }
-    if (!s.won) [].forEach.call($('needs').children, function (e) {
+    [].forEach.call($('needs').children, function (e) {
       var n = e.dataset.good, have = Math.min(site.stock[n], g.needs[n]);
       text(e.lastChild, have + '/' + g.needs[n]); e.className = have >= g.needs[n] ? 'done' : '';
     });
     text($('free'), s.free()); $('free').className = s.free() ? 'some' : '';
     var flow = Math.round(s.flow * 100); text($('flow'), flow + '%'); $('flow').className = flow < 70 ? 'slow' : '';
-    text($('time'), SHARE.clock(s.won || s.time));
+    text($('time'), SHARE.clock(s.time));
     $('undo').disabled = !undo.length;
     var o = $('tool-overpass'); if (o) text(o.querySelector('small'), s.spare());
   }
@@ -194,13 +243,18 @@
     remove: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
     undo: '<path d="M8 5 3.500 9.500 8 14M4 9.500h10a5.500 5.500 0 0 1 0 11h-4"/>'
   };
+  // Acts as the finger goes down: a phone can swallow the click of a tap that comes right after a swipe.
+  function pressed(b, f) {
+    b.addEventListener('pointerdown', function (e) { if (!e.button) f(); });
+    b.addEventListener('click', function (e) { if (!e.detail) f(); }); // The keyboard.
+  }
   function tools() {
     var box = $('tools'); box.textContent = '';
     TOOLS.concat([{ id: 'undo', name: 'Undo' }]).forEach(function (t, i) {
       var b = make('button', '', box); b.type = 'button'; b.id = t.id === 'undo' ? 'undo' : 'tool-' + t.id;
       b.innerHTML = (t.id === 'undo' ? '' : '<kbd>' + (i + 1) + '</kbd>') + '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + GLYPHS[t.id] + '</svg><span class="long">' + t.name + '</span><span class="short" aria-hidden="true">' + (t.short || t.name) + '</span>' + (t.id === 'overpass' ? '<small></small>' : '');
       b.hidden = t.id !== 'look' && t.id !== 'undo' && !s.unlocked(t.id);
-      b.addEventListener('click', function () { if (t.id === 'undo') takeBack(); else choose(t.id); });
+      pressed(b, function () { if (t.id === 'undo') takeBack(); else choose(t.id); });
     });
   }
   function choose(id, quiet) {
@@ -220,7 +274,7 @@
     if (l.trucks) return !s.free() || pairs(l.trucks[0], l.trucks[1]).reduce(function (n, o) { return n + o.trucks; }, 0) >= l.trucks[2];
     return !!l.read;
   }
-  function lessons() { return !s.won && s.stageNow().lessons || []; }
+  function lessons() { return !wonAt && s.stageNow().lessons || []; }
   function current() { return lessons()[lesson] || null; }
   function teach() {
     var l = current(), was = lesson;
@@ -246,12 +300,11 @@
 
   function rate(good) { var from = s.time - 60, n = drops.filter(function (d) { return d.good === good && d.time > from; }).length; return n * 60 / Math.min(60, Math.max(20, s.time)); }
   function progress() {
-    if (s.won) return 'The bridge is open. Keep building if you like.';
     var g = s.stageNow().needs, site = s.buildings[s.site], left = 0, none = '';
     Object.keys(g).forEach(function (n) { var need = g[n] - site.stock[n], r = rate(n); if (need <= 0) return; if (!r) none = none || GOODS[n].name; else left = Math.max(left, need / r); });
-    if (none) return 'No ' + none.toLowerCase() + ' reaching the bridge yet.';
+    if (none) return 'No ' + none.toLowerCase() + ' reaching the ' + job().thing + ' yet.';
     var m = Math.max(1, Math.round(left));
-    return Object.keys(g).map(function (n) { return GOODS[n].name + ' ' + Math.round(rate(n)) + ' a minute'; }).join(', ') + '. About ' + plural(m, 'minute') + ' to go.';
+    return Object.keys(g).map(function (n) { return GOODS[n].name + ' ' + (Math.round(rate(n)) || 'under 1') + ' a minute'; }).join(', ') + '. About ' + plural(m, 'minute') + ' to go.';
   }
   function advice() { return s.unlocked('overpass') ? 'Try another way round, a one-way loop or an overpass.' : s.unlocked('oneway') ? 'Try another way round, or a one-way loop.' : 'Try giving some of them another way round.'; }
   function reason(j) {
@@ -264,7 +317,7 @@
   function enough(c) { return s.trucks.some(function (t) { return t.from === c && t.why === 'room'; }); }
   function status(c) {
     var b = s.buildings[c], K = KINDS[b.kind], st = s.status(b), stock = K.makes ? b.stock[K.makes] : 0;
-    if (K.site) return progress();
+    if (K.site) return c === s.site ? progress() : s.region.tiles[s.zone[c]].won + '.';
     var has = Object.keys(K.from || {}).map(function (g) { return b.stock[g] + ' ' + GOODS[g].name.toLowerCase(); }), out = stock + ' ' + GOODS[K.makes].name.toLowerCase() + ' ready.';
     if (st.state === 'empty') return 'Idle: no ' + GOODS[st.good].name.toLowerCase() + '. ' + out;
     if (st.state === 'full' && enough(c)) return 'Resting: there is enough ' + GOODS[K.makes].name.toLowerCase() + ' for now.';
@@ -301,7 +354,7 @@
     if (picked && !picked.truck) {
       var j = jams.filter(function (j) { return j.cell === c; })[0] || s.jams().filter(function (j) { return j.cell === c; })[0];
       if (s.buildings[c]) { title = nameOf(c); words = j && j.why === 'gate' && j.count > 2 ? reason(j) : status(c); rows = s.options(c); if (!rows.length && KINDS[s.buildings[c].kind].makes) words += ' Nothing takes ' + GOODS[KINDS[s.buildings[c].kind].makes].name.toLowerCase() + ' yet.'; }
-      else if (s.spot(c)) { title = SPOTS[s.spot(c)].name; builds = s.choices(c); words = builds.length ? 'Build here:' : { rock: 'Stone, once the bridge needs it.', seam: 'Ore, once the bridge needs steel.' }[s.spot(c)] || ''; }
+      else if (s.spot(c)) { title = SPOTS[s.spot(c)].name; builds = s.choices(c); words = builds.length ? 'Build here:' : { rock: 'Stone, once the ' + job().thing + ' needs it.', seam: 'Ore, once something needs steel.', dune: 'Sand, once something needs glass.', clay: 'Clay, once something needs brick.', field: 'Wheat, once something needs bread.' }[s.spot(c)] || ''; }
       else if (s.isRoad(c)) { title = s.over[c] ? 'Overpass' : s.junction(c) ? 'Junction' : 'Road'; words = j ? reason(j) : s.over[c] ? 'Two roads, no turning, no waiting.' : s.junction(c) ? 'Trucks slow down and take turns here.' : 'Clear road.'; }
       else picked = null;
     }
@@ -321,7 +374,7 @@
       b.addEventListener('click', function () { build(k, c); });
     });
     if (ok) { var b = make('button', 'Got it', box); b.type = 'button'; b.className = 'build'; b.addEventListener('click', function () { l.read = true; teach(); infoKey = ''; info(); }); }
-    $('scrap').hidden = !picked || !s.buildings[c] || c === s.site;
+    $('scrap').hidden = !picked || !s.buildings[c] || s.buildings[c].kind === 'site';
     if (at >= 0) { var list = box.querySelectorAll('button'), next = list[Math.min(at, list.length - 1)]; if (next && !next.disabled) next.focus(); else canvas.focus({ preventScroll: true }); }
   }
 
@@ -341,7 +394,7 @@
     changed();
   }
   function clear(cells) {
-    if (cells.length === 1 && cells[0] === s.site) { tell('The bridge stays.'); SOUND.no(); return; }
+    if (cells.length === 1 && s.buildings[cells[0]] && s.buildings[cells[0]].kind === 'site') { tell(cap(the(cells[0])) + ' stays.'); SOUND.no(); return; }
     if (!did(s.remove(cells))) { SOUND.no(); return; }
     SOUND.remove(); if (picked && cells.indexOf(picked.cell) >= 0) picked = null;
     changed(); cutOff();
@@ -357,6 +410,7 @@
 
   // One tap, or Enter on the keyboard.
   function tap(c, x, y) {
+    if (c >= 0 && s.locked(c)) { picked = null; tell(s.zone[c] === s.tile() + 1 ? 'This land opens when the ' + job().thing + ' is done.' : 'This land opens later.', 4); return; }
     if (c < 0) { picked = null; noteFor = 0; info(); return; }
     if (tool === 'oneway' && s.isRoad(c)) {
       if (s.junction(c)) { tell('That’s a junction. Tap the road between two of them.'); SOUND.no(); return; }
@@ -364,7 +418,7 @@
       return;
     }
     if (tool === 'overpass' && s.isRoad(c)) {
-      if (did(s.overpass(c))) { SOUND.build(); buzz(); noteFor = 0; changed(); cutOff(); } else { tell(s.canOver(c) ? 'All ' + region.overpasses + ' overpasses are in use.' : 'An overpass needs two roads crossing straight over each other.'); SOUND.no(); }
+      if (did(s.overpass(c))) { SOUND.build(); buzz(); noteFor = 0; changed(); cutOff(); } else { tell(s.canOver(c) ? 'All ' + s.overs() + ' overpasses are in use.' : 'An overpass needs two roads crossing straight over each other.'); SOUND.no(); }
       return;
     }
     if (tool === 'remove' && (s.isRoad(c) || s.buildings[c])) { clear([c]); return; }
@@ -426,9 +480,24 @@
       else if (e.type === 'gridlock' && !seen.gridlock && !picked && state === 'playing') { seen.gridlock = 1; tell('Gridlock! Trucks in a ring, each waiting for the next. They will squeeze past, slowly. ' + advice(), 9); }
       else if (e.type === 'stage') {
         lesson = 0; lessons().forEach(function (l) { l.read = false; }); tools(); choose(tool, true); picked = null; stroke = null; noteFor = 0; SOUND.stage();
-        say(region.stages[s.stage - 1].name + ' done', '+' + s.stageNow().trucks + ' trucks. Next: ' + s.stageNow().name.toLowerCase() + '.', 4); changed();
+        say(s.region.stages[s.stage - 1].name + ' done', (s.stageNow().trucks ? '+' + s.stageNow().trucks + ' trucks. ' : '') + 'Next: ' + s.stageNow().name.toLowerCase() + '.', 4); changed();
       }
-      else if (e.type === 'won') { SOUND.won(); crossing = 0; wonAt = 4.5; picked = stroke = null; say('The bridge is open!', 'Here they come.', 4); changed(); }
+      else if (e.type === 'tile') {
+        var was = s.region.tiles[s.tile() - 1], p = D.plot(s, s.tile()), last4 = s.tile() === 4;
+        // The map may be wider now, so tiles have new numbers.
+        hover = -1; queues = {}; stopped = {}; jams = []; undo = []; drops = [];
+        lesson = 0; picked = stroke = null; noteFor = 0; s.stageNow().lessons.forEach(function (l) { l.read = false; }); tools(); choose(tool, true); SOUND.won();
+        if (was.project === 'bridge' && s.tile() === 1) crossing = 0;
+        for (var k = 0; k < 40; k++) puff(p[0] + Math.random() * (p[2] - p[0]), p[1] + Math.random() * (p[3] - p[1]), 2);
+        // All of the map's own land is built: the end screen comes first, and the new land after it.
+        if (last4) { say(was.won + '!', was.cheer, 4); return; }
+        changed(); welcome(was.won + '!');
+      }
+      else if (e.type === 'won') {
+        var key = 'best4-' + region.id, best = +read(key);
+        if (!best || Math.round(s.won) < best) write(key, Math.round(s.won)); // At once, in case the page is closed before the end screen.
+        wonAt = 4.5; before = best; changed();
+      }
     });
   }
 
@@ -467,7 +536,7 @@
     if (bannerFor > 0 && (bannerFor -= dt) <= 0) $('banner').hidden = true;
     if (noteFor > 0 && (noteFor -= dt) <= 0) info();
     if (clock - savedAt > 5) store();
-    if (wonAt > 0 && (wonAt -= dt) <= 0) finish();
+    if (wonAt > 0 && (wonAt -= dt) <= 0) { wonAt = 0; finish(); }
     hud();
     // Drawing near the edge of a zoomed map moves it along.
     if (stroke && stroke.x !== undefined && stroke.moved) {
@@ -480,15 +549,16 @@
 
   function rounded(c, cells) { c.beginPath(); cells.forEach(function (n) { var p = middle(n); c.lineTo(p[0], p[1]); }); if (cells.length === 1) { var p = middle(cells[0]); c.lineTo(p[0] + 0.01, p[1]); } }
   function paint(target, plain) {
-    var list = [], site = s.buildings[s.site], g = s.stageNow().needs, part = 0, n;
+    var list = [], from = s.sites[0], bx = from % s.W, by = (from / s.W) | 0, site = s.buildings[s.site], g = s.stageNow().needs, part = 0, n;
     s.trucks.forEach(function (t) { var b = bodies[t.id]; if (b && t.cur && !t.gate) list.push({ t: t, u: b.u, v: b.v, angle: b.a, moving: t.q.length && !still.matches, fade: b.f }); });
     if (crossing >= 0) for (n = 0; n < 3; n++) { // Three trucks over the finished bridge.
-      var v = ((s.site / s.W) | 0) + 0.3 - (crossing - n * 0.8); if (v < ((s.site / s.W) | 0) + 0.3 && v > 0.1) list.push({ t: { id: n, cargo: '', good: '' }, u: s.site % s.W + 0.62, v: v, angle: -Math.PI / 2, moving: true, fade: Math.min(1, (v - 0.1) * 3), h: v > 0.6 ? 0.18 : 0.02, d: s.site % s.W + ((s.site / s.W) | 0) - 0.4 + n * 0.01 });
+      var v = by + 0.3 - (crossing - n * 0.8), end = by - 2.9; if (v < by + 0.3 && v > end) list.push({ t: { id: n, cargo: '', good: '' }, u: bx + 0.72, v: v, angle: -Math.PI / 2, moving: true, fade: Math.min(1, (v - end) * 3), h: 0.02, d: bx + by - 0.4 + n * 0.01 });
     }
     Object.keys(g).forEach(function (k) { part += Math.min(1, site.stock[k] / g[k]) / Object.keys(g).length; });
+    var past = 0, parts = s.region.tiles.map(function (t, i) { var all = t.stages.length, n = state === 'menu' || i < s.tile() ? all : s.stage - past + part; past += all; return n; });
     var l = state === 'playing' && !plain && !stroke && !picked ? current() : null, at = l && points(l);
     D.frame(target, s, {
-      view: view, clock: clock, trucks: list, puffs: plain ? [] : puffs, pops: pops, picked: picked, built: s.won || state === 'menu' ? region.stages.length : s.stage + part,
+      view: view, clock: clock, still: still.matches, trucks: list, puffs: plain ? [] : puffs, pops: pops, picked: picked, built: parts, lock: !plain, horizon: horizon(), high: plain ? 108 : peaks(),
       jams: plain || state === 'menu' ? [] : jams,
       signs: plain || state === 'menu' ? [] : Object.keys(stopped).filter(function (c) { return s.buildings[c] && /empty|full/.test(stopped[c].state) && s.time - stopped[c].since > 2.5; }).map(function (c) { return { cell: +c, state: stopped[c].state, good: stopped[c].good, high: 1.05 }; }),
       under: plain ? null : function (c) {
@@ -558,11 +628,12 @@
       clock += dt;
       puffs = puffs.filter(function (p) { return (p.age += dt * 1.4) < 1; });
       pops = pops.filter(function (p) { return (p.age += dt * 0.9) < 1; });
-      if (crossing >= 0 && (crossing += dt * 1.1) > 9) crossing = 0;
+      if (crossing >= 0 && (crossing += dt * 1.1) > 9) crossing = -1;
     }
     if (glide) { var e = Math.min(1, dt * 6); view.x += (glide.x - view.x) * e; view.y += (glide.y - view.y) * e; if (Math.hypot(glide.x - view.x, glide.y - view.y) < 1) glide = null; }
     if (settle > 0 && (settle -= dt) <= 0) D.sharpen(view.k * view.dpr);
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(sky, 0, 0);
+    // When land opens further back, the mountains move off to make room.
+    var to = D.bounds(s).back; back = Math.abs(to - back) < 1 || still.matches ? to : back + (to - back) * Math.min(1, dt * 2.5);
     paint(ctx); lens();
     requestAnimationFrame(tick);
   }
@@ -675,13 +746,15 @@
   function faster() { speed = speed % 3 + 1; $('fast').textContent = speed + '×'; $('fast').classList.toggle('on', speed > 1); }
   function toggleSound() { SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
   $('mute').setAttribute('aria-pressed', SOUND.muted());
-  $('mute').addEventListener('click', toggleSound);
-  $('fast').addEventListener('click', faster);
+  pressed($('mute'), toggleSound);
+  pressed($('fast'), faster);
   $('pause').addEventListener('click', pause);
   $('scrap').addEventListener('click', function () { if (picked) clear([picked.cell]); });
   $('close').addEventListener('click', function () { picked = null; info(); });
   $('again').addEventListener('click', go);
   $('restart').addEventListener('click', startOver);
+  $('more').addEventListener('click', onward);
+  $('leave').addEventListener('click', function () { if (state === 'over' && performance.now() - endedAt < 500) return; store(); menu(); });
   // A clicked button gives the keyboard back to the map.
   root.addEventListener('pointerup', function () { setTimeout(function () { if (state === 'playing' && document.activeElement !== canvas) canvas.focus({ preventScroll: true }); }, 0); });
 
@@ -702,6 +775,7 @@
   window.addEventListener('resize', resize);
   if (window.ResizeObserver) new ResizeObserver(resize).observe($('stage'));
   if (document.fonts) document.fonts.load('700 20px Rokkitt').then(function () {}, function () {});
+  DATA.REGIONS.forEach(function (r) { if (r.id === read('map')) region = r; }); // Back to the map played last.
   menu();
   requestAnimationFrame(tick);
   window.SUPPLY_GAME = { sim: function () { return s; }, state: function () { return state; }, at: function (c) { var p = middle(c); return toScreen(p[0], p[1]); }, view: function () { return view; }, still: function () { return !glide; }, lesson: function () { var l = current(); return l && l.say; } }; // For testing.

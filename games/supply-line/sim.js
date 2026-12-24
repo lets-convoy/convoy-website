@@ -11,6 +11,7 @@
 (function (root) {
   'use strict';
   var DATA = root.SUPPLY_DATA || (typeof require !== 'undefined' && require('./regions.js'));
+  var LAND = root.SUPPLY_LAND || (typeof require !== 'undefined' && require('./land.js'));
   var GOODS = DATA.GOODS, BUILDINGS = DATA.BUILDINGS;
   var STEP = 1 / 30, SPEED = 1.6, LOADED = 0.88, CROSSING = 0.55, SQUEEZE = 0.45; // Tiles a second, and what slows it.
   var GATE = 1.15;   // Seconds to load or unload. One truck at a time for each road into a building.
@@ -18,7 +19,7 @@
   var PATIENCE = 3;  // Seconds before a ring of waiting trucks squeezes through.
   var UTURN = 40, FAR = 1e9;
   var DX = [1, 0, -1, 0], DY = [0, 1, 0, -1]; // Headings: right along the map, forward, left, back.
-  var SPOT = { F: 'forest', R: 'rock', O: 'seam', P: 'pad', B: 'site' };
+  var SPOT = { F: 'forest', R: 'rock', O: 'seam', S: 'dune', C: 'clay', W: 'field', P: 'pad', B: 'site' };
   var OFFSET = [[-0.25, 0.25], [0.25, 0.25], [0.25, -0.25], [-0.25, -0.25]]; // The middle of each quarter.
 
   // Quarters across a tile, by lane in (0 right, 1 left), turn (0 straight, 1 right, 2 back, 3 left) and lane out.
@@ -28,26 +29,108 @@
     [[[3, 1], [3, 2]], [[3, 0], [3, 1]], [[3]], [[3, 2], [3]]]
   ];
 
-  function Sim(region) {
-    var s = this, map = region.map;
-    s.region = region; s.W = map[0].length; s.H = map.length; s.size = s.W * s.H;
-    s.ground = map.join('');
-    s.links = new Array(s.size * 4).fill(0); // From a tile, by heading: 0 no road, 1 open, 2 road, but one-way against you.
+  // seed is for the land that opens once the region's own four tiles are built. extra is that land, from a saved game.
+  function Sim(region, seed, extra) {
+    var s = this;
+    // Its own copy of the region, because the land grows.
+    s.region = Object.create(region); s.region.tiles = region.tiles.slice(); s.region.stages = region.stages.slice();
+    s.seed = seed || 1; s.rev = 0; // rev goes up when there is something new to draw on the ground.
     s.over = {};       // Tiles where one road goes over another: 1 if the road along x is on top, 2 for y.
     s.buildings = {}; s.trucks = []; s.hauls = [];
-    s.tick = 0; s.time = 0; s.stage = 0; s.ids = 1; s.won = 0;
-    s.delay = new Array(s.size * 4).fill(0); s.felt = s.delay.slice(); // Seconds lost lately at each exit, and what drivers know of it.
+    s.tick = 0; s.time = 0; s.stage = 0; s.ids = 1; s.won = 0; // won is when the region's own tiles were all built.
     s.hold = {}; s.fields = {}; s.events = []; s.flow = 1;
     s.made = {}; s.used = {}; s.scrapped = {}; s.marks = [];
     Object.keys(GOODS).forEach(function (g) { s.made[g] = s.used[g] = s.scrapped[g] = 0; });
-    for (var c = 0; c < s.size; c++) if (s.spot(c) === 'site') { s.site = c; s.put('site', c); }
+    s.decks = {}; s.span = null; // The river cells under a finished bridge.
+    s.links = []; s.delay = []; s.felt = []; // By tile and heading. links: 0 no road, 1 open, 2 road, but one-way against you.
+    // delay: seconds lost lately at each exit. felt: what drivers know of it.
+    s.W = 0;
+    (extra || []).forEach(function (t) { s.annex(t); });
+    s.lay();
+    s.settle();
   }
   var P = Sim.prototype;
 
+  // ---------- Land that opens up ----------
+
+  P.tile = function () { return this.stageNow().tile; };
+  P.locked = function (c) { return !(this.zone[c] <= this.stageNow().tile); }; // Not land at all is locked too.
+  P.annex = function (t) {
+    var s = this, i = s.region.tiles.length;
+    s.region.tiles.push(t);
+    t.stages.forEach(function (g) { g.tile = i; s.region.stages.push(g); });
+  };
+  // Joins the tiles into one map. When it gets wider every cell has a new number, so everything that has one moves with it.
+  P.lay = function () {
+    var s = this, w = s.region.tileW, h = s.region.tileH, was = s.W, old = s.ground, W = 0, H = 0;
+    s.region.tiles.forEach(function (t) { W = Math.max(W, (t.at[0] + 1) * w); H = Math.max(H, (t.at[1] + 1) * h); });
+    var ground = new Array(W * H).fill(' '), n;
+    function to(c) { return +c < 0 || !was ? +c : (+c / was | 0) * W + +c % was; }
+    function keys(o) { var out = {}; Object.keys(o).forEach(function (c) { out[to(c)] = o[c]; }); return out; }
+    function wide(list) { var out = new Array(W * H * 4).fill(0); list.forEach(function (v, i) { out[to(i >> 2) * 4 + i % 4] = v; }); return out; }
+    s.zone = []; s.sites = [];
+    s.region.tiles.forEach(function (t, i) {
+      t.map.forEach(function (row, y) { for (var x = 0; x < w; x++) { n = (t.at[1] * h + y) * W + t.at[0] * w + x; ground[n] = row[x]; s.zone[n] = i; if (row[x] === 'B') s.sites[i] = n; } });
+    });
+    if (was) for (n = 0; n < old.length; n++) if (old[n] !== ' ') ground[to(n)] = old[n]; // The bridge made some of it road.
+    s.W = W; s.H = H; s.size = W * H; s.ground = ground.join(''); s.rev++;
+    s.links = wide(s.links); s.delay = wide(s.delay); s.felt = wide(s.felt); s.fields = {};
+    if (!was || was === W) return;
+    s.over = keys(s.over); s.decks = keys(s.decks); s.buildings = keys(s.buildings);
+    if (s.span) s.span = s.span.map(to);
+    Object.keys(s.buildings).forEach(function (c) { s.buildings[c].cell = +c; });
+    s.hauls.forEach(function (o) { o.from = to(o.from); o.to = to(o.to); });
+    var hold = s.hold;
+    s.hold = {};
+    Object.keys(hold).forEach(function (n) { s.hold[to(n / 8 | 0) * 8 + n % 8] = hold[n]; });
+    s.trucks.forEach(function (t) {
+      t.from = to(t.from); t.to = to(t.to); t.dest = to(t.dest); t.at = to(t.at); if (t.spot !== undefined) t.spot = to(t.spot);
+      (t.cur ? [t.cur] : []).concat(t.q).forEach(function (o) {
+        var c = to(o.c);
+        if (o.n >= 0) o.n += (c - o.c) * 8;
+        o.c = c;
+      });
+    });
+  };
+  // Makes the ground fit the stage: a site on every open tile, a road where the finished bridge is, and always more land to come.
+  P.settle = function () {
+    var s = this, now = s.tile(), n = s.region.tiles.length;
+    while (now >= n - 1) { s.annex(LAND.make(s.region, s.region.tiles, s.seed)); n++; }
+    if (n > s.sites.length) s.lay();
+    s.site = s.sites[now];
+    s.region.tiles.forEach(function (t, i) {
+      if (i > now) return;
+      if (t.project === 'bridge' && i < now) {
+        if (s.span) return;
+        var c = s.sites[i], line = [c];
+        if (s.buildings[c]) { var left = s.buildings[c].stock; Object.keys(left).forEach(function (g) { s.scrapped[g] += left[g]; }); delete s.buildings[c]; }
+        while (s.ground[c - s.W] === '~') line.push(c -= s.W);
+        s.ground = s.ground.split('').map(function (g, n) { return line.indexOf(n) >= 0 ? '.' : g; }).join('');
+        line.slice(1).forEach(function (n) { s.decks[n] = 1; });
+        line.push(c - s.W);
+        s.span = line;
+      } else if (!s.buildings[s.sites[i]]) s.put('site', s.sites[i]);
+    });
+    s.rev++;
+  };
+  // One thing is built. Its trucks are free, and the next tile opens. Cells can have new numbers after this.
+  P.advance = function (cell) {
+    var s = this, bridge = s.region.tiles[s.zone[cell]].project === 'bridge';
+    s.trucks.slice().forEach(function (t) {
+      if (t.to !== cell) return;
+      if (t.cargo && !bridge) { t.quit = true; return; } // It delivers what it has first.
+      if (t.cargo) s.scrapped[t.cargo]++;
+      s.drop(t);
+    });
+    s.settle();
+    if (bridge) for (var i = 1; i < s.span.length; i++) { s.links[s.span[i - 1] * 4 + 3] = 1; s.links[s.span[i] * 4 + 1] = 1; }
+    s.mend();
+  };
+
   // ---------- The map ----------
 
-  P.spot = function (c) { return SPOT[this.ground[c]] || ''; };
-  P.open = function (c) { return this.ground[c] === '.'; };
+  P.spot = function (c) { return !this.locked(c) && SPOT[this.ground[c]] || ''; };
+  P.open = function (c) { return this.ground[c] === '.' && !this.locked(c); };
   P.next = function (c, d) {
     var x = c % this.W + DX[d], y = ((c / this.W) | 0) + DY[d];
     return x < 0 || y < 0 || x >= this.W || y >= this.H ? -1 : y * this.W + x;
@@ -67,7 +150,7 @@
     var K = BUILDINGS[kind], b = { kind: kind, cell: c, stock: {}, busy: 0, yard: [] };
     if (K.makes) b.stock[K.makes] = 0;
     Object.keys(K.from || {}).forEach(function (g) { b.stock[g] = 0; });
-    if (K.site) this.region.stages.forEach(function (g) { Object.keys(g.needs).forEach(function (n) { b.stock[n] = 0; }); });
+    if (K.site) this.region.tiles[this.zone[c]].stages.forEach(function (g) { Object.keys(g.needs).forEach(function (n) { b.stock[n] = 0; }); });
     return this.buildings[c] = b;
   };
   P.choices = function (c) {
@@ -160,7 +243,8 @@
     return before;
   };
 
-  P.spare = function () { return this.region.overpasses - Object.keys(this.over).length; };
+  P.overs = function () { return this.region.overpasses * (this.tile() + 1); };
+  P.spare = function () { return this.overs() - Object.keys(this.over).length; };
   P.canOver = function (c) { return this.open(c) && this.ways(c) === 4; };
   P.overpass = function (c) {
     if (!this.over[c] && (!this.canOver(c) || !this.spare())) return null;
@@ -219,7 +303,7 @@
   // After any change: trucks whose road went from under them are towed back to where they load.
   P.mend = function () {
     var s = this;
-    s.fields = {};
+    s.fields = {}; s.rev++;
     Object.keys(s.over).forEach(function (c) { if (!s.canOver(+c)) delete s.over[c]; });
     s.trucks.forEach(function (t) {
       if (!t.cur) return;
@@ -260,7 +344,7 @@
   P.count = function (h) { return this.trucks.filter(function (t) { return t.haul === h.id && !t.quit; }).length; };
   P.takes = function (b, good) {
     var K = BUILDINGS[b.kind];
-    return K.site ? this.region.stages.some(function (g) { return g.needs[good]; }) : !!(K.from && K.from[good]);
+    return K.site ? b.cell === this.site && this.region.tiles[this.tile()].stages.some(function (g) { return g.needs[good]; }) : !!(K.from && K.from[good]);
   };
   // Everywhere this building's goods could go.
   P.options = function (c) {
@@ -479,9 +563,9 @@
   P.room = function (b, good) {
     var K = BUILDINGS[b.kind];
     if (!K.site) return K.room - b.stock[good];
-    if (this.won) return 1;
-    // The bridge takes what this stage needs, and a little ahead if a later one needs it too.
-    var later = this.region.stages.slice(this.stage + 1).some(function (g) { return g.needs[good]; });
+    if (b.cell !== this.site) return 1;
+    // The site takes what this stage needs, and a little ahead if a later one needs it too.
+    var tile = this.tile(), later = this.region.stages.slice(this.stage + 1).some(function (g) { return g.tile === tile && g.needs[good]; });
     return (this.stageNow().needs[good] || 0) + (later ? 10 : 0) - b.stock[good];
   };
   // working, or what stops it: empty (with what's missing), full, or idle.
@@ -495,12 +579,17 @@
   P.work = function (b) {
     var s = this, K = BUILDINGS[b.kind];
     if (K.site) {
-      if (s.won) return;
+      if (b.cell !== s.site) return;
       var needs = s.stageNow().needs;
       if (!Object.keys(needs).every(function (g) { return b.stock[g] >= needs[g]; })) return;
       Object.keys(needs).forEach(function (g) { b.stock[g] -= needs[g]; s.used[g] += needs[g]; });
+      var was = s.tile();
       s.marks.push(Math.round(s.time)); s.stage++;
-      if (s.stage >= s.region.stages.length) { s.won = s.time; s.events.push({ type: 'won' }); } else s.events.push({ type: 'stage' });
+      if (s.tile() !== was) {
+        s.advance(b.cell); s.events.push({ type: 'tile' });
+        if (was === 3) { s.won = s.time; s.events.push({ type: 'won' }); } // The region's own land is built. The rest is extra.
+      }
+      else s.events.push({ type: 'stage' });
       return;
     }
     if (!b.busy) {
@@ -559,7 +648,7 @@
   P.step = function () {
     var s = this;
     s.tick++; s.time = s.tick * STEP; s.wanted = {};
-    for (var c in s.buildings) s.work(s.buildings[c]);
+    Object.keys(s.buildings).map(function (c) { return s.buildings[c]; }).forEach(function (b) { s.work(b); }); // New land can give them new numbers halfway.
     s.trucks.forEach(function (t) { if (t.cur && !t.gate) s.drive(t); });
     // Longest wait first.
     s.trucks.filter(function (t) { return t.cur && !t.gate && (!t.q.length || t.q.length === 1 && t.p > 0.5); })
@@ -603,13 +692,37 @@
   // ---------- Saving ----------
 
   var KEEP = ['links', 'over', 'buildings', 'trucks', 'hauls', 'tick', 'time', 'stage', 'ids', 'won', 'delay', 'felt', 'hold', 'flow', 'made', 'used', 'scrapped', 'marks'];
-  P.save = function () { var s = this, out = { v: 1, region: s.region.id }; KEEP.forEach(function (k) { out[k] = s[k]; }); return JSON.stringify(out); };
+  // The new land is saved whole, so a game keeps its map when the way land is made changes.
+  P.save = function () {
+    var s = this, out = { v: 1, region: s.region.id, seed: s.seed, extra: s.region.tiles.slice(4) };
+    KEEP.forEach(function (k) { out[k] = s[k]; });
+    return JSON.stringify(out);
+  };
   function load(text) {
     var d = JSON.parse(text), region = DATA.REGIONS.filter(function (r) { return r.id === d.region; })[0];
     if (!region || d.v !== 1) return null;
-    var s = new Sim(region);
+    if (d.links.length === region.tileW * region.tileH * 4) return grow(new Sim(region, d.seed), d);
+    // Saved before the land went on growing, with everything built: open the first new tile.
+    var done = !d.extra && d.stage >= region.stages.length, s = new Sim(region, d.seed, d.extra);
     if (d.links.length !== s.links.length) return null;
-    KEEP.forEach(function (k) { s[k] = d[k]; });
+    KEEP.forEach(function (k) { if (['made', 'used', 'scrapped'].indexOf(k) >= 0) Object.keys(d[k]).forEach(function (g) { s[k][g] = d[k][g]; }); else s[k] = d[k]; });
+    if (done) s.stage = region.stages.length - 1;
+    s.settle();
+    if (done) { s.stage++; s.advance(s.sites[3]); s.events = []; }
+    return s;
+  }
+  // A game from when a region was just its first tile: the same roads, buildings and trucks, on the bigger map.
+  function grow(s, d) {
+    var r = s.region, w = r.tileW, ox = r.tiles[0].at[0] * w, oy = r.tiles[0].at[1] * r.tileH, first = r.tiles[0].stages.length;
+    function to(c) { c = +c; return ((c / w | 0) + oy) * s.W + c % w + ox; }
+    d.links.forEach(function (l, i) { s.links[to(i / 4 | 0) * 4 + i % 4] = l; });
+    Object.keys(d.over).forEach(function (c) { s.over[to(c)] = d.over[c]; });
+    ['tick', 'time', 'marks'].forEach(function (k) { s[k] = d[k]; });
+    s.stage = Math.min(d.stage, first - 1);
+    Object.keys(d.buildings).forEach(function (c) { var b = s.put(d.buildings[c].kind, to(c)); Object.keys(b.stock).forEach(function (g) { b.stock[g] = d.buildings[c].stock[g] || 0; }); });
+    d.trucks.forEach(function (t) { if (!t.quit) s.addTruck(to(t.from), to(t.to), t.good); });
+    if (d.stage >= first) { s.stage = first; s.advance(s.sites[0]); }
+    s.mend(); s.events = [];
     return s;
   }
 

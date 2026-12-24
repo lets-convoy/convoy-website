@@ -1,4 +1,4 @@
-// Plays the whole region through the real page: node tests/play.js <where> [folder for pictures] [layout]
+// Plays the first map's first land by hand, through the real page: node tests/play.js <where> [folder for pictures] [layout]
 // where: desktop, upright, sideways, small (320 wide), short (568 x 320). layout: careful (default) or careless.
 // Every road is drawn with the mouse or a finger and every button is pressed. Only the waiting is sped up.
 var chromium = require('playwright').chromium, path = require('path');
@@ -81,8 +81,8 @@ var PLANS = {
     await p.waitForTimeout(phone ? 120 : 60);
   }
   async function tapTile(t) { var q = await spot(t); if (phone) await p.touchscreen.tap(q.x, q.y); else await p.mouse.click(q.x, q.y); await p.waitForTimeout(60); }
-  function xy(t) { return t.split(',').map(Number); }
-  var drawn = 0;
+  function xy(t) { t = t.split(',').map(Number); return [t[0] + home[0], t[1] + home[1]]; } // From the corner of the first piece of land.
+  var drawn = 0, home = await look(function () { var r = SUPPLY_DATA.REGIONS[0]; return [r.tiles[0].at[0] * r.tileW, r.tiles[0].at[1] * r.tileH]; });
   async function act(step) {
     var w = step.split(' '), k = w[0];
     if (k === 'b') {
@@ -128,20 +128,17 @@ var PLANS = {
     await snap('stage' + (n + 1));
     // Skip ahead, a second at a time so the page keeps up with what happens.
     for (var t = 0; t < 1500; t++) {
-      var st = await look(function (n) { var s = SUPPLY_GAME.sim(); for (var i = 0; i < 90 && s.stage === n; i++) s.step(); return [s.stage, s.time, s.won]; }, n);
+      var st = await look(function (n) { var s = SUPPLY_GAME.sim(); for (var i = 0; i < 90 && s.stage === n; i++) s.step(); return [s.stage, s.time]; }, n);
       if (t === 40) { await p.waitForTimeout(700); await snap('busy' + (n + 1)); }
       if (st[0] > n) break;
     }
     times.push(Math.round(st[1])); await p.waitForTimeout(700); await snap('done' + (n + 1));
   }
-  check(await look(function () { return SUPPLY_GAME.sim().won > 0; }), layout + ' at ' + where + ': bridge open. Stage ends: ' + times.join(' '));
-  await p.waitForFunction(function () { return SUPPLY_GAME.state() === 'over'; }, null, { timeout: 9000 }).catch(function () { check(false, 'no end screen'); });
-  await p.waitForTimeout(700); await snap('end');
-  await p.keyboard.press('Escape'); check(await look(function () { return SUPPLY_GAME.state() === 'over' && !document.getElementById('panel').hidden; }), '. Escape leaves the end screen alone');
-  await press('#share-text'); await p.waitForTimeout(200); console.log('share says', await p.textContent('#share-text'));
-  await press('#again'); await p.waitForTimeout(500); await snap('after');
+  check(await look(function () { return SUPPLY_GAME.sim().tile() === 1 && SUPPLY_GAME.state() === 'playing'; }), layout + ' at ' + where + ': bridge open, new land open. Stage ends: ' + times.join(' '));
+  await p.waitForTimeout(2500); await snap('newland');
+  await press('#pause'); await p.waitForTimeout(300); await snap('paused'); await press('#again');
   await p.reload(); await p.waitForTimeout(500); check(await p.textContent('#again') === 'Continue', '. offers to continue'); await press('#again'); await p.waitForTimeout(300);
-  check(await look(function () { var s = SUPPLY_GAME.sim(); return s.won > 0 && s.trucks.length > 10; }), '. carries on after a reload');
+  check(await look(function () { var s = SUPPLY_GAME.sim(); return s.tile() === 1 && s.trucks.length > 10; }), '. carries on after a reload');
   await b.close();
   console.log(bad ? 'FAIL ' + bad : 'all fine'); process.exitCode = bad ? 1 : 0;
 })().catch(function (e) { console.log('FAIL', e); process.exit(1); });

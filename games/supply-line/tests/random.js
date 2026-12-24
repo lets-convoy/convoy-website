@@ -3,9 +3,10 @@
 // - no two trucks claim the same quarter of a tile
 // - goods are never lost or made from nothing
 // - saving and loading halfway carries on exactly the same
+// - all of that still holds when new land opens and the map changes size under the trucks
 // node tests/random.js [networks] [first seed]
 var B = require('./bots.js'), SIM = B.SIM, DATA = B.DATA;
-var runs = +process.argv[2] || 300, first = +process.argv[3] || 1, bad = 0, total = { deliveries: 0, gridlocks: 0, tows: 0, trucks: 0, longest: 0, trip: 0, minutes: 0 };
+var runs = +process.argv[2] || 300, first = +process.argv[3] || 1, bad = 0, total = { deliveries: 0, gridlocks: 0, tows: 0, trucks: 0, longest: 0, trip: 0, minutes: 0, grown: 0, wider: 0 };
 function rng(seed) { var a = seed * 2654435761 >>> 0; return function () { a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 function check(s) {
@@ -30,11 +31,17 @@ function check(s) {
 }
 
 for (var seed = first; seed < first + runs; seed++) {
-  var r = rng(seed), s = new SIM.Sim(DATA.REGIONS[0]), undo = [], fail = '', twin = null, worst = 0, trip = 0, left = {};
-  s.stage = r() < 0.7 ? 4 : 3;
+  var r = rng(seed), s = new SIM.Sim(DATA.REGIONS[seed % 3], seed), undo = [], fail = '', twin = null, worst = 0, trip = 0, left = {};
+  // Anywhere from the end of the first tile to well into the new land.
+  var tile = [0, 0, 1, 2, 2, 2, 3, 4][r() * 8 | 0];
+  function last(i) { var n = -1; s.region.stages.forEach(function (g, k) { if (g.tile === i) n = k; }); return n; }
+  for (var i = 0; i < tile; i++) { s.stage = last(i) + 1; s.advance(s.sites[i]); }
+  s.stage = last(tile) - (r() < 0.3 ? 1 : 0);
   var any = function (list) { return list[r() * list.length | 0]; }, cells = [];
-  for (var c = 0; c < s.size; c++) if (s.passable(c)) cells.push(c);
-  var spots = cells.filter(function (c) { return s.spot(c); }), ground = cells.filter(function (c) { return s.open(c); }), builds = function () { return Object.keys(s.buildings).map(Number); };
+  var spots, ground;
+  function look() { cells = []; for (var c = 0; c < s.size; c++) if (s.passable(c)) cells.push(c); spots = cells.filter(function (c) { return s.spot(c); }); ground = cells.filter(function (c) { return s.open(c); }); }
+  look();
+  var builds = function () { return Object.keys(s.buildings).map(Number); };
   spots.forEach(function (c) { var k = s.choices(c); if (k.length) s.build(any(k), c); });
   function line() {
     var a = r() < 0.6 ? any(spots) : any(ground), b = r() < 0.6 ? any(spots) : any(ground);
@@ -55,11 +62,17 @@ for (var seed = first; seed < first + runs; seed++) {
   function hire() {
     for (var i = 0; i < 80 && s.free() > 0; i++) { var o = any(s.options(any(builds())).filter(function (o) { return o.road; }).concat([null])); if (o) s.addTruck(o.from, o.to, o.good); }
   }
-  for (var i = 0; i < 6 + r() * 14; i++) s.draw(line(), r() < 0.2);
+  for (i = 0; i < 6 + r() * 14; i++) s.draw(line(), r() < 0.2);
   for (i = 0; i < r() * 10; i++) edit();
   hire();
   // Four minutes with changes, then four left alone to see that it never seizes up.
   for (i = 0; i < 14400 && !fail; i++) {
+    if (i === 5000 && r() < 0.6) { // New land, with trucks everywhere.
+      var now = s.tile(), wide = s.W;
+      s.stage = last(now) + 1; s.advance(s.sites[now]); undo = []; left = {}; look(); total.grown++; if (s.W !== wide) total.wider++;
+      if (twin) twin = SIM.load(s.save());
+      hire(); fail = check(s);
+    }
     if (i < 7200 && r() < 0.004) { edit(true); hire(); fail = check(s); }
     s.step();
     if (twin) twin.step();
@@ -79,5 +92,5 @@ for (var seed = first; seed < first + runs; seed++) {
   total.trucks += s.trucks.length; total.longest = Math.max(total.longest, worst); total.trip = Math.max(total.trip, trip); total.minutes += 8;
   if (fail) { bad++; if (bad < 8) console.log('seed ' + seed + ': ' + fail); }
 }
-console.log((bad ? 'FAIL ' + bad + ' of ' : 'ok ') + runs + ' networks, ' + total.minutes + ' minutes of traffic, ' + total.trucks + ' trucks, ' + total.deliveries + ' deliveries, ' + total.gridlocks + ' rings undone, ' + total.tows + ' tows, longest wait ' + total.longest.toFixed(1) + 's, longest trip ' + Math.round(total.trip) + 's');
+console.log((bad ? 'FAIL ' + bad + ' of ' : 'ok ') + runs + ' networks, ' + total.minutes + ' minutes of traffic, ' + total.trucks + ' trucks, ' + total.deliveries + ' deliveries, ' + total.gridlocks + ' rings undone, ' + total.tows + ' tows, new land ' + total.grown + ' times (' + total.wider + ' on a wider map), longest wait ' + total.longest.toFixed(1) + 's, longest trip ' + Math.round(total.trip) + 's');
 process.exitCode = bad ? 1 : 0;
