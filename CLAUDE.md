@@ -105,6 +105,10 @@ Build the rules and a script that plays them before drawing anything. The first 
 
 Like Wordle: a short emoji recap that gives nothing away, and a picture with the score. Phones get the share sheet, computers get the clipboard, and the button says "Copied!". Links go to the game's own page. Check that the recap fits a 320px-wide phone.
 
+## Trail Crew hooks
+
+The long version of Trail Crew opens and levels up its campsites by having people play short levels of the other games. `docs/trail-crew-hooks.md` explains the hook a game offers for that. Read it when adding a game, or when changing a game's test object, screens or `localStorage` names: Trail Crew watches them, so run `node games/trail-crew/long/tests/visits.js` afterwards.
+
 ## Playing online
 
 Mind the Gap and Trail Crew do this. Devices connect directly through PeerJS, which introduces them and carries no game data. Start from their `net.js`.

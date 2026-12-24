@@ -37,13 +37,20 @@
   }
   function fresh() { var n = new S.World(); n.join(1, ''); return n; }
 
+  // Finishing is remembered apart from the save, so starting over doesn't forget it.
+  var DONE = 'trail-crew-done', done = false;
+  function finished(game) {
+    if (game && game.won) { done = true; try { localStorage.setItem(DONE, '1'); } catch (e) {} }
+    try { return done || !!localStorage.getItem(DONE); } catch (e) { return done; }
+  }
+
   // ---------- Screens ----------
 
-  var PARTS = ['map', 'maps', 'invite', 'crew', 'join', 'share', 'host', 'tow', 'together', 'fresh', 'back', 'leave', 'keys', 'go'];
+  var PARTS = ['map', 'maps', 'invite', 'crew', 'join', 'share', 'host', 'tow', 'together', 'plus', 'fresh', 'back', 'leave', 'keys', 'go'];
   function show(what, title, note, main, parts) {
     page = what; $('versions').hidden = what !== 'menu' || !!net; $('title').textContent = title; $('note').textContent = note; $('go').textContent = main;
     PARTS.forEach(function (id) { $(id).hidden = parts.indexOf(id) < 0; });
-    $('fresh').textContent = 'Start over'; $('fresh').sure = false; $('back').textContent = 'Back';
+    $('fresh').textContent = 'Start over'; $('fresh').sure = false; $('plus').textContent = 'New Game+'; $('plus').sure = false; $('back').textContent = 'Back';
     panel.hidden = false; panel.scrollTop = 0; stick = null; keys = {};
     if (!touch.matches || pad) (parts.indexOf('go') < 0 ? $('back') : $('go')).focus({ preventScroll: true });
   }
@@ -55,7 +62,7 @@
     var old = load(); w = old || fresh(); me = 1; cam.x = 1.5; cam.y = 3; fx = [];
     var begun = old && old.time > 5;
     show('menu', 'Trail Crew', note || (begun ? M.name + ': ' + old.cleared + ' of ' + M.blocks.length + ' blockages cleared, and ' + dollars(old.money) + ' in the till.' : 'Four old trail networks, and everything on them is blocked. It starts with one truck and your own two hands. Build a crew that can clear the lot.'),
-      begun ? 'Keep going' : 'Start', ['go', 'together', 'leave', 'keys'].concat(begun ? ['fresh'] : []));
+      begun ? 'Keep going' : 'Start', ['go', 'together', 'leave', 'keys'].concat(finished(old) ? ['plus'] : [], begun ? ['fresh'] : []));
   }
   function play() {
     SOUND.wake();
@@ -94,8 +101,8 @@
     c.style.width = size + 'px'; c.style.marginInline = 'auto'; c.width = size * dpr; c.height = size * 1.06 * dpr; D.chart(c, w, me);
   }
   function finish() {
-    state = 'over'; overAt = performance.now(); save(); SOUND.quiet(); SOUND.won();
-    show('over', 'Every trail is open!', 'It took ' + SHARE.clock(w.time) + '. You hauled ' + w.count.trips + (w.count.trips === 1 ? ' load, earned ' : ' loads, earned ') + dollars(w.count.earned) + ' and found ' + found() + ' of the ' + M.pictures + ' campsites.', 'Keep driving', ['share', 'go', 'leave'].concat(guest() ? [] : ['fresh']));
+    state = 'over'; overAt = performance.now(); save(); finished(w); SOUND.quiet(); SOUND.won();
+    show('over', 'Every trail is open!', 'It took ' + SHARE.clock(w.time) + '. You hauled ' + w.count.trips + (w.count.trips === 1 ? ' load, earned ' : ' loads, earned ') + dollars(w.count.earned) + ' and found ' + found() + ' of the ' + M.pictures + ' campsites.', 'Keep driving', ['share', 'go', 'leave'].concat(guest() ? [] : ['plus', 'fresh']));
     var c = document.createElement('canvas'); c.width = c.height = 675; D.chart(c, w, me);
     run = { time: w.time, earned: w.count.earned, photos: found(), trips: w.count.trips, tows: w.count.tows, crew: w.trucks.length, map: c };
     $('recap').textContent = SHARE.text(run).split('\n').slice(2, 4).join('\n');
@@ -134,7 +141,7 @@
       var send = null;
       S.ORDER.forEach(function (k) {
         var u = S.UP[k], cost = w.price(k), from = w.campFor(k);
-        if (u.spot !== spot || /rigs|pace|skill/.test(k) && !w.up.helpers && w.sells(t, k)) return;
+        if (u.spot !== spot || k === 'god' && !w.plus || /rigs|pace|skill/.test(k) && !w.up.helpers && w.sells(t, k)) return;
         if (cost && from && !w.sells(t, k)) {
           var need = w.needs(k), far = w.found[from] && M.campMap[from] !== w.map;
           if (far && need && w.canPlay(t, from)) send = from;
@@ -654,6 +661,11 @@
   $('tow').addEventListener('click', function () { play(); ask('tow'); });
   // Starting over takes two presses.
   $('fresh').addEventListener('click', function () { var b = $('fresh'); if (!b.sure) { b.sure = true; b.textContent = 'Erase everything?'; return; } if (net) endNet(); store(null); w = fresh(); me = 1; state = 'menu'; reachKey = ''; play(); save(); });
+  $('plus').addEventListener('click', function () {
+    var b = $('plus'); if (w.time > 5 && !b.sure) { b.sure = true; b.textContent = 'Erase this game and start?'; return; }
+    if (net) endNet(); store(null); w = new S.World(); w.newPlus(); w.join(1, ''); me = 1; state = 'menu'; reachKey = ''; play(); save();
+    tip('New Game+. Every campsite is open, so anything you can afford is yours.', 7);
+  });
   $('leave').addEventListener('click', save);
   // A clicked button gives the keyboard back to the truck.
   root.addEventListener('pointerup', function () { setTimeout(function () { if (state === 'playing' && document.activeElement !== view) view.focus({ preventScroll: true }); }, 0); });

@@ -26,7 +26,7 @@
     tank: up('garage', 'Bigger tank', 22, 2.3, [48, 72, 108, 160, 230, 300, 380, 470, 580], { tell: 'Gas ' }),
     engine: up('garage', 'Faster engine', 30, 3, [3.6, 4.1, 4.7, 5.4, 6.2, 7, 7.9, 8.8], { tell: 'Speed ', show: tens }),
     tools: up('shop', 'Better tools', 20, 2.45, [1, 1.6, 2.5, 4, 6.4, 10, 16, 25, 40, 62, 95], { tell: 'Power ', show: tens }),
-    ram: up('shop', 'Breaker arm', 160, 3.1, [0, 1, 1.8, 3, 4.5, 6.5, 9], { says: ['Breaks what’s beside you by itself. Your swings still count', 'A faster arm', 'Faster again', 'Faster again', 'Faster again', 'Faster again'] }),
+    ram: up('shop', 'Breaker arm', 160, 3.1, [0, 2, 3.6, 6, 9, 13, 18], { says: ['Breaks what’s beside you by itself. Your swings still count', 'A faster arm', 'Faster again', 'Faster again', 'Faster again', 'Faster again'] }),
     grab: up('yard', 'Loading arm', 90, 4, [0, 2.5, 6, 14, 30], { says: ['Picks up loose pieces by itself', 'Loads faster', 'Loads much faster', 'Loads in a blink'] }),
     unload: up('yard', 'Unloading crew', 60, 5, [0, 4, 11, 30, 80], { says: ['Unloads for you, anywhere in camp', 'Unloads faster', 'Unloads much faster', 'Unloads in a blink'] }),
     pump: up('pump', 'Bigger free pump', 45, 3.4, [48, 66, 90, 130, 190, 280, 400], { tell: 'Free gas up to ' }),
@@ -41,12 +41,12 @@
     skill: up('bunk', 'Train helpers', 240, 2.75, [0, 3, 9, 25, 65, 160, 380, 850], { says: ['Helpers break things up too, and leave the last piece to you', 'They hit harder', 'Harder again', 'Harder again', 'Harder again', 'Harder again', 'Harder again'] })
   };
   // What The Summit is for. A truck with the horn brings down whole blockages just by coming near, the reach given here.
-  UP.god = up('summit', 'Summit horn', 1, 1, [0, 35, 90, 400], { says: ['Blockages vanish as you drive up. Faster trucks, no gas used', 'It reaches far up the mountain', 'It brings down every blockage on the mountain'] });
+  UP.god = up('garage', 'Summit horn', 1, 1, [0, 35, 90, 400], { says: ['Blockages vanish as you drive up. Faster trucks, no gas used', 'It reaches far up the mountain', 'It brings down every blockage on the mountain'] });
   UP.god.cost = [250000, 600000, 1200000];
   // More of the same for The Great Divide, so there's always something to put the money into. No campsite is needed for
   // these. `top` is where each one stops before then.
   var LATE = {
-    bed: [140, 190, 260], tank: [700, 850], engine: [9.8, 11], tools: [140, 210, 320], ram: [12, 16, 22], splitter: [25, 40], crusher: [25, 40],
+    bed: [140, 190, 260], tank: [700, 850], engine: [9.8, 11], tools: [140, 210, 320], ram: [24, 32, 44], splitter: [25, 40], crusher: [25, 40],
     stand: [36, 54], tents: [260, 330, 400], helpers: [48, 56, 64], rigs: [140, 200, 280], pace: [15, 17], skill: [1600, 3000, 5500]
   };
   var SAYS = { ram: ['Faster than before', 'Faster again', 'As fast as they come'], skill: ['Blasting charges: helpers take the last piece and open trails themselves', 'They hit harder', 'As strong as they come'] };
@@ -179,14 +179,21 @@
     this.next = 10; this.wind = 40;
     this.trucks = []; this.helpers = [];
     this.count = { made: zeros(), sold: zeros(), earned: 0, spent: 0, gas: 0, tows: 0, trips: 0, given: 0 };
-    this.won = false;
+    this.won = false; this.plus = false;
     this.changed();
+  };
+  // New Game+, for someone who has finished: the same trails from the start, with every campsite open at its top level,
+  // so there are no other games to play first and everything can be bought as soon as it can be afforded.
+  W.newPlus = function () {
+    this.fresh(); this.plus = true;
+    for (var id in CAMPS) this.found[id] = LEVELS;
+    this.stage(); this.changed();
   };
   // A map nobody has touched yet.
   W.stage = function () {
     this.left = MAP.blocks.map(function (b) { return b.n; }); // Pieces still in each blockage,
     this.work = MAP.blocks.map(function () { return 0; });    // and how far along the next one is.
-    this.photos = MAP.photos.map(function () { return 0; });
+    this.photos = MAP.photos.map(function (p) { return this.found[p.id] ? 1 : 0; }, this);
     this.piles = MAP.landings.map(function (l, i) { return { id: i + 1, x: l.x, y: l.y, n: zeros(), land: 1 }; });
   };
   // Moves the whole camp to another map. Money, upgrades and helpers come along, and the old map stays as it was left.
@@ -203,7 +210,7 @@
     return true;
   };
   // Everything that matters, as plain data. `parts` keeps it small for sending.
-  var KEEP = ['map', 'reached', 'stash', 'found', 'time', 'money', 'seed', 'up', 'left', 'work', 'photos', 'raw', 'ready', 'busy', 'piles', 'next', 'wind', 'trucks', 'helpers', 'count', 'won'];
+  var KEEP = ['map', 'reached', 'stash', 'found', 'time', 'money', 'seed', 'up', 'left', 'work', 'photos', 'raw', 'ready', 'busy', 'piles', 'next', 'wind', 'trucks', 'helpers', 'count', 'won', 'plus'];
   W.save = function () { var o = { v: 2 }; KEEP.forEach(function (k) { o[k] = this[k]; }, this); return JSON.parse(JSON.stringify(o)); };
   W.load = function (o) {
     if (!o || o.v !== 2 || !(o.map >= 0 && o.map < MAP.names.length) || !Array.isArray(o.stash) || !o.found) throw new Error('Not a Trail Crew save');
@@ -242,7 +249,7 @@
 
   W.earn = function (cents) { this.money += cents; this.count.earned += cents; };
   W.pay = function (cents) { if (cents > this.money) return false; this.money -= cents; this.count.spent += cents; return true; };
-  W.price = function (id) { var u = UP[id], c = u && (this.up[id] < u.top || this.reached >= 3) ? u.cost[this.up[id]] : undefined; return c === undefined ? 0 : c * 100; };
+  W.price = function (id) { var u = UP[id], c = u && (this.up[id] < u.top || this.reached >= 3 || this.plus) ? u.cost[this.up[id]] : undefined; return c === undefined ? 0 : c * 100; };
   W.worth = function (kind) { return Math.round(KINDS[kind].pay * this.stats.pay); };
   W.buy = function (id) {
     var cost = this.price(id);

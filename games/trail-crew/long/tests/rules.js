@@ -131,4 +131,14 @@ check(!w.act(1, 'move', '1') && !w.act(1, 'move', '-1') && !w.act(1, 'move', 'x'
   check(w.cleared === M.blocks.length && w.won && sound(w), 'all of it opens the whole mountain');
 })();
 
+// New Game+ starts over with every campsite open.
+(function () {
+  var w = new S.World(); w.newPlus(); var t = w.join(1);
+  check(w.money === 0 && w.cleared === 0 && w.map === 0 && Object.keys(w.found).length === 8 && w.photos.every(Boolean), 'New Game+ starts from nothing, with every campsite open');
+  w.earn(1e10); t.x = M.spots.garage[0]; t.y = M.spots.garage[1];
+  check(w.act(1, 'buy', 'god') && S.ORDER.every(function (k) { return !w.needs(k); }), 'nothing waits on another game, and the horn can be bought from home');
+  var again = new S.World(JSON.parse(JSON.stringify(w.save())));
+  check(again.plus && again.up.god === 1, 'it survives saving');
+})();
+
 console.log(bad ? bad + ' problems' : 'all ok'); process.exit(bad ? 1 : 0);
