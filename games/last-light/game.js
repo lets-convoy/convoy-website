@@ -8,7 +8,7 @@
   var s = null, state = 'menu', last = 0, owed = 0, clock = 0, endedAt = 0, offeredAt = 0, dawnFor = 0;
   var held = {}, stick = null, mouse = null, letGo = false;
   var camera = { x: 0, y: 0 }, bright = 1, shake = 0, puffs = [], pops = [], trail = [], bannerFor = 0;
-  var ratio = 1, quality = 1, slow = 0, frames = 0, moment = null, momentIn = 0;
+  var ratio = 1, quality = 1, slow = 0, frames = 0, moment = null, momentIn = 0, offerIn = 0;
 
   function read(key) { try { return +localStorage.getItem('last-light-' + key) || 0; } catch (e) { return 0; } }
   function save(key, value) { try { localStorage.setItem('last-light-' + key, value); } catch (e) {} }
@@ -32,7 +32,7 @@
   // The start of the first night or any after it.
   function start() {
     state = 'playing'; root.classList.remove('menu', 'busy'); panel.hidden = true;
-    puffs = []; pops = []; trail = []; owed = 0; dawnFor = 0; shake = 0; bright = 1; held = {}; stick = mouse = null; letGo = false; step = 0; tipIs = '';
+    puffs = []; pops = []; trail = []; owed = 0; dawnFor = 0; shake = 0; bright = 1; held = {}; stick = mouse = null; letGo = false; tipIs = ''; momentIn = offerIn = 0; $('tip').hidden = true;
     camera.x = s.me.x; camera.y = s.me.y; s.events = [];
     resize(); hud();
     say(s.night > 1 ? 'Night ' + s.night + ': ' + s.place.name : s.place.name, s.place.note, 5);
@@ -40,6 +40,7 @@
   }
   function show(title, note, main) {
     $('title').textContent = title; $('note').textContent = note; $('again').textContent = main || '';
+    $('again').className = '';
     $('share').hidden = $('more').hidden = $('restart').hidden = $('picks').hidden = true;
     document.querySelector('.actions').hidden = !main;
     $('keys').hidden = state === 'over' || state === 'choosing';
@@ -90,9 +91,9 @@
     if (record) save('best', s.score);
     hud();
     var left = SIM.TRUCKS - s.delivered, note = won ? 'All ' + SIM.TRUCKS + ' trucks made it back to camp, and the sun is up. You scored ' + s.score.toLocaleString() + '.'
-      : 'You ran dry ' + miles(Math.hypot(s.me.x, s.me.y)) + ' from camp, with ' + left + (left > 1 ? ' trucks' : ' truck') + ' still out there. You scored ' + s.score.toLocaleString() + '.' + (record ? '' : ' The high score is ' + best.toLocaleString() + '.');
+      : 'You ran dry ' + miles(Math.max(0, Math.hypot(s.me.x, s.me.y) - SIM.CAMP)) + ' from camp, with ' + left + (left > 1 ? ' trucks' : ' truck') + ' still out there. You scored ' + s.score.toLocaleString() + '.' + (record || !best ? '' : ' The high score is ' + best.toLocaleString() + '.');
     show(won ? 'Everyone’s home' : 'Lights out', note + (record ? ' That’s a new high score!' : ''), won ? 'New game' : 'Play again');
-    $('more').hidden = !won; $('share').hidden = false;
+    $('more').hidden = !won; $('again').className = won ? 'quiet' : ''; $('share').hidden = false;
     if (won) $('more').focus({ preventScroll: true });
     var mine = run = { score: s.score, home: s.home, night: s.night, place: s.place.name, won: won, record: record };
     $('recap').textContent = SHARE.text(run).split('\n')[2];
@@ -128,7 +129,7 @@
   }
 
   // Tips lead through the first rescue, then only speak up when something matters.
-  var step = 0, tipIs = '', tipSince = 0;
+  var tipIs = '', tipSince = 0;
   function tip() {
     var words = '', m = s.me, out = Math.hypot(m.x, m.y), close = s.closest(), d = close ? Math.hypot(close.x - m.x, close.y - m.y) : 1e9, new_ = !read('learned');
     if (s.state === 'dry') words = out < 900 ? 'Out of fuel. Keep rolling!' : 'Out of fuel.';
@@ -171,7 +172,7 @@
       else if (e.type === 'dry') { SOUND.dry(); buzz([60, 60, 200]); $('banner').hidden = true; }
       else if (e.type === 'rolledIn') say('Rolled in on fumes', '', 2.5);
       else if (e.type === 'home') { SOUND.home(); pop(m.x, m.y - 20, '+' + e.pay.toLocaleString()); save('learned', 1); }
-      else if (e.type === 'offer') setTimeout(function () { if (state === 'playing' && s.state === 'choosing') offer(); }, 900);
+      else if (e.type === 'offer') offerIn = 0.9; // Once the arrival has played out.
       else if (e.type === 'won') { SOUND.won(); dawnFor = 0.001; $('tip').hidden = true; tipIs = ''; }
       else if (e.type === 'lost') finish(false);
     });
@@ -194,6 +195,7 @@
       // Let the arrival play out: the truck rolls to a stop and the others park.
       m.vx *= Math.exp(-4 * dt); m.vy *= Math.exp(-4 * dt); m.x += m.vx * dt; m.y += m.vy * dt; m.speed = Math.hypot(m.vx, m.vy); m.gas = 0; s.drivers(dt); s.fuel = Math.min(s.tank(), s.fuel + 70 * dt);
     }
+    if (offerIn > 0 && (offerIn -= dt) <= 0 && s.state === 'choosing') { offer(); return; }
     if (dawnFor) { dawnFor += dt; if (dawnFor > 5.2) { finish(true); return; } }
     var pace = Math.min(1, Math.abs(m.speed) / 250);
     if (Math.random() < pace * dt * (m.sand ? 45 : 26)) { puff(m.x - Math.cos(m.angle) * 20, m.y - Math.sin(m.angle) * 20, m.sand ? 1.4 : 1); if (s.towed.length) { i = s.towed[s.towed.length - 1]; puff(i.x - Math.cos(i.angle) * 20, i.y - Math.sin(i.angle) * 20, 1); } }
@@ -216,7 +218,7 @@
 
   function follow(dt) {
     var m = s.me, x, y;
-    if (state === 'menu') { x = m.x * 0.5 - (root.clientWidth >= 1000 ? root.clientWidth * 0.2 / D.scale() : 0); y = m.y * 0.5 + (root.clientWidth < root.clientHeight ? root.clientHeight * 0.0 : 0); camera.x = x; camera.y = y; return; }
+    if (state === 'menu') { x = m.x * 0.5 - (root.clientWidth >= 1000 ? root.clientWidth * 0.2 / D.scale() : 0); y = m.y * 0.5; camera.x = x; camera.y = y; return; }
     // Look ahead, along the beam.
     var lead = (s.lights ? 95 : 40) + Math.abs(m.speed) * 0.42; if (m.speed < -5) lead = 0;
     var room = Math.min(root.clientWidth, root.clientHeight) / D.scale() * 0.3; lead = Math.min(lead, room);
@@ -264,7 +266,7 @@
       else if (way) { e.preventDefault(); if (!e.repeat) picks[(picks.indexOf(document.activeElement) + way + picks.length) % picks.length].focus(); }
       return;
     }
-    if (state !== 'playing') { if (e.code === 'Space' && !button) { e.preventDefault(); if (!e.repeat) go(); } return; }
+    if (state !== 'playing') { if (e.code === 'Space' && !button) { e.preventDefault(); if (!e.repeat) { if (state === 'over' && run.won) nextNight(); else go(); } } return; }
     if (KEYS[e.code]) { e.preventDefault(); held[KEYS[e.code]] = true; if (button) view.focus({ preventScroll: true }); }
     else if (e.repeat) { if (e.code === 'Space') e.preventDefault(); }
     else if (e.code === 'Space' && !button) { e.preventDefault(); honk(); }
@@ -298,8 +300,12 @@
   $('mute').setAttribute('aria-pressed', SOUND.muted());
   $('mute').addEventListener('click', toggleSound);
   $('pause').addEventListener('click', pause);
-  $('honk').addEventListener('click', honk);
-  $('lights').addEventListener('click', flick);
+  // These act on the press: phones send no click for a second finger while the first is steering.
+  function press(id, act) {
+    $(id).addEventListener('pointerdown', function (e) { if (e.button === 0) { SOUND.wake(); act(); } });
+    $(id).addEventListener('click', function (e) { if (!e.detail) act(); }); // From the keyboard.
+  }
+  press('honk', honk); press('lights', flick);
   $('again').addEventListener('click', go);
   $('more').addEventListener('click', nextNight);
   $('restart').addEventListener('click', menu);

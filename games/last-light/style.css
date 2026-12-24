@@ -68,8 +68,8 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 #picks strong { font-size: 1.25rem; font-weight: 800; }
 #picks small { margin-top: auto; color: #8A4E1D; font-size: 1rem; font-weight: 700; }
 .actions, #share { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 1.1rem; }
-#again, #share-text { background: var(--ochre); }
-#again:hover, #share-text:hover { background: #EDBE68; }
+#again:not(.quiet), #more, #share-text { background: var(--ochre); }
+#again:not(.quiet):hover, #more:hover, #share-text:hover { background: #EDBE68; }
 #recap { width: 100%; font-size: min(1.5rem, 6vw); letter-spacing: 0.06em; white-space: pre; }
 #share-text { min-width: 7rem; }
 #keys { margin-top: 1rem; font-size: 1.0625rem; line-height: 1.7; }
@@ -84,7 +84,7 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 @media (max-width: 760px) and (orientation: portrait) {
   .hud { flex-wrap: wrap; gap: 0.5rem 0.75rem; font-size: 1rem; justify-content: space-between; }
   .hud b { font-size: 1.375rem; }
-  .fuel { order: -2; flex: 1 1 9rem; }
+  .fuel { order: -2; flex: 1 1 calc(100% - 8.5rem); }
   .buttons { order: -1; margin: 0; }
   #banner { top: 8.8rem; font-size: 1.0625rem; }
   #banner strong { font-size: 1.25rem; }

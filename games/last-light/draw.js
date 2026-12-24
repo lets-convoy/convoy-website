@@ -358,7 +358,7 @@ window.LIGHT_DRAW = (function () {
       if (!e.on) { var near = 1 - d / sight; glow(AMBER, e.x, e.y, 26 + size * 0.13 * near, (0.45 + 0.55 * near) * dark); disc(AMBER, e.x, e.y, 3 + near * 3); }
     });
     s.spots.forEach(function (o) {
-      if (o.kind !== 'mast') return;
+      if (o.kind !== 'mast' || day > 0.4) return;
       var d = Math.hypot(o.x - m.x, o.y - m.y), on = time * 0.45 % 1 < 0.22;
       if (d > 2600 * (1 + s.eyes * 0.6)) return;
       e = edge(o.x, o.y - 150);
