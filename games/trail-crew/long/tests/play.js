@@ -28,7 +28,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     });
   }
   async function neat(p, words) { var l = await wrong(p); check(!l.length, words + (l.length ? ': ' + l.slice(0, 5).join('; ') : '')); }
-  function rich(p, big) { return peek(p, function (big) { var w = CREW_GAME.world(), S = CREW_SIM; Object.keys(w.up).forEach(function (k) { w.up[k] = big ? S.UP[k].cost.length : Math.min(1, S.UP[k].cost.length); }); w.left = w.left.map(function (n, i) { return big && i !== 40 ? 0 : n; }); w.changed(); w.earn(big ? 987654321 : 5000); var t = w.truck(1); t.gas = w.stats.tank; t.cargo = []; for (var i = 0; i < w.stats.bed; i++) { t.cargo.push(i % 8); w.count.made[i % 8]++; } [0, 1, 2, 3, 4, 5, 6, 7].forEach(function (k) { w.raw[k] += 150; w.ready[k] += 150; w.count.made[k] += 300; }); }, big); }
+  function rich(p, big) { return peek(p, function (big) { var w = CREW_GAME.world(), S = CREW_SIM; Object.keys(w.up).forEach(function (k) { w.up[k] = k === 'god' ? 0 : big ? S.UP[k].cost.length : Math.min(1, S.UP[k].cost.length); }); w.left = w.left.map(function (n, i) { return big && i !== 40 ? 0 : n; }); w.changed(); w.earn(big ? 987654321 : 5000); var t = w.truck(1); t.gas = w.stats.tank; t.cargo = []; for (var i = 0; i < w.stats.bed; i++) { t.cargo.push(i % 8); w.count.made[i % 8]++; } [0, 1, 2, 3, 4, 5, 6, 7].forEach(function (k) { w.raw[k] += 150; w.ready[k] += 150; w.count.made[k] += 300; }); }, big); }
   function park(p, spot) { return peek(p, function (s) { var t = CREW_GAME.world().truck(1), q = CREW_MAP.spots[s] || CREW_MAP.landings[s] || CREW_MAP.photos[s.slice(5)]; t.x = q[0] === undefined ? q.x : q[0]; t.y = q[1] === undefined ? q.y : q[1]; }, spot); }
 
   if (mode === 'sizes') {

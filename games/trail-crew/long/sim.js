@@ -40,6 +40,9 @@
     pace: up('bunk', 'Faster helpers', 75, 2.9, [3, 3.8, 4.8, 6, 7.4, 9, 11, 13], { tell: 'Helper speed ', show: tens }),
     skill: up('bunk', 'Train helpers', 240, 2.75, [0, 3, 9, 25, 65, 160, 380, 850], { says: ['Helpers break things up too, and leave the last piece to you', 'They hit harder', 'Harder again', 'Harder again', 'Harder again', 'Harder again', 'Harder again'] })
   };
+  // What The Summit is for. A truck with the horn brings down whole blockages just by coming near, the reach given here.
+  UP.god = up('summit', 'Summit horn', 1, 1, [0, 35, 90, 400], { says: ['Blockages vanish as you drive up. Faster trucks, no gas used', 'It reaches far up the mountain', 'It brings down every blockage on the mountain'] });
+  UP.god.cost = [250000, 600000, 1200000];
   // More of the same for The Great Divide, so there's always something to put the money into. No campsite is needed for
   // these. `top` is where each one stops before then.
   var LATE = {
@@ -55,7 +58,7 @@
   });
   var BLAST = 1600; // Helpers trained this far finish a blockage off.
 
-  var ORDER = ['bed', 'tank', 'engine', 'tools', 'ram', 'unload', 'grab', 'pump', 'drums', 'splitter', 'crusher', 'stand', 'tents', 'helpers', 'rigs', 'pace', 'skill'];
+  var ORDER = ['bed', 'tank', 'engine', 'tools', 'ram', 'unload', 'grab', 'pump', 'drums', 'splitter', 'crusher', 'stand', 'tents', 'helpers', 'rigs', 'pace', 'skill', 'god'];
   // Working by hand. Swings can't come faster than `rest`. One that lands between `from` and `to` seconds after the last is a
   // clean hit, worth more, and each in a row adds to that. So a steady rhythm beats hammering the button.
   var BEAT = { rest: 0.26, from: 0.55, to: 0.88, clean: 2.5, each: 0.1, most: 10 };
@@ -127,7 +130,7 @@
   // Campsites, and what each can have built on it: from which level of an upgrade. Everything else is built at home.
   var CAMPS = {
     elk: { helpers: 0, rigs: 0 }, cabin: { grab: 0, unload: 0 }, arch: { ram: 0 }, balance: { pace: 0, skill: 0 },
-    lake: { tents: 0, pump: 3 }, spring: { drums: 0, splitter: 6, crusher: 6, stand: 6 }, falls: { tools: 7 }, summit: { bed: 7 }
+    lake: { tents: 0, pump: 3 }, spring: { drums: 0, splitter: 6, crusher: 6, stand: 6 }, falls: { tools: 7 }, summit: { god: 0, bed: 7 }
   };
   // Each campsite has three levels, one for each level of its game played. A level lets another third be built.
   var LEVELS = 3;
@@ -218,6 +221,7 @@
     ORDER.forEach(function (k) { s[k] = UP[k].is[up[k]]; });
     s.bed += has.cabin ? 3 : 0; s.use = has.arch ? 0.85 : 1; s.tools *= has.falls ? 1.2 : 1; s.engine *= has.spring ? 1.1 : 1;
     s.free = Math.min(s.tank, s.pump + (has.lake ? 60 : 0));
+    if (s.god) { s.engine *= 1.5; s.use = 0; }
     s.pay = 1 + s.tents / 100 + (has.elk ? 0.1 : 0) + (has.balance ? 0.1 : 0) + (has.summit ? 0.25 : 0);
     this.on = MAP.edges.map(function () { return []; });
     MAP.blocks.forEach(function (b, i) { if (self.left[i] > 0) self.on[b.e].push(i); });
@@ -355,6 +359,10 @@
     while (this.work[i] >= 1 && this.left[i] > last) { this.work[i] -= 1; this.left[i]--; this.count.made[b.kind]++; this.spill(b.x, b.y, [b.kind]); this.tell('chip', { x: b.x, y: b.y, kind: b.kind }); }
     if (this.left[i] === last && helper) this.work[i] = 0;
     if (this.left[i]) return;
+    this.opened(i);
+  };
+  W.opened = function (i) {
+    var b = MAP.blocks[i];
     this.work[i] = 0; this.changed(); this.tell('open', { x: b.x, y: b.y, i: i });
     if (this.cleared < MAP.blocks.length) return;
     if (this.map === MAP.names.length - 1) { if (!this.won) { this.won = true; this.tell('won'); } }
@@ -609,8 +617,23 @@
     this.tell('wind', { x: f.x, y: f.y });
   };
 
+  // The Summit horn. The nearest blockage in reach comes down, one after another, and goes straight to camp to be worked.
+  W.smite = function (dt) {
+    this.wrath = (this.wrath || 0) - dt;
+    if (!this.stats.god || this.wrath > 0) return;
+    var self = this, near = this.stats.god, hit = -1;
+    MAP.blocks.forEach(function (b, i) {
+      if (self.left[i]) self.trucks.forEach(function (t) { var d = Math.hypot(t.x - b.x, t.y - b.y); if (!t.tow && d < near) { near = d; hit = i; } });
+    });
+    if (hit < 0) return;
+    var b = MAP.blocks[hit], n = this.left[hit];
+    this.wrath = 0.15; this.left[hit] = 0; this.raw[b.kind] += n; this.count.made[b.kind] += n;
+    this.tell('chip', { x: b.x, y: b.y, kind: b.kind }); this.opened(hit);
+  };
+
   W.step = function (dt) {
     this.time += dt;
+    this.smite(dt);
     this.trucks.forEach(function (t) { t.filling = 0; this.tick(t, dt); this.fill(t, dt); }, this);
     this.crew(dt); this.camp(dt); this.blow(dt);
   };

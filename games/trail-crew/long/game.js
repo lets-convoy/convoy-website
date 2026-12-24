@@ -120,7 +120,7 @@
   }
   function level(u, level) { if (u.says) return ''; var f = u.show || function (v) { return v; }; return u.tell + f(u.is[level]); }
   // What gets built for each upgrade. You pay to build it, and it pays you back.
-  var SITES = { bed: 'Wagon barn', tank: 'Fuel shed', engine: 'Engine bay', tools: 'Tool forge', ram: 'Breaker shop', unload: 'Unloading ramp', grab: 'Loading dock', pump: 'Buried fuel tank', drums: 'Fuel drum racks', splitter: 'Splitter shed', crusher: 'Crusher shed', stand: 'Camp store', tents: 'Tent sites', helpers: 'Bunkhouse', rigs: 'Truck shed', pace: 'Graded camp road', skill: 'Training yard' };
+  var SITES = { bed: 'Wagon barn', tank: 'Fuel shed', engine: 'Engine bay', tools: 'Tool forge', ram: 'Breaker shop', unload: 'Unloading ramp', grab: 'Loading dock', pump: 'Buried fuel tank', drums: 'Fuel drum racks', splitter: 'Splitter shed', crusher: 'Crusher shed', stand: 'Camp store', tents: 'Tent sites', helpers: 'Bunkhouse', rigs: 'Truck shed', pace: 'Graded camp road', skill: 'Training yard', god: 'Summit horn' };
   function offer(k) {
     var u = S.UP[k], l = w.up[k], cost = w.price(k), f = u.show || function (v) { return v; };
     return { name: SITES[k], small: !cost ? u.says ? 'All built' : level(u, l) : 'You get: ' + (u.says ? u.says[l].charAt(0).toLowerCase() + u.says[l].slice(1) : u.tell.charAt(0).toLowerCase() + u.tell.slice(1) + f(u.is[l]) + ' → ' + f(u.is[l + 1])), price: cost, most: !cost, act: ['buy', k] };
@@ -291,7 +291,7 @@
       else if (e.type === 'open') { SOUND.open(); puff(e.x, e.y, 22, 3); if (close) shake = 1; if (w.cleared < M.blocks.length) tip(w.cleared === 1 ? 'That trail is open for good.' : 'Trail open. ' + w.cleared + ' of ' + M.blocks.length + '.', 3); save(); }
       else if (e.type === 'photo') { SOUND.photo(); pic(e.i); save(); }
       else if (e.type === 'stars') { SOUND.photo(); tip(V.list[e.camp].camp + ' is level ' + e.n + '. There’s more to build there.', 4); save(); }
-      else if (e.type === 'bought') { SOUND.buy(); var u = S.UP[e.id], s = M.spots[u.spot]; word(s[0], s[1] - 0.4, SITES[e.id] + '!'); puff(s[0], s[1], 12, 2.6); save(); }
+      else if (e.type === 'bought') { SOUND.buy(); var u = S.UP[e.id], s = M.spots[u.spot] || [mine().x, mine().y]; word(s[0], s[1] - 0.4, SITES[e.id] + '!'); puff(s[0], s[1], 12, 2.6); save(); }
       else if (e.type === 'hired') { if (e.cents) word(e.x, e.y, '−' + dollars(e.cents + 99) + ' gas'); }
       else if (e.type === 'gas') { word(e.x, e.y, '+' + e.n + ' gas'); SOUND.gas(); }
       else if (!self) return;
