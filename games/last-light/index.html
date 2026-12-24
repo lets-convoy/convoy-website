@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Last Light</title>
+<meta name="claude:search" content="Last Light, a top-down night driving and rescue game. Drive out from camp into a dark desert with only your headlights, follow tire tracks, hazard lights and flares to eight stranded trucks, and tow them home before the fuel runs out. A different desert every night. Dark slate, ochre, rust and cream.">
+<meta name="description" content="Eight trucks are stranded in the dark. Find them and tow them home before your fuel runs out.">
+<meta name="theme-color" content="#16222B">
+<link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game">
+  <canvas id="view" tabindex="0" aria-label="The desert at night. Drive with the arrow keys or W A S D."></canvas>
+  <header class="hud">
+    <div class="fuel"><span id="fuel-label">Fuel</span><div id="gauge" role="img" aria-label="Fuel"><i id="fuel"></i><i id="need"></i></div></div>
+    <div>Camp <b id="camp">0 mi</b></div>
+    <div>Home <b id="home">0/8</b></div>
+    <div>Score <b id="score">0</b></div>
+    <span class="buttons">
+      <button id="mute" type="button" aria-label="Mute" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6a8.4 8.4 0 0 1 0 12"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg>
+      </button>
+      <button id="pause" type="button" aria-label="Pause">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+      </button>
+    </span>
+  </header>
+  <div id="banner" hidden><strong></strong><span></span></div>
+  <footer>
+    <p id="tip" aria-live="polite" hidden></p>
+    <div class="acts">
+      <button id="lights" type="button" aria-pressed="true">Lights<kbd>L</kbd></button>
+      <button id="honk" type="button">Honk<kbd>Space</kbd></button>
+    </div>
+  </footer>
+  <section id="panel" role="dialog" aria-labelledby="title">
+    <h1 id="title">Last Light</h1>
+    <p id="note"></p>
+    <div id="picks" role="group" aria-label="Choose one"></div>
+    <div class="actions">
+      <button id="more" type="button" hidden>Next night</button>
+      <button id="again" type="button">Start</button>
+      <button id="restart" class="quiet" type="button" hidden>Start over</button>
+      <a class="quiet" href="../../index.html">All games</a>
+    </div>
+    <p id="keys"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows drive, or hold the mouse button. <kbd>Space</kbd> honk, <kbd>L</kbd> lights, <kbd>P</kbd> pause, <kbd>M</kbd> mute</p>
+    <div id="share" hidden>
+      <div id="recap" aria-hidden="true"></div>
+      <button id="share-text" type="button">Share</button>
+      <button id="share-picture" class="quiet" type="button">Copy picture</button>
+    </div>
+  </section>
+</main>
+<script src="sim.js"></script>
+<script src="draw.js"></script>
+<script src="sound.js"></script>
+<script src="share.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

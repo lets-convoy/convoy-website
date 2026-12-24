@@ -6,7 +6,7 @@ An upgrade game, about four hours long. Fallen trees and boulders block four old
 - `sim.js`: the rules, with no drawing in them. Cargo, prices and upgrades are the tables at the top
 - `draw.js`: all the pictures
 - `game.js`: screens, controls, the frame loop and what online messages mean
-- `net.js`: connects devices, adapted from `../bad-road/net.js`
+- `net.js`: connects devices, adapted from `../mind-the-gap/net.js`
 - `sound.js`, `share.js`: adapted from `../hold-the-pass/`
 - `assets/`: the icon, and PeerJS 1.5.5 (MIT license alongside)
 

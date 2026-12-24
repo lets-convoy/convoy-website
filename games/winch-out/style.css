@@ -1,0 +1,193 @@
+/* Colors are taken from Convoy's logo */
+@font-face { font-family: "Rokkitt"; src: url("../../assets/rokkitt.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+:root { --sky: #F3E6CB; --night: #22333F; --slate: #3C5361; --rust: #A9672F; --ochre: #E0A23A; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: var(--sky); color: var(--night); font: 500 1.125rem/1.25 "Rokkitt", Rockwell, Georgia, serif; }
+
+/* The canvas fills the window. #stage is the room left between the controls, where the trucks are kept */
+#game {
+  position: fixed; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  padding: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+}
+#view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#view:focus { outline: none; }
+#stage { position: relative; pointer-events: none; }
+header, footer { position: relative; }
+
+button, a.quiet {
+  min-height: 44px; padding: 0.4rem 1.1rem; border: 0; border-radius: 12px; background: var(--night); color: var(--sky);
+  font: inherit; font-size: 1.1875rem; font-weight: 600; cursor: pointer; touch-action: manipulation;
+}
+button:hover { background: var(--slate); }
+button:disabled { opacity: 0.55; cursor: default; }
+:focus-visible { outline: 3px solid var(--rust); outline-offset: 3px; }
+button.quiet, a.quiet, .quiet:hover { background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); }
+a.quiet { display: inline-grid; place-items: center; text-decoration: none; }
+
+/* A cream strip keeps the numbers readable over any sky */
+.hud { display: flex; align-items: center; gap: clamp(0.9rem, 2.4vw, 2rem); padding: 0.4rem 0.45rem 0.4rem 1rem; border-radius: 16px; background: var(--sky); box-shadow: 0 0 0 3px var(--night); }
+.hud b { display: block; font-size: 1.75rem; font-weight: 800; line-height: 0.9; font-variant-numeric: tabular-nums; }
+.hud > div { white-space: nowrap; }
+#map { flex: 1 1 0; width: 0; min-width: 0; height: 52px; }
+.buttons { display: flex; flex: none; gap: 0.5rem; }
+.buttons button { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; }
+#mute .off, #mute[aria-pressed="true"] .on { display: none; }
+#mute[aria-pressed="true"] .off { display: inline; }
+
+#tip {
+  position: absolute; top: 0.9rem; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(36rem, 100%); padding: 0.5rem 1.1rem 0.6rem;
+  border-radius: 14px; background: var(--night); color: var(--sky); font-size: 1.1875rem; text-align: center; text-wrap: balance;
+}
+
+footer { display: flex; align-items: end; justify-content: space-between; gap: 0.75rem; pointer-events: none; }
+footer button { pointer-events: auto; position: relative; }
+footer kbd { display: block; font: inherit; font-size: 0.9375rem; font-weight: 700; line-height: 1; opacity: 0.7; }
+.winch, .pedals { display: grid; gap: 0.5rem; }
+.winch { grid-template-columns: repeat(2, 6.4rem); }
+.pedals { grid-template-columns: repeat(2, 6.4rem); }
+.winch button, .pedals button { min-height: 60px; padding: 0.3rem; box-shadow: 0 0 0 2px var(--sky); touch-action: none; line-height: 1.1; }
+.pedals button { min-height: 76px; }
+#hook { grid-column: 1 / -1; background: var(--ochre); color: var(--night); font-weight: 700; }
+#hook[aria-disabled="true"] { opacity: 1; background: var(--sky); box-shadow: inset 0 0 0 3px var(--night); }
+#hook[aria-disabled="true"] span { opacity: 0.75; }
+#gas:not(.down) { background: var(--rust); color: #FBF6EA; }
+footer .winch button.down, footer .pedals button.down { transform: translateY(2px); background: var(--ochre); color: var(--night); }
+#in:disabled, #out:disabled { opacity: 1; color: #A9B6BB; }
+#trucks { display: flex; gap: 0.5rem; }
+#trucks button { width: 7.4rem; min-height: 76px; padding: 0.35rem 0.4rem 0.3rem; display: grid; justify-items: center; align-content: end; background: var(--sky); color: var(--night); box-shadow: inset 0 0 0 3px var(--night); font-size: 1.0625rem; line-height: 1.05; }
+#trucks canvas { width: 5.2rem; height: 2.6rem; }
+#trucks button[aria-pressed="true"] { background: var(--ochre); }
+#trucks kbd { position: absolute; top: 0.35rem; left: 0.5rem; }
+#trucks button.home::after { content: ""; position: absolute; top: 9px; right: 11px; width: 7px; height: 13px; border: solid var(--night); border-width: 0 3px 3px 0; transform: rotate(42deg); }
+
+#panel {
+  position: absolute; inset: 0; margin: auto; width: min(38rem, calc(100% - 2rem)); height: max-content; max-height: calc(100% - 2rem); overflow-y: auto;
+  padding: 1.6rem; border-radius: 24px; background: var(--sky); box-shadow: 0 0 0 8px var(--night); font-size: 1.25rem; text-align: center; touch-action: pan-y;
+}
+#panel p { text-wrap: balance; }
+h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1; }
+#trails { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin-top: 1.1rem; }
+#trails button { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); padding: 0 0 0.5rem; overflow: hidden; background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); font-size: 1.125rem; line-height: 1.15; }
+#trails canvas { display: block; width: 100%; aspect-ratio: 2; margin-bottom: 0.35rem; }
+#trails small { display: block; padding: 0 0.4rem; font-size: 1rem; font-weight: 500; }
+#trails button[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--rust), 0 0 0 3px var(--rust); }
+#sums { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 0.1rem 1.5rem; margin-top: 0.8rem; }
+#sums dt { text-align: left; }
+#sums dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+#sums .all { padding-top: 0.2rem; margin-top: 0.2rem; border-top: 3px solid var(--night); font-size: 1.5rem; font-weight: 800; }
+.actions, #share { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 1.1rem; }
+#recap { width: 100%; font-size: min(1.25rem, 4.8vw); letter-spacing: 0.08em; white-space: pre; }
+#share-text { background: var(--rust); color: #FBF6EA; min-width: 7rem; }
+
+/* The start and end screens show just the trail behind them */
+.menu .hud, .menu footer, .menu #tip, .done .hud, .done footer, .done #tip { visibility: hidden; }
+.menu footer button, .done footer button { pointer-events: none; }
+#keys { margin-top: 1rem; font-size: 1.0625rem; line-height: 1.6; }
+#keys kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--night); color: var(--sky); font: inherit; font-weight: 700; }
+
+@media (hover: none) and (pointer: coarse) { #keys, footer kbd { display: none; } }
+
+/* Big screens get bigger controls */
+@media (min-width: 1700px) and (min-height: 900px) { html { font-size: 20px; } .buttons button { width: 54px; height: 54px; } #map { height: 62px; } }
+
+/* Upright phones and narrow windows: trucks and hook in one row, winch and pedals under it */
+@media (max-width: 880px) and (max-aspect-ratio: 1/1), (max-width: 880px) and (min-height: 521px) {
+  #game { padding-left: max(0.6rem, env(safe-area-inset-left)); padding-right: max(0.6rem, env(safe-area-inset-right)); }
+  .hud { flex-wrap: wrap; gap: 0.35rem 0.9rem; padding: 0.4rem 0.45rem 0.3rem 0.8rem; font-size: 1rem; }
+  .hud b { font-size: 1.5rem; }
+  .extra { display: none; }
+  .buttons { gap: 0.35rem; margin-left: auto; order: 1; }
+  #map { order: 2; flex: 0 0 100%; width: 100%; height: 40px; }
+  #tip { top: 0.8rem; width: 100%; padding: 0.45rem 0.8rem 0.55rem; font-size: 1.125rem; line-height: 1.15; }
+  footer { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+  .winch, .pedals { display: contents; }
+  #trucks { grid-column: 1 / -1; order: 0; gap: 0.5rem; }
+  #trucks button { flex: 1; width: auto; min-width: 0; min-height: 64px; }
+  #trucks canvas { width: 4.4rem; height: 2.2rem; }
+  #trucks kbd { display: none; }
+  #hook { order: 1; min-height: 50px; }
+  #out { order: 2; } #in { order: 3; } #brake { order: 4; } #gas { order: 5; }
+  #out, #in, .pedals button { min-height: 84px; font-size: 1.125rem; }
+  #panel { padding: 1.3rem 1rem; font-size: 1.1875rem; }
+  h1 { font-size: 2.375rem; }
+  #trails { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+}
+
+/* A phone on its side: the controls sit in the corners, over the ground */
+@media (max-height: 520px) and (min-aspect-ratio: 1001/1000) {
+  #game { padding-top: max(0.5rem, env(safe-area-inset-top)); padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+  .hud { gap: 1rem; padding: 0.15rem 0.25rem 0.15rem 0.8rem; font-size: 1rem; }
+  .hud > div { display: flex; align-items: baseline; gap: 0.35rem; }
+  .hud b { font-size: 1.375rem; }
+  .buttons { gap: 0.4rem; }
+  .buttons button { width: 44px; height: 44px; }
+  #map { height: 40px; }
+  #tip { top: 0.6rem; max-width: min(32rem, 100%); padding: 0.3rem 0.8rem 0.4rem; font-size: 1.0625rem; line-height: 1.15; }
+  .winch, .pedals { grid-template-columns: repeat(2, 5rem); gap: 0.4rem; }
+  .winch button { min-height: 54px; font-size: 1.0625rem; }
+  #hook { min-height: 46px; }
+  .pedals button { min-height: 72px; }
+  #trucks { gap: 0.35rem; }
+  #trucks button { width: 4.6rem; min-height: 54px; padding: 0.2rem; font-size: 0.9375rem; }
+  #trucks canvas { width: 3.6rem; height: 1.8rem; }
+  #trucks kbd { display: none; }
+  #trucks button.home::after { top: 5px; right: 7px; width: 5px; height: 10px; }
+  #panel { width: min(46rem, calc(100% - 2rem)); padding: 0.9rem 1.2rem; font-size: 1.125rem; }
+  h1 { font-size: 1.875rem; margin-bottom: 0.2rem; }
+  #trails, .actions, #share { margin-top: 0.6rem; }
+  #trails canvas { aspect-ratio: 3.2; }
+  #trails button { font-size: 1.0625rem; padding-bottom: 0.3rem; }
+  #trails small { font-size: 0.9375rem; }
+  #sums { grid-template-columns: repeat(4, auto); margin-top: 0.4rem; gap: 0 1rem; }
+  #sums .all { margin: 0; padding: 0; border: 0; font-size: 1.25rem; }
+  #recap { width: auto; align-self: center; font-size: 1.125rem; }
+}
+@media (max-height: 520px) and (max-width: 660px) and (min-aspect-ratio: 1001/1000) {
+  .extra { display: none !important; }
+  .hud { gap: 0.7rem; }
+  .winch, .pedals { grid-template-columns: repeat(2, 4.1rem); }
+  .winch button, .pedals button { font-size: 1rem; }
+  #trucks button { width: 3.9rem; }
+  #trucks canvas { width: 3.2rem; height: 1.6rem; }
+  #game { padding-left: max(0.6rem, env(safe-area-inset-left)); padding-right: max(0.6rem, env(safe-area-inset-right)); }
+  footer { gap: 0.4rem; }
+}
+@media (max-width: 375px) and (max-aspect-ratio: 1/1) {
+  .hud { gap: 0.35rem 0.6rem; padding-left: 0.6rem; }
+  #out, #in, .pedals button { font-size: 1.0625rem; }
+  #panel { width: calc(100% - 1.6rem); padding: 1.1rem 0.8rem; font-size: 1.125rem; }
+  h1 { font-size: 2rem; }
+  .actions, #share { gap: 0.45rem; margin-top: 0.8rem; }
+  .actions button, .actions a, #share button { padding: 0.3rem 0.8rem; font-size: 1.0625rem; }
+}
+/* The trail list on small phones, so that Start is always in sight */
+@media (max-width: 760px) and (max-aspect-ratio: 1/1) and (max-height: 760px) {
+  .menu #panel { padding-top: 0.8rem; padding-bottom: 0.8rem; }
+  .menu #trails canvas { aspect-ratio: 2.7; }
+  .menu #trails, .menu .actions { margin-top: 0.6rem; }
+  .menu #trails small { font-size: 0.9375rem; line-height: 1; white-space: nowrap; }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 1001/1000) {
+  .menu #trails { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.4rem; }
+  .menu #trails canvas { aspect-ratio: 1.7; object-fit: cover; }
+  .menu #trails button { font-size: 1rem; line-height: 1.05; }
+  .menu #trails small { padding: 0.1rem 0.2rem 0; font-size: 0.875rem; line-height: 1; }
+}
+/* Short and upright: an old phone with its browser bars showing */
+@media (max-width: 760px) and (max-aspect-ratio: 1/1) and (max-height: 560px) {
+  footer, #trucks { gap: 0.35rem; }
+  #trucks button { min-height: 46px; padding: 0.15rem; font-size: 0.9375rem; }
+  #trucks canvas { width: 2.8rem; height: 1.4rem; }
+  #hook { min-height: 44px; }
+  #out, #in, .pedals button { min-height: 60px; }
+  #map { height: 28px; }
+  #tip { top: 0.4rem; font-size: 1rem; padding: 0.3rem 0.6rem 0.4rem; }
+  .menu #trails canvas { aspect-ratio: 4.2; margin-bottom: 0.15rem; }
+  .menu #panel { font-size: 1.0625rem; line-height: 1.15; }
+  .menu h1 { font-size: 1.75rem; margin-bottom: 0.2rem; }
+  .menu #trails { gap: 0.35rem; }
+  .menu #trails button { padding-bottom: 0.25rem; }
+}
