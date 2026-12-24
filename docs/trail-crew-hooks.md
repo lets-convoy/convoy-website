@@ -33,6 +33,22 @@ window.TRAIL_CREW_HOOK = {
 
 The goal itself (the number to reach, and the words the player reads) lives in Trail Crew, so your `progress` and its `of` must count the same thing.
 
+## Games for more than one
+
+Trail Crew is played by a crew of up to four. If your game plays online, the others join whoever starts it at the campsite. Add two things to the hook:
+
+```js
+  host: function () {},            // open a game others can join
+  code: function () { return ''; } // its six-letter code, or '' until it's ready
+```
+
+- The others open your page at `#join-CODE`, so it must join straight from that address.
+- The starter still starts the game, from your lobby.
+- `progress` is only read on the starter's device, so count what the whole crew does there. The others are shown that count, and get their picture when the starter finishes.
+- Seat at least four.
+
+Without a hook, this is the `crew` entry in `visit.js`. Mind the Gap has one.
+
 ## Adding the game to a campsite
 
 The hook tells Trail Crew how a visit is going. It doesn't add your game by itself. Someone working on Trail Crew also does this, in `games/trail-crew/long/`:

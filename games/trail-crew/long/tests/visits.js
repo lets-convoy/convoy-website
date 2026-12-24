@@ -38,7 +38,7 @@ web.listen(0, async function () {
           if (id === 'balance') WINCH_GAME.state = function () { return 'over'; };
           if (id === 'lake') { LIGHT_GAME.sim = function () { return { home: 4 }; }; LIGHT_GAME.state = function () { return 'playing'; }; }
           if (id === 'spring') { SUPPLY_GAME.sim = function () { return { stage: 2 }; }; SUPPLY_GAME.state = function () { return 'playing'; }; }
-          if (id === 'falls') BAD_ROAD.peek = function () { return { state: 'scores', game: window.FAKE || (window.FAKE = { trucks: [{ done: true }] }) }; }, window.FAKE && (window.FAKE.round = n);
+          if (id === 'falls') BAD_ROAD.peek = function () { return { state: 'scores', game: window.FAKE || (window.FAKE = { trucks: [{ done: true, who: 0 }], kinds: ['person'] }) }; }, window.FAKE && (window.FAKE.round = n);
           if (id === 'summit') PASS_GAME.sim = function () { return { wave: 6, running: false, over: '' }; };
         }, [id, n]).catch(function () {});
         await p.waitForTimeout(400);

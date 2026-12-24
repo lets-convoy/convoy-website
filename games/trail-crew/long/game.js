@@ -193,16 +193,42 @@
   function kept(id) { try { return localStorage.getItem(KEY + '-pic-' + id); } catch (e) { return null; } }
   function back() { state = 'playing'; last = 0; owed = 0; cardKey = ''; keys = {}; stick = null; SOUND.start(); view.focus({ preventScroll: true }); }
   function look(id) { state = 'visit'; SOUND.quiet(); V.show(id, w.found[id], kept(id), back); }
+  // A level of another game at a campsite. If it can be played together, the crew joins whoever starts it.
+  var trip = null; // the crew's level we're in, when it's shared
   function visit(id) {
     if (state !== 'playing') return;
+    var n = (w.found[id] || 0) + 1, crew = null;
+    if (V.list[id].crew && net && (guest() || Object.keys(net.ids).length)) {
+      trip = { lead: true };
+      crew = { ready: function (code) { NET.send({ t: 'visit', what: 'start', id: id, n: n, code: code }); tip('Your crew is joining. Press Start when everyone’s in.', 6); }, count: function (c) { NET.send({ t: 'visit', what: 'count', c: c }); } };
+    }
+    playLevel(id, n, crew);
+  }
+  function playLevel(id, n, crew) {
     save(); state = 'visit'; keys = {}; stick = null; SOUND.quiet();
-    var n = (w.found[id] || 0) + 1;
+    var lead = trip && trip.lead, follow = crew && crew.join;
     V.open(id, n, SOUND.muted(), function (shot) {
       var url = V.picture(id, n, shot, me, D.portrait);
       try { localStorage.setItem(KEY + '-pic-' + id, url); } catch (e) {}
-      if (guest()) NET.send({ t: 'do', a: 'unlock', x: id }); else w.act(me, 'unlock', id);
-      save(); V.show(id, n, url, back);
-    }, back);
+      // Whoever started it is at the campsite, so the level counts once, through them.
+      if (lead) NET.send({ t: 'visit', what: 'done' });
+      if (!follow) { if (guest()) NET.send({ t: 'do', a: 'unlock', x: id }); else w.act(me, 'unlock', id); }
+      trip = null; save(); V.show(id, n, url, back);
+    }, function () { if (lead) NET.send({ t: 'visit', what: 'end' }); trip = null; back(); }, crew);
+  }
+  // News of a crew mate's level. Nothing in it is taken on trust.
+  function hearVisit(m) {
+    if (m.what === 'start') {
+      var v = Object.prototype.hasOwnProperty.call(V.list, m.id) && V.list[m.id];
+      if (!v || !v.crew || !(m.n === 1 || m.n === 2 || m.n === 3) || !/^[A-Z]{6}$/.test(m.code) || state !== 'playing' && state !== 'paused') return;
+      if (state === 'paused') play();
+      trip = { lead: false };
+      playLevel(m.id, m.n, { join: m.code });
+    } else if (trip && !trip.lead) {
+      if (m.what === 'count') V.count(Math.max(0, Math.min(99, m.c | 0)));
+      else if (m.what === 'done') V.finish();
+      else if (m.what === 'end') { V.close(); trip = null; back(); }
+    }
   }
 
   function tip(words, time) { $('tip').textContent = words; $('tip').hidden = !words; tipFor = time || 0; tipKey = words; }
@@ -442,6 +468,7 @@
       message: function (id, m) {
         var n = net.ids[id]; if (!n) return;
         if (m.t === 'at') w.report(n, m);
+        else if (m.t === 'visit') { NET.send(m, id); hearVisit(m); }
         else if (m.t === 'do' && typeof m.a === 'string') w.act(n, m.a, typeof m.x === 'string' ? m.x : undefined);
       }
     });
@@ -480,6 +507,7 @@
       message: function (id, m) {
         if (m.t === 'welcome') { w = new S.World(m.all); me = m.you; fx = []; state = 'menu'; play(); tip('You’re driving the ' + nick(me).toLowerCase() + ' truck.', 4); }
         else if (m.t === 'news' && w && me) hear(m);
+        else if (m.t === 'visit' && w && me) hearVisit(m);
       }
     });
   }

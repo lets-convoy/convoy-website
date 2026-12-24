@@ -26,6 +26,7 @@ An upgrade game, about four hours long. Fallen trees and boulders block four old
 | Campsites | Eight, two on each map. Level 1 of another game on the site opens one, pays once, gives a lasting perk and has gas. You then pay to build up the campsite (a bunkhouse, a tool forge), and that upgrades your truck or crew. Each has three levels: playing that game again lets more be built. Once you move on to a later map, its building and its game levels are reached from home camp |
 | Late upgrades | On The Great Divide most upgrades gain two or three more levels, bought at home camp with no campsite needed. The first of the helper training ones is blasting charges: helpers take the last piece and open trails themselves |
 | Summit horn | Sold at The Summit. Blockages near a truck come down by themselves, with faster trucks and no gas use. Level 1 costs $250,000 and reaches nearby; levels 2 and 3 need Hold the Pass levels 2 and 3, and the last brings down everything |
+| Playing together | If the campsite's game plays online (Mind the Gap, at Hidden Falls), the crew joins whoever starts it. What the crew does counts, once, for the one who started |
 | Hooks | A game can report its own progress with `window.TRAIL_CREW_HOOK`: see [the guide](../../../docs/trail-crew-hooks.md). The others are watched through their test objects |
 | Visits | `visit.js` runs the other game in a frame and watches it through its test object or its screen. The other games aren’t changed, and their saves are put back afterwards. Needs the website or a local server: a page opened as a file can’t look inside the frame |
 | Landings | Clearings where a load can be left for a helper, a friend or later |
@@ -50,5 +51,6 @@ Every sound is a CC0 recording from `../../assets/sounds.js` (sources in `../../
 - `node tests/pace.js [careful|unhurried|mashing|careless|no-helpers|two-together|three-together|never]`: plays whole games without a screen, and says how long everything takes. Two together took 31 minutes in the first version, and real players about half an hour.
 - `node tests/rules.js [rounds]`: random play with up to four trucks, hand-overs, drop-outs, false messages, saving and loading.
 - `node tests/play.js <desktop|upright|sideways|pad|sizes|speed> [folder]`: plays the real page (needs Playwright), and saves pictures if given a folder.
+- `node tests/crewplay.js [folder]`: two devices play a campsite level together (needs `npm install peer`)
 - `node tests/visits.js [folder]`: opens all eight campsites and takes each to level 2 through the real page (needs Playwright). Run it after changing another game's screens or test object
 - `node tests/online.js [folder]`: three browsers and a local PeerJS server (needs `npm install peer`). `PUBLIC=1` uses the public service.
