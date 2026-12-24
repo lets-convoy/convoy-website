@@ -1,5 +1,5 @@
-// Looks for puzzles: node tools/make.js <recipe> <seconds> <seed> [most moves]. Prints the best it found, to pick from by hand.
-// It starts from random boards, throws away anything that doesn't change the answer, and keeps changes that score better.
+// Looks for puzzles: node tools/make.js <recipe> <seconds> <seed> [most moves] [files]. Prints the best it found, to pick from by hand.
+// It starts from random boards (or from boards in files it printed before), throws away anything that doesn't change the answer, and keeps changes that score better.
 'use strict';
 var T = require('./study.js'), SIM = T.SIM;
 var RECIPES = {
@@ -68,9 +68,18 @@ function mutate(b) {
   return o;
 }
 
+var seeds = [];
+process.argv.slice(6).forEach(function (f) { require('fs').readFileSync(f, 'utf8').split('\n').filter(Boolean).forEach(function (l) { var r = JSON.parse(l).rows; seeds.push({ W: r[0].length, g: r.join('').split('') }); }); });
+// Change a board that already works a little at a time until it meets the recipe.
+function grow() {
+  var b = seeds[pick(seeds.length)];
+  for (var i = 0; i < 600; i++) { var o = mutate(b); if (rnd() < 0.5) o = mutate(o); if (judge(o)) return o; }
+  return b;
+}
+
 var end = Date.now() + seconds * 1000, found = {};
 while (Date.now() < end) {
-  var b = random(), j = judge(b);
+  var b = seeds.length ? grow() : random(), j = judge(b);
   if (!j) continue;
   j = trim(b, j);
   for (var dry = 0; dry < 250 && Date.now() < end; dry++) { var o = mutate(b), k = judge(o); if (k && k.score > j.score) { k = trim(o, k); b = o; j = k; dry = 0; } }
