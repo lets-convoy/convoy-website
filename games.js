@@ -45,5 +45,10 @@ window.CONVOY_GAMES = [
     folder: 'supply-line',
     name: 'Supply Line',
     about: 'Draw the roads, send the trucks and build a bridge. Then untangle the traffic.'
+  },
+  {
+    folder: 'trail-crew',
+    name: 'Trail Crew',
+    about: 'Clear an old trail network, haul home the wood and rock, and build up your truck and camp. For 1 to 4 people.'
   }
 ];

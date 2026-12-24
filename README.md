@@ -13,6 +13,7 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `games/trail-boss/`: Trail Boss, sliding puzzles with three trucks
 - `games/winch-out/`: Winch Out, a slow physics crawl with a winch
 - `games/supply-line/`: Supply Line, a factory game where trucks on roads are the conveyor belts
+- `games/trail-crew/`: Trail Crew, clearing old trails and upgrading a truck and camp, for 1 to 4 people
 - `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), the logo, the Rokkitt font (license alongside) and the sound recordings, all public domain, with sources in `sounds-credits.md`
 
 ## Adding a game
