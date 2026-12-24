@@ -124,11 +124,12 @@ check(!w.act(1, 'move', '1') && !w.act(1, 'move', '-1') && !w.act(1, 'move', 'x'
   w.reached = 3; w.enter(3); w.found = { summit: 1 }; w.earn(268000000); p = M.photos.filter(function (p) { return p.id === 'summit'; })[0];
   t.x = p.x; t.y = p.y; w.changed();
   check(w.act(1, 'buy', 'god') && !w.act(1, 'buy', 'god') && w.needs('god') === 2, 'the horn is for sale at The Summit at level 1, and the next needs level 2');
-  for (var i = 0; i < 30 * 20; i++) { w.step(1 / 30); w.events.length = 0; }
-  check(w.cleared > 0 && w.cleared < M.blocks.length && sound(w), 'it brings down what is near, ' + w.cleared + ' blockages from the top');
-  w.found.summit = 3; w.act(1, 'buy', 'god'); w.act(1, 'buy', 'god');
-  for (i = 0; i < 30 * 30; i++) { w.step(1 / 30); w.events.length = 0; }
-  check(w.cleared === M.blocks.length && w.won && sound(w), 'all of it opens the whole mountain');
+  function wait(secs) { for (var i = 0; i < 30 * secs; i++) { w.step(1 / 30); w.events.length = 0; } }
+  wait(20); check(w.cleared === 0 && w.work.every(function (v) { return !v; }), 'nothing comes down from a distance');
+  // Drive up to the first blockage, without a breaker arm to help.
+  var k = 0, at = M.blocks[k]; t.x = at.x; t.y = at.y; wait(1);
+  check(w.left[k] > 0 && w.left[k] < at.n, 'it starts breaking when you arrive');
+  wait(1); check(w.left[k] === 0 && w.cleared === 1 && sound(w), 'and the whole blockage is down within two seconds');
 })();
 
 // New Game+ blocks the trails again, with everything already owned.

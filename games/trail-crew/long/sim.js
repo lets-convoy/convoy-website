@@ -40,8 +40,8 @@
     pace: up('bunk', 'Faster helpers', 75, 2.9, [3, 3.8, 4.8, 6, 7.4, 9, 11, 13], { tell: 'Helper speed ', show: tens }),
     skill: up('bunk', 'Train helpers', 240, 2.75, [0, 3, 9, 25, 65, 160, 380, 850], { says: ['Helpers break things up too, and leave the last piece to you', 'They hit harder', 'Harder again', 'Harder again', 'Harder again', 'Harder again', 'Harder again'] })
   };
-  // What The Summit is for. A truck with the horn brings down whole blockages just by coming near, the reach given here.
-  UP.god = up('garage', 'Summit horn', 1, 1, [0, 35, 90, 400], { says: ['Blockages vanish as you drive up. Faster trucks, no gas used', 'It reaches far up the mountain', 'It brings down every blockage on the mountain'] });
+  // What The Summit is for. A truck with the horn brings down any blockage it's parked at, in the seconds given here.
+  UP.god = up('garage', 'Summit horn', 1, 1, [0, 1.5, 0.6, 0.1], { says: ['Any blockage you drive up to comes down in seconds. Faster trucks, no gas used', 'They come down faster', 'They come down the moment you arrive'] });
   UP.god.cost = [250000, 600000, 1200000];
   // More of the same for The Great Divide, so there's always something to put the money into. No campsite is needed for
   // these. `top` is where each one stops before then.
@@ -185,8 +185,7 @@
   };
   // New Game+, for someone who has finished: the trails blocked again, with nearly everything already yours. Every upgrade
   // is at its top and every campsite and map is open, except the helpers: they're hired from nothing, at HIRE times the price.
-  // The Summit horn starts at its first level, because the last one brings down
-  // the whole mountain at once and there'd be no game left. The other two can be bought.
+  // The Summit horn starts at its first level. The other two can be bought.
   W.newPlus = function () {
     this.fresh(); this.plus = true; this.reached = MAP.names.length - 1;
     for (var id in CAMPS) this.found[id] = LEVELS;
@@ -628,18 +627,18 @@
     this.tell('wind', { x: f.x, y: f.y });
   };
 
-  // The Summit horn. The nearest blockage in reach comes down, one after another, and goes straight to camp to be worked.
+  // The Summit horn. A blockage you drive up to comes down in seconds, whatever it is, and goes straight to camp to be
+  // worked. `stats.god` is how many seconds a whole one takes.
   W.smite = function (dt) {
-    this.wrath = (this.wrath || 0) - dt;
-    if (!this.stats.god || this.wrath > 0) return;
-    var self = this, near = this.stats.god, hit = -1;
-    MAP.blocks.forEach(function (b, i) {
-      if (self.left[i]) self.trucks.forEach(function (t) { var d = Math.hypot(t.x - b.x, t.y - b.y); if (!t.tow && d < near) { near = d; hit = i; } });
-    });
-    if (hit < 0) return;
-    var b = MAP.blocks[hit], n = this.left[hit];
-    this.wrath = 0.15; this.left[hit] = 0; this.raw[b.kind] += n; this.count.made[b.kind] += n;
-    this.tell('chip', { x: b.x, y: b.y, kind: b.kind }); this.opened(hit);
+    if (!this.stats.god) return;
+    this.trucks.forEach(function (t) {
+      var i = t.tow || MAP.inCamp(t.x, t.y) ? -1 : this.beside(t);
+      if (i < 0) return;
+      var b = MAP.blocks[i];
+      this.work[i] += dt * b.n / this.stats.god;
+      while (this.work[i] >= 1 && this.left[i]) { this.work[i]--; this.left[i]--; this.raw[b.kind]++; this.count.made[b.kind]++; this.tell('chip', { x: b.x, y: b.y, kind: b.kind }); }
+      if (!this.left[i]) this.opened(i);
+    }, this);
   };
 
   W.step = function (dt) {
