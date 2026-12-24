@@ -39,7 +39,7 @@
 
   var PARTS = ['map', 'invite', 'crew', 'join', 'share', 'host', 'tow', 'together', 'fresh', 'back', 'leave', 'keys', 'go'];
   function show(what, title, note, main, parts) {
-    page = what; $('title').textContent = title; $('note').textContent = note; $('go').textContent = main;
+    page = what; $('versions').hidden = what !== 'menu' || !!net; $('title').textContent = title; $('note').textContent = note; $('go').textContent = main;
     PARTS.forEach(function (id) { $(id).hidden = parts.indexOf(id) < 0; });
     $('fresh').textContent = 'Start over'; $('fresh').sure = false;
     panel.hidden = false; panel.scrollTop = 0; stick = null; keys = {};
