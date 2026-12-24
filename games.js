@@ -44,7 +44,7 @@ window.CONVOY_GAMES = [
   {
     folder: 'supply-line',
     name: 'Supply Line',
-    about: 'Draw the roads, send the trucks and build a bridge. Then untangle the traffic.'
+    about: 'Draw the roads, send the trucks and build a bridge. Then untangle the traffic, on three maps that keep growing.'
   },
   {
     folder: 'trail-crew',
