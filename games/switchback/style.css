@@ -47,11 +47,17 @@ footer { display: none; }
 #brake.on { background: #A3352A; color: #FBF6EA; }
 @media (hover: none) and (pointer: coarse) { footer { display: flex; justify-content: space-between; gap: 1rem; } #keys { display: none; } }
 
+/* With a controller, its own words show instead, and the thumb controls make way */
+html:not(.using-pad) .pad, .using-pad .keys, .using-pad footer { display: none; }
+.using-pad #keys { display: block; }
+.using-pad :is(button, a):focus { outline: 3px solid var(--rust); outline-offset: 3px; }
+
 #banner {
   position: absolute; top: 5.75rem; left: 0; right: 0; margin: auto; width: max-content; max-width: min(25rem, calc(100% - 2rem)); padding: 0.55rem 1.1rem 0.65rem;
   border-radius: 16px; background: var(--night); color: var(--sky); box-shadow: 0 0 0 3px var(--sky); text-align: center; text-wrap: balance; pointer-events: none;
 }
 #banner strong { display: block; font-size: 1.5rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+#banner kbd { padding: 0 0.35em; border-radius: 6px; background: var(--sky); color: var(--night); font: inherit; font-weight: 700; }
 #banner.good strong { color: #E0A23A; }
 
 #panel {
@@ -138,3 +144,5 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   .actions button, .actions a, #share button { padding: 0.3rem 0.8rem; font-size: 1.0625rem; }
   #brake { width: 6rem; }
 }
+/* No room for the controller's buttons on the start screen here. The first card and the pause screen name them */
+@media (max-width: 340px), (max-height: 340px) { .using-pad .menu #keys { display: none; } }

@@ -1,7 +1,7 @@
 // Switchback: input, screens and the frame loop. The rules are in sim.js and the pictures in draw.js.
 (function () {
   'use strict';
-  var SIM = window.SWITCHBACK_SIM, D = window.SWITCHBACK_DRAW, SOUND = window.SWITCHBACK_SOUND, SHARE = window.SWITCHBACK_SHARE;
+  var SIM = window.SWITCHBACK_SIM, D = window.SWITCHBACK_DRAW, SOUND = window.SWITCHBACK_SOUND, SHARE = window.SWITCHBACK_SHARE, PAD = window.CONVOY_PAD;
   var $ = function (id) { return document.getElementById(id); };
   var root = $('game'), view = $('view'), ctx = view.getContext('2d'), panel = $('panel');
   var touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -48,6 +48,7 @@
     fresh(); state = 'playing'; root.classList.remove('menu'); panel.hidden = true; last = 0;
     resize(); hud();
     say(road.name, road.id === 'grade' ? 'Take hairpins wide. The long truck at the back cuts in.' : road.id === 'mesa' ? 'Loose edges break off a bit more under every truck.' : road.id === 'winter' ? 'Snow. Brake early and turn gently.' : road.id === 'long' ? 'Four trucks now, and the longest is last.' : 'Six hairpins, one after another.', 3.2);
+    if (PAD.using() && !told) { told = true; $('banner').lastChild.insertAdjacentHTML('beforeend', ' The stick steers, and <kbd data-pad="0"></kbd> brakes.'); PAD.label(); bannerFor = 5; }
     view.focus({ preventScroll: true });
   }
   function show(title, note, main) {
@@ -55,7 +56,7 @@
     $('roads').hidden = $('share').hidden = $('next').hidden = $('restart').hidden = $('pick').hidden = true;
     $('keys').hidden = state === 'over';
     $('banner').hidden = true; bannerFor = 0;
-    panel.hidden = false; panel.scrollTop = 0;
+    panel.hidden = false; panel.scrollTop = 0; rested = false;
     $('again').focus({ preventScroll: true });
   }
   function menu() {
@@ -65,10 +66,10 @@
   }
   // On the start screen the trucks drive themselves.
   function preview() { best = null; driver = new SIM.Driver({ tight: -8, pace: 0.88 }); fresh({ wait: 0.3 }); for (var i = 0; i < 150; i++) { driver.drive(s); s.step(1 / 60); } s.events = []; resize(); }
-  function pause() {
+  function pause(note) {
     if (state !== 'playing' || showIn) return;
     state = 'paused'; SOUND.quiet(); letGo();
-    show('Paused', road.name + ', ' + clockText(s.clock), 'Keep driving');
+    show('Paused', (typeof note === 'string' ? note + ' ' : '') + road.name + ', ' + clockText(s.clock), 'Keep driving');
     $('restart').hidden = $('pick').hidden = false;
   }
   function resume() { SOUND.wake(); state = 'playing'; panel.hidden = true; last = 0; s.wait = 0.8; view.focus({ preventScroll: true }); }
@@ -81,7 +82,7 @@
   };
   var run = null, photo = null, why = '';
   function finish() {
-    state = 'over'; endedAt = performance.now(); SOUND.quiet();
+    state = 'over'; endedAt = performance.now(); calm = endedAt + 700; SOUND.quiet();
     var clean = s.over === 'clean', made = s.trucks.length, time = hundredths(s.clock) / 100, before = readBest(road), record = clean && (!before || time < before.time);
     var words, title;
     if (clean) {
@@ -163,7 +164,10 @@
     var left = held.KeyA || held.ArrowLeft, right = held.KeyD || held.ArrowRight;
     s.brake = !!(held.Space || held.ArrowDown || held.KeyS || brakeId !== null || (usingMouse && pointer && pointer.down));
     s.input = (right ? 1 : 0) - (left ? 1 : 0);
+    if (PAD.down(6) || (PAD.down(0) && braking)) s.brake = true;
+    var lean = PAD.stick.x;
     if (steerId !== null) s.input = slide;
+    else if (lean) s.input = (lean < 0 ? -1 : 1) * Math.pow(Math.abs(lean), 1.3); // Gentler near the middle, for long bends.
     else if (usingMouse && aimed && pointer && cam && !left && !right) {
       // Towards the pointer.
       var x = cam.x + (pointer.x - cam.cx) / cam.k - s.x, y = cam.y + (pointer.y - cam.cy) / cam.k - s.y;
@@ -220,6 +224,7 @@
   function tick(now) {
     var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
     last = now;
+    if (!PAD.stick.x && !PAD.stick.y) rested = true;
     var moving = state !== 'paused' && !(state === 'menu' && still.matches);
     if (moving) {
       clock += dt;
@@ -289,20 +294,55 @@
   });
   window.addEventListener('keyup', function (e) { held[e.code] = false; });
 
+  // Controllers. The stick steers, A or the left trigger brakes, and on a panel the stick moves between buttons.
+  var told = false, rested = true, calm = 0;
+  var braking = false; // A brakes only if it was pressed on the road, not if it's still down from pressing Start.
+  function padPress(i) {
+    var now = performance.now();
+    SOUND.wake();
+    if (i === 0) braking = state === 'playing';
+    // Someone still hammering the brake shouldn't skip the end screen, so wait until they stop.
+    if (state === 'over' && now < calm) { calm = Math.max(calm, now + 400); return true; }
+    if (i === 8) toggleSound();
+    else if (i === 3) { if (state !== 'menu') begin(); }
+    else if (i === 9) { if (state === 'playing') pause(); else go(); }
+    else if (state === 'playing') return true;
+    else if (i === 1) { if (state === 'paused') resume(); else if (state === 'over') menu(); else panel.querySelector('a').click(); }
+    else if (i === 0) (choices().indexOf(document.activeElement) < 0 ? $('again') : document.activeElement).click();
+    return true;
+  }
+  function choices() { return [].filter.call(panel.querySelectorAll('button, a'), function (e) { return e.getBoundingClientRect().width; }); }
+  PAD.start({
+    // A stick still held over from the last bend does nothing until it has been let go.
+    choices: function () { return state === 'playing' || !rested ? null : choices(); },
+    first: function () { return $('again'); },
+    press: padPress,
+    change: function () { if (PAD.using()) { usingMouse = false; SOUND.wake(); } },
+    lost: function () { pause('Controller unplugged.'); }
+  });
+  // Moving onto a road picks it, and A then starts it. Coming from below lands on the picked one, and leaving lands on Start.
+  panel.addEventListener('focusin', function (e) {
+    if (!PAD.using() || state !== 'menu' || !e.relatedTarget) return;
+    var from = $('roads').contains(e.relatedTarget), to = [].indexOf.call($('roads').children, e.target);
+    if (to >= 0 && !from) $('roads').children[SIM.ROADS.indexOf(road)].focus();
+    else if (to >= 0) choose(SIM.ROADS[to]);
+    else if (from && e.target !== $('again')) $('again').focus();
+  });
+
   function choose(r) { road = r; preview(); tiles(); }
   SIM.ROADS.forEach(function (r) {
     var b = document.createElement('button'), c = document.createElement('canvas'), note = document.createElement('small');
     b.type = 'button'; c.width = 280; c.height = 350;
     b.appendChild(c); b.appendChild(document.createTextNode(r.name)); b.appendChild(note);
     D.map(c, r);
-    b.addEventListener('click', function () { choose(r); });
+    b.addEventListener('click', function () { if (PAD.using() && r === road) begin(); else choose(r); });
     $('roads').appendChild(b);
   });
 
   function toggleSound() { SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
   $('mute').setAttribute('aria-pressed', SOUND.muted());
   $('mute').addEventListener('click', toggleSound);
-  $('pause').addEventListener('click', pause);
+  $('pause').addEventListener('click', function () { pause(); });
   $('retry').addEventListener('click', begin);
   $('again').addEventListener('click', function (e) { usingMouse = e.detail > 0 && !touch.matches; go(); });
   $('restart').addEventListener('click', begin);
@@ -322,7 +362,7 @@
   shareWith('share-text', function () { return SHARE.shareText(run, touch.matches); });
   shareWith('share-picture', function () { return (photo || (photo = takePhoto())).then(function (blob) { return SHARE.sharePicture(blob, run, touch.matches); }); });
 
-  window.addEventListener('blur', pause);
+  window.addEventListener('blur', function () { pause(); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) { pause(); SOUND.quiet(); } });
   document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement) pause(); });
   window.addEventListener('resize', resize);
