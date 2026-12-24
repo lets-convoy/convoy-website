@@ -40,5 +40,10 @@ window.CONVOY_GAMES = [
     name: 'Winch Out',
     about: 'Get three trucks over ledges, mud and boulders with gas, brakes and a winch. Don’t roll one.',
     best: ['winch-out-best']
+  },
+  {
+    folder: 'supply-line',
+    name: 'Supply Line',
+    about: 'Draw the roads, send the trucks and build a bridge. Then untangle the traffic.'
   }
 ];
