@@ -7,7 +7,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   var b = await chromium.launch();
   async function open(w, h, phone) { var c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: phone, isMobile: phone }), p = await c.newPage(); p.on('pageerror', function (e) { bad++; console.log('ERROR', e.stack); }); await p.goto(url); await p.waitForTimeout(300); return p; }
   // A pretend controller: what the browser would report, set by the test.
-  function plug(p, id) { return p.evaluate(function (id) { var g = window.PAD = { id: id, index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: [] }; for (var i = 0; i < 17; i++) g.buttons.push({ pressed: false, value: 0 }); navigator.getGamepads = function () { return [window.PAD, null, null, null]; }; }, id); }
+  async function plug(p, id) { await p.evaluate(function (id) { var g = window.PAD = { id: id, index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: [] }; for (var i = 0; i < 17; i++) g.buttons.push({ pressed: false, value: 0 }); navigator.getGamepads = function () { return [window.PAD, null, null, null]; }; }, id); await p.waitForTimeout(80); }
   async function hit(p, i) { for (var on of [true, false]) { await p.evaluate(function (a) { PAD.buttons[a[0]].pressed = a[1]; }, [i, on]); await p.waitForTimeout(80); } }
   function snap(p, n) { return out ? p.screenshot({ path: path.join(out, mode + '-' + n + '.png') }) : null; }
   function peek(p, f, a) { return p.evaluate(f, a); }
@@ -53,6 +53,13 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     }
   } else {
     var phone = mode !== 'desktop', p = await open(SIZE[mode][0], SIZE[mode][1], phone), held = [], down = false; await snap(p, '1-menu');
+    if (mode === 'pad') {
+      // The front page opens games with A, which is still held while this page loads.
+      var c2 = await b.newContext({ viewport: { width: 1280, height: 800 } }); await c2.addInitScript(function () { var g = window.PAD = { id: 'Xbox', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: [] }; for (var i = 0; i < 17; i++) g.buttons.push({ pressed: i === 0, value: 0 }); navigator.getGamepads = function () { return [g, null, null, null]; }; });
+      var q = await c2.newPage(); await q.goto(url); await q.waitForTimeout(1000); check(await peek(q, function () { return CREW_GAME.state(); }) === 'menu', 'a button held since the last page doesn’t start the game');
+      await peek(q, function () { PAD.buttons[0].pressed = false; }); await q.waitForTimeout(80); await hit(q, 0); check(await peek(q, function () { return CREW_GAME.state(); }) === 'playing', 'pressing it again does');
+      await c2.close();
+    }
     if (mode === 'pad') { await plug(p, 'Xbox Wireless Controller (Vendor: 045e)'); await hit(p, 0); } else if (phone) await p.tap('#go'); else await p.keyboard.press('Space');
     check(await peek(p, function () { return CREW_GAME.state(); }) === 'playing', 'the game starts');
     // Steers with the arrow keys or a thumb, the way a person would: toward the next bend.

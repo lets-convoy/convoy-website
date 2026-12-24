@@ -13,14 +13,17 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 
 ## Playing
 
-| | Keyboard | Touch |
-| --- | --- | --- |
-| Gas, brake and reverse | → ← or D A | Gas, Brake |
-| Switch trucks | 1 2 3 | Tap a truck, or its button |
-| Hook or unhook | Space | Hook, or tap a ring |
-| Choose another hook | X, or click a ring | Tap a ring |
-| Reel in, let out | ↑ ↓ or W S | Reel in, Let out |
-| Rewind, pause, mute | R, P, M | The buttons at the top |
+| | Keyboard | Touch | Controller |
+| --- | --- | --- | --- |
+| Gas, brake and reverse | → ← or D A | Gas, Brake | RT, LT (as hard as you pull), or the stick sideways |
+| Switch trucks | 1 2 3 | Tap a truck, or its button | LB, RB |
+| Hook or unhook | Space | Hook, or tap a ring | A |
+| Choose another hook | X, or click a ring | Tap a ring | X |
+| Reel in, let out | ↑ ↓ or W S | Reel in, Let out | Stick or arrow pad up, down |
+| Look around | Drag | Drag | Right stick |
+| Rewind, pause, mute | R, P, M | The buttons at the top | Y, Menu, View |
+
+The stick also moves between buttons on a panel, A presses one and B goes back. Button names on screen match the controller: Xbox, PlayStation or Nintendo. `../../assets/pad.js` reads the buttons, and `game.js` reads how far the triggers are pulled. Whatever is held when a truck, a panel or a game changes does nothing until it is let go.
 
 Rust climbs best, Slate is the best anchor, and Ochre is top-heavy with only its back wheels driving. Trees never slip, but an anchoring truck can. A truck nobody is driving holds its brakes, unless the cable is pulling it. Of two trucks on a cable, the stuck one moves: the one in mud, or else the lower one.
 
@@ -37,5 +40,12 @@ Our own small rigid-body solver, in fixed steps of 1/240 s with nothing random. 
 - `node tests/physics.js`, `node tests/limits.js`: how the trucks rest, climb and winch
 - `node tests/play.js <desktop|upright|sideways|small> [trail id] [folder]`: plays the real page at five times normal speed through its own keys and buttons, checks that everything fits, and saves pictures (needs Playwright)
 - `node tests/touch.js [folder]`: real fingers and keys at normal speed, and everything around the driving: pause, Escape, rewind, mute, sharing
+- `node tests/pad.js [folder]`: a pretend controller plays a whole trail and goes through every panel, with the button names checked on six sizes of screen
 
 Every sound is a CC0 recording from `../../assets/sounds.js` (sources in `../../assets/sounds-credits.md`) or made in code. Saved data uses keys that start with `winch-out-`.
+
+## Where it stands
+
+All six trails work and can be finished, with keyboard, mouse, touch and controller, at window sizes from 320 to 1920 px. Tested in Chromium only.
+
+Next: have a person play it for feel and difficulty, try it with a real controller, on real phones, in Safari and Firefox, and listen to the sound.

@@ -33,14 +33,14 @@
   <div id="stage"><p id="tip" role="status" hidden></p></div>
   <footer>
     <div class="winch" role="group" aria-label="Winch">
-      <button id="hook" type="button"><span id="hookword">Hook</span><kbd>Space</kbd></button>
+      <button id="hook" type="button"><span id="hookword">Hook</span><kbd class="keys">Space</kbd><kbd class="pad" data-pad="0"></kbd></button>
       <button id="out" type="button"><span>Let out</span><kbd>↓</kbd></button>
       <button id="in" type="button"><span>Reel in</span><kbd>↑</kbd></button>
     </div>
     <div id="trucks" role="group" aria-label="Truck to drive"></div>
     <div class="pedals" role="group" aria-label="Pedals">
-      <button id="brake" type="button"><span>Brake</span><kbd>←</kbd></button>
-      <button id="gas" type="button"><span>Gas</span><kbd>→</kbd></button>
+      <button id="brake" type="button"><span>Brake</span><kbd class="keys">←</kbd><kbd class="pad" data-side="6"></kbd></button>
+      <button id="gas" type="button"><span>Gas</span><kbd class="keys">→</kbd><kbd class="pad" data-pad="7"></kbd></button>
     </div>
   </footer>
   <section id="panel" role="dialog" aria-labelledby="title">
@@ -54,7 +54,7 @@
       <button id="pick" class="quiet" type="button" hidden>Pick a trail</button>
       <a class="quiet" href="../../index.html">All games</a>
     </div>
-    <p id="keys"><kbd>→</kbd> gas, <kbd>←</kbd> brake and reverse, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> pick a truck, <kbd>Space</kbd> hook or unhook, <kbd>X</kbd> choose another hook, <kbd>↑</kbd> reel in, <kbd>↓</kbd> let out, <kbd>R</kbd> rewind, <kbd>P</kbd> pause, <kbd>M</kbd> mute</p>
+    <p id="keys"><span class="keys"><kbd>→</kbd> gas, <kbd>←</kbd> brake and reverse, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> pick a truck, <kbd>Space</kbd> hook or unhook, <kbd>X</kbd> choose another hook, <kbd>↑</kbd> reel in, <kbd>↓</kbd> let out, <kbd>R</kbd> rewind, <kbd>P</kbd> pause, <kbd>M</kbd> mute</span><span class="pad"><kbd data-pad="7"></kbd> gas, <kbd data-side="6"></kbd> brake and reverse, <kbd data-side="4"></kbd> <kbd data-side="5"></kbd> switch trucks, <kbd data-pad="0"></kbd> hook or unhook, <kbd data-pad="2"></kbd> choose another hook, stick <kbd>↑</kbd> reel in, <kbd>↓</kbd> let out, right stick look around, <kbd data-pad="3"></kbd> rewind, <kbd data-pad="9"></kbd> pause, <kbd data-pad="8"></kbd> mute</span></p>
     <div id="share" hidden>
       <div id="recap" aria-hidden="true"></div>
       <button id="share-text" type="button">Share</button>
@@ -67,6 +67,7 @@
 <script src="draw.js"></script>
 <script src="sound.js"></script>
 <script src="share.js"></script>
+<script src="../../assets/pad.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

@@ -90,7 +90,21 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 #keys { margin-top: 1rem; font-size: 1.0625rem; line-height: 1.6; }
 #keys kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--night); color: var(--sky); font: inherit; font-weight: 700; }
 
-@media (hover: none) and (pointer: coarse) { #keys, #tools kbd { display: none; } }
+@media (hover: none) and (pointer: coarse) { #game:not(.pad) #keys, #tools kbd { display: none; } }
+
+/* While a controller is in use, buttons show which of its buttons presses them */
+.pad :is(button, a):focus { outline: 3px solid var(--rust); outline-offset: 3px; }
+.pad #tools kbd { display: none; }
+.pad :is(#upgrade, #remove, #rumble, #send) { position: relative; overflow: visible; opacity: 1; }
+.pad :is(#upgrade, #remove, #rumble, #send)::before {
+  content: attr(data-pad); position: absolute; top: -0.5rem; left: -0.35rem; min-width: 1.5rem; padding: 0 0.3rem; border-radius: 0.75rem;
+  background: var(--sky); color: var(--night); box-shadow: 0 0 0 2px var(--night); font-size: 0.9375rem; font-weight: 800; line-height: 1.35rem; text-align: center;
+}
+.pad :is(#upgrade, #remove, #rumble, #send):disabled:not(.ready) { background: #66737C; }
+.pad #charge { border-radius: 0 0 12px 12px; }
+.pad #tools button:first-child::after, .pad #tools button:last-child::after { position: absolute; top: 0.3rem; padding: 0 0.3rem; border-radius: 0.6rem; background: var(--night); color: var(--sky); font-size: 0.875rem; font-weight: 700; line-height: 1.25rem; }
+.pad #tools button:first-child::after { content: var(--lb); left: 0.3rem; }
+.pad #tools button:last-child::after { content: var(--rb); right: 0.3rem; }
 
 /* Short names where the buttons are narrow */
 @media (max-width: 1000px) { #tools .short { display: inline; } #tools .long { display: none; } }
@@ -174,4 +188,14 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   #info { font-size: 0.9375rem; }
   #info p { padding-right: 0; }
   #info button { padding: 0.3rem 0.5rem; font-size: 1rem; }
+}
+@media (max-width: 340px) and (orientation: portrait) {
+  #info { gap: 0.35rem; padding: 0.3rem 0.35rem 0.3rem 0.5rem; }
+  #info p { font-size: 0.875rem; }
+  #info button { padding: 0.3rem 0.35rem; font-size: 0.9375rem; }
+}
+/* Room for the controller's badges above the words */
+@media (max-width: 760px), (max-height: 520px) {
+  .pad :is(#upgrade, #remove, #rumble, #send)::before { top: -0.55rem; left: -0.4rem; min-width: 1.3rem; font-size: 0.875rem; line-height: 1.2rem; }
+  .pad #info :is(#upgrade, #remove) { padding-top: 0.75rem; padding-bottom: 0.2rem; line-height: 1.1; }
 }

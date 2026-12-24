@@ -1,7 +1,7 @@
 // Trail Boss: input, screens and the frame loop. The rules are in sim.js, the puzzles in puzzles.js and the pictures in draw.js.
 (function () {
   'use strict';
-  var SIM = window.TRAIL_SIM, LIST = window.TRAIL_PUZZLES, D = window.TRAIL_DRAW, SOUND = window.TRAIL_SOUND, SHARE = window.TRAIL_SHARE;
+  var SIM = window.TRAIL_SIM, LIST = window.TRAIL_PUZZLES, D = window.TRAIL_DRAW, SOUND = window.TRAIL_SOUND, SHARE = window.TRAIL_SHARE, PAD = window.CONVOY_PAD;
   var $ = function (id) { return document.getElementById(id); };
   var root = $('game'), view = $('view'), ctx = view.getContext('2d'), panel = $('panel');
   var touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -10,7 +10,7 @@
 
   var at = 0, puzzle = LIST[0], L = SIM.read(puzzle.rows), s = L.start, state = 'menu';
   var past = [], moves = 0, hints = 0, picked = 0, faces = [0, 0, 0], parked = [0, 0, 0], drive = null, wonFor = 0;
-  var aim = -1, shown = -1, finger = null, tipFor = 0, bump = null, endedAt = 0;
+  var aim = -1, shown = -1, finger = null, tipFor = 0, bump = null, endedAt = 0, calm = 0, leaning = -1, undoing = Infinity;
   var puffs = [], last = 0, clock = 0, scale = 1, ox = 0, oy = 0, dpr = 1, box = null, scene = document.createElement('canvas');
 
   // ---------- What gets saved ----------
@@ -76,7 +76,7 @@
   var run = null, photo = null;
   function finish() {
     var before = solved(), was = done[puzzle.id], best = moves <= puzzle.fewest && !hints;
-    state = 'over'; endedAt = performance.now(); wonFor = 0; SOUND.quiet();
+    state = 'over'; endedAt = performance.now(); calm = 0.6; wonFor = 0; SOUND.quiet();
     if (!was || moves < was) { done[puzzle.id] = moves; save('done', done); }
     if (best) { stars[puzzle.id] = 1; save('stars', stars); }
     var all = before < LIST.length && solved() === LIST.length, left = next(at), count = moves + (moves === 1 ? ' move' : ' moves');
@@ -133,6 +133,7 @@
     [].forEach.call($('trucks').children, function (b, i) {
       var home = L.camp[s[i]] === 1, stuck = SIM.open(L, s, s[i]);
       b.setAttribute('aria-pressed', i === picked && !home);
+      b.children[0].hidden = i !== following(1);
       b.className = home ? 'parked' : stuck ? 'stuck' : '';
       b.lastChild.textContent = home ? 'In camp' : stuck ? 'Stuck in mud' : TRUCKS[i].skill;
     });
@@ -149,7 +150,8 @@
     picked = i; aim = shown = -1; hud();
   }
   // The next truck that isn't parked.
-  function cycle() { for (var i = 1; i < 3; i++) { var n = (picked + i) % 3; if (!L.camp[s[n]]) { choose(n); return; } } }
+  function following(step) { for (var i = 1; i < 3; i++) { var n = (picked + i * step) % 3; if (!L.camp[s[n]]) return n; } return -1; }
+  function cycle(step) { var n = following(step || 1); if (n >= 0) choose(n); }
 
   // ---------- Playing ----------
 
@@ -306,6 +308,7 @@
   function tick(now) {
     var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
     last = now; clock += dt;
+    if (PAD) readPad(dt);
     if (state === 'playing') update(dt);
     puffs = puffs.filter(function (p) { return (p.age += dt * 1.6) < 1; });
     draw();
@@ -376,11 +379,58 @@
     else if (e.code === 'KeyH') hint();
   });
 
+  // Controllers, read by the shared pad.js. It moves the choice on panels, and this drives.
+  var ARROWS = { 12: 0, 13: 2, 14: 3, 15: 1 };
+  function padPress(i) {
+    SOUND.wake();
+    // Presses left over from the puzzle don't skip the end screen. They have to stop for a moment first.
+    if (state === 'over' && calm > 0) { calm = 0.5; return true; }
+    if (i === 8) toggleSound();
+    else if (i === 9) { if (state === 'playing') pause(); else if (state !== 'over') go(); }
+    else if (state === 'playing') {
+      if (ARROWS[i] !== undefined) go4(ARROWS[i]);
+      else if (i === 0 || i === 5) { settle(); cycle(1); }
+      else if (i === 4) { settle(); cycle(2); }
+      else if (i === 1) { undo(); undoing = 0.45; }
+      else if (i === 2) reset();
+      else if (i === 3) hint();
+    }
+    else if (i === 1) { if (state === 'paused') resume(); else if (state === 'over') menu(); else panel.querySelector('a').click(); }
+    else if (i === 2 && state === 'over') begin(at);
+    else return false;
+    return true;
+  }
+  // Every drive counts as a move, so one push is one drive. The stick has to come back to the middle, or point clearly another
+  // way, before it drives again. It's followed on panels too, so a stick still held when one closes does nothing.
+  function readPad(dt) {
+    if (calm > 0) calm -= dt;
+    if (state !== 'playing' || !PAD.down(1)) undoing = Infinity;
+    else if ((undoing -= dt) <= 0) { undoing = 0.15; undo(); }
+    var x = PAD.stick.x, y = PAD.stick.y, h = Math.abs(x), v = Math.abs(y), n = Math.hypot(x, y), d = h > v ? (x > 0 ? 1 : 3) : (y > 0 ? 2 : 0);
+    if (n < 0.25 || Object.keys(ARROWS).some(PAD.down)) { leaning = -1; return; }
+    if (d === leaning || n < 0.6 || Math.max(h, v) < Math.min(h, v) * (leaning < 0 ? 1.25 : 2.2)) return;
+    leaning = d;
+    if (state === 'playing') { SOUND.wake(); go4(d); }
+  }
+  if (PAD) PAD.start({
+    choices: function () { return state === 'playing' ? null : [].filter.call(panel.querySelectorAll('button, a'), function (b) { return b.offsetWidth; }); },
+    first: function () { return $('again'); },
+    press: padPress,
+    change: function () { aim = -1; resize(); },
+    lost: pause
+  });
+  // Show the title again at the top of a long panel, and the controls at the bottom.
+  panel.addEventListener('focusin', function (e) {
+    if (!PAD || !PAD.using()) return;
+    if (e.target.closest('.actions')) panel.scrollTop = 0;
+    else if (e.target.closest('#tiles div:last-child') && e.target.offsetTop === e.target.parentNode.lastChild.offsetTop) panel.scrollTop = panel.scrollHeight;
+  });
+
   TRUCKS.forEach(function (t, i) {
     var b = document.createElement('button'), c = document.createElement('canvas');
     b.type = 'button'; c.width = 294; c.height = 170;
-    b.innerHTML = '<kbd>' + (i + 1) + '</kbd><b></b><span></span>'; b.insertBefore(c, b.children[1]);
-    b.children[2].textContent = t.name;
+    b.innerHTML = '<kbd class="pad" data-pad="0"></kbd><kbd class="keys">' + (i + 1) + '</kbd><b></b><span></span>'; b.insertBefore(c, b.children[2]);
+    b.children[3].textContent = t.name;
     D.icon(c, i);
     b.addEventListener('click', function () { settle(); choose(i); });
     $('trucks').appendChild(b);
@@ -403,7 +453,7 @@
     var b = $(id), label = b.textContent;
     b.addEventListener('click', function () {
       function say(words) { if (!words) return; b.textContent = words; clearTimeout(b.timer); b.timer = setTimeout(function () { b.textContent = label; }, 2000); }
-      task().then(say, function () { say('Didn’t work'); });
+      task().then(say, function () { say(PAD && PAD.using() ? (touch.matches ? 'Needs a tap' : 'Needs a click') : 'Didn’t work'); });
     });
   }
   if (touch.matches) $('share-picture').textContent = 'Share picture';
