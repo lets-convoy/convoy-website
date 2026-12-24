@@ -5,7 +5,7 @@
 window.CONVOY_STATS = (function () {
   'use strict';
   var HOME = 'letsconvoy.dev', SERVER = 'https://stats.letsconvoy.dev';
-  var WEBSITE = ''; // The website ID from Umami. It isn't secret. While it's empty, nothing is counted.
+  var WEBSITE = '9ab020ef-3cf2-44b4-8de1-20a7002b0a3c'; // The website ID from Umami. It isn't secret. If it's empty, nothing is counted.
   var OPT_OUT = 'umami.disabled'; // Umami's own name for it, so its script obeys it too.
   var waiting = [], ready = false;
 
