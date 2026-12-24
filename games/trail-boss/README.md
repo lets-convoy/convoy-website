@@ -25,16 +25,27 @@ Mud holds any truck that drives in until the pickup tows it out. A boulder fills
 
 A star means the fewest moves, without hints.
 
+## Controls
+
+| | Keyboard | Mouse or touch | Controller |
+| --- | --- | --- | --- |
+| Drive | Arrows or WASD | Drag a truck, or press where it should go | Left stick or arrow pad |
+| Change truck | 1 2 3, or Space for the next | Press a truck | A for the next, or the bumpers |
+| Undo, restart, hint | Z, R, H | Buttons | B (hold for several), X, Y |
+| Mute, pause | M, P or Escape | Buttons | View, Menu |
+
+On a panel the stick moves between buttons, A presses and B goes back. The names on screen follow the controller (Xbox, PlayStation or Nintendo) and go by where a button sits. One push of the stick is one drive, however long it's held, because every drive counts as a move. Controllers are read by the shared `../../assets/pad.js`.
+
 ## Puzzles
 
 `node tools/check.js` proves every puzzle can be solved, that its `fewest` is right, and that it can't be solved without the rules listed in its `needs`. Run it after any change to `sim.js` or `puzzles.js`. Add `-v` to see the answers.
 
 `node tools/make.js <recipe> <seconds> <seed>` looks for new ones. The recipes are at the top of the file. It prefers puzzles where trucks help each other, with few shortest ways through, and takes away anything on the board that does nothing. Pick from what it prints by hand.
 
-`node tools/play.js` plays the real page. It needs Playwright.
+`node tools/play.js [folder for pictures] [keys, drag, tap, pad, panels, sizes, rough]` plays the real page, with everything or just the parts named. `pad` and `panels` use a pretend controller. It needs Playwright.
 
 Every sound is a CC0 recording from `../../assets/sounds.js` (sources in `../../assets/sounds-credits.md`) or made in code. Saved data uses keys that start with `trail-boss-`.
 
 ## Status
 
-The first version is complete: all 27 puzzles are proven and play through on the page by keyboard, mouse and touch. Next: try it on real phones, Safari and Firefox, listen to the sound, see how hard the puzzles feel to people, and add it to `games.js`.
+The first version is complete: all 27 puzzles are proven and play through on the page by keyboard, mouse, touch and a pretend controller. Next: try it with a real controller and on real phones, Safari and Firefox, listen to the sound, and see how hard the puzzles feel to people.

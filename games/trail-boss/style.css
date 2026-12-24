@@ -78,12 +78,26 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 #recap { width: 100%; font-size: min(1.25rem, 4.8vw); line-height: 1.2; letter-spacing: 0.08em; white-space: pre; }
 #share-text { background: var(--rust); color: #FBF6EA; min-width: 7rem; }
 
+/* While a controller is in use, buttons show which of its buttons presses them */
+.pad, .using-pad .keys { display: none; }
+.using-pad .pad { display: inline; }
+.using-pad :is(button, a):focus { outline: 4px solid var(--rust); outline-offset: 3px; }
+#panel :is(button, a) { scroll-margin: 12px; }
+.using-pad .go button { display: flex; align-items: center; justify-content: center; gap: 0.35rem; }
+.using-pad :is(.go, #trucks) kbd.pad {
+  flex: none; display: block; width: 1.5rem; border-radius: 50%; background: var(--sky); color: var(--night);
+  font: inherit; font-size: 1rem; font-weight: 800; line-height: 1.5rem; text-align: center; opacity: 1;
+}
+.using-pad #trucks kbd.pad { top: -0.4rem; left: -0.4rem; background: var(--night); color: var(--sky); box-shadow: 0 0 0 2px var(--sky); }
+/* One ring at a time. The main button already names the current puzzle */
+.using-pad #tiles button[aria-current="true"] { box-shadow: inset 0 0 0 3px var(--night); }
+
 /* The start screen shows just the board behind it */
 .menu .hud, .menu footer { visibility: hidden; }
 #keys { margin-top: 1rem; font-size: 1.0625rem; line-height: 1.6; }
 #keys kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--night); color: var(--sky); font: inherit; font-weight: 700; }
 
-@media (hover: none) and (pointer: coarse) { #keys, #trucks kbd { display: none; } }
+@media (hover: none) and (pointer: coarse) { html:not(.using-pad) #keys, #trucks kbd.keys { display: none; } }
 /* Big screens get bigger controls */
 @media (min-width: 1700px) and (min-height: 900px) { html { font-size: 20px; } .buttons button { width: 54px; height: 54px; } }
 
@@ -97,7 +111,7 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   /* Room for three lines, so the board stays put as the words change */
   #info { width: 100%; min-height: 68px; padding: 0.35rem 0.6rem; font-size: 1.0625rem; line-height: 1.15; }
   #trucks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; }
-  #trucks kbd { display: none; }
+  #trucks kbd.keys { display: none; }
   #trucks button { font-size: clamp(14px, 4.1vw, 1rem); }
   .go { grid-template-columns: repeat(3, minmax(0, 1fr)); width: auto; gap: 0.35rem; }
   .go button { min-height: 50px; }
@@ -117,7 +131,7 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   footer { display: contents; }
   #stage { grid-area: 1 / 2 / 3 / 3; margin-top: 2.2rem; }
   #trucks { position: relative; grid-area: 2 / 1; align-self: end; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
-  #trucks kbd { display: none; }
+  #trucks kbd.keys { display: none; }
   #trucks button { padding: 0.25rem 3px 0.3rem; font-size: 0.9375rem; line-height: 1; }
   #trucks canvas { width: 3.4rem; height: 1.96rem; margin: 0; }
   .go { position: relative; grid-area: 2 / 3; align-self: end; grid-template-columns: minmax(0, 1fr); width: auto; gap: 0.3rem; }
@@ -145,6 +159,8 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   #panel { padding: 1.1rem 0.75rem; font-size: 1.125rem; }
   h1 { font-size: 2rem; }
   .actions, #share { gap: 0.45rem; margin-top: 0.8rem; }
+  .using-pad .go button { gap: 0.25rem; font-size: 1.0625rem; }
+  .using-pad .go kbd.pad { width: 1.25rem; font-size: 0.875rem; line-height: 1.25rem; }
   .actions button, .actions a, #share button { padding: 0.3rem 0.8rem; font-size: 1.0625rem; }
   #info { font-size: 1rem; }
 }

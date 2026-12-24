@@ -31,9 +31,9 @@
     <div id="info"><p aria-live="polite"><strong id="name"></strong> <span id="tip"></span></p></div>
     <div id="trucks" role="group" aria-label="Trucks"></div>
     <div class="go">
-      <button id="undo" type="button">Undo</button>
-      <button id="reset" type="button">Restart</button>
-      <button id="hint" type="button">Hint</button>
+      <button id="undo" type="button"><kbd class="pad" data-pad="1"></kbd>Undo</button>
+      <button id="reset" type="button"><kbd class="pad" data-pad="2"></kbd>Restart</button>
+      <button id="hint" type="button"><kbd class="pad" data-pad="3"></kbd>Hint</button>
     </div>
   </footer>
   <section id="panel" role="dialog" aria-labelledby="title">
@@ -46,7 +46,7 @@
       <a class="quiet" href="../../index.html">All games</a>
     </div>
     <div id="tiles" hidden></div>
-    <p id="keys"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or <kbd>Space</kbd> pick a truck, <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows drive, <kbd>Z</kbd> undo, <kbd>R</kbd> restart, <kbd>H</kbd> hint, <kbd>M</kbd> mute. Or drag a truck.</p>
+    <p id="keys"><span class="keys"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or <kbd>Space</kbd> pick a truck, <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows drive, <kbd>Z</kbd> undo, <kbd>R</kbd> restart, <kbd>H</kbd> hint, <kbd>M</kbd> mute. Or drag a truck.</span><span class="pad"><kbd>Left stick</kbd> drive, <kbd data-pad="0"></kbd> next truck, <kbd data-pad="1"></kbd> undo, <kbd data-pad="2"></kbd> restart, <kbd data-pad="3"></kbd> hint, <kbd data-pad="8"></kbd> mute, <kbd data-pad="9"></kbd> pause.</span></p>
     <div id="share" hidden>
       <div id="recap" aria-hidden="true"></div>
       <button id="share-text" type="button">Share</button>
@@ -59,6 +59,7 @@
 <script src="draw.js"></script>
 <script src="sound.js"></script>
 <script src="share.js"></script>
+<script src="../../assets/pad.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
