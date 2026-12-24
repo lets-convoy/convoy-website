@@ -1,4 +1,4 @@
-// Playing from separate devices, adapted from ../bad-road/net.js. One device hosts, the others connect straight to it over WebRTC, and the host
+// Playing from separate devices, adapted from ../mind-the-gap/net.js. One device hosts, the others connect straight to it over WebRTC, and the host
 // passes on what everyone needs to know. PeerJS's free public service introduces the devices to each other;
 // nothing about the game goes through it. To use another service, change SERVICE (see peerjs.com/docs).
 // game.js decides what the messages mean. This file only gets them there.
