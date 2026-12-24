@@ -39,3 +39,9 @@ Our own small rigid-body solver, in fixed steps of 1/240 s with nothing random. 
 - `node tests/touch.js [folder]`: real fingers and keys at normal speed, and everything around the driving: pause, Escape, rewind, mute, sharing
 
 Every sound is a CC0 recording from `../../assets/sounds.js` (sources in `../../assets/sounds-credits.md`) or made in code. Saved data uses keys that start with `winch-out-`.
+
+## Where it stands
+
+All six trails work and can be finished, with keyboard, mouse and touch, at window sizes from 320 to 1920 px. Tested in Chromium only.
+
+Next: have a person play it for feel and difficulty, try it on real phones, Safari and Firefox, listen to the sound, and add it to `games.js`.
