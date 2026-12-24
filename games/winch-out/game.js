@@ -1,13 +1,14 @@
 // Winch Out: input, screens, camera and the frame loop. The physics and rules are in sim.js and the pictures in draw.js.
 (function () {
   'use strict';
-  var SIM = window.WINCH_SIM, TRAILS = window.WINCH_TRAILS, D = window.WINCH_DRAW, SOUND = window.WINCH_SOUND, SHARE = window.WINCH_SHARE;
+  var SIM = window.WINCH_SIM, TRAILS = window.WINCH_TRAILS, D = window.WINCH_DRAW, SOUND = window.WINCH_SOUND, SHARE = window.WINCH_SHARE, PAD = window.CONVOY_PAD;
   var $ = function (id) { return document.getElementById(id); };
   var root = $('game'), view = $('view'), panel = $('panel'), map = $('map');
   var touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
   var s = null, trail = TRAILS[0], state = 'menu', last = 0, owed = 0, clock = 0, endedAt = 0, ending = 0, dpr = 1;
   var cam = { x: 0, y: 0, k: 40, cy: 300 }, tipTall = 0, room = { x: 0, y: 0, w: 1, h: 1 }, pan = { x: 0, y: 0 }, drag = null, faced = 1;
   var held = {}, targets = [], choice = '', looked = 0, puffs = [], told = {}, tipFor = 0, warned = {}, quiet = 0;
+  var soft = {}, rest = {}, looking = false, mashed = 0, saying = '';
 
   var kept = {}; // Where scores live when the browser blocks storage.
   function read(key) { try { return +localStorage.getItem('winch-out-' + key) || kept[key] || 0; } catch (e) { return kept[key] || 0; } }
@@ -43,7 +44,7 @@
   // ---------- Screens ----------
 
   function fresh() {
-    s = new SIM.Sim(trail); held = {}; targets = []; choice = ''; puffs = []; told = {}; warned = {}; owed = 0; pan = { x: 0, y: 0 }; drag = null; quiet = 0; ending = 0; faced = 1;
+    s = new SIM.Sim(trail); held = {}; targets = []; choice = ''; puffs = []; told = {}; warned = {}; owed = 0; pan = { x: 0, y: 0 }; drag = null; quiet = 0; ending = 0; faced = 1; rest = { drive: true, reel: true };
     $('tip').hidden = true;
   }
   function begin() {
@@ -130,7 +131,9 @@
 
   // ---------- Playing ----------
 
-  function say(words, time) { text('tip', words); $('tip').hidden = false; tipFor = time || 9; tipTall = $('tip').offsetHeight; }
+  // A tip that names a button has words for each way of playing.
+  function worded(tip) { return typeof tip === 'string' ? tip : PAD.using() ? tip.pad.replace(/\{(\d)\}/g, function (all, i) { return button(i); }) : touch.matches ? tip.touch : tip.text; }
+  function say(words, time) { saying = words; text('tip', worded(words)); $('tip').hidden = false; tipFor = time || 9; tipTall = $('tip').offsetHeight; }
   // Said once in a while, when it would help.
   function warn(key, words) { if (s.time < (warned[key] || 0) || !$('tip').hidden) return; warned[key] = s.time + 45; say(words, 6); }
 
@@ -158,8 +161,9 @@
     if (state !== 'playing') return;
     s.rewind(5); release(); puffs = []; pan = { x: 0, y: 0 }; ending = 0; SOUND.rewind(); choice = ''; look(); hud();
   }
-  function release() { held = {}; ['gas', 'brake', 'in', 'out'].forEach(function (id) { $(id).classList.remove('down'); }); if (s) s.input = { gas: 0, reel: 0 }; }
-  function on(what) { for (var k in held) if (held[k] === what) return true; return false; }
+  function release() { held = {}; soft = {}; rest = { drive: true, reel: true }; ['gas', 'brake', 'in', 'out'].forEach(function (id) { $(id).classList.remove('down'); }); if (s) s.input = { gas: 0, reel: 0 }; }
+  // How hard a control is held, from 0 to 1. Only a controller can hold one halfway.
+  function on(what) { var most = 0; for (var k in held) if (held[k] === what) most = Math.max(most, k in soft ? soft[k] : 1); return most; }
   function press(by, what) {
     if (state !== 'playing') return;
     SOUND.wake(); held[by] = what; $(what).classList.add('down');
@@ -183,7 +187,7 @@
 
   function advise() {
     var t = s.trucks[s.active], c = s.cable(), i;
-    trail.tips.forEach(function (tip, n) { if (!told[n] && t.body.x + 2.5 > tip.x) { told[n] = true; say(touch.matches ? tip.touch : tip.text, 11); } });
+    trail.tips.forEach(function (tip, n) { if (!told[n] && t.body.x + 2.5 > tip.x) { told[n] = true; say(tip, 11); } });
     if (Math.abs(t.body.a) > 1.05 && !s.over) warn('lean', 'Careful, that’s steep! Let off, or hold it on the cable.');
     if (c && c.stall > 1.5) warn('stall', 'The winch can’t pull any harder. Help with the gas, or hook somewhere higher.');
     if (c && c.truck >= 0 && s.input.reel > 0 && c.pull > 5000) { i = s.gives(c) === c.from ? c.truck : c.from; if (Math.abs(s.trucks[i].body.vx) > 0.35 && s.trucks[i].slip.some(function (v) { return Math.abs(v) > 0.3; })) warn('slide', SIM.TRUCKS[i].name + ' is sliding. Hook it to a tree first, then pull.'); }
@@ -212,8 +216,8 @@
     owed = Math.min(owed + dt * fast, 0.1 * fast);
     while (owed >= 1 / 60) {
       if (window.WINCH_GAME.each) window.WINCH_GAME.each();
-      s.input.gas = s.over ? 0 : (on('gas') ? 1 : 0) - (on('brake') ? 1 : 0);
-      s.input.reel = s.over || !s.cable() ? 0 : (on('in') ? 1 : 0) - (on('out') ? 1 : 0);
+      s.input.gas = s.over ? 0 : on('gas') - on('brake');
+      s.input.reel = s.over || !s.cable() ? 0 : on('in') - on('out');
       s.step(); owed -= 1 / 60; if (!s.over) advise(); news();
     }
     if (ending > 0 && (ending -= dt) <= 0) { if (s.over === 'won') { finish(); return; } if (s.over === 'rolled') { rolled(); return; } }
@@ -232,7 +236,7 @@
     $('hook').setAttribute('aria-disabled', !c && !targets.length); // Still works, as a truck may have just come into reach.
     $('hook').dataset.at = targets.length ? targets[chosen()].tree + ' ' + targets[chosen()].truck : '';
     $('in').disabled = $('out').disabled = !c;
-    [].forEach.call($('trucks').children, function (b, i) { b.setAttribute('aria-pressed', i === s.active); b.classList.toggle('home', s.trucks[i].home); });
+    [].forEach.call($('trucks').children, function (b, i) { b.setAttribute('aria-pressed', i === s.active); b.classList.toggle('home', s.trucks[i].home); text('side' + i, i === s.active ? '' : button(i === (s.active + 1) % 3 ? 5 : 4)); });
   }
 
   function draw() {
@@ -253,6 +257,7 @@
   function tick(now) {
     var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
     last = now;
+    if (PAD.using()) lean(dt);
     if (state === 'playing') update(dt);
     if (state !== 'paused') {
       clock += dt;
@@ -291,6 +296,67 @@
     b.addEventListener('keydown', function (e) { if ((e.code === 'Space' || e.code === 'Enter') && !b.disabled) { e.preventDefault(); if (!e.repeat) press(e.code, id); } });
   });
 
+  // Controllers. The shared helper in assets/pad.js reads the buttons and moves between them on panels.
+  var SIDES = { RT: { 4: 'LB', 5: 'RB', 6: 'LT' }, R2: { 4: 'L1', 5: 'R1', 6: 'L2' }, ZR: { 4: 'L', 5: 'R', 6: 'ZL' } }; // The helper has no names for these.
+  function button(i) { return $('keys').querySelector('[data-pad="' + i + '"], [data-side="' + i + '"]').textContent; }
+  function choices() { return state === 'playing' ? null : [].filter.call(panel.querySelectorAll('button, a'), function (b) { return !b.disabled && b.offsetWidth; }); }
+  // One control for one hand: 'drive' or 'reel'. Whatever was held when a truck, a game or a panel changed has to be let go first.
+  function hold(by, amount, more, less) {
+    if (!amount) rest[by] = false;
+    var what = !amount || rest[by] ? '' : amount > 0 ? more : less;
+    soft[by] = Math.abs(amount);
+    if (held[by] === what || !what && !held[by]) return;
+    lift(by); if (what) press(by, what);
+  }
+  function lean(dt) {
+    var x = PAD.stick.x, y = PAD.stick.y, right = 0, left = 0, rx = 0, ry = 0;
+    try {
+      [].forEach.call(navigator.getGamepads(), function (p) {
+        if (!p || !p.connected) return;
+        var b = p.buttons;
+        if (b[7]) right = Math.max(right, b[7].value, b[7].pressed ? 0.5 : 0);
+        if (b[6]) left = Math.max(left, b[6].value, b[6].pressed ? 0.5 : 0);
+        if (Math.hypot(p.axes[2] || 0, p.axes[3] || 0) > 0.25) { rx = p.axes[2] || 0; ry = p.axes[3] || 0; }
+      });
+    } catch (e) {}
+    if (state !== 'playing') { panel.scrollTop += ry * dt * 700; return; }
+    // Triggers don't always return to zero either.
+    var pull = (right > 0.08 ? right : 0) - (left > 0.08 ? left : 0);
+    // A stick pushed into a corner drives and reels at once. One that is only a little off straight doesn't.
+    hold('drive', pull || (Math.abs(x) > Math.abs(y) * 0.5 ? SIM.clamp(x * 1.4, -1, 1) : 0), 'gas', 'brake');
+    hold('reel', Math.abs(y) > 0.3 && Math.abs(y) > Math.abs(x) * 0.5 ? -Math.sign(y) : 0, 'in', 'out');
+    if (rx || ry) { looking = true; pan = { x: rx * 9, y: -ry * 4 }; }
+    else if (looking) { looking = false; pan = { x: 0, y: 0 }; }
+  }
+  function padPress(i) {
+    var now = performance.now();
+    SOUND.wake();
+    if (i === 8) { toggleSound(); return true; }
+    if (state === 'playing') {
+      if (i === 0) hook(); else if (i === 2) other(); else if (i === 3) rewind(); else if (i === 4) pick((s.active + 2) % 3); else if (i === 5) pick((s.active + 1) % 3); else if (i === 9) pause();
+      return true;
+    }
+    // Buttons mashed in the final moment don't skip the result, however long it goes on.
+    if ((state === 'over' || state === 'rolled') && (now - endedAt < 900 || now - mashed < 400)) { mashed = now; return true; }
+    if (i === 9) go();
+    else if (i === 1) { if (state === 'paused' || state === 'rolled') go(); else if (state === 'over') menu(); else panel.querySelector('a').click(); }
+    else if (i === 0 && $('trails').contains(document.activeElement)) { document.activeElement.click(); $('main').focus(); return true; }
+    return i !== 0;
+  }
+  PAD.start({
+    choices: choices,
+    first: function () { return $('main'); },
+    press: padPress,
+    change: function () {
+      var side = SIDES[button(7)];
+      if (side) [].forEach.call(document.querySelectorAll('[data-side]'), function (el) { el.textContent = side[el.dataset.side]; });
+      if (!PAD.using()) { lift('drive'); lift('reel'); if (looking) { looking = false; pan = { x: 0, y: 0 }; } }
+      resize(); hud(); // The buttons grow and shrink with their labels.
+      if (!$('tip').hidden) say(saying, tipFor);
+    },
+    lost: pause
+  });
+
   function at(x, y) { return [cam.x + (x - root.clientWidth / 2) / cam.k, cam.y - (y - cam.cy) / cam.k]; }
   // Tap a ring to hook to it, or a truck to drive it. Drag to look around.
   function tap(x, y, size) {
@@ -316,9 +382,9 @@
   root.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
   SIM.TRUCKS.forEach(function (T, i) {
-    var b = document.createElement('button'), c = document.createElement('canvas'), k = document.createElement('kbd');
-    b.type = 'button'; b.title = T.about; c.width = 312; c.height = 156; k.textContent = i + 1;
-    b.appendChild(c); b.appendChild(document.createTextNode(T.name)); b.appendChild(k);
+    var b = document.createElement('button'), c = document.createElement('canvas'), k = document.createElement('kbd'), side = document.createElement('kbd');
+    b.type = 'button'; b.title = T.about; c.width = 312; c.height = 156; k.textContent = i + 1; k.className = 'keys'; side.className = 'pad'; side.id = 'side' + i;
+    b.appendChild(c); b.appendChild(document.createTextNode(T.name)); b.appendChild(k); b.appendChild(side);
     b.setAttribute('aria-label', T.name + '. ' + T.about);
     D.icon(c, i);
     b.addEventListener('click', function () { pick(i); });

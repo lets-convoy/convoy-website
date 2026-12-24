@@ -88,7 +88,17 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 #keys { margin-top: 1rem; font-size: 1.0625rem; line-height: 1.6; }
 #keys kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--night); color: var(--sky); font: inherit; font-weight: 700; }
 
-@media (hover: none) and (pointer: coarse) { #keys, footer kbd { display: none; } }
+/* The words follow whatever was used last: keys, fingers or a controller */
+.pad, .using-pad .keys { display: none; }
+.using-pad .pad { display: inline; }
+.using-pad footer .pad { display: block; }
+.using-pad :is(button, a):focus { outline: 4px solid var(--rust); outline-offset: 3px; }
+/* So the trail that is picked and the one the stick is on look different */
+.using-pad #trails [aria-pressed="true"] { background: var(--ochre); box-shadow: inset 0 0 0 3px var(--night); }
+/* On the top edge, clear of the truck */
+#trucks .pad { top: -0.65rem; left: 50%; transform: translateX(-50%); padding: 0.15rem 0.5rem 0.2rem; border-radius: 7px; background: var(--night); color: var(--sky); opacity: 1; }
+#trucks .pad:empty { display: none; }
+@media (hover: none) and (pointer: coarse) { html:not(.using-pad) :is(#keys, footer kbd) { display: none; } }
 
 /* Big screens get bigger controls */
 @media (min-width: 1700px) and (min-height: 900px) { html { font-size: 20px; } .buttons button { width: 54px; height: 54px; } #map { height: 62px; } }
@@ -107,7 +117,7 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   #trucks { grid-column: 1 / -1; order: 0; gap: 0.5rem; }
   #trucks button { flex: 1; width: auto; min-width: 0; min-height: 64px; }
   #trucks canvas { width: 4.4rem; height: 2.2rem; }
-  #trucks kbd { display: none; }
+  #trucks kbd.keys { display: none; }
   #hook { order: 1; min-height: 50px; }
   #out { order: 2; } #in { order: 3; } #brake { order: 4; } #gas { order: 5; }
   #out, #in, .pedals button { min-height: 84px; font-size: 1.125rem; }
@@ -133,7 +143,7 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   #trucks { gap: 0.35rem; }
   #trucks button { width: 4.6rem; min-height: 54px; padding: 0.2rem; font-size: 0.9375rem; }
   #trucks canvas { width: 3.6rem; height: 1.8rem; }
-  #trucks kbd { display: none; }
+  #trucks kbd.keys { display: none; }
   #trucks button.home::after { top: 5px; right: 7px; width: 5px; height: 10px; }
   #panel { width: min(46rem, calc(100% - 2rem)); padding: 0.9rem 1.2rem; font-size: 1.125rem; }
   h1 { font-size: 1.875rem; margin-bottom: 0.2rem; }
