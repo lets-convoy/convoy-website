@@ -132,18 +132,51 @@ check(!w.act(1, 'move', '1') && !w.act(1, 'move', '-1') && !w.act(1, 'move', 'x'
   wait(1); check(w.left[k] === 0 && w.cleared === 1 && sound(w), 'and the whole blockage is down within two seconds');
 })();
 
-// New Game+ blocks the trails again, with everything already owned.
+// New Game+ blocks the trails again, with everything already owned and the campsites to build up once more.
 (function () {
   var w = new S.World(); w.newPlus(); var t = w.join(1);
-  check(w.money === 0 && w.cleared === 0 && w.map === 0 && Object.keys(w.found).length === 8 && w.photos.every(Boolean), 'New Game+ starts with no money, nothing cleared and every campsite open');
+  check(w.money === 0 && w.cleared === 0 && w.map === 0 && w.reached === 0 && !Object.keys(w.found).length && !w.photos.some(Boolean), 'New Game+ starts with no money, nothing cleared and no campsite open');
   var hired = ['helpers', 'rigs', 'pace', 'skill'];
   check(S.ORDER.every(function (k) { return w.up[k] === (hired.indexOf(k) >= 0 ? 0 : k === 'god' ? 1 : S.UP[k].cost.length); }) && !w.helpers.length && t.gas === w.stats.free, 'everything but the helpers is already owned, with the first Summit horn');
   check(hired.every(function (k) { return w.price(k) === S.UP[k].cost[0] * 400; }), 'helpers cost four times as much');
-  w.earn(1e10); t.x = M.spots.garage[0]; t.y = M.spots.garage[1];
-  check(w.act(1, 'buy', 'god') && w.act(1, 'buy', 'god') && S.ORDER.every(function (k) { return hired.indexOf(k) >= 0 || !w.price(k); }), 'the other two horns can be bought from home');
+  check(w.stats.free === w.stats.tank && w.stats.use === 1 && !w.stats.drums, 'gas is a small free tank, filled only at camps');
   var again = new S.World(JSON.parse(JSON.stringify(w.save())));
-  check(again.plus && again.up.god === 3 && again.reached === M.names.length - 1, 'it survives saving');
-  check(w.act(1, 'move', '3') && w.map === 3 && sound(w), 'every map is open from the start');
+  check(again.plus && again.up.god === 1 && again.reached === 0 && again.stats.tank === w.stats.tank, 'it survives saving');
+  check(!w.act(1, 'move', '1'), 'the next map is shut');
+  w.left = w.left.map(function () { return 0; }); w.changed(); w.progress();
+  check(w.reached === 0 && w.waiting().length === 2, 'clearing the trails is not enough');
+  var camps = M.photos.map(function (p) { return p; });
+  camps.forEach(function (p) { t.x = p.x; t.y = p.y; for (var n = 0; n < S.LEVELS; n++) w.act(1, 'unlock', p.id); });
+  check(w.reached === 1 && !w.waiting().length && w.events.some(function (e) { return e.type === 'mapped'; }), 'building both campsites to level ' + S.LEVELS + ' opens the next map');
+
+  // Free tows between camps.
+  var a = camps[0], b = camps[1];
+  t.x = 30; t.y = -30; check(!w.act(1, 'hop', 'home'), 'no free tow from out on the trail');
+  t.x = a.x; t.y = a.y; t.gas = 0; t.out = 1;
+  check(w.act(1, 'hop', b.id) && t.x === b.x && t.y === b.y && !t.out && t.gas === w.stats.tank, 'a free tow goes from one campsite to another, even out of gas');
+  check(w.act(1, 'hop', 'home') && M.inCamp(t.x, t.y) && w.act(1, 'hop', a.id), 'and to camp and back');
+  check(!w.act(1, 'hop', 'summit') && !w.act(1, 'hop', '__proto__') && !w.act(1, 'hop', a.id), 'but not to another map, nowhere, or where you are');
+  delete w.found[b.id]; w.changed(); check(!w.act(1, 'hop', b.id), 'or to a campsite that isn’t open');
+})();
+
+// New Game+ tanks are only just big enough: every map can still be finished filling up at camps, and not with much less.
+(function () {
+  [0, 1, 2, 3].forEach(function (m) {
+    var w = new S.World(); w.newPlus(); w.reached = 3; if (m) w.enter(m);
+    var tank = w.stats.tank, spots = M.photos.map(function (p) { var n = M.nearest(p.x, p.y); return [n.e, n.s]; });
+    function can(range) {
+      var left = M.blocks.map(function () { return 1; }), fuel = [[0, 0]], got = [];
+      function shut(e, a, b) { return M.blocks.some(function (k, i) { return left[i] && k.e === e && k.s > a && k.s < b; }); }
+      for (var again = true; again;) {
+        again = false; var f = fuel.map(function (p) { return new w.home.constructor(p[0], p[1], shut); });
+        var near = function (e, s) { return f.some(function (x) { return x.from(e, s).d <= range; }); };
+        spots.forEach(function (p, i) { if (!got[i] && near(p[0], p[1])) { got[i] = 1; fuel.push(p); again = true; } });
+        M.blocks.forEach(function (b, i) { if (left[i] && near(b.e, b.s)) { left[i] = 0; again = true; } });
+      }
+      return got[0] === 1 && got[1] === 1 && !left.some(Boolean);
+    }
+    check(can(tank - 4) && !can(tank * 0.85), M.names[m] + ': a tank of ' + tank + ' only just does it');
+  });
 })();
 
 console.log(bad ? bad + ' problems' : 'all ok'); process.exit(bad ? 1 : 0);
