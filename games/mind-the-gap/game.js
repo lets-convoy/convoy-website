@@ -42,34 +42,51 @@
     { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], jump: ['Enter', 'ArrowUp', 'NumpadEnter'], ok: ['Enter', 'NumpadEnter'], turn: ['ShiftRight', 'Slash'], honk: ['Slash'], says: ['← →', 'Enter', 'Arrows', '/', '/'] },
     { left: ['KeyJ'], right: ['KeyL'], up: ['KeyI'], down: ['KeyK'], jump: ['KeyO', 'KeyI'], ok: ['KeyO'], turn: ['KeyU'], honk: ['KeyY'], says: ['J L', 'O', 'I J K L', 'U', 'Y'] }
   ];
-  var down = {}, hands = [], pads = []; // hands[driver] = { sets, pad, held }
+  // hands[driver] = { sets, pads, held (touch), stick (controllers), kind (the controller they last used, or '') }
+  var down = {}, hands = [];
+  // Buttons are named by where they sit, as on the player's own controller: bottom, right, left, top, then the menu button.
+  var PADS = { xbox: ['A', 'B', 'X', 'Y', 'Menu'], sony: ['✕', '○', '□', '△', 'Options'], nintendo: ['B', 'A', 'Y', 'X', '+'] };
+  var pad = '', padAt = -1, pads = {}; // The kind of controller used last ('' after a key, mouse or finger), which one, and what each is doing.
 
   function gamepads() { try { return [].filter.call(navigator.getGamepads(), function (p) { return p && p.connected; }); } catch (e) { return []; } }
-  // Who holds what. Gamepads go to the last people first, so the first person keeps the keyboard.
+  function brand(id) { return /054c|sony|playstation|dualsh|dualsen|^wireless controller/i.test(id) ? 'sony' : /057e|nintendo|joy-?con|switch/i.test(id) ? 'nintendo' : 'xbox'; }
+  // Who holds what. Controllers go to the last people first, so the first person keeps the keyboard.
   function deal(list) {
     var people = [], p = gamepads(), out = [];
     list.forEach(function (s, i) { if (s === 'person') people.push(i); });
-    var boards = Math.max(1, people.length - p.length);
+    var boards = Math.max(1, people.length - p.length), all = people.length <= p.length;
     people.forEach(function (who, n) {
-      var h = { who: who, sets: n < boards ? (people.length === 1 || boards === 1 ? [0, 1] : [n]) : [], pad: -1, held: {}, was: {} };
-      if (people.length <= p.length) h.pad = p[n].index; else if (n >= boards) h.pad = p[n - boards].index;
-      h.none = !touch.matches && h.pad < 0 && (!h.sets.length || h.sets[0] > 2);
+      var h = { who: who, sets: n < boards ? (people.length === 1 || boards === 1 ? [0, 1] : [n]) : [], held: {}, stick: {}, kind: '' };
+      var mine = p.filter(function (q, k) { return all ? k % people.length === n : k === n - boards; });
+      h.pads = mine.map(function (q) { return q.index; });
+      if (mine.length && (pad || !h.sets.length)) h.kind = brand(mine[0].id);
+      h.none = !touch.matches && !mine.length && (!h.sets.length || h.sets[0] > 2);
       out[who] = h;
     });
     return out;
   }
   function says(h) {
     if (touch.matches) return 'Touch';
-    if (h.none) return 'Needs a gamepad';
-    if (!h.sets.length) return 'Gamepad';
+    if (h.none) return 'Needs a controller';
+    if (h.kind || !h.sets.length) return 'Controller';
     return ['W A S D', 'Arrows', 'I J K L'][h.sets[0]];
+  }
+  function fingers() { return touch.matches && !pad; }             // playing by touch right now
+  function rings() { return !touch.matches || !!pad; }             // a chosen button should be marked
+  // One person, or one taking a turn, can use any controller. Otherwise everyone has their own.
+  function shared() { return turnwise() || hands.filter(Boolean).length < 2; }
+  // The names of someone's controls: drive, jump and place, move a piece, turn it, honk.
+  function names(h) {
+    var kind = shared() ? pad : h.kind, k = PADS[kind];
+    return k ? ['Stick', k[0], 'Stick', k[1], k[2]] : h.sets.length ? SETS[h.sets[0]].says : ['Stick', 'A', 'Stick', 'B', 'X'];
   }
   function person(who) { return !!hands[who]; }                    // someone at this device
   function far(who) { return !!(net && g && g.far[who]); }         // driven by another device
   function bot(who) { return !person(who) && !far(who); }          // a computer driver this device runs
   function human(who) { return person(who) || far(who) && g.kinds[who] === 'person'; }
   function guest() { return !!net && !net.host; }
-  function turnwise() { return touch.matches && !net; }            // passing one phone around
+  function turnwise() { return touch.matches && !net && !(g && g.together); } // passing one phone around, unless everyone has a controller
+  function playing() { return !paused && !$('help').open && ['pick', 'place', 'ready', 'drive'].indexOf(state) >= 0; }
 
   window.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
@@ -84,7 +101,7 @@
           if (a === 'says' || SETS[n][a].indexOf(e.code) < 0) return;
           used = true;
           if (e.repeat) return;
-          down[e.code] = true;
+          down[e.code] = true; if (h.kind) { h.kind = ''; relabel(); }
           if (a !== 'jump') press(h.who, a);
         });
       });
@@ -96,28 +113,147 @@
     if (e.code === 'Space' && ['pick', 'place', 'ready', 'drive'].indexOf(state) >= 0 && !paused) e.preventDefault();
   });
   function held(h, action) {
-    return !!h.held[action] || h.sets.some(function (n) { return SETS[n][action].some(function (k) { return down[k]; }); });
+    return !!h.held[action] || !!h.stick[action] || h.sets.some(function (n) { return SETS[n][action].some(function (k) { return down[k]; }); });
   }
-  function readPads() {
-    var list = gamepads();
-    hands.forEach(function (h) {
-      var p = list.filter(function (q) { return q.index === h.pad; })[0];
-      if (!p) return;
-      function b(n) { return p.buttons[n] && p.buttons[n].pressed; }
-      var x = p.axes[0] || 0, y = p.axes[1] || 0;
-      var now = { left: x < -0.4 || b(14), right: x > 0.4 || b(15), up: y < -0.5 || b(12), down: y > 0.5 || b(13), jump: b(0), ok: b(0), turn: b(1) || b(2) || b(3), honk: b(2), start: b(9) };
-      Object.keys(now).forEach(function (a) {
-        if (now[a] && !h.was[a]) {
-          if (a === 'start') { if (paused) resume(); else pause(); }
-          else if (paused || ['pick', 'place', 'ready', 'drive'].indexOf(state) < 0) { if (a === 'ok') { if ($('help').open) { unhelp(); return; } var m = document.querySelector('.panel:not([hidden]) .actions:not([hidden]):last-of-type .main') || document.querySelector('.panel:not([hidden]) .main'); if (m) m.click(); } }
-          else if (a !== 'jump') press(h.who, a);
+  // What was used last decides the words on screen, and whether the chosen button is marked.
+  function using(kind, at) {
+    padAt = kind ? at : -1;
+    if (pad === kind) return;
+    pad = kind; document.body.classList.toggle('pad', !!kind); relabel();
+  }
+  // Only changes words, never replaces a button, because this can happen in the middle of pressing one.
+  function relabel() {
+    if (state === 'menu') { var now = deal(setup); [].forEach.call($('drivers').querySelectorAll('.role'), function (b, i) { if (now[i]) label(b, i, seatWords(now, i)); }); }
+    if ($('help').open) helpText();
+    if (!g) return;
+    if (paused) pauseWords();
+    if (state === 'pick' && g.queue.length) mark(); else if (state === 'place') guide(); else if (state === 'ready' && !g.scouting) hint();
+  }
+  // Whose truck a controller moves right now.
+  function owner(index) {
+    if (!shared()) return hands.filter(function (h) { return h && h.pads.indexOf(index) >= 0; })[0];
+    if (!turnwise()) return hands.filter(Boolean)[0];
+    var h = state === 'pick' ? { who: g.queue[0] } : state === 'place' ? active()[0] : me();
+    return h && hands[h.who];
+  }
+  // A controller turns up in the middle of a game: whoever lost theirs gets it, or else someone who had none.
+  function plugged(p) {
+    if (state === 'menu') drivers();
+    if (!g || shared()) return;
+    var all = hands.filter(Boolean), h = all.filter(function (o) { return o.lost; })[0] || all.filter(function (o) { return !o.pads.length; }).pop();
+    if (!h) return;
+    h.pads.push(p.index); h.lost = false; h.kind = brand(p.id); relabel();
+  }
+  function unplugged(index) {
+    delete pads[index];
+    if (state === 'menu') { if (padAt === index) using(''); drivers(); return; }
+    var alone = shared(), h = g && !alone && owner(index), why = '';
+    if (padAt === index) { if (alone && g) why = 'Controller unplugged.'; using(''); }
+    if (h) {
+      h.pads = h.pads.filter(function (n) { return n !== index; });
+      if (!h.pads.length) {
+        h.lost = true; h.kind = ''; why = NAMES[h.who] + '’s controller was unplugged.';
+        if (!h.sets.length && !touch.matches) { // They get some keys, so they aren't left without any controls.
+          var two = hands.filter(function (o) { return o && o.sets.length > 1; })[0], used = [].concat.apply([], hands.filter(Boolean).map(function (o) { return o.sets; }));
+          h.sets = two ? [two.sets.pop()] : [0, 1, 2].filter(function (n) { return used.indexOf(n) < 0; }).slice(0, 1);
+          why += h.sets.length ? ' Plug it back in, or use ' + says(h) + '.' : ' Plug it back in to carry on.';
         }
-        if (a !== 'start') h.held[a] = now[a];
+        else if (touch.matches) why += ' Plug it back in, or use the screen.';
+        relabel();
+      }
+    }
+    if (!why) return;
+    if (net) { notice(why + (touch.matches ? ' The buttons on screen still work.' : ' The keyboard still works.')); setTimeout(function () { if (g) notice(''); }, 4000); } else pause(why);
+  }
+  var stick = '', again = 0, topmost = null, calm = 0;
+  function readPads(dt) {
+    var list = gamepads(), all = Object.keys(pads), best = null, far = 0, hits = [];
+    all.forEach(function (n) { if (!list.some(function (p) { return p.index === +n; })) unplugged(+n); });
+    hands.forEach(function (h) { h.stick = {}; });
+    if (window.top === window && !document.hasFocus()) return;
+    list.forEach(function (p) {
+      var fresh = !pads[p.index], st = pads[p.index] = pads[p.index] || { was: {}, stale: false }, was = st.was;
+      function b(n) { return !!(p.buttons[n] && p.buttons[n].pressed); }
+      // Worn sticks don't rest at zero, so the middle does nothing, and letting go takes a little more than starting.
+      function past(v, side) { return v > (was[side] ? 0.35 : 0.5); }
+      var x = b(15) - b(14), y = b(13) - b(12); if (!x && !y) { x = p.axes[0] || 0; y = p.axes[1] || 0; }
+      var size = Math.max(Math.abs(x), Math.abs(y)), mx = x, my = y;
+      if (state === 'pick') { if (Math.abs(x) >= Math.abs(y)) my = 0; else mx = 0; } // One way at a time.
+      var now = { left: past(-mx, 'left'), right: past(mx, 'right'), up: past(-my, 'up'), down: past(my, 'down'), jump: b(0), ok: b(0), turn: b(1) || b(2) || b(3), honk: b(2), back: b(1), start: b(9) };
+      st.was = now;
+      if (fresh) { st.stale = true; plugged(p); if (size > 0.5 || p.buttons.some(function (q) { return q.pressed; })) using(brand(p.id), p.index); return; } // Browsers hide a controller until it's used, so the first press only wakes it.
+      var hit = Object.keys(now).filter(function (a) { return now[a] && !was[a]; }), h = g && playing() && owner(p.index);
+      if (hit.length || size > 0.5) {
+        if (h && h.kind !== brand(p.id)) { h.kind = brand(p.id); if (!shared()) relabel(); }
+        using(brand(p.id), p.index);
+      }
+      if (hit.length) SOUND.wake();
+      if (!now.jump) st.stale = false;
+      if (size > far) { far = size; best = [x, y]; }
+      if (!playing()) { hit.forEach(function (a) { hits.push([a, st]); }); return; }
+      hit.forEach(function (a) {
+        if (a === 'start') pause(); else if (h && a !== 'jump' && a !== 'back' && playing()) press(h.who, a);
       });
-      h.was = now;
+      if (h) ['left', 'right', 'up', 'down', 'jump'].forEach(function (a) { if (now[a] && !(a === 'jump' && st.stale)) h.stick[a] = true; });
+    });
+    menuPads(dt, hits, best, far);
+  }
+
+  // Panels: the stick moves between buttons, the bottom button presses, and the right one goes back.
+  function panel() { return $('help').open ? $('help') : !$('paused').hidden ? $('paused') : document.querySelector('.panel:not([hidden])'); }
+  function choices(top) {
+    return [].filter.call(document.querySelectorAll('button, a, input'), function (e) {
+      var q = e.getBoundingClientRect(), extra = e.id === 'mute' || e.id === 'refresh';
+      if (!q.width || e.disabled || !extra && !top.contains(e)) return false;
+      return !extra || !$('help').open && e.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2));
     });
   }
-  function letGo() { down = {}; hands.forEach(function (h) { h.held = {}; }); $('steer').className = ''; $('jump').classList.remove('down'); }
+  function first(all) {
+    return ['help-close', 'resume', 'garage-done', 'start', 'online-start', 'host', 'pass-go', 'next', 'share-text', 'online-back'].map($).filter(function (e) { return all.indexOf(e) >= 0; })[0] || all[0];
+  }
+  function menuPads(dt, hits, best, far) {
+    var top = playing() ? null : panel(), was = stick, late = top && (top.id === 'scores' || top.id === 'pass');
+    stick = !best || far < (was ? 0.45 : 0.6) ? '' : Math.abs(best[0]) > Math.abs(best[1]) ? (best[0] > 0 ? 'right' : 'left') : best[1] > 0 ? 'down' : 'up';
+    // Whatever is still held when a panel opens does nothing there.
+    if (top !== topmost) { topmost = top; again = Infinity; calm = late ? 0.7 : 0; if (top) return; }
+    if (!top) return;
+    calm = Math.max(0, calm - dt);
+    // Scores arrive while people are still hammering Jump, so wait until they stop.
+    if (calm && hits.length) calm = Math.max(calm, 0.5);
+    if (calm || !pad) return;
+    var all = choices(top), at = all.indexOf(document.activeElement) < 0 ? null : document.activeElement;
+    if (!at && all.length) (at = first(all)).focus({ preventScroll: top.id === 'help' });
+    hits.forEach(function (hit) {
+      if (panel() !== top || playing()) return; // The last press already changed the screen.
+      if (hit[0] === 'ok') { hit[1].stale = true; if (at) at.click(); }
+      else if (hit[0] === 'start') { if (top.id === 'paused') resume(); else if (top.id === 'menu') $('start').click(); else pause(); }
+      else if (hit[0] === 'back') {
+        if (top.id === 'help') unhelp(); else if (top.id === 'paused') resume(); else if (top.id === 'garage') $('garage-done').click();
+        else if (top.id === 'online') { if (net) $('online-back').focus(); else $('online-back').click(); } // Leaving a lobby takes a second press.
+      }
+    });
+    if (panel() !== top || playing()) return;
+    if (top.id === 'help') { if (best && Math.abs(best[1]) > 0.3) top.scrollTop += best[1] * 900 * dt; }
+    else {
+      if (!stick) again = Infinity;
+      else if (stick !== was) { again = 0.4; at = move(all, at, stick) || at; }
+      else if ((again -= dt) <= 0) { again = 0.15; at = move(all, at, stick) || at; }
+    }
+  }
+  function move(all, from, to) {
+    if (!from) return null;
+    var best = null, least = Infinity, side = to === 'left' || to === 'right', sign = to === 'right' || to === 'down' ? 1 : -1, a = from.getBoundingClientRect();
+    all.forEach(function (e) {
+      if (e === from) return;
+      var b = e.getBoundingClientRect(), dx = (b.left + b.right - a.left - a.right) / 2, dy = (b.top + b.bottom - a.top - a.bottom) / 2, on = (side ? dx : dy) * sign, off = Math.abs(side ? dy : dx);
+      if (on > 8 && (!side || off < on * 2) && on + off * (side ? 3 : 0.3) < least) { least = on + off * (side ? 3 : 0.3); best = e; }
+    });
+    if (best) best.focus();
+    return best;
+  }
+  window.addEventListener('pointerdown', function () { using(''); }, true);
+  window.addEventListener('keydown', function () { using(''); }, true);
+  function letGo() { down = {}; hands.forEach(function (h) { h.held = {}; h.stick = {}; }); Object.keys(pads).forEach(function (n) { pads[n].stale = true; }); $('steer').className = ''; $('jump').classList.remove('down'); }
 
   // A press, as opposed to a hold.
   function press(who, action) {
@@ -167,17 +303,18 @@
     ['pick', 'pass', 'scores', 'paused', 'online', 'garage', 'placing', 'driving', 'banner', 'hud'].forEach(function (id) { show(id, id === 'hud'); });
     show('menu', true); show('refresh', web && BUILD > 0); freshen(); show('round', false); show('pause', false); $('chips').innerHTML = '';
     drivers(); stages(); SOUND.quiet();
-    if (!touch.matches) $('start').focus();
+    if (rings()) $('start').focus();
   }
+  function label(role, i, words) { role.lastChild.textContent = words; role.setAttribute('aria-label', NAMES[i] + ': ' + words + (role.disabled ? '' : '. Press to change.')); }
   // One driver: their truck, which opens the garage, and who drives it. `change` is missing if that's not up to this device.
   function card(i, s, words, mine, change) {
     var box = document.createElement('div'), look = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('b'), role = document.createElement('button'), d = document.createElement('small');
     box.className = 'card' + (s === 'off' ? ' off' : ''); box.style.setProperty('--of', COLORS[i]);
     look.type = role.type = 'button'; look.className = 'look'; role.className = 'role';
-    n.textContent = NAMES[i]; d.textContent = words; look.append(c, n); role.append(d); box.append(look, role); DRAW.truckIcon(c, i, 84);
+    n.textContent = NAMES[i]; look.append(c, n); role.append(d); box.append(look, role); DRAW.truckIcon(c, i, 84);
     look.disabled = !mine; look.setAttribute('aria-label', NAMES[i] + (mine ? ': choose a truck and color' : ''));
-    role.disabled = !change; role.setAttribute('aria-label', NAMES[i] + ': ' + words + (change ? '. Press to change.' : ''));
-    look.addEventListener('click', function () { fitting = i; garage(); if (!touch.matches) $('garage-done').focus(); });
+    role.disabled = !change; label(role, i, words);
+    look.addEventListener('click', function () { fitting = i; garage(); if (rings()) $('garage-done').focus(); });
     if (change) role.addEventListener('click', change);
     return box;
   }
@@ -222,15 +359,17 @@
   $('garage-done').addEventListener('click', function () {
     var who = fitting; fitting = -1; show('garage', false);
     if (net) { show('online', true); crew(); } else { show('menu', true); drivers(); }
-    if (!touch.matches) { var b = $(net ? 'crew' : 'drivers').querySelectorAll('.look')[who]; if (b) b.focus(); }
+    if (rings()) { var b = $(net ? 'crew' : 'drivers').querySelectorAll('.look')[who]; if (b) b.focus(); }
   });
+  function seatWords(dealt, i) {
+    var all = dealt.filter(Boolean);
+    return !touch.matches ? says(dealt[i]) : all.length > 1 ? 'Player ' + (all.indexOf(dealt[i]) + 1) : 'You';
+  }
   function drivers() {
     var box = $('drivers'), dealt = deal(setup), at = [].indexOf.call(box.querySelectorAll('button'), document.activeElement);
     box.innerHTML = '';
     setup.forEach(function (s, i) {
-      var words = s === 'person' ? (touch.matches ? 'You' : says(dealt[i])) : s === 'computer' ? 'Computer' : 'Not playing';
-      if (s === 'person' && touch.matches && dealt.filter(Boolean).length > 1) words = 'Player ' + (dealt.filter(Boolean).indexOf(dealt[i]) + 1);
-      box.appendChild(card(i, s, words, true, function () {
+      box.appendChild(card(i, s, s === 'person' ? seatWords(dealt, i) : s === 'computer' ? 'Computer' : 'Not playing', true, function () {
         var order = ['person', 'computer', 'off'], next = setup.slice();
         for (var k = order.indexOf(next[i]) + 1; ; k++) {
           next[i] = order[k % 3];
@@ -250,8 +389,6 @@
     b.addEventListener('click', function () { skill = s; save(SKILL_KEY, s); [].forEach.call($('skill').querySelectorAll('button'), function (o) { o.setAttribute('aria-pressed', o === b); }); });
     $('skill').appendChild(b);
   });
-  window.addEventListener('gamepadconnected', function () { if (state === 'menu') drivers(); });
-  window.addEventListener('gamepaddisconnected', function () { if (state === 'menu') drivers(); });
 
   // The stage chooser, in the menu and the host's lobby. The stage itself shows behind it.
   function visit(i) { trail = TRAILS[i] || TRAILS[0]; DRAW.enter(trail); document.body.classList.toggle('dark', !!window.BAD_ROAD_THEMES[trail.theme].night); }
@@ -306,6 +443,8 @@
   // `dealt` is the host's word on the round, for guests.
   function nextRound(dealt) {
     if (net && net.host) Object.keys(net.back).forEach(function (w) { seatBack(+w); NET.tell(net.ids[w], opening(+w)); });
+    // With a controller each, people around a tablet can all play at once.
+    if (touch.matches && !net) { hands = deal(g.kinds); var many = hands.filter(Boolean).length; g.together = many > 1 && gamepads().length >= many; }
     g.slow = 0; g.at = 0; g.left = dealt ? dealt.left : RULES.PICK;
     g.hands = (dealt ? dealt.hands : []).map(function (h) { return hand(h.who, h.kind); });
     g.round++; g.trucks = []; g.honks = {}; g.bumps = {}; puffs = []; pops = []; falls = [];
@@ -353,7 +492,7 @@
       b.type = 'button'; b.append(c, PIECES.on(trail, o.kind).name); b.disabled = !!o.taken || !mine; b.tabIndex = -1;
       b.style.setProperty('--of', COLORS[who]);
       if (o.taken) { b.className = 'taken'; b.style.setProperty('--by', COLORS[o.by]); }
-      else if (mine && i === g.at && !touch.matches) b.className = 'at';
+      else if (mine && i === g.at && !fingers()) b.className = 'at';
       b.addEventListener('click', function () { if (state === 'pick' && !paused && g.queue[0] === who && mine) take(who, i); });
       b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && mine && !o.taken && g.at !== i) { g.at = i; mark(); } });
       box.appendChild(b); DRAW.pieceIcon(c, o.kind);
@@ -362,9 +501,9 @@
   }
   function mark() {
     var mine = person(g.queue[0]);
-    [].forEach.call($('offers').children, function (b, i) { b.classList.toggle('at', mine && !touch.matches && i === g.at && !g.offers[i].taken); });
+    [].forEach.call($('offers').children, function (b, i) { b.classList.toggle('at', mine && !fingers() && i === g.at && !g.offers[i].taken); });
     var about = PIECES.on(trail, g.offers[g.at].kind);
-    $('pick-about').textContent = mine && !touch.matches ? about.about : '';
+    $('pick-about').textContent = mine && !fingers() ? about.about : '';
   }
   function look(way, quiet) {
     for (var n = 0; n < g.offers.length; n++) { g.at = (g.at + way + g.offers.length) % g.offers.length; if (!g.offers[g.at].taken) break; }
@@ -396,21 +535,23 @@
     var list = g.hands.filter(function (h) { return !h.done && !h.asked && person(h.who); });
     return turnwise() ? list.slice(0, 1) : list;
   }
+  // Fingers move whoever has no controller, if everyone else has one.
+  function touched() { var l = active(); return l.filter(function (h) { return !shared() && !hands[h.who].pads.length; })[0] || l[0]; }
   function guide() {
     var list = active(), h = list[0];
     show('placing', touch.matches && !!h && state === 'place');
     if (!h) { var b = g.hands.filter(function (p) { return !p.done; })[0]; if (b) say(human(b.who) && net ? 'Waiting for ' + NAMES[b.who] : NAMES[b.who] + ' is building'); return; }
     var name = PIECES.on(trail, h.kind).name, many = g.seats.filter(person).length > 1;
     show('turn', PIECES.KINDS[h.kind].turns > 1);
-    if (touch.matches) say((many ? NAMES[h.who] + ': place' : 'Place') + ' your piece', name + '. Drag to move it');
+    if (fingers()) say((many ? NAMES[h.who] + ': place' : 'Place') + ' your piece', name + '. Drag to move it');
     else if (list.length > 1) say('Place your pieces', keysFor(list));
     else say('Place your piece', PIECES.on(trail, h.kind).about + '<br>' + keysFor(list));
   }
   function keysFor(list) {
     return list.map(function (h) {
-      var d = hands[h.who], k = d.sets.length ? SETS[d.sets[0]].says : ['Stick', 'A', 'Stick', 'B'], turns = PIECES.KINDS[h.kind].turns > 1;
-      var mouse = d.who === g.seats.filter(person)[0] ? ' or mouse' : '';
-      return (list.length > 1 ? NAMES[h.who] + ': ' : '') + '<kbd>' + k[2] + '</kbd>' + mouse + ' move, <kbd>' + k[1] + '</kbd> place' + (turns ? ', <kbd>' + k[3] + '</kbd> turn' : '');
+      var d = hands[h.who], k = names(d), turns = PIECES.KINDS[h.kind].turns > 1;
+      var mouse = d.sets.length && k === SETS[d.sets[0]].says && d.who === g.seats.filter(person)[0] ? ' or mouse' : '';
+      return (list.length > 1 ? NAMES[h.who] + ': ' : '') + '<kbd>' + k[2] + '</kbd>' + mouse + ' move, <i><kbd>' + k[1] + '</kbd> place</i>' + (turns ? ', <i><kbd>' + k[3] + '</kbd> turn</i>' : '');
     }).join('<br>');
   }
   function say(head, more) { $('banner').innerHTML = '<strong>' + head + '</strong>' + (more ? '<span>' + more + '</span>' : ''); show('banner', true); }
@@ -534,9 +675,9 @@
   function hint() {
     var people = g.now.filter(person);
     if (!people.length) { say('Watch this'); return; }
-    if (touch.matches) { say('Get ready', 'Hold Jump to go higher'); return; }
+    if (fingers()) { say('Get ready', 'Hold Jump to go higher'); return; }
     say('Get ready', people.map(function (who) {
-      var d = hands[who], k = d.sets.length ? SETS[d.sets[0]].says : ['Stick', 'A'];
+      var d = hands[who], k = names(d);
       return (people.length > 1 ? NAMES[who] + ': ' : '') + '<kbd>' + k[0] + '</kbd> drive, <kbd>' + k[1] + '</kbd> jump';
     }).join('<br>') + (people.length === 1 ? ', hold it to go higher' : ''));
   }
@@ -654,7 +795,7 @@
     // A moment's grace, so a last press of Jump doesn't skip the scores.
     $('next').disabled = true;
     if (guest()) { $('next').textContent = 'Waiting for the host'; return; }
-    setTimeout(function () { $('next').disabled = false; if (state === 'scores' && !paused && !touch.matches) $('next').focus({ preventScroll: true }); }, 600);
+    setTimeout(function () { $('next').disabled = false; if (state === 'scores' && !paused && rings()) $('next').focus({ preventScroll: !pad }); }, 600);
   }
   $('next').addEventListener('click', function () { if (state !== 'scores' || guest()) return; SOUND.wake(); if (g.over) begin(); else nextRound(); });
   $('change').addEventListener('click', function () { if (net) lobby(); else menu(); });
@@ -681,23 +822,27 @@
   // ---------- Help ----------
 
   // Written from the rules, keys and pieces themselves, so it stays true when they change.
-  function help() {
+  function helpText() {
     function rows(list) { return '<table>' + list.map(function (r) { return '<tr><th scope="row">' + r[0] + '</th><td>' + r[1] + '</td></tr>'; }).join('') + '</table>'; }
     function key(k) { return '<kbd>' + k + '</kbd>'; }
     var out = '<ol><li><b>Pick</b> a piece. Whoever’s behind goes first. You get ' + RULES.PICK + ' seconds.</li><li><b>Place</b> it on the trail, to help yourself or to trap the others. You get ' + RULES.PLACE + ' seconds.</li><li><b>Drive</b> to the flag within ' + RULES.LIMIT + ' seconds.</li></ol>' +
       '<p>Pieces stay until someone blows them up. First to ' + RULES.TARGET + ' points wins.</p><h3>Points</h3>' +
       rows([['Reach the flag', '+3'], ['First there, or the only one', '+1'], ['Each rival your pieces wreck', '+1'], ['Everybody gets through', 'Nobody scores']]) + '<h3>Controls</h3>';
-    if (touch.matches) out += rows([['Pick', 'Tap a piece'], ['Place', 'Drag it, then press Place. Some pieces have a Turn button'], ['Drive', 'Hold the arrows'], ['Jump', 'Hold for a higher jump'], ['Honk', 'Just for fun']]);
+    var k = PADS[pad] || PADS.xbox;
+    if (pad && touch.matches) out += rows([['Pick', 'Stick, then ' + key(k[0])], ['Place', 'Stick, then ' + key(k[0]) + '. ' + key(k[1]) + ' turns some pieces'], ['Drive', 'Stick'], ['Jump', key(k[0]) + ', held for a higher jump'], ['Honk', key(k[2])], ['Pause', key(k[4])]]);
+    else if (touch.matches) out += rows([['Pick', 'Tap a piece'], ['Place', 'Drag it, then press Place. Some pieces have a Turn button'], ['Drive', 'Hold the arrows'], ['Jump', 'Hold for a higher jump'], ['Honk', 'Just for fun']]);
     else out += '<div class="keys-table"><table><tr><td></td><th scope="col">Drive</th><th scope="col">Jump, pick, place</th><th scope="col">Move a piece</th><th scope="col">Turn it</th><th scope="col">Honk</th></tr>' +
       SETS.map(function (s, i) { return '<tr><th scope="row">Player ' + (i + 1) + '</th>' + [0, 1, 2, 3, 4].map(function (n) { return '<td>' + key(s.says[n]) + '</td>'; }).join('') + '</tr>'; }).join('') +
-      '<tr><th scope="row">Gamepad</th><td>Stick</td><td>' + key('A') + '</td><td>Stick</td><td>' + key('B') + '</td><td>' + key('X') + '</td></tr></table></div><p>On your own, either of the first two sets works, and so does the mouse for pieces. ' + key('P') + ' pauses and ' + key('M') + ' mutes.</p>';
+      '<tr><th scope="row">Controller</th><td>Stick</td><td>' + key(k[0]) + '</td><td>Stick</td><td>' + key(k[1]) + '</td><td>' + key(k[2]) + '</td></tr></table></div><p>On your own, either of the first two sets works, and so does the mouse for pieces. ' + key('P') + ' pauses and ' + key('M') + ' mutes. On a controller, ' + key(k[4]) + ' pauses.</p>';
     out += '<p>Hold jump for longer to go higher. You can steer in the air.</p><h3>Pieces on ' + trail.name + '</h3><p>Every stage has its own.</p><div id="help-pieces"></div>';
     $('help-text').innerHTML = out;
     Object.keys(PIECES.KINDS).forEach(function (k) {
       var box = document.createElement('div'), c = document.createElement('canvas'), words = document.createElement('p'), name = document.createElement('b');
       name.textContent = PIECES.on(trail, k).name; words.append(name, PIECES.on(trail, k).about); box.append(c, words); $('help-pieces').appendChild(box); DRAW.pieceIcon(c, k);
     });
-    letGo(); $('help').showModal(); $('help').scrollTop = 0; $('help-title').focus({ preventScroll: true });
+  }
+  function help() {
+    helpText(); letGo(); $('help').showModal(); $('help').scrollTop = 0; $('help-title').focus({ preventScroll: true });
   }
   function unhelp() { if ($('help').open) $('help').close(); }
   [].forEach.call(document.querySelectorAll('.ask'), function (b) { b.addEventListener('click', help); });
@@ -706,19 +851,23 @@
 
   // ---------- Pausing and sound ----------
 
-  function pause() {
+  function pauseWords() {
+    $('keys').textContent = pauseWhy; if (pauseWhy) $('keys').append(document.createElement('br'));
+    $('keys').insertAdjacentHTML('beforeend', 'First to ' + RULES.TARGET + ' points wins.' + (pad ? ' <kbd>' + PADS[pad][4] + '</kbd> pause' : touch.matches ? '' : ' <kbd>M</kbd> sound, <kbd>P</kbd> pause') + (net ? '<br>The game carries on while this is open.' : ''));
+  }
+  var pauseWhy = '';
+  function pause(why) {
     if (paused || state === 'menu' || state === 'lobby' || state === 'scores' && (!net || g.over) || state === 'pass' || !g) return;
     paused = true; letGo(); if (!net) SOUND.quiet();
     $('paused-title').textContent = net ? 'Menu' : 'Paused'; $('quit').textContent = net ? 'Leave game' : 'Start over'; show('paused', true);
-    $('keys').innerHTML = touch.matches ? 'First to ' + RULES.TARGET + ' points wins.' : 'First to ' + RULES.TARGET + ' points wins. <kbd>M</kbd> sound, <kbd>P</kbd> pause';
-    if (net) $('keys').innerHTML += '<br>The game carries on while this is open.';
-    if (!touch.matches) $('resume').focus();
+    pauseWhy = typeof why === 'string' ? why : ''; pauseWords();
+    if (rings()) $('resume').focus();
   }
   function resume() { if (!paused) return; unhelp(); paused = false; last = 0; show('paused', false); SOUND.wake(); if (document.activeElement) document.activeElement.blur(); }
   function soundLabel() { $('mute').setAttribute('aria-pressed', SOUND.muted()); $('sound').textContent = SOUND.muted() ? 'Sound: off' : 'Sound: on'; }
   function toggleSound() { SOUND.mute(!SOUND.muted()); soundLabel(); }
   soundLabel();
-  $('mute').addEventListener('click', function () { toggleSound(); $('mute').blur(); }); $('sound').addEventListener('click', toggleSound);
+  $('mute').addEventListener('click', function () { toggleSound(); if (!pad) $('mute').blur(); }); $('sound').addEventListener('click', toggleSound);
   $('pause').addEventListener('click', pause); $('resume').addEventListener('click', resume); $('quit').addEventListener('click', function () { menu(); });
   $('start').addEventListener('click', begin);
   $('pass-go').addEventListener('click', function () { SOUND.wake(); line(); });
@@ -732,7 +881,7 @@
   function mouseHand() { var first = g && g.seats.filter(person)[0]; return state === 'place' && !paused && !touch.matches ? holding(first) : null; }
   canvas.addEventListener('pointermove', function (e) {
     if (drag && e.pointerId === drag.id) {
-      var h = active()[0];
+      var h = touched();
       if (state !== 'place' || !h || paused) return;
       h.x += (e.clientX - drag.x) / cam.s / C * 1.15; h.y += (e.clientY - drag.y) / cam.s / C * 1.15; drag.x = e.clientX; drag.y = e.clientY;
       var z = PIECES.size(h.kind, h.turn); h.x = clamp(h.x, 1, 47 - z.w); h.y = clamp(h.y, 2, 25 - z.h);
@@ -752,10 +901,10 @@
   });
   ['pointerup', 'pointercancel'].forEach(function (n) { canvas.addEventListener(n, function (e) { if (drag && e.pointerId === drag.id) drag = null; }); });
   canvas.addEventListener('wheel', function (e) { var m = mouseHand(); if (m && Date.now() - (m.spun || 0) > 250) { m.spun = Date.now(); turn(m); } }, { passive: true });
-  $('turn').addEventListener('click', function () { var h = active()[0]; if (h && state === 'place') turn(h); });
-  $('put').addEventListener('click', function () { var h = active()[0]; if (h && state === 'place') put(h); });
+  $('turn').addEventListener('click', function () { var h = touched(); if (h && state === 'place') turn(h); });
+  $('put').addEventListener('click', function () { var h = touched(); if (h && state === 'place') put(h); });
 
-  function me() { var w = g && g.now && g.now.filter(person)[0]; return w === undefined || w === null ? null : hands[w]; }
+  function me() { var l = g && g.now ? g.now.filter(person) : [], w = l.filter(function (n) { return !shared() && !hands[n].pads.length; })[0]; if (w === undefined) w = l[0]; return w === undefined || w === null ? null : hands[w]; }
   // One pad for both ways, so a thumb can slide across without lifting.
   var steer = $('steer'), steering = null;
   function aim(e) { var h = me(), r = steer.getBoundingClientRect(), right = e.clientX > r.left + r.width / 2; if (!h) return; h.held.left = !right; h.held.right = right; steer.className = right ? 'right' : 'left'; }
@@ -787,7 +936,7 @@
   function online(note, code) {
     menu(); state = 'lobby'; show('menu', false); show('online', true); show('choose', true); show('lobby', false);
     $('online-title').textContent = !note ? 'Play online' : code ? 'Couldn’t join' : 'Something went wrong'; $('online-note').className = note ? 'wrong' : ''; if (code) $('code').value = code; $('online-note').textContent = note || 'Everyone plays on their own device. One person hosts and invites up to three friends.';
-    if (!touch.matches) $('host').focus();
+    if (rings()) $('host').focus();
   }
   function waiting(title, note) { $('online-title').textContent = title; $('online-note').textContent = note; show('choose', false); show('lobby', true); show('invite', false); show('crew', false); show('online-start', false); }
   function hostGame(was) {
@@ -841,15 +990,18 @@
     $('online-note').textContent = net.host ? 'Send them the link, or tell them the code. Then come back here: friends can’t join while you’re in another app.' : 'Waiting for the host to start.';
     if (net.host) { $('the-code').textContent = net.code; show('copy-link', !!NET.link()); }
     crew();
+    // While connecting, Back was the only choice. A stray press shouldn't leave, or start before friends arrive.
+    if (pad && net.host) $(NET.link() && !Object.keys(net.ids).length ? 'copy-link' : 'online-start').focus();
   }
   function crew() {
     stages();
     if (net.host) Object.keys(net.ids).forEach(function (i) { NET.tell(net.ids[i], { t: 'lobby', seats: net.seats, looks: net.looks, stage: stage, you: +i }); });
-    var box = $('crew'); box.innerHTML = '';
+    var box = $('crew'), at = [].indexOf.call(box.querySelectorAll('button'), document.activeElement); box.innerHTML = '';
     net.seats.forEach(function (s, i) {
       var words = i === net.me ? 'You' : s === 'person' ? (i ? 'Friend' : 'Host') : s === 'computer' ? 'Computer' : 'Not playing';
       box.appendChild(card(i, s, words, i === net.me || net.host && s !== 'person', net.host && s !== 'person' && function () { net.seats[i] = s === 'computer' ? 'off' : 'computer'; crew(); $('crew').querySelectorAll('.role')[i].focus(); }));
     });
+    if (at >= 0) box.querySelectorAll('button')[at].focus(); // Friends arriving don't move the choice.
     if (fitting >= 0 && fitting !== net.me && net.seats[fitting] === 'person') { fitting = -1; show('garage', false); show('online', true); } // A friend took the seat being painted.
     garage();
     $('online-start').disabled = net.seats.filter(function (s) { return s !== 'off'; }).length < 2;
@@ -992,7 +1144,7 @@
   // The whole trail if it fits at a readable size. Otherwise follow whoever is building or driving.
   function aimCamera(dt) {
     var fit = Math.min(vw / 1920, vh / 1080), least = vh > vw ? 0.52 : 0.5, want = { s: fit }, foot = 0, spot = null;
-    if (touch.matches && (state === 'place' || state === 'ready' || state === 'drive')) foot = vh < 480 ? 62 : 116;
+    if (fingers() && (state === 'place' || state === 'ready' || state === 'drive')) foot = vh < 480 ? 62 : 116;
     if (fit < least && !shotAll) {
       if (state === 'place') { var h = active()[0] || g.hands.filter(function (p) { return !p.done; })[0]; if (h) { var z = PIECES.size(h.kind, h.turn); spot = [(h.x + z.w / 2) * C, (h.y + z.h / 2) * C, 0.5]; } }
       else if (g && g.now && (state === 'ready' || state === 'drive')) {
@@ -1074,7 +1226,7 @@
 
   function tick(now) {
     var dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
-    readPads();
+    readPads(dt);
     if (!paused || net) {
       clock += dt;
       if (g) hurry(dt); else show('timer', false);
