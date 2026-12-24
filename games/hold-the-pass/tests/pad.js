@@ -14,6 +14,7 @@ function check(ok, words) { if (!ok) fails++; console.log(ok ? 'ok   ' : 'FAIL '
       for (var i = 0; i < 17; i++) PAD.buttons.push({ pressed: false, value: 0 });
       navigator.getGamepads = function () { return [window.PAD, null]; };
     }, id);
+    await p.waitForTimeout(150);
     p.hit = async function (i, wait) { for (var on of [true, false]) { await p.evaluate(function (a) { PAD.buttons[a[0]].pressed = a[1]; }, [i, on]); await p.waitForTimeout(wait || 70); } };
     p.lean = async function (x, y, time) { await p.evaluate(function (a) { PAD.axes = a; }, [x, y, 0, 0]); await p.waitForTimeout(time || 90); if (time !== 0) await p.evaluate(function () { PAD.axes = [0.1, -0.12, 0, 0]; }); await p.waitForTimeout(70); };
     p.now = function () {
@@ -76,6 +77,11 @@ function check(ok, words) { if (!ok) fails++; console.log(ok ? 'ok   ' : 'FAIL '
   await p.keyboard.press('KeyF'); await p.keyboard.press('KeyF'); check(!(await p.now()).pad, 'touching the keyboard brings its words back'); await p.hit(5); check((await p.now()).pad, 'and the controller its own');
   await p.evaluate(function () { var e = new Event('gamepaddisconnected'); e.gamepad = PAD; window.PAD = null; window.dispatchEvent(e); }); check((await p.now()).state === 'paused', 'pulling the controller out pauses');
   await p.context().close();
+
+  // The front page opens games with A, which may still be down.
+  var c = await browser.newContext(); p = await c.newPage();
+  await p.addInitScript(function () { var g = { id: 'Xbox', index: 0, connected: true, axes: [0, 0], buttons: [{ pressed: true, value: 1 }] }; navigator.getGamepads = function () { return [g]; }; });
+  await p.goto(url); await p.waitForTimeout(1500); check(await p.evaluate(function () { return PASS_GAME.state(); }) === 'menu', 'a button held from the front page doesn’t start the game'); await c.close();
 
   // Losing while hammering A, then what the end screen offers.
   p = await open(1280, 720, 'Wireless Controller (Vendor: 054c)'); await p.hit(0); check(/L1/.test((await p.now()).keys), 'PlayStation names');

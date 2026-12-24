@@ -429,8 +429,9 @@
     var list = [], pressed = [], x = 0, y = 0, far = 0, arrows = false;
     if (window.top !== window || document.hasFocus()) try { list = [].filter.call(navigator.getGamepads(), function (p) { return p && p.connected; }); } catch (e) {}
     list.forEach(function (p) {
-      var was = held[p.index] || {}, now = {};
-      p.buttons.forEach(function (b, i) { now[i] = b.pressed || b.value > 0.5; if (now[i] && !was[i]) { using(brand(p.id)); pressed.push(i); } });
+      var was = held[p.index], now = {}, fresh = was || performance.now() > 900; // The press that opened this page has done its job.
+      was = was || {};
+      p.buttons.forEach(function (b, i) { now[i] = b.pressed || b.value > 0.5; if (now[i] && !was[i] && fresh) { using(brand(p.id)); pressed.push(i); } });
       held[p.index] = now;
       var ax = (now[15] ? 1 : 0) - (now[14] ? 1 : 0), ay = (now[13] ? 1 : 0) - (now[12] ? 1 : 0), by = !!(ax || ay);
       var sx = by ? ax : p.axes[0] || 0, sy = by ? ay : p.axes[1] || 0, l = Math.hypot(sx, sy);
