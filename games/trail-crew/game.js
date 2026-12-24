@@ -27,7 +27,7 @@
     var text = stored();
     if (text) try {
       var old = new S.World(JSON.parse(text));
-      old.trucks.slice().forEach(function (t) { if (t.id !== 1) old.leave(t.id); else { t.ix = t.iy = 0; t.remote = false; } });
+      old.trucks.slice().forEach(function (t) { if (t.id !== 1) old.leave(t.id); else { t.ix = t.iy = 0; delete t.remote; } });
       if (!old.truck(1)) old.join(1, '');
       return old;
     } catch (e) { console.warn('Trail Crew: could not read the saved game', e); }
@@ -75,12 +75,12 @@
   }
   function sketch() {
     var c = $('map').querySelector('canvas');
-    var wide = panel.clientWidth - 40, high = Math.max(180, root.clientHeight - 230), size = Math.min(wide, high * 0.94); reach();
+    var wide = $('map').clientWidth, high = Math.max(110, root.clientHeight - (root.clientHeight < 520 ? 178 : 230)), size = Math.min(wide, high * 0.94); reach();
     c.style.width = size + 'px'; c.style.marginInline = 'auto'; c.width = size * dpr; c.height = size * 1.06 * dpr; D.chart(c, w, me);
   }
   function finish() {
     state = 'over'; overAt = performance.now(); save(); SOUND.quiet(); SOUND.won();
-    show('over', 'Every trail is open!', 'It took ' + SHARE.clock(w.time) + '. You hauled ' + w.count.trips + ' loads, earned ' + dollars(w.count.earned) + ' and found ' + S.sum(w.photos) + ' of the 8 picture spots.', 'Keep driving', ['share', 'go', 'leave'].concat(guest() ? [] : ['fresh']));
+    show('over', 'Every trail is open!', 'It took ' + SHARE.clock(w.time) + '. You hauled ' + w.count.trips + (w.count.trips === 1 ? ' load, earned ' : ' loads, earned ') + dollars(w.count.earned) + ' and found ' + S.sum(w.photos) + ' of the 8 picture spots.', 'Keep driving', ['share', 'go', 'leave'].concat(guest() ? [] : ['fresh']));
     var c = document.createElement('canvas'); c.width = c.height = 675; D.chart(c, w, me);
     run = { time: w.time, earned: w.count.earned, photos: S.sum(w.photos), trips: w.count.trips, tows: w.count.tows, crew: w.trucks.length, map: c };
     $('recap').textContent = SHARE.text(run).split('\n').slice(2, 4).join('\n');

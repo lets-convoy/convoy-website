@@ -13,7 +13,7 @@
   // Everything for sale. cost[i] is the price in dollars of going from level i to i + 1, and `is` is what each level gives.
   var UP = {
     bed: { spot: 'garage', name: 'Bigger bed', cost: [30, 100, 240, 550, 1200], is: [6, 10, 16, 24, 36, 50], tell: 'Holds ' },
-    tank: { spot: 'garage', name: 'Bigger tank', cost: [40, 100, 220, 480, 950], is: [70, 115, 180, 270, 380, 520], tell: 'Gas ' },
+    tank: { spot: 'garage', name: 'Bigger tank', cost: [40, 100, 220, 420, 850], is: [70, 115, 185, 300, 400, 520], tell: 'Gas ' },
     engine: { spot: 'garage', name: 'Faster engine', cost: [35, 100, 260, 580, 1200], is: [4.2, 5, 5.9, 6.8, 7.7, 8.6], tell: 'Speed ', show: function (v) { return Math.round(v * 10); } },
     tools: { spot: 'garage', name: 'Better tools', cost: [35, 110, 270, 600, 1300], is: [1, 1.7, 3, 5, 8.5, 14], tell: 'Power ', show: function (v) { return Math.round(v * 10); } },
     unload: { spot: 'yard', name: 'Unloading crew', cost: [70, 300], is: [0.22, 0.09, 0.035], says: ['Unloads for you, anywhere in camp', 'Unloads even faster'] },
@@ -28,9 +28,9 @@
   };
   var ORDER = ['bed', 'tank', 'engine', 'tools', 'unload', 'pump', 'drums', 'splitter', 'crusher', 'stand', 'tents', 'helpers', 'rigs'];
   var GAS = 8;             // Cents for each unit of gas past the free fill.
-  var BLOCK = 1.75, TOUCH = 1.1, REACH = 2.5, NEAR = 3.4, SPOT = 1.6;
+  var BLOCK = 1.75, TOUCH = 1.1, REACH = 3.1, NEAR = 3.4, SPOT = 1.6;
   var CREW = 4;            // Most people in one world.
-  var YARD = MAP.spots.yard, PUMP = MAP.spots.pump, BAYS = [[-2.9, 10.4], [2.9, 10.4], [0, 12.4]], GATE = MAP.nodes[0];
+  var YARD = MAP.spots.yard, PUMP = MAP.spots.pump, BAYS = [[-2.9, 10.4], [2.9, 10.4], [2.1, 12.2]], GATE = MAP.nodes[0];
 
   function zeros() { return [0, 0, 0, 0, 0, 0]; }
   function sum(list) { return list.reduce(function (a, b) { return a + b; }, 0); }
@@ -452,7 +452,7 @@
     // Some always land within reach of the free fill, and a bigger crew gets more.
     if (near < 3 + this.trucks.length) spots = spots.filter(close); else if (out >= 7 + this.trucks.length) return;
     if (!spots.length) return;
-    var f = spots[Math.floor(this.roll() * spots.length)], n = 2 + Math.floor(this.roll() * 3), list = [];
+    var f = spots[Math.floor(this.roll() * spots.length)], n = 3 + Math.floor(this.roll() * 3), list = [];
     while (n--) { var k = f.grade * 2 + (this.roll() < 0.6 ? 0 : 1); list.push(k); this.count.made[k]++; }
     this.spill(f.x, f.y, list); this.piles[this.piles.length - 1].wind = 1;
     this.tell('wind', { x: f.x, y: f.y });
