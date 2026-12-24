@@ -298,6 +298,7 @@
   $('refresh').addEventListener('click', function () { location.replace(location.pathname + '?v=' + Date.now() + location.hash); });
 
   function menu() {
+    countEnd('left');
     if (guest()) stage = home; NET.close(); net = null; ticket(null); if (/^#join-/.test(location.hash)) address(''); notice(''); fitting = -1; DRAW.dress(trucks);
     state = 'menu'; g = null; hands = []; paused = false; shotAll = true;
     ['pick', 'pass', 'scores', 'paused', 'online', 'garage', 'placing', 'driving', 'banner', 'hud'].forEach(function (id) { show(id, id === 'hud'); });
@@ -414,6 +415,21 @@
 
   // ---------- A game ----------
 
+  // Anonymous counts, to learn where people stop. See the README.
+  function stats(what, a, b) { var c = window.CONVOY_STATS; if (c && c[what]) c[what](a, b); }
+  // The host may deal the same round twice, or send the start again, so this remembers the last round counted. 0 when no game is on.
+  var counted = 0;
+  function countRound() {
+    var players = g.kinds.filter(function (k) { return k === 'person'; }).length, data = { level: g.round, map: trail.theme };
+    if (counted && g.round >= counted) stats('reach', data);
+    else {
+      stats('start', Object.assign({ players: players }, data));
+      if (net) stats('event', 'played-online', { players: players });
+    }
+    counted = g.round;
+  }
+  function countEnd(how) { counted = 0; stats('end', how); }
+
   function begin() {
     if (guest()) return;
     visit(route());
@@ -454,7 +470,7 @@
     if (dealt) { g.round = dealt.round; g.points = dealt.points; g.pieces = dealt.pieces; g.world = PIECES.world(trail, g.pieces); }
     else if (net) NET.send(dealing());
     g.wait = 0.9; state = 'pick'; shotAll = true;
-    $('round').textContent = 'Round ' + g.round;
+    $('round').textContent = 'Round ' + g.round; countRound();
     show('banner', false); cards(); chips();
     if (dealt) { notice(''); NET.send({ t: 'here', round: g.round }); }
   }
@@ -790,6 +806,7 @@
     g.over = end;
     $('next').textContent = end ? 'Play again' : 'Next round'; show('change', end && !guest()); show('leave', end); show('end-share', end);
     if (end) {
+      countEnd(g.seats.some(function (w, i) { return person(w) && g.points[i] === most; }) ? 'won' : 'lost');
       g.result = { trail: trail.name, winners: won, rounds: g.history.map(function (h) { return DRAW.EMOJI[h] || h; }), points: g.seats.map(function (w, i) { return { name: NAMES[w], color: COLORS[w], ink: DRAW.INKS[w], points: g.points[i] }; }) };
       g.photo = null; $('recap').textContent = SHARE.recap(g.result); SOUND.fanfare();
     }
@@ -984,6 +1001,7 @@
 
   // Everyone waits here until the host starts. The host comes back here from the end screen.
   function lobby() {
+    countEnd('left');
     g = null; hands = []; paused = false; fitting = -1; state = 'lobby'; shotAll = true; letGo(); SOUND.quiet(); notice('');
     ['pick', 'scores', 'paused', 'placing', 'driving', 'banner', 'round', 'pause', 'choose', 'menu', 'garage'].forEach(function (id) { show(id, false); });
     $('chips').innerHTML = ''; show('online', true); show('lobby', true); show('crew', true);

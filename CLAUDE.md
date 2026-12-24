@@ -105,6 +105,21 @@ Build the rules and a script that plays them before drawing anything. The first 
 
 Like Wordle: a short emoji recap that gives nothing away, and a picture with the score. Phones get the share sheet, computers get the clipboard, and the button says "Copied!". Links go to the game's own page. Check that the recap fits a 320px-wide phone.
 
+## Counting how games go
+
+Every game sends anonymous counts to our own stats server, so we can see where real people stop. A new game isn't finished until it does too. The events, and what a level means in each game, are in `README.md` under "Counting visits".
+
+1. Load `../../assets/stats.js` in `index.html`, before the game's own files.
+2. Copy the small `stats()` helper from the README into `game.js`, and check its name isn't taken there.
+3. Call `start` when play begins, `reach` at each new level, and `end` when it's won, lost or left for the menu. Decide what a level is: the steps a player would say they got to.
+4. Leave closing the page, restarting, timing and Share to `stats.js`. It counts Share by the ids `share-text` and `share-picture`, so keep those.
+5. Add the game to the README's table of levels, and a line for it to `GAMES` in `assets/tests/stats-games.js`. That test fails for any game in `games.js` that isn't counted.
+
+- Don't count menus, demos behind the menu, or a guest rejoining the same online game.
+- Send few details, with few different values: fixed names and small whole numbers. **Never a name, a join code or anything typed.** If you count something new, say so in `privacy.html`.
+- The game must play the same when `stats.js` is missing or the server is down.
+- It only counts on letsconvoy.dev, so nothing shows up from a local copy. That isn't a bug.
+
 ## Trail Crew hooks
 
 The long version of Trail Crew opens and levels up its campsites by having people play short levels of the other games. `docs/trail-crew-hooks.md` explains the hook a game offers for that. Read it when adding a game, or when changing a game's test object, screens or `localStorage` names: Trail Crew watches them, so run `node games/trail-crew/long/tests/visits.js` afterwards.
@@ -129,7 +144,8 @@ Mind the Gap and Trail Crew do this. Devices connect directly through PeerJS, wh
 3. Look at screenshots, including with buttons held down. Tests don't notice ugly: one passed on 480 screens with the top bar at the bottom.
 4. Changed something in `assets/`? Check every game, and the front page.
 5. New game? Its card needs a 4:3 picture of real play with no buttons or scores in it. Space on the front page must still open Convoy.
-6. After pushing, check the live site. It takes a minute or so to update.
+6. New game, or changed how one starts or ends? Run `node assets/tests/stats-games.js <folder>`.
+7. After pushing, check the live site. It takes a minute or so to update.
 
 Testing traps:
 

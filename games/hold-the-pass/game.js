@@ -48,8 +48,11 @@
 
   // ---------- Screens ----------
 
+  // Anonymous counts, to learn where people stop. See the README.
+  function stats(what, a, b) { var c = window.CONVOY_STATS; if (c && c[what]) c[what](a, b); }
   function begin(chosen) {
     map = chosen; s = new SIM.Sim(map); state = 'playing'; root.classList.remove('menu');
+    stats('start', { level: 1, map: map.id });
     puffs = []; pops = []; picked = -1; hover = -1; tool = 'peak'; shake = 0; owed = 0; keys = false; finger = null;
     panel.hidden = true;
     resize(); hud(); tip();
@@ -65,6 +68,7 @@
     $('again').focus({ preventScroll: true });
   }
   function menu() {
+    stats('end', 'left');
     state = 'menu'; root.classList.add('menu'); tool = ''; picked = hover = -1; s = new SIM.Sim(map);
     resize(); hud(); tip();
     show('Hold the Pass', 'You are the mountain. Trucks want your summit. Stop them before they plant ten flags on it.', 'Start');
@@ -80,6 +84,7 @@
 
   var run = null, photo = null;
   function finish(how) {
+    stats('end', how);
     state = 'over'; endedAt = performance.now(); SOUND.quiet();
     var best = read('best-' + map.id), record = s.score > best, won = how === 'won';
     if (record) save('best-' + map.id, s.score);
@@ -182,7 +187,7 @@
   function remove() { if (picked >= 0 && state === 'playing' && s.remove(picked)) { SOUND.remove(); picked = -1; preview.key = ''; tip(); hud(); } }
   function send() {
     if (state !== 'playing' || !s.send()) return;
-    SOUND.wake(); SOUND.send();
+    SOUND.wake(); SOUND.send(); stats('reach', { level: s.wave, map: map.id });
     var names = {}, list = SIM.convoy(s.wave).split('');
     list.forEach(function (k) { names[k] = (names[k] || 0) + 1; });
     say('Convoy ' + s.wave, SIM.NEWS[s.wave] || Object.keys(names).map(function (k) { var n = names[k], t = SIM.TRUCKS[k].name.toLowerCase(); return n + ' ' + (n > 1 ? (t === 'buggy' ? 'buggies' : t + 's') : t); }).join(', '), 3);
@@ -533,7 +538,7 @@
   $('remove').addEventListener('click', remove);
   $('again').addEventListener('click', go);
   $('restart').addEventListener('click', menu);
-  $('more').addEventListener('click', function () { s.carryOn(); state = 'playing'; tool = 'peak'; panel.hidden = true; hud(); tip(); say('Winter came early', 'Convoys keep coming, tougher every time.', 4); });
+  $('more').addEventListener('click', function () { s.carryOn(); stats('start', { level: s.wave + 1, map: map.id, resumed: true }); state = 'playing'; tool = 'peak'; panel.hidden = true; hud(); tip(); say('Winter came early', 'Convoys keep coming, tougher every time.', 4); });
   // A clicked button gives the keyboard back to the mountain.
   root.addEventListener('pointerup', function (e) { setTimeout(function () { if (state === 'playing' && document.activeElement !== view) view.focus({ preventScroll: true }); }, 0); });
 

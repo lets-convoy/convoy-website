@@ -43,12 +43,20 @@
 
   // ---------- Screens ----------
 
+  // Anonymous counts, to learn where people stop. See the README.
+  function stats(what, a, b) { var c = window.CONVOY_STATS; if (c && c[what]) c[what](a, b); }
+  // How far the last truck has got, in tens. A run left after a roll says so.
+  function soFar() {
+    var last = Math.min.apply(null, s.trucks.map(function (t) { return t.body.x; })), from = Math.min.apply(null, trail.starts);
+    return { through: Math.floor(SIM.clamp((last - from) / (trail.finish - from), 0, 1) * 10) * 10, rewinds: s.rewinds, by: s.over === 'rolled' ? 'rolled' : undefined };
+  }
   function fresh() {
     s = new SIM.Sim(trail); held = {}; targets = []; choice = ''; puffs = []; told = {}; warned = {}; owed = 0; pan = { x: 0, y: 0 }; drag = null; quiet = 0; ending = 0; faced = 1; rest = { drive: true, reel: true };
     $('tip').hidden = true;
   }
   function begin() {
-    fresh(); state = 'playing'; root.classList.remove('menu', 'done'); panel.hidden = true;
+    stats('end', 'restarted');
+    fresh(); stats('start', { level: TRAILS.indexOf(trail) + 1 }, soFar); state = 'playing'; root.classList.remove('menu', 'done'); panel.hidden = true;
     look(); resize(); hud(); view.focus({ preventScroll: true });
   }
   function show(title, note, main) {
@@ -59,6 +67,7 @@
     $('main').focus({ preventScroll: true });
   }
   function menu() {
+    stats('end', 'left');
     fresh(); state = 'menu'; root.classList.add('menu'); root.classList.remove('done');
     resize();
     show('Winch Out', 'Get all three trucks over the pass. Drive what you can, winch what you can’t, and don’t roll one.', 'Start');
@@ -76,6 +85,7 @@
   var run = null, photo = null;
   function medals() { return TRAILS.map(function (t) { return SIM.clamp(read('marks-' + t.id), 0, 3); }); }
   function finish() {
+    stats('end', 'won');
     var r = s.result(), best = read('best-' + trail.id), record = r.score > best, n = TRAILS.indexOf(trail);
     state = 'over'; endedAt = performance.now(); SOUND.quiet(); root.classList.add('done');
     if (record) save('best-' + trail.id, r.score);

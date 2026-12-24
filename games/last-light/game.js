@@ -26,9 +26,13 @@
 
   // ---------- Screens ----------
 
+  // Anonymous counts, to learn where people stop. See the README.
+  function stats(what, a, b) { var c = window.CONVOY_STATS; if (c && c[what]) c[what](a, b); }
+  function started() { stats('start', { level: s.night, resumed: s.night > 1 || undefined }, function () { return { home: s.delivered }; }); }
   function begin() {
     s = new SIM.Sim(Math.floor(Math.random() * 4294967296));
     moment = null; start();
+    started();
   }
   // The start of the first night or any after it.
   function start() {
@@ -49,6 +53,7 @@
     if (main) $('again').focus({ preventScroll: true });
   }
   function menu() {
+    stats('end', 'left');
     state = 'menu'; root.classList.add('menu'); s = new SIM.Sim(Math.floor(Math.random() * 4294967296));
     var best = read('best'); trail = []; puffs = []; pops = []; bright = 1; dawnFor = 0;
     show('Last Light', 'Eight trucks are stranded in the dark. Find them and tow them home before your fuel runs out.' + (best ? ' Your best is ' + best.toLocaleString() + '.' : ''), 'Start');
@@ -79,7 +84,10 @@
   }
   function choose(i) {
     // A key or finger still down from driving mustn't pick one.
-    if (state !== 'choosing' || performance.now() - offeredAt < 450 || !s.choose(i)) return;
+    if (state !== 'choosing' || performance.now() - offeredAt < 450) return;
+    var what = s.choices[i];
+    if (!s.choose(i)) return;
+    stats('event', 'upgraded', { what: what });
     SOUND.upgrade();
     if (s.state === 'choosing') { offer(); s.events = s.events.filter(function (e) { return e.type !== 'offer'; }); return; }
     resume(); resize(); hud();
@@ -87,6 +95,7 @@
 
   var run = null, photo = null;
   function finish(won) {
+    stats('end', won ? 'won' : 'lost');
     state = 'over'; endedAt = performance.now(); calm = endedAt + 600; SOUND.quiet(); held = {}; stick = mouse = null;
     var best = read('best'), record = s.score > best;
     if (record) save('best', s.score);
@@ -111,7 +120,7 @@
     if (touch.matches && root.requestFullscreen && !document.fullscreenElement) try { root.requestFullscreen().catch(function () {}); } catch (e) {}
     begin();
   }
-  function nextNight() { if (state !== 'over' || !run.won || performance.now() - endedAt < 600) return; SOUND.wake(); s.carryOn(); start(); }
+  function nextNight() { if (state !== 'over' || !run.won || performance.now() - endedAt < 600) return; SOUND.wake(); s.carryOn(); start(); started(); }
   function say(title, words, time) {
     $('banner').firstChild.textContent = title; $('banner').lastChild.textContent = words || '';
     $('banner').hidden = false; bannerFor = time || 3;

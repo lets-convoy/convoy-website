@@ -29,6 +29,8 @@
 
   // ---------- Screens ----------
 
+  // Anonymous counts, to learn where people stop. See the README.
+  function stats(what, a, b) { var c = window.CONVOY_STATS; if (c && c[what]) c[what](a, b); }
   function resize() {
     W = root.clientWidth; H = root.clientHeight;
     if (!W || !H) return;
@@ -41,7 +43,8 @@
   function fresh(options) { s = new SIM.Sim(road, options); trail = []; puffs = []; pops = []; owed = 0; cam = null; landed = 0; showIn = 0; letGo(); }
 
   function begin() {
-    SOUND.wake();
+    SOUND.wake(); stats('end', 'restarted'); lostTo = undefined;
+    stats('start', { level: SIM.ROADS.indexOf(road) + 1 }, function () { return { home: s.trucks.length, by: lostTo, through: Math.floor(s.splits.length / s.road.splits.length * 10) * 10 }; });
     // Phones get the whole screen. A mouse needs no such thing.
     if (touch.matches && root.requestFullscreen && !document.fullscreenElement) try { root.requestFullscreen().catch(function () {}); } catch (e) {}
     best = readBest(road); driver = null; hinted = false;
@@ -60,6 +63,7 @@
     $('again').focus({ preventScroll: true });
   }
   function menu() {
+    stats('end', 'left');
     state = 'menu'; root.classList.add('menu'); preview();
     show('Switchback', 'Get the whole convoy down the mountain, fast. Every truck behind you drives your exact line, but longer trucks cut corners with their back wheels.', 'Start');
     $('roads').hidden = false; tiles();
@@ -80,8 +84,9 @@
     line: function (n) { return 'You ran too close to the edge, and the ' + n + ' followed you over it.'; },
     lead: function (n) { return 'You drove the ' + n + ' over the edge. Brake before the bend, not in it.'; }
   };
-  var run = null, photo = null, why = '';
+  var run = null, photo = null, why = '', lostTo; // lostTo: what the last lost truck was lost to, for the counts.
   function finish() {
+    stats('end', s.over === 'clean' ? 'won' : 'lost');
     state = 'over'; endedAt = performance.now(); calm = endedAt + 700; SOUND.quiet();
     var clean = s.over === 'clean', made = s.trucks.length, time = hundredths(s.clock) / 100, before = readBest(road), record = clean && (!before || time < before.time);
     var words, title;
@@ -139,7 +144,7 @@
       if (e.type === 'lost') {
         for (var i = 0; i < 9; i++) puff(e.x, e.y, 1.5);
         var name = SIM.TRUCKS[e.kind].name;
-        why = WHY[e.why](name);
+        why = WHY[e.why](name); lostTo = e.why;
         if (!shown) return;
         SOUND.over(); if (touch.matches && navigator.vibrate) navigator.vibrate([50, 40, 110]);
         say('Lost the ' + name, e.lead ? (e.left ? 'The next truck takes the lead.' : '') : e.why === 'cut' ? 'Its back wheels cut the corner.' : e.why === 'edge' ? 'The edge broke off under it.' : 'You ran too close to the edge.', 3);

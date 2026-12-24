@@ -28,6 +28,7 @@ Every game should:
 - Link back to the front page (`../../index.html`).
 - Start its saved keys (`localStorage`) with its own name. Every game shares one store.
 - Work with a keyboard and by touch, and have a mute button.
+- Be counted. See [Counting visits](#counting-visits).
 - Use Escape only to pause or leave full screen, never to quit.
 
 To let your game open and level up a Trail Crew campsite, see [docs/trail-crew-hooks.md](docs/trail-crew-hooks.md).
@@ -40,23 +41,48 @@ On top of page views, games send these events. Use the same names in every game,
 
 | Event | When | Details |
 | --- | --- | --- |
-| `game-started` | A run begins, "Drive again" included | `level` it starts at |
-| `level-reached` | A new level begins in the same run | `level` |
-| `run-ended` | A run is over, once per run | `how`: `won`, `lost`, `left` or `restarted`. `level`, `through` (how far into the level, 0 to 100 in tens) and, if lost, `by` (what to) |
+| `game-started` | A run begins, "Drive again" included | `level` it starts at. Where a game has them, `map`, `players`, and `resumed` if it carries on from a save or after a win |
+| `level-reached` | A new level begins in the same run | `level`, and `map` |
+| `run-ended` | A run is over, once per run | `how`: `won`, `lost`, `left` or `restarted`. `level`, and `minutes` it was on screen. Then what the game adds, listed below |
 | `shared` | A Share button is pressed | `what`: `text` or `picture` |
-| `played-online` | An online game starts, sent by each player | `players`: how many |
+| `played-online` | An online game starts, sent by each player. In Trail Crew, also when the host's crew grows | `players`: how many |
+| `upgraded` | An upgrade is chosen or bought, in Last Light and Trail Crew | `what` |
+| `camp-started`, `camp-done`, `camp-left` | A campsite's level is opened, met or given up, in Trail Crew's long version | `camp`, `level` |
 
-Every event also carries `input`: `touch`, `keyboard` or `controller`. The page's address says which game it was, so games don't send their name.
+Every event also carries `input`: `touch`, `keyboard` or `controller`. The page's address says which game it was, so games don't send their name. Games that Trail Crew opens in a frame carry `inside`: `trail-crew`, and don't count as visits.
+
+What a level is, and what else `run-ended` says:
+
+| Game | A level is | Also |
+| --- | --- | --- |
+| Convoy | A level | `through` it (0 to 100, in tens), and `by`: what it was lost to |
+| Hold the Pass | A convoy sent up the mountain | |
+| Mind the Gap | A round | |
+| Switchback | A road | `through`, `home`: trucks left, and `by`: how the last lost one went |
+| Last Light | A night. Surviving it is a win | `home`: trucks towed home |
+| Trail Boss | A puzzle | `hints`, and `extra` moves over the fewest |
+| Winch Out | A trail | `through`, `rewinds`, and `by`: `rolled`, if they gave up after a roll |
+| Supply Line | A piece of land | |
+| Trail Crew, quick | A tenth of the trails | |
+| Trail Crew, long | A map | `through` the newest map |
 
 How hard is level 12? Compare runs that ended there with runs that got there: `level-reached` 12 plus `game-started` 12. A run can end without `run-ended`, if a phone closes the page in the background, so the two never match exactly.
 
-To add it to a game, load `../../assets/stats.js` before the game, and send events like this. Ad blockers can remove the file, so always check it's there:
+To add it to a game, load `../../assets/stats.js` before the game's own files. Then put this in `game.js`. Ad blockers can remove the file, so games never call it directly:
 
-    if (window.CONVOY_STATS) window.CONVOY_STATS.event('game-started', { level: 1 });
+    // Anonymous counts, to learn where people stop. See the README.
+    function stats(what, a, b) { var c = window.CONVOY_STATS; if (c && c[what]) c[what](a, b); }
+
+    stats('start', { level: 1 }, function () { return { through: 40 }; }); // When play begins. The function is asked for details when the run ends.
+    stats('reach', { level: 2 });                                         // At each new level. Repeats are ignored.
+    stats('end', 'lost', { by: 'rock' });                                 // Or 'won', 'left' for going back to the menu, 'restarted'.
+    stats('event', 'upgraded', { what: 'bed' });                          // Anything else.
+
+`stats.js` does the rest: it ends a run when the page closes or a new one starts, times it, and counts presses of `#share-text` and `#share-picture`. Umami lists each detail separately, so send few, with few different values: fixed names and small whole numbers.
 
 **Never send anything a player typed, a name or a join code.** `stats.js` already leaves everything after `?` and `#` out of the address. If you count something new, update `privacy.html` too.
 
-`node assets/tests/stats.js` checks all this against a pretend server (needs Playwright). To leave your own visits out, press "Don't count me" on the privacy page, once on each device.
+`node assets/tests/stats.js` checks all this against a pretend server, and `node assets/tests/stats-games.js [folder]` plays every game in `games.js` and fails if one isn't counted (both need Playwright). To leave your own visits out, press "Don't count me" on the privacy page, once on each device.
 
 ## Convoy
 
