@@ -10,7 +10,7 @@
     push: 9, friction: 1, drag: 0.030, tuckDrag: 0.016, brake: 9, turn: 2.6, tuckTurn: 1.7, settle: 1.2, maxTurn: 1.45,
     hop: 4.2, gravity: 12, spin: 7.6, flip: 7.2, assist: 4.5, spinSlack: 0.65, flipSlack: 0.8, down: 1.3, safe: 1.4, radius: 0.35, fast: 18
   };
-  var BEAR = { speed: 19.5, side: 7.5, warn: 1.3, chase: 10, start: 11, lunge: 28, lungeFor: 0.6, rest: 3, reach: 1.1 };
+  var BEAR = { speed: 18.5, side: 7, warn: 1.3, chase: 8, start: 11, lunge: 28, lungeFor: 0.6, rest: 3, reach: 1.1 };
   var SCORE = {
     pace: 1600, drop: 2, place: [500, 250, 100, 50], fast: 30, crash: 150, caught: 600, catchPay: 250, trap: 40,
     spin: [0, 50, 110, 200, 320, 460], flip: [0, 170, 440, 800], grab: 60, grabRate: 110, rail: 70, gate: 70, close: 30,
@@ -108,7 +108,7 @@
     things.sort(function (a, b) { return a.y - b.y; });
     this.things = things;
     this.den = den || { kind: 'den', x: -HALF + 2, y: LENGTH * 0.55 };
-    this.bear = { state: 'asleep', x: this.den.x, y: this.den.y, t: 0, target: -1, lunge: 0, rest: 0, got: {} };
+    this.bear = { state: 'asleep', x: this.den.x, y: this.den.y, t: 0, target: -1, lunge: 0, rest: 0, got: {}, had: {} };
   }
   var R = Run.prototype;
 
@@ -254,65 +254,56 @@
     s.rail = p; s.air = false; s.grind = 0; this.say('grind', s);
   };
 
-  // The bear. whoever built the course may steer it: input.x from -1 to 1, and input.jump to lunge.
+  // The bear. Whoever built the course may steer it: input.x from -1 to 1, and input.jump to lunge.
+  // It hunts each skier once: after a chase it lies in wait for the next one past its den.
   R.stepBear = function (input, dt) {
     var b = this.bear, self = this;
     function free(s) { return !s.done && !b.got[s.id]; }
     function byId(id) { for (var i = 0; i < self.skiers.length; i++) if (self.skiers[i].id === id) return self.skiers[i]; return null; }
     if (b.state === 'asleep') {
-      var first = this.skiers.filter(function (s) { return free(s) && s.y > self.den.y + 3; })[0];
+      var first = this.skiers.filter(function (s) { return free(s) && !b.had[s.id] && s.y > self.den.y + 3; })[0];
       if (first) { b.state = 'warn'; b.t = BEAR.warn; b.target = first.id; this.say('wake', first); }
       return;
     }
-    if (b.state === 'gone') return;
     var s = byId(b.target);
     if (b.state === 'warn') {
       b.t -= dt;
-      if (b.t <= 0) { b.state = 'chase'; b.t = BEAR.chase; b.x = this.den.x; b.y = s.y - BEAR.start; this.say('chase', s); }
+      if (b.t <= 0) { b.state = 'chase'; b.t = BEAR.chase; b.x = this.den.x; b.y = s.y - BEAR.start; b.lunge = 0; b.had[s.id] = true; this.say('chase', s); }
       return;
     }
-    if (b.state === 'eat') {
-      b.t -= dt;
-      if (b.t > 0) return;
-      // Still hungry, if someone is coming.
-      var next = this.skiers.filter(function (o) { return free(o) && o.y > self.den.y && o.y < b.y + 25; })[0];
-      if (next) { b.state = 'warn'; b.t = BEAR.warn; b.target = next.id; this.say('wake', next); } else b.state = 'gone';
-      return;
-    }
-    // Chasing: after the nearest skier ahead.
-    var near = null;
-    this.skiers.forEach(function (o) { if (free(o) && o.y > b.y - 1 && (!near || o.y - b.y < near.y - b.y)) near = o; });
-    if (near) { s = near; b.target = s.id; }
+    if (b.state === 'eat') { b.t -= dt; if (b.t <= 0) b.state = 'asleep'; return; }
+    // Chasing: a skier who's down comes first, then the nearest one ahead. With nobody ahead it goes back for its own.
+    var down = null, near = null;
+    this.skiers.forEach(function (o) {
+      if (!free(o) || o.y < self.den.y) return;
+      if (o.down > 0 && (!down || Math.abs(o.y - b.y) < Math.abs(down.y - b.y))) down = o;
+      if (o.y > b.y - 1 && (!near || o.y < near.y)) near = o;
+    });
+    if (down || near) { s = down || near; b.target = s.id; b.had[s.id] = true; }
     b.t -= dt;
-    if (b.t <= 0 || !free(s)) { b.state = 'gone'; this.say('tired'); return; }
-    var steer = input ? clamp(input.x, -1, 1) : clamp((s.x - b.x) / 2, -0.8, 0.8);
+    if (b.t <= 0 || !free(s)) { b.state = 'asleep'; this.say('tired', s); return; }
+    var steer = input ? clamp(input.x, -1, 1) : clamp((s.x - b.x) / 2, -1, 1);
     if (b.rest > 0) b.rest -= dt;
-    var want = input ? input.jump : Math.abs(s.x - b.x) < 2 && s.y - b.y < 7;
+    var want = input ? input.jump : Math.abs(s.x - b.x) < 2 && s.y - b.y < 7 && s.y > b.y;
     if (want && b.rest <= 0 && b.lunge <= 0) { b.lunge = BEAR.lungeFor; b.rest = BEAR.rest; this.say('lunge', s); }
     var speed = BEAR.speed;
     if (b.lunge > 0) { b.lunge -= dt; speed = BEAR.lunge; }
     b.x = clamp(b.x + steer * BEAR.side * dt, -HALF, HALF);
-    b.y += speed * dt;
+    // It can't run past someone lying in the snow, or leave them behind: it pulls up level and comes for them.
+    if (s.down > 0 || s.y < b.y - 1) b.y += clamp(s.y - b.y, -speed * dt, speed * dt);
+    else b.y += speed * dt;
     // It never falls hopelessly behind.
     b.y = Math.max(b.y, s.y - BEAR.start - 5);
     for (var i = 0; i < this.skiers.length; i++) {
-      var o = this.skiers[i];
-      if (free(o) && o.z < 0.6 && !o.rail && o.safe - SKI.safe <= 0 && Math.hypot(o.x - b.x, o.y - b.y) < BEAR.reach + SKI.radius) {
-        b.got[o.id] = true; o.caught++;
-        o.safe = 0; this.crash(o, 'The bear got you'); o.crashes--; o.down = 3; o.safe = 3 + SKI.safe;
-        this.say('caught', o);
-        b.state = 'eat'; b.t = 2.5; b.lunge = 0;
-        return;
-      }
-    }
-    // A skier who has crashed is still fair game.
-    for (i = 0; i < this.skiers.length; i++) {
-      o = this.skiers[i];
-      if (free(o) && o.down > 0 && Math.hypot(o.x - b.x, o.y - b.y) < BEAR.reach + SKI.radius) {
-        b.got[o.id] = true; o.caught++; o.down = 3; o.safe = 3 + SKI.safe; this.say('caught', o);
-        b.state = 'eat'; b.t = 2.5; b.lunge = 0;
-        return;
-      }
+      var o = this.skiers[i], lying = o.down > 0;
+      // Up in the air, on a rail, or just back on their feet, a skier is safe.
+      if (!free(o) || Math.hypot(o.x - b.x, o.y - b.y) >= BEAR.reach + SKI.radius || !lying && (o.z >= 0.6 || o.rail || o.safe > SKI.safe)) continue;
+      b.got[o.id] = true; o.caught++;
+      if (!lying) { o.safe = 0; this.crash(o, 'The bear got you'); o.crashes--; }
+      o.down = 3; o.safe = 3 + SKI.safe;
+      this.say('caught', o);
+      b.state = 'eat'; b.t = 2.5; b.lunge = 0;
+      return;
     }
   };
 

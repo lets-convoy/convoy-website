@@ -12,7 +12,7 @@ A ski game with friends. Each round everyone builds a ski run, then everyone tri
 
 1. Everyone gets the same hand of pieces (jumps, rails, gates, trees, rocks, moguls, ice and a bear den) and 90 seconds to place them. Whatever is left is placed for them.
 2. Each run is skied by everyone except its builder. On one device, people take turns, and earlier turns come back as ghosts. The computer's skiers go with the first person.
-3. The builder steers the bear. If they don't touch anything, it hunts by itself.
+3. The builder steers the bear. Whenever they aren't touching anything, it hunts by itself. It chases each skier once, goes for anyone who has crashed, then waits for the next one past its den.
 
 A game is 3 rounds, or 2 with four or five skiers.
 

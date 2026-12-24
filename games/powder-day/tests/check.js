@@ -8,6 +8,17 @@ function ski(course, style, level, seed, par, solo) {
   while (!run.over) { inputs[0] = bot ? bot.step(run, run.skiers[0], SIM.STEP) : { x: 0, y: 0 }; run.step(inputs); run.events.length = 0; }
   return SIM.standings([SIM.result(run.skiers[0], par)])[0];
 }
+// Crash anywhere on the slope during a chase, or just before it, and the bear still comes for you.
+[-12, 0, 12].forEach(function (x) {
+  ['warn', 'chase'].forEach(function (when) {
+    var run = new SIM.Run({ pieces: [{ kind: 'den', x: 13, y: 120 }] }, [0]), done = false, s = run.skiers[0];
+    while (!run.over && !s.caught) {
+      if (!done && run.bear.state === when) { done = true; run.crash(s, 'test'); s.x = x; }
+      run.step({}); run.events.length = 0;
+    }
+    if (!s.caught) { console.log('the bear missed a skier who crashed at', x, 'during the', when); failed++; }
+  });
+});
 var table = {};
 ['race', 'mix', 'trick', 'idle'].forEach(function (style) {
   ['expert', 'normal', 'easy'].forEach(function (level) { table[style + ' ' + level] = { total: 0, time: 0, style: 0, speed: 0, crashes: 0, caught: 0, wins: 0 }; });

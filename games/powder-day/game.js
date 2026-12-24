@@ -226,7 +226,7 @@
     var course = match.courses[match.course], ids = course.queue.shift(), owner = course.owner;
     var me = match.players[ids[0]].cpu ? -1 : ids[0], driver = match.players[owner].cpu ? -1 : owner;
     var run = new SIM.Run(course.course, ids);
-    heat = { run: run, me: me, driver: driver, bots: {}, count: 2.4, ended: 0, bearUsed: false, trace: {}, tick: 0, said: {} };
+    heat = { run: run, me: me, driver: driver, bots: {}, count: 2.4, ended: 0, steering: 0, trace: {}, tick: 0, said: {} };
     ids.forEach(function (i) { heat.trace[i] = []; if (match.players[i].cpu) heat.bots[i] = new BOTS.Skier(STYLES[i], 'normal', match.seed + match.round * 17 + i * 5 + match.course); });
     state = 'ready'; $('hud').hidden = $('touch').hidden = true; puffs = []; pops = []; tracks = [];
     skiView(); v.camX = 0; v.camY = 4; follow(1);
@@ -280,9 +280,9 @@
       var b = two ? keyInput('bear') : mix(keyInput('all'), touchInput());
       var p = list[two ? 1 : 0];
       if (p) b = mix(b, padInput(p));
-      // Until the builder touches something, the bear hunts by itself.
-      if (b.x || b.jump) heat.bearUsed = true;
-      if (heat.bearUsed) bear = b;
+      // Whenever the builder isn't touching anything, the bear hunts by itself.
+      if (b.x || b.jump) heat.steering = 1.5;
+      if (heat.steering > 0) { heat.steering -= SIM.STEP; bear = b; }
     }
     return { mine: mine, bear: bear };
   }
@@ -428,7 +428,7 @@
     else if (e.type === 'wake') { SOUND.wake_bear(); banner(mine ? 'Something’s waking up behind you' : e.who >= 0 && heat.me < 0 ? 'The bear is up' : 'The bear is up', 1.6, true); }
     else if (e.type === 'chase') { if (mine) banner('Bear! Tuck or dodge', 1.8, true); }
     else if (e.type === 'caught') { SOUND.caught(); shake = 1; banner(mine ? 'The bear got you' : 'The bear got ' + name(e.who), 2, true); for (i = 0; i < 20; i++) puff(s.x, s.y, 1.4); }
-    else if (e.type === 'tired') banner(heat.me >= 0 ? 'You lost the bear' : 'The bear gave up', 1.4);
+    else if (e.type === 'tired') { if (mine) banner('You lost the bear', 1.4); else if (heat.me < 0) banner('The bear gave up', 1.4); }
     else if (e.type === 'finish' && mine) { banner('Down in ' + s.time.toFixed(1) + ' seconds', 2); SOUND.bank(); }
   }
 
