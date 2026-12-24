@@ -46,6 +46,16 @@
 
   // ---------- Screens ----------
 
+  // Anonymous counts, to learn where people stop. See the README.
+  function stats(what, a, b) { var c = window.CONVOY_STATS; if (c && c[what]) c[what](a, b); }
+  // A level is a map here.
+  function mark() { return w.reached + 1; }
+  var rejoined = false; // Back with a host who had dropped out: the same run, not a new one.
+  function started() {
+    if (rejoined) { rejoined = false; return; }
+    stats('start', { level: mark(), resumed: !guest() && w.time > 5 || undefined, plus: w.plus || undefined }, function () { return { through: w.map === w.reached ? Math.floor(w.cleared / M.blocks.length * 10) * 10 : undefined }; });
+    if (guest()) stats('event', 'played-online', { players: w.trucks.length });
+  }
   var PARTS = ['map', 'maps', 'invite', 'crew', 'join', 'share', 'host', 'tow', 'together', 'plus', 'fresh', 'back', 'leave', 'keys', 'go'];
   function show(what, title, note, main, parts) {
     page = what; $('versions').hidden = what !== 'menu' || !!net; $('title').textContent = title; $('note').textContent = note; $('go').textContent = main;
@@ -55,6 +65,7 @@
     if (!touch.matches || pad) (parts.indexOf('go') < 0 ? $('back') : $('go')).focus({ preventScroll: true });
   }
   function menu(note) {
+    stats('end', 'left'); rejoined = false;
     V.close();
     if (net) { NET.close(); net = null; }
     try { if (/^#join-/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
@@ -66,7 +77,7 @@
   }
   function play() {
     SOUND.wake();
-    if (state === 'menu') { SOUND.start(); shown = w.money; var t = mine(); if (t) { cam.x = t.x; cam.y = t.y; } said = {}; cardKey = ''; tipKey = ''; tipFor = 0; $('tip').hidden = true; $('shot').hidden = true; }
+    if (state === 'menu') { started(); SOUND.start(); shown = w.money; var t = mine(); if (t) { cam.x = t.x; cam.y = t.y; } said = {}; cardKey = ''; tipKey = ''; tipFor = 0; $('tip').hidden = true; $('shot').hidden = true; }
     state = 'playing'; root.classList.remove('menu'); panel.hidden = true; last = 0; owed = 0; page = '';
     if (touch.matches && web && root.requestFullscreen && !document.fullscreenElement) try { root.requestFullscreen().catch(function () {}); } catch (e) {}
     view.focus({ preventScroll: true });
@@ -101,6 +112,7 @@
     c.style.width = size + 'px'; c.style.marginInline = 'auto'; c.width = size * dpr; c.height = size * 1.06 * dpr; D.chart(c, w, me);
   }
   function finish() {
+    stats('end', 'won');
     state = 'over'; overAt = performance.now(); save(); finished(w); SOUND.quiet(); SOUND.won();
     show('over', 'Every trail is open!', 'It took ' + SHARE.clock(w.time) + '. You hauled ' + w.count.trips + (w.count.trips === 1 ? ' load, earned ' : ' loads, earned ') + dollars(w.count.earned) + ' and found ' + found() + ' of the ' + M.pictures + ' campsites.', 'Keep driving', ['share', 'go', 'leave'].concat(guest() ? [] : ['plus', 'fresh']));
     var c = document.createElement('canvas'); c.width = c.height = 675; D.chart(c, w, me);
@@ -214,14 +226,16 @@
   function playLevel(id, n, crew) {
     save(); state = 'visit'; keys = {}; stick = null; SOUND.quiet();
     var lead = trip && trip.lead, follow = crew && crew.join;
+    function camp(what) { if (!follow) stats('event', 'camp-' + what, { camp: id, level: n }); }
+    camp('started');
     V.open(id, n, SOUND.muted(), function (shot) {
-      var url = V.picture(id, n, shot, me, D.portrait);
+      var url = V.picture(id, n, shot, me, D.portrait); camp('done');
       try { localStorage.setItem(KEY + '-pic-' + id, url); } catch (e) {}
       // Whoever started it is at the campsite, so the level counts once, through them.
       if (lead) NET.send({ t: 'visit', what: 'done' });
       if (!follow) { if (guest()) NET.send({ t: 'do', a: 'unlock', x: id }); else w.act(me, 'unlock', id); }
       trip = null; save(); V.show(id, n, url, back);
-    }, function () { if (lead) NET.send({ t: 'visit', what: 'end' }); trip = null; back(); }, crew);
+    }, function () { camp('left'); if (lead) NET.send({ t: 'visit', what: 'end' }); trip = null; back(); }, crew);
   }
   // News of a crew mate's level. Nothing in it is taken on trust.
   function hearVisit(m) {
@@ -316,7 +330,7 @@
         if (e.what !== 'sell') chips(e.x, e.y, e.clean ? 9 : 3, e.what === 'break' && M.blocks[e.i] ? D.LOOK[M.blocks[e.i].kind][1] : wood ? '#93603A' : '#8FA3AB');
         if (e.clean && e.who === me && e.streak > 1) word(e.x + 1.4, e.y - 0.6, e.streak >= S.BEAT.most ? 'Max!' : '×' + (S.BEAT.clean * (1 + e.streak * S.BEAT.each)).toFixed(1), '#E0A23A');
       }
-      else if (e.type === 'moved') { reachKey = ''; cardKey = ''; fx = []; swungAt = -9; var t0 = mine(); if (t0) { cam.x = t0.x; cam.y = t0.y; } tip('Welcome to ' + M.name + '.', 4); SOUND.open(); save(); }
+      else if (e.type === 'moved') { stats('reach', { level: mark() }); reachKey = ''; cardKey = ''; fx = []; swungAt = -9; var t0 = mine(); if (t0) { cam.x = t0.x; cam.y = t0.y; } tip('Welcome to ' + M.name + '.', 4); SOUND.open(); save(); }
       else if (e.type === 'mapped') { SOUND.won(); save(); if (guest()) tip('Every trail here is open! The host picks when to move on.', 8); else askedMap = clock + 1.6; }
       else if (e.type === 'move') { if (close) { if (e.kind !== undefined) fx.push({ type: 'fly', x: e.x, y: e.y, u: e.u, v: e.v, kind: e.kind, age: 0, life: 0.26 }); SOUND.load(); } }
       else if (e.type === 'unload') { if (close) { SOUND.unload(!(e.kind % 2)); fx.push({ type: 'fly', x: e.x, y: e.y, u: -5.8, v: e.kind % 2 ? -3 : -4.9, kind: e.kind, age: 0, life: 0.3 }); } }
@@ -324,7 +338,7 @@
       else if (e.type === 'open') { SOUND.open(); puff(e.x, e.y, 22, 3); if (close) shake = 1; if (w.cleared < M.blocks.length) tip(w.cleared === 1 ? 'That trail is open for good.' : 'Trail open. ' + w.cleared + ' of ' + M.blocks.length + '.', 3); save(); }
       else if (e.type === 'photo') { SOUND.photo(); pic(e.i); save(); }
       else if (e.type === 'stars') { SOUND.photo(); tip(V.list[e.camp].camp + ' is level ' + e.n + '. There’s more to build there.', 4); save(); }
-      else if (e.type === 'bought') { SOUND.buy(); var u = S.UP[e.id], s = M.spots[u.spot] || [mine().x, mine().y]; word(s[0], s[1] - 0.4, SITES[e.id] + '!'); puff(s[0], s[1], 12, 2.6); save(); }
+      else if (e.type === 'bought') { if (!guest()) stats('event', 'upgraded', { what: e.id }); SOUND.buy(); var u = S.UP[e.id], s = M.spots[u.spot] || [mine().x, mine().y]; word(s[0], s[1] - 0.4, SITES[e.id] + '!'); puff(s[0], s[1], 12, 2.6); save(); }
       else if (e.type === 'hired') { if (e.cents) word(e.x, e.y, '−' + dollars(e.cents + 99) + ' gas'); }
       else if (e.type === 'gas') { word(e.x, e.y, '+' + e.n + ' gas'); SOUND.gas(); }
       else if (!self) return;
@@ -467,6 +481,7 @@
       joined: function (id) {
         for (var n = 2; w.truck(n); n++);
         var t = w.join(n, nick(n)); t.remote = true; net.ids[id] = n; w.changed();
+        if (w.trucks.length > (net.most || 1)) { net.most = w.trucks.length; stats('event', 'played-online', { players: net.most }); }
         NET.tell(id, { t: 'welcome', you: n, all: w.save() });
         tip(nick(n) + ' joined your crew.', 4); SOUND.buy(); people();
       },
@@ -501,13 +516,13 @@
     code = NET.clean(code);
     if (code.length < 6) { together('The code is six letters.'); $('join-code').focus(); return; }
     if (net) endNet();
-    if (state !== 'menu') save();
+    if (state !== 'menu') { save(); stats('end', 'left'); }
     show('joining', 'Joining ' + code, 'Looking for the game.', '', ['back']);
     try { history.replaceState(null, '', location.pathname + location.search + '#join-' + code); } catch (e) {}
     net = { host: false, code: code, wait: 0 };
     NET.join(code, {
       // A host whose page is reloading usually comes back, so wait for them.
-      lost: function (why) { if (why === 'gone') { state = 'menu'; root.classList.add('menu'); joinGame(code); $('note').textContent = 'Lost the host. Waiting for them to come back.'; return; } net = null; menu(); together(WHY[why] || WHY.unreachable); $('join-code').value = code; },
+      lost: function (why) { if (why === 'gone') { rejoined = true; state = 'menu'; root.classList.add('menu'); joinGame(code); $('note').textContent = 'Lost the host. Waiting for them to come back.'; return; } net = null; menu(); together(WHY[why] || WHY.unreachable); $('join-code').value = code; },
       missing: function () { if (page === 'joining') $('note').textContent = 'Waiting for the host, who may have switched apps to send the link. You’ll join as soon as they’re back in the game.'; },
       stale: function () { if (page === 'joining') $('note').textContent = WHY.version; },
       aside: function (id, away) { tip(away ? 'The host has stepped away, so everything waits for them.' : '', away ? 60 : 0); },
@@ -660,10 +675,10 @@
   $('join').addEventListener('submit', function (e) { e.preventDefault(); joinGame($('join-code').value); });
   $('tow').addEventListener('click', function () { play(); ask('tow'); });
   // Starting over takes two presses.
-  $('fresh').addEventListener('click', function () { var b = $('fresh'); if (!b.sure) { b.sure = true; b.textContent = 'Erase everything?'; return; } if (net) endNet(); store(null); w = fresh(); me = 1; state = 'menu'; reachKey = ''; play(); save(); });
+  $('fresh').addEventListener('click', function () { var b = $('fresh'); if (!b.sure) { b.sure = true; b.textContent = 'Erase everything?'; return; } stats('end', 'restarted'); if (net) endNet(); store(null); w = fresh(); me = 1; state = 'menu'; reachKey = ''; play(); save(); });
   $('plus').addEventListener('click', function () {
     var b = $('plus'); if (w.time > 5 && !b.sure) { b.sure = true; b.textContent = 'Erase this game and start?'; return; }
-    if (net) endNet(); store(null); w = new S.World(); w.newPlus(); w.join(1, ''); me = 1; state = 'menu'; reachKey = ''; play(); save();
+    stats('end', 'restarted'); if (net) endNet(); store(null); w = new S.World(); w.newPlus(); w.join(1, ''); me = 1; state = 'menu'; reachKey = ''; play(); save();
     tip('New Game+. Everything is yours but the helpers, who cost more to hire. Change maps from the trail map at camp.', 8);
   });
   $('leave').addEventListener('click', save);

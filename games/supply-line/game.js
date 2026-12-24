@@ -97,6 +97,9 @@
 
   // ---------- Screens ----------
 
+  // Anonymous counts, to learn where people stop. See the README.
+  function stats(what, a, b) { var c = window.CONVOY_STATS; if (c && c[what]) c[what](a, b); }
+  function started(again) { stats('start', { level: s.stage + 1, map: region.id, resumed: again || undefined }); }
   function demo() {
     var d = region.demo, g = new SIM.Sim(region, 1), W = g.W;
     g.stage = region.tiles[0].stages.length - 1; // The first tile, at its busiest.
@@ -113,11 +116,11 @@
   }
   function clean() { bodies = {}; puffs = []; pops = []; stopped = {}; jams = []; queues = {}; drops = []; undo = []; picked = null; stroke = null; hover = -1; aim = null; grip = -1; keys = false; glide = null; owed = 0; note = ''; noteFor = 0; crossing = -1; wonAt = 0; unseen = false; infoKey = goalKey = ''; }
   function begin(old) {
-    clean();
+    stats('end', 'restarted'); clean();
     s = old && SIM.load(old.sim) || new SIM.Sim(region, 1 + Math.floor(Math.random() * 1e9));
     lesson = old ? old.lesson : 0; seen = old ? old.seen || {} : {}; drops = old && old.drops || []; speed = 1; $('fast').textContent = '1×';
+    state = 'playing'; root.classList.remove('menu'); panel.hidden = true; room = null; last = 0; started(!!old);
     if (s.won) SCORES.drop(); else SCORES.start({ board: 'supply-line-' + region.id, time: true, saved: true, again: !!old, read: function () { return s.time * 100; } });
-    state = 'playing'; root.classList.remove('menu'); panel.hidden = true; room = null; last = 0;
     tools(); choose('road', true); resize(); hud();
     if (!old) say(region.name, job().hello, 4);
     canvas.focus({ preventScroll: true });
@@ -147,6 +150,7 @@
     });
   }
   function menu() {
+    stats('end', 'left');
     SCORES.drop();
     state = 'menu'; root.classList.add('menu'); clean(); s = demo(); room = null; resize();
     saved = kept();
@@ -173,6 +177,7 @@
 
   var run = null, photo = null, before = 0; // before: the best time until this one.
   function finish() {
+    stats('end', 'won');
     SCORES.finish(s.won * 100);
     state = 'over'; endedAt = performance.now(); SOUND.quiet(); picked = stroke = null; hover = -1; noteFor = 0; info();
     unseen = true;
@@ -206,7 +211,7 @@
   function go() {
     SOUND.wake();
     if (state === 'paused') { resume(); return; }
-    if (state === 'over') { if (performance.now() - endedAt < 500) return; resume(); return; }
+    if (state === 'over') { if (performance.now() - endedAt < 500) return; started(true); resume(); return; }
     // Phones get the whole screen. A mouse needs no such thing.
     if (touch.matches && root.requestFullscreen && !document.fullscreenElement) try { root.requestFullscreen().catch(function () {}); } catch (e) {}
     begin(saved);
@@ -232,7 +237,7 @@
   function hud() {
     var g = s.stageNow(), site = s.buildings[s.site], key = s.stage;
     if (key !== goalKey) {
-      goalKey = key; $('needs').textContent = '';
+      goalKey = key; stats('reach', { level: key + 1, map: region.id }); $('needs').textContent = '';
       $('stage-name').textContent = (g.tile + 1) + (g.tile < 4 ? '/4 ' : ' ') + cap(job().thing) + ': ' + g.name.toLowerCase();
       Object.keys(g.needs).forEach(function (n) { var e = make('span', '', $('needs')); picto(n, e); make('b', '', e); e.title = GOODS[n].name; e.dataset.good = n; });
     }
