@@ -539,7 +539,7 @@
   var PADS = {
     xbox: ['A', 'B', 'X', 'Y', 'View', 'Menu', 'RB', 'LB'], sony: ['✕', '○', '□', '△', 'Create', 'Options', 'R1', 'L1'], nintendo: ['B', 'A', 'Y', 'X', '−', '+', 'R', 'L']
   };
-  var pad = '', lean = { x: 0, y: 0, n: 0 }, held = {}, way = '', again = 0, words = $('keys').innerHTML;
+  var pad = '', lean = { x: 0, y: 0, n: 0 }, held = {}, since = 0, way = '', again = 0, words = $('keys').innerHTML;
   function brand(id) { return /054c|sony|playstation|dualsh|dualsen|^wireless controller/i.test(id) ? 'sony' : /057e|nintendo|joy-?con|switch/i.test(id) ? 'nintendo' : 'xbox'; }
   // The words on screen follow whatever was touched last.
   function using(kind) {
@@ -549,12 +549,14 @@
   }
   function readPads(dt) {
     var list = [], x = 0, y = 0, far = 0;
-    if (state === 'visit') { lean.n = 0; return; }
+    if (state === 'visit') { lean.n = 0; held = {}; since = 0; return; }
     if (window.top !== window || document.hasFocus()) try { list = [].filter.call(navigator.getGamepads(), function (p) { return p && p.connected; }); } catch (e) {}
-    var pressed = [];
+    // The press that opened this page or left a campground may still be held. It has already done its job.
+    since = since || performance.now();
+    var pressed = [], early = performance.now() - since < 500;
     list.forEach(function (p) {
-      var was = held[p.index] || {}, now = {}, on = function (i) { return p.buttons[i] && p.buttons[i].pressed ? 1 : 0; };
-      p.buttons.forEach(function (b, i) { now[i] = b.pressed; if (b.pressed && !was[i]) { using(brand(p.id)); pressed.push(i); } });
+      var was = held[p.index], fresh = was || !early, now = {}, on = function (i) { return p.buttons[i] && p.buttons[i].pressed ? 1 : 0; };
+      p.buttons.forEach(function (b, i) { now[i] = b.pressed; if (b.pressed && fresh && !(was && was[i])) { using(brand(p.id)); pressed.push(i); } });
       held[p.index] = now;
       var sx = p.axes[0] || 0, sy = p.axes[1] || 0, ax = on(15) - on(14), ay = on(13) - on(12); if (ax || ay) { sx = ax; sy = ay; }
       var l = Math.hypot(sx, sy); if (l > far) { far = l; x = sx; y = sy; } if (l > 0.5) using(brand(p.id));
