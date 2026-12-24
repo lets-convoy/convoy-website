@@ -23,5 +23,22 @@ window.CONVOY_GAMES = [
     folder: 'switchback',
     name: 'Switchback',
     about: 'Every truck behind drives your exact line. Cut a corner too tight and you lose the last one.'
+  },
+  {
+    folder: 'last-light',
+    name: 'Last Light',
+    about: 'Eight trucks are stranded in the dark. Find them and tow them home before your fuel runs out.',
+    best: ['last-light-best']
+  },
+  {
+    folder: 'trail-boss',
+    name: 'Trail Boss',
+    about: 'Three trucks, one camp. Push, jump and tow your way there in 27 puzzles.'
+  },
+  {
+    folder: 'winch-out',
+    name: 'Winch Out',
+    about: 'Get three trucks over ledges, mud and boulders with gas, brakes and a winch. Don’t roll one.',
+    best: ['winch-out-best']
   }
 ];
