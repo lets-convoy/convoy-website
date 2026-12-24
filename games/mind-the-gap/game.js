@@ -1,4 +1,4 @@
-// Bad Road. Each round everyone picks a piece, places it on the trail, then drives the trail.
+// Mind the Gap. Each round everyone picks a piece, places it on the trail, then drives the trail.
 // The rules are in rules.js, the pieces in pieces.js, the driving in sim.js and the computer's drivers in bots.js.
 (function () {
   'use strict';
@@ -969,7 +969,7 @@
     var b = $('copy-link'), link = NET.link();
     function tell(words) { b.textContent = words; clearTimeout(b.timer); b.timer = setTimeout(function () { b.textContent = touch.matches ? 'Send link' : 'Copy link'; }, 2000); }
     function copy() { SHARE.copy(link).then(function () { tell('Copied!'); }, function () { tell('Didn’t work'); }); }
-    if (touch.matches && navigator.share) navigator.share({ title: 'Bad Road', text: 'Join my game of Bad Road', url: link }).catch(function (e) { if (e.name !== 'AbortError') copy(); }); else copy();
+    if (touch.matches && navigator.share) navigator.share({ title: 'Mind the Gap', text: 'Join my game of Mind the Gap', url: link }).catch(function (e) { if (e.name !== 'AbortError') copy(); }); else copy();
   });
   if (touch.matches) $('copy-link').textContent = 'Send link';
   // An invite link ends in #join- and the code.

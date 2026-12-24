@@ -71,7 +71,7 @@ window.BAD_ROAD_NET = (function () {
       if (!hosting && m.t === 'no') { lose(c, m.why); return; }
       if (!hosting) joined = true;
       // One bad message shouldn't stop the game.
-      try { call('message', c.peer, m); } catch (e) { console.warn('Bad Road: skipped a message', e); call('broke', m.t, e); }
+      try { call('message', c.peer, m); } catch (e) { console.warn('Mind the Gap: skipped a message', e); call('broke', m.t, e); }
     });
     c.on('close', function () { lose(c); }); c.on('error', function () { lose(c); });
     c.on('iceStateChanged', function (s) { if (s === 'failed') lose(c); });

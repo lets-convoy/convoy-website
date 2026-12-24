@@ -1,4 +1,4 @@
-# Bad Road
+# Mind the Gap
 
 A party platformer with the Convoy trucks. Each round everyone picks a piece and adds it to the trail, then everyone tries to drive it. For 1 to 4 people on one computer or phone, with computer drivers to fill the seats. Plain HTML, CSS and JavaScript with no build step: open `index.html`.
 
@@ -46,6 +46,7 @@ People have 20 seconds to pick and 30 to place (`PICK` and `PLACE` in `rules.js`
 - `node tests/stages.js [folder]` chooses and starts every stage.
 - `node tests/dropped.js` loses messages and connections at bad moments, and checks everyone still gets into the game.
 - `node tests/ways.js` checks what each stage's pieces do to a truck.
+- `node tests/moved.js` checks that links to the old address still work.
 - `node tests/honk.js [folder]` honks by key and by touch.
 - `node tests/help.js [folder]` opens the help everywhere it's offered.
 - `node tests/trucks.js [folder]` checks choosing trucks and colors.
@@ -54,4 +55,4 @@ People have 20 seconds to pick and 30 to place (`PICK` and `PLACE` in `rules.js`
 - `node tests/online.js [folder]` plays online with three browser sessions and a local PeerJS server (needs `npm install peer`). `PUBLIC=1` uses the public service.
 - `node tests/speed.js [slowdown]` times it with the processor slowed down.
 
-Saved settings all start with `bad-road-`.
+The game used to be called Bad Road. Saved settings still start with `bad-road-`, so nobody lost theirs, and online play and the code still use the old name inside. `games/bad-road/` sends old links here.

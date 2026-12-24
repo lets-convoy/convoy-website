@@ -14,8 +14,8 @@ window.CONVOY_GAMES = [
     best: ['hold-the-pass-best-ophir', 'hold-the-pass-best-mesa', 'hold-the-pass-best-winter']
   },
   {
-    folder: 'bad-road',
-    name: 'Bad Road',
+    folder: 'mind-the-gap',
+    name: 'Mind the Gap',
     about: 'Everyone adds a piece to the trail. Then everyone has to drive it. For 1 to 4 people, on one device or online.',
     picture: 'cover.png' // Only needed if it isn't picture.png.
   },

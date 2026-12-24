@@ -6,7 +6,8 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `games.js`: the list of games on the front page
 - `games/convoy/`: Convoy, the driving game
 - `games/hold-the-pass/`: Hold the Pass, a tower defense game where you play as the mountain
-- `games/bad-road/`: Bad Road, a party game for 1 to 4 people, on one device or online
+- `games/mind-the-gap/`: Mind the Gap, a party game for 1 to 4 people, on one device or online
+- `games/bad-road/`: the old address of Mind the Gap, which sends people to the new one
 - `games/switchback/`: Switchback, a top-down drive where the trucks behind follow your exact line
 - `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), the logo, the Rokkitt font (license alongside) and the sound recordings, all public domain, with sources in `sounds-credits.md`
 

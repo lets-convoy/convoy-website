@@ -169,7 +169,7 @@ h2 { font-size: 2.4rem; font-weight: 800; line-height: 1.05; margin-bottom: 0.3r
   #menu .actions .button, #menu .actions button { padding-inline: 0.9rem; }
   .drivers { grid-template-columns: 1fr 1fr; }
   .panel { padding: 1.25rem 1rem; }
-  h1 { font-size: 3.75rem; }
+  h1 { font-size: min(3.75rem, 13vw); }
   h2 { font-size: 2rem; }
   .chip span, #round { display: none; }
   #chips { flex-wrap: nowrap; }

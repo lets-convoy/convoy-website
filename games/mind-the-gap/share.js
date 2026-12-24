@@ -7,8 +7,8 @@ window.BAD_ROAD_SHARE = (function () {
   function recap(game) { return game.rounds.map(function (r) { return EMOJI[r] || r; }).join(''); }
   function heading(game) { return game.winners.length > 1 ? game.winners.join(' and ') + ' tied' : game.winners[0] + ' won'; }
   function text(game) {
-    return 'Bad Road 🚙💥🌵 ' + heading(game) + ' with ' + Math.max.apply(null, game.points.map(function (p) { return p.points; })) + ' points on ' + game.trail +
-      '\n' + recap(game) + '\nhttps://' + SITE + '/games/bad-road/';
+    return 'Mind the Gap 🚙💥🌵 ' + heading(game) + ' with ' + Math.max.apply(null, game.points.map(function (p) { return p.points; })) + ' points on ' + game.trail +
+      '\n' + recap(game) + '\nhttps://' + SITE + '/games/mind-the-gap/';
   }
 
   // `scene` is a drawing of the whole trail.
@@ -20,7 +20,7 @@ window.BAD_ROAD_SHARE = (function () {
     x.fillStyle = '#22333F'; x.fillRect(0, top, W, band);
     x.fillStyle = '#C98529'; x.fillRect(0, top, W, 8);
     function write(string, size, weight, color, left, y) { x.font = weight + ' ' + size + 'px Rokkitt, Rockwell, serif'; x.fillStyle = color; x.fillText(string, left, y); }
-    write('Bad Road', 40, 800, '#E0A23A', 48, top + 60);
+    write('Mind the Gap', 40, 800, '#E0A23A', 48, top + 60);
     write(heading(game), 76, 800, '#FBF6EA', 46, top + 134);
     game.points.forEach(function (p, i) {
       var left = 640 + i * 132;
@@ -46,7 +46,7 @@ window.BAD_ROAD_SHARE = (function () {
   }
   function save(blob) {
     var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = 'bad-road.png'; a.click();
+    a.href = URL.createObjectURL(blob); a.download = 'mind-the-gap.png'; a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
   }
   // True if the phone's share sheet took it, or was closed.
@@ -60,7 +60,7 @@ window.BAD_ROAD_SHARE = (function () {
       return phone && navigator.share ? sheet({ text: text(game) }).then(function (ok) { return ok ? '' : copy(); }) : copy();
     },
     sharePicture: function (blob, game, phone) {
-      var file = new File([blob], 'bad-road.png', { type: 'image/png' });
+      var file = new File([blob], 'mind-the-gap.png', { type: 'image/png' });
       function copy() {
         if (!navigator.clipboard || !navigator.clipboard.write || !window.ClipboardItem) { save(blob); return 'Saved!'; }
         return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(function () { return 'Copied!'; }, function () { save(blob); return 'Saved!'; });
