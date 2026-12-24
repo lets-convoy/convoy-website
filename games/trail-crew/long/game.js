@@ -243,9 +243,7 @@
     if (what && b.firstElementChild.textContent !== n) b.firstElementChild.textContent = n;
     var on = !!what && !/load/.test(what) && onBeat(); if (b.classList.contains('beat') !== on) b.classList.toggle('beat', on);
     var k = pad ? PADS[pad][6] : 'Space'; if (b.lastElementChild.textContent !== k) { b.lastElementChild.textContent = k; l.lastElementChild.textContent = pad ? PADS[pad][7] : 'E'; }
-    var high = $('card').hidden ? 0 : $('card').offsetHeight + 14; if (high !== cardHigh) { cardHigh = high; root.style.setProperty('--card', high + 'px'); }
   }
-  var cardHigh = 0;
   function ring() {
     var t = mine(), what = state === 'playing' && t && w.task(t); if (!what || /load/.test(what)) return null;
     var i = what === 'break' ? w.beside(t) : -1, at = i < 0 ? M.spots[w.atSpot(t)] : null;
