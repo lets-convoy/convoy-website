@@ -51,7 +51,7 @@ var size = { desktop: [1280, 720], upright: [390, 844], sideways: [844, 390], sm
       var at = G.on(t.at[0], t.at[1]), k = function (o) { return o.tree + ' ' + o.truck; }, open = document.elementFromPoint(at[0], at[1]) === $('view');
       if (open && G.targets().some(function (o) { return k(o) === k(t); })) { finger($('view'), 'pointerdown', at[0], at[1]); finger($('view'), 'pointerup', at[0], at[1]); window.RINGS = (window.RINGS || 0) + 1; }
       else { for (var n = 0; n < 8 && !document.querySelector('#hook[data-at="' + k(t) + '"]'); n++) key('keydown', 'KeyX'); if (phone) $('hook').click(); else key('keydown', 'Space'); }
-      if (!real.cable()) window.MISSED.push('hook ' + k(t));
+      if (!real.cable()) window.MISSED.push('hook ' + k(t) + ' at ' + at.map(Math.round) + ' reach ' + G.targets().map(k) + ' off ' + $('hook').disabled);
     };
     face.detach = function () { if (!real.cable()) return; none(); if (phone) $('hook').click(); else key('keydown', 'Space'); if (real.cable()) window.MISSED.push('unhook'); };
     face.rewind = function () {};

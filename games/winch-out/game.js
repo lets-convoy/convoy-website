@@ -21,7 +21,7 @@
     dpr = Math.min(2, window.devicePixelRatio || 1);
     view.width = Math.round(w * dpr); view.height = Math.round(h * dpr);
     // On a phone on its side the controls sit in the corners, so the middle is free further down.
-    var low = h <= 520 && w > h ? f.height - 62 : f.width > 760 ? f.height * 0.35 : 0;
+    var low = h <= 520 && w > h ? f.height - 62 : f.width > 850 ? f.height * 0.35 : 0;
     room = { w: w, h: Math.max(80, r.height + low), y: r.top };
     map.width = Math.max(1, Math.round(map.clientWidth * dpr)); map.height = Math.max(1, Math.round(map.clientHeight * dpr));
     aim(1);
@@ -148,7 +148,7 @@
     }
     choice = ''; look(); hud();
   }
-  function other() { if (state === 'playing' && targets.length > 1) { choice = key(targets[(chosen() + 1) % targets.length]); SOUND.pick(); } }
+  function other() { if (state === 'playing' && targets.length > 1) { choice = key(targets[(chosen() + 1) % targets.length]); SOUND.pick(); hud(); } }
   function pick(i) {
     if (state !== 'playing' || s.over || !s.pick(i)) return;
     release(); pan = { x: 0, y: 0 }; choice = ''; faced = 1; SOUND.wake(); SOUND.pick(); look(); hud();
@@ -228,7 +228,8 @@
     var c = s.cable(), far = s.trucks.filter(function (t) { return t.home; }).length;
     text('time', SHARE.clock(s.time)); text('over', far + '/3'); text('count', s.rewinds);
     text('hookword', c ? 'Unhook' : targets.length ? (targets[chosen()].tree >= 0 ? 'Hook tree' : 'Hook ' + SIM.TRUCKS[targets[chosen()].truck].name) : 'Out of reach');
-    $('hook').disabled = !c && !targets.length;
+    $('hook').setAttribute('aria-disabled', !c && !targets.length); // Still works, as a truck may have just come into reach.
+    $('hook').dataset.at = targets.length ? targets[chosen()].tree + ' ' + targets[chosen()].truck : '';
     $('in').disabled = $('out').disabled = !c;
     [].forEach.call($('trucks').children, function (b, i) { b.setAttribute('aria-pressed', i === s.active); b.classList.toggle('home', s.trucks[i].home); });
   }
