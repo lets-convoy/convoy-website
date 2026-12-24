@@ -442,7 +442,6 @@
     t.p += t.v * STEP / length;
     if (t.p > LET_GO && s.hold[t.cur.n] === t.id && !t.q.some(function (n) { return n.n === t.cur.n; })) delete s.hold[t.cur.n];
     if (t.p < 1) return;
-    if (s.hold[t.cur.n] === t.id) delete s.hold[t.cur.n];
     t.cur = t.q.shift(); t.p = t.q.length ? Math.min(0.9, (t.p - 1)) : 0;
     if (t.sq && !t.q.length && !t.plan && !t.cur.gate && !s.junction(t.cur.c)) t.sq = false;
     if (t.cur.gate) { t.gate = GATE; t.at = t.cur.c; t.v = 0; t.since = -1; t.why = ''; }
@@ -459,10 +458,12 @@
       if (!o || line.indexOf(o) < 0) return;
       var ring = line.slice(line.indexOf(o));
       ring.forEach(function (r) { seen[r.id] = 1; });
+      var road = ring.filter(function (r) { return r.cur; });
+      if (!road.length) return;
       // One in a yard can be part of it by being next in line. It holds nothing, so the others stop waiting for it.
       if (!ring.every(function (r) { return r.sq; })) {
         ring.forEach(function (r) { r.sq = !!r.cur; });
-        s.events.push({ type: 'gridlock', cell: o.cur.c, count: ring.length });
+        s.events.push({ type: 'gridlock', cell: road[0].cur.c, count: ring.length });
         return;
       }
       // Squeezing already, so each waits for just one quarter: they all move up together.

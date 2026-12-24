@@ -16,7 +16,7 @@ function check(s) {
     if (!t.cur && !(t.at >= 0 && s.buildings[t.at].yard.indexOf(t.id) >= 0)) ids.bad = 'truck is nowhere';
     (t.cur ? [t.cur] : []).concat(t.q).forEach(function (n) {
       if (n.n < 0 || s.hold[n.n] !== t.id) return; // It has let go of this one.
-      if (claimed[n.n]) ids.bad = 'two trucks in one place'; claimed[n.n] = 1;
+      if (claimed[n.n] && claimed[n.n] !== t.id) ids.bad = 'two trucks in one place'; claimed[n.n] = t.id;
     });
     t.q.forEach(function (n) { if (s.hold[n.n] !== t.id) ids.bad = 'drives into a quarter it has not claimed'; });
   });
