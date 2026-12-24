@@ -15,9 +15,9 @@
   // Everything for sale. Prices multiply by `grow` each level, while what you get multiplies by less, so it takes every
   // upgrade working together to keep up. `is` is what each level gives, and cost[i] is the price of going from i to i + 1.
   var PRICE = 0.3; // Turns every price up or down together, to set how long a game is.
+  function costs(base, grow, levels) { return Array.apply(null, Array(levels)).map(function (_, i) { var c = base * PRICE * Math.pow(grow, i), p = Math.pow(10, Math.max(0, Math.floor(Math.log10(c)) - 1)); return Math.round(c / p) * p; }); }
   function up(spot, name, base, grow, is, more) {
-    var cost = is.slice(1).map(function (_, i) { var c = base * PRICE * Math.pow(grow, i), p = Math.pow(10, Math.max(0, Math.floor(Math.log10(c)) - 1)); return Math.round(c / p) * p; });
-    return Object.assign({ spot: spot, name: name, cost: cost, is: is }, more);
+    return Object.assign({ spot: spot, name: name, cost: costs(base, grow, is.length - 1), is: is, start: base, grow: grow }, more);
   }
   function tens(v) { return Math.round(v * 10); }
   function minute(v) { return Math.round(v * 60); }
@@ -26,7 +26,7 @@
     tank: up('garage', 'Bigger tank', 22, 2.3, [48, 72, 108, 160, 230, 300, 380, 470, 580], { tell: 'Gas ' }),
     engine: up('garage', 'Faster engine', 30, 3, [3.6, 4.1, 4.7, 5.4, 6.2, 7, 7.9, 8.8], { tell: 'Speed ', show: tens }),
     tools: up('shop', 'Better tools', 20, 2.45, [1, 1.6, 2.5, 4, 6.4, 10, 16, 25, 40, 62, 95], { tell: 'Power ', show: tens }),
-    ram: up('shop', 'Breaker arm', 160, 3.1, [0, 1, 1.8, 3, 4.5, 6.5, 9], { says: ['Breaks what’s beside you by itself. Your swings still count', 'A faster arm', 'Faster again', 'Faster again', 'Faster again', 'As fast as they come'] }),
+    ram: up('shop', 'Breaker arm', 160, 3.1, [0, 1, 1.8, 3, 4.5, 6.5, 9], { says: ['Breaks what’s beside you by itself. Your swings still count', 'A faster arm', 'Faster again', 'Faster again', 'Faster again', 'Faster again'] }),
     grab: up('yard', 'Loading arm', 90, 4, [0, 2.5, 6, 14, 30], { says: ['Picks up loose pieces by itself', 'Loads faster', 'Loads much faster', 'Loads in a blink'] }),
     unload: up('yard', 'Unloading crew', 60, 5, [0, 4, 11, 30, 80], { says: ['Unloads for you, anywhere in camp', 'Unloads faster', 'Unloads much faster', 'Unloads in a blink'] }),
     pump: up('pump', 'Bigger free pump', 45, 3.4, [48, 66, 90, 130, 190, 280, 400], { tell: 'Free gas up to ' }),
@@ -38,8 +38,23 @@
     helpers: up('bunk', 'Hire helpers', 50, 2.25, [0, 1, 2, 4, 7, 10, 14, 19, 25, 32, 40], { tell: 'Helpers ' }),
     rigs: up('bunk', 'Bigger helper trucks', 70, 2.75, [4, 6, 9, 14, 21, 32, 48, 70, 100], { tell: 'Each holds ' }),
     pace: up('bunk', 'Faster helpers', 75, 2.9, [3, 3.8, 4.8, 6, 7.4, 9, 11, 13], { tell: 'Helper speed ', show: tens }),
-    skill: up('bunk', 'Train helpers', 240, 2.75, [0, 3, 9, 25, 65, 160, 380, 850], { says: ['Helpers break things up too, and leave the last piece to you', 'They hit harder', 'Harder again', 'Harder again', 'Harder again', 'Harder again', 'As strong as they come'] })
+    skill: up('bunk', 'Train helpers', 240, 2.75, [0, 3, 9, 25, 65, 160, 380, 850], { says: ['Helpers break things up too, and leave the last piece to you', 'They hit harder', 'Harder again', 'Harder again', 'Harder again', 'Harder again', 'Harder again'] })
   };
+  // More of the same for The Great Divide, so there's always something to put the money into. No campsite is needed for
+  // these. `top` is where each one stops before then.
+  var LATE = {
+    bed: [140, 190, 260], tank: [700, 850], engine: [9.8, 11], tools: [140, 210, 320], ram: [12, 16, 22], splitter: [25, 40], crusher: [25, 40],
+    stand: [36, 54], tents: [260, 330, 400], helpers: [48, 56, 64], rigs: [140, 200, 280], pace: [15, 17], skill: [1600, 3000, 5500]
+  };
+  var SAYS = { ram: ['Faster than before', 'Faster again', 'As fast as they come'], skill: ['Blasting charges: helpers take the last piece and open trails themselves', 'They hit harder', 'As strong as they come'] };
+  Object.keys(UP).forEach(function (k) {
+    var u = UP[k]; u.top = u.is.length - 1;
+    if (!LATE[k]) return;
+    u.is = u.is.concat(LATE[k]); u.cost = costs(u.start, u.grow, u.is.length - 1);
+    if (u.says) u.says = u.says.slice(0, u.top).concat(SAYS[k]); // says[i] is what going from i to i + 1 does.
+  });
+  var BLAST = 1600; // Helpers trained this far finish a blockage off.
+
   var ORDER = ['bed', 'tank', 'engine', 'tools', 'ram', 'unload', 'grab', 'pump', 'drums', 'splitter', 'crusher', 'stand', 'tents', 'helpers', 'rigs', 'pace', 'skill'];
   // Working by hand. Swings can't come faster than `rest`. One that lands between `from` and `to` seconds after the last is a
   // clean hit, worth more, and each in a row adds to that. So a steady rhythm beats hammering the button.
@@ -109,29 +124,46 @@
     this.events = [];
     if (save) this.load(save); else this.fresh();
   }
-  // Campgrounds, and what each sells: from which level of an upgrade. Everything else is sold at home.
+  // Campsites, and what each can have built on it: from which level of an upgrade. Everything else is built at home.
   var CAMPS = {
     elk: { helpers: 0, rigs: 0 }, cabin: { grab: 0, unload: 0 }, arch: { ram: 0 }, balance: { pace: 0, skill: 0 },
     lake: { tents: 0, pump: 3 }, spring: { drums: 0, splitter: 6, crusher: 6, stand: 6 }, falls: { tools: 7 }, summit: { bed: 7 }
   };
+  // Each campsite has three levels, one for each level of its game played. A level lets another third be built.
+  var LEVELS = 3;
 
   var W = World.prototype;
-  // Which campground sells the next level of this, if it isn't sold at home.
-  W.campFor = function (key) { for (var id in CAMPS) if (CAMPS[id][key] !== undefined && this.up[key] >= CAMPS[id][key]) return id; return null; };
-  // The campground a truck is parked at, if any.
+  // The campsite where the next level of this gets built, if it isn't built at home.
+  W.campFor = function (key) { for (var id in CAMPS) if (CAMPS[id][key] !== undefined && this.up[key] >= CAMPS[id][key] && this.up[key] < UP[key].top) return id; return null; };
+  // How far this campsite's levels let an upgrade go.
+  W.cap = function (id, key, stars) { var from = CAMPS[id][key], most = UP[key].top; if (stars === undefined) stars = this.found[id] || 0; return stars ? from + Math.ceil((most - from) * stars / LEVELS) : 0; };
+  // The campsite level needed before the next of this can be built, or 0 if nothing is in the way.
+  W.needs = function (key) {
+    var id = this.campFor(key);
+    if (!id || this.up[key] < this.cap(id, key)) return 0;
+    for (var n = 1; n < LEVELS && this.cap(id, key, n) <= this.up[key]; n++);
+    return n;
+  };
+  // The campsite a truck is parked at, if any.
   W.atCamp = function (t) { var p = MAP.photos.filter(function (p) { return Math.hypot(p.x - t.x, p.y - t.y) <= 2.2; })[0]; return p ? p.id : ''; };
-  // Whether this truck can buy that here. A campground on a map you've moved on from sends its goods home.
+  // Whether this truck can pay for that here. A campsite on a map you've moved on from is looked after from home.
   W.sells = function (t, key) {
     var u = UP[key], id = this.campFor(key);
-    if (!u) return false;
+    if (!Object.prototype.hasOwnProperty.call(UP, key)) return false;
     if (!id) return this.atSpot(t) === u.spot;
-    if (!this.found[id]) return false;
+    if (!this.found[id] || this.needs(key)) return false;
     return MAP.campMap[id] === this.map ? this.atCamp(t) === id : this.atSpot(t) === u.spot;
   };
-  // Opening a campground, once its level has been played.
-  W.unlock = function (t) {
-    var id = this.atCamp(t), self = this;
-    if (!id || this.found[id]) return false;
+  // Whether a level of this campsite's game can be played from where the truck is.
+  W.canPlay = function (t, id) {
+    if (!Object.prototype.hasOwnProperty.call(CAMPS, id) || (this.found[id] || 0) >= LEVELS) return false;
+    return this.atCamp(t) === id || !!this.found[id] && MAP.campMap[id] !== this.map && MAP.inCamp(t.x, t.y);
+  };
+  // A level has been played. The first one opens the campsite.
+  W.unlock = function (t, id) {
+    var self = this;
+    if (!this.canPlay(t, id)) return false;
+    if (this.found[id]) { this.found[id]++; this.changed(); this.tell('stars', { camp: id, n: this.found[id], who: t.id }); return true; }
     MAP.photos.forEach(function (p, i) { if (p.id === id) { self.photos[i] = 1; self.found[id] = 1; self.earn(p.pay * 100); self.changed(); self.tell('photo', { i: i, who: t.id }); } });
     return true;
   };
@@ -206,7 +238,7 @@
 
   W.earn = function (cents) { this.money += cents; this.count.earned += cents; };
   W.pay = function (cents) { if (cents > this.money) return false; this.money -= cents; this.count.spent += cents; return true; };
-  W.price = function (id) { var c = UP[id] && UP[id].cost[this.up[id]]; return c === undefined ? 0 : c * 100; };
+  W.price = function (id) { var u = UP[id], c = u && (this.up[id] < u.top || this.reached >= 3) ? u.cost[this.up[id]] : undefined; return c === undefined ? 0 : c * 100; };
   W.worth = function (kind) { return Math.round(KINDS[kind].pay * this.stats.pay); };
   W.buy = function (id) {
     var cost = this.price(id);
@@ -313,9 +345,11 @@
     }
     return this.beside(t) >= 0 ? 'break' : this.loose(t) ? 'load' : '';
   };
-  // Works on a blockage. Helpers leave the last piece, so only a player ever opens a trail.
+  // How many pieces of a blockage helpers won't touch.
+  W.leaves = function () { return this.stats.skill < BLAST ? 1 : 0; };
+  // Works on a blockage. Helpers leave the last piece, so only a player opens a trail, until they have blasting charges.
   W.hurt = function (i, much, helper) {
-    var b = MAP.blocks[i], tough = KINDS[b.kind].tough * b.hard * CROWD[Math.min(3, this.trucks.length - 1)], last = helper ? 1 : 0;
+    var b = MAP.blocks[i], tough = KINDS[b.kind].tough * b.hard * CROWD[Math.min(3, this.trucks.length - 1)], last = helper ? this.leaves() : 0;
     if (this.left[i] <= last) return;
     this.work[i] += much / tough;
     while (this.work[i] >= 1 && this.left[i] > last) { this.work[i] -= 1; this.left[i]--; this.count.made[b.kind]++; this.spill(b.x, b.y, [b.kind]); this.tell('chip', { x: b.x, y: b.y, kind: b.kind }); }
@@ -366,7 +400,7 @@
     if (what === 'buy') return this.sells(t, arg) ? this.buy(arg) : false;
     if (what === 'move') { if (id !== 1) return false; if (!MAP.inCamp(t.x, t.y) && this.cleared < MAP.blocks.length) return false; return this.enter(+arg); }
     if (t.tow) return false;
-    if (what === 'unlock') return this.unlock(t);
+    if (what === 'unlock') return this.unlock(t, arg);
     if (what === 'swing') return this.swing(t, arg === 'clean');
     if (what === 'load') return this.carry(t);
     if (what === 'tow') { if (MAP.inCamp(t.x, t.y)) return false; this.towHome(t); return true; }
@@ -485,12 +519,12 @@
       else if (h.is === 'out') {
         if (h.hold > 0) { h.hold -= dt; return; }
         // A player filled it up on the way, or somebody else got there first.
-        if (h.cargo.length >= s.rigs || (h.block < 0 ? !self.pile(h.goal) : self.left[h.block] < 2)) { h.is = 'back'; return; }
+        if (h.cargo.length >= s.rigs || (h.block < 0 ? !self.pile(h.goal) : self.left[h.block] <= self.leaves())) { h.is = 'back'; return; }
         roll(1);
         if (h.d >= length(h.legs)) h.is = h.block < 0 ? 'load' : 'break';
       } else if (h.is === 'break') {
         // Breaking pieces off and loading them as they fall.
-        var bl = MAP.blocks[h.block], heap = self.piles.filter(function (p) { return !p.land && Math.hypot(p.x - bl.x, p.y - bl.y) < 1; })[0], more = self.left[h.block] > 1;
+        var bl = MAP.blocks[h.block], heap = self.piles.filter(function (p) { return !p.land && Math.hypot(p.x - bl.x, p.y - bl.y) < 1; })[0], more = self.left[h.block] > self.leaves();
         if (h.cargo.length >= s.rigs || !more && !heap) { h.is = 'back'; return; }
         h.moving = 0; h.busy = 1; h.a = Math.atan2(bl.y - h.y, bl.x - h.x); if (more) self.hurt(h.block, dt * s.skill, true);
         if (heap && h.clock <= 0) take(heap, 0.14);
@@ -534,7 +568,7 @@
       if (count) { var at = MAP.nearest(p.x, p.y); offer(at.e, at.s, value, 0, { p: p }); }
     });
     if (s.skill) MAP.blocks.forEach(function (b, i) {
-      var n = Math.min(s.rigs, self.left[i] - 1 - (taken['b' + i] || 0));
+      var n = Math.min(s.rigs, self.left[i] - self.leaves() - (taken['b' + i] || 0));
       if (n < 1) return;
       [-2.3, 2.3].forEach(function (o) { offer(b.e, b.s + o, n * self.worth(b.kind), n * KINDS[b.kind].tough * b.hard / s.skill, { i: i }); });
     });
@@ -593,6 +627,6 @@
     return n;
   };
 
-  root.CREW_SIM = { World: World, KINDS: KINDS, UP: UP, ORDER: ORDER, BEAT: BEAT, CAMPS: CAMPS, GAS: GAS, CREW: CREW, BLOCK: BLOCK, SPOT: SPOT, length: length, onPath: onPath, sum: sum, best: best };
+  root.CREW_SIM = { World: World, KINDS: KINDS, UP: UP, ORDER: ORDER, BEAT: BEAT, CAMPS: CAMPS, LEVELS: LEVELS, GAS: GAS, CREW: CREW, BLOCK: BLOCK, SPOT: SPOT, length: length, onPath: onPath, sum: sum, best: best };
   if (typeof module !== 'undefined') module.exports = root.CREW_SIM;
 })(typeof window === 'undefined' ? globalThis : window);

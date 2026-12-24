@@ -200,3 +200,4 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 #visit img { max-width: min(100%, 900px); max-height: calc(100vh - 7rem); min-height: 0; border: 4px solid var(--sky); border-radius: 14px; object-fit: contain; }
 #visit figure div { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
 #visit figure button.quiet { color: var(--sky); box-shadow: inset 0 0 0 3px var(--sky); }
+@media (max-width: 600px) { #load { font-size: 0.8125rem; gap: 0.2rem; } #load b { min-width: 0; } }

@@ -40,6 +40,7 @@ Bot.prototype.choose = function () {
   w.piles.forEach(function (p) { if (p.land) return; var n = M.nearest(p.x, p.y), f = w.home.from(n.e, n.s); if (f.d < Infinity) { var c = Math.min(S.sum(p.n), st.bed); list.push({ d: f.d, x: p.x, y: p.y, pile: p.id, v: c * w.worth(S.best(p.n)) / (f.d * 2 / st.engine + 14) }); } });
   // Campgrounds are worth going for as soon as they can be reached.
   M.photos.forEach(function (p, i) { if (!w.photos[i]) { var n = M.nearest(p.x, p.y), f = w.home.from(n.e, n.s); if (f.d < Infinity) list.push({ d: f.d, x: p.x, y: p.y, photo: i, v: 1e6 }); } });
+  M.photos.forEach(function (p) { if (self.wants(p.id)) { var n = M.nearest(p.x, p.y), f = w.home.from(n.e, n.s); if (f.d < Infinity) list.push({ d: f.d, x: p.x, y: p.y, level: p.id, was: w.found[p.id], v: 1e5 }); } });
   if (this.o.careless) return list[Math.floor(this.roll() * list.length)];
   var near = list.filter(function (r) { return r.d <= range; });
   this.stuckFar = w.cleared < M.blocks.length && !near.some(function (r) { return r.i >= 0; });
@@ -48,12 +49,14 @@ Bot.prototype.choose = function () {
 };
 Bot.prototype.shop = function () {
   // What to buy next: the cheapest thing, or anything at all when careless. Out of reach means a bigger tank first.
-  var w = this.w, self = this, can = S.ORDER.filter(function (k) { var c = w.campFor(k); return w.price(k) && (!c || w.found[c]) && !(self.o.skip || []).includes(k); });
+  var w = this.w, self = this, can = S.ORDER.filter(function (k) { var c = w.campFor(k); return w.price(k) && (!c || w.found[c]) && !w.needs(k) && !(self.o.skip || []).includes(k); });
   if (this.o.careless) { can = can.filter(function (k) { return w.price(k) <= w.money; }); return can[Math.floor(this.roll() * can.length)]; }
-  if (this.stuckFar) return w.price('tank') ? 'tank' : null;
+  if (this.stuckFar && w.price('tank')) return 'tank';
   can.sort(function (a, b) { return w.price(a) - w.price(b); });
   return can[0];
 };
+// A campsite is worth another level of its game when something there is waiting on one.
+Bot.prototype.wants = function (id) { var w = this.w, skip = this.o.skip || []; return !!w.found[id] && S.ORDER.some(function (k) { return w.campFor(k) === id && w.needs(k) && !skip.includes(k); }); };
 // Where on this map to drive to for it, if it's sold at a campground here.
 Bot.prototype.campOf = function (k) { var w = this.w, id = w.campFor(k); return id && M.campMap[id] === w.map ? M.photos.filter(function (p) { return p.id === id; })[0] : null; };
 Bot.prototype.think = function () {
@@ -61,6 +64,8 @@ Bot.prototype.think = function () {
   if (t.tow) { this.goal = null; return; }
   if (t.out && !camp) { this.rest(); this.lost++; w.act(this.id, 'tow'); this.goal = null; return; }
   if (camp && !(g && g.go)) {
+    // Campsites left behind are played for from home.
+    for (var id in S.CAMPS) if (M.campMap[id] !== w.map && this.wants(id)) w.act(this.id, 'unlock', id);
     if (t.cargo.length) { if (this.head(M.spots.yard[0], M.spots.yard[1]) < 0.5) this.rest(); return; }
     // Buying means driving to the right spot, like anyone else.
     var k = this.shop();
@@ -100,13 +105,14 @@ Bot.prototype.think = function () {
   if (g.home) { if (!camp && t.cargo.length < st.bed && w.loose(t)) { this.rest(); return; } this.head(M.spots.yard[0], M.spots.yard[1]); if (camp) this.goal = null; return; }
   if (!camp) g.go = false;
   // At a campground: open it, or buy what was come for.
-  if (g.photo >= 0 && w.atCamp(t) === M.photos[g.photo].id) w.act(this.id, 'unlock');
+  if (g.photo >= 0 && w.atCamp(t) === M.photos[g.photo].id) w.act(this.id, 'unlock', M.photos[g.photo].id);
+  if (g.level && w.atCamp(t) === g.level) w.act(this.id, 'unlock', g.level);
   if (g.shop) {
     if (w.atCamp(t) === g.shop) { var self = this; S.ORDER.forEach(function (k) { if (w.campFor(k) === g.shop && !(self.o.skip || []).includes(k) && w.act(self.id, 'buy', k)) self.log.push([w.time, k, w.up[k]]); }); this.goal = { home: true, from: g.shop }; return; }
     this.head(g.x, g.y); return;
   }
   if (!o.careless && !camp && t.gas < w.toHome(t.x, t.y) * 1.07 + 4 || t.cargo.length >= st.bed) { this.goal = { home: true }; return; }
-  if (g.pile && !w.pile(g.pile) || g.photo >= 0 && w.photos[g.photo] || g.i >= 0 && !w.left[g.i]) {
+  if (g.pile && !w.pile(g.pile) || g.photo >= 0 && w.photos[g.photo] || g.level && w.found[g.level] > g.was || g.i >= 0 && !w.left[g.i]) {
     // Let the last pieces come aboard before moving on.
     if (w.piles.some(function (p) { return !p.land && Math.hypot(p.x - t.x, p.y - t.y) < 2.4; }) && t.cargo.length < st.bed) { this.rest(); return; }
     this.goal = null; return;

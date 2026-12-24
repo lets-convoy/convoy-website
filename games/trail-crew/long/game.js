@@ -68,7 +68,7 @@
     if (state !== 'playing' && !(state === 'paused' && page !== 'pause')) return;
     state = 'paused'; save(); if (!net) SOUND.quiet();
     var t = mine(), out = t && !t.tow && !M.inCamp(t.x, t.y);
-    show('pause', net ? 'Still rolling' : 'Paused', (net ? 'The trails don’t stop while you’re playing together. ' : 'Your game is saved. ') + M.name + ': ' + w.cleared + ' of ' + M.blocks.length + ' blockages cleared. ' + found() + ' of ' + M.pictures + ' campgrounds open.', 'Keep driving',
+    show('pause', net ? 'Still rolling' : 'Paused', (net ? 'The trails don’t stop while you’re playing together. ' : 'Your game is saved. ') + M.name + ': ' + w.cleared + ' of ' + M.blocks.length + ' blockages cleared. ' + found() + ' of ' + M.pictures + ' campsites open.', 'Keep driving',
       ['go', 'together', 'leave', 'keys'].concat(out ? ['tow'] : [], net ? [] : ['fresh']));
     $('together').textContent = net ? 'Your crew' : 'Play together';
   }
@@ -86,7 +86,7 @@
   function travel(i) { play(); ask('move', String(i)); }
   function mapped() {
     state = 'paused'; save(); if (!net) SOUND.quiet(); var n = M.names[w.map + 1], missed = M.photos.filter(function (p) { return !w.found[p.id]; }).length;
-    show('mapped', M.name + ' is open!', 'All ' + M.blocks.length + ' blockages cleared, after ' + SHARE.clock(w.time) + '. Next is ' + n + '. Your money, upgrades and helpers come with you, what’s in the way is tougher, and it pays far more.' + (missed ? ' There’s still a campground to open here.' : ''), 'Go to ' + n, ['go', 'back']); $('back').textContent = 'Stay a while';
+    show('mapped', M.name + ' is open!', 'All ' + M.blocks.length + ' blockages cleared, after ' + SHARE.clock(w.time) + '. Next is ' + n + '. Your money, upgrades and helpers come with you, what’s in the way is tougher, and it pays far more.' + (missed ? ' There’s still a campsite to open here.' : ''), 'Go to ' + n, ['go', 'back']); $('back').textContent = 'Stay a while';
   }
   function sketch() {
     var c = $('map').querySelector('canvas');
@@ -95,7 +95,7 @@
   }
   function finish() {
     state = 'over'; overAt = performance.now(); save(); SOUND.quiet(); SOUND.won();
-    show('over', 'Every trail is open!', 'It took ' + SHARE.clock(w.time) + '. You hauled ' + w.count.trips + (w.count.trips === 1 ? ' load, earned ' : ' loads, earned ') + dollars(w.count.earned) + ' and found ' + found() + ' of the ' + M.pictures + ' campgrounds.', 'Keep driving', ['share', 'go', 'leave'].concat(guest() ? [] : ['fresh']));
+    show('over', 'Every trail is open!', 'It took ' + SHARE.clock(w.time) + '. You hauled ' + w.count.trips + (w.count.trips === 1 ? ' load, earned ' : ' loads, earned ') + dollars(w.count.earned) + ' and found ' + found() + ' of the ' + M.pictures + ' campsites.', 'Keep driving', ['share', 'go', 'leave'].concat(guest() ? [] : ['fresh']));
     var c = document.createElement('canvas'); c.width = c.height = 675; D.chart(c, w, me);
     run = { time: w.time, earned: w.count.earned, photos: found(), trips: w.count.trips, tows: w.count.tows, crew: w.trucks.length, map: c };
     $('recap').textContent = SHARE.text(run).split('\n').slice(2, 4).join('\n');
@@ -119,35 +119,50 @@
     cardKey = '';
   }
   function level(u, level) { if (u.says) return ''; var f = u.show || function (v) { return v; }; return u.tell + f(u.is[level]); }
+  // What gets built for each upgrade. You pay to build it, and it pays you back.
+  var SITES = { bed: 'Wagon barn', tank: 'Fuel shed', engine: 'Engine bay', tools: 'Tool forge', ram: 'Breaker shop', unload: 'Unloading ramp', grab: 'Loading dock', pump: 'Buried fuel tank', drums: 'Fuel drum racks', splitter: 'Splitter shed', crusher: 'Crusher shed', stand: 'Camp store', tents: 'Tent sites', helpers: 'Bunkhouse', rigs: 'Truck shed', pace: 'Graded camp road', skill: 'Training yard' };
+  function offer(k) {
+    var u = S.UP[k], l = w.up[k], cost = w.price(k), f = u.show || function (v) { return v; };
+    return { name: SITES[k], small: !cost ? u.says ? 'All built' : level(u, l) : 'You get: ' + (u.says ? u.says[l].charAt(0).toLowerCase() + u.says[l].slice(1) : u.tell.charAt(0).toLowerCase() + u.tell.slice(1) + f(u.is[l]) + ' → ' + f(u.is[l + 1])), price: cost, most: !cost, act: ['buy', k] };
+  }
+  function playCard(id) { var n = w.found[id] + 1; return { name: 'Play level ' + n, small: V.list[id].game + ': ' + V.list[id].levels[n - 1].goal.toLowerCase(), act: ['visit', id] }; }
   function card() {
     var t = mine(), list = [], words = '', spot = t && w.atSpot(t), land = t && w.atLanding(t), p = t && w.partner(t);
     if (!t || t.tow) words = t ? 'The tow truck has you. Hold on.' : '';
     else if (t.out) { words = 'Out of gas. ' + (t.cargo.length ? 'A tow leaves half your load here on the trail.' : 'A tow takes you back to camp.') + (w.trucks.length > 1 ? ' A friend can also share theirs.' : ''); list.push({ name: 'Call a tow', act: ['tow'] }); }
     else if (spot) {
+      var send = null;
       S.ORDER.forEach(function (k) {
-        var u = S.UP[k], l = w.up[k], cost = w.price(k);
+        var u = S.UP[k], cost = w.price(k), from = w.campFor(k);
         if (u.spot !== spot || /rigs|pace|skill/.test(k) && !w.up.helpers && w.sells(t, k)) return;
-        var from = w.campFor(k);
-        if (cost && from && !w.sells(t, k)) { list.push({ name: u.name, small: (w.found[from] ? 'Buy at ' : 'Open ') + V.list[from].camp + (M.campMap[from] > w.map ? ', on a later map' : ''), locked: true, most: true }); return; }
-        list.push({ name: u.name, small: cost ? u.says ? u.says[l] : level(u, l) + ' → ' + (u.show ? u.show(u.is[l + 1]) : u.is[l + 1]) : u.says ? 'Done' : level(u, l), price: cost, most: !cost, act: ['buy', k] });
+        if (cost && from && !w.sells(t, k)) {
+          var need = w.needs(k), far = w.found[from] && M.campMap[from] !== w.map;
+          if (far && need && w.canPlay(t, from)) send = from;
+          list.push({ name: SITES[k], small: !w.found[from] ? 'Open ' + V.list[from].camp + (M.campMap[from] > w.map ? ', on a later map' : '') : need ? 'Needs ' + V.list[from].camp + ' level ' + need : 'Pay at ' + V.list[from].camp, locked: true, most: true });
+          return;
+        }
+        list.push(offer(k));
       });
+      // A campsite left behind can be played for from home.
+      if (send && list.length < 4) list.push(playCard(send));
       if (spot === 'pump') words = 'The first ' + Math.round(w.stats.free) + ' of gas is free. After that it’s ' + S.GAS + '¢ each.';
       else if (spot === 'yard') words = t.cargo.length ? w.up.unload ? 'Unloading' : 'Throw it off a piece at a time.' : S.sum(w.raw) ? S.sum(w.raw) + ' waiting to be split and crushed' : 'Park here with a load to drop it off.';
       else if (spot === 'splitter' || spot === 'crusher') { var q = spot === 'crusher' ? 1 : 0, n = S.sum(w.raw.filter(function (c, k) { return k % 2 === q; })); words = n ? n + (q ? ' rocks to crush into gravel.' : ' logs to split into firewood.') + ' Work it by hand to go faster.' : q ? 'Crushes rock into gravel to sell.' : 'Splits logs into firewood to sell.'; }
       else if (spot === 'stand') words = S.sum(w.ready) ? S.sum(w.ready) + ' for sale. Serve campers yourself to go faster.' : 'Campers buy firewood and gravel here.';
-      else if (spot === 'bunk') { var h = w.helpers.filter(function (h) { return h.why === 'gas'; }).length; words = !w.up.helpers ? 'Helpers haul what’s left on the trails and at the landings.' : h ? 'Waiting for money to buy gas.' : w.up.skill ? 'Helpers haul, and break things down to the last piece. The last piece is yours. Between trips they speed up the camp.' : 'Helpers haul anything that pays for its gas. Between trips they speed up the camp.'; }
+      else if (spot === 'bunk') { var h = w.helpers.filter(function (h) { return h.why === 'gas'; }).length; words = !w.up.helpers ? 'Helpers haul what’s left on the trails and at the landings.' : h ? 'Waiting for money to buy gas.' : w.up.skill > S.UP.skill.top ? 'Helpers haul, break things down and open the trails themselves. Between trips they speed up the camp.' : w.up.skill ? 'Helpers haul, and break things down to the last piece. The last piece is yours. Between trips they speed up the camp.' : 'Helpers haul anything that pays for its gas. Between trips they speed up the camp.'; }
     } else if (w.atCamp(t)) {
-      var id = w.atCamp(t), v = V.list[id];
-      if (!w.found[id]) {
-        words = v.camp + ' campground. To open it, play ' + v.game + ': ' + v.goal.toLowerCase() + '. About 4 minutes.';
-        list.push({ name: 'Play ' + v.game, small: 'Opens this campground', act: ['visit', id] });
+      var id = w.atCamp(t), v = V.list[id], stars = w.found[id] || 0;
+      if (!stars) {
+        words = v.camp + ' campsite. To open it, play ' + v.game + ': ' + v.levels[0].goal.toLowerCase() + '. About 4 minutes.';
+        list.push({ name: 'Play ' + v.game, small: 'Opens this campsite', act: ['visit', id] });
       } else {
-        words = v.camp + ' campground. Gas here too.';
+        words = v.camp + ', level ' + stars + ' of ' + S.LEVELS + '. Pay to build up the campsite, and you get better. Gas here too.';
         Object.keys(S.CAMPS[id]).forEach(function (k) {
-          var u = S.UP[k], l = w.up[k], cost = w.price(k);
-          if (list.length > 2 || w.campFor(k) !== id) return;
-          list.push({ name: u.name, small: cost ? u.says ? u.says[l] : level(u, l) + ' → ' + (u.show ? u.show(u.is[l + 1]) : u.is[l + 1]) : 'Done', price: cost, most: !cost, act: ['buy', k] });
+          if (list.length > 1 || w.campFor(k) !== id) return;
+          var need = w.needs(k);
+          list.push(need ? { name: SITES[k], small: 'Needs level ' + need, locked: true, most: true } : offer(k));
         });
+        if (stars < S.LEVELS) list.push(playCard(id));
         if (kept(id)) list.push({ name: 'Your picture', small: 'From ' + v.game, act: ['look', id] });
       }
     } else if (land) {
@@ -177,15 +192,16 @@
 
   function kept(id) { try { return localStorage.getItem(KEY + '-pic-' + id); } catch (e) { return null; } }
   function back() { state = 'playing'; last = 0; owed = 0; cardKey = ''; keys = {}; stick = null; SOUND.start(); view.focus({ preventScroll: true }); }
-  function look(id) { state = 'visit'; SOUND.quiet(); V.show(id, kept(id), back); }
+  function look(id) { state = 'visit'; SOUND.quiet(); V.show(id, w.found[id], kept(id), back); }
   function visit(id) {
     if (state !== 'playing') return;
     save(); state = 'visit'; keys = {}; stick = null; SOUND.quiet();
-    V.open(id, SOUND.muted(), function (shot) {
-      var url = V.picture(id, shot, me, D.portrait);
+    var n = (w.found[id] || 0) + 1;
+    V.open(id, n, SOUND.muted(), function (shot) {
+      var url = V.picture(id, n, shot, me, D.portrait);
       try { localStorage.setItem(KEY + '-pic-' + id, url); } catch (e) {}
-      if (guest()) NET.send({ t: 'do', a: 'unlock' }); else w.act(me, 'unlock');
-      save(); V.show(id, url, back);
+      if (guest()) NET.send({ t: 'do', a: 'unlock', x: id }); else w.act(me, 'unlock', id);
+      save(); V.show(id, n, url, back);
     }, back);
   }
 
@@ -274,7 +290,8 @@
       else if (e.type === 'sold') { bill += e.cents; if (Math.abs(cam.x) < 13 && cam.y > -16) SOUND.sold(); }
       else if (e.type === 'open') { SOUND.open(); puff(e.x, e.y, 22, 3); if (close) shake = 1; if (w.cleared < M.blocks.length) tip(w.cleared === 1 ? 'That trail is open for good.' : 'Trail open. ' + w.cleared + ' of ' + M.blocks.length + '.', 3); save(); }
       else if (e.type === 'photo') { SOUND.photo(); pic(e.i); save(); }
-      else if (e.type === 'bought') { SOUND.buy(); var u = S.UP[e.id], s = M.spots[u.spot]; word(s[0], s[1] - 0.4, u.name + '!'); puff(s[0], s[1], 12, 2.6); save(); }
+      else if (e.type === 'stars') { SOUND.photo(); tip(V.list[e.camp].camp + ' is level ' + e.n + '. There’s more to build there.', 4); save(); }
+      else if (e.type === 'bought') { SOUND.buy(); var u = S.UP[e.id], s = M.spots[u.spot]; word(s[0], s[1] - 0.4, SITES[e.id] + '!'); puff(s[0], s[1], 12, 2.6); save(); }
       else if (e.type === 'hired') { if (e.cents) word(e.x, e.y, '−' + dollars(e.cents + 99) + ' gas'); }
       else if (e.type === 'gas') { word(e.x, e.y, '+' + e.n + ' gas'); SOUND.gas(); }
       else if (!self) return;
