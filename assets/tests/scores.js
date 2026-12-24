@@ -104,6 +104,20 @@ function nap(ms) { return new Promise(function (go) { setTimeout(go, ms); }); }
         await press(1); check(await p.evaluate(function () { return !document.querySelector('.scores').open && !document.querySelector('#panel').hidden; }), g + ': B closes only the window'); await c.close();
       }
     },
+    powder: async function () {
+      // A small phone, with the runs placed for us. Skiers go on to the finish from wherever they've got to.
+      var p = await open('games/powder-day/index.html', { viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true }); await p.tap('#next');
+      var over = await until(p, function () {
+        var g = POWDER_GAME, n = document.getElementById('next'); if (g.state === 'over') return true;
+        if (g.state === 'build') document.getElementById('done').click();
+        else if (g.state === 'ski') { g.advance(12); g.heat && g.heat.run.skiers.forEach(function (s) { s.y = Math.max(s.y, 419); }); g.advance(4); }
+        else n.click();
+      }, 120000); await nap(1200);
+      var best = await p.evaluate(function () { return POWDER_GAME.match.best; });
+      check(over && best > 0, 'Powder Day ends with a best run of ' + best); await snap(p, 'scores-powder-end');
+      check(/live table/.test(await add(p, 'PWD')), 'and is live', await said(p)); await snap(p, 'scores-powder');
+      check((await table('powder-day')).watched.some(function (r) { return r.name === 'PWD' && r.value === best; }), 'with the best run from the game');
+    },
     saved: async function () {
       // Supply Line put down and picked up again keeps the same run.
       var p = await open('games/supply-line/index.html'); await p.click('#again'); await nap(1500);
@@ -129,8 +143,8 @@ function nap(ms) { return new Promise(function (go) { setTimeout(go, ms); }); }
       }
       var c = await b.newContext(), q = await c.newPage(); q.on('pageerror', function (e) { bad++; console.log('ERROR', e.stack); });
       await c.route(/assets\/(server|scores)\.js/, function (r) { r.abort(); });
-      for (var g of ['convoy', 'hold-the-pass', 'switchback', 'last-light', 'winch-out', 'supply-line', 'trail-crew', 'mind-the-gap']) { await q.goto(home + 'games/' + g + '/index.html'); await nap(200); await q.keyboard.press('Space'); await nap(700); }
-      await q.goto(home); check(await q.locator('#games a').count() === 9, 'every page works if the files are blocked');
+      for (var g of ['convoy', 'hold-the-pass', 'switchback', 'last-light', 'winch-out', 'supply-line', 'trail-crew', 'mind-the-gap', 'powder-day']) { await q.goto(home + 'games/' + g + '/index.html'); await nap(200); await q.keyboard.press('Space'); await nap(700); }
+      await q.goto(home); check(await q.locator('#games a').count() === 10, 'every page works if the files are blocked');
     }
   };
   var only = process.env.ONLY ? process.env.ONLY.split(',') : Object.keys(parts);

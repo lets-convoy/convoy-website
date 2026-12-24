@@ -20,6 +20,10 @@ check(ski(rail, 0, 999, 0).includes('grind'), 'skiing on at the ramp slides it t
 check([-1, 1].every(function (x) { return !ski(rocks, x, 54, 0).includes('Met a rock'); }), 'a hop clears rocks');
 check([-1, 1].every(function (x) { return ski(rocks, x, 999, 0).includes('Met a rock'); }), 'not hopping doesn’t');
 
+// Getting up from a crash, a skier faces downhill, whatever way they landed.
+var up = new S.Run({ pieces: [] }, [0]), faller = up.skiers[0]; faller.spin = 1.6; up.crash(faller, 'test');
+check(faller.spin === 0 && faller.a === 0, 'a sideways landing gets up facing downhill');
+
 // Four computer skiers on many mountains: they get down, mostly upright, on their own lines.
 var crashes = 0, runs = 0, slow = 0, close = 0, pairs = 0;
 for (var n = 0; n < 60; n++) {

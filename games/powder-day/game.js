@@ -3,6 +3,8 @@
   'use strict';
   var SIM = window.POWDER_SIM, BOTS = window.POWDER_BOTS, D = window.POWDER_DRAW, SOUND = window.POWDER_SOUND, SHARE = window.POWDER_SHARE, PAD = window.CONVOY_PAD;
   var $ = function (id) { return document.getElementById(id); };
+  // The game works without the high scores.
+  var SCORES = window.CONVOY_SCORES || ['start', 'finish', 'drop'].reduce(function (o, n) { o[n] = function () {}; return o; }, {});
   var root = $('game'), view = $('view'), ctx = view.getContext('2d'), panel = $('panel');
   var touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
   var BUILD_TIME = 90, MAX = 5, STYLES = ['mix', 'race', 'trick', 'mix', 'race'];
@@ -47,6 +49,7 @@
     $('body').innerHTML = ''; $('keys').textContent = '';
     $('share-text').hidden = !(extras && extras.share); $('quit').hidden = !(extras && extras.quit);
     onNext = then; shownAt = performance.now();
+    panel.classList.toggle('over', !!(extras && extras.share));
     panel.hidden = false; panel.scrollTop = 0; $('banner').hidden = true; $('combo').hidden = true;
     $('next').focus({ preventScroll: true });
   }
@@ -75,6 +78,7 @@
 
   function menu() {
     if (match && state !== 'over') stats('end', 'left');
+    SCORES.drop();
     state = 'menu'; paused = ''; match = null; build = null; heat = null; SOUND.skis(0);
     $('hud').hidden = $('builder').hidden = $('touch').hidden = true;
     demo();
@@ -102,8 +106,8 @@
       if (focus) { var b = $('body').querySelectorAll('.' + focus[0])[focus[1]]; if (b) b.focus({ preventScroll: true }); }
     };
     rows();
-    var best = read('best', 0);
-    $('keys').textContent = (best ? 'Best ' + best.toLocaleString() + '. ' : '') + (touch.matches ? 'Left thumb steers. Right thumb jumps and grabs.' : 'A D steer, S tuck, W brake, Space jump, Shift grab, P pause, M mute.');
+    var best = read('best-run', 0);
+    $('keys').textContent = (best ? 'Best run ' + best.toLocaleString() + '. ' : '') + (touch.matches ? 'Left thumb steers. Right thumb jumps and grabs.' : 'A D steer, S tuck, W brake, Space jump, Shift grab, P pause, M mute.');
   }
 
   // Something to look at behind the menu.
@@ -122,6 +126,9 @@
     match = { players: players, round: 1, rounds: people > 3 ? 1 : people > 2 || players.length > 3 ? 2 : 3, seed: Math.floor(Math.random() * 1e9) };
     if (touch.matches && root.requestFullscreen && !document.fullscreenElement) try { root.requestFullscreen().catch(function () {}); } catch (e) {}
     stats('start', { level: 1, players: people });
+    match.best = 0;
+    var mine = match;
+    SCORES.start({ board: 'powder-day', read: function () { return mine.best; } });
     round();
   }
   function round() { match.courses = []; match.course = 0; builder(0); }
@@ -465,7 +472,7 @@
     var course = match.courses[match.course], owner = course.owner, results = SIM.standings(course.results).sort(function (a, b) { return b.total - a.total; });
     state = 'results'; $('hud').hidden = $('touch').hidden = true;
     var crashes = 0;
-    results.forEach(function (r) { match.players[r.id].points += r.total; if (r.id !== owner) crashes += r.crashes; });
+    results.forEach(function (r) { match.players[r.id].points += r.total; if (r.id !== owner) crashes += r.crashes; if (!match.players[r.id].cpu) match.best = Math.max(match.best, r.total); });
     var pay = crashes * SIM.SCORE.trap;
     match.players[owner].points += pay;
     var more = match.course + 1 < match.players.length;
@@ -492,12 +499,13 @@
     order.forEach(function (i, n) { row(match.players[i].look, (n + 1) + '. ' + who(i), '', points(match.players[i].points)); });
     if (!over) return;
     stats('end', match.players[top].cpu ? 'lost' : 'won');
-    var mine = order.filter(function (i) { return !match.players[i].cpu; })[0], best = read('best', 0);
-    if (match.players[mine].points > best) {
+    SCORES.finish(match.best);
+    var mine = order.filter(function (i) { return !match.players[i].cpu; })[0];
+    if (match.best > read('best-run', 0)) {
       // On their own row, so it can't read as being about whoever won.
-      save('best', match.players[mine].points);
-      $('body').children[order.indexOf(mine)].querySelector('small').textContent = who(mine) === 'You' ? 'Your best score yet' : name(mine) + '’s best score yet';
-    }
+      save('best-run', match.best);
+      $('note').textContent = 'Best run yet: ' + match.best.toLocaleString() + ' points.';
+    } else if (match.best) $('note').textContent = 'Best run this game: ' + match.best.toLocaleString() + ' points.';
     var p = match.players[mine], words = SHARE.text(order.map(function (i) { return { name: name(i), points: match.players[i].points, mine: i === mine }; }), p);
     $('share-text').onclick = function () { SHARE.send(words, $('share-text')); };
   }

@@ -30,4 +30,8 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 
 Saved data uses keys that start with `powder-day-`.
 
+The high score table is one person's best single run, because a game's length depends on how many play. Its limits are in `boards.json` in the convoy-scores repository.
+
 `node games/powder-day/tests/rules.js` checks rails, rocks and the computer skiers.
+
+`node games/powder-day/tests/check.js` shows how racing and tricks score against each other on many mountains, and `node games/powder-day/tests/play.js [folder]` plays a whole game at six screen sizes (needs Playwright).

@@ -55,6 +55,6 @@ window.CONVOY_GAMES = [
     folder: 'powder-day',
     name: 'Powder Day',
     about: 'Build a ski run, then race everyone down each other’s. For 1 to 5 people, with computer skiers.',
-    best: ['powder-day-best']
+    best: ['powder-day-best-run']
   }
 ];

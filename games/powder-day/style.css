@@ -80,6 +80,8 @@ a.quiet { display: inline-grid; place-items: center; text-decoration: none; }
 #body:empty { display: none; }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
 .actions #next { min-width: 9rem; }
+/* High scores are offered at the end of a game, and nowhere else. */
+#panel:not(.over) #scores-open { display: none; }
 #keys { font-size: 0.9375rem; color: var(--slate); }
 #keys:empty { display: none; }
 kbd { font: inherit; font-weight: 800; }
