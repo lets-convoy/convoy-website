@@ -23,3 +23,9 @@ Fuel is the clock. The white mark on the gauge is what it takes to get home from
 How the light works: `draw.js` paints the desert fully lit, outlines included, then covers it with a night layer that has the light cut out of it. Outlines only show where light falls. Rocks and trucks cut shadows out of each headlight's beam. If a machine can't keep up, the canvas drops to fewer pixels.
 
 Every sound is a CC0 recording from `../../assets/sounds.js` (sources in `../../assets/sounds-credits.md`) or made in code. Saved data uses keys that start with `last-light-`.
+
+## Status
+
+A complete first version: full nights, upgrades, later nights, sharing, keyboard, mouse and touch all work. Played by script through the real page at eight screen sizes in Chromium.
+
+Next: add it to `games.js`, try it on real phones and in Safari and Firefox, listen to the sound mix, test the phone share sheet and Copy picture, and tune the difficulty with real players.
