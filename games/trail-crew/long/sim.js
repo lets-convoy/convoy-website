@@ -56,6 +56,7 @@
     u.is = u.is.concat(LATE[k]); u.cost = costs(u.start, u.grow, u.is.length - 1);
     if (u.says) u.says = u.says.slice(0, u.top).concat(SAYS[k]); // says[i] is what going from i to i + 1 does.
   });
+  var HIRED = { helpers: 1, rigs: 1, pace: 1, skill: 1 }, HIRE = 4; // Everything about the helpers, and what New Game+ asks for it.
   var BLAST = 1600; // Helpers trained this far finish a blockage off.
 
   var ORDER = ['bed', 'tank', 'engine', 'tools', 'ram', 'unload', 'grab', 'pump', 'drums', 'splitter', 'crusher', 'stand', 'tents', 'helpers', 'rigs', 'pace', 'skill', 'god'];
@@ -182,13 +183,14 @@
     this.won = false; this.plus = false;
     this.changed();
   };
-  // New Game+, for someone who has finished: the trails blocked again, with everything already yours. Every upgrade is at
-  // its top, every campsite and map is open. The Summit horn starts at its first level, because the last one brings down
+  // New Game+, for someone who has finished: the trails blocked again, with nearly everything already yours. Every upgrade
+  // is at its top and every campsite and map is open, except the helpers: they're hired from nothing, at HIRE times the price.
+  The Summit horn starts at its first level, because the last one brings down
   // the whole mountain at once and there'd be no game left. The other two can be bought.
   W.newPlus = function () {
     this.fresh(); this.plus = true; this.reached = MAP.names.length - 1;
     for (var id in CAMPS) this.found[id] = LEVELS;
-    ORDER.forEach(function (k) { this.up[k] = k === 'god' ? 1 : UP[k].cost.length; }, this);
+    ORDER.forEach(function (k) { this.up[k] = HIRED[k] ? 0 : k === 'god' ? 1 : UP[k].cost.length; }, this);
     this.stage(); this.changed();
   };
   // A map nobody has touched yet.
@@ -251,7 +253,7 @@
 
   W.earn = function (cents) { this.money += cents; this.count.earned += cents; };
   W.pay = function (cents) { if (cents > this.money) return false; this.money -= cents; this.count.spent += cents; return true; };
-  W.price = function (id) { var u = UP[id], c = u && (this.up[id] < u.top || this.reached >= 3 || this.plus) ? u.cost[this.up[id]] : undefined; return c === undefined ? 0 : c * 100; };
+  W.price = function (id) { var u = UP[id], c = u && (this.up[id] < u.top || this.reached >= 3 || this.plus) ? u.cost[this.up[id]] : undefined; return c === undefined ? 0 : c * 100 * (this.plus && HIRED[id] ? HIRE : 1); };
   W.worth = function (kind) { return Math.round(KINDS[kind].pay * this.stats.pay); };
   W.buy = function (id) {
     var cost = this.price(id);
