@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Convoy: privacy</title>
+<meta name="description" content="What the Convoy website counts, and what it doesn't.">
+<meta name="theme-color" content="#F3E6CB">
+<link rel="icon" type="image/svg+xml" href="assets/convoy-logo.svg">
+<link rel="stylesheet" href="assets/base.css">
+<style>
+  main { display: block; width: min(100%, 44rem); margin: 0 auto; padding-bottom: 4rem; text-align: left; }
+  h1 { font-size: clamp(3.5rem, 10vw, 5.5rem); }
+  h2 { margin-top: 2rem; font-size: 1.625rem; font-weight: 800; }
+  main p { margin-top: 0.5rem; color: var(--night); font-size: 1.25rem; line-height: 1.4; }
+  main h1 + p { margin-top: 1.25rem; }
+  .choices { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Privacy</h1>
+  <p>We count visits and how games go, so we can find the levels that are too hard and fix them. We don’t try to find out who you are.</p>
+
+  <h2>What we count</h2>
+  <p>Which pages are opened, and which site sent you here. In some games: when a run starts, the level it reaches, how it ends, whether Share was pressed, and whether you play by touch, keyboard or controller.</p>
+  <p>Also your browser, kind of device, screen size, language and rough location, such as the city.</p>
+
+  <h2>What we don’t</h2>
+  <p>No cookies and no ads. We never collect names, join codes or anything you type.</p>
+  <p>Your internet address is used to work out the rough location, and to make an anonymous code so that one visitor isn’t counted twice. The code changes every month. The address itself isn’t kept in the counts.</p>
+
+  <h2>Where it goes</h2>
+  <p>To our own server. We don’t sell it or pass it on. The website itself is hosted by GitHub, which keeps its own records of visits.</p>
+  <p>Your scores and progress are saved in your browser, and stay there.</p>
+
+  <h2>Rather not?</h2>
+  <p id="answer">Press the button, and this browser won’t be counted. We also leave you out if your browser asks sites not to track you.</p>
+  <div class="choices">
+    <button id="opt-out" type="button">Don’t count me</button>
+    <a class="button" href="index.html">All games</a>
+  </div>
+</main>
+<script src="assets/stats.js"></script>
+<script>
+  (function () {
+    var button = document.getElementById('opt-out'), answer = document.getElementById('answer'), stats = window.CONVOY_STATS;
+    // An ad blocker has already removed the counting.
+    if (!stats) { button.hidden = true; answer.textContent = 'Your browser is already blocking the counting, so you aren’t counted.'; return; }
+    function label() { button.textContent = stats.optedOut() ? 'Count me again' : 'Don’t count me'; }
+    label();
+    button.addEventListener('click', function () {
+      var out = !stats.optedOut();
+      answer.textContent = !stats.optOut(out) ? 'Your browser wouldn’t save that. Turning on “Do Not Track” in its settings works too.' :
+        out ? 'Done. This browser isn’t counted any more.' : 'Thanks. This browser is counted again.';
+      label();
+    });
+  })();
+</script>
+</body>
+</html>

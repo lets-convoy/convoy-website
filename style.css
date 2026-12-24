@@ -21,6 +21,8 @@
 .games em { color: #8A4F1D; font-style: normal; font-weight: 700; }
 .games kbd { background: var(--night); color: var(--sky); }
 
+.privacy { display: inline-grid; align-items: center; min-height: 44px; margin-top: 0.75rem; color: var(--slate); font-size: 1.125rem; font-weight: 500; }
+
 @media (hover: none) and (pointer: coarse) { html:not(.using-pad) .games .hint { display: none; } }
 .using-pad .hint .keys { display: none; }
 @media (prefers-reduced-motion: reduce) { .games a { transition: none; } }
@@ -51,6 +53,8 @@
   .games li { display: grid; }
   .games a > span { gap: 0.3rem; padding: 0.8rem 1rem; font-size: 1.125rem; line-height: 1.2; }
   .ground { height: 26svh; }
+  /* In the corner, so the cards still fit without scrolling */
+  .privacy { position: absolute; top: clamp(1.25rem, 4vh, 2.5rem); right: clamp(1.5rem, 4vw, 4rem); margin: 0; }
 }
 @media (min-width: 1100px) { .games { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 761px) and (max-height: 480px) {

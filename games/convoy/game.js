@@ -95,6 +95,14 @@
     }
   }
 
+  // Anonymous counts, to learn where people stop. See the README.
+  function count(name, data) { if (window.CONVOY_STATS) window.CONVOY_STATS.event(name, data); }
+  // Each run ends once: lost (and what to), left, or restarted from the pause screen.
+  function ended(how, by) {
+    if (!g || g.ended) return;
+    g.ended = true;
+    count('run-ended', { how: how, by: by, level: g.level, through: Math.floor(clamp((g.x - g.from) / (g.finish - g.from), 0, 1) * 10) * 10 });
+  }
   function letGo() { held = {}; finger = null; touchY = null; }
   function buzz(ms) { if (touch.matches && navigator.vibrate) navigator.vibrate(ms); }
 
@@ -125,6 +133,7 @@
     g.nextRow = g.x + 1250;
     g.lastWide = ''; g.blocked = []; g.climb = null;
     plan();
+    if (level !== g.start) count('level-reached', { level: level });
     if (level <= LEVELS.length && level > unlocked) { unlocked = level; save(LEVEL_KEY, unlocked); }
     root.classList.toggle('night', !!env.night);
     $('game-level').textContent = 'Level ' + level;
@@ -166,7 +175,9 @@
   }
 
   function play(level) {
+    ended('restarted');
     reset(level);
+    count('game-started', { level: level });
     state = 'playing';
     panel.hidden = true;
     root.focus();
@@ -178,6 +189,7 @@
 
   function close() {
     if (state === 'closed') return;
+    ended('left');
     state = 'closed';
     SOUND.quiet(); SOUND.sleep();
     cancelAnimationFrame(frame);
@@ -205,6 +217,7 @@
     var b = $(id), label = b.innerHTML;
     b.addEventListener('click', function () {
       if (state !== 'over') return;
+      count('shared', { what: id === 'share-text' ? 'text' : 'picture' });
       function say(words) {
         if (!words) return;
         b.textContent = words;
@@ -241,8 +254,9 @@
     last = 0;
   }
 
-  function finish() {
+  function finish(by) {
     state = 'over';
+    ended('lost', by);
     endedAt = performance.now();
     var record = g.score > best;
     if (record) { best = g.score; save(BEST_KEY, best); }
@@ -432,7 +446,7 @@
     pop(g.x, g.y - 80, 'Over the edge!');
     SOUND.crash('ledge'); SOUND.slide();
     buzz(next ? 90 : [120, 60, 200]);
-    if (!next) return finish();
+    if (!next) return finish('cliff');
     next.tow = false;
     g.screenX = Math.max(70, g.screenX - (g.x - next.x)); // The view stays put, then catches up.
     g.x = next.x; g.y = next.y; g.z = next.z; g.vy = g.vz = 0;
@@ -485,7 +499,7 @@
     buzz(g.convoy.length > 1 ? 90 : [120, 60, 200]);
     var lost = g.convoy.splice(which || g.convoy.length - 1, 1)[0];
     g.wrecks.push({ model: lost.model, x: lost.x, y: lost.y, next: 0 });
-    if (!g.convoy.length) return finish();
+    if (!g.convoy.length) return finish(o.kind);
     g.blink = 1.8;
     if (which) pop(at.x, at.y - 70, 'Truck lost!'); else g.speed *= 0.6;
   }
@@ -1417,6 +1431,7 @@
   $('game-exit').addEventListener('click', close);
   $('game-leave').addEventListener('click', close);
   window.addEventListener('blur', pause);
+  window.addEventListener('pagehide', function () { if (state !== 'closed') ended('left'); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) pause(); });
   // Leaving full screen, with Esc or a phone's back gesture, pauses a run and leaves any other screen as it is.
   document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement) pause(); });
