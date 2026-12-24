@@ -5,7 +5,7 @@ window.BAD_ROAD_SOUND = (function () {
   var ctx = null, master, loops = {}, shots = {}, asked = false, lastMud = 0, muted = false;
   try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (e) {}
   var HITS = { rock: ['rock1', 'rock2'], cactus: ['wood2'], weed: ['wood2'], fell: ['splash1', 'splash2'], elk: ['thud1'],
-    log: ['wood1'], ramp: ['rock1'], boulder: ['rock2'], lift: ['lock'], spring: ['spring'], slide: ['rock1'], mud: ['mud1'], blast: ['rock2'] };
+    log: ['wood1'], ramp: ['rock1'], boulder: ['rock2'], lift: ['lock'], spring: ['spring'], eagle: ['wood1'], slide: ['rock1'], mud: ['mud1'], blast: ['rock2'] };
 
   function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
   function ease(param, value, time) { param.setTargetAtTime(value, ctx.currentTime, time || 0.08); }

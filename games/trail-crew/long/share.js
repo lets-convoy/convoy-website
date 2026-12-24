@@ -23,7 +23,7 @@ window.CREW_SHARE = (function () {
     }
     write('Trail Crew', 88, 800, '#E0A23A', 130); write('Every trail open', 46, 700, '#FBF6EA', 196);
     write(clock(run.time) + (run.crew > 1 ? ', crew of ' + run.crew : ''), 60, 800, '#FBF6EA', 310);
-    write(dollars(run.earned) + ' earned', 38, 500, '#F3E6CB', 380); write(run.trips + (run.trips === 1 ? ' load' : ' loads') + ' hauled, ' + run.tows + (run.tows === 1 ? ' tow' : ' tows'), 38, 500, '#F3E6CB', 432); write(run.photos + ' of 8 campgrounds', 38, 500, '#F3E6CB', 484);
+    write(dollars(run.earned) + ' earned', 38, 500, '#F3E6CB', 380); write(run.trips + (run.trips === 1 ? ' load' : ' loads') + ' hauled, ' + run.tows + (run.tows === 1 ? ' tow' : ' tows'), 38, 500, '#F3E6CB', 432); write(run.photos + ' of 8 campsites', 38, 500, '#F3E6CB', 484);
     write(SITE, 34, 700, '#E0A23A', 620);
     return new Promise(function (done, fail) { c.toBlob(function (blob) { if (blob) done(blob); else fail(new Error('No picture')); }, 'image/png'); });
   }

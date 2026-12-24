@@ -70,6 +70,113 @@ function atTree() { w = new S.World(); var t = w.join(1), p = M.along(0, 8); t.x
 one = atTree(); for (i = 0; i < 30 * 60; i++) w.step(1 / 30); check(w.left[0] === M.blocks[0].n && w.work[0] === 0, 'waiting beside a tree does nothing');
 function swings(gap, clean) { atTree(); var n = 0; for (var i = 0; i < 30 * 20; i++) { if (i % gap === 0 && w.act(1, 'swing', clean ? 'clean' : '')) n++; w.step(1 / 30); } return { n: n, done: M.blocks[0].n - w.left[0] + w.work[0] }; }
 var beat = swings(21, true), mash = swings(1), lie = swings(1, true); check(beat.done > mash.done * 1.5 && beat.n < mash.n, 'keeping the beat breaks ' + beat.done.toFixed(1) + ' in 20 s with ' + beat.n + ' presses, hammering ' + mash.done.toFixed(1) + ' with ' + mash.n); check(lie.done <= mash.done * 1.01, 'calling every press clean gains nothing');
-w = new S.World(); w.earn(1e9); Object.keys(w.up).forEach(function (k) { if (k !== 'ram') w.up[k] = S.UP[k].cost.length; }); w.changed(); w.join(1); for (i = 0; i < 30 * 60 * 20; i++) { w.step(1 / 30); w.events.length = 0; } check(w.cleared === 0 && w.left.some(function (n) { return n === 1; }), 'forty helpers alone open no trails, and leave the last piece');
+w = new S.World(); w.earn(1e9); Object.keys(w.up).forEach(function (k) { if (k !== 'ram' && k !== 'god') w.up[k] = S.UP[k].top; }); w.changed(); w.join(1); for (i = 0; i < 30 * 60 * 20; i++) { w.step(1 / 30); w.events.length = 0; } check(w.cleared === 0 && w.left.some(function (n) { return n === 1; }), 'forty helpers alone open no trails, and leave the last piece');
 check(!w.act(1, 'move', '1') && !w.act(1, 'move', '-1') && !w.act(1, 'move', 'x') && w.map === 0, 'maps that aren’t open yet can’t be visited');
+
+// Late levels wait for The Great Divide, need no campsite, and blasting charges let helpers open trails.
+(function () {
+  var w = new S.World(); w.join(1); w.earn(1e10);
+  Object.keys(w.up).forEach(function (k) { w.up[k] = k === 'god' ? 0 : S.UP[k].top; }); w.changed();
+  check(S.ORDER.every(function (k) { return k === 'god' || !w.price(k); }), 'nothing more is for sale before The Great Divide');
+  w.reached = 3; w.enter(3);
+  var late = S.ORDER.filter(function (k) { return k !== 'god' && w.price(k); }), total = 0;
+  late.forEach(function (k) { check(!w.campFor(k) && !w.needs(k), k + ' goes further at home camp'); for (var l = w.up[k]; l < S.UP[k].cost.length; l++) total += S.UP[k].cost[l]; });
+  check(total > 4e6, late.length + ' upgrades go further there, $' + total + ' in all');
+  w.up.ram = 0; w.up.skill = S.UP.skill.top + 1; w.changed();
+  for (var i = 0; i < 30 * 60 * 10; i++) { w.step(1 / 30); w.events.length = 0; }
+  check(w.cleared > 0, 'with blasting charges, helpers alone opened ' + w.cleared + ' trails');
+  // Including a blockage already down to its last piece, which is what an older save is full of.
+  w.enter(2); w.left.forEach(function (n, k) { if (n) w.left[k] = 1; }); w.changed();
+  for (i = 0; i < 30 * 60 * 10; i++) { w.step(1 / 30); w.events.length = 0; }
+  check(!w.left.some(function (n, k) { var b = M.blocks[k]; return n && (w.open(b.e, b.s - 2.3) || w.open(b.e, b.s + 2.3)); }), 'they finish off blockages left at one piece, ' + w.cleared + ' trails open');
+})();
+
+// Campsites: a level of the game opens one, and each level after lets more be built.
+(function () {
+  var w = new S.World(), t = w.join(1), p = M.photos.filter(function (p) { return p.id === 'elk'; })[0], seen = [];
+  w.earn(1e9);
+  check(!w.act(1, 'unlock', 'elk') && !w.act(1, 'buy', 'helpers'), 'a campsite needs you there, and nothing can be built before it opens');
+  t.x = p.x; t.y = p.y;
+  for (var level = 1; level <= S.LEVELS; level++) {
+    w.act(1, 'unlock', 'elk'); while (w.act(1, 'buy', 'helpers')); seen.push(w.up.helpers);
+    check(w.found.elk === level && (level === S.LEVELS ? !w.needs('helpers') : w.needs('helpers') === level + 1), 'level ' + level + ' allows ' + w.up.helpers + ' hires and then asks for more');
+  }
+  check(seen[0] < seen[1] && seen[1] < seen[2] && seen[2] === S.UP.helpers.top && !w.act(1, 'unlock', 'elk') && !w.act(1, 'unlock', '__proto__') && !w.act(1, 'unlock'), 'all of it can be built by level ' + S.LEVELS + ', and no further levels are given');
+  // An older save had campsites simply open. That counts as level 1.
+  var o = JSON.parse(JSON.stringify(w.save())); o.found.elk = 1;
+  check(new S.World(o).found.elk === 1, 'an open campground from an older save is a level 1 campsite');
+})();
+
+// Helpers and tows follow the road: never further in one step than they can drive.
+(function () {
+  var w = new S.World(), b = (w.join(1), new Bot(w, 1, {})), last = {}, jumps = 0;
+  w.found = { elk: 3, cabin: 3 };
+  for (var i = 0; i < 30 * 60 * 12; i++) {
+    if (i % 6 === 0) b.think(); if (i % 2 === 0) b.work(); if (i === 30 * 60) { w.earn(1e8); w.up.helpers = 6; w.up.skill = 3; w.changed(); } w.step(1 / 30); w.events.length = 0;
+    w.helpers.forEach(function (h) { var l = last[h.id]; if (l && Math.hypot(h.x - l.x, h.y - l.y) > w.stats.pace / 30 + 1.3) jumps++; last[h.id] = { x: h.x, y: h.y }; });
+  }
+  check(w.helpers.length && !jumps, w.helpers.length + ' helpers drove 12 minutes with ' + jumps + ' jumps');
+})();
+
+// The Summit horn, from a save like an old one: the campground just open, and money to spare.
+(function () {
+  var w = new S.World(), t = w.join(1), p;
+  w.reached = 3; w.enter(3); w.found = { summit: 1 }; w.earn(268000000); p = M.photos.filter(function (p) { return p.id === 'summit'; })[0];
+  t.x = p.x; t.y = p.y; w.changed();
+  check(w.act(1, 'buy', 'god') && !w.act(1, 'buy', 'god') && w.needs('god') === 2, 'the horn is for sale at The Summit at level 1, and the next needs level 2');
+  function wait(secs) { for (var i = 0; i < 30 * secs; i++) { w.step(1 / 30); w.events.length = 0; } }
+  wait(20); check(w.cleared === 0 && w.work.every(function (v) { return !v; }), 'nothing comes down from a distance');
+  // Drive up to the first blockage, without a breaker arm to help.
+  var k = 0, at = M.blocks[k]; t.x = at.x; t.y = at.y; wait(1);
+  check(w.left[k] > 0 && w.left[k] < at.n, 'it starts breaking when you arrive');
+  wait(1); check(w.left[k] === 0 && w.cleared === 1 && sound(w), 'and the whole blockage is down within two seconds');
+})();
+
+// New Game+ blocks the trails again, with everything already owned and the campsites to build up once more.
+(function () {
+  var w = new S.World(); w.newPlus(); var t = w.join(1);
+  check(w.money === 0 && w.cleared === 0 && w.map === 0 && w.reached === 0 && !Object.keys(w.found).length && !w.photos.some(Boolean), 'New Game+ starts with no money, nothing cleared and no campsite open');
+  var hired = ['helpers', 'rigs', 'pace', 'skill'];
+  check(S.ORDER.every(function (k) { return w.up[k] === (hired.indexOf(k) >= 0 ? 0 : k === 'god' ? 1 : S.UP[k].cost.length); }) && !w.helpers.length && t.gas === w.stats.free, 'everything but the helpers is already owned, with the first Summit horn');
+  check(hired.every(function (k) { return w.price(k) === S.UP[k].cost[0] * 400; }), 'helpers cost four times as much');
+  check(w.stats.free === w.stats.tank && w.stats.use === 1 && !w.stats.drums, 'gas is a small free tank, filled only at camps');
+  var again = new S.World(JSON.parse(JSON.stringify(w.save())));
+  check(again.plus && again.up.god === 1 && again.reached === 0 && again.stats.tank === w.stats.tank, 'it survives saving');
+  check(!w.act(1, 'move', '1'), 'the next map is shut');
+  w.left = w.left.map(function () { return 0; }); w.changed(); w.progress();
+  check(w.reached === 0 && w.waiting().length === 2, 'clearing the trails is not enough');
+  var camps = M.photos.map(function (p) { return p; });
+  camps.forEach(function (p) { t.x = p.x; t.y = p.y; for (var n = 0; n < S.LEVELS; n++) w.act(1, 'unlock', p.id); });
+  check(w.reached === 1 && !w.waiting().length && w.events.some(function (e) { return e.type === 'mapped'; }), 'building both campsites to level ' + S.LEVELS + ' opens the next map');
+
+  // Free tows between camps.
+  var a = camps[0], b = camps[1];
+  t.x = 30; t.y = -30; check(!w.act(1, 'hop', 'home'), 'no free tow from out on the trail');
+  t.x = a.x; t.y = a.y; t.gas = 0; t.out = 1;
+  check(w.act(1, 'hop', b.id) && t.x === b.x && t.y === b.y && !t.out && t.gas === w.stats.tank, 'a free tow goes from one campsite to another, even out of gas');
+  check(w.act(1, 'hop', 'home') && M.inCamp(t.x, t.y) && w.act(1, 'hop', a.id), 'and to camp and back');
+  check(!w.act(1, 'hop', 'summit') && !w.act(1, 'hop', '__proto__') && !w.act(1, 'hop', a.id), 'but not to another map, nowhere, or where you are');
+  delete w.found[b.id]; w.changed(); check(!w.act(1, 'hop', b.id), 'or to a campsite that isn’t open');
+})();
+
+// New Game+ tanks are only just big enough: every map can still be finished filling up at camps, and not with much less.
+(function () {
+  [0, 1, 2, 3].forEach(function (m) {
+    var w = new S.World(); w.newPlus(); w.reached = 3; if (m) w.enter(m);
+    var tank = w.stats.tank, spots = M.photos.map(function (p) { var n = M.nearest(p.x, p.y); return [n.e, n.s]; });
+    function can(range) {
+      var left = M.blocks.map(function () { return 1; }), fuel = [[0, 0]], got = [];
+      function shut(e, a, b) { return M.blocks.some(function (k, i) { return left[i] && k.e === e && k.s > a && k.s < b; }); }
+      for (var again = true; again;) {
+        again = false; var f = fuel.map(function (p) { return new w.home.constructor(p[0], p[1], shut); });
+        var near = function (e, s) { return f.some(function (x) { return x.from(e, s).d <= range; }); };
+        spots.forEach(function (p, i) { if (!got[i] && near(p[0], p[1])) { got[i] = 1; fuel.push(p); again = true; } });
+        M.blocks.forEach(function (b, i) { if (left[i] && near(b.e, b.s)) { left[i] = 0; again = true; } });
+      }
+      return got[0] === 1 && got[1] === 1 && !left.some(Boolean);
+    }
+    check(can(tank - 4) && !can(tank * 0.85), M.names[m] + ': a tank of ' + tank + ' only just does it');
+  });
+})();
+
 console.log(bad ? bad + ' problems' : 'all ok'); process.exit(bad ? 1 : 0);

@@ -95,6 +95,10 @@
     }
   }
 
+  // Anonymous counts, to learn where people stop. See the README.
+  function stats(what, a, b) { var c = window.CONVOY_STATS; if (c && c[what]) c[what](a, b); }
+  // The game works without the high scores.
+  var SCORES = window.CONVOY_SCORES || ['start', 'finish', 'drop', 'pad', 'choices'].reduce(function (o, name) { o[name] = function () {}; return o; }, {});
   function letGo() { held = {}; finger = null; touchY = null; }
   function buzz(ms) { if (touch.matches && navigator.vibrate) navigator.vibrate(ms); }
 
@@ -125,6 +129,7 @@
     g.nextRow = g.x + 1250;
     g.lastWide = ''; g.blocked = []; g.climb = null;
     plan();
+    stats('reach', { level: level });
     if (level <= LEVELS.length && level > unlocked) { unlocked = level; save(LEVEL_KEY, unlocked); }
     root.classList.toggle('night', !!env.night);
     $('game-level').textContent = 'Level ' + level;
@@ -166,7 +171,10 @@
   }
 
   function play(level) {
+    stats('end', 'restarted');
     reset(level);
+    stats('start', { level: level }, function () { return { through: Math.floor(clamp((g.x - g.from) / (g.finish - g.from), 0, 1) * 10) * 10 }; });
+    SCORES.start({ board: 'convoy', read: function () { return g.score; } });
     state = 'playing';
     panel.hidden = true;
     root.focus();
@@ -178,6 +186,8 @@
 
   function close() {
     if (state === 'closed') return;
+    stats('end', 'left');
+    SCORES.drop();
     state = 'closed';
     SOUND.quiet(); SOUND.sleep();
     cancelAnimationFrame(frame);
@@ -241,8 +251,10 @@
     last = 0;
   }
 
-  function finish() {
+  function finish(by) {
     state = 'over';
+    stats('end', 'lost', { by: by });
+    SCORES.finish(g.score);
     endedAt = performance.now();
     var record = g.score > best;
     if (record) { best = g.score; save(BEST_KEY, best); }
@@ -432,7 +444,7 @@
     pop(g.x, g.y - 80, 'Over the edge!');
     SOUND.crash('ledge'); SOUND.slide();
     buzz(next ? 90 : [120, 60, 200]);
-    if (!next) return finish();
+    if (!next) return finish('cliff');
     next.tow = false;
     g.screenX = Math.max(70, g.screenX - (g.x - next.x)); // The view stays put, then catches up.
     g.x = next.x; g.y = next.y; g.z = next.z; g.vy = g.vz = 0;
@@ -485,7 +497,7 @@
     buzz(g.convoy.length > 1 ? 90 : [120, 60, 200]);
     var lost = g.convoy.splice(which || g.convoy.length - 1, 1)[0];
     g.wrecks.push({ model: lost.model, x: lost.x, y: lost.y, next: 0 });
-    if (!g.convoy.length) return finish();
+    if (!g.convoy.length) return finish(o.kind);
     g.blink = 1.8;
     if (which) pop(at.x, at.y - 70, 'Truck lost!'); else g.speed *= 0.6;
   }

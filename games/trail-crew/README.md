@@ -40,7 +40,7 @@ Every sound is a CC0 recording from `../../assets/sounds.js` (sources in `../../
 - `node tests/pace.js [careful|unhurried|careless|no-helpers|three-together|never]`: plays whole games without a screen, and says how long everything takes.
 - `node tests/rules.js [rounds]`: random play with up to four trucks, hand-overs, drop-outs, false messages, saving and loading.
 - `node tests/play.js <desktop|upright|sideways|pad|sizes|speed> [folder]`: plays the real page (needs Playwright), and saves pictures if given a folder.
-- `node tests/online.js [folder]`: three browsers and a local PeerJS server (needs `npm install peer`). `PUBLIC=1` uses the public service.
+- `node tests/online.js [folder]`: three browsers and a local PeerJS server (needs `npm install peer`). `PUBLIC=1` uses the public service, and `PLAY=http://localhost:8099 PORT=8123` our own from the convoy-scores repository.
 
 ## Two versions
 

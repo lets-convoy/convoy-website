@@ -298,6 +298,7 @@
   $('refresh').addEventListener('click', function () { location.replace(location.pathname + '?v=' + Date.now() + location.hash); });
 
   function menu() {
+    countEnd('left');
     if (guest()) stage = home; NET.close(); net = null; ticket(null); if (/^#join-/.test(location.hash)) address(''); notice(''); fitting = -1; DRAW.dress(trucks);
     state = 'menu'; g = null; hands = []; paused = false; shotAll = true;
     ['pick', 'pass', 'scores', 'paused', 'online', 'garage', 'placing', 'driving', 'banner', 'hud'].forEach(function (id) { show(id, id === 'hud'); });
@@ -414,6 +415,21 @@
 
   // ---------- A game ----------
 
+  // Anonymous counts, to learn where people stop. See the README.
+  function stats(what, a, b) { var c = window.CONVOY_STATS; if (c && c[what]) c[what](a, b); }
+  // The host may deal the same round twice, or send the start again, so this remembers the last round counted. 0 when no game is on.
+  var counted = 0;
+  function countRound() {
+    var players = g.kinds.filter(function (k) { return k === 'person'; }).length, data = { level: g.round, map: trail.theme };
+    if (counted && g.round >= counted) stats('reach', data);
+    else {
+      stats('start', Object.assign({ players: players }, data));
+      if (net) stats('event', 'played-online', { players: players });
+    }
+    counted = g.round;
+  }
+  function countEnd(how) { counted = 0; stats('end', how); }
+
   function begin() {
     if (guest()) return;
     visit(route());
@@ -449,12 +465,12 @@
     g.hands = (dealt ? dealt.hands : []).map(function (h) { return hand(h.who, h.kind); });
     g.round++; g.trucks = []; g.honks = {}; g.bumps = {}; puffs = []; pops = []; falls = [];
     show('scores', false); show('driving', false); show('placing', false);
-    g.offers = dealt ? dealt.offers : RULES.offers(g.seats.length, g.round, g.hopeless, Math.random, trail);
+    g.offers = dealt ? dealt.offers : RULES.offers(g.seats.length, g.round, g.hopeless, Math.random, trail, g.pieces.length);
     g.queue = dealt ? dealt.queue : RULES.order(g.points).map(function (n) { return g.seats[n]; });
     if (dealt) { g.round = dealt.round; g.points = dealt.points; g.pieces = dealt.pieces; g.world = PIECES.world(trail, g.pieces); }
     else if (net) NET.send(dealing());
     g.wait = 0.9; state = 'pick'; shotAll = true;
-    $('round').textContent = 'Round ' + g.round;
+    $('round').textContent = 'Round ' + g.round; countRound();
     show('banner', false); cards(); chips();
     if (dealt) { notice(''); NET.send({ t: 'here', round: g.round }); }
   }
@@ -558,7 +574,7 @@
 
   function refit(h) {
     var f = PIECES.fit(trail, g.pieces, h.kind, h.x, h.y, h.turn), key = [f.x, f.y, f.turn, g.pieces.length].join();
-    if (key !== h.key) { h.key = key; h.preview = f.ok && h.kind !== 'blast' ? PIECES.world(trail, g.pieces.concat(Object.assign({ id: g.ids }, f))) : null; }
+    if (key !== h.key) { h.key = key; h.preview = f.ok && PIECES.KINDS[h.kind].type !== 'tool' ? PIECES.world(trail, g.pieces.concat(Object.assign({ id: g.ids }, f))) : null; }
     h.fit = f;
   }
   function nudge(h, way) {
@@ -609,9 +625,11 @@
     if (turnwise()) g.left = RULES.PLACE;
     if (!f) { if (human(h.who)) pop((h.x + 1) * C, h.y * C, 'Out of time, so no piece'); guide(); return; }
     var r = PIECES.rect(f), x = (r.x + r.w / 2) * C, y = (r.y + r.h) * C;
-    if (h.kind === 'blast') {
+    if (PIECES.KINDS[h.kind].type === 'tool') {
+      var big = h.kind === 'bomb', wide = r.w * 20;
       g.pieces = g.pieces.filter(function (p) { return f.hits.indexOf(p) < 0; });
-      SOUND.blast(); for (var i = 0; i < 40; i++) puff(x + rand(-60, 60), y - rand(0, 120), i % 3 ? '#8FA3AB' : '#E0A23A', 2.6);
+      SOUND.blast(); if (big) setTimeout(SOUND.blast, 160);
+      for (var i = 0; i < (big ? 90 : 40); i++) puff(x + rand(-wide, wide), y - rand(0, r.h * C), i % 3 ? '#8FA3AB' : '#E0A23A', big ? 4.5 : 2.6);
     } else {
       g.pieces.push({ kind: f.kind, x: f.x, y: f.y, turn: f.turn, id: g.ids++, owner: h.who });
       SOUND.place(h.kind); for (i = 0; i < 10; i++) puff(x + rand(-r.w * 18, r.w * 18), y, '#F3E6CB', 1.2);
@@ -788,6 +806,7 @@
     g.over = end;
     $('next').textContent = end ? 'Play again' : 'Next round'; show('change', end && !guest()); show('leave', end); show('end-share', end);
     if (end) {
+      countEnd(g.seats.some(function (w, i) { return person(w) && g.points[i] === most; }) ? 'won' : 'lost');
       g.result = { trail: trail.name, winners: won, rounds: g.history.map(function (h) { return DRAW.EMOJI[h] || h; }), points: g.seats.map(function (w, i) { return { name: NAMES[w], color: COLORS[w], ink: DRAW.INKS[w], points: g.points[i] }; }) };
       g.photo = null; $('recap').textContent = SHARE.recap(g.result); SOUND.fanfare();
     }
@@ -982,6 +1001,7 @@
 
   // Everyone waits here until the host starts. The host comes back here from the end screen.
   function lobby() {
+    countEnd('left');
     g = null; hands = []; paused = false; fitting = -1; state = 'lobby'; shotAll = true; letGo(); SOUND.quiet(); notice('');
     ['pick', 'scores', 'paused', 'placing', 'driving', 'banner', 'round', 'pause', 'choose', 'menu', 'garage'].forEach(function (id) { show(id, false); });
     $('chips').innerHTML = ''; show('online', true); show('lobby', true); show('crew', true);
@@ -1180,9 +1200,10 @@
     DRAW.backdrop(trail, view, clock); DRAW.ground(trail); DRAW.posts(trail, clock);
     if (!g) return;
     if (state === 'place') DRAW.plot(view);
+    if (live) DRAW.birds(g.world, t); // Behind their nests.
     g.pieces.forEach(function (p) {
       var bump = g.bumps && g.bumps[p.id] !== undefined && live ? t - g.bumps[p.id] : 9;
-      DRAW.piece(p, t, bump, g.world.elk.filter(function (e) { return e.piece === p; })[0], view);
+      DRAW.piece(p, t, bump, g.world.elk.concat(live ? g.world.birds : []).filter(function (e) { return e.piece === p; })[0], view);
     });
     if (live) DRAW.shots(g.world, t);
     if (state === 'place') { DRAW.reach(g.world); }
@@ -1232,7 +1253,7 @@
       if (g) hurry(dt); else show('timer', false);
       if (state === 'pick') {
         if (net && net.host) chase(dt);
-        if (g.queue.length && bot(g.queue[0]) && (g.wait -= dt) <= 0) take(g.queue[0], BOTS.choose(g.offers, g.hopeless));
+        if (g.queue.length && bot(g.queue[0]) && (g.wait -= dt) <= 0) take(g.queue[0], BOTS.choose(g.offers, g.hopeless, g.pieces.length));
       } else if (state === 'place') building(dt);
       else if (state === 'ready') counting(dt);
       else if (state === 'drive') driving(dt);

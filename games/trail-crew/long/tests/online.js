@@ -1,17 +1,22 @@
 // Three devices play together over real WebRTC, introduced by a PeerJS server running here: node tests/online.js [folder for pictures]
 // Needs Playwright and `npm install peer`. With PUBLIC=1 it uses PeerJS's public service instead.
+// With PLAY=http://localhost:8099 it uses a play server from the convoy-scores repository running there, and RELAY=1 sends everything through its relay.
 var http = require('http'), fs = require('fs'), path = require('path'), chromium = require('playwright').chromium;
-var root = path.join(__dirname, '../../../..'), out = process.argv[2], real = !!process.env.PUBLIC, bad = 0, TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
+var root = path.join(__dirname, '../../../..'), out = process.argv[2], real = !!(process.env.PUBLIC || process.env.PLAY), bad = 0, TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
 function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words); }
 (async function () {
-  var web = http.createServer(function (q, r) { var f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); fs.readFile(f, function (e, d) { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); }).listen(0);
+  var web = http.createServer(function (q, r) { var f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); fs.readFile(f, function (e, d) { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); }).listen(+process.env.PORT || 0);
   var url = 'http://localhost:' + web.address().port + '/games/trail-crew/long/', port = 9147;
   if (!real) require('peer').PeerServer({ port: port, host: '127.0.0.1', path: '/' });
-  var b = await chromium.launch({ proxy: real && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } : undefined, args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
+  var b = await chromium.launch({ proxy: process.env.PUBLIC && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } : undefined, args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
   async function device(name, phone, at) {
     var c = await b.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1000, height: 640 }, hasTouch: !!phone, isMobile: !!phone }), p = await c.newPage();
     p.on('pageerror', function (e) { bad++; console.log('ERROR', name, e.stack); });
     p.on('console', function (m) { if (/skipped/.test(m.text())) { bad++; console.log('MESSAGE', name, m.text()); } });
+    if (process.env.PLAY) await p.addInitScript(function (a) {
+      window.CONVOY_PLAY_SERVER = a[0]; var RTC = window.RTCPeerConnection;
+      if (a[1]) window.RTCPeerConnection = function (c) { return new RTC(Object.assign({}, c, { iceTransportPolicy: 'relay' })); };
+    }, [process.env.PLAY, process.env.RELAY]);
     if (!real) await p.addInitScript(function (port) { window.CREW_SERVICE = { host: '127.0.0.1', port: port, path: '/', config: { iceServers: [] } }; }, port);
     await p.goto(at || url); return p;
   }
@@ -67,8 +72,8 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
 
   // A campground opened by a guest is open for everyone.
   await host.evaluate(function () { var w = CREW_GAME.world(), c = CREW_MAP.photos[0], t = w.truck(3); t.x = c.x; t.y = c.y; t.warp++; });
-  await two.waitForTimeout(600); await two.evaluate(function () { CREW_NET.send({ t: 'do', a: 'unlock' }); });
-  await until('a guest can open a campground for everyone', async function () { return (await one.evaluate(function () { return CREW_GAME.world().found.elk === 1; })) && (await host.evaluate(function () { return CREW_GAME.world().found.elk === 1; })); });
+  await two.waitForTimeout(600); await two.evaluate(function () { CREW_NET.send({ t: 'do', a: 'unlock', x: 'elk' }); });
+  await until('a guest can open a campsite for everyone', async function () { return (await one.evaluate(function () { return CREW_GAME.world().found.elk === 1; })) && (await host.evaluate(function () { return CREW_GAME.world().found.elk === 1; })); });
 
   // The connection drops in the middle of a hand-over.
   await host.evaluate(function () { var w = CREW_GAME.world(), a = w.truck(1), t = w.truck(2), p = CREW_MAP.along(0, 14); [a, t].forEach(function (o) { o.x = p.x; o.y = p.y; o.warp++; o.gas = 60; }); for (var i = 0; i < 8; i++) { t.cargo.push(i % 2); w.count.made[i % 2]++; } });

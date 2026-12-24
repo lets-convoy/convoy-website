@@ -8,7 +8,7 @@
   // How the skiing feels. drag sets the top speed: about 16 m/s standing, 22 tucked.
   var SKI = {
     push: 9, friction: 1, drag: 0.030, tuckDrag: 0.016, brake: 9, turn: 2.6, tuckTurn: 1.7, settle: 1.2, maxTurn: 1.45,
-    hop: 4.2, gravity: 12, spin: 7.6, flip: 7.2, assist: 4.5, spinSlack: 0.65, flipSlack: 0.8, down: 1.3, safe: 1.4, radius: 0.35, fast: 18
+    hop: 4.8, gravity: 12, spin: 7.6, flip: 7.2, assist: 4.5, spinSlack: 0.65, flipSlack: 0.8, down: 1.3, safe: 1.4, radius: 0.35, fast: 18
   };
   var SCORE = {
     pace: 1600, drop: 2, place: [500, 250, 100, 50], fast: 30, crash: 150, trap: 40,
@@ -19,7 +19,7 @@
   // What a course is built from. w and h are the space a piece takes up, and hand is how many each designer gets.
   var PIECES = {
     kicker: { name: 'Jump', w: 4, h: 3, hand: 4, tip: 'Sends a skier flying. Land your tricks straight.' },
-    rail: { name: 'Rail', w: 1, h: 14, hand: 3, tip: 'Ride it from the top end for points. Hitting its side hurts.' },
+    rail: { name: 'Rail', w: 1, h: 14, hand: 3, tip: 'Land on it sideways, or ski on at the top end. Hitting its side hurts.' },
     gate: { name: 'Gate', w: 5, h: 1, hand: 4, tip: 'Ski between the flags for points.' },
     grove: { name: 'Trees', w: 5, h: 3, hand: 8, tip: 'Three trees. Go around.' },
     rocks: { name: 'Rocks', w: 4, h: 2, hand: 5, tip: 'Low enough to jump.' },
@@ -33,7 +33,7 @@
   // Trees and rocks are what can knock a skier over.
   function solids(p) {
     if (p.kind === 'grove') return [{ x: p.x - 1.6, y: p.y, r: 0.6, h: 3.5, kind: 'tree' }, { x: p.x + 0.1, y: p.y + 1.6, r: 0.6, h: 3.5, kind: 'tree' }, { x: p.x + 1.7, y: p.y - 0.4, r: 0.6, h: 3.5, kind: 'tree' }];
-    if (p.kind === 'rocks') return [{ x: p.x - 1, y: p.y, r: 0.8, h: 0.8, kind: 'rock' }, { x: p.x + 1, y: p.y + 0.5, r: 0.7, h: 0.8, kind: 'rock' }];
+    if (p.kind === 'rocks') return [{ x: p.x - 1, y: p.y, r: 0.8, h: 0.4, kind: 'rock' }, { x: p.x + 1, y: p.y + 0.5, r: 0.7, h: 0.4, kind: 'rock' }];
     return [];
   }
 
@@ -125,26 +125,47 @@
   R.crash = function (s, why, piece) {
     if (s.safe > 0 || s.down > 0) return;
     s.crashes++; s.down = SKI.down; s.safe = SKI.down + SKI.safe; s.pending = 0; s.chain = 0; s.hold = 0;
-    s.air = false; s.z = 0; s.vz = 0; s.rail = null; s.v = 2; s.a = 0; s.grabbing = false;
+    s.air = false; s.z = 0; s.vz = 0; s.rail = null; s.v = 2; s.a = 0; s.spin = 0; s.flip = 0; s.grabbing = false;
     this.say('crash', s, { why: why, piece: piece });
   };
 
   R.takeoff = function (s, vz, input) {
-    s.air = true; s.vz = vz; s.spin = 0; s.flip = 0; s.grabT = 0; s.rail = null;
+    // Off a rail the skier is still sideways, just nearer to straight, so letting go turns them downhill.
+    s.air = true; s.vz = vz; s.spin = s.rail ? s.slide * 1.5 : 0; s.flip = 0; s.grabT = 0; s.rail = null;
     // Keys already held for steering or tucking don't start a trick until they're pressed again.
     s.held = { x: input.x, y: input.y };
     this.say('jump', s, { vz: vz });
   };
 
-  R.land = function (s) {
+  // How far a skier is from square across the hill.
+  function offSide(s) { return Math.abs(Math.abs(Math.atan2(Math.sin(s.spin), Math.cos(s.spin))) - Math.PI / 2); }
+  // Is this spot close enough to a rail to land on it? Wider and longer than the rail looks, to be kind.
+  function onRail(p, x, y) { return Math.abs(x - p.x) < 1.4 && y > p.y - PIECES.rail.h / 2 - 1.5 && y < p.y + PIECES.rail.h / 2 - 0.3; }
+  // The rail a skier in the air is about to come down on, if any.
+  R.railBelow = function (s) {
+    var g = SKI.gravity, room = s.vz * s.vz + 2 * g * (s.z - 0.4);
+    if (room < 0) return null;
+    var t = Math.max(0, (s.vz + Math.sqrt(room)) / g), x = s.x + Math.sin(s.a) * s.v * t, y = s.y + Math.cos(s.a) * s.v * t;
+    for (var i = 0; i < this.course.pieces.length; i++) {
+      var p = this.course.pieces[i];
+      if (p.kind === 'rail' && onRail(p, x, y)) return p;
+    }
+    return null;
+  };
+
+  // Snow is landed on straight, a rail sideways.
+  R.land = function (s, rail) {
     s.air = false; s.z = 0; s.vz = 0;
+    if (rail && offSide(s) > SKI.spinSlack) return this.crash(s, 'Land rails sideways');
+    // On a rail the first quarter turn is just getting on, so spins count from there.
+    if (rail) s.spin = Math.sign(s.spin) * Math.round((Math.abs(s.spin) - Math.PI / 2) / Math.PI) * Math.PI;
     var half = Math.round(s.spin / Math.PI), turns = Math.round(s.flip / (Math.PI * 2));
     var off = Math.abs(s.spin - half * Math.PI), tip = Math.abs(s.flip - turns * Math.PI * 2);
     if (off > SKI.spinSlack || tip > SKI.flipSlack) return this.crash(s, off > SKI.spinSlack ? 'Landed sideways' : 'Landed on your head');
     if (s.grabbing) return this.crash(s, 'Still holding your skis');
     var spins = Math.min(5, Math.abs(half)), flips = Math.min(3, Math.abs(turns)), grab = s.grabT > 0.12 ? Math.round(SCORE.grab + s.grabT * SCORE.grabRate) : 0;
     if (spins || flips || grab) {
-      var name = [flips > 1 ? 'Double' : '', flips ? (turns < 0 ? 'backflip' : 'frontflip') : '', spins ? String(spins * 180) : '', grab ? 'grab' : ''].filter(Boolean).join(' ');
+      var name = [flips > 1 ? 'Double' : '', flips ? (turns < 0 ? 'backflip' : 'frontflip') : '', spins ? String(spins * 180 + (rail ? 90 : 0)) : '', grab ? 'grab' : ''].filter(Boolean).join(' ');
       this.trick(s, name.charAt(0).toUpperCase() + name.slice(1), SCORE.spin[spins] + SCORE.flip[flips] + grab);
     } else if (s.hold > 0) s.hold = SCORE.hold / 2;
     s.spin = 0; s.flip = 0;
@@ -177,14 +198,19 @@
       if (s.grabbing) s.grabT += dt;
       // Let go and the skier squares up to the nearest clean landing.
       if (Math.abs(sx) > 0.3) s.spin += sx * SKI.spin * dt;
-      else s.spin += clamp(Math.round(s.spin / Math.PI) * Math.PI - s.spin, -SKI.assist * dt, SKI.assist * dt);
+      else {
+        // Over a rail, sideways counts as clean too.
+        var square = this.railBelow(s) ? Math.PI / 2 : Math.PI;
+        s.spin += clamp(Math.round(s.spin / square) * square - s.spin, -SKI.assist * dt, SKI.assist * dt);
+      }
       if (Math.abs(fy) > 0.5) s.flip += fy * SKI.flip * dt;
       else s.flip += clamp(Math.round(s.flip / (2 * Math.PI)) * 2 * Math.PI - s.flip, -SKI.assist * dt, SKI.assist * dt);
       s.x += Math.sin(s.a) * s.v * dt; s.y += Math.cos(s.a) * s.v * dt;
       s.vz -= SKI.gravity * dt; s.z += s.vz * dt;
       if (s.z <= 0) this.land(s);
     } else if (s.rail) {
-      s.x = s.rail.x; s.z = 0.7; s.a = 0;
+      s.x += clamp(s.rail.x - s.x, -9 * dt, 9 * dt); s.z = 0.7; s.a = 0;
+      s.spin += clamp(s.slide * Math.PI / 2 - s.spin, -9 * dt, 9 * dt);
       s.v = Math.max(9, s.v); s.y += s.v * dt;
       s.grind += dt;
       if (jump || s.y > s.rail.y + PIECES.rail.h / 2) {
@@ -218,8 +244,10 @@
         this.takeoff(s, 3 + s.v * 0.27 + (input.jump ? 0.9 : 0), input);
       } else if (p.kind === 'rail' && !s.rail) {
         var top = p.y - PIECES.rail.h / 2;
-        if (wasY < top && s.y >= top && dx < 1 && s.z < 1.5) this.mount(s, p);
-        else if (s.air && s.vz < 0 && s.z < 0.8 && s.z > 0.2 && dx < 0.7 && s.y > top && s.y < p.y + 5) this.mount(s, p);
+        // Skiing on at the ramp turns the skier sideways. From the air they have to do it themselves, with until the last moment to get there.
+        if (wasY < top && s.y >= top && dx < 1.2 && !s.air) this.mount(s, p);
+        // Only a straight landing right on the rail is a crash. Beside it is just snow.
+        else if (s.air && s.vz < 0 && s.z < 0.8 && onRail(p, s.x, s.y) && (offSide(s) < SKI.spinSlack || s.z < 0.35 && dx < 0.7 && s.y > top && s.y < p.y + 5)) this.mount(s, p);
         else if (!s.air && s.y > top && s.y < p.y + 7 && (wasX - p.x) * (s.x - p.x) <= 0) this.crash(s, 'Clipped a rail', i);
       } else if (p.kind === 'gate' && wasY < p.y && s.y >= p.y && dx < 2.3 && !s.used['gate' + i]) {
         s.used['gate' + i] = true; this.trick(s, 'Gate', SCORE.gate);
@@ -244,8 +272,10 @@
 
   R.mount = function (s, p) {
     if (s.air && (Math.abs(s.flip) > SKI.flipSlack)) return;
-    if (s.air) this.land(s);
+    var side = s.air ? Math.atan2(Math.sin(s.spin), Math.cos(s.spin)) : 0;
+    if (s.air) this.land(s, p);
     if (s.down > 0) return;
+    s.slide = (side || s.a) < 0 ? -1 : 1; s.spin = side;
     s.rail = p; s.air = false; s.grind = 0; this.say('grind', s);
   };
 

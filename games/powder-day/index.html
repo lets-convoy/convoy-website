@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Powder Day</title>
+<meta name="claude:search" content="Powder Day, a ski game for 2 to 5 players or computer skiers. Everyone builds a downhill run with jumps, rails, gates, trees and ice, then everyone races down every run, doing tricks. Flat poster style, snow and mountains.">
 <meta name="description" content="Build a ski run for your friends, then race down theirs.">
 <meta name="theme-color" content="#F3E6CB">
 <link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
@@ -48,13 +49,14 @@
     <div id="body"></div>
     <div class="actions">
       <button id="next" type="button">Start</button>
-      <button id="share" class="quiet" type="button" hidden>Share</button>
+      <button id="share-text" class="quiet" type="button" hidden>Share</button>
       <button id="quit" class="quiet" type="button" hidden>New game</button>
       <a class="quiet" href="../../index.html">All games</a>
     </div>
     <p id="keys"></p>
   </section>
 </main>
+<script src="../../assets/stats.js"></script>
 <script src="sim.js"></script>
 <script src="bots.js"></script>
 <script src="draw.js"></script>
@@ -62,5 +64,6 @@
 <script src="share.js"></script>
 <script src="../../assets/pad.js"></script>
 <script src="game.js"></script>
+<script src="../../assets/offline.js"></script>
 </body>
 </html>

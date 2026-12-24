@@ -1,7 +1,7 @@
 // Small checks of the rules one by one: node tests/rules.js
 var B = require('./bots.js'), SIM = B.SIM, DATA = B.DATA, bad = 0;
 function ok(v, words) { if (!v) bad++; console.log((v ? 'ok   ' : 'FAIL ') + words); }
-function at(s, x, y) { return y * s.W + x; }
+var at = B.xy;
 function world(stage) { var s = new SIM.Sim(DATA.REGIONS[0]); s.stage = stage === undefined ? 4 : stage; return s; }
 function truckAt(s, c, d, from, to) { // Puts a full truck on the road at c, heading d.
   s.addTruck(from, to, 'timber'); var t = s.trucks[s.trucks.length - 1];
@@ -35,7 +35,41 @@ ok(s.junction(at(s, 6, 9)), 'crossing a road makes a junction'); s.overpass(at(s
 s.remove([at(s, 6, 8)]); ok(s.spare() === 3, 'and comes back when the road goes');
 
 var fast = B.play(B.LAYOUTS.careful, 3600), slow = B.play(B.LAYOUTS.careless, 3600);
-ok(fast.won && slow.won, 'even one road for everything opens the bridge in the end');
+ok(fast.tile() && slow.tile(), 'even one road for everything opens the bridge in the end');
 ok(slow.marks[1] < fast.marks[1] * 1.15, 'one road for everything is fine at first (' + slow.marks[1] + 's to the second stage, against ' + fast.marks[1] + 's)');
-ok(slow.won > fast.won * 1.4, 'and costs you later (' + Math.round(slow.won) + 's in all, against ' + Math.round(fast.won) + 's)');
+ok(slow.marks[4] > fast.marks[4] * 1.4, 'and costs you later (' + Math.round(slow.marks[4]) + 's in all, against ' + Math.round(fast.marks[4]) + 's)');
+
+// The land goes on growing.
+var LAND = globalThis.SUPPLY_LAND, made = 0, broken = [], begin = (Date.now() / 1000 | 0) % 1e6;
+function finish(s) { var now = s.tile(), needs = s.stageNow().needs, site = s.buildings[s.site], n = s.stage; Object.keys(needs).forEach(function (g) { site.stock[g] += needs[g]; s.made[g] += needs[g]; }); s.step(); return s.stage === n + 1; }
+DATA.REGIONS.forEach(function (r) {
+  var s = new SIM.Sim(r, begin), good = true, n = 0;
+  for (var c = 0; c < s.size; c++) if (s.spot(c) === 'forest') { s.build('logging', c); break; } // One building to follow as the map changes.
+  while (s.tile() < 24 && good && n++ < 200) {
+    if (s.stage >= r.stages.length) { // What each new tile asks for can be made with what is unlocked, and there is a spot for it somewhere.
+      LAND.chain(Object.keys(s.stageNow().needs)).forEach(function (g) {
+        var kind = Object.keys(DATA.BUILDINGS).filter(function (k) { return DATA.BUILDINGS[k].makes === g; })[0], spot = 0;
+        for (var c = 0; c < s.size; c++) if (s.spot(c) === DATA.BUILDINGS[kind].on) spot++;
+        if (!s.unlocked(kind) || !spot) broken.push(r.id + ' tile ' + s.tile() + ' wants ' + g);
+      });
+    }
+    good = finish(s); made++;
+    if (n === 5 || n % 9 === 0) { var twin = SIM.load(s.save()); if (twin.save() !== s.save() || twin.ground !== s.ground || twin.zone.join() !== s.zone.join()) broken.push(r.id + ' loads differently at stage ' + s.stage); }
+  }
+  var home = Object.keys(s.buildings).filter(function (c) { return s.buildings[c].kind === 'logging'; });
+  ok(good && s.tile() === 24, r.name + ' reaches tile 24 and goes on, on a map ' + s.W + ' by ' + s.H + ' with ' + s.fleet() + ' trucks');
+  ok(home.length === 1 && s.zone[home[0]] === 0 && s.ground[home[0]] === 'F' && s.buildings[home[0]].cell === +home[0], 'and the first timber camp is still where it was');
+});
+ok(!broken.length, 'every tile asks for goods that can be made ' + broken.slice(0, 3).join(', '));
+
+// Games saved before the land grew.
+s = new SIM.Sim(DATA.REGIONS[1]); while (s.tile() < 3) finish(s); finish(s);
+var old = JSON.parse(s.save()); delete old.extra; delete old.seed; ['clay', 'brick'].forEach(function (g) { delete old.made[g]; delete old.used[g]; delete old.scrapped[g]; });
+var size = DATA.REGIONS[1].tileW * DATA.REGIONS[1].tileH * 16;
+['links', 'delay', 'felt'].forEach(function (k) { var w = DATA.REGIONS[1].tileW * 2, out = []; for (var y = 0; y < w; y++) for (var x = 0; x < w * 4; x++) out.push(old[k][y * s.W * 4 + x] || 0); old[k] = out; });
+function thin(c) { return (+c / s.W | 0) * DATA.REGIONS[1].tileW * 2 + +c % s.W; }
+var moved = {}; Object.keys(old.buildings).forEach(function (c) { moved[thin(c)] = old.buildings[c]; old.buildings[c].cell = thin(c); }); old.buildings = moved;
+s = SIM.load(JSON.stringify(old)); ok(s && s.tile() === 3 && s.region.tiles.length === 5 && s.made.clay === 0, 'a game saved halfway before the land grew still opens');
+old.stage = DATA.REGIONS[1].stages.length; old.won = 900; s = SIM.load(JSON.stringify(old));
+ok(s && s.tile() === 4 && s.won === 900 && s.buildings[s.site], 'and a finished one gets new land');
 console.log(bad ? 'FAIL ' + bad : 'all fine'); process.exitCode = bad ? 1 : 0;

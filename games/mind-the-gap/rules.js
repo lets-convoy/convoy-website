@@ -5,7 +5,9 @@ window.BAD_ROAD_RULES = (function () {
   var TARGET = 15, ROUNDS = 12, LIMIT = 30, PICK = 20, PLACE = 30; // points to win, most rounds, then seconds to finish, to pick and to place
 
   // One more piece than there are drivers, with at least one trap and one helper. Dynamite turns up when a trail is blocked, or now and then later on.
-  function offers(drivers, round, hopeless, random, trail) {
+  // The more pieces on the trail (`built`), the more of it there is, and one stick becomes a big bomb when it's packed.
+  var CROWDED = [8, 14, 20], PACKED = 16; // pieces for one, two and three sticks, and for the bomb
+  function offers(drivers, round, hopeless, random, trail, built) {
     var list = [], count = drivers + 1;
     function odds(k) { return PIECES.on(trail, k).odds; }
     function draw(type) {
@@ -15,7 +17,9 @@ window.BAD_ROAD_RULES = (function () {
       list.push({ kind: kinds[i], taken: false });
     }
     draw('trap'); draw('help');
-    if (hopeless || round > 3 && random() < 0.35) list.push({ kind: 'blast', taken: false });
+    var sticks = Math.max(hopeless || round > 3 && random() < 0.35 ? 1 : 0, CROWDED.filter(function (n) { return built >= n; }).length);
+    sticks = Math.min(sticks, count - 2);
+    for (var s = 0; s < sticks; s++) list.push({ kind: !s && built >= PACKED ? 'bomb' : 'blast', taken: false });
     while (list.length < count) draw();
     for (var i = list.length - 1; i > 0; i--) { var j = Math.floor(random() * (i + 1)), o = list[i]; list[i] = list[j]; list[j] = o; }
     return list;

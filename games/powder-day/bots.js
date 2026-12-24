@@ -15,11 +15,26 @@
   function Skier(style, level, seed) {
     this.style = style || 'mix'; this.level = LEVELS[level || 'normal']; this.random = seeded(seed || 1);
     this.wait = 0; this.aim = 0; this.input = { x: 0, y: 0, jump: false, grab: false }; this.plan = null; this.wasAir = false;
+    // Everyone has their own idea of the way down: a side they lean to, which changes as they go, and pieces they fancy.
+    // The expert, who sets par, just takes the quickest line.
+    this.roams = level !== 'expert'; this.lanes = []; this.likes = [];
+    var own = seeded((seed || 1) * 7919 + 13), i;
+    for (i = 0; i < 12; i++) this.lanes.push((own() * 2 - 1) * 11);
+    for (i = 0; i < 60; i++) this.likes.push(own() < 0.6);
   }
   Skier.prototype.think = function (run, s) {
-    var L = this.level, pieces = run.course.pieces, things = run.things, best = -1e9, aim = s.x, style = this.style;
+    var L = this.level, pieces = run.course.pieces, things = run.things, best = -1e9, aim = s.x, style = this.style, roams = this.roams;
+    var lane = this.lanes[Math.max(0, Math.floor((s.y + 10) / 55)) % 12];
     for (var x = -SIM.HALF + 1; x <= SIM.HALF - 1; x += 1) {
       var cost = -Math.abs(x - s.x) * 0.35 - Math.abs(x) * 0.03, i;
+      if (roams) {
+        cost -= Math.abs(x - lane) * 0.45;
+        // Gives the others some room.
+        for (i = 0; i < run.skiers.length; i++) {
+          var o = run.skiers[i];
+          if (o !== s && !o.done && Math.abs(o.y - s.y) < 14) cost -= 4 * Math.max(0, 1 - Math.abs(o.x - x) / 4);
+        }
+      }
       for (i = 0; i < things.length; i++) {
         var t = things[i], d = t.y - s.y;
         if (d < 0 || d > L.see) continue;
@@ -28,12 +43,14 @@
         if (Math.abs(t.x - at) < t.r + 1) cost -= 60 * (1 - d / (L.see * 1.5));
       }
       for (i = 0; i < pieces.length; i++) {
-        var p = pieces[i]; d = p.y - s.y;
-        if (p.kind === 'rail') { if (d > -7 && d < L.see + 7 && Math.abs(p.x - x) < 1.2) cost += style !== 'race' && d > 7 && Math.abs(p.x - s.x) < (d - 7) * 0.8 ? 12 : -30; continue; }
+        var p = pieces[i], likes = !roams || this.likes[i % 60]; d = p.y - s.y;
+        // Never cut across a rail that's alongside, or about to be.
+        if (roams && p.kind === 'rail' && d > -7.5 && d < 13 && (p.x - s.x) * (p.x - x) < 0) cost -= 40;
+        if (p.kind === 'rail') { if (d > -7 && d < L.see + 7 && Math.abs(p.x - x) < 1.2) cost += likes && style !== 'race' && d > 7 && Math.abs(p.x - s.x) < (d - 7) * 0.8 ? 12 : -30; continue; }
         if (d < 0 || d > L.see) continue;
         var on = Math.abs(p.x - x) < 1.3 && Math.abs(p.x - s.x) < d * 0.9;
-        if (p.kind === 'kicker' && on) cost += style === 'race' ? -2 : 14;
-        else if (p.kind === 'gate' && on) cost += style === 'trick' ? 8 : style === 'mix' ? 4 : 0;
+        if (p.kind === 'kicker' && on && likes) cost += style === 'race' ? -2 : 14;
+        else if (p.kind === 'gate' && on && likes) cost += style === 'trick' ? 8 : style === 'mix' ? 4 : 0;
         else if (p.kind === 'moguls' && Math.abs(p.x - x) < 4) cost -= style === 'race' ? 6 : 1;
         else if (p.kind === 'ice' && Math.abs(p.x - x) < 4) cost -= 2;
       }
@@ -60,6 +77,10 @@
     inp.jump = false; inp.grab = false;
     if (s.air) {
       if (!this.wasAir) this.plan = this.choose((s.vz + Math.sqrt(Math.max(0, s.vz * s.vz + 2 * SIM.SKI.gravity * s.z))) / SIM.SKI.gravity - 0.08);
+      // Coming off a rail, keep turning the way they already face.
+      if (!this.wasAir && this.plan && s.spin) this.plan.dir = s.spin < 0 ? -1 : 1;
+      // Coming down on a rail, a quarter turn is the whole plan.
+      if (!this.wasAir && run.railBelow(s)) this.plan = { spin: 0.5, flip: 0, grab: 0, dir: this.random() < 0.5 ? -1 : 1, t: 0, botch: this.random() < this.level.fluff };
       var p = this.plan; inp.x = 0; inp.y = 0;
       if (p) {
         p.t += dt;

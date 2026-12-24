@@ -1,5 +1,5 @@
 // The end screen's Share buttons, adapted from Hold the Pass: an emoji recap and a picture.
-// A run is { time, flags, map, record, marks }, where marks holds { name, time, par } for each stage, in seconds.
+// A map shared later on, while it grows, is { grown, time, map }. A run is { time, flags, map, done, record, marks }, where marks holds { name, time, par } for each stage, in seconds.
 window.SUPPLY_SHARE = (function () {
   'use strict';
   var SITE = 'letsconvoy.dev';
@@ -9,7 +9,8 @@ window.SUPPLY_SHARE = (function () {
   function clock(n) { n = Math.round(n); var h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, s = n % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s; }
 
   function text(run) {
-    return 'Supply Line 🚚 ' + clock(run.time) + (run.record ? ' 🏆' : '') + '\n' + run.map + ': bridge open ' + '🚩'.repeat(run.flags) + '\n' +
+    if (run.grown) return 'Supply Line 🚚 ' + run.map + '\n🏗️ ' + run.grown + ' built and still growing\nhttps://' + SITE + '/games/supply-line/';
+    return 'Supply Line 🚚 ' + clock(run.time) + (run.record ? ' 🏆' : '') + '\n' + run.map + ': ' + run.done + ' ' + '🚩'.repeat(run.flags) + '\n' +
       run.marks.map(function (m) { return EMOJI[level(m)]; }).join('') + '\nhttps://' + SITE + '/games/supply-line/';
   }
 
@@ -26,12 +27,12 @@ window.SUPPLY_SHARE = (function () {
       do { x.font = weight + ' ' + size + 'px Rokkitt, Rockwell, serif'; size -= 2; } while (x.measureText(string).width > room && size > 18);
       x.fillStyle = color; x.fillText(string, left, y);
     }
-    write(clock(run.time), 96, 800, '#FBF6EA', 46, top + 100, 370);
-    write(run.record ? 'New best time' : 'Time', 32, 500, '#F3E6CB', 48, top + 146, 340);
+    write(run.grown ? run.grown + ' built' : clock(run.time), 96, 800, '#FBF6EA', 46, top + 100, 370);
+    write(run.grown ? 'in ' + clock(run.time) : run.record ? 'New best time' : 'Time', 32, 500, '#F3E6CB', 48, top + 146, 340);
     write('Supply Line', 46, 800, '#E0A23A', 440, top + 62, 400);
-    write(run.map + ', bridge open', 32, 500, '#FBF6EA', 440, top + 102, 712);
-    for (var i = 0; i < 3; i++) { x.fillStyle = '#8FA3AB'; x.fillRect(440 + i * 44, top + 122, 4, 40); x.fillStyle = i < run.flags ? '#C9602B' : '#3C5361'; x.beginPath(); x.moveTo(444 + i * 44, top + 122); x.lineTo(472 + i * 44, top + 132); x.lineTo(444 + i * 44, top + 142); x.fill(); }
-    run.marks.forEach(function (m, i) { x.fillStyle = COLORS[level(m)]; x.fillRect(600 + i * 34, top + 126, 28, 28); });
+    write(run.map + ', ' + (run.grown ? 'still growing' : run.done), 32, 500, '#FBF6EA', 440, top + 102, 712);
+    if (!run.grown) for (var i = 0; i < 3; i++) { x.fillStyle = '#8FA3AB'; x.fillRect(440 + i * 44, top + 122, 4, 40); x.fillStyle = i < run.flags ? '#C9602B' : '#3C5361'; x.beginPath(); x.moveTo(444 + i * 44, top + 122); x.lineTo(472 + i * 44, top + 132); x.lineTo(444 + i * 44, top + 142); x.fill(); }
+    (run.marks || []).forEach(function (m, i) { x.fillStyle = COLORS[level(m)]; x.fillRect(600 + i * 34, top + 126, 28, 28); });
     x.textAlign = 'right';
     write(SITE, 30, 700, '#E0A23A', W - 48, top + 60, 300);
     return new Promise(function (done, fail) { c.toBlob(function (blob) { if (blob) done(blob); else fail(new Error('No picture')); }, 'image/png'); });

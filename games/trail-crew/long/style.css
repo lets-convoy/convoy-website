@@ -143,6 +143,12 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   .actions, #share, #invite, #join { margin-top: 0.6rem; gap: 0.45rem; }
   #join label { width: auto; }
   #map canvas { width: auto; max-width: 100%; margin-inline: auto; }
+  /* On a sideways phone the campsites sit beside the map, so the button below stays on screen. */
+  #map { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.8rem; align-items: center; }
+  #map #maps, #map > p { grid-column: 1 / -1; }
+  #map > p { margin-top: 0.3rem; font-size: 0.875rem; }
+  #sites { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; margin: 0; }
+  #sites button { flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: center; column-gap: 0.4rem; }
 }
 @media (max-width: 380px) {
   .pad #card button:not(.most) { grid-template-columns: minmax(0, 1fr) auto; }
@@ -172,6 +178,14 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 @media (hover: none) and (pointer: coarse) { #hands kbd { display: none; } }
 .menu #hands, #game:has(#panel:not([hidden])) #hands { visibility: hidden; }
 #maps { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; margin: 0.3rem 0 0.6rem; }
+#sites { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; margin-top: 0.6rem; }
+#sites button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-height: 44px; min-width: 0; padding: 0.25rem 0.2rem; font-size: 0.9375rem; line-height: 1.15; }
+#sites button:disabled { opacity: 1; cursor: default; background: var(--pale); color: var(--night); }
+#sites button.done:disabled { color: var(--slate); }
+#sites small, #sites b { font-size: 0.8125rem; font-weight: 500; }
+#sites b { font-weight: 800; }
+#sites b:empty, #sites small:empty { display: none; }
+#sites p { grid-column: 1 / -1; margin: 0; font-size: 0.9375rem; }
 #maps button { min-height: 44px; padding: 0.2rem 0.7rem; font-size: 1.0625rem; }
 #maps button:disabled { opacity: 0.5; cursor: default; }
 @media (min-width: 760px) and (min-height: 521px) { #hands { bottom: calc(var(--b) + 0.4rem); right: calc(var(--r) + 0.4rem); } }
@@ -200,3 +214,4 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 #visit img { max-width: min(100%, 900px); max-height: calc(100vh - 7rem); min-height: 0; border: 4px solid var(--sky); border-radius: 14px; object-fit: contain; }
 #visit figure div { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
 #visit figure button.quiet { color: var(--sky); box-shadow: inset 0 0 0 3px var(--sky); }
+@media (max-width: 600px) { #load { font-size: 0.8125rem; gap: 0.2rem; } #load b { min-width: 0; } }

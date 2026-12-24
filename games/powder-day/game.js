@@ -12,8 +12,13 @@
   var keys = {}, stick = { x: 0, y: 0, id: null }, pressed = { jump: false, grab: false };
   var build = null, heat = null, onNext = null;
 
-  function read(key, or) { try { var t = localStorage.getItem('powder-day-' + key); return t === null ? or : JSON.parse(t); } catch (e) { return or; } }
-  function save(key, value) { try { localStorage.setItem('powder-day-' + key, JSON.stringify(value)); } catch (e) {} }
+  // Also kept here, for browsers that block saving.
+  var kept = {};
+  function read(key, or) { if (key in kept) return kept[key]; try { var t = localStorage.getItem('powder-day-' + key); return t === null ? or : JSON.parse(t); } catch (e) { return or; } }
+  function save(key, value) { kept[key] = value; try { localStorage.setItem('powder-day-' + key, JSON.stringify(value)); } catch (e) {} }
+
+  // Anonymous counts, to learn where people stop. See the README.
+  function stats(what, a, b) { var c = window.CONVOY_STATS; if (c && c[what]) c[what](a, b); }
 
   // Seats: who's playing. role is 'you' (a person), 'computer' or 'off'.
   var seats = read('setup', null);
@@ -40,7 +45,7 @@
   function show(title, note, main, then, extras) {
     $('title').textContent = title; $('note').textContent = note || ''; $('next').textContent = main;
     $('body').innerHTML = ''; $('keys').textContent = '';
-    $('share').hidden = !(extras && extras.share); $('quit').hidden = !(extras && extras.quit);
+    $('share-text').hidden = !(extras && extras.share); $('quit').hidden = !(extras && extras.quit);
     onNext = then; shownAt = performance.now();
     panel.hidden = false; panel.scrollTop = 0; $('banner').hidden = true; $('combo').hidden = true;
     $('next').focus({ preventScroll: true });
@@ -69,6 +74,7 @@
   function who(i) { return !match.players[i].cpu && humans() === 1 ? 'You' : name(i); }
 
   function menu() {
+    if (match && state !== 'over') stats('end', 'left');
     state = 'menu'; paused = ''; match = null; build = null; heat = null; SOUND.skis(0);
     $('hud').hidden = $('builder').hidden = $('touch').hidden = true;
     demo();
@@ -115,6 +121,7 @@
     var people = players.filter(function (p) { return !p.cpu; }).length;
     match = { players: players, round: 1, rounds: people > 3 ? 1 : people > 2 || players.length > 3 ? 2 : 3, seed: Math.floor(Math.random() * 1e9) };
     if (touch.matches && root.requestFullscreen && !document.fullscreenElement) try { root.requestFullscreen().catch(function () {}); } catch (e) {}
+    stats('start', { level: 1, players: people });
     round();
   }
   function round() { match.courses = []; match.course = 0; builder(0); }
@@ -480,10 +487,11 @@
     var top = order[0], title = over ? (who(top) === 'You' ? 'You win!' : name(top) + ' wins') : 'After round ' + match.round;
     show(title, over ? '' : match.rounds - match.round > 1 ? match.rounds - match.round + ' rounds to go.' : 'Last round next.', over ? 'Play again' : 'Next round', function () {
       if (over) { start(); return; }
-      match.round++; round();
+      match.round++; stats('reach', { level: match.round }); round();
     }, { share: over, quit: over });
     order.forEach(function (i, n) { row(match.players[i].look, (n + 1) + '. ' + who(i), '', points(match.players[i].points)); });
     if (!over) return;
+    stats('end', match.players[top].cpu ? 'lost' : 'won');
     var mine = order.filter(function (i) { return !match.players[i].cpu; })[0], best = read('best', 0);
     if (match.players[mine].points > best) {
       // On their own row, so it can't read as being about whoever won.
@@ -491,7 +499,7 @@
       $('body').children[order.indexOf(mine)].querySelector('small').textContent = who(mine) === 'You' ? 'Your best score yet' : name(mine) + '’s best score yet';
     }
     var p = match.players[mine], words = SHARE.text(order.map(function (i) { return { name: name(i), points: match.players[i].points, mine: i === mine }; }), p);
-    $('share').onclick = function () { SHARE.send(words, $('share')); };
+    $('share-text').onclick = function () { SHARE.send(words, $('share-text')); };
   }
 
   // ---------- Drawing ----------

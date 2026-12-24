@@ -8,7 +8,7 @@ window.POWDER_SHARE = (function () {
     var bar = function (n, icon) { return n ? new Array(Math.min(8, n) + 1).join(icon) + (n > 8 ? '+' : '') : '➖'; };
     return ['Powder Day ' + MEDALS[place < 0 ? 0 : place] + ' ' + me.points.toLocaleString() + ' points',
       '🌀 ' + bar(stats.tricks, '✨'), '💥 ' + bar(stats.crashes, '❄️'),
-      /^https?:$/.test(location.protocol) && !/claude/.test(location.hostname) ? location.origin + location.pathname : 'letsconvoy.dev'].join('\n');
+      'https://letsconvoy.dev/games/powder-day/'].join('\n');
   }
   function send(words, button) {
     var phone = window.matchMedia('(hover: none) and (pointer: coarse)').matches;

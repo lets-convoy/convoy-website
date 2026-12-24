@@ -1,49 +1,33 @@
 # Powder Day
 
-A ski game with friends. Each round everyone builds a ski run, then everyone races down all of them. For 2 to 5 skiers, any of them the computer. Plain HTML, CSS and JavaScript with no build step: open `index.html`. "Powder Day" is a working name.
+Everyone builds a ski run from the same pieces, then everyone skis every run. Points for time, tricks, speed and finishing order, and for each crash your own run causes. 1 to 5 people take turns on one device, with computer skiers in any other seats.
 
-- `sim.js`: the rules, the skiing and the scoring. Steps of 1/120 s and nothing random. The tuning is in the tables at the top
-- `bots.js`: computer skiers and course builders, and each course's par time
-- `draw.js`: all the pictures, including the five skiers
-- `game.js`: screens, controls, camera and the order of play
-- `sound.js`, `share.js`: sound made in code, and the end screen's Share button
+Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browser. It loads the font, logo and controller support from `../../assets/`.
 
-## How a round goes
+- `sim.js`: the rules, with no drawing in them. How skiing feels, the scores and the pieces are the tables at the top
+- `bots.js`: computer skiers and builders, using the same controls as a person. Each leans to its own side and fancies its own pieces, so they spread out. The expert sets a run's par time
+- `draw.js`: the mountain, the skiers and the pieces
+- `game.js`: input, screens and the frame loop
+- `share.js`, `sound.js`: the recap, and sounds made in code
 
-1. Everyone gets the same hand of pieces (jumps, rails, gates, trees, rocks, moguls and ice) and 90 seconds to place them. Whatever is left is placed for them.
-2. Everyone skis every run, their own too. On one device, people take turns, and earlier turns come back as ghosts. The computer's skiers go with the first person.
+## Rules worth knowing
 
-A game is 3 rounds. It's 2 with four or five skiers or three people, and 1 with four or five people.
-
-## Scoring
-
-| | |
-| --- | --- |
-| Time | 1600 for matching the computer's clean run, up to 30% more for beating it. Each 1% slower loses 2% |
-| Finishing order | 500, 250, 100, 50 when more than one is skiing |
-| Speed bonus | 30 a second while going flat out |
-| Tricks | Spins, flips, grabs, rails, gates and close calls. Each one in a combo raises the multiplier, up to 3×. Repeats are worth half |
-| Crash | −150, and the combo in the air is lost |
-| Builder | 40 each time another skier crashes on their run |
-
-A combo counts once you've stayed on your feet for 3 seconds, or crossed the finish.
+- **Rails are ridden sideways.** From the air, turn a quarter and land on one. Straight is a crash. Skiing on at the ramp turns you by itself.
+- **Rocks can be jumped, trees can't.**
+- Tricks build a combo that only counts once you've stayed up for three seconds.
+- A run always has a way through, and a jump's landing stays clear. `refuse` in `sim.js` decides.
 
 ## Controls
 
 | | Keyboard | Touch | Controller |
 | --- | --- | --- | --- |
-| Steer, or spin in the air | A D or left and right | Left stick | Stick |
-| Tuck, or frontflip | S or down | Stick down | Stick down |
-| Brake, or backflip | W or up | Stick up | Stick up |
+| Steer. In the air, spin | A D or left and right | Left thumb | Left stick or arrow pad |
+| Tuck, brake. In the air, flip | S W or down and up | Left thumb | Left stick or arrow pad |
 | Jump | Space | Jump | A |
-| Grab | Shift or E | Grab | X |
-| Pause | P or Escape | Pause | Menu |
+| Grab | Shift, E or J | Grab | X |
+| Pause | P or Escape | Pause button | Menu |
+| Mute | M | Mute button | |
 
-## Not done yet
+Saved data uses keys that start with `powder-day-`.
 
-Online play, a picture to share, recorded sounds, and a `picture.png` for the front page.
-
-## Checks
-
-- `node tests/check.js [courses] [first seed]` builds and skis courses without a screen. It fails if a course can't be built or finished, and shows how racing, tricks and a mix score against each other. Run it after changing the skiing, a piece or a score.
-- `node tests/play.js [folder] [desktop tablet upright sideways small smallside]` plays a whole game on the real page (needs Playwright), and saves pictures if given a folder.
+`node games/powder-day/tests/rules.js` checks rails, rocks and the computer skiers.

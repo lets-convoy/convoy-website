@@ -5,6 +5,7 @@ function check(w, who) {
   if (w.tally().join() !== w.count.made.join()) { bad++; throw new Error(who + ': pieces went missing at ' + w.time + ': ' + w.tally() + ' of ' + w.count.made); }
   if (w.money !== w.count.earned - w.count.spent || w.money < 0 || w.money % 1) { bad++; throw new Error(who + ': money does not add up'); }
 }
+function played(w) { return Object.keys(w.found).reduce(function (n, id) { return n + +w.found[id]; }, 0); }
 function clock(s) { return Math.floor(s / 60) + ':' + ('0' + Math.floor(s % 60)).slice(-2); }
 function play(name, o, limit) {
   var w = new S.World(), n = o.people || 1, bots = [], i, step = 0, gap = 0, last = 0, longest = 0, when = 0, marks = [];
@@ -13,12 +14,12 @@ function play(name, o, limit) {
     if (step % 6 === 0) bots.forEach(function (b) { b.think(); });
     if (step % 2 === 0) bots.forEach(function (b) { b.work(); });
     w.step(1 / 30); step++;
-    w.events.forEach(function (e) { if (e.type === 'open' || e.type === 'bought' || e.type === 'photo') { if (w.time - last > longest) { longest = w.time - last; when = last; } last = w.time; } if (e.type === 'open' && (w.cleared === 1 || w.cleared % 10 === 0)) marks.push(w.cleared + ' at ' + clock(w.time)); if (e.type === 'mapped') { marks.push('\n  ' + M.name + ' DONE at ' + clock(w.time) + ' with $' + Math.round(w.money / 100) + ', ' + w.stats.helpers + ' helpers\n '); w.enter(w.map + 1); bots.forEach(function (b) { b.goal = null; b.fk = ''; }); } });
+    w.events.forEach(function (e) { if (e.type === 'open' || e.type === 'bought' || e.type === 'photo' || e.type === 'stars') { if (w.time - last > longest) { longest = w.time - last; when = last; } last = w.time; } if (e.type === 'open' && (w.cleared === 1 || w.cleared % 10 === 0)) marks.push(w.cleared + ' at ' + clock(w.time)); if (e.type === 'mapped') { marks.push('\n  ' + M.name + ' DONE at ' + clock(w.time) + ' with $' + Math.round(w.money / 100) + ', ' + w.stats.helpers + ' helpers\n '); w.enter(w.map + 1); bots.forEach(function (b) { b.goal = null; b.fk = ''; }); } });
     w.events.length = 0;
     if (step % 30 === 0) check(w, name);
     if (w.won) break;
   }
-  console.log('\n' + name + ': ' + (w.won ? 'cleared in ' + clock(w.time) : 'NOT cleared, ' + M.name + ' ' + w.cleared + ' of ' + M.blocks.length) + ', earned $' + Math.round(w.count.earned / 100) + ', tows ' + w.count.tows + ', trips ' + w.count.trips + ', campgrounds ' + Object.keys(w.found).length + ' (plus about ' + Object.keys(w.found).length * 4 + ' min playing to open them)' + ', longest wait for something new ' + clock(longest) + ' (from ' + clock(when) + ')');
+  console.log('\n' + name + ': ' + (w.won ? 'cleared in ' + clock(w.time) : 'NOT cleared, ' + M.name + ' ' + w.cleared + ' of ' + M.blocks.length) + ', earned $' + Math.round(w.count.earned / 100) + ', tows ' + w.count.tows + ', trips ' + w.count.trips + ', campsites ' + Object.keys(w.found).length + ', game levels ' + played(w) + ' (plus about ' + played(w) * 4 + ' min playing them)' + ', longest wait for something new ' + clock(longest) + ' (from ' + clock(when) + ')');
   console.log('  ' + marks.join(', '));
   if (o.log) console.log('  ' + bots[0].log.map(function (l) { return clock(l[0]) + ' ' + l[1] + l[2]; }).join(', '));
   if (!w.won) bad++;

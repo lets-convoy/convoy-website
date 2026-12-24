@@ -1,7 +1,7 @@
 // Plays the region with set layouts, as fast as it can. Used by the other tests: node tests/bots.js [name]
 require('../regions.js');
 var SIM = require('../sim.js'), DATA = globalThis.SUPPLY_DATA;
-function xy(s, x, y) { return y * s.W + x; }
+function xy(s, x, y) { var t = s.region.tiles[0].at; return (y + t[1] * s.region.tileH) * s.W + x + t[0] * s.region.tileW; } // From the corner of the first tile.
 // Roads as lines of corners: 'x,y x,y x,y'.
 function road(s, text, over) {
   var p = text.split(' ').map(function (t) { var a = t.split(',').map(Number); return xy(s, a[0], a[1]); }), line = [p[0]];
@@ -46,7 +46,7 @@ L.careful[4] = function (s, r) { return [['1,10', '3,7', 4], ['3,7', '5,3', 6], 
 function cell(s, t) { var a = t.split(',').map(Number); return xy(s, a[0], a[1]); }
 module.exports.play = function (layout, limit, report) {
   var s = new SIM.Sim(DATA.REGIONS[0]), done = -1, plan;
-  while (!s.won && s.time < limit) {
+  while (!s.tile() && s.time < limit) {
     if (s.stage > done) {
       done = s.stage;
       plan = layout[done](s, function (t, over) { road(s, t, over); }).map(function (p) { return [cell(s, p[0]), cell(s, p[1]), p[2]]; });
@@ -67,6 +67,6 @@ if (require.main === module) {
       flow.push(Math.round(s.flow * 100)); s.trucks.forEach(function (t) { if (t.since >= 0 && t.cur) worst = Math.max(worst, s.time - t.since); });
       s.events.splice(0).forEach(function (e) { if (e.type === 'gridlock') grid++; if (e.type === 'tow') tows++; });
     });
-    console.log(name, s.won ? 'done in ' + Math.round(s.won) + 's' : 'NOT done, stage ' + s.stage, 'stages', s.marks.map(function (m, i) { return m - (s.marks[i - 1] || 0); }).join(' '), 'gridlocks', grid, 'tows', tows, 'longest wait', worst.toFixed(1), 'moving%', flow.join(' '));
+    console.log(name, s.tile() ? 'done in ' + s.marks[4] + 's' : 'NOT done, stage ' + s.stage, 'stages', s.marks.map(function (m, i) { return m - (s.marks[i - 1] || 0); }).join(' '), 'gridlocks', grid, 'tows', tows, 'longest wait', worst.toFixed(1), 'moving%', flow.join(' '));
   });
 }

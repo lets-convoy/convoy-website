@@ -17,7 +17,12 @@ window.BAD_ROAD_PIECES = (function () {
       build: function (p, W, x, y, w, h, k) { W.solids.push(SIM.solid([x + 12, y, x + 68, y, x + 80, y + 22, x + 78, y + h, x + 2, y + h, x, y + 22], { piece: p, slick: k.slick })); } },
     lift: { name: 'Winch lift', type: 'help', w: 4, h: 5, turns: 1, odds: 2, about: 'A deck on a cable that goes up and down',
       build: function (p, W, x, y, w, h, k) {
-        W.solids.push(SIM.solid(SIM.box(x, y + h - 20, w, 20), { piece: p, lift: { rise: h - C, period: 5, phase: p.id % 4 * 1.25, y: 0, v: 0 } })); } },
+        W.solids.push(SIM.solid(SIM.box(x, y + h - 20, w, 20), { piece: p, lift: { rise: h - C, period: 5, phase: p.id % 4 * 1.25, x: 0, y: 0, vx: 0, v: 0 } })); } },
+    eagle: { name: 'Eagle nest', type: 'help', w: 2, h: 2, turns: 2, sits: true, odds: 3, about: 'Ride on an eagle’s back, or get pushed off a ledge', speed: 170,
+      build: function (p, W, x, y, w, h, k) {
+        var fly = { fly: true, dx: p.turn ? -1 : 1, speed: k.speed, range: 0, deep: 30, delay: p.id % 5 * 0.2, x: 0, y: 0, vx: 0, v: 0 };
+        W.solids.push(SIM.solid(SIM.box(x + 4, y + h - 22, w - 8, 22), { piece: p }));
+        W.solids.push(SIM.solid(SIM.box(x, y + h - 52, w, 30), { piece: p, lift: fly })); W.birds.push({ piece: p, x: x + w / 2, y: y + h - 52, fly: fly }); } },
     spring: { name: 'Leaf spring', type: 'help', w: 2, h: 1, turns: 1, sits: true, odds: 2, about: 'Throws trucks high in the air',
       build: function (p, W, x, y, w, h, k) { W.zones.push({ kind: 'spring', piece: p, x0: x + 4, x1: x + w - 4, y0: y + h - 16, y1: y + h }); } },
     cactus: { name: 'Cactus', type: 'trap', w: 1, h: 2, turns: 1, sits: true, odds: 3, about: 'Don’t touch it', hit: 'hit a cactus',
@@ -26,16 +31,17 @@ window.BAD_ROAD_PIECES = (function () {
       build: function (p, W, x, y, w, h, k) {
         var dx = p.turn ? -1 : 1, from = dx > 0 ? x + w - 10 : x + 10;
         W.solids.push(SIM.solid(SIM.box(x, y, w, h), { piece: p }));
-        W.shots.push({ kind: 'weed', piece: p, x: from, y: y + h / 2, dx: dx, dy: 0, speed: k.speed, accel: 0, r: k.r, period: 2.6, wait: 0.5, phase: p.id % 5 * 0.52, range: 0, hop: k.hop, wave: k.wave, grow: k.grow, flings: k.flings }); } },
+        W.shots.push({ kind: 'weed', piece: p, x: from, y: y + h / 2, dx: dx, dy: 0, speed: k.speed, accel: 0, r: k.r, period: 2.6, wait: 0.5, phase: SIM.turnOf(p.id, 2.6), range: 0, hop: k.hop, wave: k.wave, grow: k.grow, flings: k.flings }); } },
     slide: { name: 'Rockslide', type: 'trap', w: 2, h: 1, turns: 1, odds: 3, about: 'Drops a rock every few seconds', hit: 'hit by a rock', accel: 1100, r: 20, period: 2.8, wait: 0.9,
       build: function (p, W, x, y, w, h, k) {
         W.solids.push(SIM.solid(SIM.box(x, y, w, 14), { piece: p }));
-        W.shots.push({ kind: 'rock', piece: p, x: x + w / 2, y: y + 32, dx: 0, dy: 1, speed: 0, accel: k.accel, r: k.r, period: k.period, wait: k.wait, phase: p.id % 5 * k.period / 5, range: 0, dumps: k.dumps }); } },
+        W.shots.push({ kind: 'rock', piece: p, x: x + w / 2, y: y + 32, dx: 0, dy: 1, speed: 0, accel: k.accel, r: k.r, period: k.period, wait: k.wait, phase: SIM.turnOf(p.id, k.period), range: 0, dumps: k.dumps }); } },
     mud: { name: 'Mud', type: 'trap', w: 4, h: 1, turns: 1, ground: true, odds: 2, about: 'Slow, and hard to jump from', hit: 'got stuck', top: 0.42, jump: 0.76,
       build: function (p, W, x, y, w, h, k) { W.zones.push({ kind: 'mud', piece: p, top: k.top, jump: k.jump, sinks: k.sinks, x0: x + 4, x1: x + w - 4, y0: y + h - 6, y1: y + h }); } },
     elk: { name: 'Elk', type: 'trap', w: 2, h: 2, turns: 1, ground: true, odds: 2, about: 'Wanders about and kicks', hit: 'got too close', speed: 62, kick: [560, 430],
       build: function (p, W, x, y, w, h, k) { W.elk.push({ piece: p, x0: x + 28, x1: x + w - 28, y: y + h, speed: k.speed, phase: p.id * 37 % 90, kick: k.kick, bites: k.bites }); } },
-    blast: { name: 'Dynamite', type: 'tool', w: 3, h: 3, turns: 1, odds: 0, about: 'Clears away what others have built', build: function () {} }
+    blast: { name: 'Dynamite', type: 'tool', w: 3, h: 3, turns: 1, odds: 0, about: 'Clears away what others have built', build: function () {} },
+    bomb: { name: 'Big bomb', type: 'tool', w: 7, h: 7, turns: 1, odds: 0, about: 'Clears a huge area. Only when the trail is packed', build: function () {} }
   };
 
   // A piece as a stage has it: the entry above, with that stage's name, look, odds and ways from trails.js.
@@ -71,7 +77,7 @@ window.BAD_ROAD_PIECES = (function () {
     function blocked() { return land(trail).some(function (r) { return meet(me, r); }) || pieces.some(function (p) { return meet(me, rect(p)); }); }
     // Held a little too low, it steps up onto the surface.
     if (k.sits && blocked()) { me.y--; if (me.y > 1 && !blocked()) out.y = me.y; else me.y++; }
-    if (kind === 'blast') {
+    if (k.type === 'tool') {
       out.hits = pieces.filter(function (p) { return meet(me, rect(p)); });
       if (!out.hits.length && pieces.length) { out.ok = false; out.why = 'Nothing to clear here'; }
       return out;
@@ -83,7 +89,7 @@ window.BAD_ROAD_PIECES = (function () {
 
   // Everything on the trail, ready to drive.
   function world(trail, pieces) {
-    var W = { solids: [], zones: [], elk: [], spikes: [], shots: [], near: [], finish: trail.finish * C, floor: trail.water * C + 20, trail: trail, pieces: pieces, grip: trail.grip || 1 };
+    var W = { solids: [], zones: [], elk: [], spikes: [], shots: [], birds: [], near: [], finish: trail.finish * C, floor: trail.water * C + 20, trail: trail, pieces: pieces, grip: trail.grip || 1 };
     land(trail).forEach(function (r) { if (!r.slope) W.solids.push(SIM.solid(SIM.box(r.x * C, r.y * C, r.w * C, r.h === 1 ? 26 : r.h * C))); });
     trail.slopes.forEach(function (s) {
       var x = s[0] * C, y = s[1] * C, w = s[2] * C, h = s[3] * C;
@@ -101,6 +107,16 @@ window.BAD_ROAD_PIECES = (function () {
         else if (s.x0 < h.x + h.r - 3 && s.x1 > h.x - h.r + 3 && s.y0 > h.y - 10) h.range = Math.min(h.range, s.y0 - h.y - h.r);
       });
       h.range = Math.max(0, h.range);
+    });
+    // Eagles fly up to 16 cells, and leave room for a truck so they never crush one against a wall.
+    W.birds.forEach(function (b) {
+      var f = b.fly, nose = b.x + f.dx * C;
+      f.range = Math.min(16 * C, f.dx > 0 ? FINISH * C - nose : nose - START * C);
+      still.forEach(function (s) {
+        if (s.piece === b.piece || s.y0 > b.y + 27 || s.y1 < b.y + 3) return;
+        var gap = f.dx > 0 ? s.x0 - nose : nose - s.x1; if (gap > -C) f.range = Math.min(f.range, gap - 90);
+      });
+      f.range = Math.max(0, f.range);
     });
     // Elk wander up to three cells each way along level ground.
     var flats = tops(trail, pieces), blocks = land(trail).concat(pieces.filter(function (p) { return p.kind !== 'mud' && p.kind !== 'elk'; }).map(rect));

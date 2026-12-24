@@ -3,6 +3,9 @@
 A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browser. Pushing to `main` puts it live.
 
 - `index.html`, `style.css`, `portal.js`: the front page, with a card for each game
+- `scores.html`: every game's high scores, linked from the front page when the server is there
+- `privacy.html`: the privacy note, linked from the front page
+- `sw.js`: keeps a copy of the pages you've opened, so they work without a connection
 - `games.js`: the list of games on the front page
 - `games/convoy/`: Convoy, the driving game
 - `games/hold-the-pass/`: Hold the Pass, a tower defense game where you play as the mountain
@@ -14,7 +17,8 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `games/winch-out/`: Winch Out, a slow physics crawl with a winch
 - `games/supply-line/`: Supply Line, a factory game where trucks on roads are the conveyor belts
 - `games/trail-crew/`: Trail Crew, clearing old trails and upgrading a truck and camp, for 1 to 4 people
-- `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), the logo, the Rokkitt font (license alongside), game controllers (`pad.js`) and the sound recordings, all public domain, with sources in `sounds-credits.md`
+- `games/powder-day/`: Powder Day, building ski runs and racing down them, for 1 to 5 people taking turns
+- `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), the logo, the Rokkitt font (license alongside), game controllers (`pad.js`), visitor counts (`stats.js`), our server (`server.js`), high scores (`scores.js`), playing offline (`offline.js`) and the sound recordings, all public domain, with sources in `sounds-credits.md`
 
 ## Adding a game
 
@@ -27,7 +31,78 @@ Every game should:
 - Link back to the front page (`../../index.html`).
 - Start its saved keys (`localStorage`) with its own name. Every game shares one store.
 - Work with a keyboard and by touch, and have a mute button.
+- Be counted. See [Counting visits](#counting-visits).
 - Use Escape only to pause or leave full screen, never to quit.
+
+To let your game open and level up a Trail Crew campsite, see [docs/trail-crew-hooks.md](docs/trail-crew-hooks.md).
+
+## High scores
+
+`assets/scores.js` adds a High scores button to a game's end screen. The scores live on [our server](https://github.com/lets-convoy/convoy-scores), which tells apart the ones it followed live from the ones played offline. **A game must work the same without the server or the file.** A score made without a connection waits in the browser, and is sent the next time any page opens with one.
+
+To add it to a game, give it a table in that repository's `boards.json`, load `scores.css`, and load `server.js` and `scores.js` before the game. Its end screen needs a row of buttons called `#share`. Then:
+
+    SCORES.start({ board: 'last-light', read: function () { return s.score; } });  // a run begins
+    SCORES.finish(s.score);                                                        // it's over
+    SCORES.drop();                                                                 // it was left
+
+The top of `scores.js` explains timed games and saved ones. `node assets/tests/scores.js` plays games to the end against a real server (needs Playwright).
+
+## Playing offline
+
+`sw.js` keeps a copy of each page you open and its files. The internet always comes first, so there's nothing to update or clear when the site changes. Every page loads `assets/offline.js`, last. Name anything a game loads later, such as the sounds, in its `data-keep`. It's off on localhost. `node assets/tests/offline.js` opens every game, takes the website away and plays them again.
+
+## Counting visits
+
+`assets/stats.js` counts visits and how games go, using [Umami](https://github.com/umami-software/umami) on our own server. The aim is to find out where real people stop playing. It only counts on letsconvoy.dev, never in a local copy, and games must work the same without it.
+
+On top of page views, games send these events. Use the same names in every game, so they can be compared:
+
+| Event | When | Details |
+| --- | --- | --- |
+| `game-started` | A run begins, "Drive again" included | `level` it starts at. Where a game has them, `map`, `players`, and `resumed` if it carries on from a save or after a win |
+| `level-reached` | A new level begins in the same run | `level`, and `map` |
+| `run-ended` | A run is over, once per run | `how`: `won`, `lost`, `left` or `restarted`. `level`, and `minutes` it was on screen. Then what the game adds, listed below |
+| `shared` | A Share button is pressed | `what`: `text` or `picture` |
+| `played-online` | An online game starts, sent by each player. In Trail Crew, also when the host's crew grows | `players`: how many |
+| `upgraded` | An upgrade is chosen or bought, in Last Light and Trail Crew | `what` |
+| `camp-started`, `camp-done`, `camp-left` | A campsite's level is opened, met or given up, in Trail Crew's long version | `camp`, `level` |
+
+Every event also carries `input`: `touch`, `keyboard` or `controller`. The page's address says which game it was, so games don't send their name. Games that Trail Crew opens in a frame carry `inside`: `trail-crew`, and don't count as visits.
+
+What a level is, and what else `run-ended` says:
+
+| Game | A level is | Also |
+| --- | --- | --- |
+| Convoy | A level | `through` it (0 to 100, in tens), and `by`: what it was lost to |
+| Hold the Pass | A convoy sent up the mountain | |
+| Mind the Gap | A round | |
+| Switchback | A road | `through`, `home`: trucks left, and `by`: how the last lost one went |
+| Last Light | A night. Surviving it is a win | `home`: trucks towed home |
+| Trail Boss | A puzzle | `hints`, and `extra` moves over the fewest |
+| Winch Out | A trail | `through`, `rewinds`, and `by`: `rolled`, if they gave up after a roll |
+| Supply Line | A piece of land | |
+| Trail Crew, quick | A tenth of the trails | |
+| Trail Crew, long | A map | `through` the newest map |
+| Powder Day | A round | |
+
+How hard is level 12? Compare runs that ended there with runs that got there: `level-reached` 12 plus `game-started` 12. A run can end without `run-ended`, if a phone closes the page in the background, so the two never match exactly.
+
+To add it to a game, load `../../assets/stats.js` before the game's own files. Then put this in `game.js`. Ad blockers can remove the file, so games never call it directly:
+
+    // Anonymous counts, to learn where people stop. See the README.
+    function stats(what, a, b) { var c = window.CONVOY_STATS; if (c && c[what]) c[what](a, b); }
+
+    stats('start', { level: 1 }, function () { return { through: 40 }; }); // When play begins. The function is asked for details when the run ends.
+    stats('reach', { level: 2 });                                         // At each new level. Repeats are ignored.
+    stats('end', 'lost', { by: 'rock' });                                 // Or 'won', 'left' for going back to the menu, 'restarted'.
+    stats('event', 'upgraded', { what: 'bed' });                          // Anything else.
+
+`stats.js` does the rest: it ends a run when the page closes or a new one starts, times it, and counts presses of `#share-text` and `#share-picture`. Umami lists each detail separately, so send few, with few different values: fixed names and small whole numbers.
+
+**Never send anything a player typed, a name or a join code.** `stats.js` already leaves everything after `?` and `#` out of the address. If you count something new, update `privacy.html` too.
+
+`node assets/tests/stats.js` checks all this against a pretend server, and `node assets/tests/stats-games.js [folder]` plays every game in `games.js` and fails if one isn't counted (both need Playwright). To leave your own visits out, press "Don't count me" on the privacy page, once on each device.
 
 ## Convoy
 

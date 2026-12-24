@@ -414,7 +414,19 @@ window.CREW_DRAW = (function () {
   function words(text, x, y, size, color) { ctx.font = '800 ' + size + 'px Rokkitt, Rockwell, serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = size / 3.6; ctx.strokeStyle = color ? NIGHT : CREAM; ctx.fillStyle = color || NIGHT; ctx.strokeText(text, x, y); ctx.fillText(text, x, y); }
 
   // A post with a camera on it, or a landing's pallet and sign.
-  function camera(i, done) { var p = M.photos[i], q = at(p.x + 1.5, p.y + 0.4), z = zone(p.x, p.y); ctx.save(); ctx.translate(q[0], q[1]); stamp(picture('camp' + z + (done ? 1 : 0), [-48, -60, 96, 74], ZONES[z].pale, function () { shadow(0, 0, 30); shape(done ? OCHRE : '#8FA3AB', [-30, 0, -4, -40, 22, 0]); shape(done ? '#C98529' : SLATE, [-4, -40, 30, -8, 22, 0]); shape(NIGHT, [-12, 0, -4, -20, 4, 0]); if (done) { lines('#5A3A26', 4, [[22, 8, 40, 2], [22, 2, 40, 8]]); shape('#A3352A', [24, 4, 31, -18, 38, 4]); shape(OCHRE, [28, 4, 31, -7, 34, 4]); } }), 0, 0); ctx.restore(); }
+  // What's been paid for stands around the campsite: a tent for every few, then a cabin at level 2 and a flag at level 3.
+  function grown(p, z, stars, built) {
+    if (!stars) return;
+    var tents = Math.min(4, Math.ceil(built / 3)), q = at(p.x - 2.2, p.y + 0.2);
+    ctx.save(); ctx.translate(q[0], q[1]);
+    stamp(picture('grown' + z + stars + tents, [-70, -90, 140, 110], ZONES[z].pale, function () {
+      if (stars > 1) { shape('#7A4A2B', [-24, -8, -24, -36, 14, -36, 14, -8]); shape(RED, [-30, -36, -5, -56, 20, -36]); shape(NIGHT, [-10, -8, -10, -24, 0, -24, 0, -8]); }
+      if (stars > 2) { lines('#5A3A26', 4, [[-38, 0, -38, -70]]); shape(OCHRE, [-36, -70, -8, -62, -36, -52]); }
+      for (var i = 0; i < tents; i++) { var x = -34 + i * 18, y = 8 + i % 2 * 7; shape(i % 2 ? '#C98529' : OCHRE, [x - 11, y, x, y - 18, x + 11, y]); shape(NIGHT, [x - 4, y, x, y - 9, x + 4, y]); }
+    }));
+    ctx.restore();
+  }
+  function camera(i, done, stars, built) { var p = M.photos[i], q = at(p.x + 1.5, p.y + 0.4), z = zone(p.x, p.y); grown(p, z, stars, built); ctx.save(); ctx.translate(q[0], q[1]); stamp(picture('camp' + z + (done ? 1 : 0), [-48, -60, 96, 74], ZONES[z].pale, function () { shadow(0, 0, 30); shape(done ? OCHRE : '#8FA3AB', [-30, 0, -4, -40, 22, 0]); shape(done ? '#C98529' : SLATE, [-4, -40, 30, -8, 22, 0]); shape(NIGHT, [-12, 0, -4, -20, 4, 0]); if (done) { lines('#5A3A26', 4, [[22, 8, 40, 2], [22, 2, 40, 8]]); shape('#A3352A', [24, 4, 31, -18, 38, 4]); shape(OCHRE, [28, 4, 31, -7, 34, 4]); } }), 0, 0); ctx.restore(); }
   function landing(l, n) {
     var z = zone(l.x, l.y), q = at(l.x + 1.9, l.y - 0.6);
     outlined(function () { shadow(q[0], q[1], 9); lines('#5A3A26', 4, [[q[0], q[1], q[0], q[1] - 30]]); shape(OCHRE, [q[0] - 17, q[1] - 48, q[0] + 13, q[1] - 48, q[0] + 22, q[1] - 38, q[0] + 13, q[1] - 28, q[0] - 17, q[1] - 28]); }, ZONES[z].pale);
@@ -436,7 +448,7 @@ window.CREW_DRAW = (function () {
       if (d.dab) return;
       add(d.y, function () { stamp(picture(d.art + d.z + d.k.toFixed(2), BOX[d.art].map(function (n) { return n * (d.art === 'peak' ? 1 : d.k / 0.95 + 0.1); }), ZONES[d.z].pale, function () { ART[d.art](d.k, d.z); }), d.x * U, d.y * U * R); });
     });
-    M.photos.forEach(function (p, i) { if (seen(p.x, p.y, 6)) { add(p.y - 2.7, function () { landmark(i); }); add(p.y + 0.4, function () { camera(i, w.photos[i]); }); } });
+    M.photos.forEach(function (p, i) { if (seen(p.x, p.y, 6)) { add(p.y - 2.7, function () { landmark(i); }); var built = 0; for (var k in window.CREW_SIM.CAMPS[p.id]) built += Math.max(0, w.up[k] - window.CREW_SIM.CAMPS[p.id][k]); add(p.y + 0.4, function () { camera(i, w.photos[i], w.found[p.id], built); }); } });
     M.landings.forEach(function (p, i) { if (seen(p.x, p.y, 4)) add(p.y - 0.3, function () { landing(p, w.pile(i + 1).n); }); });
     M.blocks.forEach(function (d, i) { if (w.left[i] > 0 && seen(d.x, d.y, 4)) add(d.y, function () { blockage(d, w.left[i], o.hits && o.hits[i]); }); });
     w.piles.forEach(function (p) { if (!p.land && seen(p.x, p.y, 3)) add(p.y - 0.1, function () { pale = ZONES[zone(p.x, p.y)].pale; heap(p.x, p.y, p.n, 30); pale = CREAM; label(p.x, p.y, S.sum(p.n)); }); });
@@ -485,9 +497,22 @@ window.CREW_DRAW = (function () {
     disc(CREAM, 0, 2, 7.5); disc(NIGHT, 0, 2, 6); shape(OCHRE, [0, -2.5, 4.2, 5, -4.2, 5]);
     M.blocks.forEach(function (b, i) { if (!w.left[i]) return; var near = w.reach && w.reach[i]; disc(near ? CREAM : 'rgba(251,246,234,.5)', b.x, b.y, near ? 3.1 : 2.2); disc(near ? RED : '#7E5A48', b.x, b.y, near ? 2.3 : 1.5); });
     w.piles.forEach(function (p) { if (S.sum(p.n)) { disc(CREAM, p.x, p.y, p.land ? 4 : 2.6); disc('#7A4A2B', p.x, p.y, p.land ? 3 : 1.8); } });
-    M.photos.forEach(function (p, i) { disc(NIGHT, p.x, p.y, 5.2); disc(w.photos[i] ? '#8FA3AB' : OCHRE, p.x, p.y, 4.2); c.fillStyle = NIGHT; c.fillRect(p.x - 2.4, p.y - 1.5, 4.8, 3.3); disc(CREAM, p.x, p.y + 0.1, 1); });
+    M.photos.forEach(function (p) {
+      var n = w.found[p.id] || 0, buy = n && w.toBuy(p.id), done = n === S.LEVELS && !buy;
+      disc(NIGHT, p.x, p.y, 6.2); disc(done ? '#8FA3AB' : OCHRE, p.x, p.y, 5.2); shape(NIGHT, [p.x, p.y - 3, p.x + 3.4, p.y + 2.4, p.x - 3.4, p.y + 2.4]);
+      // A light for each level played, and an arrow while there's something to buy.
+      for (var k = 0; k < S.LEVELS; k++) { disc(NIGHT, p.x + (k - 1) * 4.6, p.y + 9, 2.3); disc(k < n ? OCHRE : CREAM, p.x + (k - 1) * 4.6, p.y + 9, 1.5); }
+      if (buy) { disc(NIGHT, p.x + 6, p.y - 5, 3.8); disc(CREAM, p.x + 6, p.y - 5, 3); shape(RED, [p.x + 6, p.y - 7.2, p.x + 8, p.y - 4.6, p.x + 6.8, p.y - 4.6, p.x + 6.8, p.y - 3, p.x + 5.2, p.y - 3, p.x + 5.2, p.y - 4.6, p.x + 4, p.y - 4.6]); }
+    });
     M.landings.forEach(function (l, i) { if (!S.sum(w.pile(i + 1).n)) { c.strokeStyle = NIGHT; c.lineWidth = 1; c.beginPath(); c.arc(l.x, l.y, 3.4, 0, 7); c.stroke(); } });
-    w.helpers.forEach(function (h) { disc(CREAM, h.x, h.y, 2.8); disc(SLATE, h.x, h.y, 2); });
+    // Helpers are little trucks pointing where they're headed, with a load showing when they have one.
+    w.helpers.forEach(function (h) {
+      if (h.is === 'camp' || h.is === 'yard') return; // Parked ones would only pile up on the camp.
+      c.save(); c.translate(h.x, h.y); c.rotate(h.a || 0);
+      c.fillStyle = CREAM; c.fillRect(-4.3, -2.8, 8.6, 5.6); c.fillStyle = SLATE; c.fillRect(-3.4, -2, 6.8, 4);
+      if (h.cargo.length) { c.fillStyle = OCHRE; c.fillRect(-2.8, -1.4, 3.4, 2.8); }
+      c.restore();
+    });
     w.trucks.forEach(function (t) { disc(NIGHT, t.x, t.y, t.id === me ? 5.4 : 4); disc(CREAM, t.x, t.y, t.id === me ? 4.5 : 3.2); disc(PAINTS[(t.id - 1) % 4][0], t.x, t.y, t.id === me ? 3.3 : 2.3); });
     ctx = was;
   }

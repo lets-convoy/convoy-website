@@ -34,7 +34,8 @@ a.quiet { display: inline-grid; place-items: center; text-decoration: none; }
 #free.some { color: var(--rust); }
 #flow.slow { color: #A3352A; }
 #goal { padding: 0.3rem 0.9rem 0.35rem; border-radius: 14px; background: var(--night); color: var(--sky); }
-#stage-name { display: block; white-space: nowrap; }
+#stage-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#needs { flex: none; }
 #needs { display: flex; gap: 0.2rem 0.9rem; }
 #needs > span { display: flex; align-items: center; gap: 0.2rem; white-space: nowrap; }
 #needs canvas { width: 30px; height: 30px; }
@@ -56,6 +57,16 @@ a.quiet { display: inline-grid; place-items: center; text-decoration: none; }
 #tools button:disabled > * { opacity: 0.35; }
 #tools kbd { position: absolute; top: 0.3rem; left: 0.5rem; font: inherit; font-size: 0.9375rem; font-weight: 700; opacity: 0.6; }
 #tools .short { display: none; }
+/* With a controller, the buttons that change tools sit on the first and last. */
+.pad #tools kbd { display: none; }
+.pad :is(#tool-look, #tool-remove, #undo)::before {
+  content: var(--left); position: absolute; top: -0.6rem; left: -0.15rem; min-width: 1.5rem; padding: 0 0.3rem; border-radius: 1rem;
+  background: var(--night); color: var(--sky); box-shadow: 0 0 0 2px var(--sky); font-size: 0.9375rem; font-weight: 700; line-height: 1.4rem; text-align: center;
+}
+.pad #tool-remove::before { content: var(--right); }
+.pad #undo::before { content: var(--undo); }
+.pad :is(button, a):focus { outline: 3px solid var(--rust); outline-offset: 3px; }
+#rows kbd { margin-left: 0.5rem; padding: 0 0.45rem; border-radius: 1rem; background: var(--sky); color: var(--night); font: inherit; }
 #tools span { white-space: nowrap; }
 #tools small { position: absolute; top: 0.25rem; right: 0.35rem; min-width: 1.3rem; padding: 0.1rem 0.25rem; border-radius: 1rem; background: var(--rust); color: #FBF6EA; font-size: 0.9375rem; font-weight: 700; }
 
@@ -98,6 +109,11 @@ a.quiet { display: inline-grid; place-items: center; text-decoration: none; }
 h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1; }
 #note { text-wrap: balance; }
 .actions, #share { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 1.1rem; }
+/* Which map to play */
+#maps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin-top: 1.1rem; }
+#maps button { display: grid; align-content: center; gap: 0.15rem; min-height: 68px; padding: 0.45rem 0.3rem; border-top: 10px solid var(--ground); border-radius: 12px; background: #FBF6EA; color: var(--night); box-shadow: inset 0 0 0 2px var(--slate); font-size: 1.125rem; font-weight: 800; line-height: 1.05; }
+#maps button[aria-pressed="true"] { background: var(--night); color: var(--sky); }
+#maps span { font-size: 1rem; font-weight: 500; }
 #recap { width: 100%; font-size: 1.375rem; line-height: 1.35; letter-spacing: 0.08em; white-space: pre; }
 #share-text { background: var(--rust); color: #FBF6EA; min-width: 7rem; }
 #keys { margin-top: 1rem; font-size: 1.0625rem; line-height: 1.6; }
@@ -106,7 +122,7 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 /* The start screen shows just the map behind it */
 .menu .hud, .menu #tools, .menu #info { visibility: hidden; }
 
-@media (hover: none) and (pointer: coarse) { #keys, #tools kbd { display: none; } }
+@media (hover: none) and (pointer: coarse) { #game:not(.pad) #keys, #tools kbd { display: none; } }
 
 /* Narrower windows: the tools move over to make room for the box */
 @media (max-width: 1400px) { #tools { justify-self: end; } #info { width: min(20rem, calc(100% - 39rem)); } #tools button { width: 5.4rem; } }
@@ -166,7 +182,9 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   #banner strong { font-size: 1.1875rem; }
   #panel { width: min(40rem, calc(100% - 2rem)); padding: 1rem 1.4rem; font-size: 1.125rem; }
   h1 { font-size: 1.875rem; }
-  .actions, #share { margin-top: 0.6rem; }
+  .actions, #share, #maps { margin-top: 0.6rem; }
+  #maps button { min-height: 52px; border-top-width: 6px; font-size: 1rem; }
+  #maps span { font-size: 0.9375rem; }
   #recap { white-space: normal; font-size: 1.125rem; line-height: 1.1; }
 }
 @media (max-width: 375px) and (orientation: portrait) {

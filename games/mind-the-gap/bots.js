@@ -114,11 +114,12 @@ window.BAD_ROAD_BOTS = (function () {
   };
 
   // Choosing: traps when in front or level, a mix otherwise. Which of the offers to take.
-  function choose(offers, hopeless) {
-    var best = -1, score = -1;
+  // The more there is on the trail (`count` pieces), the keener they are on dynamite.
+  function choose(offers, hopeless, count) {
+    var best = -1, score = -1, crowd = Math.min(1.2, Math.max(0, ((count || 0) - 6) * 0.08));
     offers.forEach(function (o, i) {
       if (o.taken) return;
-      var type = PIECES.KINDS[o.kind].type, s = Math.random() + (type === 'trap' ? 0.45 : type === 'tool' ? (hopeless ? 2 : -0.3) : hopeless ? 0.8 : 0.1);
+      var type = PIECES.KINDS[o.kind].type, s = Math.random() + (type === 'trap' ? 0.45 : type === 'tool' ? (hopeless ? 2 : crowd - 0.3) : hopeless ? 0.8 : 0.1);
       if (s > score) { score = s; best = i; }
     });
     return best;
@@ -130,16 +131,22 @@ window.BAD_ROAD_BOTS = (function () {
   }
   Placer.prototype.guess = function () {
     var kind = this.kind, k = PIECES.KINDS[kind], turn = k.turns > 1 && Math.random() < 0.5 ? 1 : 0, s = PIECES.size(kind, turn), x, y;
-    for (var n = 0; n < 200; n++) {
-      if (kind === 'blast') { var p = this.pieces[Math.floor(Math.random() * this.pieces.length)]; if (!p) return null; x = p.x - 1; y = p.y - 1; }
-      else {
-        var at = this.path && n < 50 && Math.random() < 0.85 ? this.path[Math.floor(Math.random() * this.path.length)] : [Math.random() * 1500 + 220, Math.random() * 640 + 160];
-        x = at[0] / C - s.w / 2; y = at[1] / C - s.h / 2;
-        if (k.ground || k.sits) y -= 1;
-        else if (kind === 'slide') y -= 5 + Math.random() * 3;
-        else if (kind === 'weed') { turn = Math.random() < 0.7 ? 1 : 0; x += turn ? 5 + Math.random() * 6 : -6; }
-        else if (k.type === 'help') { x += Math.random() * 6 - 3; y += Math.random() * 5 - 2; }
+    if (k.type === 'tool') { // Of a few spots, the one that clears the most.
+      var most = null;
+      for (var i = 0; i < 4 && this.pieces.length; i++) {
+        var r = PIECES.rect(this.pieces[Math.floor(Math.random() * this.pieces.length)]);
+        var spot = PIECES.fit(this.trail, this.pieces, kind, r.x + (r.w - s.w) / 2, r.y + (r.h - s.h) / 2, 0);
+        if (spot.ok && (!most || spot.hits.length > most.hits.length)) most = spot;
       }
+      return most;
+    }
+    for (var n = 0; n < 200; n++) {
+      var at = this.path && n < 50 && Math.random() < 0.85 ? this.path[Math.floor(Math.random() * this.path.length)] : [Math.random() * 1500 + 220, Math.random() * 640 + 160];
+      x = at[0] / C - s.w / 2; y = at[1] / C - s.h / 2;
+      if (k.ground || k.sits) y -= 1;
+      else if (kind === 'slide') y -= 5 + Math.random() * 3;
+      else if (kind === 'weed') { turn = Math.random() < 0.7 ? 1 : 0; x += turn ? 5 + Math.random() * 6 : -6; }
+      else if (k.type === 'help') { x += Math.random() * 6 - 3; y += Math.random() * 5 - 2; }
       var f = PIECES.fit(this.trail, this.pieces, kind, x, y, turn, k.sits && Math.random() < 0.65);
       if (f.ok) return f;
     }

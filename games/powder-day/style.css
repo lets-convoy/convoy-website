@@ -113,6 +113,13 @@ kbd { font: inherit; font-weight: 800; }
   #tray button { min-height: 44px; align-content: center; }
   #tray button span { display: none; }
   #builder { padding-top: 0.3rem; }
+  #panel { gap: 0.25rem; padding: 0.4rem 0.6rem; }
+  #panel h1 { font-size: 1.4rem; }
+  #keys { font-size: 0.875rem; }
+  #body { gap: 0.2rem; }
+  .row { padding: 0 0.4rem; }
+  .row b { font-size: 1.0625rem; }
+  .row small { font-size: 0.8125rem; line-height: 1; }
 }
 @media (max-width: 560px) {
   #tray { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.25rem; }

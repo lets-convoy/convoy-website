@@ -18,6 +18,10 @@ window.CONVOY_PAD = (function () {
   };
   var page = null, kind = '', held = {}, way = '', again = Infinity, last = 0, born = performance.now();
   var stick = { x: 0, y: 0 };
+  // The high score window (scores.js) takes over while it's open.
+  function scores() { return window.CONVOY_SCORES ? window.CONVOY_SCORES.choices() : null; }
+  function choices() { return scores() || page.choices(); }
+  function first() { return (scores() || [])[0] || page.first(); }
 
   function brand(id) { return /054c|sony|playstation|dualsh|dualsen|^wireless controller/i.test(id) ? 'sony' : /057e|nintendo|joy-?con|switch/i.test(id) ? 'nintendo' : 'xbox'; }
   function label() {
@@ -58,6 +62,7 @@ window.CONVOY_PAD = (function () {
     stick.x = far ? x / far * n : 0; stick.y = far ? y / far * n : 0;
 
     pressed.forEach(function (i) {
+      if (window.CONVOY_SCORES && window.CONVOY_SCORES.pad(i)) return;
       if (page.press && page.press(i)) return;
       var all = page.choices();
       if (i || !all) return;
@@ -66,15 +71,15 @@ window.CONVOY_PAD = (function () {
     });
     var to = far < 0.6 ? '' : Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up', turned = to !== way;
     way = to;
-    if (!to || !page.choices()) again = Infinity; // Steering when a panel opens doesn't move its choice.
+    if (!to || !choices()) again = Infinity; // Steering when a panel opens doesn't move its choice.
     else if (turned) { again = 0.4; choose(to); }
     else if ((again -= dt) <= 0) { again = 0.15; choose(to); }
   }
 
   // The nearest choice in that direction.
   function choose(to) {
-    var all = page.choices(), from = document.activeElement, best = null, least = Infinity, side = to === 'left' || to === 'right', sign = to === 'right' || to === 'down' ? 1 : -1;
-    if (all.indexOf(from) < 0) best = page.first();
+    var all = choices(), from = document.activeElement, best = null, least = Infinity, side = to === 'left' || to === 'right', sign = to === 'right' || to === 'down' ? 1 : -1;
+    if (all.indexOf(from) < 0) best = first();
     else {
       var a = from.getBoundingClientRect();
       all.forEach(function (el) {
