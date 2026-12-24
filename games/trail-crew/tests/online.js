@@ -70,7 +70,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   await one.waitForTimeout(500); await one.evaluate(function () { CREW_NET.send({ t: 'do', a: 'give' }); }); await one.waitForTimeout(330); await one.context().close();
   await until('the host notices', async function () { return !(await where(host, 2)); }, 25000); check(await whole(host), 'a connection lost halfway through a hand-over loses nothing');
   await host.evaluate(function () { CREW_GAME.world().up.grab = 1; CREW_GAME.world().changed(); });
-  await until('the host can pick up what was left', async function () { return (await where(host, 1))[2] === 8; }); await snap(host, 'dropped');
+  await until('the host can pick up what was left', async function () { return await host.evaluate(function () { var w = CREW_GAME.world(); return w.truck(1).cargo.length === w.stats.bed; }); }); await snap(host, 'dropped');
   one = await device('back', false, link); await until('someone can come back', async function () { return await one.evaluate(function () { return CREW_GAME.me() === 2 && CREW_GAME.state() === 'playing'; }); });
 
   // Everyone drives about for a while, and every copy still agrees.
