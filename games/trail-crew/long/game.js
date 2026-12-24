@@ -664,7 +664,7 @@
   $('plus').addEventListener('click', function () {
     var b = $('plus'); if (w.time > 5 && !b.sure) { b.sure = true; b.textContent = 'Erase this game and start?'; return; }
     if (net) endNet(); store(null); w = new S.World(); w.newPlus(); w.join(1, ''); me = 1; state = 'menu'; reachKey = ''; play(); save();
-    tip('New Game+. Every campsite is open, so anything you can afford is yours.', 7);
+    tip('New Game+. Everything is yours from the start. Change maps from the trail map at camp.', 7);
   });
   $('leave').addEventListener('click', save);
   // A clicked button gives the keyboard back to the truck.
