@@ -1,10 +1,11 @@
 // The rules of Trail Badges, with no drawing and no page access. The cards and numbers are the tables at the top.
-// Everyone takes their turn in the same round. Then the round ends: hands are thrown in, new ones drawn, and obstacles land.
-// Chance is only shuffling, from a seed, with one stream for each player, so the order players act in changes nothing.
+// Players take turns, one after another. A turn is: play jobs, buy, throw in the hand and draw the next one. A round is one turn each.
+// Chance is only shuffling and tumbleweeds, from a seed, with one stream for each player.
 (function (root) {
   'use strict';
   var RULES = {
     hand: 5, trucks: 3, camp: 4,          // cards drawn, trucks that can work, and the most wood or rock camp holds
+    later: 1,                             // extra cards in the first hand for everyone but the first player
     rounds: 25,                           // every game ends by here
     badges: { few: 6, many: 10 },         // badge cards of each kind, for one or two players and for three or four
     bear: 8, jobs: 10, fuel: 40,
@@ -35,12 +36,12 @@
     winch:    { name: 'Winch', kind: 'job', cost: 4, bonus: 'follow', text: '+2 fuel.', more: '+1 fuel for each truck ahead of it.' },
     towrope:  { name: 'Tow rope', kind: 'job', cost: 4, bonus: 'follow', text: 'Does the job of the truck ahead again, +2 fuel.', more: 'Lead truck: just +1 fuel.' },
     lights:   { name: 'Headlights', kind: 'job', cost: 3, bonus: 'tail', text: '+1 card, +1 fuel.', more: 'Tail truck: +2 more fuel.' },
-    shortcut: { name: 'Shortcut', kind: 'job', cost: 3, text: '+1 fuel, +1 buy. Cards cost 1 less fuel this turn.' },
+    shortcut: { name: 'Shortcut', kind: 'job', cost: 3, text: '+2 fuel, +1 buy. Cards cost 1 less fuel this turn.' },
     tuneup:   { name: 'Tune-up', kind: 'job', cost: 2, trash: 2, text: 'Throw away up to 2 cards from your hand for good. +2 cards, +1 fuel.' },
     skirun:   { name: 'Ski run', kind: 'job', cost: 5, bonus: 'follow', text: '+3 fuel.', more: 'After a truck that drew cards: +2 cards.' },
     flare:    { name: 'Flare', kind: 'job', cost: 2, guard: true, text: '+2 fuel. In your hand, obstacles miss you.' },
     radio:    { name: 'Radio mast', kind: 'job', cost: 4, guard: true, text: '+2 cards, +1 fuel. In your hand, obstacles miss you.' },
-    weeds:    { name: 'Tumbleweeds', kind: 'job', cost: 4, attack: 'weeds', text: '+2 fuel. Others lose a card from their next hand.' },
+    weeds:    { name: 'Tumbleweeds', kind: 'job', cost: 4, attack: 'weeds', text: '+2 fuel. Others drop a card from their hand.' },
     elk:      { name: 'Elk crossing', kind: 'job', cost: 5, attack: 'elk', text: '+1 card, +1 fuel. Others get only 2 trucks next turn.' },
     mudpit:   { name: 'Mud hole', kind: 'job', cost: 5, attack: 'mud', text: '+1 card, +1 fuel. Others pick up a Mud card.' }
   };
@@ -84,18 +85,19 @@
     supply.drum = supply.tanker = RULES.fuel;
     BADGES.forEach(function (id) { supply[id] = id === 'bear' ? RULES.bear : badge; });
     this.market.forEach(function (id) { supply[id] = RULES.jobs; });
-    this.round = 1; this.over = false; this.players = [];
-    this.events = [];
+    this.round = 1; this.turn = 0; this.over = false; this.players = [];
+    // What everyone at the table has seen happen, in order. Only the latest are kept.
+    this.feed = []; this.seq = 0;
     for (var i = 0; i < n; i++) {
-      var p = { random: rng(this.seed + 7919 * (i + 1)), deck: [], hand: [], discard: [], played: [], wood: 0, rock: 0, hit: {}, out: {}, did: [], got: [], lastDid: [], lastGot: [], lastHit: [], lastGuard: [] };
+      var p = { random: rng(this.seed + 7919 * (i + 1)), deck: [], hand: [], discard: [], played: [], wood: 0, rock: 0, out: {}, did: [], got: [], lastDid: [], lastGot: [], lastHit: [], lastGuard: [] };
       for (var id in RULES.start) for (var k = 0; k < RULES.start[id]; k++) p.deck.push(id);
       shuffle(p.deck, p.random); this.players.push(p); this.fresh(p);
-      this.draw(p, RULES.hand);
+      // Going first is a head start, so everyone after gets one more card in their first hand.
+      this.draw(p, RULES.hand + (i ? RULES.later : 0));
     }
-    this.open = this.piles();
   }
   // What a turn starts with.
-  Game.prototype.fresh = function (p) { p.jobs = []; p.bonus = 0; p.buys = 1; p.off = 0; p.done = false; p.spent = 0; p.trucks = this.trucks; p.did = []; p.got = []; p.out = {}; };
+  Game.prototype.fresh = function (p) { p.jobs = []; p.bonus = 0; p.buys = 1; p.off = 0; p.spent = 0; p.trucks = this.trucks; p.did = []; p.got = []; p.out = {}; };
   Game.prototype.draw = function (p, n) {
     var got = 0;
     for (; got < n; got++) {
@@ -104,8 +106,7 @@
     }
     return got;
   };
-  // What's on sale this round. Decided when the round starts, so being quick buys nothing.
-  Game.prototype.piles = function () { var o = {}; for (var id in this.supply) o[id] = this.supply[id] > 0; return o; };
+  Game.prototype.tell = function (e) { e.n = ++this.seq; this.feed.push(e); if (this.feed.length > 16) this.feed.shift(); };
 
   Game.prototype.fuel = function (seat) {
     var p = this.players[seat];
@@ -114,14 +115,15 @@
   Game.prototype.price = function (seat, id) { var c = CARDS[id]; return { fuel: Math.max(0, c.cost - this.players[seat].off), wood: c.wood || 0, rock: c.rock || 0 }; };
   Game.prototype.can = function (seat, id) {
     var p = this.players[seat];
-    if (this.over || !p || p.done || !p.buys || !this.open[id]) return false;
+    if (this.over || !p || seat !== this.turn || !p.buys || !(this.supply[id] > 0)) return false;
     var c = this.price(seat, id);
     return this.fuel(seat) >= c.fuel && p.wood >= c.wood && p.rock >= c.rock;
   };
   // Why a job can't be played now, or '' if it can.
   Game.prototype.no = function (seat, i) {
     var p = this.players[seat], c = p && CARDS[p.hand[i]];
-    if (!c || this.over || p.done) return 'Not now';
+    if (!c || this.over) return 'Not now';
+    if (seat !== this.turn) return 'Not your turn';
     if (c.kind === 'fuel') return 'Fuel counts by itself';
     if (c.kind === 'badge') return 'Badges are for keeping';
     if (c.kind === 'mud') return 'Mud does nothing';
@@ -147,7 +149,8 @@
     var done = { id: id, wood: 0, rock: 0, cards: 0, fuel: 0, lit: false };
     this.run(seat, id, done, trash);
     if (!c.free) p.jobs.push(done);
-    this.events.push({ type: 'job', seat: seat, id: id, truck: c.free ? -1 : p.jobs.length - 1, wood: done.wood, rock: done.rock, cards: done.cards, fuel: done.fuel, lit: done.lit });
+    this.tell({ type: 'job', seat: seat, id: id, truck: c.free ? -1 : p.jobs.length - 1 });
+    if (c.attack) this.strike(seat, c.attack);
     return true;
   };
   Game.prototype.run = function (seat, id, done, trash, again) {
@@ -172,11 +175,11 @@
       else fuel(1);
     }
     else if (id === 'lights') { cards(1); fuel(1); if (tail) { fuel(2); lit(); } }
-    else if (id === 'shortcut') { p.buys++; p.off++; fuel(1); }
+    else if (id === 'shortcut') { p.buys++; p.off++; fuel(2); }
     else if (id === 'tuneup') {
       var seen = {}, out = (Array.isArray(trash) ? trash : []).filter(function (n) { var ok = n === Math.floor(n) && n >= 0 && n < p.hand.length && !seen[n] && CARDS[p.hand[n]].kind !== 'badge'; seen[n] = true; return ok; }).slice(0, c.trash);
       out.sort(function (a, b) { return b - a; }).forEach(function (n) { p.hand.splice(n, 1); });
-      if (out.length) this.events.push({ type: 'trash', seat: seat, n: out.length });
+      if (out.length) this.tell({ type: 'trash', seat: seat, count: out.length });
       cards(2); fuel(1);
     }
     else if (id === 'skirun') { var fresh = follow && ahead.cards > 0; fuel(3); if (fresh) { cards(2); lit(); } }
@@ -191,48 +194,42 @@
     var p = this.players[seat], c = this.price(seat, id);
     p.spent += c.fuel; p.wood -= c.wood; p.rock -= c.rock; p.buys--;
     this.supply[id]--; p.discard.push(id); p.got.push(id);
-    this.events.push({ type: 'buy', seat: seat, id: id });
+    this.tell({ type: 'buy', seat: seat, id: id });
     return true;
   };
-  // This player's turn is over. When everyone's is, so is the round.
-  Game.prototype.end = function (seat) {
-    var p = this.players[seat];
-    if (this.over || !p || p.done) return false;
-    p.done = true;
-    if (this.players.every(function (q) { return q.done; })) this.next();
-    return true;
+  // An obstacle reaches the others at once: the hand they're holding, their throw-away pile, or their next turn.
+  // Each kind gets a player only once between their turns, and a guard in hand stops it.
+  Game.prototype.strike = function (from, kind) {
+    var g = this;
+    this.players.forEach(function (p, seat) {
+      if (seat === from || p.lastHit.indexOf(kind) >= 0 || p.lastGuard.indexOf(kind) >= 0) return;
+      if (p.hand.some(function (id) { return CARDS[id].guard; })) { p.lastGuard.push(kind); g.tell({ type: 'guard', seat: seat, kind: kind }); return; }
+      p.lastHit.push(kind);
+      if (kind === 'mud') p.discard.push('mud');
+      else if (kind === 'weeds' && p.hand.length) p.discard.push(p.hand.splice(Math.floor(p.random() * p.hand.length), 1)[0]);
+      else if (kind === 'elk' && p.trucks > 1) p.trucks--;
+      g.tell({ type: 'hit', seat: seat, kind: kind });
+    });
   };
   Game.prototype.ending = function () {
     var supply = this.supply, empty = Object.keys(supply).filter(function (id) { return supply[id] <= 0; }).length;
     return supply.rubicon <= 0 || supply.imogene <= 0 || empty >= 3 || this.round >= this.limit;
   };
-  Game.prototype.next = function () {
-    var g = this, last = this.ending();
-    this.players.forEach(function (p) { p.lastDid = p.did; p.lastGot = p.got; });
-    var out = this.players.map(function (p) { return p.out; });
-    this.players.forEach(function (p, seat) {
-      p.discard = p.discard.concat(p.hand, p.played); p.hand = []; p.played = [];
-      g.fresh(p); p.lastHit = []; p.lastGuard = [];
-      if (last) return;
-      var hit = {};
-      out.forEach(function (o, from) { if (from !== seat) for (var k in o) hit[k] = true; });
-      if (hit.mud) p.discard.push('mud');
-      g.draw(p, RULES.hand);
-      var kinds = Object.keys(hit);
-      if (!kinds.length) return;
-      // Mud is picked up before the draw, so a flare can't stop it unless it's checked here too.
-      if (p.hand.some(function (id) { return CARDS[id].guard; })) {
-        if (hit.mud) { var at = p.discard.lastIndexOf('mud'); if (at >= 0) p.discard.splice(at, 1); else { at = p.hand.lastIndexOf('mud'); if (at >= 0) { p.hand.splice(at, 1); g.draw(p, 1); } else { at = p.deck.lastIndexOf('mud'); if (at >= 0) p.deck.splice(at, 1); } } }
-        p.lastGuard = kinds; g.events.push({ type: 'guard', seat: seat, kinds: kinds }); return;
-      }
-      if (hit.weeds && p.hand.length) p.discard.push(p.hand.splice(Math.floor(p.random() * p.hand.length), 1)[0]);
-      if (hit.elk && p.trucks > 1) p.trucks--;
-      p.lastHit = kinds;
-      g.events.push({ type: 'hit', seat: seat, kinds: kinds });
-    });
-    if (last) { this.over = true; this.events.push({ type: 'end' }); return; }
-    this.round++; this.open = this.piles();
-    this.events.push({ type: 'round', round: this.round });
+  // This player's turn is over: everything is thrown in, the next hand drawn, and the next player goes.
+  // The game only ends after the last player, so everyone gets the same number of turns.
+  Game.prototype.end = function (seat) {
+    var p = this.players[seat];
+    if (this.over || !p || seat !== this.turn) return false;
+    p.lastDid = p.did; p.lastGot = p.got; p.lastHit = []; p.lastGuard = [];
+    p.discard = p.discard.concat(p.hand, p.played); p.hand = []; p.played = [];
+    this.fresh(p); this.draw(p, RULES.hand);
+    this.tell({ type: 'end', seat: seat });
+    if (seat === this.players.length - 1) {
+      if (this.ending()) { this.over = true; return true; }
+      this.round++;
+    }
+    this.turn = (seat + 1) % this.players.length;
+    return true;
   };
 
   Game.prototype.all = function (seat) { var p = this.players[seat]; return p.deck.concat(p.hand, p.discard, p.played); };

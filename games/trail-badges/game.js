@@ -7,11 +7,13 @@
   var root = $('game'), touch = window.matchMedia('(hover: none) and (pointer: coarse)');
   // state: menu, playing, paused, pass (waiting for the next person to take the device) or over.
   // g is the game on this device. seats: who runs each place, null for a person here, or the computer's plan.
-  var state = 'menu', g = null, seats = [], names = [], seat = 0, v = null, picking = null, open = null, told = {}, tips = [], tipLeft = 0, shownRound = 0, roundAt = 0, endedAt = 0;
+  var state = 'menu', g = null, seats = [], names = [], seat = 0, v = null, picking = null, open = null, told = {}, tips = [], tipLeft = 0, endedAt = 0;
+  // turnAt: when your turn began. heard: the last thing at the table already shown. think: how long until a computer's next step.
+  var shownTurn = '', turnAt = 0, heard = 0, think = 0, STEP = 0.8;
   var COMPUTERS = [['Dusty', 'ranger'], ['Juniper', 'builder'], ['Moss', 'rowdy']];
   // Online. Each device sees only its own view of the table. The host runs the game: guests send what they want to do, and
   // the host checks it against the rules. net: the host's or the guest's side of the line, null otherwise.
-  var room = null, net = null, TURN = 90, AWAY = 20, COLORS = ['#A9672F', '#3C5361', '#E0A23A', '#22333F'];
+  var room = null, net = null, TURN = 60, AWAY = 20, COLORS = ['#A9672F', '#3C5361', '#E0A23A', '#22333F'];
   var memory = {};
   function load(key) { try { var x = localStorage.getItem('trail-badges-' + key); if (x !== null) return x; } catch (e) {} return memory[key]; }
   function save(key, x) { memory[key] = x; try { localStorage.setItem('trail-badges-' + key, x); } catch (e) {} }
@@ -71,6 +73,8 @@
     return c;
   }
   function words(id) { var c = CARDS[id]; return c.text || (c.kind === 'fuel' ? '+' + c.fuel + ' fuel.' : c.kind === 'badge' ? c.points + (c.points > 1 ? ' points.' : ' point.') : ''); }
+  // The frame a card wears: what sort of thing it is, at a glance.
+  function frame(id) { var c = CARDS[id]; return 'k-' + (c.attack ? 'attack' : c.guard ? 'guard' : c.kind); }
   // A few words for the bottom of a card in a small hand.
   var GIST = { hatchet: 'wood, fuel', prybar: 'rock, fuel', spotter: '+2 cards', helper: 'no truck', firewood: '+2 wood', crusher: '+2 rock', kitchen: 'more cards', supply: 'trade', winch: '+fuel', towrope: 'again', lights: 'card, fuel', shortcut: 'cheaper', tuneup: 'thin out', skirun: '+3 fuel', flare: 'guard', radio: 'guard', weeds: 'obstacle', elk: 'obstacle', mudpit: 'obstacle', mud: 'useless' };
   function gist(id) { var c = CARDS[id]; return c.kind === 'fuel' ? '+' + c.fuel + ' fuel' : c.kind === 'badge' ? c.points + (c.points > 1 ? ' points' : ' point') : GIST[id]; }
@@ -87,7 +91,7 @@
     var first = ROW.filter(function (id) { return !$(id).hidden; })[0]; if (first) $(first).focus({ preventScroll: true });
   }
   function menu() {
-    quit('left'); END.drop(); still(); state = 'menu'; g = null; v = null; root.className = 'menu'; hideTip(); tips = []; lastJobs = 0; dealt = 0;
+    quit('left'); END.drop(); still(); state = 'menu'; g = null; v = null; root.className = 'menu'; hideTip(); tips = []; lastJobs = 0; dealt = '';
     show('Trail Badges', 'Start with a few jerry cans and a hatchet. Send three trucks to work, buy better cards, and carry home the most badges of honor.', { again: 'Play', helper: 'Pass and play', together: 'Play together', games: true });
     background();
   }
@@ -99,7 +103,7 @@
     var humans = []; for (var i = 0; i < people; i++) humans.push(true);
     deal(humans, Math.max(3, people), function (i) { return people === 1 ? 'You' : 'Player ' + (i + 1); });
     started(people, people === 1);
-    if (people > 1) handOver(); else { render(); round(); }
+    if (people > 1) handOver(); else { render(); news(); }
   }
   // A new game. Places that aren't a person's get a computer player.
   function deal(people, table, name) {
@@ -114,7 +118,7 @@
     }
     fresh(); seat = 0; save('played', '1');
   }
-  function fresh() { told = {}; tips = []; picking = null; shownRound = 0; lastJobs = 0; dealt = 0; hideTip(); root.className = ''; state = 'playing'; $('panel').hidden = true; background(); }
+  function fresh() { told = {}; tips = []; picking = null; shownTurn = ''; heard = 0; think = STEP; lastJobs = 0; dealt = ''; hideTip(); caption(''); root.className = ''; state = 'playing'; $('panel').hidden = true; background(); }
   function humans() { return seats.filter(function (s) { return s === null; }).length; }
   // Only one device being passed around hides hands between turns.
   function passing() { return !net && humans() > 1; }
@@ -123,13 +127,17 @@
     state = 'pass'; render(); root.classList.add('hidden-hand'); hideTip();
     show('Pass to ' + names[seat], 'Round ' + g.round + '. No peeking at each other’s cards.', { again: 'I’m ' + names[seat], leave: 'Menu' });
   }
-  function takeSeat() { state = 'playing'; root.classList.remove('hidden-hand'); $('panel').hidden = true; picking = null; tips = []; hideTip(); shownRound = 0; render(); round(); }
+  // Sitting down, only what's happened since this player's last turn is news.
+  function takeSeat() {
+    state = 'playing'; root.classList.remove('hidden-hand'); $('panel').hidden = true; picking = null; tips = []; hideTip(); shownTurn = ''; lastJobs = 0; dealt = '';
+    render(); heard = v.feed.length ? v.feed[v.feed.length - 1].n : 0; news();
+  }
   function pause() {
     if (state !== 'playing') return;
     var where = 'Round ' + v.round + '. You have ' + pointsWord(v.players[seat].points) + '.';
     state = 'paused'; show('Paused', net ? where + ' The game goes on without you.' : where, net ? { again: 'Keep playing', volume: 'Volume', leave: 'Leave game' } : { again: 'Keep playing', volume: 'Volume', restart: 'Start over', leave: 'Menu' });
   }
-  function resume() { state = 'playing'; $('panel').hidden = true; if (net) { render(); round(); } }
+  function resume() { state = 'playing'; $('panel').hidden = true; render(); news(); }
   function pointsWord(n) { return n + (n === 1 ? ' point' : ' points'); }
 
   function finish() {
@@ -145,7 +153,7 @@
     var run = { score: scoreOf(p.points, mine, v.round), points: p.points, rounds: v.round, won: mine, badges: p.badges, record: false };
     if (alone && run.score > END.best('best')) { run.record = true; END.keep('best', run.score); }
     note += '\nScore: ' + run.score.toLocaleString() + (run.record ? ', a new best!' : '');
-    hideTip(); render(); show(title, note, net ? { again: room.hosting && 'Play again', leave: 'Leave game' } : { again: 'Play again', leave: 'Menu' }, 'over');
+    hideTip(); caption(''); render(); show(title, note, net ? { again: room.hosting && 'Play again', leave: 'Leave game' } : { again: 'Play again', leave: 'Menu' }, 'over');
     END.show(run);
     if (running) { stats('end', me < 0 || won ? 'won' : 'lost'); running = null; }
     if (me >= 0) (won ? SOUND.won : SOUND.lost)(); else SOUND.won();
@@ -159,49 +167,55 @@
     text('round-n', v.round); text('fuel', me.fuel); text('wood', me.wood); text('rock', me.rock); text('buys', me.buys);
     players(); trucks(); market(); hand();
     var more = me.no.some(function (n) { return !n; });
-    $('end').classList.toggle('ready', !more && !Object.keys(v.can).some(function (id) { return v.can[id] && CARDS[id].cost > 0; }));
-    var waiting = me.done && !v.over;
-    text('end', picking ? 'Done' : waiting ? 'Waiting' : 'End turn');
-    $('end').disabled = state === 'over' || waiting || !!(net && net.open && net.open.length);
+    $('end').classList.toggle('ready', mine() && !more && !Object.keys(v.can).some(function (id) { return v.can[id] && CARDS[id].cost > 0; }));
+    text('end', picking ? 'Done' : mine() || v.over ? 'End turn' : names[v.turn] + '’s turn');
+    $('end').disabled = state === 'over' || !mine() || !!(net && net.open && net.open.length);
     timer();
     var top = $('market').getBoundingClientRect().top; root.style.setProperty('--tip', Math.round(top + 2) + 'px');
     if (open) openSheet(open);
   }
+  function mine() { return !!v && !v.over && v.turn === seat; }
   function players() {
     var box = $('players'); box.textContent = '';
     var order = v.players.map(function (_, i) { return (seat + i) % v.players.length; });
     order.forEach(function (i) {
-      var p = v.players[i], b = el('button', 'chip' + (i === seat ? ' me' : '') + (net && p.done && !v.over ? ' done' : ''));
+      var p = v.players[i], b = el('button', 'chip' + (i === seat ? ' me' : '') + (i === v.turn && !v.over ? ' turn' : ''));
       b.type = 'button'; // Four names don't fit across a phone, so they're cut to a letter and a number.
       var short = v.players.length > 3 && innerWidth <= 700;
       b.appendChild(el('span', '', short ? names[i].replace(/^(P|F)\w+ (\d)$/, '$1$2') : names[i])); b.appendChild(el('b', '', p.points));
       var line = el('i');
       if (i !== seat && p.got.length) p.got.slice(0, 3).forEach(function (id) { line.appendChild(img(D.art(id))); });
-      else line.textContent = i === seat ? v.me.deck + ' to draw' : v.round > 1 ? 'no card' : '';
+      else line.textContent = i === seat ? v.me.deck + ' to draw' : i === v.turn && !v.over ? 'playing' : '';
       b.appendChild(line); b.setAttribute('aria-label', names[i] + ', ' + pointsWord(p.points));
       press(b, function () { openSheet({ player: i }); });
       box.appendChild(b);
     });
   }
+  // Your trucks on your turn, and whoever's playing theirs when it isn't.
   var lastJobs = 0;
   function trucks() {
-    var box = $('trucks'), me = v.me; box.textContent = '';
+    var box = $('trucks'), me = v.me, own = mine() || v.over, who = own ? '' : names[v.turn] + '’s ';
+    var jobs = own ? me.jobs.map(function (j) { return j.id; }) : v.theirs.jobs, has = own ? me.trucks : v.theirs.trucks;
+    box.textContent = ''; box.classList.toggle('theirs', !own);
     SIM.TRUCKS.forEach(function (name, i) {
-      var job = me.jobs[i], blocked = i >= me.trucks, d = el('div', 'slot ' + (blocked ? 'blocked' : job ? 'busy' : 'free') + (job && i === me.jobs.length - 1 && me.jobs.length > lastJobs ? ' fresh' : ''));
+      var job = jobs[i], blocked = i >= has, d = el('div', 'slot ' + (blocked ? 'blocked' : job ? 'busy' : 'free') + (job && i === jobs.length - 1 && jobs.length > lastJobs ? ' fresh' : ''));
       d.setAttribute('role', 'listitem');
       d.appendChild(img(D.truckArt(i), 'truck'));
-      if (job) { d.appendChild(img(D.art(job.id), 'job')); d.setAttribute('aria-label', name + ' did ' + CARDS[job.id].name); }
-      else if (blocked) { d.appendChild(img(D.art('elk'), 'job')); d.setAttribute('aria-label', name + ' is stuck behind elk'); }
-      else { d.appendChild(el('p', '', name)); d.setAttribute('aria-label', name + ' is free'); }
+      if (job) { d.appendChild(img(D.art(job), 'job')); d.setAttribute('aria-label', who + name + ' did ' + CARDS[job].name); }
+      else if (blocked) { d.appendChild(img(D.art('elk'), 'job')); d.setAttribute('aria-label', who + name + ' is stuck behind elk'); }
+      else { d.appendChild(el('p', '', name)); d.setAttribute('aria-label', who + name + ' is free'); }
       box.appendChild(d);
     });
-    lastJobs = me.jobs.length;
+    lastJobs = jobs.length;
   }
+  // What someone else just did, along the bottom of the trucks.
+  var captionLeft = 0;
+  function caption(words) { $('caption').textContent = words; $('caption').hidden = !words; captionLeft = words ? 4 : 0; }
   function piles() { return ['creek', 'imogene', 'rubicon', 'bear'].concat(v.market, ['drum', 'tanker']); }
   function market() {
     var box = $('market'), had = document.activeElement && document.activeElement.parentNode === box ? document.activeElement.dataset.id : null; box.textContent = '';
     piles().forEach(function (id) {
-      var c = CARDS[id], left = v.supply[id], on = v.open[id], b = el('button', 'tile ' + (!on ? 'gone' : v.can[id] ? 'can' : 'cant'));
+      var c = CARDS[id], left = v.supply[id], on = left > 0, b = el('button', 'tile ' + frame(id) + ' ' + (!on ? 'gone' : v.can[id] ? 'can' : 'cant'));
       b.type = 'button'; b.dataset.id = id;
       b.appendChild(img(D.art(id))); b.appendChild(el('span', 'name', c.name)); b.appendChild(el('span', 'text', words(id)));
       b.appendChild(costOf(id, Math.max(0, c.cost - v.me.off))); b.appendChild(el('span', 'left', left));
@@ -211,16 +225,17 @@
       box.appendChild(b); if (had === id) b.focus({ preventScroll: true });
     });
   }
-  var dealt = 0;
+  var dealt = '';
   function hand() {
     var box = $('hand'), me = v.me, had = document.activeElement && document.activeElement.parentNode === box ? +document.activeElement.dataset.i : -1;
-    var fresh = dealt !== v.round + ':' + seat; dealt = v.round + ':' + seat;
+    // A new hand is dealt out, once, however many times the table's drawn.
+    var key = seat + ':' + (mine() ? v.round : v.turn < seat ? v.round : v.round + 1), fresh = dealt !== key; dealt = key;
     box.textContent = '';
     // While a Tune-up is choosing, its own card is left out.
     me.hand.forEach(function (id, i) {
       if (picking && i === picking.i) return;
       var c = CARDS[id], at = picking ? (i > picking.i ? i - 1 : i) : i;
-      var b = el('button', 'card ' + c.kind + (me.lit[i] ? ' lit' : '') + (picking && picking.out.indexOf(at) >= 0 ? ' pick' : '') + (fresh ? ' new' : ''));
+      var b = el('button', 'card ' + frame(id) + ' ' + c.kind + (me.lit[i] ? ' lit' : '') + (picking && picking.out.indexOf(at) >= 0 ? ' pick' : '') + (fresh ? ' new' : ''));
       b.type = 'button'; b.dataset.i = i; if (fresh) b.style.animationDelay = i * 40 + 'ms';
       b.appendChild(img(D.art(id))); b.appendChild(el('span', 'name', c.name)); b.appendChild(el('span', 'text', words(id)));
       b.appendChild(el('span', 'gist', me.lit[i] ? 'bonus!' : gist(id)));
@@ -228,7 +243,7 @@
       press(b, function () { if (picking) toss(at); else openSheet({ i: i }); });
       box.appendChild(b); if (had === i) b.focus({ preventScroll: true });
     });
-    if (!me.hand.length && !me.done && state !== 'over') box.appendChild(el('p', 'none', 'No cards left in hand.'));
+    if (!me.hand.length && state !== 'over') box.appendChild(el('p', 'none', 'No cards left in hand.'));
   }
 
   // Cards and buttons answer a click, so a finger can still scroll the rows. A mouse doesn't leave focus on them.
@@ -243,12 +258,21 @@
     if (state !== 'playing' && !o.player && o.player !== 0) return;
     var body = $('sheet-body'), go = $('sheet-go'), me = v.me, fresh = !open || JSON.stringify(open) !== JSON.stringify(o);
     body.textContent = ''; go.hidden = true; go.onpick = null;
+    var waitFor = !mine() && !v.over ? 'It’s ' + names[v.turn] + '’s turn' : '';
     function line(cls, words) { var p = el('p', cls, words); body.appendChild(p); return p; }
-    function head(id, kind) {
-      var c = CARDS[id]; body.appendChild(img(D.art(id), 'big'));
-      var h = el('h2', '', c.name); h.id = 'sheet-name'; body.appendChild(h); line('kind', kind);
-      line('rule', words(id));
+    // The card at full size. Its bonus, if it has one, goes in the same box as its rule.
+    var panel = null;
+    function head(id, kind, price) {
+      var c = CARDS[id], face = el('div', 'face ' + frame(id)), title = el('div', 'title');
+      var h = el('h2', '', c.name); h.id = 'sheet-name'; title.appendChild(h);
+      if (c.cost) title.appendChild(costOf(id, price));
+      face.appendChild(title); face.appendChild(img(D.art(id), 'big'));
+      if (c.points) face.appendChild(el('span', 'pts', c.points + (c.points > 1 ? ' pts' : ' pt')));
+      face.appendChild(el('p', 'kind', (c.attack ? 'Obstacle · ' : c.guard ? 'Guard · ' : '') + kind));
+      panel = el('div', 'words'); panel.appendChild(el('p', 'rule', words(id))); face.appendChild(panel);
+      body.appendChild(face);
     }
+    function note(cls, words) { panel.appendChild(el('p', cls, words)); }
     function cost(id, price) { var c = CARDS[id]; return price + ' fuel' + (c.wood ? ', ' + c.wood + ' wood' : '') + (c.rock ? ', ' + c.rock + ' rock' : ''); }
     var KIND = { fuel: 'Fuel', job: 'Job for a truck', badge: 'Badge of honor', mud: 'Stuck in your deck' };
     if (o.player !== undefined) {
@@ -256,27 +280,29 @@
       line('rule', pointsWord(p.points) + ', ' + p.cards + ' cards');
       var badges = Object.keys(p.badges).filter(function (id) { return p.badges[id]; });
       line('kind', badges.length ? badges.map(function (id) { return p.badges[id] + ' × ' + CARDS[id].name; }).join(', ') : 'No badges yet');
-      [['Bought last round', p.got], ['Jobs last round', p.did]].forEach(function (pair) {
+      [[o.player === v.turn ? 'Bought this turn' : 'Bought last turn', p.got], [o.player === v.turn ? 'Jobs this turn' : 'Jobs last turn', p.did]].forEach(function (pair) {
         if (o.player === seat || !pair[1].length) return;
         line('kind', pair[0] + ': ' + list(pair[1].map(function (id) { return CARDS[id].name; })));
         var row = el('div', 'row'); pair[1].forEach(function (id) { row.appendChild(img(D.art(id))); }); body.appendChild(row);
       });
     } else if (o.pile) {
       var id = o.pile, c = CARDS[id], price = Math.max(0, c.cost - me.off);
-      head(id, KIND[c.kind] + ' · ' + cost(id, price) + ' · ' + v.supply[id] + ' left');
-      if (c.more) line('more', c.more);
+      head(id, KIND[c.kind] + ' · ' + v.supply[id] + ' left', price);
+      if (c.more) note('bonus', c.more);
       go.hidden = false; go.textContent = 'Buy for ' + cost(id, price); go.disabled = !v.can[id];
-      if (!v.can[id]) line('why', !v.open[id] ? 'None left' : me.done ? 'Your turn is over' : !me.buys ? 'You’ve bought all you can this turn' : me.fuel < price ? 'You have ' + me.fuel + ' fuel' : 'Not enough wood and rock in camp');
+      if (!v.can[id]) line('why', !v.supply[id] ? 'None left' : waitFor ? waitFor : !me.buys ? 'You’ve bought all you can this turn' : me.fuel < price ? 'You have ' + me.fuel + ' fuel' : 'Not enough wood and rock in camp');
       go.onpick = function () { buy(id); };
     } else {
-      var i = o.i, cid = me.hand[i]; if (cid === undefined) return closeSheet();
+      var i = o.i, cid = me.hand[i]; if (cid === undefined || (o.id && o.id !== cid)) return closeSheet();
+      o.id = cid;
       var card = CARDS[cid];
-      head(cid, KIND[card.kind]);
-      if (card.more) line(me.lit[i] ? 'more lit' : 'more', card.more);
+      head(cid, KIND[card.kind], card.cost);
+      if (card.more) note(me.lit[i] ? 'bonus lit' : 'bonus', card.more);
       if (card.kind === 'job') {
         var truck = SIM.TRUCKS[me.jobs.length];
-        go.hidden = false; go.disabled = !!me.no[i];
+        go.hidden = !!waitFor; go.disabled = !!me.no[i];
         go.textContent = card.free ? 'Send the helper' : me.no[i] ? 'All trucks busy' : 'Send ' + truck;
+        if (waitFor) line('why', waitFor);
         go.onpick = function () { if (card.trash) choose(i); else play(i); };
       } else if (card.kind === 'fuel') line('why', 'Fuel counts by itself. Just buy something.');
     }
@@ -288,7 +314,7 @@
   // ---------- What a player does ----------
 
   function guest() { return net && !room.hosting; }
-  function can() { return state === 'playing' && v && !v.me.done && !v.over && !(guest() && net.open.length); }
+  function can() { return state === 'playing' && mine() && !(guest() && net.open.length); }
   // A guest asks the host, and hears back what happened.
   function order(o) {
     if (!can()) return false;
@@ -324,18 +350,27 @@
   }
   function endTurn() {
     if (picking) { var p = picking; picking = null; hideTip(); return play(p.i, p.out); }
-    // A second tap straight after a new hand is nearly always a mistake.
-    if (!can() || performance.now() - roundAt < 600) return;
+    // A second tap straight after your turn begins is nearly always a mistake.
+    if (!can() || performance.now() - turnAt < 600) return;
     closeSheet(); hideTip();
     order({ do: 'end' });
     if (net) { render(); return; }
-    var next = g.players.findIndex(function (q, i) { return seats[i] === null && !q.done; });
-    if (next >= 0) { seat = next; return handOver(); }
-    g.players.forEach(function (q, i) { if (seats[i] !== null && !g.over && !q.done) BOT.turn(g, i, seats[i]); });
+    think = STEP;
     if (g.over) return finish();
-    seat = seats.indexOf(null);
-    if (humans() > 1) return handOver();
-    render(); round();
+    // With one device passed around, the hand is put away until the next person says it's them.
+    if (passing()) { if (seats[g.turn] === null) { seat = g.turn; return handOver(); } root.classList.add('hidden-hand'); }
+    render(); news();
+  }
+  // One step of a computer's turn, so it can be watched.
+  function computer(who) {
+    var p = g.players[who], step = p.did.length + p.got.length < 20 && BOT.next(g, who, seats[who] || 'ranger');
+    if (!step || !BOT.act(g, who, step)) g.end(who);
+  }
+  function computerStep() {
+    computer(g.turn); think = STEP;
+    if (g.over) return finish();
+    if (passing() && seats[g.turn] === null) { seat = g.turn; return handOver(); }
+    render(); news();
   }
 
   // ---------- Tips and news ----------
@@ -348,8 +383,9 @@
     badge: 'Badges win the game, but they take up room in your hand.',
     second: 'Some jobs do more after another truck. They light up.',
     camp: 'Wood and rock stay in camp. Some badges need them.',
-    attack: 'Obstacles hit the others with their next hand.',
-    end: 'Done? End your turn. You keep nothing but wood and rock.',
+    attack: 'Obstacles hit the others right away.',
+    end: 'Done? End your turn. You draw your next hand straight away.',
+    wait: 'While others play, look over your next hand and the market.',
     guard: 'A flare or radio mast in hand keeps obstacles off.'
   };
   function tip(name) { if (told[name] || passing()) return; told[name] = true; say(TIPS[name], false, true); }
@@ -364,35 +400,31 @@
   // ---------- Playing together ----------
 
   function timer() {
-    var left = net && !v.over && !v.me.done ? net.left : 99, soon = left <= 30;
+    var left = net && mine() ? net.left : 99, soon = left <= 20;
     $('round').classList.toggle('soon', soon); text('round-label', soon ? 'Time' : 'Round'); text('round-n', soon ? Math.max(0, left) : v.round);
   }
   function online() {
     var players = room.start(), table = players.length < 2 ? 3 : players.length, friends = 0;
-    net = { heard: [], away: [], auto: [], think: [], clock: 0, left: TURN, send: 0, round: 1, mark: '' };
-    var people = []; for (var i = 0; i < table; i++) { people.push(!i || !!players[i]); net.heard.push(0); net.away.push(0); net.auto.push(false); net.think.push(1 + i * 0.6); }
+    net = { heard: [], away: [], auto: [], clock: 0, left: TURN, send: 0, turn: '1:0', mark: '' };
+    var people = []; for (var i = 0; i < table; i++) { people.push(!i || !!players[i]); net.heard.push(0); net.away.push(0); net.auto.push(false); }
     deal(people, table, function (i) { return i ? 'Friend ' + ++friends : 'You'; });
     started(friends + 1, false, room.run);
-    render(); round(); hostStep(0);
+    render(); news(); hostStep(0);
   }
   function hostStep(dt) {
     if (!net || !g) return;
     if (!g.over) {
+      // Someone who's only switched apps gets a moment before the computer plays for them.
+      net.away.forEach(function (t, i) { if (t > 0 && (net.away[i] += dt) > AWAY) net.auto[i] = true; });
+      var who = g.turn;
       net.clock += dt;
-      var late = net.clock >= TURN, now = g.round;
-      g.players.forEach(function (q, i) {
-        if (g.over || g.round !== now) return;
-        // Someone who's only switched apps gets a moment before the computer plays for them.
-        if (net.away[i] > 0 && (net.away[i] += dt) > AWAY) net.auto[i] = true;
-        if (q.done) return;
-        if ((seats[i] !== null || net.auto[i]) && (net.think[i] -= dt) <= 0) BOT.turn(g, i, seats[i] || 'ranger');
-        else if (late) g.end(i);
-      });
-      // A new round starts the clock again, before anyone is told about it.
-      if (net.round !== g.round) { net.round = g.round; net.clock = 0; net.think = net.think.map(function (_, i) { return 1 + i * 0.6; }); }
+      if (seats[who] !== null || net.auto[who]) { if ((think -= dt) <= 0) { computer(who); think = STEP; } }
+      else if (net.clock >= TURN) g.end(who);
+      // A new turn starts the clock again, before anyone is told about it.
+      if (net.turn !== g.round + ':' + g.turn) { net.turn = g.round + ':' + g.turn; net.clock = 0; think = STEP; }
       net.left = Math.ceil(TURN - net.clock);
     }
-    var mark = g.round + ' ' + g.players.map(function (q) { return +q.done; }).join('') + ' ' + Object.keys(g.supply).map(function (id) { return g.supply[id]; }).join();
+    var mark = g.seq + ' ' + g.round + ' ' + g.turn + ' ' + g.over;
     var moved = mark !== net.mark; net.mark = mark;
     if (moved && state !== 'over') changed(); else if (state === 'playing') timer();
     if (moved) net.send = 0;
@@ -401,9 +433,9 @@
   // Something changed at the table: draw it, and tell the new round or the end.
   function changed() {
     if (g) v = CREW.view(g, seat, names);
-    if (v.round !== shownRound) { picking = null; closeSheet(); }
+    if (picking && !mine()) picking = null;
     if (v.over) return finish();
-    render(); if (state === 'playing') round();
+    render(); if (state === 'playing') news();
   }
   function wire(dt) {
     if (!net) return;
@@ -421,7 +453,7 @@
     m.orders.slice(0, 8).forEach(function (x) {
       if (!x || !(x.n > net.heard[n]) || x.n > net.heard[n] + 1000) return;
       net.heard[n] = Math.floor(x.n);
-      // An order for a round that's over mustn't be done in the next one.
+      // An order for a turn that's over mustn't be done in the next one. Out of turn, apply() says no.
       if (x.r === g.round) CREW.apply(g, n, x.o);
     });
     net.auto[n] = false; net.send = 0; hostStep(0);
@@ -434,6 +466,7 @@
     if (m.run !== room.run) { // The first news of a game starts it, so there's no one message to miss.
       if (view.over) return;
       room.run = m.run; room.playing(you); net = { open: [], n: CREW.int(m.heard, 0, 1e9), resend: 0, left: TURN };
+      v = null;
       g = null; seats = []; seat = you; fresh(); save('played', '1');
       started(m.k.filter(function (k) { return k !== 2; }).length, false, m.run);
     }
@@ -450,35 +483,50 @@
     var now = performance.now(), dt = Math.min(1, (now - was) / 1000); was = now;
     // A hidden host is kept going by room.background instead.
     if (document.hidden || !room) return;
-    room.beat(dt); if (net) { if (guest()) wire(dt); else hostStep(dt); }
+    room.beat(dt);
+    if (net) { if (guest()) wire(dt); else hostStep(dt); }
+    else if (g && state === 'playing' && !g.over && seats[g.turn] !== null && (think -= dt) <= 0) computerStep();
   }, 100);
 
-  setInterval(function () { if (tipLeft > 0 && state === 'playing' && !document.hidden && !picking && (tipLeft -= 0.5) <= 0) nextTip(); }, 500);
+  setInterval(function () {
+    if (state !== 'playing' || document.hidden) return;
+    if (tipLeft > 0 && !picking && (tipLeft -= 0.5) <= 0) nextTip();
+    if (captionLeft > 0 && (captionLeft -= 0.5) <= 0) caption('');
+  }, 500);
 
-  // What a new round brings: what hit you, what the others got, and then the first things to learn.
-  function round() {
-    if (shownRound === v.round) return;
-    shownRound = v.round; roundAt = performance.now();
-    if (running && v.round > running.level) { running.level = v.round; stats('reach', { level: v.round }); }
-    var me = v.me, news = [], bad = false;
-    var BLOW = { weeds: 'Tumbleweeds took a card', elk: 'Elk in the road: only two trucks', mud: 'You picked up mud' };
-    if (me.hit.length) { bad = true; news.push(list(me.hit.map(function (k, n) { return n ? BLOW[k].charAt(0).toLowerCase() + BLOW[k].slice(1) : BLOW[k]; })) + '.'); SOUND.hit(); }
-    else if (me.guard.length) { news.push('Your flare kept an obstacle off.'); SOUND.guard(); }
-    else if (v.round > 1) SOUND.deal();
-    v.players.forEach(function (p, i) {
-      if (i === seat) return;
-      var badges = p.got.filter(function (id) { return CARDS[id].kind === 'badge'; }), attacks = p.did.filter(function (id) { return CARDS[id].attack; });
-      if (badges.length) news.push(names[i] + ' won ' + list(badges.map(function (id) { return CARDS[id].name; })) + '.');
-      else if (attacks.length && me.hit.length) news.push(names[i] + ' sent ' + CARDS[attacks[0]].name + '.');
+  var BLOW = { weeds: 'Tumbleweeds took a card from your hand', elk: 'Elk in the road: only two trucks next turn', mud: 'You picked up mud' };
+  // What's new at the table: what others are doing, what's hit you, and then what your own turn brings.
+  function news() {
+    if (!v || v.over) return;
+    var bad = [], said = '';
+    v.feed.forEach(function (e) {
+      if (e.n <= heard) return;
+      heard = e.n;
+      if (e.type === 'hit' && e.seat === seat && !passing()) { bad.push(BLOW[e.kind] + '.'); SOUND.hit(); }
+      else if (e.type === 'guard' && e.seat === seat && !passing()) { bad.push('A card in your hand kept an obstacle off.'); SOUND.guard(); }
+      if (e.seat === seat && !passing()) return;
+      var who = names[e.seat];
+      if (e.type === 'job') { said = who + ': ' + CARDS[e.id].name; SOUND.truck(e.truck < 0 ? 3 : e.truck); }
+      else if (e.type === 'buy') { said = who + ' bought ' + CARDS[e.id].name; SOUND.buy(CARDS[e.id].kind === 'badge'); if (CARDS[e.id].kind === 'badge') said = who + ' won ' + CARDS[e.id].name + '!'; }
+      else if (e.type === 'trash') said = who + ' threw away ' + e.count + (e.count > 1 ? ' cards' : ' card');
     });
+    if (said) caption(said);
+    if (bad.length) { say(bad.join('\n'), true); tip('guard'); }
+    if (running && v.round > running.level) { running.level = v.round; stats('reach', { level: v.round }); }
+    var key = seat + ':' + v.round;
+    if (!mine() || shownTurn === key) { if (!mine() && v.round === 1 && !bad.length) tip('wait'); return; }
+    shownTurn = key; turnAt = performance.now();
+    if (net || humans() === 1) { if (v.round > 1 || v.turn) SOUND.deal(); }
+    var me = v.me, words = [];
+    // Passed around, what hit this player waits until they're the one holding the device.
+    if (passing()) { if (me.hit.length) { words = me.hit.map(function (k) { return BLOW[k] + '.'; }); SOUND.hit(); } else if (me.guard.length) { words = ['A card in your hand kept an obstacle off.']; SOUND.guard(); } }
     var soon = v.supply.rubicon <= 2 || v.supply.imogene <= 2;
-    if (soon && v.round > 1) news.push('Last badges: ' + v.supply.rubicon + ' Rubicon, ' + v.supply.imogene + ' Imogene Pass. Then it’s over.');
-    else if (v.round === v.limit) news.push('This is the last round.');
-    if (news.length) say(news.join('\n'), bad);
+    if (soon && v.round > 1) words.push('Last badges: ' + v.supply.rubicon + ' Rubicon, ' + v.supply.imogene + ' Imogene Pass. Then it’s over.');
+    else if (v.round === v.limit) words.push('This is the last round.');
+    if (words.length && !bad.length) say(words.join('\n'), me.hit.length > 0);
     if (v.round === 1) tip('start');
     if (me.hand.some(function (id) { return CARDS[id].kind === 'job'; })) tip('job');
     if (v.round === 2) tip('end');
-    if (me.hit.length) tip('guard');
   }
 
   // ---------- Input ----------
@@ -574,11 +622,12 @@
   // For tests
   window.BADGES_GAME = {
     get state() { return state; }, get room() { return room; }, get net() { return net; }, get sim() { return g; }, get view() { return v; }, get seat() { return seat; }, names: function () { return names.slice(); },
-    // Lets a computer play the turn of whoever is here, then ends it.
+    // Lets a computer play the turn of whoever is here, then ends it. Alone, computers' turns are hurried through too.
     auto: function (plan) {
+      if (g && !net && state === 'playing' && !g.over && seats[g.turn] !== null) { while (state === 'playing' && !g.over && seats[g.turn] !== null) computerStep(); return true; }
       if (!can()) return false;
       for (var n = 0; g && n < 40; n++) { var step = BOT.next(g, seat, plan || 'ranger'); if (!step || step.do === 'end') break; if (!BOT.act(g, seat, step)) break; }
-      render(); roundAt = -1e9; endTurn(); return true;
+      render(); turnAt = -1e9; endTurn(); return true;
     },
     render: render, begin: begin
   };
