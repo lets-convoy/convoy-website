@@ -79,8 +79,10 @@
     show(won ? (s.hungry ? 'Kitchen’s closed' : 'Everyone’s fed') : 'Word got around', words,
       net ? (room.hosting ? { again: 'Back to the crew', leave: 'Leave game' } : { leave: 'Leave game' }) : two ? { again: 'Cook again', leave: 'Menu' } : { again: 'Cook alone', helper: 'With a helper', together: 'Play together', games: true }, 'over');
   }
+  // Phones get the whole screen. A mouse needs no such thing.
+  function fullScreen() { if (touch.matches && root.requestFullscreen && !document.fullscreenElement) try { root.requestFullscreen().catch(function () {}); } catch (e) {} }
   function go(cooks) {
-    SOUND.wake();
+    SOUND.wake(); fullScreen();
     if (state === 'paused' || peek) return resume();
     if (state === 'over' && performance.now() - endedAt < 700) return;
     if (state === 'lobby') { if (room.on === 'lobby' && room.hosting) startCrew(); return; }
@@ -167,9 +169,14 @@
   function mute() { SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
   $('mute').setAttribute('aria-pressed', SOUND.muted()); ['mute', 'pause'].forEach(function (id) { $(id).addEventListener('mousedown', function (e) { e.preventDefault(); }); });
   $('mute').addEventListener('click', mute); $('pause').addEventListener('click', pause); $('again').addEventListener('click', function () { go(1); }); $('helper').addEventListener('click', function () { go(2); });
-  $('restart').addEventListener('click', function () { SOUND.wake(); if (two) here(); else begin(crew); }); $('together').addEventListener('click', function () { SOUND.wake(); if (state === 'over' && performance.now() - endedAt < 700) return; room.choose(); });
+  $('restart').addEventListener('click', function () { SOUND.wake(); fullScreen(); if (two) here(); else begin(crew); }); $('together').addEventListener('click', function () { SOUND.wake(); if (state === 'over' && performance.now() - endedAt < 700) return; room.choose(); });
   $('leave').addEventListener('click', function () { SOUND.wake(); if (state === 'over' && performance.now() - endedAt < 700) return; room.leave(); menu(); });
   view.addEventListener('pointerdown', function (e) { if (e.button || !can()) return; e.preventDefault(); SOUND.wake(); send(me(), D.hit(s, e.clientX, e.clientY)); });
+  // Someone who came by an invite link hasn't tapped anything when the game starts, so their first tap in it asks.
+  // On pointerup, because a finger going down doesn't count as asking.
+  view.addEventListener('pointerup', function () { if (state === 'playing') fullScreen(); });
+  $('room').addEventListener('click', function (e) { if (e.target.closest('#host, #join button')) fullScreen(); });
+  document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement) pause(); });
   root.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   document.addEventListener('touchmove', function (e) { if (state === 'playing') e.preventDefault(); }, { passive: false });
 
