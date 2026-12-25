@@ -135,13 +135,20 @@
   function show(id, level, url, after) {
     var v = LIST[id], goal = v.levels[level - 1];
     var img = el('img', { src: url, alt: 'Your truck after ' + goal.did.toLowerCase() + ' in ' + v.game });
-    var send = el('button', { type: 'button', className: 'quiet', textContent: navigator.share ? 'Share picture' : 'Save picture' }), ok = el('button', { type: 'button', textContent: 'Back to camp' });
+    // Phones get the share sheet. Computers get the picture on the clipboard.
+    var phone = matchMedia('(hover: none) and (pointer: coarse)').matches && !!navigator.share;
+    var send = el('button', { type: 'button', className: 'quiet', textContent: phone ? 'Share picture' : 'Copy picture' }), ok = el('button', { type: 'button', textContent: 'Back to camp' });
     var box = el('div', { id: 'visit', className: 'shown' }, [el('figure', {}, [img, el('div', {}, [send, ok])])]);
     var bytes = atob(url.split(',')[1]), data = new Uint8Array(bytes.length); for (var i = 0; i < bytes.length; i++) data[i] = bytes.charCodeAt(i);
     var file; try { file = new File([data], 'trail-crew-' + id + '.jpg', { type: 'image/jpeg' }); } catch (e) {}
+    // The clipboard only takes PNG, and wants it straight from the click, so it's made ahead.
+    var png = null;
+    img.addEventListener('load', function () { var c = el('canvas', { width: img.naturalWidth, height: img.naturalHeight }); c.getContext('2d').drawImage(img, 0, 0); c.toBlob(function (b) { png = b; }, 'image/png'); });
+    function save() { el('a', { href: url, download: 'trail-crew-' + id + '.jpg' }).click(); send.textContent = 'Saved!'; }
     send.addEventListener('click', function () {
-      if (navigator.share && file && (!navigator.canShare || navigator.canShare({ files: [file] }))) { navigator.share({ files: [file] }).catch(function () {}); return; }
-      el('a', { href: url, download: 'trail-crew-' + id + '.jpg' }).click();
+      if (phone && file && (!navigator.canShare || navigator.canShare({ files: [file] }))) { navigator.share({ files: [file] }).catch(function () {}); return; }
+      if (!png || !navigator.clipboard || !navigator.clipboard.write || !window.ClipboardItem) { save(); return; }
+      navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(function () { send.textContent = 'Copied!'; }, save);
     });
     ok.addEventListener('click', function () { close(); after(); });
     close(); $('game').appendChild(box); now = { box: box }; ok.focus({ preventScroll: true });
