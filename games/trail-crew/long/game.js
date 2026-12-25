@@ -225,12 +225,12 @@
     if (key === cardKey) return;
     cardKey = key; offers = list; var box = $('card'), had = document.activeElement && box.contains(document.activeElement) ? [].indexOf.call(box.lastElementChild.children, document.activeElement) : -1;
     box.hidden = !words && !list.length; box.firstElementChild.textContent = words;
-    var div = box.lastElementChild, old = div.children;
+    var div = box.lastElementChild, old = div.children, on = pad ? buttons(list) : [];
     list.forEach(function (o, i) {
       var b = old[i] || document.createElement('button');
       if (!old[i]) { b.type = 'button'; b.append(document.createElement('strong'), document.createElement('small'), document.createElement('b')); b.addEventListener('click', function () { press(i); }); div.appendChild(b); }
       b.children[0].textContent = o.name; b.children[1].textContent = o.small || ''; b.children[2].textContent = o.price ? dollars(o.price) : o.most && !o.locked ? '✓' : '';
-      b.dataset.pad = pad && !o.most ? PADS[pad][i] : ''; b.className = o.most ? 'most' : o.price ? o.price > w.money ? 'poor quiet' : 'buy' : ''; b.disabled = !!o.most; b.setAttribute('aria-disabled', o.price > w.money);
+      b.dataset.pad = pad && !o.most ? PADS[pad][on[i]] : ''; b.className = o.most ? 'most' : o.price ? o.price > w.money ? 'poor quiet' : 'buy' : ''; b.disabled = !!o.most; b.setAttribute('aria-disabled', o.price > w.money);
     });
     while (old.length > list.length) old[old.length - 1].remove();
     if (had >= 0 && !box.contains(document.activeElement)) view.focus({ preventScroll: true });
@@ -645,13 +645,20 @@
   var PADS = {
     xbox: ['A', 'B', 'X', 'Y', 'View', 'Menu', 'RB', 'LB'], sony: ['✕', '○', '□', '△', 'Create', 'Options', 'R1', 'L1'], nintendo: ['B', 'A', 'Y', 'X', '−', '+', 'R', 'L']
   };
+  // Upgrades have their own buttons, the left and top ones, so the button that works and picks things can't spend money.
+  // Answers with the button for each thing on the card.
+  function buttons(list) {
+    var buy = pad === 'nintendo' ? [3, 2] : [2, 3], rest = [0, 1, buy[1], buy[0]];
+    var out = list.map(function (o) { return o.price ? buy.shift() : -1; });
+    return out.map(function (b) { while (b === undefined || b < 0) { b = rest.shift(); if (out.indexOf(b) >= 0) b = -1; } return b; });
+  }
   var pad = '', lean = { x: 0, y: 0, n: 0 }, held = {}, since = 0, way = '', again = 0, words = $('keys').innerHTML;
   function brand(id) { return /054c|sony|playstation|dualsh|dualsen|^wireless controller/i.test(id) ? 'sony' : /057e|nintendo|joy-?con|switch/i.test(id) ? 'nintendo' : 'xbox'; }
   // The words on screen follow whatever was touched last.
   function using(kind) {
     if (pad === kind) return;
     pad = kind; root.classList.toggle('pad', !!kind); var k = PADS[kind];
-    $('keys').innerHTML = !k ? words : '<kbd>Left stick</kbd> drive, ' + k.slice(0, 4).map(function (n) { return '<kbd>' + n + '</kbd>'; }).join(' ') + ' buy, <kbd>' + k[6] + '</kbd> work, <kbd>' + k[7] + '</kbd> load, <kbd>' + k[4] + '</kbd> trail map, <kbd>' + k[5] + '</kbd> pause';
+    $('keys').innerHTML = !k ? words : '<kbd>Left stick</kbd> drive, ' + (kind === 'nintendo' ? [k[3], k[2]] : [k[2], k[3]]).map(function (n) { return '<kbd>' + n + '</kbd>'; }).join(' ') + ' buy, <kbd>' + k[0] + '</kbd> <kbd>' + k[1] + '</kbd> choose, <kbd>' + k[6] + '</kbd> work, <kbd>' + k[7] + '</kbd> load, <kbd>' + k[4] + '</kbd> trail map, <kbd>' + k[5] + '</kbd> pause';
   }
   function readPads(dt) {
     var list = [], x = 0, y = 0, far = 0;
@@ -679,7 +686,7 @@
   function padPress(i) {
     if (i === 9) { if (state === 'playing') pause(); else if (state === 'paused') play(); else if (state === 'menu' && !$('go').hidden) go(); }
     else if (i === 8) { if (state === 'playing') chart(); else if (page === 'map') play(); }
-    else if (state === 'playing') { if (i === 5 || i === 7) work(); else if (i === 4 || i === 6) carry(); else if (i < 4) { if (i || offers.length) press(i); else work(); } }
+    else if (state === 'playing') { if (i === 5 || i === 7) work(); else if (i === 4 || i === 6) carry(); else if (i < 4) { var at = buttons(offers).indexOf(i); if (at >= 0) press(at); else if (!i) work(); } }
     else if (i === 0) { var b = choices().indexOf(document.activeElement) < 0 ? $($('go').hidden ? 'back' : 'go') : document.activeElement; b.click(); }
     else if (i === 1) { if (!$('back').hidden) $('back').click(); else if (state === 'paused') play(); }
   }

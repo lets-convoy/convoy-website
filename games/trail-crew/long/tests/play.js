@@ -110,7 +110,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     await drive('drives to the splitter', spot.splitter[0], spot.splitter[1], 0.7); await labor('splits them by hand', 'CREW_SIM.sum(' + W + '.raw) === 0');
     await drive('drives to the stand', spot.stand[0], spot.stand[1], 0.7); await labor('sells them by hand', W + '.count.sold[0] >= 4'); await snap(p, '5-stand'); console.log('     after ' + Math.round(await peek(p, W + '.time')) + ' s of play');
     await peek(p, W + '.earn(5000)'); await drive('drives to the garage', spot.garage[0], spot.garage[1], 0.7); await p.waitForTimeout(300); await snap(p, '6-garage');
-    if (phone) await p.locator('#card button').first().tap(); else await p.keyboard.press('Digit1'); await p.waitForTimeout(300);
+    if (mode === 'pad') { await hit(p, 0); await p.waitForTimeout(200); check(await peek(p, W + '.up.bed === 0'), 'the A button buys nothing'); await hit(p, 2); } else if (phone) await p.locator('#card button').first().tap(); else await p.keyboard.press('Digit1'); await p.waitForTimeout(300);
     check(await peek(p, W + '.up.bed === 1 && ' + W + '.stats.bed === 6'), 'buys a bigger bed');
 
     // Escape, pausing, saving and coming back.

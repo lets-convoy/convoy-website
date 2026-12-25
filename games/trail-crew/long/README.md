@@ -38,7 +38,7 @@ An upgrade game, about four hours long. Fallen trees and boulders block four old
 
 ## Controllers
 
-The left stick or arrow pad drives, the four round buttons press what's offered, View opens the map and Menu pauses. On a panel the stick moves between buttons, A presses and B goes back. The names on screen follow the controller (Xbox, PlayStation or Nintendo), and go away when a key, mouse or finger is used. Typing a friend's code still needs a keyboard, or their link.
+The left stick or arrow pad drives. X buys the first upgrade on the card and Y the second (□ and △ on PlayStation). A and B press the other things offered, and A works when there's nothing to choose, so it never spends money. View opens the map and Menu pauses. On a panel the stick moves between buttons, A presses and B goes back. The names on screen follow the controller (Xbox, PlayStation or Nintendo), and go away when a key, mouse or finger is used. Typing a friend's code still needs a keyboard, or their link.
 
 ## Playing together
 
