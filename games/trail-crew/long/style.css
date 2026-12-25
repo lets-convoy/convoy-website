@@ -173,6 +173,9 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 #hands button { display: grid; place-items: center; align-content: center; gap: 0.15rem; width: 6.4rem; height: 6.4rem; padding: 0; border-radius: 50%; background: var(--rust); color: var(--pale); box-shadow: 0 0 0 4px var(--night), 0 0 0 7px var(--sky); font-size: 1.375rem; font-weight: 800; touch-action: none; }
 #hands #lift { width: 5rem; height: 5rem; background: var(--slate); font-size: 1.1875rem; }
 #hands #work.beat { background: var(--ochre); color: var(--night); }
+#hands #work.done { background: var(--sky); color: var(--slate); }
+#hands #work.done:active { scale: 1; }
+#hands #work.done kbd { visibility: hidden; }
 #hands button:active { scale: 0.93; }
 #hands kbd { font: inherit; font-size: 0.875rem; font-weight: 600; opacity: 0.85; }
 @media (hover: none) and (pointer: coarse) { #hands kbd { display: none; } }

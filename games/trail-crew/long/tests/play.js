@@ -76,7 +76,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     // Steers with the arrow keys or a thumb, the way a person would: toward the next bend.
     async function steer(dx, dy) {
       if (mode === 'pad') { var r = Math.hypot(dx, dy * 0.62) || 1; await peek(p, function (a) { PAD.axes = [a[0], a[1], 0, 0]; }, [dx / r, dy * 0.62 / r]); return; }
-      if (phone) { var x = SIZE[mode][0] * 0.6, y = SIZE[mode][1] * 0.7, l = Math.hypot(dx, dy * 0.62) || 1; if (!down) { await p.mouse.move(x, y); await p.mouse.down(); down = true; } await p.mouse.move(x + dx / l * 45, y + dy * 0.62 / l * 45); return; }
+      if (phone) { var x = SIZE[mode][0] * 0.45, y = SIZE[mode][1] * 0.7, l = Math.hypot(dx, dy * 0.62) || 1; if (!down) { await p.mouse.move(x, y); await p.mouse.down(); down = true; } await p.mouse.move(x + dx / l * 45, y + dy * 0.62 / l * 45); return; }
       var a = Math.atan2(dy * 0.62, dx), want = []; if (Math.cos(a) > 0.38) want.push('KeyD'); if (Math.cos(a) < -0.38) want.push('KeyA'); if (Math.sin(a) > 0.38) want.push('KeyS'); if (Math.sin(a) < -0.38) want.push('KeyW');
       for (var k of held) if (want.indexOf(k) < 0) await p.keyboard.up(k); for (k of want) if (held.indexOf(k) < 0) await p.keyboard.down(k); held = want;
     }
@@ -110,7 +110,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     await drive('drives to the splitter', spot.splitter[0], spot.splitter[1], 0.7); await labor('splits them by hand', 'CREW_SIM.sum(' + W + '.raw) === 0');
     await drive('drives to the stand', spot.stand[0], spot.stand[1], 0.7); await labor('sells them by hand', W + '.count.sold[0] >= 4'); await snap(p, '5-stand'); console.log('     after ' + Math.round(await peek(p, W + '.time')) + ' s of play');
     await peek(p, W + '.earn(5000)'); await drive('drives to the garage', spot.garage[0], spot.garage[1], 0.7); await p.waitForTimeout(300); await snap(p, '6-garage');
-    if (phone) await p.locator('#card button').first().tap(); else await p.keyboard.press('Digit1'); await p.waitForTimeout(300);
+    if (mode === 'pad') { await hit(p, 0); await p.waitForTimeout(200); check(await peek(p, W + '.up.bed === 0'), 'the A button buys nothing'); await hit(p, 2); } else if (phone) await p.locator('#card button').first().tap(); else await p.keyboard.press('Digit1'); await p.waitForTimeout(300);
     check(await peek(p, W + '.up.bed === 1 && ' + W + '.stats.bed === 6'), 'buys a bigger bed');
 
     // Escape, pausing, saving and coming back.
