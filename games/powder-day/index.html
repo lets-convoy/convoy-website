@@ -8,7 +8,7 @@
 <meta name="description" content="Build a ski run for your friends, then race down theirs.">
 <meta name="theme-color" content="#F3E6CB">
 <link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 <link rel="stylesheet" href="../../assets/scores.css">
 </head>
 <body>
@@ -50,6 +50,7 @@
     <div id="body"></div>
     <div class="actions" id="share">
       <button id="next" type="button">Start</button>
+      <button id="online" class="quiet" type="button" hidden>Play online</button>
       <button id="share-text" class="quiet" type="button" hidden>Share</button>
       <button id="quit" class="quiet" type="button" hidden>New game</button>
       <a class="quiet" href="../../index.html">All games</a>
@@ -58,15 +59,16 @@
   </section>
 </main>
 <script src="../../assets/stats.js"></script>
-<script src="sim.js"></script>
-<script src="bots.js"></script>
-<script src="draw.js"></script>
-<script src="sound.js"></script>
-<script src="share.js"></script>
+<script src="sim.js?v=1"></script>
+<script src="bots.js?v=1"></script>
+<script src="draw.js?v=1"></script>
+<script src="sound.js?v=1"></script>
+<script src="share.js?v=1"></script>
 <script src="../../assets/server.js"></script>
 <script src="../../assets/scores.js"></script>
 <script src="../../assets/pad.js"></script>
-<script src="game.js"></script>
-<script src="../../assets/offline.js"></script>
+<script src="net.js?v=1"></script>
+<script src="game.js?v=1"></script>
+<script src="../../assets/offline.js" data-keep="assets/peerjs.min.js"></script>
 </body>
 </html>

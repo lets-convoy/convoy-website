@@ -17,7 +17,7 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `games/winch-out/`: Winch Out, a slow physics crawl with a winch
 - `games/supply-line/`: Supply Line, a factory game where trucks on roads are the conveyor belts
 - `games/trail-crew/`: Trail Crew, clearing old trails and upgrading a truck and camp, for 1 to 4 people
-- `games/powder-day/`: Powder Day, building ski runs and racing down them, for 1 to 5 people taking turns
+- `games/powder-day/`: Powder Day, building ski runs and racing down them, for 1 to 5 people taking turns or online
 - `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), the logo, the Rokkitt font (license alongside), game controllers (`pad.js`), visitor counts (`stats.js`), our server (`server.js`), high scores (`scores.js`), playing offline (`offline.js`) and the sound recordings, all public domain, with sources in `sounds-credits.md`
 
 ## Adding a game
