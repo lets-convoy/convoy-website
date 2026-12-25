@@ -37,6 +37,37 @@
     return false;
   }
 
-  var api = { view: view, apply: apply };
+  // A view that came over the network, rebuilt from only what's expected, so nothing odd reaches the screen.
+  // Names are never taken from another device. Answers null if it can't be a real table.
+  var BADGES = ['creek', 'imogene', 'rubicon', 'bear'], BLOWS = ['weeds', 'elk', 'mud'];
+  function int(x, low, high) { x = Math.floor(+x); return x >= low ? Math.min(high, x) : low; }
+  function known(id) { return typeof id === 'string' && Object.prototype.hasOwnProperty.call(CARDS, id); }
+  function ids(a, most) { return Array.isArray(a) ? a.slice(0, most).filter(known) : []; }
+  function clean(x) {
+    if (!x || typeof x !== 'object' || !x.me || !Array.isArray(x.players) || x.players.length < 2 || x.players.length > 4) return null;
+    var m = x.me, hand = ids(m.hand, 200), market = ids(x.market, 12), supply = {}, open = {}, can = {};
+    if (!Array.isArray(m.hand) || hand.length !== Math.min(200, m.hand.length) || market.length < 1) return null;
+    BADGES.concat(market, ['drum', 'tanker']).forEach(function (id) { supply[id] = int(x.supply && x.supply[id], 0, 99); open[id] = !!(x.open && x.open[id]); can[id] = !!(x.can && x.can[id]); });
+    var v = {
+      round: int(x.round, 1, 99), limit: int(x.limit, 1, 99), over: !!x.over, seat: int(x.seat, 0, x.players.length - 1), market: market, supply: supply, open: open, can: can,
+      me: {
+        hand: hand, played: ids(m.played, 200),
+        jobs: (Array.isArray(m.jobs) ? m.jobs : []).slice(0, 12).filter(function (j) { return j && known(j.id); }).map(function (j) { return { id: j.id, wood: int(j.wood, 0, 99), rock: int(j.rock, 0, 99), cards: int(j.cards, 0, 99), fuel: int(j.fuel, 0, 99), lit: !!j.lit }; }),
+        deck: int(m.deck, 0, 999), discard: int(m.discard, 0, 999), trucks: int(m.trucks, 0, 3), wood: int(m.wood, 0, 99), rock: int(m.rock, 0, 99), fuel: int(m.fuel, 0, 999), buys: int(m.buys, 0, 99), off: int(m.off, 0, 99), done: !!m.done,
+        got: ids(m.got, 20), did: ids(m.did, 20), hit: blows(m.hit), guard: blows(m.guard),
+        no: hand.map(function (_, i) { return !!(m.no && m.no[i]); }), lit: hand.map(function (_, i) { return !!(m.lit && m.lit[i]); })
+      },
+      players: x.players.map(function (q) {
+        q = q || {}; var badges = {};
+        BADGES.forEach(function (id) { badges[id] = int(q.badges && q.badges[id], 0, 99); });
+        return { points: int(q.points, 0, 999), cards: int(q.cards, 0, 999), badges: badges, done: !!q.done, got: ids(q.got, 20), did: ids(q.did, 20), hit: blows(q.hit) };
+      })
+    };
+    if (v.over) v.winners = (Array.isArray(x.winners) ? x.winners : []).slice(0, 4).map(function (w) { return int(w, 0, v.players.length - 1); });
+    return v;
+  }
+  function blows(a) { return Array.isArray(a) ? a.slice(0, 6).filter(function (k) { return BLOWS.indexOf(k) >= 0; }) : []; }
+
+  var api = { view: view, apply: apply, clean: clean, int: int };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BADGES_CREW = api;
 })(typeof window !== 'undefined' ? window : this);

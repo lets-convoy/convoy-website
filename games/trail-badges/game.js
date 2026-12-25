@@ -9,6 +9,9 @@
   // g is the game on this device. seats: who runs each place, null for a person here, or the computer's plan.
   var state = 'menu', g = null, seats = [], names = [], seat = 0, v = null, picking = null, open = null, told = {}, tips = [], tipLeft = 0, shownRound = 0, roundAt = 0, endedAt = 0;
   var COMPUTERS = [['Dusty', 'ranger'], ['Juniper', 'builder'], ['Moss', 'rowdy']];
+  // Online. Each device sees only its own view of the table. The host runs the game: guests send what they want to do, and
+  // the host checks it against the rules. net: the host's or the guest's side of the line, null otherwise.
+  var room = null, net = null, TURN = 90, AWAY = 20, COLORS = ['#A9672F', '#3C5361', '#E0A23A', '#22333F'];
   var memory = {};
   function load(key) { try { var x = localStorage.getItem('trail-badges-' + key); if (x !== null) return x; } catch (e) {} return memory[key]; }
   function save(key, x) { memory[key] = x; try { localStorage.setItem('trail-badges-' + key, x); } catch (e) {} }
@@ -34,6 +37,7 @@
   // ---------- Screens ----------
 
   var ROW = ['again', 'helper', 'two', 'three', 'four', 'together', 'restart', 'leave', 'games'];
+  function still() { if (net) net = null; if (room && room.online()) room.leave(); }
   function show(title, note, buttons, part) {
     text('title', title); text('note', note);
     ROW.forEach(function (id) { $(id).hidden = !buttons[id]; if (buttons[id] && id !== 'games') text(id, buttons[id]); });
@@ -42,29 +46,36 @@
     var first = ROW.filter(function (id) { return !$(id).hidden; })[0]; if (first) $(first).focus({ preventScroll: true });
   }
   function menu() {
-    state = 'menu'; g = null; v = null; root.className = 'menu'; hideTip(); tips = []; lastJobs = 0; dealt = 0;
-    show('Trail Badges', 'Start with a few jerry cans and a hatchet. Send three trucks to work, buy better cards, and carry home the most badges of honor.', { again: 'Play', helper: 'Pass and play', games: true });
+    still(); state = 'menu'; g = null; v = null; root.className = 'menu'; hideTip(); tips = []; lastJobs = 0; dealt = 0;
+    show('Trail Badges', 'Start with a few jerry cans and a hatchet. Send three trucks to work, buy better cards, and carry home the most badges of honor.', { again: 'Play', helper: 'Pass and play', together: 'Play together', games: true });
     background();
   }
   function passMenu() { show('Pass and play', 'One device, passed around. How many people?', { two: '2 people', three: '3 people', four: '4 people', leave: 'Back' }); }
 
   // people: how many at this device. A table has at least three, filled with computer players.
   function begin(people) {
-    var seed = Math.floor(Math.random() * 4294967296) || 1, table = Math.max(3, people), first = !load('played');
-    g = new SIM.Game({ seed: seed, players: table, market: first ? SIM.FIRST : undefined });
-    seats = []; names = [];
-    var attacks = g.market.some(function (id) { return CARDS[id].attack; });
-    for (var i = 0; i < table; i++) {
-      var c = COMPUTERS[i - people];
-      // The third computer player likes obstacles, so it only sits down where there are some.
-      seats.push(i < people ? null : i - people === 1 && attacks ? 'rowdy' : c[1]);
-      names.push(i < people ? (people === 1 ? 'You' : 'Player ' + (i + 1)) : c[0]);
-    }
-    people = people || 1; told = {}; tips = []; picking = null; shownRound = 0; root.className = '';
-    seat = 0; save('played', '1'); state = 'playing'; $('panel').hidden = true; background();
+    net = null;
+    var humans = []; for (var i = 0; i < people; i++) humans.push(true);
+    deal(humans, Math.max(3, people), function (i) { return people === 1 ? 'You' : 'Player ' + (i + 1); });
     if (people > 1) handOver(); else { render(); round(); }
   }
+  // A new game. Places that aren't a person's get a computer player.
+  function deal(people, table, name) {
+    var seed = Math.floor(Math.random() * 4294967296) || 1;
+    g = new SIM.Game({ seed: seed, players: table, market: load('played') ? undefined : SIM.FIRST });
+    seats = []; names = [];
+    var attacks = g.market.some(function (id) { return CARDS[id].attack; });
+    for (var i = 0, c = 0; i < table; i++) {
+      if (people[i]) { seats.push(null); names.push(name(i)); continue; }
+      // The second computer player likes obstacles, so it only does where there are some.
+      seats.push(c === 1 && attacks ? 'rowdy' : COMPUTERS[c][1]); names.push(COMPUTERS[c][0]); c++;
+    }
+    fresh(); seat = 0; save('played', '1');
+  }
+  function fresh() { told = {}; tips = []; picking = null; shownRound = 0; lastJobs = 0; dealt = 0; hideTip(); root.className = ''; state = 'playing'; $('panel').hidden = true; background(); }
   function humans() { return seats.filter(function (s) { return s === null; }).length; }
+  // Only one device being passed around hides hands between turns.
+  function passing() { return !net && humans() > 1; }
   // Pass and play: nobody's cards show until they say it's them.
   function handOver() {
     state = 'pass'; render(); root.classList.add('hidden-hand'); hideTip();
@@ -73,31 +84,37 @@
   function takeSeat() { state = 'playing'; root.classList.remove('hidden-hand'); $('panel').hidden = true; picking = null; tips = []; hideTip(); shownRound = 0; render(); round(); }
   function pause() {
     if (state !== 'playing') return;
-    state = 'paused'; show('Paused', 'Round ' + v.round + '. You have ' + pointsWord(v.players[seat].points) + '.', { again: 'Keep playing', restart: 'Start over', leave: 'Menu' });
+    var where = 'Round ' + v.round + '. You have ' + pointsWord(v.players[seat].points) + '.';
+    state = 'paused'; show('Paused', net ? where + ' The game goes on without you.' : where, net ? { again: 'Keep playing', leave: 'Leave game' } : { again: 'Keep playing', restart: 'Start over', leave: 'Menu' });
   }
-  function resume() { state = 'playing'; $('panel').hidden = true; }
+  function resume() { state = 'playing'; $('panel').hidden = true; if (net) { render(); round(); } }
   function pointsWord(n) { return n + (n === 1 ? ' point' : ' points'); }
 
   function finish() {
-    state = 'over'; endedAt = performance.now(); v = CREW.view(g, seat, names);
+    state = 'over'; endedAt = performance.now(); if (g) v = CREW.view(g, seat, names);
     var order = v.players.map(function (p, i) { return i; }).sort(function (a, b) { return v.players[b].points - v.players[a].points || v.players[a].cards - v.players[b].cards; });
-    var me = humans() === 1 ? 0 : -1, won = v.winners.indexOf(me) >= 0;
-    var title = v.winners.length > 1 ? 'A shared trail' : me >= 0 && won ? 'You win!' : names[v.winners[0]] + (me >= 0 ? ' got there first' : ' wins!');
+    var me = passing() ? -1 : seat, won = v.winners.indexOf(me) >= 0;
+    var title = v.winners.length > 1 ? 'A shared trail' : won ? 'You win!' : names[v.winners[0]] + (me >= 0 ? ' got there first' : ' wins!');
     var note = order.map(function (i) { return names[i] + ': ' + pointsWord(v.players[i].points) + ', ' + v.players[i].cards + ' cards'; }).join('\n');
-    hideTip(); render(); show(title, note, { again: 'Play again', leave: 'Menu' });
+    if (net && !room.hosting) note += '\nThe host can start another.';
+    if (net) room.over();
+    hideTip(); render(); show(title, note, net ? { again: room.hosting && 'Play again', leave: 'Leave game' } : { again: 'Play again', leave: 'Menu' });
     if (me >= 0) (won ? SOUND.won : SOUND.lost)(); else SOUND.won();
   }
 
   // ---------- The table ----------
 
   function render() {
-    v = CREW.view(g, seat, names);
+    if (g) v = CREW.view(g, seat, names);
     var me = v.me;
     text('round-n', v.round); text('fuel', me.fuel); text('wood', me.wood); text('rock', me.rock); text('buys', me.buys);
     players(); trucks(); market(); hand();
     var more = me.no.some(function (n) { return !n; });
     $('end').classList.toggle('ready', !more && !Object.keys(v.can).some(function (id) { return v.can[id] && CARDS[id].cost > 0; }));
-    $('end').disabled = state === 'over';
+    var waiting = me.done && !v.over;
+    text('end', picking ? 'Done' : waiting ? 'Waiting' : 'End turn');
+    $('end').disabled = state === 'over' || waiting || !!(net && net.open && net.open.length);
+    timer();
     var top = $('market').getBoundingClientRect().top; root.style.setProperty('--tip', Math.round(top + 2) + 'px');
     if (open) openSheet(open);
   }
@@ -105,7 +122,7 @@
     var box = $('players'); box.textContent = '';
     var order = v.players.map(function (_, i) { return (seat + i) % v.players.length; });
     order.forEach(function (i) {
-      var p = v.players[i], b = el('button', 'chip' + (i === seat ? ' me' : ''));
+      var p = v.players[i], b = el('button', 'chip' + (i === seat ? ' me' : '') + (net && p.done && !v.over ? ' done' : ''));
       b.type = 'button'; b.appendChild(el('span', '', v.players.length > 3 && i === seat ? 'You' : names[i])); b.appendChild(el('b', '', p.points));
       var line = el('i');
       if (i !== seat && p.got.length) p.got.slice(0, 3).forEach(function (id) { line.appendChild(img(D.art(id))); });
@@ -219,13 +236,20 @@
 
   // ---------- What a player does ----------
 
-  function can() { return state === 'playing' && v && !v.me.done && !g.over; }
-  function order(o) { return can() && CREW.apply(g, seat, o); }
+  function guest() { return net && !room.hosting; }
+  function can() { return state === 'playing' && v && !v.me.done && !v.over && !(guest() && net.open.length); }
+  // A guest asks the host, and hears back what happened.
+  function order(o) {
+    if (!can()) return false;
+    if (!guest()) { var ok = CREW.apply(g, seat, o); if (ok && net) net.send = 0; return ok; }
+    net.open.push({ n: ++net.n, r: v.round, o: o }); net.resend = 0; wire(0); return true;
+  }
   function play(i, trash) {
     var id = v.me.hand[i], n = v.me.jobs.length;
     closeSheet();
     if (!order({ do: 'play', i: i, trash: trash })) return SOUND.no();
     SOUND.truck(CARDS[id].free ? 3 : n); render();
+    if (guest()) return;
     var j = v.me.jobs[v.me.jobs.length - 1];
     if (CARDS[id].attack) tip('attack');
     if (j && (v.me.wood || v.me.rock)) tip('camp');
@@ -234,13 +258,12 @@
   // A Tune-up asks what to throw away first.
   function choose(i) {
     closeSheet(); picking = { i: i, out: [] }; render(); say('Tap up to 2 cards to throw away for good, then Done.');
-    $('end').textContent = 'Done'; $('end').disabled = false;
   }
   function toss(at) {
     var id = v.me.hand[at >= picking.i ? at + 1 : at];
     if (CARDS[id].kind === 'badge') return SOUND.no();
     var k = picking.out.indexOf(at); if (k >= 0) picking.out.splice(k, 1); else { picking.out.push(at); if (picking.out.length > 2) picking.out.shift(); }
-    SOUND.look(); render(); $('end').textContent = 'Done';
+    SOUND.look(); render();
   }
   function buy(id) {
     closeSheet();
@@ -249,11 +272,12 @@
     tip(CARDS[id].kind === 'badge' ? 'badge' : 'bought');
   }
   function endTurn() {
-    if (picking) { var p = picking; picking = null; $('end').textContent = 'End turn'; hideTip(); return play(p.i, p.out); }
+    if (picking) { var p = picking; picking = null; hideTip(); return play(p.i, p.out); }
     // A second tap straight after a new hand is nearly always a mistake.
     if (!can() || performance.now() - roundAt < 600) return;
     closeSheet(); hideTip();
     order({ do: 'end' });
+    if (net) { render(); return; }
     var next = g.players.findIndex(function (q, i) { return seats[i] === null && !q.done; });
     if (next >= 0) { seat = next; return handOver(); }
     g.players.forEach(function (q, i) { if (seats[i] !== null && !g.over && !q.done) BOT.turn(g, i, seats[i]); });
@@ -277,7 +301,7 @@
     end: 'Done? End your turn. You keep nothing but wood and rock.',
     guard: 'A flare or radio mast in hand keeps obstacles off.'
   };
-  function tip(name) { if (told[name] || humans() > 1) return; told[name] = true; say(TIPS[name], false, true); }
+  function tip(name) { if (told[name] || passing()) return; told[name] = true; say(TIPS[name], false, true); }
   // News is shown at once, and a teaching tip waits its turn.
   function say(words, bad, wait) {
     if (wait && !$('tip').hidden) { if (tips.length < 2) tips.push(words); return; }
@@ -286,6 +310,96 @@
   }
   function hideTip() { $('tip').hidden = true; tipLeft = 0; }
   function nextTip() { hideTip(); if (tips.length && state === 'playing') say(tips.shift()); }
+  // ---------- Playing together ----------
+
+  function timer() {
+    var left = net && !v.over && !v.me.done ? net.left : 99, soon = left <= 30;
+    $('round').classList.toggle('soon', soon); text('round-label', soon ? 'Time' : 'Round'); text('round-n', soon ? Math.max(0, left) : v.round);
+  }
+  function online() {
+    var players = room.start(), table = players.length < 2 ? 3 : players.length, friends = 0;
+    net = { heard: [], away: [], auto: [], think: [], clock: 0, left: TURN, send: 0, round: 1, mark: '' };
+    var people = []; for (var i = 0; i < table; i++) { people.push(!i || !!players[i]); net.heard.push(0); net.away.push(0); net.auto.push(false); net.think.push(1 + i * 0.6); }
+    deal(people, table, function (i) { return i ? 'Friend ' + ++friends : 'You'; });
+    render(); round(); hostStep(0);
+  }
+  function hostStep(dt) {
+    if (!net || !g) return;
+    if (!g.over) {
+      net.clock += dt;
+      var late = net.clock >= TURN, now = g.round;
+      g.players.forEach(function (q, i) {
+        if (g.over || g.round !== now) return;
+        // Someone who's only switched apps gets a moment before the computer plays for them.
+        if (net.away[i] > 0 && (net.away[i] += dt) > AWAY) net.auto[i] = true;
+        if (q.done) return;
+        if ((seats[i] !== null || net.auto[i]) && (net.think[i] -= dt) <= 0) BOT.turn(g, i, seats[i] || 'ranger');
+        else if (late) g.end(i);
+      });
+      // A new round starts the clock again, before anyone is told about it.
+      if (net.round !== g.round) { net.round = g.round; net.clock = 0; net.think = net.think.map(function (_, i) { return 1 + i * 0.6; }); }
+      net.left = Math.ceil(TURN - net.clock);
+    }
+    var mark = g.round + ' ' + g.players.map(function (q) { return +q.done; }).join('') + ' ' + Object.keys(g.supply).map(function (id) { return g.supply[id]; }).join();
+    var moved = mark !== net.mark; net.mark = mark;
+    if (moved && state !== 'over') changed(); else if (state === 'playing') timer();
+    if (moved) net.send = 0;
+    wire(dt);
+  }
+  // Something changed at the table: draw it, and tell the new round or the end.
+  function changed() {
+    if (g) v = CREW.view(g, seat, names);
+    if (v.round !== shownRound) { picking = null; closeSheet(); }
+    if (v.over) return finish();
+    render(); if (state === 'playing') round();
+  }
+  function wire(dt) {
+    if (!net) return;
+    if (guest()) {
+      if ((net.resend -= dt) <= 0) { net.resend = 0.8; if (net.open.length) room.send({ t: 'do', run: room.run, orders: net.open.slice(0, 8) }); }
+      return;
+    }
+    if ((net.send -= dt) > 0) return;
+    net.send = 1;
+    var kinds = seats.map(function (s, i) { return !i ? 0 : s === null ? 1 : 2; });
+    seats.forEach(function (s, i) { if (i && s === null) room.tell(i, { t: 's', run: room.run, you: i, v: CREW.view(g, i, []), k: kinds, heard: net.heard[i], left: net.left }); });
+  }
+  function fromGuest(n, m) {
+    if (!net || !g || m.t !== 'do' || m.run !== room.run || !Array.isArray(m.orders)) return;
+    m.orders.slice(0, 8).forEach(function (x) {
+      if (!x || !(x.n > net.heard[n]) || x.n > net.heard[n] + 1000) return;
+      net.heard[n] = Math.floor(x.n);
+      // An order for a round that's over mustn't be done in the next one.
+      if (x.r === g.round) CREW.apply(g, n, x.o);
+    });
+    net.auto[n] = false; net.send = 0; hostStep(0);
+  }
+  function fromHost(m) {
+    var view = CREW.clean(m.v), you = CREW.int(m.you, 0, 3);
+    if (!view || view.seat !== you || !you || you >= view.players.length || !Array.isArray(m.k)) return;
+    var friends = 0, computers = 0;
+    var called = view.players.map(function (_, i) { var k = m.k[i]; if (k === 2) return COMPUTERS[computers++ % 3][0]; if (!i) return 'Host'; friends++; return i === you ? 'You' : 'Friend ' + friends; });
+    if (m.run !== room.run) { // The first news of a game starts it, so there's no one message to miss.
+      if (view.over) return;
+      room.run = m.run; room.playing(you); net = { open: [], n: CREW.int(m.heard, 0, 1e9), resend: 0, left: TURN };
+      g = null; seats = []; seat = you; fresh(); save('played', '1');
+    }
+    if (!net || !guest()) return;
+    names = called; net.left = CREW.int(m.left, 0, TURN);
+    var heard = CREW.int(m.heard, 0, 1e9), had = net.open.length; net.n = Math.max(net.n, heard); net.open = net.open.filter(function (x) { return x.n > heard; });
+    var same = v && had === net.open.length && JSON.stringify(view) === JSON.stringify(v);
+    v = view;
+    if (same) { if (state === 'playing') timer(); return; }
+    if (state !== 'over') changed();
+  }
+  var was = performance.now();
+  setInterval(function () {
+    var now = performance.now(), dt = Math.min(1, (now - was) / 1000); was = now;
+    // A hidden host is kept going by room.background instead.
+    if (document.hidden || !room) return;
+    room.beat(dt); if (net) { if (guest()) wire(dt); else hostStep(dt); }
+  }, 100);
+
   setInterval(function () { if (tipLeft > 0 && state === 'playing' && !document.hidden && !picking && (tipLeft -= 0.5) <= 0) nextTip(); }, 500);
 
   // What a new round brings: what hit you, what the others got, and then the first things to learn.
@@ -319,14 +433,21 @@
   $('mute').setAttribute('aria-pressed', SOUND.muted());
   press($('mute'), mute); press($('pause'), pause); press($('end'), endTurn);
   press($('again'), function () {
+    if (state === 'lobby') return online();
     if (state === 'paused') return resume();
     if (state === 'pass') return takeSeat();
-    if (state === 'over') { if (performance.now() - endedAt < 700) return; return begin(humans()); }
+    if (state === 'over') { if (performance.now() - endedAt < 700) return; if (net) { net = null; return room.lobby(); } return begin(humans()); }
     begin(1);
   });
   press($('helper'), passMenu); press($('two'), function () { begin(2); }); press($('three'), function () { begin(3); }); press($('four'), function () { begin(4); });
   press($('restart'), function () { begin(humans()); });
-  press($('leave'), function () { if (state === 'over' && performance.now() - endedAt < 700) return; menu(); });
+  press($('leave'), function () {
+    if (state === 'over' && performance.now() - endedAt < 700) return;
+    // From the lobby's steps, back goes to the choices first.
+    if (state === 'lobby' && room.on !== 'choose' && room.on !== 'off') return room.choose();
+    menu();
+  });
+  press($('together'), function () { room.choose(); });
   press($('sheet-close'), closeSheet);
   press($('sheet-go'), function () { var run = $('sheet-go').onpick; if (run) run(); });
   $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet')) closeSheet(); });
@@ -335,6 +456,8 @@
   document.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     var k = e.key.toLowerCase();
+    // A join code has Ms and Ps in it.
+    if (e.target && e.target.tagName === 'INPUT') return;
     if (k === 'm') return mute();
     if (k === 'escape') { if (open) closeSheet(); else if (state === 'paused') resume(); else pause(); return; }
     if (k === 'p') { if (state === 'paused') resume(); else pause(); return; }
@@ -350,15 +473,31 @@
   window.addEventListener('resize', function () { background(); if (v && state !== 'menu') render(); });
   if (document.fonts) document.fonts.ready.then(function () { if (v && state !== 'menu') render(); });
 
-  menu();
+  room = window.CONVOY_ROOM({
+    game: 'trail-badges', name: 'Trail Badges', version: 1, most: 4, box: $('room'), colors: COLORS, computers: 'computer player', place: 'seat',
+    here: function () { SOUND.wake(); room.leave(); passMenu(); },
+    show: function (view) {
+      SOUND.wake(); net = null; g = null; v = null; seats = []; hideTip(); root.className = 'menu'; state = 'lobby';
+      show(view.title, view.note, { again: view.start && 'Start', leave: view.back }, view.part || 'room'); background();
+    },
+    joined: function () { SOUND.turn(); },
+    took: function (n) { if (!net || !g) return; if (seats[n] !== null) { seats[n] = null; names[n] = 'Friend ' + n; } net.auto[n] = false; net.away[n] = 0; net.heard[n] = 0; net.send = 0; say(names[n] + ' is here'); render(); },
+    left: function (n) { if (!net) return; net.auto[n] = true; say(names[n] + ' left. A computer takes over'); },
+    away: function (n, is) { if (!net) return; net.away[n] = is ? 0.001 : 0; if (!is) net.auto[n] = false; },
+    hostAway: function () { say('The host has stepped away'); },
+    background: function (dt) { hostStep(dt); },
+    message: function (n, m) { if (n >= 0) fromGuest(n, m); else if (m.t === 's') fromHost(m); }
+  });
+
+  menu(); room.enter();
 
   // For tests
   window.BADGES_GAME = {
-    get state() { return state; }, get sim() { return g; }, get view() { return v; }, get seat() { return seat; }, names: function () { return names.slice(); },
+    get state() { return state; }, get room() { return room; }, get net() { return net; }, get sim() { return g; }, get view() { return v; }, get seat() { return seat; }, names: function () { return names.slice(); },
     // Lets a computer play the turn of whoever is here, then ends it.
     auto: function (plan) {
       if (!can()) return false;
-      for (var n = 0; n < 40; n++) { var step = BOT.next(g, seat, plan || 'ranger'); if (!step || step.do === 'end') break; if (!BOT.act(g, seat, step)) break; }
+      for (var n = 0; g && n < 40; n++) { var step = BOT.next(g, seat, plan || 'ranger'); if (!step || step.do === 'end') break; if (!BOT.act(g, seat, step)) break; }
       render(); roundAt = -1e9; endTurn(); return true;
     },
     render: render, begin: begin

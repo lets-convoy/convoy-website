@@ -27,6 +27,8 @@ img { display: block; -webkit-user-drag: none; pointer-events: none; }
 
 #bar { grid-area: bar; display: flex; align-items: center; gap: 5px; }
 #round { flex: none; font-size: 0.8125rem; line-height: 1; text-align: center; padding: 3px 5px; border-radius: 10px; background: var(--pale); border: 2px solid var(--night); }
+#round.soon { background: var(--red); color: var(--pale); }
+.chip.done { box-shadow: 0 0 0 3px var(--rust); border-style: dashed; }
 #round b { display: block; font-size: 1.25rem; font-weight: 800; }
 #players { display: flex; flex: 1; min-width: 0; gap: 4px; justify-content: center; }
 .chip { flex: 1 1 0; min-width: 0; max-width: 12rem; min-height: 44px; padding: 2px 6px; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; column-gap: 4px; background: var(--pale); color: var(--night); border: 2px solid var(--night); text-align: left; font-size: 0.875rem; line-height: 1; }
