@@ -39,7 +39,8 @@ window.CONVOY_MUSIC = (function () {
     'supply-line': { rest: 6, soft: 0.5, tracks: ['scaling-up', 'a-cup-of-tea', 'cue', 'countryside'] },
     'trail-crew': { rest: 8, soft: 0.8, tracks: ['apple-cider', 'down-the-river', 'joy-ride', 'fouler-lhorizon', 'gone-fishin', 'champ-de-tournesol', 'a-small-fire'] },
     'powder-day': { rest: 2, soft: 0.6, tracks: ['hillbilly-swing', 'la-montagne', 'acoustic-rock'] },
-    'camp-kitchen': { rest: 2, tracks: ['sunny-side-up', 'banjo-something', 'country'] }
+    'camp-kitchen': { rest: 2, tracks: ['sunny-side-up', 'banjo-something', 'country'] },
+    'trail-badges': { rest: 8, soft: 0.5, tracks: ['a-small-fire', 'calm-fireplace', 'barque-sur-le-lac', 'apple-cider'] }
   };
 
   // ---------- The two volumes ----------

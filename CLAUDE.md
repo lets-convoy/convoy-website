@@ -132,6 +132,7 @@ Every game has background music of its own, because engines and effects alone ge
 | Trail Crew | A long, friendly day's work | Warm acoustic and campfire |
 | Powder Day | Speed and showing off in the snow | Swinging banjo and acoustic rock |
 | Camp Kitchen | A cheerful scramble around a campfire | Quick country and banjo |
+| Trail Badges | A card game with friends around the fire | Warm, slow campfire acoustic |
 
 **The house sound is the mountains:** acoustic guitar, folk, banjo, bluegrass and country, at a pace that fits the game. We tried funk and jazz on Convoy, and they were wrong for it. Hold the Pass, Supply Line and Trail Crew are the laid-back ones, so they get lofi or warm acoustic. Mind the Gap is a party, and its ukulele and fairground tunes are the exception that works.
 

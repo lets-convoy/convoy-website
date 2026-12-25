@@ -31,6 +31,7 @@ One table, `trail-badges`, for playing alone. A score is 100 a badge point, plus
 - `bot.js`: the computer players
 - `crew.js`: what a player may see, and what online games send. Hosting and the lobby are in `../../assets/together.js`
 - `draw.js`, `sound.js`, `game.js`: pictures, sound, and input with screens
+- Music and the volume window are in `../../assets/music.js`, with this game's tracks listed there
 
 ## Checks
 

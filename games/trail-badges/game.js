@@ -77,7 +77,7 @@
 
   // ---------- Screens ----------
 
-  var ROW = ['again', 'helper', 'two', 'three', 'four', 'together', 'restart', 'leave', 'games'];
+  var ROW = ['again', 'helper', 'two', 'three', 'four', 'together', 'volume', 'restart', 'leave', 'games'];
   function still() { if (net) net = null; if (room && room.online()) room.leave(); }
   function show(title, note, buttons, part) {
     text('title', title); text('note', note);
@@ -127,7 +127,7 @@
   function pause() {
     if (state !== 'playing') return;
     var where = 'Round ' + v.round + '. You have ' + pointsWord(v.players[seat].points) + '.';
-    state = 'paused'; show('Paused', net ? where + ' The game goes on without you.' : where, net ? { again: 'Keep playing', leave: 'Leave game' } : { again: 'Keep playing', restart: 'Start over', leave: 'Menu' });
+    state = 'paused'; show('Paused', net ? where + ' The game goes on without you.' : where, net ? { again: 'Keep playing', volume: 'Volume', leave: 'Leave game' } : { again: 'Keep playing', volume: 'Volume', restart: 'Start over', leave: 'Menu' });
   }
   function resume() { state = 'playing'; $('panel').hidden = true; if (net) { render(); round(); } }
   function pointsWord(n) { return n + (n === 1 ? ' point' : ' points'); }
@@ -561,6 +561,12 @@
       return false;
     },
     lost: function () { if (!net) pause(); }
+  });
+
+  if (window.CONVOY_MUSIC) window.CONVOY_MUSIC.start({
+    game: 'trail-badges', muted: SOUND.muted, mute: mute, pause: pause,
+    // Quieter while the device changes hands and once it's over, and none before a game or while paused.
+    level: function () { return state === 'playing' ? 1 : state === 'pass' || state === 'over' ? 0.5 : 0; }
   });
 
   menu(); room.enter();

@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="style.css?v=1">
 <link rel="stylesheet" href="../../assets/scores.css">
 <link rel="stylesheet" href="../../assets/together.css">
+<link rel="stylesheet" href="../../assets/music.css">
 </head>
 <body>
 <main id="game" class="menu">
@@ -58,12 +59,13 @@
       <button id="three" type="button" hidden>3 people</button>
       <button id="four" type="button" hidden>4 people</button>
       <button id="together" type="button">Play together</button>
+      <button id="volume" class="quiet" type="button" data-volume hidden>Volume</button>
       <button id="restart" class="quiet" type="button" hidden>Start over</button>
       <button id="leave" class="quiet" type="button" hidden>Leave game</button>
       <a id="games" class="quiet" href="../../index.html">All games</a>
     </div>
     <div id="share" hidden></div>
-    <p id="keys"><kbd>1</kbd> to <kbd>9</kbd> look at a card, <kbd>Enter</kbd> plays or buys it, <kbd>E</kbd> ends your turn, <kbd>P</kbd> pause, <kbd>M</kbd> mute.<span class="pad"> Controller: <kbd data-pad="0"></kbd> look and play, <kbd data-pad="1"></kbd> back, <kbd data-pad="3"></kbd> end your turn, <kbd data-pad="9"></kbd> pause.</span></p>
+    <p id="keys"><kbd>1</kbd> to <kbd>9</kbd> look at a card, <kbd>Enter</kbd> plays or buys it, <kbd>E</kbd> ends your turn, <kbd>P</kbd> pause, <kbd>M</kbd> mute, <kbd>V</kbd> volume.<span class="pad"> Controller: <kbd data-pad="0"></kbd> look and play, <kbd data-pad="1"></kbd> back, <kbd data-pad="3"></kbd> end your turn, <kbd data-pad="9"></kbd> pause.</span></p>
   </section>
 </main>
 <script src="../../assets/stats.js"></script>
@@ -71,6 +73,7 @@
 <script src="bot.js?v=1"></script>
 <script src="crew.js?v=1"></script>
 <script src="draw.js?v=1"></script>
+<script src="../../assets/music.js"></script>
 <script src="sound.js?v=1"></script>
 <script src="../../assets/server.js"></script>
 <script src="../../assets/scores.js"></script>

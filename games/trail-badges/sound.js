@@ -9,7 +9,7 @@ window.BADGES_SOUND = (function () {
     try {
       if (!ctx) {
         ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = muted ? 0 : 1;
-        var limit = ctx.createDynamicsCompressor(); limit.threshold.value = -14; limit.ratio.value = 6; master.connect(limit); limit.connect(ctx.destination);
+        var limit = ctx.createDynamicsCompressor(); limit.threshold.value = -14; limit.ratio.value = 6; master.connect(limit); limit.connect(window.CONVOY_MUSIC ? CONVOY_MUSIC.effects(ctx) : ctx.destination);
         noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); var d = noise.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       }
       if (ctx.state !== 'running') { var r = ctx.resume(); if (r && r.catch) r.catch(function () {}); }
