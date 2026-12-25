@@ -53,8 +53,13 @@ function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   var seat1 = await peek(one, function () { return window.LIGHT_GAME_PARTY.crew().players.filter(function (p) { return p.local; })[0].i; }), seat2 = 3 - seat1;
 
   await one.keyboard.down('KeyW'); await sleep(900); await one.keyboard.up('KeyW'); await sleep(700);
-  var at = await Promise.all(devices.map(crew)), gap = Math.max.apply(null, [0, 2].map(function (i) { return Math.hypot(at[i].players[seat1].x - at[1].players[seat1].x, at[i].players[seat1].y - at[1].players[seat1].y); }));
-  check(gap < 25, 'a guest’s truck is where the others see it, within ' + Math.round(gap));
+  // The truck is still rolling to a stop, so give the other screens a moment to catch up.
+  var gap;
+  await until('a guest’s truck is where the others see it', async function () {
+    var at = await Promise.all(devices.map(crew));
+    gap = Math.max.apply(null, [0, 2].map(function (i) { return Math.hypot(at[i].players[seat1].x - at[1].players[seat1].x, at[i].players[seat1].y - at[1].players[seat1].y); }));
+    return gap < 25;
+  });
 
   // A can taken by a guest is gone for everyone.
   var can = await thing(host, function () { var c = window.LIGHT_GAME_PARTY.crew().w.cans[0]; return { x: c.x, y: c.y }; });

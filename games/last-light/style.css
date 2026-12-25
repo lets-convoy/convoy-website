@@ -210,3 +210,5 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   .view .vpicks strong { font-size: 0.9375rem; }
   .view .walk { min-height: 44px; padding-block: 0.2rem; }
 }
+/* In split views the fuel gauge gives way, so the numbers stay on one line beside the mute and pause buttons. */
+#views .view.corner:not(:only-child) .vfuel { width: clamp(4.5rem, 16%, 14rem); }

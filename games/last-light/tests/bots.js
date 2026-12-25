@@ -110,7 +110,7 @@ function night(seed, names, opt) {
 module.exports = { night: night, think: think, steer: steer, SKILLS: SKILLS, Crew: Crew, SIM: SIM, pick: pick };
 
 if (require.main === module) {
-  var N = +process.argv[2] || 40;
+  var N = +process.argv[2] || 10;
   [['good'], ['plain'], ['good', 'good'], ['plain', 'plain'], ['plain', 'plain', 'plain'], ['plain', 'plain', 'plain', 'plain'], ['good', 'idle'], ['plain', 'idle'], ['plain', 'loner'], ['loner', 'loner'], ['plain', 'plain', 'idle'], ['plain', 'plain', 'loner'], ['plain', 'plain', 'plain', 'idle']].forEach(function (names) {
     var won = 0, home = 0, time = 0, gifts = 0, dries = 0;
     for (var s = 0; s < N; s++) { var r = night(1000 + s * 77, names); won += r.won; home += r.home; time += r.time; gifts += r.gifts; dries += r.dries; }

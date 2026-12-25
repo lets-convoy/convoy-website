@@ -9,7 +9,7 @@
   var SIM = root.LIGHT_SIM, TRUCKS = SIM.TRUCKS, CAMP = SIM.CAMP, NOSE = SIM.NOSE, ROPE = SIM.ROPE, KINDS = SIM.KINDS, UPGRADES = SIM.UPGRADES, clamp = SIM.clamp, wrap = SIM.wrap, TAU = Math.PI * 2;
 
   // By crew size. More searchers clear a desert sooner, so everyone is farther out and fuel goes faster.
-  var STRETCH = [1, 1, 1.18, 1.3, 1.4], THIRST = [1, 1, 1, 1.05, 1.1];
+  var STRETCH = [1, 1, 1.26, 1.34, 1.4], THIRST = [1, 1, 1.05, 1.06, 1.1];
   var MAX_TOW = 3, GIFT = 30, KEEP = 10, WALK_AFTER = 40, WALK_COST = 200, PICK_TIME = 15;
   // What each player's truck has to itself.
   var OWN = ['me', 'towed', 'fuel', 'state', 'dry', 'eyes', 'lights', 'hornRest', 'out', 'spares', 'hookFor', 'hooking'];
