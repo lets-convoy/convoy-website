@@ -1,0 +1,149 @@
+# Shared files
+
+What every game can use from `assets/`, so nobody writes it twice. This page covers the two biggest: playing online (`together.js`) and the end of a game (`end.js`). Camp Kitchen uses both, so its `game.js` is the example to copy.
+
+| File | What it does |
+| --- | --- |
+| `together.js`, `together.css` | Hosting, join codes, invite links, the lobby, and people leaving and coming back |
+| `end.js` | The recap, Share, the picture and the High scores button on the end screen |
+| `scores.js`, `scores.css` | The high score tables. `end.js` calls it for you |
+| `server.js` | Talks to our play server, for both of the above |
+| `stats.js` | Anonymous counts. See "Counting visits" in the README |
+| `offline.js` | Playing without a connection. Load it last |
+| `pad.js` | Game controllers |
+| `sounds.js` | The recordings |
+| `base.css`, `scene.js`, `rokkitt.woff2`, `convoy-logo.svg` | The look: base styles, the original truck art, the font and the logo |
+| `peerjs.min.js` | The library under `together.js`, which loads it when it's needed |
+
+**A change to a shared file reaches every game that uses it.** Run each of those games' tests before pushing, not only the one you're working on.
+
+Who uses what:
+
+| | `together.js` | `end.js` |
+| --- | --- | --- |
+| Camp Kitchen | Yes | Yes |
+| Mind the Gap, Winch Out, Last Light, Powder Day, both Trail Crews | Not yet: their own `net.js` | Not yet: their own `share.js` |
+| Convoy, Hold the Pass, Switchback, Trail Boss, Supply Line | Not played online | Not yet: their own `share.js` |
+
+## Loading them
+
+In this order, before the game's own `game.js`:
+
+```html
+<link rel="stylesheet" href="../../assets/scores.css">
+<link rel="stylesheet" href="../../assets/together.css">
+...
+<script src="../../assets/server.js"></script>
+<script src="../../assets/scores.js"></script>
+<script src="../../assets/end.js"></script>
+<script src="../../assets/together.js"></script>
+```
+
+`together.js` needs `end.js`, for copying the invite link. `end.js` works without the others.
+
+## Playing online: `together.js`
+
+The shared file gets everyone into the same game and keeps them there. The game decides what to send while it's played. The top of the file lists every option.
+
+```js
+var room = window.CONVOY_ROOM({
+  game: 'camp-kitchen', name: 'Camp Kitchen',
+  version: 2,                    // raise it when your messages change, so old and new pages don't mix
+  most: 4,                       // players, host included
+  box: $('room'),                // an empty element in your panel. The choices and the lobby are built in it
+  colors: COLORS,                // one for each place
+  computers: 'computer cook',    // what can fill an empty place. Leave out for none
+  place: 'cook',                 // what someone gets back when they return
+  here: playOnThisScreen,        // leave out if the game can't be shared on one screen. Never offered on touch screens
+  show: function (view) {},      // put up your own panel, see below
+  message: function (n, m) {},   // something arrived
+  took: function (n, returned) {}, left: function (n) {}, away: function (n, is) {},
+  background: function (dt) {}
+});
+```
+
+**Your panel.** `show` is called for each step with `{ title, note, part, start, back }`. Put up the title and note, a button saying `back` that calls `room.leave()`, and if `start` is true, a Start button. Show the box when `part` is `'choose'` or `'lobby'`, and hide it when it's empty. Give the box colors that fit your panel with `--room-ink`, `--room-back`, `--room-main` and `--room-on-main`.
+
+**The course of a game:**
+
+1. `room.choose()` opens the choices: host, join, or this screen.
+2. The host presses Start, and your code calls `room.start()`. It answers with who has each place: a seat, or `null` for a computer. Place 0 is the host.
+3. The host sends with `room.tell(n, m)` to one place, or `room.send(m)` to everyone. Guests send to the host with `room.send(m)`.
+4. When a guest hears that a game has begun, it calls `room.playing(n)` with its own place.
+5. Both call `room.over()` at the end. The host goes back with `room.lobby()`.
+
+Call `room.beat(dt)` every frame, and `room.enter()` once when the page is ready: it follows invite links, and reopens a host's game after a reload.
+
+**What you still have to do:**
+
+- Give every message a `t`. Names starting with `room`, `beat`, `hello` and `no` are taken.
+- Check everything that arrives. It came from someone else's device. `crew.js` in Camp Kitchen reads a whole message before changing anything.
+- Don't depend on any one message. Camp Kitchen's host sends the whole camp 12 times a second, and the first one a guest sees starts its game.
+- Let a guest's own player move at once, and correct it when the host answers (`Ahead` in Camp Kitchen's `crew.js`).
+- Put the computer in charge in `left` and `away`, and give the place back in `took`.
+- Keep the host's game going in `background`, which runs while their page is hidden.
+- Send `played-online` from every player.
+
+`room.blocked` is true where these connections can't work, such as in Claude's previews. The choices say so by themselves.
+
+### Trail Crew
+
+```js
+room.hook({ view: '#view', begin: function (level) {}, progress: function (level) { return trucksFed; } });
+```
+
+This sets `window.TRAIL_CREW_HOOK`, and adds the two parts that let a whole crew into the game: hosting, and the join code. The game only counts progress. It still needs a campsite: see [trail-crew-hooks.md](trail-crew-hooks.md).
+
+## The end of a game: `end.js`
+
+```html
+<div id="share" hidden></div>
+```
+
+```js
+var END = window.CONVOY_END.create({
+  name: 'Camp Kitchen', folder: 'camp-kitchen', icon: '🍳', box: $('share'),
+  lines: function (run) { return ['12 of 24 trucks fed', '🟩🟩🟨⬛']; },   // one line of words, then rows of emoji
+  marks: function (run) { return ['#6F9A5B', '#E0A23A']; },             // optional: the picture's row of squares
+  scene: function (run) { return canvas; }                              // optional: what the picture shows. Without it, there's no picture button
+});
+
+END.start({ board: 'camp-kitchen', read: function () { return score; } });   // a run begins
+END.show({ score: 1200, record: true });                                     // it ended. Add whatever `lines` needs
+END.drop();                                                                  // it was left
+```
+
+- Keep the id `share` on the box. The High scores button looks for it, and the buttons inside have the ids that `stats.js` counts.
+- You show and hide the box. `end.js` fills it.
+- `scene` is drawn 1200 wide and 490 tall, and cropped to fit. The last frame is often a dull one: Camp Kitchen remembers its busiest moment and draws that.
+- `END.best(key)` and `END.keep(key, value)` hold this browser's own best, saved as `<folder>-<key>`. For the front page, put the same names in `best` in `games.js`.
+- For a table of times, pass `time: true` to `start`, and put the time in hundredths of a second in the run's `value`. `saved`, `again` and `more` work as in `scores.js`.
+- `CONVOY_END.copy(text)` and `CONVOY_END.send(button, sheet, text)` are for anything else worth sending.
+
+### A high score table
+
+The tables live on the server, in `boards.json` in the [convoy-scores](https://github.com/lets-convoy/convoy-scores) repository. Add yours there, and have the server redeployed, before the game goes live:
+
+```json
+{"id": "camp-kitchen", "game": "Camp Kitchen", "name": "Alone", "kind": "points", "least": 1, "most": 12000, "rate": 40, "burst": 2000}
+```
+
+`most` is a score nobody can beat. `rate` is points a second over a whole game, and `burst` is how many can come at once. Measure both with the fastest scripted player, and leave room. Until the server knows the table, the High scores button stays hidden and everything else works.
+
+A score must never go down during a run. Online, a guest should only report what the host has confirmed.
+
+## Moving an older game over
+
+One game at a time, on its own branch. Trail Crew goes last: it's the oldest copy, and other games run inside it.
+
+1. `end.js` first, because it's smaller. Keep the game's words and emoji, and delete the copying and sharing code from its `share.js`.
+2. Then `together.js`. Keep what the game sends, and delete `net.js` and its copy of PeerJS. Mind the Gap's codes start with an older name, so pass `prefix: 'letsconvoy-bad-road-'`.
+3. Raise the game's version, and every `?v=` in its `index.html`. People on the old page can't join the new one until they reload.
+4. Point its tests at `window.CONVOY_ONLINE_SERVICE`, and run all of them.
+5. Update the table at the top of this page.
+
+## Testing
+
+- `games/camp-kitchen/tests/online.js`: four devices over real connections, with lost messages, people leaving and coming back, nonsense messages, and the Trail Crew hook. `DELAY=150` slows it down.
+- `games/camp-kitchen/tests/scores.js`: real evenings ending on the tables, a server without the table, no server at all, and the picture. It uses a stand-in for the server, or the real one with `PLAY=http://localhost:8099`.
+- `node assets/tests/stats-games.js` and `node assets/tests/offline.js` check every game.

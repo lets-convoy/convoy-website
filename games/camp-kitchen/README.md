@@ -1,4 +1,4 @@
-# Camp Kitchen (demo)
+# Camp Kitchen
 
 Trucks roll into camp hungry, and each has its own patience. You're the cook: run between the crates, the board, the creek, the grill and the wash tub, carry one thing at a time, and do each job by hand. Five trucks left hungry ends the evening. Twenty-four trucks, in eight convoys, finish it.
 
@@ -20,10 +20,10 @@ Files:
 - `sim.js`: the rules, with the food, trucks, evening and both camp layouts in tables at the top
 - `bot.js`: the computer cook, for the helper and the tests
 - `draw.js`, `sound.js`, `game.js`: pictures, sound, and input with screens
-- `crew.js`, `net.js`: what online games send, and how it gets there. `net.js` is copied from Mind the Gap
-- `share.js`: the emoji recap
+- `crew.js`: what online games send. Hosting, joining and the lobby are in `../../assets/together.js`
+- The end screen's recap, sharing and high scores are in `../../assets/end.js`
 - `tests/online.js`, `tests/scores.js`: four devices playing together, and real evenings ending on the high score tables
 - `tests/bots.js`: scripted cooks that check the difficulty for 1 to 4 cooks: `node games/camp-kitchen/tests/bots.js`
 - `tests/play.js`: plays the real page at seven sizes (needs Playwright)
 
-Not done yet: controllers, a picture to share, a Trail Crew hook, a card picture, and its place in `games.js`, the main README and `assets/tests/`.
+Not done yet: controllers, and a Trail Crew campsite (the hook is there).

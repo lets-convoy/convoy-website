@@ -56,5 +56,11 @@ window.CONVOY_GAMES = [
     name: 'Powder Day',
     about: 'Build a ski run, then race everyone down each other’s. For 1 to 5 people, on one device or online, with computer skiers.',
     best: ['powder-day-best-run']
+  },
+  {
+    folder: 'camp-kitchen',
+    name: 'Camp Kitchen',
+    about: 'Hungry trucks, one campfire, and jeeps that won’t wait. Run, cook, carry and wash up. For 1 to 4 people online, or two on one keyboard.',
+    best: ['camp-kitchen-best-1', 'camp-kitchen-best-2', 'camp-kitchen-best-3', 'camp-kitchen-best-4']
   }
 ];

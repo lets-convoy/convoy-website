@@ -32,7 +32,7 @@ async function device(name, at, how) {
     const RTC = window.RTCPeerConnection;
     if (a[1]) window.RTCPeerConnection = function (cfg) { return new RTC(Object.assign({}, cfg, { iceTransportPolicy: 'relay' })); };
   }, [process.env.PLAY, process.env.RELAY]);
-  if (!real) await p.addInitScript(port => { window.KITCHEN_SERVICE = { host: '127.0.0.1', port: port, path: '/', secure: false, config: { iceServers: [] } }; }, PEER);
+  if (!real) await p.addInitScript(port => { window.CONVOY_ONLINE_SERVICE = { host: '127.0.0.1', port: port, path: '/', secure: false, config: { iceServers: [] } }; }, PEER);
   // `deaden` makes every line open so far go quiet. `lose` drops the next few messages of one type, `flaky` one in so many.
   // Everything can be held back, in order, to stand for a slow network.
   await p.addInitScript(delay => {

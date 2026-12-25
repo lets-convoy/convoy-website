@@ -30,7 +30,7 @@ window.CONVOY_SCORES = (function () {
     if (old) { r.id = old.id; r.since = old.since; r.line = Promise.resolve(); beat(r); }
     // A saved game that began without the server stays that way.
     else if (o.again) { save('run-' + o.board, null); r.line = Promise.resolve(); }
-    else r.line = SERVER.ask('POST', '/runs', { board: o.board, player: player() }).then(function (a) { r.id = a.run; }, function () {}).then(function () { if (r.saved && run === r) save('run-' + r.board, r.id ? { id: r.id, since: r.since } : null); });
+    else r.line = SERVER.ask('POST', '/runs', { board: o.board, player: player() }).then(function (a) { r.id = a.run; }, function (e) { r.none = e.status === 400; }).then(function () { if (r.saved && run === r) save('run-' + r.board, r.id ? { id: r.id, since: r.since } : null); });
     r.timer = setInterval(function () { beat(r); }, EVERY);
   }
   // One message at a time, so they arrive in order. If one gets lost, the next one makes up for it.
@@ -56,12 +56,12 @@ window.CONVOY_SCORES = (function () {
     if (!(o && o.more)) { drop(); if (r.saved) save('run-' + r.board, null); }
     var mine = made;
     offer();
-    if (!SERVER.known()) r.line.then(function () { if (made === mine) offer(); });
+    r.line.then(function () { if (made === mine) { offer(); if (r.none && button) button.hidden = true; } });
   }
   // The button only shows once the server has answered this browser, today or before.
   function offer() {
     var row = document.querySelector('#share, #game-share');
-    if (!row || !SERVER.known()) return;
+    if (!row || !SERVER.known() || made.run.none) return; // none: the server has no table for this game yet.
     if (!button) {
       button = document.createElement('button'); button.type = 'button'; button.id = 'scores-open'; button.className = 'quiet'; button.textContent = 'High scores';
       button.addEventListener('click', open);
