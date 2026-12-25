@@ -73,6 +73,7 @@ img { display: block; -webkit-user-drag: none; pointer-events: none; }
 .cost .more { display: flex; align-items: center; gap: 1px; padding-left: 3px; }
 .left { top: 2px; right: 2px; background: var(--pale); color: var(--night); border: 1px solid var(--night); font-weight: 700; font-size: 0.75rem; }
 .pts { top: 20px; right: 2px; background: var(--ochre); color: var(--night); }
+.pts.got { background: var(--night); color: var(--cream); border: 1px solid var(--cream); }
 .tile.gone { opacity: 0.35; }
 
 #have { grid-area: have; display: flex; align-items: center; gap: 4px; }

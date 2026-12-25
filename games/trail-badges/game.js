@@ -14,6 +14,8 @@
   // Online. Each device sees only its own view of the table. The host runs the game: guests send what they want to do, and
   // the host checks it against the rules. net: the host's or the guest's side of the line, null otherwise.
   var room = null, net = null, TURN = 60, AWAY = 20, COLORS = ['#A9672F', '#3C5361', '#E0A23A', '#22333F'];
+  // Trail Crew opens the page with ?crew=1 to 3 for a campsite visit, where the crew collects every badge once, together.
+  var visit = +(/[?&]crew=([123])(?!\d)/.exec(location.search) || [0, 0])[1], home = 0;
   var memory = {};
   function load(key) { try { var x = localStorage.getItem('trail-badges-' + key); if (x !== null) return x; } catch (e) {} return memory[key]; }
   function save(key, x) { memory[key] = x; try { localStorage.setItem('trail-badges-' + key, x); } catch (e) {} }
@@ -104,9 +106,10 @@
     $('panel').hidden = false; $('panel').scrollTop = 0; closeSheet();
     var first = ROW.filter(function (id) { return !$(id).hidden; })[0]; if (first) $(first).focus({ preventScroll: true });
   }
+  var GOAL = 'Work together. Buy each of the four badges once between you.';
   function menu() {
     quit('left'); END.drop(); still(); state = 'menu'; g = null; v = null; root.className = 'menu'; hideTip(); tips = []; lastJobs = 0; dealt = '';
-    show('Trail Badges', 'Start with a few jerry cans and a hatchet. Send three trucks to work, buy better cards, and carry home the most badges of honor.', { again: 'Play', helper: 'Pass and play', together: 'Play together', games: true });
+    show('Trail Badges', visit ? GOAL + ' Alone, or with your crew.' : 'Start with a few jerry cans and a hatchet. Send three trucks to work, buy better cards, and carry home the most badges of honor.', { again: 'Play', helper: 'Pass and play', together: 'Play together', games: true });
     background();
   }
   function passMenu() { show('Pass and play', 'One device, passed around. How many people?', { two: '2 people', three: '3 people', four: '4 people', leave: 'Back' }); }
@@ -115,25 +118,26 @@
   function begin(people) {
     quit('restarted'); net = null;
     var humans = []; for (var i = 0; i < people; i++) humans.push(true);
-    deal(humans, Math.max(3, people), function (i) { return people === 1 ? 'You' : 'Player ' + (i + 1); });
-    started(people, people === 1);
+    deal(humans, visit ? people : Math.max(3, people), function (i) { return people === 1 ? 'You' : 'Player ' + (i + 1); });
+    started(people, people === 1 && !visit);
     if (people > 1) handOver(); else { render(); news(); }
   }
   // A new game. Places that aren't a person's get a computer player.
   function deal(people, table, name) {
     var seed = Math.floor(Math.random() * 4294967296) || 1;
-    g = new SIM.Game({ seed: seed, players: table, market: load('played') ? undefined : SIM.FIRST });
+    g = new SIM.Game(visit ? { seed: seed, players: table, market: SIM.CREWS.market, goal: true, drums: SIM.CREWS.drums[visit - 1] } : { seed: seed, players: table, market: load('played') ? undefined : SIM.FIRST });
     seats = []; names = [];
     var attacks = g.market.some(function (id) { return CARDS[id].attack; });
     for (var i = 0, c = 0; i < table; i++) {
       if (people[i]) { seats.push(null); names.push(name(i)); continue; }
       // The second computer player likes obstacles, so it only does where there are some.
-      seats.push(c === 1 && attacks ? 'rowdy' : COMPUTERS[c][1]); names.push(COMPUTERS[c][0]); c++;
+      // Helping a crew, a computer player goes after wood and rock.
+      seats.push(visit ? 'hauler' : c === 1 && attacks ? 'rowdy' : COMPUTERS[c][1]); names.push(COMPUTERS[c % 3][0]); c++;
     }
     fresh(); seat = 0; save('played', '1');
   }
   var sideways = window.matchMedia('(max-height: 520px) and (orientation: landscape)');
-  function fresh() { told = {}; tips = []; picking = null; shownTurn = ''; heard = 0; think = STEP; lastJobs = 0; dealt = ''; hideTip(); caption(''); root.className = ''; state = 'playing'; $('panel').hidden = true; background(); }
+  function fresh() { home = 0; told = {}; tips = []; picking = null; shownTurn = ''; heard = 0; think = STEP; lastJobs = 0; dealt = ''; hideTip(); caption(''); root.className = ''; state = 'playing'; $('panel').hidden = true; background(); }
   function humans() { return seats.filter(function (s) { return s === null; }).length; }
   // Only one device being passed around hides hands between turns.
   function passing() { return !net && humans() > 1; }
@@ -158,20 +162,33 @@
   function finish() {
     state = 'over'; endedAt = performance.now(); if (g) v = CREW.view(g, seat, names);
     var order = v.players.map(function (p, i) { return i; }).sort(function (a, b) { return v.players[b].points - v.players[a].points || v.players[a].cards - v.players[b].cards; });
-    var me = passing() ? -1 : seat, won = v.winners.indexOf(me) >= 0;
-    var title = v.winners.length > 1 ? 'A shared trail' : won ? 'You win!' : names[v.winners[0]] + (me >= 0 ? ' wins on points' : ' wins!');
-    var note = order.map(function (i) { return names[i] + ': ' + pointsWord(v.players[i].points) + ', ' + v.players[i].cards + ' cards'; }).join('\n');
+    var me = passing() ? -1 : seat, won = v.winners.indexOf(me) >= 0 || (visit > 0 && v.winners.length > 0);
+    var title = visit ? (won ? 'Every badge is home' : 'Out of daylight') : v.winners.length > 1 ? 'A shared trail' : won ? 'You win!' : names[v.winners[0]] + (me >= 0 ? ' wins on points' : ' wins!');
+    var note = visit ? v.collected.length + ' of 4 badges in ' + v.round + (v.round > 1 ? ' rounds' : ' round') : order.map(function (i) { return names[i] + ': ' + pointsWord(v.players[i].points) + ', ' + v.players[i].cards + ' cards'; }).join('\n');
     if (net && !room.hosting) note += '\nThe host can start another.';
     if (net) room.over();
     // With one device passed around, what's shared is the winner's game.
-    var who = me >= 0 ? me : v.winners[0], p = v.players[who], mine = v.winners.indexOf(who) >= 0, alone = !net && humans() === 1;
+    var who = me >= 0 ? me : v.winners[0] || 0, p = v.players[who], mine = v.winners.indexOf(who) >= 0, alone = !net && humans() === 1;
     var run = { score: scoreOf(p.points, mine, v.round), points: p.points, rounds: v.round, won: mine, badges: p.badges, record: false };
-    if (alone && run.score > END.best('best')) { run.record = true; END.keep('best', run.score); }
-    note += '\nScore: ' + run.score.toLocaleString() + (run.record ? ', a new best!' : '');
+    if (alone && !visit && run.score > END.best('best')) { run.record = true; END.keep('best', run.score); }
+    if (!visit) note += '\nScore: ' + run.score.toLocaleString() + (run.record ? ', a new best!' : '');
+    if (visit && won) celebrate();
     hideTip(); caption(''); render(); show(title, note, net ? { again: room.hosting && 'Play again', leave: 'Leave game' } : { again: 'Play again', leave: 'Menu' }, 'over');
     END.show(run);
     if (running) { stats('end', me < 0 || won ? 'won' : 'lost'); running = null; }
     if (me >= 0) (won ? SOUND.won : SOUND.lost)(); else SOUND.won();
+  }
+
+  // Trail Crew photographs the canvas behind the game, so the badges that came home are drawn there.
+  function celebrate() {
+    var c = $('view'), w = root.clientWidth, h = root.clientHeight, k = Math.min(2, window.devicePixelRatio || 1);
+    D.camp(c, w, h, k, { trucks: true, base: h * 0.86, scale: 0.7 });
+    var x = c.getContext('2d'), size = Math.min(w / 4.4, h / 4, 200); x.setTransform(k, 0, 0, k, 0, 0);
+    SIM.BADGES.forEach(function (id, i) {
+      var left = w / 2 + (i - 2) * size * 1.05 + 1, top = h * 0.42, wide = size - 2, tall = size * 0.72;
+      x.save(); x.beginPath(); x.roundRect(left, top, wide, tall, size * 0.1); x.clip(); x.drawImage(D.picture(id), left, top, wide, tall); x.restore();
+      x.beginPath(); x.roundRect(left, top, wide, tall, size * 0.1); x.lineWidth = 3; x.strokeStyle = '#22333F'; x.stroke();
+    });
   }
 
   // ---------- The table ----------
@@ -236,8 +253,10 @@
       // Too small for the words: a mark says which truck it likes.
       if (c.bonus) b.appendChild(el('span', 'mark', c.bonus));
       b.appendChild(costOf(id, Math.max(0, c.cost - v.me.off))); b.appendChild(el('span', 'left', left));
-      if (c.points) b.appendChild(el('span', 'pts', c.points + (c.points > 1 ? ' pts' : ' pt')));
-      b.setAttribute('aria-label', c.name + ', ' + c.cost + ' fuel, ' + (c.wood ? c.wood + ' wood, ' + c.rock + ' rock, ' : '') + left + ' left. ' + words(id) + (c.more ? ' ' + c.more : ''));
+      // Working together, a badge someone has bought says so instead of its points.
+      var got = !!v.collected && v.collected.indexOf(id) >= 0;
+      if (c.points) b.appendChild(el('span', 'pts' + (got ? ' got' : ''), got ? 'Got' : c.points + (c.points > 1 ? ' pts' : ' pt')));
+      b.setAttribute('aria-label', c.name + ', ' + c.cost + ' fuel, ' + (c.wood ? c.wood + ' wood, ' + c.rock + ' rock, ' : '') + left + ' left. ' + (got ? 'The crew has it. ' : '') + words(id) + (c.more ? ' ' + c.more : ''));
       press(b, function () { openSheet({ pile: id }); });
       box.appendChild(b); if (had === id) b.focus({ preventScroll: true });
     });
@@ -362,7 +381,10 @@
   function buy(id) {
     closeSheet();
     if (!order({ do: 'buy', id: id })) return SOUND.no();
-    SOUND.buy(CARDS[id].kind === 'badge'); render();
+    SOUND.buy(CARDS[id].kind === 'badge');
+    // Working together, the last badge ends it there and then.
+    if (!guest() && g.over) return finish();
+    render(); if (visit) news();
     tip(CARDS[id].kind === 'badge' ? 'badge' : 'bought');
   }
   function endTurn() {
@@ -394,6 +416,7 @@
 
   // One thing at a time, the first time it matters.
   var TIPS = {
+    goal: 'Work together. Buy each of the four badges once between you.',
     start: 'Fuel in your hand buys cards. Tap one in the market to look at it.',
     job: 'Tap a job in your hand, then send a truck to do it.',
     bought: 'New cards go to your throw-away pile. You’ll draw them soon.',
@@ -428,7 +451,7 @@
     $('round').classList.toggle('soon', soon); text('round-label', soon ? 'Time' : 'Round'); text('round-n', soon ? Math.max(0, left) : v.round);
   }
   function online() {
-    var players = room.start(), table = players.length < 2 ? 3 : players.length, friends = 0;
+    var players = room.start(), table = visit ? players.length : players.length < 2 ? 3 : players.length, friends = 0;
     net = { heard: [], away: [], auto: [], clock: 0, left: TURN, send: 0, turn: '1:0', mark: '' };
     var people = []; for (var i = 0; i < table; i++) { people.push(!i || !!players[i]); net.heard.push(0); net.away.push(0); net.auto.push(false); }
     deal(people, table, function (i) { return i ? 'Friend ' + ++friends : 'You'; });
@@ -534,6 +557,10 @@
       else if (e.type === 'buy') { said = who + ' bought ' + CARDS[e.id].name; SOUND.buy(CARDS[e.id].kind === 'badge'); if (CARDS[e.id].kind === 'badge') said = who + ' won ' + CARDS[e.id].name + '!'; }
       else if (e.type === 'trash') said = who + ' threw away ' + e.count + (e.count > 1 ? ' cards' : ' card');
     });
+    if (visit) {
+      if (v.collected.length > home && v.collected.length < 4) say(v.collected.length + ' of 4 badges home. Still to go: ' + list(SIM.BADGES.filter(function (id) { return v.collected.indexOf(id) < 0; }).map(function (id) { return CARDS[id].name; })) + '.');
+      home = v.collected.length;
+    }
     if (said) caption(said);
     if (bad.length) { say(bad.join('\n'), true); tip('guard'); }
     if (running && v.round > running.level) { running.level = v.round; stats('reach', { level: v.round }); }
@@ -548,6 +575,7 @@
     if (soon && v.round > 1) words.push('Last badges: ' + v.supply.rubicon + ' Rubicon, ' + v.supply.imogene + ' Imogene Pass. Then it’s over.');
     else if (v.round === v.limit) words.push('This is the last round.');
     if (words.length && !bad.length) say(words.join('\n'), me.hit.length > 0);
+    if (visit && v.round === 1) tip('goal');
     if (v.round === 1) tip('start');
     if (me.hand.some(function (id) { return CARDS[id].kind === 'job'; })) tip('job');
     if (v.round === 2) tip('end');
@@ -600,7 +628,7 @@
   if (document.fonts) document.fonts.ready.then(function () { if (v && state !== 'menu') render(); });
 
   room = window.CONVOY_ROOM({
-    game: 'trail-badges', name: 'Trail Badges', version: 1, most: 4, box: $('room'), colors: COLORS, computers: 'computer player', place: 'seat',
+    game: 'trail-badges', name: 'Trail Badges', version: 2, most: 4, box: $('room'), colors: COLORS, computers: 'computer player', place: 'seat',
     here: function () { SOUND.wake(); room.leave(); passMenu(); },
     show: function (view) {
       SOUND.wake(); quit('left'); net = null; g = null; v = null; seats = []; hideTip(); root.className = 'menu'; state = 'lobby';
@@ -614,6 +642,10 @@
     background: function (dt) { hostStep(dt); },
     message: function (n, m) { if (n >= 0) fromGuest(n, m); else if (m.t === 's') fromHost(m); }
   });
+
+  // For Trail Crew's campsites: how many of the four badges the crew has bought.
+  var all = false; // Once they're all home, the count stays there.
+  if (visit) room.hook({ view: '#view', begin: function (level) { visit = level; }, progress: function () { var n = v && v.collected ? v.collected.length : 0; all = all || n === 4; return all ? 4 : n; } });
 
   // A controller moves between whatever can be pressed, A presses it and Menu pauses.
   function seen(all) { return [].filter.call(all, function (b) { return !b.disabled && b.getClientRects().length; }); }
@@ -651,6 +683,7 @@
       if (g && !net && state === 'playing' && !g.over && seats[g.turn] !== null) { while (state === 'playing' && !g.over && seats[g.turn] !== null) computerStep(); return true; }
       if (!can()) return false;
       for (var n = 0; g && n < 40; n++) { var step = BOT.next(g, seat, plan || 'ranger'); if (!step || step.do === 'end') break; if (!BOT.act(g, seat, step)) break; }
+      if (!guest() && g.over) { finish(); return true; }
       render(); turnAt = -1e9; endTurn(); return true;
     },
     render: render, begin: begin

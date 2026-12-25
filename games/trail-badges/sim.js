@@ -12,6 +12,8 @@
     start: { jerry: 6, hatchet: 1, prybar: 1, creek: 2 }
   };
   var TRUCKS = ['Rust', 'Slate', 'Ochre'];
+  // A Trail Crew visit: everyone buys each badge once between them. No obstacles, and fuel drums to start with on the easier levels.
+  var CREWS = { market: ['spotter', 'firewood', 'crusher', 'kitchen', 'supply', 'winch', 'towrope', 'skirun'], drums: [2, 1, 0] };
 
   // kind: 'fuel' counts by itself, 'job' takes a truck, 'badge' is points and does nothing else, 'mud' is nothing.
   // bonus: when a job does more. 'lead' first truck, 'tail' last truck, 'follow' the truck ahead did something.
@@ -73,11 +75,13 @@
   }
   function sorted(m) { return m.slice().sort(function (a, b) { return CARDS[a].cost - CARDS[b].cost || (CARDS[a].name < CARDS[b].name ? -1 : 1); }); }
 
-  // o: { seed, players (1 to 4), market (ids), convoy (false turns the convoy rules off, for tests), trucks, rounds }
+  // o: { seed, players (1 to 4), market (ids), convoy (false turns the convoy rules off, for tests), trucks, rounds,
+  //      goal (true: the whole table wins together), drums (how many jerry cans start as fuel drums) }
   function Game(o) {
     o = o || {};
     this.seed = (o.seed >>> 0) || 1;
     this.convoy = o.convoy !== false;
+    this.goal = !!o.goal;
     this.trucks = o.trucks || RULES.trucks;
     this.limit = o.rounds || RULES.rounds;
     this.market = o.market ? sorted(o.market) : market(this.seed);
@@ -90,7 +94,7 @@
     this.feed = []; this.seq = 0;
     for (var i = 0; i < n; i++) {
       var p = { random: rng(this.seed + 7919 * (i + 1)), deck: [], hand: [], discard: [], played: [], wood: 0, rock: 0, out: {}, did: [], got: [], lastDid: [], lastGot: [], lastHit: [], lastGuard: [] };
-      for (var id in RULES.start) for (var k = 0; k < RULES.start[id]; k++) p.deck.push(id);
+      for (var id in RULES.start) for (var k = 0; k < RULES.start[id]; k++) p.deck.push(id === 'jerry' && k < (o.drums || 0) ? 'drum' : id);
       shuffle(p.deck, p.random); this.players.push(p); this.fresh(p);
       // Going first is a head start, so everyone after gets one more card in their first hand.
       this.draw(p, RULES.hand + (i ? RULES.later : 0));
@@ -195,6 +199,7 @@
     p.spent += c.fuel; p.wood -= c.wood; p.rock -= c.rock; p.buys--;
     this.supply[id]--; p.discard.push(id); p.got.push(id);
     this.tell({ type: 'buy', seat: seat, id: id });
+    if (this.goal && this.collected().length === BADGES.length) this.over = true;
     return true;
   };
   // An obstacle reaches the others at once: the hand they're holding, their throw-away pile, or their next turn.
@@ -211,7 +216,13 @@
       g.tell({ type: 'hit', seat: seat, kind: kind });
     });
   };
+  // The kinds of badge someone has bought. The two creeks each player starts with don't count.
+  Game.prototype.collected = function () {
+    var g = this;
+    return BADGES.filter(function (id) { return g.players.some(function (_, i) { return g.badges(i)[id] > (RULES.start[id] || 0); }); });
+  };
   Game.prototype.ending = function () {
+    if (this.goal) return this.round >= this.limit;
     var supply = this.supply, empty = Object.keys(supply).filter(function (id) { return supply[id] <= 0; }).length;
     return supply.rubicon <= 0 || supply.imogene <= 0 || empty >= 3 || this.round >= this.limit;
   };
@@ -238,6 +249,7 @@
   // Most points wins. A tie goes to whoever carries the fewest cards, and a tie there is shared.
   Game.prototype.winners = function () {
     var g = this, best = null, list = [];
+    if (this.goal) return this.collected().length === BADGES.length ? this.players.map(function (_, i) { return i; }) : [];
     this.players.forEach(function (p, i) {
       var v = g.points(i) * 1000 - g.all(i).length;
       if (best === null || v > best) { best = v; list = [i]; } else if (v === best) list.push(i);
@@ -245,6 +257,6 @@
     return list;
   };
 
-  var api = { RULES: RULES, CARDS: CARDS, POOL: POOL, BADGES: BADGES, TRUCKS: TRUCKS, FIRST: FIRST, Game: Game, market: market, rng: rng, shuffle: shuffle };
+  var api = { RULES: RULES, CARDS: CARDS, POOL: POOL, BADGES: BADGES, TRUCKS: TRUCKS, FIRST: FIRST, CREWS: CREWS, Game: Game, market: market, rng: rng, shuffle: shuffle };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BADGES_SIM = api;
 })(typeof window !== 'undefined' ? window : this);

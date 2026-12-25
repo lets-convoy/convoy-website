@@ -25,6 +25,7 @@
       })
     };
     Object.keys(g.supply).forEach(function (id) { v.can[id] = g.can(seat, id); });
+    if (g.goal) v.collected = g.collected();
     if (g.over) v.winners = g.winners();
     return v;
   }
@@ -68,6 +69,7 @@
         return { points: int(q.points, 0, 999), cards: int(q.cards, 0, 999), badges: badges, got: ids(q.got, 20), did: ids(q.did, 20) };
       })
     };
+    if (Array.isArray(x.collected)) v.collected = BADGES.filter(function (id) { return x.collected.indexOf(id) >= 0; });
     var t = x.theirs || {}; v.theirs = { jobs: ids(t.jobs, 4), trucks: int(t.trucks, 0, 3) };
     if (v.over) v.winners = (Array.isArray(x.winners) ? x.winners : []).slice(0, 4).map(function (w) { return int(w, 0, v.players.length - 1); });
     return v;
