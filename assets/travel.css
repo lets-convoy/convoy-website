@@ -1,0 +1,43 @@
+/* Moving between pages. travel.js decides which of the two ways, and says so in data-travel on <html>. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+
+::view-transition { background: #F3E6CB; }
+
+/* 1. Into a game and out again: its picture on the front page and the whole game page are one thing called "place" that grows or shrinks. */
+[data-travel="in"]::view-transition-group(place), [data-travel="out"]::view-transition-group(place) { z-index: 1; animation-duration: 0.5s; animation-timing-function: cubic-bezier(0.35, 0, 0.1, 1); }
+:is([data-travel="in"], [data-travel="out"])::view-transition-image-pair(place) { overflow: clip; border-radius: 20px 0 0 20px; animation: travel-corners 0.5s cubic-bezier(0.35, 0, 0.1, 1) both; }
+[data-travel="out"]::view-transition-image-pair(place) { animation-direction: reverse; }
+:is([data-travel="in"], [data-travel="out"])::view-transition-old(place), :is([data-travel="in"], [data-travel="out"])::view-transition-new(place) { width: 100%; height: 100%; object-fit: cover; animation-duration: 0.24s; animation-timing-function: linear; animation-direction: normal; }
+/* A small picture looks rough when it's blown up, so the game takes over early on the way in, and the picture late on the way out. */
+[data-travel="out"]::view-transition-old(place), [data-travel="out"]::view-transition-new(place) { animation-delay: 0.18s; }
+/* The front page moves towards you, around the picture. */
+[data-travel="in"]::view-transition-old(root) { transform-origin: var(--travel-x) var(--travel-y); animation: travel-near 0.4s cubic-bezier(0.4, 0, 0.6, 1) both; }
+[data-travel="out"]::view-transition-new(root) { transform-origin: var(--travel-x) var(--travel-y); animation: travel-near 0.5s cubic-bezier(0.35, 0, 0.1, 1) reverse both; }
+
+/* 2. Everywhere else: the trucks drive across, and the next page shows through the dust behind them. */
+:is([data-travel="right"], [data-travel="left"])::view-transition-old(*) { animation: none; mix-blend-mode: normal; }
+:is([data-travel="right"], [data-travel="left"])::view-transition-new(*) { mix-blend-mode: normal; }
+:is([data-travel="right"], [data-travel="left"])::view-transition-new(travel-trucks) { animation: none; }
+[data-travel="right"]::view-transition-new(root), [data-travel="right"]::view-transition-new(place) { animation: travel-show-right 0.85s cubic-bezier(0.4, 0.1, 0.6, 0.9) both; }
+[data-travel="left"]::view-transition-new(root), [data-travel="left"]::view-transition-new(place) { animation: travel-show-left 0.85s cubic-bezier(0.4, 0.1, 0.6, 0.9) both; }
+::view-transition-group(travel-trucks) { z-index: 2; animation: travel-right 0.85s cubic-bezier(0.4, 0.1, 0.6, 0.9) both; }
+[data-travel="left"]::view-transition-group(travel-trucks) { animation-name: travel-left; }
+
+@keyframes travel-corners { to { border-radius: 0; } }
+@keyframes travel-near { to { opacity: 0; scale: 1.35; } }
+/* --travel-w is how wide the trucks and dust are, and the seam between the pages is --travel-seam into the dust. */
+@keyframes travel-right { from { transform: translateX(-100%); } to { transform: translateX(100vw); } }
+@keyframes travel-left { from { transform: translateX(100vw); } to { transform: translateX(-100%); } }
+@keyframes travel-show-right { from { clip-path: inset(0 calc(100% + var(--travel-w) - var(--travel-seam)) 0 0); } to { clip-path: inset(0 calc(0px - var(--travel-seam)) 0 0); } }
+@keyframes travel-show-left { from { clip-path: inset(0 0 0 calc(100% + var(--travel-w) - var(--travel-seam))); } to { clip-path: inset(0 0 0 calc(0px - var(--travel-seam))); } }
+
+#travel-trucks { position: fixed; z-index: 99; left: 0; bottom: 0; height: 100%; pointer-events: none; view-transition-name: travel-trucks; }
+#travel-trucks svg { display: block; width: 100%; height: 100%; }
+#travel-trucks .wheel { animation: travel-spin 0.25s linear infinite; }
+#travel-trucks .body { animation: travel-bounce 0.16s ease-in-out infinite alternate; }
+#travel-trucks g:nth-of-type(2) > .body { animation-delay: -0.1s; }
+[data-travel="left"] #travel-trucks svg { transform: scaleX(-1); }
+@keyframes travel-spin { to { transform: rotate(1turn); } }
+@keyframes travel-bounce { to { transform: translateY(-3px); } }

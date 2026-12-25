@@ -144,7 +144,7 @@ function nap(ms) { return new Promise(function (go) { setTimeout(go, ms); }); }
       var c = await b.newContext(), q = await c.newPage(); q.on('pageerror', function (e) { bad++; console.log('ERROR', e.stack); });
       await c.route(/assets\/(server|scores)\.js/, function (r) { r.abort(); });
       for (var g of ['convoy', 'hold-the-pass', 'switchback', 'last-light', 'winch-out', 'supply-line', 'trail-crew', 'mind-the-gap', 'powder-day']) { await q.goto(home + 'games/' + g + '/index.html'); await nap(200); await q.keyboard.press('Space'); await nap(700); }
-      await q.goto(home); check(await q.locator('#games a').count() === 10, 'every page works if the files are blocked');
+      await q.goto(home); check(await q.evaluate(function () { return document.querySelectorAll('#games a').length === CONVOY_GAMES.length; }), 'every page works if the files are blocked');
     }
   };
   var only = process.env.ONLY ? process.env.ONLY.split(',') : Object.keys(parts);

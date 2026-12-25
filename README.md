@@ -21,7 +21,7 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `games/camp-kitchen/`: Camp Kitchen, a cooking rush over one campfire, for 1 to 4 people online, or two on one keyboard
 - `games/trail-badges/`: Trail Badges, a deck building game for 1 to 4 people, on one device or online, with computer players
 - `docs/`: how the shared files and the Trail Crew hooks work
-- `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), the logo, the Rokkitt font (license alongside), game controllers (`pad.js`), visitor counts (`stats.js`), our server (`server.js`), high scores (`scores.js`), playing online (`together.js`), the end screen (`end.js`), playing offline (`offline.js`), background music and the volume window (`music.js`, with the songs in `music/`) and the sound recordings. Music and sounds are all public domain, with sources in `music-credits.md` and `sounds-credits.md`
+- `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), the logo, the Rokkitt font (license alongside), game controllers (`pad.js`), visitor counts (`stats.js`), our server (`server.js`), high scores (`scores.js`), playing online (`together.js`), the end screen (`end.js`), playing offline (`offline.js`), the moves between pages (`travel.js`), background music and the volume window (`music.js`, with the songs in `music/`) and the sound recordings. Music and sounds are all public domain, with sources in `music-credits.md` and `sounds-credits.md`
 
 ## Adding a game
 
@@ -32,6 +32,7 @@ Every game should:
 
 - Use relative paths, and leave the other games' folders alone. Changing a file in `assets/` changes every page that uses it.
 - Link back to the front page (`../../index.html`).
+- Load `../../assets/travel.css` and `../../assets/travel.js` first in the `<head>`, for the moves between pages. See [Moving between pages](#moving-between-pages).
 - Start its saved keys (`localStorage`) with its own name. Every game shares one store.
 - Work with a keyboard and by touch, and have a mute button.
 - Have background music, and a Volume button on its pause screen. See [Music and volume](#music-and-volume).
@@ -39,6 +40,14 @@ Every game should:
 - Use Escape only to pause or leave full screen, never to quit.
 
 To let your game open and level up a Trail Crew campsite, see [docs/trail-crew-hooks.md](docs/trail-crew-hooks.md).
+
+## Moving between pages
+
+`assets/travel.js` and `travel.css` animate going from one page to another, with the browser's own view transitions between documents. Opening a game grows its picture from the front page into the game, and leaving shrinks it back into its card. Between any other two pages, the trucks drive across and the next page shows through their dust: to the right going in, to the left coming back.
+
+A page needs only the two lines in its `<head>`. The script can't move to the end of the page, because it has to be there before the page is first drawn. Browsers without this, pages opened straight from a folder, and people who ask for less motion simply get the next page.
+
+`node assets/tests/travel.js` checks it from every game (needs Playwright).
 
 ## Music and volume
 

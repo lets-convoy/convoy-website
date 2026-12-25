@@ -8,8 +8,11 @@
 <meta name="description" content="The Convoy team website: a small arcade of off-road games.">
 <meta name="theme-color" content="#F3E6CB">
 <link rel="icon" type="image/svg+xml" href="assets/convoy-logo.svg">
+<link rel="stylesheet" href="assets/travel.css">
+<script src="assets/travel.js"></script>
 <link rel="stylesheet" href="assets/base.css">
 <link rel="stylesheet" href="style.css">
+<link rel="expect" href="#ready" blocking="render">
 </head>
 <body>
 <main>
@@ -27,6 +30,7 @@
 <script src="games.js"></script>
 <script src="assets/pad.js"></script>
 <script src="portal.js"></script>
+<i id="ready" hidden></i><!-- The first look waits for the cards, so a game has one to shrink back into. -->
 <script src="assets/scene.js"></script>
 <script src="assets/offline.js"></script>
 </body>

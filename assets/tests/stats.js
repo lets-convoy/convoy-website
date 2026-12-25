@@ -13,7 +13,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     var p = await open(SITE + '?from=ABCDEF#join-ABCDEF');
     check(p.sent.length === 1 && !p.sent[0].body.name && p.sent[0].body.url === '/', 'the front page is counted as /');
     await p.evaluate(function () { history.replaceState(null, '', '/?code=ABCDEF#join-GHIJKL'); }); await p.waitForTimeout(500);
-    await p.keyboard.press('Space'); await p.waitForURL(/convoy/); await p.waitForTimeout(500);
+    await p.keyboard.press('Space'); await p.waitForURL(/games\/convoy/); await p.waitForTimeout(500);
     var view = p.sent.filter(function (s) { return !s.body.name; }).pop().body;
     check(view.url === '/games/convoy/' && view.referrer === '/', 'then Convoy as /games/convoy/, from /');
     await p.evaluate(function () { window.SHORT = 300; });

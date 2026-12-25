@@ -35,7 +35,7 @@ Red (`#A3352A`) is for danger, plus small props that are red in real life, such 
 - **Other landscapes** are recolors of the same layers, not new styles. `games/convoy/levels/themes.js` has ten, including red rock, snow, dunes and night. Start from those.
 - **Type** is Rokkitt, a slab serif, from `assets/`: 800 for titles, 500 to 700 for the rest. Sentence case.
 - **Panels and buttons** have rounded corners and a thick night-colored border. Main buttons are filled, others outlined. In a night game, swap it: dark panels with a cream border. Icons are simple inline SVGs, not emoji. Emoji are only for shared results.
-- **Motion** is small and physical: bouncing suspension, dust, a tow rope going tight. Calm it when `prefers-reduced-motion` is set.
+- **Motion** is small and physical: bouncing suspension, dust, a tow rope going tight. Calm it when `prefers-reduced-motion` is set. Moves between pages take under a second, and never make anyone wait for them (`assets/travel.js`).
 - **Light at night:** draw the scene fully lit, then cover it with a dark canvas that has the light cut out. Outlines then show only where light falls. Soft glows with one crisp headlight edge look better than stepped rings.
 - **Things act the way they look.** A bear that only nudged a truck felt wrong, so now it wrecks it. New art for a stage isn't enough: its pieces should behave differently too.
 
