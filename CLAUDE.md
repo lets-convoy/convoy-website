@@ -130,7 +130,7 @@ The long version of Trail Crew opens and levels up its campsites by having peopl
 
 Mind the Gap and Trail Crew are the examples. Devices connect directly through PeerJS. Our server (the [convoy-scores](https://github.com/lets-convoy/convoy-scores) repository) introduces them and relays the game when they can't connect. If it's down, PeerJS's public service takes over: `assets/server.js` picks, and the join code's first letter tells guests which one the host used. The server takes any game, so a new one needs no change there.
 
-To add it to a game:
+New games use `assets/together.js` for hosting, joining, the lobby and coming back, and `assets/end.js` for the end screen, sharing and high scores. Start from Camp Kitchen. The steps below are for the older games, which still have their own `net.js`:
 
 1. Copy `net.js` from `games/mind-the-gap/`, which is ahead of Trail Crew's: it gives guests their seat back and notices a dead lobby sooner. Copy its `assets/peerjs.min.js` and license too.
 2. Change what belongs to one game: `PREFIX` (or two games' codes mix), the `sessionStorage` key, the names on `window`, and `MAX`, the most guests. Start `VERSION` at 1.

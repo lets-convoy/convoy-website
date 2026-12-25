@@ -6,7 +6,7 @@ const G = () => window.KITCHEN_GAME;
   const { url } = await start(), host = await device('host');
   const snap = async (p, n) => { if (out) await p.screenshot({ path: out + '/online-' + n + '.png' }); };
   await host.click('#together'); await snap(host, 'choose'); await host.click('#host'); await until(host, () => document.getElementById('the-code').textContent.length === 6, 'the host gets a code', 25000);
-  const code = await host.innerText('#the-code'); check(await host.evaluate(() => KITCHEN_NET.link()) === url + '#join-' + code, 'the invite link has the code');
+  const code = await host.innerText('#the-code'); check(await host.evaluate(() => KITCHEN_GAME.room.link()) === url + '#join-' + code, 'the invite link has the code');
   const one = await device('link', url + '#join-' + code), two = await device('phone', url, { phone: true });
   await two.tap('#together'); await two.fill('#code', code.toLowerCase()); await snap(two, 'choose-phone'); await two.tap('#join button');
   const all = [host, one, two]; for (const p of all) await until(p, () => document.querySelectorAll('#crew li').length === 3, p.label + ' sees three cooks', 25000);
@@ -15,7 +15,7 @@ const G = () => window.KITCHEN_GAME;
   check((await Promise.all(all.map(p => p.evaluate(() => KITCHEN_GAME.sim().map)))).join() === 'tall,tall,tall', 'one upright phone gives everyone the upright camp');
 
   // A guest's own cook moves at once and never jumps
-  await one.evaluate(() => { const L = window.LOG = [], me = KITCHEN_GAME.net().me; addEventListener('keydown', () => { window.T0 = window.T0 || performance.now(); }, true); (function look() { const s = KITCHEN_GAME.sim(), o = KITCHEN_GAME.net().ahead.off[me] || [0, 0], c = s.cooks[me]; if (window.T0) L.push([performance.now() - T0, c.x + o[0], c.y + o[1]]); if (L.length < 200) requestAnimationFrame(look); })(); });
+  await one.evaluate(() => { const L = window.LOG = [], me = KITCHEN_GAME.room.me; addEventListener('keydown', () => { window.T0 = window.T0 || performance.now(); }, true); (function look() { const s = KITCHEN_GAME.sim(), o = KITCHEN_GAME.net().ahead.off[me] || [0, 0], c = s.cooks[me]; if (window.T0) L.push([performance.now() - T0, c.x + o[0], c.y + o[1]]); if (L.length < 200) requestAnimationFrame(look); })(); });
   await wait(600); await one.keyboard.down('ArrowRight'); await wait(700); await one.keyboard.up('ArrowRight'); await wait(700 + delay * 4);
   const feel = await one.evaluate(() => { const L = LOG, first = L.find(e => Math.abs(e[1] - L[0][1]) > 0.05); let back = 0, step = 0; for (let i = 1; i < L.length; i++) { back = Math.max(back, L[i - 1][1] - L[i][1]); step = Math.max(step, Math.abs(L[i][1] - L[i - 1][1]) / Math.max(1, (L[i][0] - L[i - 1][0]) / 16.7)); } return { after: first && Math.round(first[0]), back, step }; });
   check(feel.after < 120, 'a guest’s cook moves ' + feel.after + ' ms after the key, with ' + delay + ' ms of delay each way'); check(feel.back < 0.4 && feel.step < 0.4, 'and doesn’t jump: back ' + feel.back.toFixed(2) + ', biggest step ' + feel.step.toFixed(2));
@@ -28,21 +28,21 @@ const G = () => window.KITCHEN_GAME;
   // Pausing doesn't stop it for the others
   const t0 = await one.evaluate(() => KITCHEN_GAME.sim().time); await host.keyboard.press('Escape'); await wait(1200); check(await one.evaluate(() => KITCHEN_GAME.sim().time) - t0 > 0.8, 'the host’s menu doesn’t stop the game'); await snap(host, 'menu'); await host.click('#again');
   // Nonsense from a guest changes nothing and breaks nothing
-  await one.evaluate(() => { const run = KITCHEN_GAME.net().run; [{ t: 'do', run, o: 'x' }, { t: 'do', run, o: [null, 7, { n: 'a' }, { n: 1e12, to: [1, 0] }, { n: 900, to: [99, 1] }, { n: 901, go: ['a', {}] }, { n: 902, to: [1, 1e9] }] }, { t: 'look', wide: '<b>' }, { t: 'toString' }, { t: 's' }].forEach(m => KITCHEN_NET.send(m)); }); await wait(500);
+  await one.evaluate(() => { const run = KITCHEN_GAME.room.run; [{ t: 'do', run, o: 'x' }, { t: 'do', run, o: [null, 7, { n: 'a' }, { n: 1e12, to: [1, 0] }, { n: 900, to: [99, 1] }, { n: 901, go: ['a', {}] }, { n: 902, to: [1, 1e9] }] }, { t: 'look', wide: '<b>' }, { t: 'toString' }, { t: 's' }].forEach(m => KITCHEN_GAME.room.send(m)); }); await wait(500);
   check(await host.evaluate(() => KITCHEN_GAME.state() === 'playing' && KITCHEN_GAME.sim().cooks.every(c => isFinite(c.x) && isFinite(c.y))), 'nonsense from a guest is ignored');
   one.expected = two.expected = true;
-  await host.evaluate(() => { const run = KITCHEN_GAME.net().run; [{ t: 's', run }, { t: 's', run, w: [], n: [], g: [], f: [], a: [], l: [], q: [], c: [] }, { t: 's', run, w: 5 }, { t: 'lobby2' }].forEach(m => KITCHEN_NET.send(m)); }); await wait(300);
+  await host.evaluate(() => { const run = KITCHEN_GAME.room.run; [{ t: 's', run }, { t: 's', run, w: [], n: [], g: [], f: [], a: [], l: [], q: [], c: [] }, { t: 's', run, w: 5 }, { t: 'lobby2' }].forEach(m => KITCHEN_GAME.room.send(m)); }); await wait(300);
   check(await two.evaluate(() => KITCHEN_GAME.state() === 'playing' && KITCHEN_GAME.sim().cooks.length === 4), 'nonsense from a host is ignored'); one.expected = two.expected = false;
 
   // Someone leaves: the computer takes over. They come back to the same cook.
-  await one.reload(); await until(host, () => KITCHEN_GAME.auto()[1] === true, 'the computer takes over for someone who left', 25000); await until(one, () => KITCHEN_GAME.state() === 'playing' && KITCHEN_GAME.net().me === 1, 'and they get the same cook back', 30000); check(await host.evaluate(() => KITCHEN_GAME.auto()[1] === false), 'which the computer lets go of');
+  await one.reload(); await until(host, () => KITCHEN_GAME.auto()[1] === true, 'the computer takes over for someone who left', 25000); await until(one, () => KITCHEN_GAME.state() === 'playing' && KITCHEN_GAME.room.me === 1, 'and they get the same cook back', 30000); check(await host.evaluate(() => KITCHEN_GAME.auto()[1] === false), 'which the computer lets go of');
   // A new friend can take over the computer's cook
-  const late = await device('late', url + '#join-' + code); await until(late, () => KITCHEN_GAME.state() === 'playing' && KITCHEN_GAME.net().me === 3, 'someone new takes over the computer’s cook', 25000);
+  const late = await device('late', url + '#join-' + code); await until(late, () => KITCHEN_GAME.state() === 'playing' && KITCHEN_GAME.room.me === 3, 'someone new takes over the computer’s cook', 25000);
   const extra = await device('extra', url + '#join-' + code); await until(extra, () => /full/.test(document.getElementById('note').textContent), 'a fifth is told it’s full', 25000); await extra.close();
 
   // A bad connection: one message in seven never arrives. Everyone cooks by script to the end.
   for (const p of [one, two, late]) await p.evaluate(() => window.flaky(7));
-  const cook = p => p.evaluate(() => { window.COOK = setInterval(() => { const g = KITCHEN_GAME, s = g.sim(), n = g.net() && g.net().me; if (g.state() !== 'playing' || n == null || s.state !== 'playing' || s.cooks[n].plan.length) return; const t = KITCHEN_BOT.next(s, n, {}); if (!t) return; const q = KITCHEN_DRAW.point(s, t); if (q) document.getElementById('view').dispatchEvent(new PointerEvent('pointerdown', { clientX: q.x, clientY: q.y, button: 0 })); }, 150); });
+  const cook = p => p.evaluate(() => { window.COOK = setInterval(() => { const g = KITCHEN_GAME, s = g.sim(), n = g.net() ? g.room.me : null; if (g.state() !== 'playing' || n == null || s.state !== 'playing' || s.cooks[n].plan.length) return; const t = KITCHEN_BOT.next(s, n, {}); if (!t) return; const q = KITCHEN_DRAW.point(s, t); if (q) document.getElementById('view').dispatchEvent(new PointerEvent('pointerdown', { clientX: q.x, clientY: q.y, button: 0 })); }, 150); });
   await Promise.all([host, one, two, late].map(cook)); await wait(9000); await snap(two, 'rush-phone'); await snap(host, 'rush');
   const four = [host, one, two, late], sums = async () => Promise.all(four.map(p => p.evaluate(() => [document.getElementById('score').textContent, KITCHEN_GAME.sim().fed].join('/')))); await wait(300);
   await until(host, () => KITCHEN_GAME.sim().fed >= 4, 'four cooks feed trucks together', 60000);
@@ -53,6 +53,10 @@ const G = () => window.KITCHEN_GAME;
   // Another round, then the host goes
   await wait(800); await host.click('#again'); await until(host, () => !document.getElementById('lobby').hidden, 'the host is back with the crew'); await host.click('#again'); await until(two, () => KITCHEN_GAME.state() === 'playing' && KITCHEN_GAME.sim().time < 5, 'a second evening starts for everyone', 15000);
   await host.close(); await until(two, () => /lost/.test(document.getElementById('note').textContent), 'guests hear that the host has gone', 30000); await snap(two, 'lost-phone'); await two.waitForTimeout(100);
+  // Trail Crew opens the game in a frame, hosts through the hook, and a crewmate joins with the code it's given
+  const camp = await device('camp'); await camp.evaluate(() => { TRAIL_CREW_HOOK.begin(1); TRAIL_CREW_HOOK.host(); }); await until(camp, () => TRAIL_CREW_HOOK.code().length === 6, 'the Trail Crew hook hosts and gives a code', 25000);
+  const mate = await device('mate', url + '?crew=1#join-' + await camp.evaluate(() => TRAIL_CREW_HOOK.code())); await until(camp, () => document.querySelectorAll('#crew li').length === 2, 'a crewmate joins with it', 25000); await camp.click('#again'); await until(mate, () => KITCHEN_GAME.state() === 'playing', 'and they cook together');
+  await camp.evaluate(() => { const s = KITCHEN_GAME.sim(); s.events.push({ type: 'fed', slot: 0, tip: 0 }); KITCHEN_GAME.advance(0.1); }); check(await camp.evaluate(() => TRAIL_CREW_HOOK.progress()) === 1, 'and the hook counts trucks fed'); await camp.close(); await mate.close();
   // Two on one keyboard
   const pair = await device('keyboard'); await pair.click('#together'); await pair.click('#here'); await wait(300); const x = () => pair.evaluate(() => KITCHEN_GAME.sim().cooks.map(c => c.x)); const a = await x(); await pair.keyboard.down('a'); await pair.keyboard.down('ArrowRight'); await wait(300); await pair.keyboard.up('a'); await pair.keyboard.up('ArrowRight'); const b = await x();
   check(b[0] < a[0] - 0.5 && b[1] > a[1] + 0.5, 'two people run different ways on one keyboard'); await snap(pair, 'pair'); await pair.keyboard.press('Escape'); check(await pair.evaluate(() => KITCHEN_GAME.state()) === 'paused', 'and can pause');

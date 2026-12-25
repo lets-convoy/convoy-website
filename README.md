@@ -48,6 +48,15 @@ To add it to a game, give it a table in that repository's `boards.json`, load `s
 
 The top of `scores.js` explains timed games and saved ones. `node assets/tests/scores.js` plays games to the end against a real server (needs Playwright).
 
+## Playing online and the end screen
+
+Two shared files save each game from writing these again. Camp Kitchen uses both, so copy from there. The older games still have their own copies, and move over one at a time.
+
+- `assets/together.js`: hosting, join codes, invite links, the lobby, and people leaving and coming back. A game only decides what to send while it's played. It also gives Trail Crew what it needs to bring its whole crew into the game (`room.hook`).
+- `assets/end.js`: the recap, Share, Copy picture, and the high score tables, in one place on the end screen.
+
+The top of each file explains how to use it. **A change to either reaches every game that uses it**, so run each one's `tests/online.js` and `tests/scores.js`.
+
 ## Playing offline
 
 `sw.js` keeps a copy of each page you open and its files. The internet always comes first, so there's nothing to update or clear when the site changes. Every page loads `assets/offline.js`, last. Name anything a game loads later, such as the sounds, in its `data-keep`. It's off on localhost. `node assets/tests/offline.js` opens every game, takes the website away and plays them again.
