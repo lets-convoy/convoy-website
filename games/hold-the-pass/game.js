@@ -264,6 +264,40 @@
     ctx.strokeStyle = '#22333F'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.stroke();
   }
 
+  // The storms wearing a truck down right now.
+  function stormsOn(t) {
+    if (t.down || t.gone || state === 'over') return [];
+    return Object.keys(s.board).map(function (k) { return s.board[k]; }).filter(function (o) {
+      return o.kind === 'storm' && Math.hypot(t.x - o.cell % N, t.y - ((o.cell / N) | 0)) <= SIM.PIECES.storm.reach;
+    });
+  }
+  // Gusts blow from each storm's cloud to the truck, then whip around it.
+  function wind(t, storms, look) {
+    if (!storms.length) return;
+    var color = look.snow ? '#3C5361' : '#FBF6EA', p = D.onGround(t.x + 0.5, t.y + 0.5, 0.3), big = t.kind === 'r' ? 1.5 : 1, i, n, pts;
+    storms.forEach(function (o) {
+      var a = middle(o.cell, 1.2), dx = p[0] - a[0], dy = p[1] - a[1], d = Math.max(1, Math.hypot(dx, dy)), count = 2 + o.level;
+      for (n = 0; n < count; n++) {
+        var f = (clock * 1.3 + n / count + D.hash(o.cell + n) * 0.2) % 1;
+        pts = [];
+        for (i = 0; i < 9; i++) {
+          var q = Math.max(0, Math.min(1, f * 1.3 - i * 0.04)), off = (n - (count - 1) / 2) * 7 * (1 - q * 0.4) + Math.sin(q * 7 + n * 2) * 4;
+          pts.push(a[0] + dx * q - dy / d * off, a[1] + dy * q + dx / d * off);
+        }
+        ctx.globalAlpha = 0.9 * Math.sin(f * Math.PI);
+        D.lines(color, 2.2, [pts]);
+      }
+    });
+    ctx.globalAlpha = 0.85;
+    for (n = 0; n < 3; n++) {
+      var turn = clock * 6 + n * 2.1, r = (19 + n * 4) * big;
+      pts = [];
+      for (i = 0; i < 9; i++) pts.push(p[0] + Math.cos(turn + i * 0.16) * r, p[1] + (6 - n * 8) * big + Math.sin(turn + i * 0.16) * r * D.tilt());
+      D.lines(color, 2, [pts]);
+    }
+    ctx.globalAlpha = 1;
+  }
+
   function draw() {
     var look = D.use(ctx, map.id), items = [], n;
     D.clock(clock, s.time);
@@ -304,7 +338,10 @@
     s.trucks.forEach(function (t) {
       items.push({ d: t.x + t.y + 0.05, draw: function () {
         ctx.globalAlpha = t.down ? Math.min(1, t.down) : 1;
+        ctx.save();
+        if (!still.matches && stormsOn(t).length) ctx.translate(Math.sin(clock * 47 + t.id * 9) * 1.8, Math.cos(clock * 61 + t.id * 5) * 1);
         D.truck(t.kind, t.x + 0.5, t.y + 0.5, t.angle, { moving: t.moving && !t.held && !t.down, down: t.down, flash: t.flash > 0.07 });
+        ctx.restore();
         ctx.globalAlpha = 1;
         if (t.elk > 0 && !t.down) { var e = D.onGround(t.x + 0.5 + Math.cos(t.angle) * 0.62, t.y + 0.5 + Math.sin(t.angle) * 0.62); D.elk(e[0], e[1] + 4, 0.34, t.id % 1 > 0.5 ? 1 : -1); }
       } });
@@ -317,6 +354,7 @@
     });
     items.sort(function (a, b) { return a.d - b.d; }).forEach(function (i) { i.draw(); });
 
+    s.trucks.forEach(function (t) { wind(t, stormsOn(t), look); });
     puffs.forEach(function (p) { ctx.globalAlpha = 0.6 * (1 - p.age); D.disc(p.color || look.dust, p.x, p.y - p.up * p.age, p.r * (1 + 1.6 * p.age)); });
     ctx.globalAlpha = 1;
     // How much grit each truck has left.
