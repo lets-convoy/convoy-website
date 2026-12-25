@@ -9,7 +9,7 @@ window.POWDER_SOUND = (function () {
       var A = window.AudioContext || window.webkitAudioContext;
       if (!A) return;
       try {
-        ac = new A(); out = ac.createGain(); out.gain.value = muted ? 0 : 0.6; out.connect(ac.destination);
+        ac = new A(); out = ac.createGain(); out.gain.value = muted ? 0 : 0.6; out.connect(window.CONVOY_MUSIC ? CONVOY_MUSIC.effects(ac) : ac.destination);
         // Skis on snow: filtered noise, higher and louder with speed.
         var buffer = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = buffer.getChannelData(0), seed = 1;
         for (var i = 0; i < d.length; i++) { seed = (seed * 16807) % 2147483647; d[i] = seed / 1073741823 - 1; }

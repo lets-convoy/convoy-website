@@ -63,7 +63,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   await hit(p, 8); check(await p.locator('#mute[aria-pressed=true]').count(), 'View mutes'); await hit(p, 8);
 
   await lean(p, 0, 1); await hit(p, 9); await lean(p, 1, 0); await p.waitForTimeout(600); check(await state(p) === 'paused' && await on(p) === 'again', 'Menu pauses, and a held stick doesn’t move the choice'); await lean(p, 0, 0); await snap(p, 'paused');
-  seen = {}; for (i = 0; i < 3; i++) { seen[await on(p)] = 1; await flick(p, 1, 0); } check(seen.again && seen.restart && seen['All games'], 'the stick reaches every button');
+  seen = {}; for (i = 0; i < 4; i++) { seen[await on(p)] = 1; await flick(p, i === 2 ? 0 : 1, i === 2 ? 1 : 0); } check(seen.again && seen.restart && seen.volume && seen['All games'], 'the stick reaches every button');
   await hit(p, 1); check(await state(p) === 'playing', 'B carries on'); await hit(p, 9); await hit(p, 9); check(await state(p) === 'playing', 'so does Menu');
   await p.keyboard.press('KeyL'); check(!await p.locator('.using-pad').count() && await p.locator('#honk .key').isVisible(), 'a key brings the keyboard’s words back'); await p.keyboard.press('KeyL');
   await hit(p, 5); check(await p.locator('#honk .pad').textContent() === 'A', 'and the controller its own');

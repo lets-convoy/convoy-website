@@ -9,6 +9,7 @@
 <meta name="theme-color" content="#F3E6CB">
 <link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../../assets/music.css">
 </head>
 <body>
 <main id="game">
@@ -43,10 +44,11 @@
       <button id="again" type="button">Start</button>
       <button id="retry" class="quiet" type="button" hidden>Try again</button>
       <button id="list" class="quiet" type="button" hidden>All puzzles</button>
+      <button id="volume" class="quiet" type="button" data-volume hidden>Volume</button>
       <a class="quiet" href="../../index.html">All games</a>
     </div>
     <div id="tiles" hidden></div>
-    <p id="keys"><span class="keys"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or <kbd>Space</kbd> pick a truck, <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows drive, <kbd>Z</kbd> undo, <kbd>R</kbd> restart, <kbd>H</kbd> hint, <kbd>M</kbd> mute. Or drag a truck.</span><span class="pad"><kbd>Left stick</kbd> drive, <kbd data-pad="0"></kbd> next truck, <kbd data-pad="1"></kbd> undo, <kbd data-pad="2"></kbd> restart, <kbd data-pad="3"></kbd> hint, <kbd data-pad="8"></kbd> mute, <kbd data-pad="9"></kbd> pause.</span></p>
+    <p id="keys"><span class="keys"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or <kbd>Space</kbd> pick a truck, <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows drive, <kbd>Z</kbd> undo, <kbd>R</kbd> restart, <kbd>H</kbd> hint, <kbd>M</kbd> mute, <kbd>V</kbd> volume. Or drag a truck.</span><span class="pad"><kbd>Left stick</kbd> drive, <kbd data-pad="0"></kbd> next truck, <kbd data-pad="1"></kbd> undo, <kbd data-pad="2"></kbd> restart, <kbd data-pad="3"></kbd> hint, <kbd data-pad="8"></kbd> mute, <kbd data-pad="9"></kbd> pause.</span></p>
     <div id="share" hidden>
       <div id="recap" aria-hidden="true"></div>
       <button id="share-text" type="button">Share</button>
@@ -58,6 +60,7 @@
 <script src="sim.js"></script>
 <script src="puzzles.js"></script>
 <script src="draw.js"></script>
+<script src="../../assets/music.js"></script>
 <script src="sound.js"></script>
 <script src="share.js"></script>
 <script src="../../assets/pad.js"></script>

@@ -34,7 +34,7 @@ window.CONVOY_SOUND = (function () {
         master.gain.value = muted ? 0 : 1;
         var limit = ctx.createDynamicsCompressor();
         limit.threshold.value = -14; limit.ratio.value = 6;
-        master.connect(limit); limit.connect(ctx.destination);
+        master.connect(limit); limit.connect(window.CONVOY_MUSIC ? CONVOY_MUSIC.effects(ctx) : ctx.destination);
       }
       if (ctx.state !== 'running' && ctx.resume) { var r = ctx.resume(); if (r && r.catch) r.catch(function () {}); }
       load();

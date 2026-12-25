@@ -9,6 +9,7 @@
 <meta name="theme-color" content="#DA9A31">
 <link rel="icon" type="image/svg+xml" href="../assets/icon.svg">
 <link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="../../../assets/music.css">
 </head>
 <body>
 <main id="game" class="menu">
@@ -64,9 +65,10 @@
       <button id="plus" class="quiet" type="button" hidden>New Game+</button>
       <button id="fresh" class="quiet" type="button" hidden>Start over</button>
       <button id="back" class="quiet" type="button" hidden>Back</button>
+      <button id="volume" class="quiet" type="button" data-volume hidden>Volume</button>
       <a id="leave" class="quiet" href="../../../index.html">All games</a>
     </div>
-    <p id="keys"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> drive, <kbd>Space</kbd> or click to work, <kbd>E</kbd> load, <kbd>1</kbd> to <kbd>4</kbd> buy, <kbd>T</kbd> trail map, <kbd>M</kbd> mute, <kbd>P</kbd> pause</p>
+    <p id="keys"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> drive, <kbd>Space</kbd> or click to work, <kbd>E</kbd> load, <kbd>1</kbd> to <kbd>4</kbd> buy, <kbd>T</kbd> trail map, <kbd>M</kbd> mute, <kbd>V</kbd> volume, <kbd>P</kbd> pause</p>
   </section>
 </main>
 <script>window.CREW_HASH = location.hash; /* An invite link, read before anything tidies it away. */</script>
@@ -74,6 +76,7 @@
 <script src="map.js?v=20"></script>
 <script src="sim.js?v=20"></script>
 <script src="draw.js?v=20"></script>
+<script src="../../../assets/music.js"></script>
 <script src="sound.js?v=20"></script>
 <script src="share.js?v=20"></script>
 <script src="../../../assets/server.js"></script>

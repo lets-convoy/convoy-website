@@ -10,6 +10,7 @@
 <link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="../../assets/scores.css">
+<link rel="stylesheet" href="../../assets/music.css">
 </head>
 <body>
 <main id="game" class="menu">
@@ -47,10 +48,11 @@
       <button id="again" type="button">Start</button>
       <button id="more" class="quiet" type="button" hidden>Keep building</button>
       <button id="restart" class="quiet" type="button" hidden>Start over</button>
+      <button id="volume" class="quiet" type="button" data-volume hidden>Volume</button>
       <button id="leave" class="quiet" type="button" hidden>All maps</button>
       <a class="quiet" href="../../index.html">All games</a>
     </div>
-    <p id="keys"><kbd>1</kbd> to <kbd>5</kbd> tools, <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move, <kbd>Space</kbd> start and end a road, <kbd>Enter</kbd> look, <kbd>+</kbd> <kbd>-</kbd> trucks, <kbd>Z</kbd> undo, <kbd>F</kbd> speed, <kbd>M</kbd> mute. Scroll to zoom, right-drag to move the map</p>
+    <p id="keys"><kbd>1</kbd> to <kbd>5</kbd> tools, <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move, <kbd>Space</kbd> start and end a road, <kbd>Enter</kbd> look, <kbd>+</kbd> <kbd>-</kbd> trucks, <kbd>Z</kbd> undo, <kbd>F</kbd> speed, <kbd>M</kbd> mute, <kbd>V</kbd> volume. Scroll to zoom, right-drag to move the map</p>
     <div id="share" hidden>
       <div id="recap" aria-hidden="true"></div>
       <button id="share-text" type="button">Share</button>
@@ -63,6 +65,7 @@
 <script src="land.js"></script>
 <script src="sim.js"></script>
 <script src="draw.js"></script>
+<script src="../../assets/music.js"></script>
 <script src="sound.js"></script>
 <script src="share.js"></script>
 <script src="../../assets/server.js"></script>

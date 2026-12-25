@@ -59,6 +59,7 @@
   function show(title, note, main) {
     $('title').textContent = title; $('note').textContent = note; $('again').textContent = main;
     $('roads').hidden = $('share').hidden = $('next').hidden = $('restart').hidden = $('pick').hidden = true;
+    $('volume').hidden = state !== 'paused';
     $('keys').hidden = state === 'over';
     $('banner').hidden = true; bannerFor = 0;
     panel.hidden = false; panel.scrollTop = 0; rested = false;
@@ -349,6 +350,10 @@
   });
 
   function toggleSound() { SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
+  if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({
+    game: 'switchback', muted: SOUND.muted, mute: toggleSound, pause: pause,
+    level: function () { return state === 'playing' ? 1 : state === 'over' ? 0.5 : 0; }
+  });
   $('mute').setAttribute('aria-pressed', SOUND.muted());
   $('mute').addEventListener('click', toggleSound);
   $('pause').addEventListener('click', function () { pause(); });

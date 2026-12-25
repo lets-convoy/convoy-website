@@ -1,0 +1,224 @@
+// Background music for every game, and the window that sets how loud music and effects are. Needs music.css.
+//   CONVOY_MUSIC.start({
+//     game: 'convoy',                        // picks the tracks, from GAMES below
+//     level: function () { return 1; },      // how much music right now: 1 while playing, about 0.5 between rounds, 0 when paused or on the start screen
+//     muted: SOUND.muted, mute: toggleSound, // the game's own mute
+//     pause: pause                           // V pauses the game, then opens the window
+//   })
+//   CONVOY_MUSIC.effects(ctx)   what a game's sound.js connects to instead of ctx.destination, so the Effects slider works
+//   CONVOY_MUSIC.open()         the volume window. A button with data-volume opens it by itself
+//   CONVOY_MUSIC.choices(), pad(i) and move(way)   for controllers. All answer nothing while the window is closed. pad.js already asks
+// Both volumes are shared by every game. If a track can't be loaded, the game just goes without.
+window.CONVOY_MUSIC = (function () {
+  'use strict';
+  var FOLDER = new URL('music/', document.currentScript.src).href;
+  // Where each came from is in music-credits.md. All are about as loud as each other.
+  var TRACKS = {
+    'still-pickin': ['Still Pickin', 'Kevin MacLeod'], 'folk-song': ['Folk Song', 'Brian Boyko'], 'jethro-on-the-run': ['Jethro on the Run', 'Kevin MacLeod'], 'country-bumpkin': ['Country Bumpkin', 'Beetlemuse'],
+    'snow-drift': ['Snow Drift', 'Holizna'], 'first-snow': ['First Snow', 'Holizna'], 'blue-skies': ['Blue Skies', 'Holizna'], '2-hour-delay': ['2 Hour Delay', 'Holizna'],
+    'ukulele-island': ['Happy Ukelele Island', 'Tarush Singhal'], 'weekly-fair': ['The Weekly Fair', 'Komiku'], 'on-a-scooter': ['Poupi on a Scooter', 'Komiku'],
+    'back-home': ['Back Home', 'BaDoink'], 'smooth-country-rock': ['Smooth Country Rock', 'BaDoink'], 'waterford': ['Waterford', 'Kevin MacLeod'],
+    'faraway': ['Faraway', 'obscure music'], 'calm-fireplace': ['Calm Fireplace', 'ShggothSlave'], 'un-desert': ['Un désert', 'Komiku'], 'wooden-inn': ['Wooden Inn', 'Indieteur'],
+    'barque-sur-le-lac': ['Barque sur le lac', 'Komiku'], 'de-lherbe-sous-les-pieds': ['De l’herbe sous les pieds', 'Komiku'], 'chill-out-theme': ['Chill Out Theme', 'Komiku'], 'etirwer': ['Etirwer', 'Kistol'],
+    'banjo-song': ['Banjo Song', 'Prime45'], 'drunken-saloon': ['Drunken Saloon', 'iamoneabe'], 'no-country-for-old-alex': ['No Country for Old Alex', 'Pro Sensory'],
+    'scaling-up': ['Scaling Up', 'Ruskerdax'], 'a-cup-of-tea': ['A Cup of Tea', 'TAD'], 'cue': ['Cue', 'TAD'], 'countryside': ['Countryside', 'TAD'],
+    'apple-cider': ['Apple Cider', 'Zane Little Music'], 'down-the-river': ['Down the River', 'Komiku'], 'joy-ride': ['Joy Ride', 'Pro Sensory'], 'fouler-lhorizon': ['Fouler l’horizon', 'Komiku'], 'gone-fishin': ['Gone Fishin’', 'Memoraphile'], 'champ-de-tournesol': ['Champ de tournesol', 'Komiku'], 'a-small-fire': ['A Small Fire Will Do', 'Trex0n'],
+    'hillbilly-swing': ['Hillbilly Swing', 'Kevin MacLeod'], 'la-montagne': ['La Montagne', 'Komiku'], 'acoustic-rock': ['Acoustic Rock', 'BaDoink'],
+    'sunny-side-up': ['Sunny Side Up', 'Pro Sensory'], 'banjo-something': ['Banjo Something', 'G_P'], 'country': ['Country', 'Pro Sensory']
+  };
+  // `rest` is the quiet between two tracks, in seconds. Calm games get more of it.
+  // `soft` turns the music down in games without engines, so it doesn't drown their clicks and thumps.
+  var GAMES = {
+    'convoy': { rest: 2, tracks: ['still-pickin', 'folk-song', 'jethro-on-the-run', 'country-bumpkin'] },
+    'hold-the-pass': { rest: 4, soft: 0.7, tracks: ['snow-drift', 'first-snow', 'blue-skies', '2-hour-delay'] },
+    'mind-the-gap': { rest: 2, soft: 0.7, tracks: ['ukulele-island', 'weekly-fair', 'on-a-scooter'] },
+    'switchback': { rest: 2, tracks: ['back-home', 'smooth-country-rock', 'waterford'] },
+    'last-light': { rest: 10, tracks: ['faraway', 'calm-fireplace', 'un-desert', 'wooden-inn'] },
+    'trail-boss': { rest: 8, soft: 0.5, tracks: ['barque-sur-le-lac', 'de-lherbe-sous-les-pieds', 'chill-out-theme', 'etirwer'] },
+    'winch-out': { rest: 8, tracks: ['banjo-song', 'drunken-saloon', 'no-country-for-old-alex'] },
+    'supply-line': { rest: 6, soft: 0.5, tracks: ['scaling-up', 'a-cup-of-tea', 'cue', 'countryside'] },
+    'trail-crew': { rest: 8, soft: 0.8, tracks: ['apple-cider', 'down-the-river', 'joy-ride', 'fouler-lhorizon', 'gone-fishin', 'champ-de-tournesol', 'a-small-fire'] },
+    'powder-day': { rest: 2, soft: 0.6, tracks: ['hillbilly-swing', 'la-montagne', 'acoustic-rock'] },
+    'camp-kitchen': { rest: 2, tracks: ['sunny-side-up', 'banjo-something', 'country'] }
+  };
+
+  // ---------- The two volumes ----------
+
+  var thrifty = navigator.connection && navigator.connection.saveData; // They asked their phone to use less data, so music waits to be turned up.
+  var volume = { music: thrifty ? 0 : 60, effects: 70 }, outs = [];
+  function load() { ['music', 'effects'].forEach(function (k) { try { var v = localStorage.getItem('sound-' + k); if (v !== null && v >= 0 && v <= 100) volume[k] = +v; } catch (e) {} }); }
+  load();
+  // Ears hear in steps like this, so halfway along the slider sounds about half as loud.
+  function gain(k) { return Math.pow(volume[k] / 100, 2); }
+  function spread() { outs.forEach(function (o) { o.gain.setTargetAtTime(gain('effects'), o.context.currentTime, 0.03); }); tick(); }
+  function set(k, v) { volume[k] = Math.max(0, Math.min(100, Math.round(v))); try { localStorage.setItem('sound-' + k, volume[k]); } catch (e) {} spread(); }
+  // Another tab, or the game that Trail Crew has open inside it.
+  window.addEventListener('storage', function (e) { if (/^sound-/.test(e.key)) { load(); spread(); refresh(); } });
+  function effects(ctx) { var o = ctx.createGain(); o.gain.value = gain('effects'); o.connect(ctx.destination); outs.push(o); return o; }
+
+  // ---------- Playing ----------
+
+  var page = null, list = [], at = 0, current = '', ac = null, fader = null, el = null, address = '';
+  // Straight from a folder, browsers won't let a page read the file or put it through the mixer, so the player's own volume has to do.
+  var direct = location.protocol === 'file:';
+  var ready = false, loading = false, stopped = false, asked = false, restUntil = 0, fadeOut = 0, misses = 0;
+
+  function safe(f) { try { return f(); } catch (e) { return undefined; } }
+  function silence() { // A tenth of a second of nothing.
+    var n = 800, s = 'RIFF' + four(36 + n) + 'WAVEfmt ' + four(16) + '\x01\x00\x01\x00' + four(8000) + four(8000) + '\x01\x00\x08\x00data' + four(n);
+    function four(v) { return String.fromCharCode(v & 255, v >> 8 & 255, v >> 16 & 255, v >> 24 & 255); }
+    return 'data:audio/wav;base64,' + btoa(s + new Array(n + 1).join('\x80'));
+  }
+  // Phones only let a player start inside a tap, and remember which one did. So one player is woken with silence, and used for everything.
+  function wake() {
+    if (!page) return;
+    stopped = false;
+    try {
+      if (!el) {
+        // Lets someone's own music carry on, and keeps quiet when the phone is on silent.
+        if (navigator.audioSession) safe(function () { navigator.audioSession.type = 'ambient'; });
+        el = new Audio(); el.preload = 'auto';
+        el.addEventListener('ended', function () { if (!current) return; current = ''; at++; restUntil = performance.now() + GAMES[page.game].rest * 1000; tick(); });
+        el.addEventListener('error', function () { if (current) missed(); });
+        // Paused by unplugged headphones or a media key: leave it until they come back to the game.
+        el.addEventListener('pause', function () { if (!asked && !el.ended && current) stopped = true; });
+        if (!direct) { ac = new (window.AudioContext || window.webkitAudioContext)(); fader = ac.createGain(); fader.gain.value = 0; ac.createMediaElementSource(el).connect(fader); fader.connect(ac.destination); }
+        el.src = silence();
+        el.play().then(function () { ready = true; tick(); }, function () { el = null; if (ac) ac.close(); ac = null; });
+      }
+      if (ac && ac.state !== 'running') ac.resume().catch(function () {});
+    } catch (e) { page = null; } // No music here, then.
+    tick();
+  }
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (n) { window.addEventListener(n, wake, true); });
+
+  function wanted() {
+    if (!page || !volume.music || document.hidden || page.muted()) return 0;
+    return shown() ? 1 : safe(page.level) || 0;
+  }
+  function missed() {
+    current = ''; loading = false; at++; misses++;
+    restUntil = performance.now() + (misses % list.length ? 1000 : 60000); // Offline, some of the others may have been kept.
+  }
+  function fetchTrack() {
+    var name = list[at % list.length], url = FOLDER + name + '.mp3';
+    loading = true;
+    (direct ? Promise.resolve(url) : fetch(url).then(function (a) { if (!a.ok) throw 0; return a.blob(); }).then(function (b) { keep(url); return URL.createObjectURL(b); })).then(function (ready) {
+      if (address) URL.revokeObjectURL(address);
+      address = direct ? '' : ready;
+      loading = false; current = name; asked = true; el.src = ready; asked = false; refresh(); tick();
+    }).catch(missed);
+  }
+  // On a first visit sw.js isn't listening yet, so ask it to keep a copy for playing offline.
+  function keep(url) { var sw = navigator.serviceWorker; if (sw && !sw.controller) sw.getRegistration().then(function (r) { if (r && r.active) r.active.postMessage({ keep: [url] }); }).catch(function () {}); }
+
+  function loud() { return gain('music') * (GAMES[page.game].soft || 1); }
+  function tick() {
+    if (!ready) { if (page && !el && navigator.userActivation && navigator.userActivation.hasBeenActive && wanted()) wake(); return; } // Started with a controller.
+    var now = performance.now(), want = wanted();
+    if (want && !stopped) {
+      fadeOut = 0;
+      if (!current) { if (!loading && now > restUntil) fetchTrack(); return; }
+      if (el.paused && !el.ended) {
+        if (ac && ac.state !== 'running') ac.resume().catch(function () {});
+        el.play().then(function () { misses = 0; }, function (e) { if (e && e.name === 'NotAllowedError') stopped = true; });
+      }
+      if (ac) fader.gain.setTargetAtTime(want * loud(), ac.currentTime, shown() ? 0.05 : 0.5); else el.volume = want * loud();
+    } else if (!el.paused) {
+      if (!fadeOut) { fadeOut = now; if (ac) fader.gain.setTargetAtTime(0, ac.currentTime, 0.12); else el.volume = 0; }
+      if (document.hidden || now - fadeOut > 500) { fadeOut = 0; asked = true; el.pause(); setTimeout(function () { asked = false; }, 50); if (ac) ac.suspend().catch(function () {}); }
+    }
+  }
+  setInterval(tick, 200);
+  document.addEventListener('visibilitychange', tick);
+  function skip() { if (!el || loading) return; asked = true; el.pause(); setTimeout(function () { asked = false; }, 50); current = ''; at++; restUntil = 0; refresh(); tick(); }
+
+  // ---------- The window ----------
+
+  var box = null;
+  function shown() { return !!(box && box.open); }
+  function part(name) { return box.querySelector('.volume-' + name); }
+  function slider(k, words) { return '<label><span>' + words + '</span><input type="range" min="0" max="100" step="5" data-of="' + k + '"><output></output></label>'; }
+  function build() {
+    box = document.createElement('dialog'); box.className = 'volume'; box.setAttribute('aria-labelledby', 'volume-title');
+    box.innerHTML = '<h2 id="volume-title">Volume</h2>' + slider('music', 'Music') + slider('effects', 'Effects') +
+      '<p class="volume-song"></p><div class="volume-end"><button type="button" class="volume-close">Done</button><button type="button" class="volume-quiet volume-mute"></button><button type="button" class="volume-quiet volume-skip">Next song</button></div>';
+    [].forEach.call(box.querySelectorAll('input'), function (e) {
+      e.addEventListener('input', function () { change(e.dataset.of, +e.value); });
+    });
+    part('close').addEventListener('click', close); part('skip').addEventListener('click', skip);
+    part('mute').addEventListener('click', function () { page.mute(); refresh(); tick(); });
+    box.addEventListener('click', function (e) { if (e.target === box) { var q = box.getBoundingClientRect(); if (e.clientX < q.left || e.clientX > q.right || e.clientY < q.top || e.clientY > q.bottom) close(); } });
+    box.addEventListener('keydown', function (e) {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code === 'KeyV') close(); else if (e.code === 'KeyM') { page.mute(); refresh(); tick(); }
+    });
+    // The game behind mustn't hear any of this.
+    ['keydown', 'keyup', 'pointerdown', 'pointermove', 'pointerup', 'mousedown', 'touchstart', 'touchmove', 'touchend', 'wheel', 'click'].forEach(function (name) { box.addEventListener(name, function (e) { e.stopPropagation(); }, { passive: true }); });
+    box.addEventListener('close', tick);
+    (document.getElementById('game') || document.body).appendChild(box);
+  }
+  function change(k, v) {
+    if (page.muted()) page.mute(); // Moving a slider means they want to hear something.
+    set(k, v); refresh();
+    if (k === 'effects') knock();
+  }
+  // A soft knock, to hear how loud effects are now.
+  var knocked = 0;
+  function knock() {
+    if (!ac || ac.state !== 'running' || performance.now() - knocked < 120) return;
+    knocked = performance.now();
+    var o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.type = 'triangle'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(140, t + 0.16);
+    g.gain.setValueAtTime(0.5 * gain('effects'), t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.2);
+  }
+  function refresh() {
+    if (!box || !page) return;
+    [].forEach.call(box.querySelectorAll('input'), function (e) { var v = volume[e.dataset.of]; e.value = v; e.style.setProperty('--at', v + '%'); e.nextElementSibling.textContent = v || 'Off'; });
+    part('mute').textContent = page.muted() ? 'Sound: off' : 'Sound: on';
+    var t = TRACKS[current || list[at % list.length]];
+    part('song').textContent = '“' + t[0] + '” by ' + t[1];
+  }
+  function open() {
+    if (!page || shown()) return;
+    if (!box) build();
+    refresh(); box.showModal(); box.querySelector('input').focus({ preventScroll: true }); tick();
+  }
+  function close() { if (shown()) box.close(); }
+
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-volume]')) open(); });
+  window.addEventListener('keydown', function (e) {
+    if (e.code !== 'KeyV' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !page || e.target.tagName === 'INPUT' || document.querySelector('dialog[open]')) return;
+    if (page.ready && !page.ready()) return;
+    if (page.pause) page.pause();
+    open();
+  });
+
+  function choices() { return shown() ? [].filter.call(box.querySelectorAll('input, button'), function (b) { return b.offsetWidth; }) : null; }
+  function pad(i) {
+    var all = choices(); if (!all) return false;
+    if (i === 1 || i === 9) close(); else if (i === 0 && document.activeElement.tagName === 'BUTTON') document.activeElement.click();
+    return true;
+  }
+  // Left and right move a slider. Anything else moves between them.
+  function move(way) {
+    var all = choices(); if (!all) return false;
+    var on = document.activeElement, n = all.indexOf(on), by = way === 'right' || way === 'down' ? 1 : -1;
+    if (n < 0) all[0].focus();
+    else if (on.tagName === 'INPUT' && (way === 'left' || way === 'right')) change(on.dataset.of, volume[on.dataset.of] + by * 5);
+    else {
+      if (way === 'up' && on.tagName === 'BUTTON') n = 2; // From any button, up is the lower slider.
+      if (all[n + by]) all[n + by].focus();
+    }
+    return true;
+  }
+
+  return {
+    start: function (o) { page = o; list = GAMES[o.game].tracks; at = Math.floor(Math.random() * list.length); },
+    effects: effects, open: open, choices: choices, pad: pad, move: move, set: set,
+    // For tests.
+    get now() { return { playing: !!(el && ready && current && !el.paused), track: current, time: el ? el.currentTime : 0, loudness: fader ? fader.gain.value : el ? el.volume : 0, volume: { music: volume.music, effects: volume.effects }, open: shown(), wanted: wanted() }; },
+    GAMES: GAMES, TRACKS: TRACKS
+  };
+})();

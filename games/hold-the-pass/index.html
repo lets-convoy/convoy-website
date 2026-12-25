@@ -10,6 +10,7 @@
 <link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="../../assets/scores.css">
+<link rel="stylesheet" href="../../assets/music.css">
 </head>
 <body>
 <main id="game">
@@ -47,9 +48,10 @@
       <button id="again" type="button">Start</button>
       <button id="more" class="quiet" type="button" hidden>Keep going</button>
       <button id="restart" class="quiet" type="button" hidden>Pick a mountain</button>
+      <button id="volume" class="quiet" type="button" data-volume hidden>Volume</button>
       <a class="quiet" href="../../index.html">All games</a>
     </div>
-    <p id="keys"><kbd>1</kbd> to <kbd>6</kbd> pick, <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move, <kbd>Space</kbd> place, <kbd>Enter</kbd> next convoy, <kbd>U</kbd> upgrade, <kbd>X</kbd> remove, <kbd>R</kbd> rumble, <kbd>F</kbd> speed, <kbd>M</kbd> mute</p>
+    <p id="keys"><kbd>1</kbd> to <kbd>6</kbd> pick, <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move, <kbd>Space</kbd> place, <kbd>Enter</kbd> next convoy, <kbd>U</kbd> upgrade, <kbd>X</kbd> remove, <kbd>R</kbd> rumble, <kbd>F</kbd> speed, <kbd>M</kbd> mute, <kbd>V</kbd> volume</p>
     <div id="share" hidden>
       <div id="recap" aria-hidden="true"></div>
       <button id="share-text" type="button">Share</button>
@@ -60,6 +62,7 @@
 <script src="../../assets/stats.js"></script>
 <script src="sim.js"></script>
 <script src="draw.js"></script>
+<script src="../../assets/music.js"></script>
 <script src="sound.js"></script>
 <script src="share.js"></script>
 <script src="../../assets/server.js"></script>

@@ -18,8 +18,8 @@ window.CONVOY_PAD = (function () {
   };
   var page = null, kind = '', held = {}, way = '', again = Infinity, last = 0, born = performance.now();
   var stick = { x: 0, y: 0 };
-  // The high score window (scores.js) takes over while it's open.
-  function scores() { return window.CONVOY_SCORES ? window.CONVOY_SCORES.choices() : null; }
+  // The volume window (music.js) and the high score window (scores.js) take over while they're open.
+  function scores() { return window.CONVOY_MUSIC && window.CONVOY_MUSIC.choices() || (window.CONVOY_SCORES ? window.CONVOY_SCORES.choices() : null); }
   function choices() { return scores() || page.choices(); }
   function first() { return (scores() || [])[0] || page.first(); }
 
@@ -62,6 +62,7 @@ window.CONVOY_PAD = (function () {
     stick.x = far ? x / far * n : 0; stick.y = far ? y / far * n : 0;
 
     pressed.forEach(function (i) {
+      if (window.CONVOY_MUSIC && window.CONVOY_MUSIC.pad(i)) return;
       if (window.CONVOY_SCORES && window.CONVOY_SCORES.pad(i)) return;
       if (page.press && page.press(i)) return;
       var all = page.choices();
@@ -78,6 +79,7 @@ window.CONVOY_PAD = (function () {
 
   // The nearest choice in that direction.
   function choose(to) {
+    if (window.CONVOY_MUSIC && window.CONVOY_MUSIC.move(to)) return;
     var all = choices(), from = document.activeElement, best = null, least = Infinity, side = to === 'left' || to === 'right', sign = to === 'right' || to === 'down' ? 1 : -1;
     if (all.indexOf(from) < 0) best = first();
     else {

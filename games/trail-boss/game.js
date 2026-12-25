@@ -60,6 +60,7 @@
   function show(title, note, main) {
     $('title').textContent = title; $('note').textContent = note; $('again').textContent = main;
     $('tiles').hidden = $('share').hidden = $('retry').hidden = $('list').hidden = true;
+    $('volume').hidden = state !== 'paused';
     $('keys').hidden = state === 'over';
     panel.hidden = false; panel.scrollTop = 0;
     $('again').focus({ preventScroll: true });
@@ -445,6 +446,10 @@
   });
 
   function toggleSound() { SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
+  if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({
+    game: 'trail-boss', muted: SOUND.muted, mute: toggleSound, pause: pause,
+    level: function () { return state === 'playing' ? 1 : state === 'over' ? 0.5 : 0; }
+  });
   $('mute').setAttribute('aria-pressed', SOUND.muted());
   $('mute').addEventListener('click', toggleSound);
   $('pause').addEventListener('click', pause);

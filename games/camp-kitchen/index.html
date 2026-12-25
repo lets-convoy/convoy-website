@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="style.css?v=3">
 <link rel="stylesheet" href="../../assets/scores.css">
 <link rel="stylesheet" href="../../assets/together.css">
+<link rel="stylesheet" href="../../assets/music.css">
 </head>
 <body>
 <main id="game" class="menu">
@@ -39,11 +40,12 @@
       <button id="helper" type="button">With a helper</button>
       <button id="together" type="button">Play together</button>
       <button id="restart" class="quiet" type="button" hidden>Start over</button>
+      <button id="volume" class="quiet" type="button" data-volume hidden>Volume</button>
       <button id="leave" class="quiet" type="button" hidden>Leave game</button>
       <a id="games" class="quiet" href="../../index.html">All games</a>
     </div>
     <div id="share" hidden></div>
-    <p id="keys"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows run, <kbd>Space</kbd> does the job you’re next to, <kbd>P</kbd> pause, <kbd>M</kbd> mute. Or click where to go.</p>
+    <p id="keys"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows run, <kbd>Space</kbd> does the job you’re next to, <kbd>P</kbd> pause, <kbd>M</kbd> mute, <kbd>V</kbd> volume. Or click where to go.</p>
   </section>
 </main>
 <script src="../../assets/stats.js"></script>
@@ -51,6 +53,7 @@
 <script src="bot.js?v=3"></script>
 <script src="crew.js?v=3"></script>
 <script src="draw.js?v=3"></script>
+<script src="../../assets/music.js"></script>
 <script src="sound.js?v=3"></script>
 <script src="../../assets/server.js"></script>
 <script src="../../assets/scores.js"></script>

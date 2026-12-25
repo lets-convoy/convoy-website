@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   // The game works without the high scores.
+  var MUSIC = window.CONVOY_MUSIC || ['pad', 'choices', 'move'].reduce(function (o, name) { o[name] = function () {}; return o; }, {});
   var SCORES = window.CONVOY_SCORES || ['start', 'finish', 'drop', 'pad', 'choices'].reduce(function (o, name) { o[name] = function () {}; return o; }, {});
   var DATA = window.SUPPLY_DATA, SIM = window.SUPPLY_SIM, D = window.SUPPLY_DRAW, SOUND = window.SUPPLY_SOUND, SHARE = window.SUPPLY_SHARE;
   var GOODS = DATA.GOODS, KINDS = DATA.BUILDINGS, SPOTS = DATA.SPOTS, STEP = SIM.STEP, INK = '#22333F', RED = '#A3352A', CREAM = '#FBF6EA';
@@ -128,6 +129,7 @@
   function show(title, words, main) {
     $('title').textContent = title; $('note').textContent = words; $('again').textContent = main;
     $('share').hidden = $('more').hidden = $('restart').hidden = $('leave').hidden = $('maps').hidden = true;
+    $('volume').hidden = state !== 'paused';
     $('restart').textContent = 'Start over'; $('restart').sure = false;
     $('keys').hidden = state === 'over'; $('banner').hidden = true; bannerFor = 0;
     panel.hidden = false; panel.scrollTop = 0; $('again').focus({ preventScroll: true });
@@ -777,6 +779,10 @@
 
   function faster() { speed = speed % 3 + 1; $('fast').textContent = speed + '×'; $('fast').classList.toggle('on', speed > 1); }
   function toggleSound() { SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
+  if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({
+    game: 'supply-line', muted: SOUND.muted, mute: toggleSound, pause: pause,
+    level: function () { return state === 'playing' ? 1 : state === 'over' ? 0.5 : 0; }
+  });
   $('mute').setAttribute('aria-pressed', SOUND.muted());
   pressed($('mute'), toggleSound);
   pressed($('fast'), faster);
@@ -879,7 +885,7 @@
   }
   function shut() { picked = null; info(); canvas.focus({ preventScroll: true }); }
   function padPress(i, who) {
-    if (SCORES.pad(i)) return;
+    if (MUSIC.pad(i) || SCORES.pad(i)) return;
     var now = performance.now(), since = now - pressedAt; if (i < 4 || i === 9) pressedAt = now;
     if (state === 'playing') {
       if (i === 9) pause();
@@ -915,6 +921,7 @@
     });
   }
   function pickButton(to) {
+    if (MUSIC.move(to)) return;
     var all = choices(), from = document.activeElement, best = null, least = Infinity, side = to === 'left' || to === 'right', sign = to === 'right' || to === 'down' ? 1 : -1;
     if (all.indexOf(from) < 0) { best = state === 'playing' ? all[0] : $('again'); if (best) best.focus(); return; }
     var a = from.getBoundingClientRect();

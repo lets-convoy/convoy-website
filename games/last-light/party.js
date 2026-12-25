@@ -37,6 +37,7 @@ window.LIGHT_PARTY = (function () {
     show('party-go', !!o.go); $('party-go').textContent = o.go || '';
     show('party-again', !!o.again); $('party-again').textContent = o.again || '';
     $('party-back').textContent = o.back || 'Back';
+    show('party-volume', state === 'paused' || state === 'menu');
     box.hidden = false; box.scrollTop = 0;
     var f = o.go ? $('party-go') : o.choose ? $('host') : o.again ? $('party-again') : $('party-back');
     if (!touch.matches) f.focus({ preventScroll: true });
@@ -669,6 +670,9 @@ window.LIGHT_PARTY = (function () {
       if (state === 'playing') return true; if (i === 1) { if (state === 'paused' || state === 'menu') resume(); return true; }
       return false;
     },
-    lost: function () { if (mode === 'split') pause(); }
+    lost: function () { if (mode === 'split') pause(); },
+    pause: pause,
+    // How much music, for music.js.
+    music: function () { return state === 'playing' ? 1 : state === 'over' || state === 'menu' ? 0.5 : 0; }
   };
 })();

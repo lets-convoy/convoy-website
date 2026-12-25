@@ -40,7 +40,7 @@
     text('title', title); text('note', note);
     ROW.forEach(function (id) { $(id).hidden = !buttons[id]; if (buttons[id] && id !== 'games') text(id, buttons[id]); });
     $('room').hidden = part !== 'choose' && part !== 'lobby'; $('share').hidden = part !== 'over'; $('keys').hidden = !!part;
-    $('panel').hidden = false; $('panel').scrollTop = 0; root.classList.add('busy');
+    $('volume').hidden = state !== 'paused' && !peek; $('panel').hidden = false; $('panel').scrollTop = 0; root.classList.add('busy');
     var first = ROW.filter(function (id) { return !$(id).hidden; })[0]; if (first && part !== 'choose') $(first).focus({ preventScroll: true });
   }
   function idle() { s = new SIM.Sim(5, { map: shapeOf() }); auto = []; ui.mine = [0]; ui.names = {}; ui.hints = []; ui.pops = []; ui.puffs = []; ui.tarp = ui.shake = 0; $('tip').hidden = true; tipFor = 0; tips = []; peek = false; SOUND.quiet(); root.classList.add('menu'); resize(); }
@@ -167,6 +167,10 @@
   function order(n, o) { if (guest()) { net.ahead.order(s, n, o); net.resend = 0.25; room.send({ t: 'do', run: room.run, o: net.ahead.open }); } else CREW.apply(s, n, o); }
   function send(n, t, now) { order(n, { to: CREW.aim(t), now: now ? 1 : 0 }); }
   function mute() { SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
+  if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({
+    game: 'camp-kitchen', muted: SOUND.muted, mute: mute, pause: pause,
+    level: function () { return state === 'playing' ? (peek ? 0.5 : 1) : state === 'over' ? 0.5 : 0; }
+  });
   $('mute').setAttribute('aria-pressed', SOUND.muted()); ['mute', 'pause'].forEach(function (id) { $(id).addEventListener('mousedown', function (e) { e.preventDefault(); }); });
   $('mute').addEventListener('click', mute); $('pause').addEventListener('click', pause); $('again').addEventListener('click', function () { go(1); }); $('helper').addEventListener('click', function () { go(2); });
   $('restart').addEventListener('click', function () { SOUND.wake(); fullScreen(); if (two) here(); else begin(crew); }); $('together').addEventListener('click', function () { SOUND.wake(); if (state === 'over' && performance.now() - endedAt < 700) return; room.choose(); });

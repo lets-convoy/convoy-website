@@ -10,14 +10,19 @@ function nap(ms) { return new Promise(function (go) { setTimeout(go, ms); }); }
   var web = await serve(), home = 'http://localhost:8124/', b = await chromium.launch(), c = await b.newContext({ viewport: { width: 1100, height: 760 } });
   await c.addInitScript(function () { window.CONVOY_OFFLINE_HERE = true; });
   var p = await c.newPage(), lost = [];
+  function begin(g) { return p.keyboard.press(g === 'convoy' ? 'Space' : 'Enter'); }
+  function song() { return p.waitForFunction(function () { return CONVOY_MUSIC.now.playing; }, null, { timeout: 12000 }).then(function () { return true; }, function () { return false; }); }
   await p.goto(home); await p.evaluate(function () { return navigator.serviceWorker.ready.then(function () {}); }); await nap(1500);
-  for (var g of GAMES) { await p.goto(home + 'games/' + g + '/'); await nap(1500); }
+  for (var g of GAMES) { await p.goto(home + 'games/' + g + '/'); await nap(500); await begin(g); await song(); }
   await new Promise(function (go) { web.close(go); web.closeAllConnections(); });
   p.on('pageerror', function (e) { bad++; console.log('ERROR', p.url(), e.stack); });
   p.on('requestfailed', function (r) { lost.push(r.url().replace(home, '')); });
   await p.goto(home); check(await p.locator('#games a').count() === 12, 'the front page opens without the website'); await nap(500);
   for (g of GAMES) {
-    lost = []; await p.goto(home + 'games/' + g + '/'); await nap(700); await p.keyboard.press(g === 'convoy' ? 'Space' : 'Enter'); await nap(1200);
+    lost = []; await p.goto(home + 'games/' + g + '/'); await nap(700); await begin(g); await nap(1200);
+    // Only songs heard before are kept, so it may try a few. It should find one that was.
+    check(await song(), g + ' has music without it');
+    lost = lost.filter(function (u) { return !/assets\/music\/.*\.mp3$/.test(u); });
     check(!lost.length && await p.locator('canvas').count() > 0 && await p.evaluate(function () { return document.fonts.check('16px Rokkitt') && document.styleSheets.length > 0; }), g + ' plays without it', lost);
   }
   await p.goto(home + '?from=somewhere'); check(await p.locator('#games a').count() === 12, 'a link with something added still opens');

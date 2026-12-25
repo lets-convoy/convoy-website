@@ -51,6 +51,7 @@
     $('title').textContent = title; $('note').textContent = note; $('again').textContent = main || '';
     $('again').className = '';
     $('share').hidden = $('more').hidden = $('restart').hidden = $('picks').hidden = $('ways').hidden = true;
+    $('volume').hidden = state !== 'paused';
     document.querySelector('.actions').hidden = !main;
     $('keys').hidden = state === 'over' || state === 'choosing';
     root.classList.add('busy'); panel.hidden = false; panel.scrollTop = 0;
@@ -321,6 +322,10 @@
   root.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
   function toggleSound() { SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
+  if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({
+    game: 'last-light', muted: SOUND.muted, mute: toggleSound, pause: function () { if (state === 'party') LIGHT_PARTY.pause(); else pause(); },
+    level: function () { return state === 'party' ? LIGHT_PARTY.music() : state === 'playing' ? 1 : state === 'choosing' || state === 'over' ? 0.5 : 0; }
+  });
   $('mute').setAttribute('aria-pressed', SOUND.muted());
   $('mute').addEventListener('click', toggleSound);
   $('pause').addEventListener('click', pause);

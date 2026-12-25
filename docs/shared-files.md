@@ -12,6 +12,7 @@ What every game can use from `assets/`, so nobody writes it twice. This page cov
 | `offline.js` | Playing without a connection. Load it last |
 | `pad.js` | Game controllers |
 | `sounds.js` | The recordings |
+| `music.js`, `music.css` | Background music, and the Volume window. See "Music and volume" in the README |
 | `base.css`, `scene.js`, `rokkitt.woff2`, `convoy-logo.svg` | The look: base styles, the original truck art, the font and the logo |
 | `peerjs.min.js` | The library under `together.js`, which loads it when it's needed |
 

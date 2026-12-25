@@ -70,8 +70,8 @@ var server = http.createServer(function (q, r) {
   // Pausing.
   await lean(p, 0, 1); await hit(p, 9); await p.waitForTimeout(700); check(await open_(p) && await on(p) === 'game-again', 'Menu pauses, and a held stick doesn’t move the choice'); await lean(p, 0, 0); await snap(p, 'paused');
   await hit(p, 1); check(!await open_(p), 'B carries on'); await hit(p, 9); await hit(p, 9); check(!await open_(p), 'so does Menu'); await hit(p, 9);
-  seen = {}; for (i = 0; i < 4; i++) { seen[await on(p)] = 1; await flick(p, 1, 0); }
-  check(seen['game-again'] && seen['game-sound'] && seen['game-leave'], 'the stick reaches Sound and Exit');
+  seen = {}; for (i = 0; i < 5; i++) { seen[await on(p)] = 1; await flick(p, i === 2 ? 0 : 1, i === 2 ? 1 : 0); }
+  check(seen['game-again'] && seen['game-sound'] && seen['game-volume'] && seen['game-leave'], 'the stick reaches Sound, Volume and Exit');
   var clear = true; for (i = 0; i < 12; i++) {
     await flick(p, 0, 1);
     clear = clear && await p.evaluate(function () { var a = document.activeElement, q = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)); });
