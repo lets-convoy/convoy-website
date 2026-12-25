@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Camp Kitchen</title>
-<meta name="claude:search" content="Camp Kitchen, a hectic campfire cooking game. Convoys of three trucks roll into camp at night and order together. Cook sausages, beans, corn and trout over one fire, feed it logs, move food as the wind shifts the flames, cover it from the rain and chase off a raccoon. Flat poster art in dark slate, ochre, rust and cream. A time management game like a diner or kitchen rush.">
-<meta name="description" content="Hungry trucks are rolling into camp and you have one fire. Feed every convoy before it gives up on you.">
+<meta name="claude:search" content="Camp Kitchen, a frantic campfire cooking game. Hungry trucks roll into camp at night, each with its own patience. Run a cook between crates, chopping board, creek, grill and wash tub, carry one thing at a time, keep the fire going, put up the tarp in the rain, stamp out sparks and chase off raccoons. Cook alone or with a computer helper. Flat poster art in dark slate, ochre, rust and cream. A kitchen rush game.">
+<meta name="description" content="Hungry trucks are rolling into camp, and some won’t wait. Run, cook, wash up and don’t let the fire die.">
 <meta name="theme-color" content="#16232D">
 <link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="game" class="menu">
-  <canvas id="view" tabindex="0" aria-label="A campfire with a four-spot grill. Arrow keys pick a spot, Space serves."></canvas>
+  <canvas id="view" tabindex="0" aria-label="A camp kitchen at night. Run with the arrow keys or W A S D, and press Space to use what you’re next to."></canvas>
   <header class="hud">
-    <div class="patience"><span id="convoy">Convoy</span><div id="gauge" role="img" aria-label="How long they'll wait"><i id="left"></i></div></div>
-    <div>Fed <b id="fed">0/8</b></div>
+    <div class="patience"><span>Fire</span><div id="gauge" role="img" aria-label="Fire"><i id="heat"></i></div></div>
+    <div>Fed <b id="fed">0/24</b></div>
     <div>Score <b id="score">0</b></div>
-    <div id="hungry" role="img" aria-label="No convoys left hungry"><i></i><i></i><i></i></div>
+    <div id="hungry" role="img" aria-label="No trucks left hungry"></div>
     <span class="buttons">
       <button id="mute" type="button" aria-label="Mute" aria-pressed="false">
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6a8.4 8.4 0 0 1 0 12"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg>
@@ -28,25 +28,20 @@
     </span>
   </header>
   <p id="tip" aria-live="polite" hidden></p>
-  <footer>
-    <div id="foods" role="group" aria-label="Food crate"></div>
-    <div id="tools">
-      <button id="wood" type="button"><span>Add log <kbd>E</kbd></span><span id="logs" aria-hidden="true"></span><span id="heat" role="img" aria-label="Fire"><i></i></span></button>
-      <button id="tarp" type="button" aria-pressed="false"><span id="tarp-word">Tarp up</span> <kbd>T</kbd></button>
-    </div>
-  </footer>
   <section id="panel" role="dialog" aria-labelledby="title">
     <h1 id="title">Camp Kitchen</h1>
     <p id="note"></p>
     <div class="actions">
-      <button id="again" type="button">Start</button>
+      <button id="again" type="button">Cook alone</button>
+      <button id="helper" type="button">With a helper</button>
       <button id="restart" class="quiet" type="button" hidden>Start over</button>
       <a class="quiet" href="../../index.html">All games</a>
     </div>
-    <p id="keys"><kbd>1</kbd> to <kbd>4</kbd> cook, <kbd>A</kbd> <kbd>D</kbd> or arrows pick a spot, <kbd>Space</kbd> serve, <kbd>W</kbd> pick up to move, <kbd>E</kbd> log, <kbd>T</kbd> tarp, <kbd>H</kbd> scare the raccoon, <kbd>P</kbd> pause, <kbd>M</kbd> mute. The mouse works too.</p>
+    <p id="keys"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows run, <kbd>Space</kbd> does the job you’re next to, <kbd>P</kbd> pause, <kbd>M</kbd> mute. Or click where to go.</p>
   </section>
 </main>
 <script src="sim.js"></script>
+<script src="bot.js"></script>
 <script src="draw.js"></script>
 <script src="sound.js"></script>
 <script src="game.js"></script>

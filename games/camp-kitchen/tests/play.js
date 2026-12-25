@@ -4,37 +4,35 @@ const out = process.argv[2] || '/tmp/kitchen'; fs.mkdirSync(out, { recursive: tr
 const page = process.env.PAGE || 'file://' + path.resolve(__dirname, '../index.html');
 const SIZES = [['phone', 390, 760, 1], ['chat', 390, 600, 1], ['small', 320, 568, 1], ['side', 844, 390, 1], ['smallside', 568, 320, 1], ['tablet', 820, 1180, 1], ['desk', 1280, 800, 0]];
 (async () => {
-  const b = await chromium.launch(); let bad = 0;
-  const say = m => { bad++; console.log('  PROBLEM', m); };
+  const b = await chromium.launch(); let bad = 0; const say = m => { bad++; console.log('  PROBLEM', m); };
   for (const [name, width, height, touch] of SIZES) {
-    const c = await b.newContext({ viewport: { width, height }, hasTouch: !!touch, isMobile: !!touch, deviceScaleFactor: touch ? 2 : 1 }), p = await c.newPage();
+    const c = await b.newContext({ viewport: { width, height }, hasTouch: !!touch, isMobile: !!touch, deviceScaleFactor: touch ? 2 : 1 }), p = await c.newPage(), E = (f, a) => p.evaluate(f, a);
     p.on('pageerror', e => say(name + ' ' + e.message)); p.on('requestfailed', r => say(name + ' missing ' + r.url()));
-    await p.goto(page); await p.waitForTimeout(400); await p.screenshot({ path: `${out}/${name}-menu.png` });
+    await p.goto(page); await p.waitForTimeout(300); await p.screenshot({ path: `${out}/${name}-menu.png` });
     const tap = (x, y) => touch ? p.touchscreen.tap(x, y) : p.mouse.click(x, y), press = async s => { const r = await p.locator(s).boundingBox(); await tap(r.x + r.width / 2, r.y + r.height / 2); };
-    await press('#again'); await p.waitForTimeout(100);
-    if (await p.evaluate(() => KITCHEN_GAME.state()) !== 'playing') say(name + ' did not start');
-    const wide = await p.evaluate(() => [...document.querySelectorAll('button')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.width < 43 || r.height < 43 || r.left < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || e.scrollWidth > e.clientWidth + 1); }).map(e => e.id || e.dataset.food));
-    if (wide.length) say(name + ' buttons too small or cut off: ' + wide);
-    await p.evaluate(() => KITCHEN_GAME.advance(3)); await press('[data-food=sausage]'); await press('[data-food=sausage]'); await press('[data-food=sausage]');
-    if (await p.evaluate(() => KITCHEN_GAME.sim().grill.filter(Boolean).length) !== 3) say(name + ' three taps should cook three');
-    await p.evaluate(() => KITCHEN_GAME.advance(8.2)); await p.waitForTimeout(60); await p.screenshot({ path: `${out}/${name}-first.png` });
-    for (let i = 0; i < 4; i++) { const at = await p.evaluate(i => { const s = KITCHEN_GAME.sim(), L = KITCHEN_DRAW.where(); return s.grill[i] && s.stage(s.grill[i]) !== 'raw' ? [L.sx(i), L.grate - L.spot * 0.4] : null; }, i); if (at) await tap(...at); }
-    if (!await p.evaluate(() => KITCHEN_GAME.sim().score)) say(name + ' tapping cooked food should serve it');
-    // Straight to the busiest convoy
-    await p.evaluate(() => { const s = KITCHEN_GAME.sim(); s.index = 6; s.convoy = null; s.gap = 0; s.fire = 70; s.grill = [{ food: 'trout', done: 0.7, was: 'raw' }, { food: 'beans', done: 0.8, was: 'raw' }, { food: 'corn', done: 0.4, was: 'raw' }, null]; KITCHEN_GAME.advance(2.2); });
-    await p.evaluate(() => { const s = KITCHEN_GAME.sim(); s.rain = 9; s.raccoon = { state: 'creeping', t: 1.4, side: 1, spot: -1, x: 0, food: null }; s.logs = 5; }); await press('#tarp'); await press('#wood'); await p.evaluate(() => KITCHEN_GAME.advance(1)); await p.waitForTimeout(60); await p.screenshot({ path: `${out}/${name}-busy.png` });
-    const r = await p.evaluate(() => { const r = KITCHEN_DRAW.where().raccoon; return r && [r.x, r.y]; }); await tap(...r);
-    if (await p.evaluate(() => KITCHEN_GAME.sim().raccoon.state) !== 'running') say(name + ' tapping the raccoon should scare it');
-    if (!touch) { // Drag food to an empty spot
-      const m = await p.evaluate(() => { const L = KITCHEN_DRAW.where(), s = KITCHEN_GAME.sim(), f = s.grill.findIndex(Boolean); s.grill[3] = null; return [L.sx(f), L.sx(3), L.grate - L.spot * 0.4, s.grill[f].food]; });
-      await p.mouse.move(m[0], m[2]); await p.mouse.down(); await p.mouse.move((m[0] + m[1]) / 2, m[2], { steps: 4 }); await p.mouse.move(m[1], m[2], { steps: 4 }); await p.mouse.up();
-      if (await p.evaluate(() => KITCHEN_GAME.sim().grill[3] && KITCHEN_GAME.sim().grill[3].food) !== m[3]) say('dragging should move food');
-      await p.keyboard.press('Escape'); if (await p.evaluate(() => KITCHEN_GAME.state()) !== 'paused') say('Escape should pause'); await p.screenshot({ path: `${out}/${name}-paused.png` }); await p.keyboard.press('p');
-    }
-    await p.evaluate(() => KITCHEN_GAME.advance(300)); await p.waitForTimeout(100); await p.screenshot({ path: `${out}/${name}-over.png` });
-    if (await p.evaluate(() => KITCHEN_GAME.state()) !== 'over') say(name + ' should have ended');
-    await p.waitForTimeout(800); await press('#again'); if (await p.evaluate(() => KITCHEN_GAME.state()) !== 'playing') say(name + ' should start again');
-    console.log(name, 'done'); await c.close();
+    const at = async (t, wait = 2.5) => { const q = await E(t => KITCHEN_DRAW.point(KITCHEN_GAME.sim(), t), t); if (q.x < 0 || q.y < 0 || q.x > width || q.y > height) say(name + ' off screen: ' + JSON.stringify(t)); await tap(q.x, q.y); await E(w => KITCHEN_GAME.advance(w), wait); };
+    const hand = () => E(() => KITCHEN_GAME.sim().cooks[0].hand), grill = i => E(i => KITCHEN_GAME.sim().grill[i], i), kind = async () => { const h = await hand(); return h && h.kind; };
+    await press('#again'); await p.waitForTimeout(80); if (await E(() => KITCHEN_GAME.state()) !== 'playing') say(name + ' did not start');
+    const wide = await E(() => [document.documentElement.scrollWidth > innerWidth && 'page', ...[...document.querySelectorAll('button, #tip, .hud > *')].map(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > innerWidth + 1 || e.tagName === 'BUTTON' && (r.width < 43 || r.height < 43)) && (e.id || e.className); })].filter(Boolean)); if (wide.length) say(name + ' cut off or small: ' + wide);
+    // Everything on the ground can be tapped, and is big enough
+    const small = await E(() => { const s = KITCHEN_GAME.sim(), miss = []; for (const n of Object.keys(KITCHEN_SIM.MAPS[s.map].places)) { const q = KITCHEN_DRAW.point(s, { type: n }); for (const [x, y] of [[0, 0], [20, 0], [-20, 0], [0, -18]]) { const h = KITCHEN_DRAW.hit(s, Math.min(innerWidth - 2, Math.max(2, q.x + x)), q.y + y); if (h.type !== n) miss.push(n); } } return miss; }); if (small.length) say(name + ' hard to tap: ' + small);
+    // One dish from crate to truck
+    await at({ type: 'sausage' }); if (await kind() !== 'food') say(name + ' should be holding sausages');
+    await at({ type: 'grill', i: 1 }); if (!await grill(1)) say(name + ' sausages should be on the grill');
+    await E(() => { const s = KITCHEN_GAME.sim(); s.grill[1].done = 0.6; }); await at({ type: 'grill', i: 1 }, 1); let h = await hand(); if (!h || h.plated || h.done > 0.5) say(name + ' lifting it early should leave it raw and cooler');
+    await E(() => { while (!KITCHEN_GAME.sim().waiting(0)) KITCHEN_GAME.advance(0.2); }); const before = await E(() => KITCHEN_GAME.sim().slots[0].truck.patience); await at({ type: 'truck', i: 0 }, 2);
+    if (await hand() || await E(b => b - KITCHEN_GAME.sim().slots[0].truck.patience, before) < 8) say(name + ' raw food should cost patience'); await E(() => KITCHEN_GAME.advance(0)); await p.screenshot({ path: `${out}/${name}-raw.png` });
+    await E(() => { KITCHEN_GAME.sim().grill[2] = { food: 'sausage', done: 1.1, was: 'ready' }; }); await at({ type: 'grill', i: 2 }, 2); await at({ type: 'truck', i: 0 }, 2); if (!await E(() => KITCHEN_GAME.sim().fed)) say(name + ' should have fed a truck');
+    await E(() => KITCHEN_GAME.advance(2)); await at({ type: 'truck', i: 0 }); if (await kind() !== 'dirty') say(name + ' should be holding a dirty plate'); await at({ type: 'wash' }, 4); if (await hand()) say(name + ' plate should be washed');
+    await at({ type: 'wood' }, 4); await at({ type: 'fire' }, 3); if (await hand()) say(name + ' log should be on the fire'); await at({ type: 'tarp' }, 4); if (!await E(() => KITCHEN_GAME.sim().tarp)) say(name + ' tarp should be up');
+    // The last convoy at its worst
+    await E(() => { const s = KITCHEN_GAME.sim(); s.hungry = 1; s.convoy = 7; s.queue = s.queue.slice(-9); s.tarp = false; s.slots.forEach((x, i) => { x.truck = Object.assign(s.queue.shift(), { state: 'waiting' }); x.truck.patience *= [0.25, 0.8, 0.5][i]; x.dirty = i; }); s.fire = 66; s.wind = s.blow = 0.9; s.grill = [{ food: 'trout', done: 0.7, was: 'raw' }, { food: 'beans', done: 1.1, was: 'ready' }, { food: 'corn', done: 2.1, was: 'burnt' }, null]; s.rain = 6; s.wet = 1; s.sparks = [{ at: 'board', t: 3 }]; s.raccoons = [{ id: 99, state: 'creeping', t: 1, side: -1, x: 1.4, y: KITCHEN_SIM.MAPS[s.map].fire.y + 1.8, food: null }]; s.cooks[0].hand = { kind: 'food', food: 'corn', prepped: true, done: 0, plated: false }; KITCHEN_GAME.advance(0.6); });
+    await p.waitForTimeout(60); await p.screenshot({ path: `${out}/${name}-busy.png` }); await at({ type: 'raccoon', id: 99 }, 1.6); if (await E(() => KITCHEN_GAME.sim().raccoons.some(r => r.id === 99 && r.state !== 'running'))) say(name + ' the raccoon should run');
+    if (!touch) { await p.keyboard.down('a'); await p.waitForTimeout(300); const x = await E(() => KITCHEN_GAME.sim().cooks[0].moving); await p.keyboard.up('a'); if (!x) say('A should run left'); await p.keyboard.press('Escape'); if (await E(() => KITCHEN_GAME.state()) !== 'paused') say('Escape should pause'); await p.keyboard.press('p'); }
+    // A whole evening of nothing, then one with the helper and a computer in your place
+    await E(() => KITCHEN_GAME.advance(400)); if (await E(() => KITCHEN_GAME.state()) !== 'over') say(name + ' should have ended'); await p.waitForTimeout(800); await press('#helper'); if (await E(() => KITCHEN_GAME.sim().crew) !== 2) say(name + ' should have a helper');
+    const end = await E(() => { const G = KITCHEN_GAME; let n = 0; while (G.state() === 'playing' && n++ < 9000) { const s = G.sim(); if (s.state === 'playing' && !s.cooks[0].plan.length) { const t = KITCHEN_BOT.next(s, 0, {}); if (t) s.send(0, t); } G.advance(0.1); } return [G.state(), G.sim().state, G.sim().score, G.sim().hungry]; }); await p.waitForTimeout(80); await p.screenshot({ path: `${out}/${name}-over.png` }); if (end[0] !== 'over') say(name + ' helper evening should end');
+    console.log(name, 'done', end.join(' ')); await c.close();
   }
   await b.close(); console.log(bad ? bad + ' problems' : 'OK'); process.exit(bad ? 1 : 0);
 })();

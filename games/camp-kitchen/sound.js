@@ -69,6 +69,8 @@ window.KITCHEN_SOUND = (function () {
     toss: function () { play('metal2', 0.3, 1.1); burst(0.3, 0.6, 3000); }, log: function () { play('wood1', 0.6); burst(0.35, 0.5, 900); }, tarp: function () { play('spring', 0.35, 0.8); burst(0.3, 0.25, 700); },
     scorch: function () { burst(0.6, 1.1, 800); play('wood2', 0.6, 0.8); }, bang: function () { play('metal2', 0.55, 1.4); play('metal1', 0.4, 0.8); }, stolen: function () { horn([392], 0, 0.12, 0.03); horn([311], 0.14, 0.3, 0.03); },
     arrive: function () { horn([311, 392], 0.5, 0.3, 0.045); }, fed: function () { [[392, 494], [466, 622]].forEach(function (n, i) { horn(n, i * 0.15, i ? 0.4 : 0.12, 0.045); }); play('start', 0.35); },
+    chop: function () { play('wood2', 0.45, 1.1); }, step: function () { burst(0.05, 0.04, 500); }, splash: function () { play('splash2', 0.4); }, spit: function () { horn([277], 0, 0.1, 0.05); horn([208], 0.12, 0.35, 0.05); play('metal2', 0.4); },
+    honk: function (kind) { var n = [[466, 587], [277, 349], [349, 440]][kind]; horn(n, 0, 0.13, 0.05); horn(n, 0.2, 0.25, 0.05); },
     hungry: function () { horn([233], 0, 0.2, 0.04); horn([185], 0.25, 0.5, 0.04); }, won: function () { [[311, 392], [311, 392], [392, 494], [466, 622]].forEach(function (n, i) { horn(n, i * 0.16, i === 3 ? 0.7 : 0.13, 0.05); }); }
   };
 })();

@@ -9,12 +9,11 @@ body { background: var(--night); color: var(--cream); font: 500 1.125rem/1.25 "R
 #game {
   position: fixed; inset: 0; pointer-events: none;
   padding: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
-  display: flex; flex-direction: column; justify-content: space-between;
-  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
 }
 #view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; pointer-events: auto; }
 #view:focus { outline: none; }
-header, footer { position: relative; }
+header { position: relative; }
 button, a.quiet {
   min-height: 44px; padding: 0.4rem 1.1rem; border: 0; border-radius: 12px; background: var(--cream); color: var(--slate); pointer-events: auto;
   font: inherit; font-size: 1.1875rem; font-weight: 600; cursor: pointer; touch-action: manipulation;
@@ -29,41 +28,24 @@ kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--cream); color
 .hud b { display: block; font-size: 1.875rem; font-weight: 800; line-height: 0.95; font-variant-numeric: tabular-nums; }
 .patience { width: clamp(9rem, 24vw, 18rem); }
 #gauge { position: relative; height: 22px; margin-top: 3px; border-radius: 12px; background: var(--slate); box-shadow: 0 0 0 3px var(--cream); overflow: hidden; }
-#left { position: absolute; inset: 0 auto 0 0; background: var(--ochre); }
-.late #left { background: #D9482F; }
-/* A plate for each convoy you can still lose */
+#heat { position: absolute; inset: 0 auto 0 0; background: var(--ochre); }
+.late #heat { background: #D9482F; }
+/* A plate for each truck you can still lose */
 #hungry { display: flex; gap: 6px; padding-top: 1.45rem; }
 #hungry i { width: 22px; height: 22px; border-radius: 50%; background: var(--cream); box-shadow: inset 0 0 0 4px var(--cream), inset 0 0 0 6px var(--blue); }
 #hungry i.gone { background: none; box-shadow: inset 0 0 0 3px #D9482F; }
 .buttons { display: flex; flex: none; gap: 0.5rem; margin-left: auto; }
 .buttons button { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; }
-.buttons button, footer button { background: var(--slate); color: var(--cream); box-shadow: inset 0 0 0 3px var(--cream); }
+.buttons button { background: var(--slate); color: var(--cream); box-shadow: inset 0 0 0 3px var(--cream); }
 #mute .off, #mute[aria-pressed="true"] .on { display: none; }
 #mute[aria-pressed="true"] .off { display: inline; }
 
+/* Upright, tips cover what's next. Sideways, they sit along the bottom edge. */
 #tip {
-  position: absolute; left: 50%; top: var(--tip, 8rem); transform: translateX(-50%); width: max-content; max-width: min(30rem, calc(100% - 2rem));
-  padding: 0.45rem 1rem 0.5rem; border-radius: 14px; background: var(--cream); color: var(--slate); text-align: center; text-wrap: balance; font-weight: 600;
+  position: absolute; left: 50%; top: var(--tip, 8rem); transform: translateX(-50%); width: max-content; max-width: calc(100% - 0.75rem);
+  padding: 0.45rem 1rem 0.5rem; border-radius: 14px; background: var(--cream); color: var(--slate); text-align: center; white-space: nowrap; font-weight: 600;
 }
-footer { display: flex; justify-content: center; gap: 0.75rem; }
-#foods { display: grid; grid-template-columns: repeat(4, 6.6rem); gap: 0.6rem; }
-#foods button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 5.8rem; padding: 0 0.2rem 0.35rem; line-height: 1; font-size: 1.0625rem; }
-#foods canvas { width: 60px; height: 60px; pointer-events: none; }
-#foods button:disabled { opacity: 0.35; }
-#foods kbd { position: absolute; top: 7px; left: 7px; font-size: 0.875rem; }
-#tools { display: grid; grid-template-columns: 9.5rem 7.5rem; gap: 0.6rem; }
-#tools button { height: 5.8rem; padding: 0.4rem 0.6rem; line-height: 1.1; }
-footer button:active { background: var(--blue); }
-#wood { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 0.4rem; }
-#logs { display: flex; justify-content: center; gap: 4px; height: 10px; }
-#logs i { width: 17px; border-radius: 5px; background: var(--rust); }
-#logs i.gone { background: var(--blue); }
-#heat { position: relative; height: 14px; border-radius: 7px; background: #0F1A22; overflow: hidden; }
-#heat i { position: absolute; inset: 0 auto 0 0; background: var(--ochre); }
-.cold #heat i { background: #8FA3AB; } .fierce #heat i { background: #D9482F; }
-.cold #wood { background: var(--ochre); color: var(--slate); }
-#tarp[aria-pressed="true"] { background: var(--ochre); color: var(--slate); }
-#tarp:disabled { opacity: 0.45; }
+.low #heat { background: #8FA3AB; } .fierce #heat { background: #D9482F; }
 
 #panel {
   position: absolute; inset: 0; margin: auto; width: min(34rem, calc(100% - 2rem)); height: max-content; max-height: calc(100% - 2rem); overflow-y: auto; pointer-events: auto;
@@ -72,47 +54,33 @@ footer button:active { background: var(--blue); }
 h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1; }
 #note { text-wrap: balance; white-space: pre-line; }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 1.1rem; }
-#again { background: var(--ochre); }
+#again, #helper { background: var(--ochre); }
 #keys { margin-top: 1rem; font-size: 1.0625rem; line-height: 1.7; }
-.menu .hud, .menu footer, .busy footer, .busy #tip { visibility: hidden; }
+.menu .hud, .busy #tip { visibility: hidden; }
 @media (min-width: 1000px) { .menu #panel { margin-left: 6vw; } }
 @media (hover: none) and (pointer: coarse) { kbd, #keys { display: none; } }
 
 @media (max-width: 900px) and (orientation: portrait), (max-width: 620px) {
-  .hud { flex-wrap: wrap; gap: 0.45rem 0.75rem; font-size: 1rem; justify-content: space-between; }
+  .hud { flex-wrap: wrap; gap: 0.4rem 0.75rem; font-size: 1rem; justify-content: space-between; }
   .hud b { display: inline; font-size: 1.375rem; }
   .patience { order: -2; flex: 1 1 calc(100% - 8.5rem); }
   .buttons { order: -1; margin: 0; }
-  #hungry { padding-top: 0; }
-  footer { flex-direction: column-reverse; gap: 0.5rem; }
-  #foods { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.45rem; }
-  #foods button { font-size: 1rem; height: 5.4rem; }
-  #tools { grid-template-columns: 1.3fr 1fr; gap: 0.45rem; }
-  #tools button { height: 3.9rem; gap: 0.25rem; }
+  #hungry { padding-top: 0; } #hungry i { width: 19px; height: 19px; }
+  #tip { font-size: 1.0625rem; padding: 0.25rem 0.8rem 0.3rem; }
   h1 { font-size: 2.375rem; }
 }
-/* A phone on its side: food under one thumb, the fire's tools under the other */
 @media (max-height: 520px) and (orientation: landscape) {
-  #game { padding-top: 0.5rem; padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
-  .hud { gap: 1rem; font-size: 1rem; }
+  #game { padding-top: 0.4rem; }
+  .hud { gap: 1rem; font-size: 1rem; flex-wrap: nowrap; line-height: 1; }
   .hud b { display: block; font-size: 1.375rem; }
-  #gauge { height: 18px; }
-  #hungry { padding-top: 1.25rem; }
-  .buttons { order: 9; margin-left: auto; } .patience { order: -2; flex: none; }
-  .buttons button { width: 44px; height: 44px; }
-  footer { flex-direction: row; justify-content: space-between; align-items: flex-end; }
-  #foods { grid-template-columns: repeat(2, 4.9rem); gap: 0.4rem; }
-  #foods button { height: 4.5rem; font-size: 0.9375rem; padding-bottom: 0.25rem; }
-  #foods canvas { width: 48px; height: 48px; }
-  #tools { grid-template-columns: 8rem; gap: 0.4rem; }
-  #tools button { height: 4.5rem; }
+  .patience { order: -2; flex: none; width: 9rem; } #gauge { height: 16px; }
+  #hungry { padding-top: 1.1rem; gap: 4px; } #hungry i { width: 18px; height: 18px; }
+  .buttons { order: 9; margin-left: auto; } .buttons button { width: 44px; height: 44px; }
   #panel { width: min(40rem, calc(100% - 2rem)); padding: 0.9rem 1.2rem; font-size: 1.125rem; }
   h1 { font-size: 1.75rem; } .actions, #keys { margin-top: 0.6rem; }
-  #tip { font-size: 1rem; line-height: 1.1; padding: 0.2rem 0.8rem 0.25rem; }
-  .side #tip { left: 10.5rem; transform: none; max-width: calc(100% - 11.5rem); }
+  #tip { font-size: 1rem; padding: 0.2rem 0.8rem 0.25rem; }
 }
 @media (max-width: 375px) and (orientation: portrait) {
-  #tip { width: calc(100% - 1rem); max-width: none; padding: 0.3rem 0.5rem; font-size: 1rem; line-height: 1.15; }
-  #foods button { height: 4.7rem; padding-inline: 0; font-size: 0.875rem; } #foods canvas { width: 48px; height: 48px; }
-  .hud b { font-size: 1.1875rem; } #panel { padding: 1.1rem 0.9rem; font-size: 1.125rem; }
+  .hud b { font-size: 1.1875rem; } #panel { padding: 1.1rem 0.9rem; font-size: 1.125rem; } #tip { font-size: 0.9375rem; padding-inline: 0.5rem; }
 }
+.wide #tip { top: auto; bottom: 4px; }

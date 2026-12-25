@@ -1,8 +1,9 @@
-// Camp Kitchen: the pictures. draw(sim, ui) paints one frame. layout says where things are, so taps can find them.
+// Camp Kitchen: the pictures. draw(sim, ui) paints one frame, and hit(sim, x, y) says what's under a finger.
 window.KITCHEN_DRAW = (function () {
   'use strict';
   var PALE = '#FBF6EA', CREAM = '#F3E6CB', NIGHT = '#22333F', DARK = '#111B22', SLATE = '#3C5361', MIST = '#8FA3AB', OCHRE = '#E0A23A', RUST = '#A9672F', RED = '#D9482F', TAU = Math.PI * 2;
-  var SIM = window.KITCHEN_SIM, ctx = null, W = 0, H = 0, ratio = 1, back = null, L = {}, RIM = 1.6;
+  var SIM = window.KITCHEN_SIM, ctx = null, W = 0, H = 0, ratio = 1, back = null, backKey = '', L = {}, u = 40, RIM = 1.6;
+  var SHIRTS = [RUST, SLATE, OCHRE, MIST];
 
   function hash(n) { var v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); }
   function shape(color, p) { ctx.fillStyle = color; ctx.beginPath(); for (var i = 0; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.closePath(); ctx.fill(); }
@@ -114,38 +115,63 @@ window.KITCHEN_DRAW = (function () {
   function ridge(color, base, tall, seed, step) {
     var p = [0, H]; for (var x = -step, i = 0; x < W + step * 2; x += step, i++) p.push(x, base - tall * (i % 2 ? 0.55 + hash(seed + i) * 0.45 : 0.08 + hash(seed + i) * 0.25)); p.push(W, H); shape(color, p);
   }
-  function backdrop() {
-    var keep = ctx; back = back || document.createElement('canvas'); back.width = W * ratio; back.height = H * ratio; ctx = back.getContext('2d'); ctx.scale(ratio, ratio);
+  function X(x) { return L.ox + x * u; }
+  function Y(y) { return L.oy + y * u; }
+  function flame(x, y, size, t) { [[RED, 1], [OCHRE, 0.68], ['#FFE3A0', 0.38]].forEach(function (f, n) { for (var i = -1; i < 2; i++) { var h = size * f[1] * (i ? 0.7 : 1.15) * (0.85 + 0.15 * Math.sin(t * 9 + i * 2 + n)), w = size * 0.3 * (0.5 + f[1] * 0.5), cx = x + i * size * 0.32; ctx.fillStyle = f[0]; ctx.beginPath(); ctx.moveTo(cx - w, y); ctx.quadraticCurveTo(cx - w, y - h * 0.5, cx, y - h); ctx.quadraticCurveTo(cx + w, y - h * 0.5, cx + w, y); ctx.fill(); } }); }
+  function plate(x, y, r, dirty) { disc(dirty ? '#B9A88C' : PALE, x, y, r, r * 0.42); disc(dirty ? '#8A6A45' : '#D5E0E4', x, y - r * 0.05, r * 0.62, r * 0.24); }
+
+  // The things around the camp that never move, 100 across
+  var PLACES = {
+    board: function () {
+      box('#5E3D24', -42, -8, 10, 44, 2); box('#5E3D24', 32, -8, 10, 44, 2); box('#8A5A30', -52, -18, 104, 16, 5); path('#D9A25A', 'M-34 -28H26L34 -18H-42Z');
+      path(MIST, 'M2 -36L34 -30L34 -25L2 -28Z'); box(DARK, 32, -33, 18, 8, 4);
+    },
+    wood: function () {
+      [[-36, 22], [-10, 22], [16, 22], [-23, 2], [3, 2], [-10, -18]].forEach(function (p) { disc('#5E3D24', p[0], p[1], 14); disc('#D9A25A', p[0], p[1], 9.5); disc(RUST, p[0], p[1], 4); });
+      box('#5E3D24', 32, 8, 26, 28, 4); disc('#D9A25A', 45, 9, 13, 5); line('#8A5A30', 6, 'M46 6L58 -34'); path(MIST, 'M34 -2L38 -14L54 -8L50 6Z');
+    },
+    wash: function () { path('#8A5A30', 'M-40 -14H40L33 34H-33Z'); line(DARK, 5, 'M-37 6H37'); disc('#5E3D24', 0, -14, 40, 12); disc('#5F8FA6', 0, -13, 33, 8.5); disc(PALE, -10, -15, 8, 4); disc(PALE, 4, -13, 6, 3); disc(PALE, 14, -16, 5, 2.6); },
+    tarp: function () { box('#5E3D24', -5, -70, 10, 106, 3); at(0, -36, 1, -0.12, function () { box(SLATE, -36, -11, 72, 22, 11); disc(MIST, 34, 0, 7, 10); box(OCHRE, -18, -12, 6, 24); box(OCHRE, 10, -12, 6, 24); }); },
+    creek: function () { line('#8A5A30', 5, 'M-46 30L22 -44'); line(PALE, 1.6, 'M22 -44L30 2'); disc(RED, 30, 4, 5); }
+  };
+  function crate(name) { box('#5E3D24', -46, -20, 92, 16, 3); at(0, -26, 0.74, 0, function () { food(name, 0, 0, true); }); box('#8A5A30', -48, -8, 96, 44, 4); box('#6E4524', -48, 10, 96, 5); box('#5E3D24', -48, -8, 9, 44, 2); box('#5E3D24', 39, -8, 9, 44, 2); }
+  var NAMES = { board: 'Shuck', wood: 'Chop wood', wash: 'Wash', tarp: 'Tarp', creek: 'Catch trout', sausage: 'Sausages', beans: 'Beans', corn: 'Corn' };
+
+  function backdrop(s) {
+    var m = SIM.MAPS[s.map], menu = s.menu(), keep = ctx; back = back || document.createElement('canvas'); back.width = W * ratio; back.height = H * ratio; ctx = back.getContext('2d'); ctx.scale(ratio, ratio);
     ctx.fillStyle = '#16232D'; ctx.fillRect(0, 0, W, H);
     for (var i = 0; i < 70; i++) { ctx.globalAlpha = 0.25 + hash(i + 9) * 0.6; disc(CREAM, hash(i) * W, hash(i + 200) * L.road * 0.8, 0.7 + hash(i + 50) * 0.8); }
     ctx.globalAlpha = 1;
-    disc(CREAM, W * 0.82, L.top + (L.road - L.top) * 0.26, L.tw * 0.15); disc('#16232D', W * 0.82 + L.tw * 0.065, L.top + (L.road - L.top) * 0.24, L.tw * 0.125);
-    var tall = (L.road - L.top), wide = Math.max(70, W / 9);
-    ridge('#34495A', L.road - tall * 0.12, tall * 0.62, 3, wide); ridge('#263946', L.road - tall * 0.04, tall * 0.42, 40, wide * 0.8);
-    for (i = 0; i < W / 46; i++) tree(i * 46 + hash(i + 5) * 26, L.road - 6 + hash(i) * 4, tall * (0.2 + hash(i + 70) * 0.16));
-    // The trail, then the ground the camp sits on
+    var tall = Math.min(L.road, u * 5), wide = Math.max(70, W / 9);
+    ridge('#34495A', L.road - tall * 0.08, tall * 0.6, 3, wide); ridge('#263946', L.road - tall * 0.02, tall * 0.4, 40, wide * 0.8);
+    for (i = 0; i < W / 46; i++) tree(i * 46 + hash(i + 5) * 26, L.road - 6 + hash(i) * 4, tall * (0.2 + hash(i + 70) * 0.14));
     shape('#5E3D24', [0, L.road - 8, W, L.road - 12, W, H, 0, H]); shape('#9A6E38', [0, L.road - 3, W, L.road - 7, W, H, 0, H]);
-    shape('#6B4A25', [0, L.road + 15, W * 0.5, L.road + 19, W, L.road + 13, W, H, 0, H]);
-    shape('#553A1D', [0, L.ground + 6, W * 0.4, L.ground - 4, W, L.ground + 10, W, H, 0, H]);
+    shape('#6B4A25', [0, L.road + 15, W * 0.5, L.road + 18, W, L.road + 13, W, H, 0, H]);
+    // Worn ground between everything
+    disc('#775429', X(m.fire.x), Y(m.fire.y + (s.map === 'tall' ? 1.5 : 0.8)), u * (s.map === 'tall' ? 4.9 : 6.6), u * (s.map === 'tall' ? 4.6 : 2.7));
+    var c = m.places.creek.at, cx = X(c[0]), cy = Y(c[1]);
+    path('#553A1D', 'M' + (cx - u * 1.5) + ' ' + H + 'Q' + (cx - u * 1.3) + ' ' + (cy - u * 0.75) + ' ' + (cx + u * 0.5) + ' ' + (cy - u * 0.7) + 'Q' + (cx + u * 2) + ' ' + (cy - u * 0.9) + ' ' + (W + 40) + ' ' + (cy - u * 0.8) + 'V' + H + 'Z');
+    path('#3F6E85', 'M' + (cx - u * 1.3) + ' ' + H + 'Q' + (cx - u * 1.1) + ' ' + (cy - u * 0.55) + ' ' + (cx + u * 0.5) + ' ' + (cy - u * 0.5) + 'Q' + (cx + u * 2) + ' ' + (cy - u * 0.7) + ' ' + (W + 40) + ' ' + (cy - u * 0.6) + 'V' + H + 'Z');
+    ctx.lineCap = 'round'; [[-0.5, 0.1], [0.35, -0.2], [0.8, 0.25]].forEach(function (p) { line('#7FA9BA', 2, 'M' + (cx + p[0] * u) + ' ' + (cy + p[1] * u) + 'h' + 0 + 'L' + (cx + (p[0] + 0.4) * u) + ' ' + (cy + p[1] * u)); }); ctx.lineCap = 'butt';
+    Object.keys(m.places).forEach(function (name) {
+      var p = m.places[name].at, open = name === 'creek' ? menu.indexOf('trout') >= 0 : name === 'board' ? menu.indexOf('corn') >= 0 : !SIM.FOODS[name] || menu.indexOf(name) >= 0;
+      ctx.globalAlpha = open ? 1 : 0.32;
+      at(X(p[0]), Y(p[1]), u * 0.0165, 0, function () { outlined(PLACES[name] || function () { crate(name); }); });
+      if (open) label(NAMES[name], X(p[0]), Y(p[1]) + u * 0.6 + 12); ctx.globalAlpha = 1;
+    });
     ctx = keep;
   }
+  function label(string, x, y) { var size = Math.max(13, Math.min(17, u * 0.36)); x = Math.max(ctxWide(string, size) / 2 + 4, Math.min(W - ctxWide(string, size) / 2 - 4, x)); y = Math.min(y, H - 5); ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#3A2814'; ctx.textAlign = 'center'; ctx.strokeText(string, x, y); ctx.fillStyle = CREAM; ctx.fillText(string, x, y); }
+  function ctxWide(string, size) { ctx.font = '700 ' + size + 'px Rokkitt, Rockwell, serif'; return ctx.measureText(string).width; }
 
-  // Where things go. top and bottom are clear of the numbers and buttons, and left and right of side buttons.
-  function layout(area) {
-    var tall = area.bottom - area.top, room = area.right - area.left;
-    L = { top: area.top, left: area.left, right: area.right, bottom: area.bottom };
-    L.spot = Math.min(100, room / 4.35, tall * 0.2);
-    L.x = (area.left + area.right) / 2;
-    L.ground = area.bottom - Math.max(10, L.spot * 0.16);
-    L.grate = L.ground - L.spot * 0.98;
-    L.tw = Math.min(W / 3.35, 200, (tall - L.spot * 2) * 0.72);
-    L.road = Math.min(L.grate - L.spot * 0.92, area.top + tall * 0.56);
-    L.gap = Math.min(W / 3.08, L.tw * 1.3);
-    L.sx = function (i) { return L.x + (i - 1.5) * L.spot * 1.06; };
-    L.truckX = function (i) { return W / 2 + (1 - i) * L.gap; }; // The leader is on the right
-  }
-  function size(canvas, w, h, dpr, area) {
-    W = w; H = h; ratio = dpr; canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); ctx = canvas.getContext('2d'); layout(area); backdrop();
+  // The camp sits at the bottom of the screen, as big as it fits. Spare room goes to the sky.
+  function size(canvas, w, h, dpr, area, s) {
+    W = w; H = h; ratio = dpr; canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); ctx = canvas.getContext('2d');
+    var m = SIM.MAPS[s.map], tall = area.bottom - area.top - (s.map === 'tall' ? 26 : 0); u = Math.min(w / m.w, tall / m.h, 68);
+    var spare = tall - u * m.h;
+    L = { top: area.top, ox: (w - u * m.w) / 2, oy: area.bottom - u * m.h - Math.min(spare * 0.35, 60), spot: u * m.fire.wide / 1.06, x: 0, wide: s.map === 'wide' };
+    L.x = X(m.fire.x); L.road = Y(m.road); L.grate = Y(m.fire.y + 0.3); L.ground = Y(m.fire.y + 1.02); L.sx = function (i) { return L.x + (i - 1.5) * L.spot * 1.06; };
+    backKey = '';
   }
 
   function flames(s, t, calm) {
@@ -172,23 +198,19 @@ window.KITCHEN_DRAW = (function () {
     else if (stage !== 'burnt') { var left = 1 - (item.done - 1) / keep; arc(left > 0.4 ? '#FFE3A0' : RED, 0, Math.max(0.02, left)); }
   }
 
+
   function raccoon(r, t) {
-    var from = r.side < 0 ? L.left - 40 : L.right + 40, to = L.x + r.side * L.spot * 2.0, u = L.spot * 0.0105, y = L.ground + L.spot * 0.06;
-    var x = r.state === 'eyes' ? from - r.side * 66 : r.state === 'creeping' ? from - r.side * 66 + (to - from + r.side * 66) * r.x : to + (from + r.side * 60 - to) * Math.min(1, r.t / 1.1);
-    L.raccoon = { x: x, y: y - 32 * u, r: Math.max(34, 52 * u) };
-    if (r.state === 'eyes') { if (t % 1.1 > 0.12) { disc('#FFE3A0', x - 8, y - 26, 4.5); disc('#FFE3A0', x + 8, y - 26, 4.5); disc(DARK, x - 8, y - 26, 1.6); disc(DARK, x + 8, y - 26, 1.6); } return; }
-    var way = (r.state === 'running' ? 1 : -1) * r.side, pace = r.state === 'running' ? 26 : 11, step = Math.sin(t * pace) * 5;
-    ctx.save(); ctx.translate(x, y + (r.state === 'running' ? -Math.abs(Math.sin(t * 13)) * 9 : 0)); ctx.scale(way * u, u);
+    var x = X(r.x), y = Y(r.y), k = u * 0.0135;
+    if (r.state === 'eyes') { if (t % 1.1 > 0.12) { disc(DARK, x, y - 14, 17, 12); disc('#FFE3A0', x - 7, y - 14, 4.5); disc('#FFE3A0', x + 7, y - 14, 4.5); disc(DARK, x - 7, y - 14, 1.6); disc(DARK, x + 7, y - 14, 1.6); } return; }
+    var way = (r.state === 'running' ? 1 : -1) * r.side, step = Math.sin(t * (r.state === 'running' ? 26 : 11)) * 5;
+    ctx.save(); ctx.translate(x, y - (r.state === 'running' ? Math.abs(Math.sin(t * 13)) * 9 : 0)); ctx.scale(way * k, k);
     outlined(function () {
       path('#5B6F7B', 'M-38 -26Q-70 -34 -78 -58Q-60 -66 -50 -50Q-42 -40 -30 -36Z'); line(DARK, 7, 'M-72 -45L-58 -58M-58 -34L-48 -48');
-      box(DARK, -30 + step, -14, 9, 16, 4); box(DARK, 16 - step, -14, 9, 16, 4); disc('#8FA3AB', -4, -28, 36, 21);
-      box(DARK, -16 - step, -14, 9, 16, 4); box(DARK, 27 + step, -14, 9, 16, 4);
+      box(DARK, -30 + step, -14, 9, 16, 4); box(DARK, 16 - step, -14, 9, 16, 4); disc('#8FA3AB', -4, -28, 36, 21); box(DARK, -16 - step, -14, 9, 16, 4); box(DARK, 27 + step, -14, 9, 16, 4);
       shape('#5B6F7B', [24, -52, 28, -70, 40, -56]); shape('#5B6F7B', [46, -56, 56, -69, 59, -50]);
       path('#B3C5CE', 'M20 -40Q24 -60 42 -59Q60 -58 72 -34Q58 -22 40 -23Q22 -24 20 -40Z'); path(DARK, 'M30 -48Q44 -54 60 -44L58 -36Q44 -42 32 -38Z'); disc(DARK, 71, -34, 4.5);
     });
-    disc(PALE, 46, -44, 3.2);
-    if (r.food) at(76, -26, 0.5, 0.2, function () { food(r.food, 1, 0); });
-    ctx.restore();
+    disc(PALE, 46, -44, 3.2); if (r.food) at(76, -26, 0.5, 0.2, function () { food(r.food, 1, 0); }); ctx.restore();
   }
 
   function tarp(s, up, t) {
@@ -203,87 +225,129 @@ window.KITCHEN_DRAW = (function () {
     ctx.restore();
   }
 
+
+  // A cook, about 100 tall, with feet at 0,0
+  function cook(c, n, t, calm) {
+    var x = X(c.x), y = Y(c.y), step = c.moving ? Math.sin(t * 19 + n) : 0, busy = c.need > 0.05 && !c.moving, bob = calm ? 0 : c.moving ? -Math.abs(step) * 5 : busy ? Math.sin(t * 24) * 2.5 : Math.sin(t * 2.6 + n) * 1.2, h = c.hand;
+    ctx.fillStyle = 'rgba(17,27,34,0.35)'; ctx.beginPath(); ctx.ellipse(x, y, u * 0.42, u * 0.14, 0, 0, TAU); ctx.fill();
+    ctx.save(); ctx.translate(x, y); ctx.scale(c.face * u * 0.0168, u * 0.0168);
+    outlined(function () {
+      box(DARK, -15 + step * 9, -22, 13, 23, 4); box(DARK, 3 - step * 9, -22, 13, 23, 4);
+      ctx.save(); ctx.translate(0, bob);
+      box(SHIRTS[n], -20, -62, 40, 44, 12); path(CREAM, 'M-8 -52H19V-24Q19 -18 12 -18H-2Q-8 -18 -8 -24Z');
+      disc('#D9A273', 3, -72, 15.5); disc('#5E3D24', -5, -77, 14, 9); disc('#D9A273', 7, -69, 11.5);
+      box(n % 2 ? RUST : NIGHT, -19, -86, 47, 7, 3.5); path(n % 2 ? RUST : NIGHT, 'M-12 -84Q-10 -104 3 -103Q17 -104 18 -84Z'); box(OCHRE, -12, -89, 31, 5);
+      ctx.restore();
+    });
+    ctx.translate(0, bob); disc(DARK, 11, -71, 2); disc(DARK, 17, -71, 2);
+    if (h) at(30, -44, 1, 0, function () {
+      if (h.kind === 'log') outlined(function () { box('#5E3D24', -30, -9, 60, 19, 9); disc('#D9A25A', 27, 0.5, 6, 9); });
+      else if (h.kind === 'dirty') outlined(function () { for (var i = 0; i < h.n; i++) plate(0, 10 - i * 7, 27, true); });
+      else { if (h.plated) outlined(function () { plate(0, 14, 36); }); at(0, h.plated ? -4 : 0, 0.66, 0, function () { food(h.food, h.done, 0); }); if (h.food === 'corn' && !h.prepped) outlined(function () { path('#5F7247', 'M-32 6Q-10 -22 32 -2Q12 20 -32 6Z'); }); }
+    });
+    ctx.save(); ctx.scale(c.face, 1); outlined(function () { disc('#D9A273', c.face * 15, -34, 6.5); disc('#D9A273', c.face * (h ? 40 : 21), h ? -31 : -36, 6.5); }); ctx.restore();
+    ctx.restore();
+    if (busy) { var r = u * 0.36, py = y - u * 2.15; ctx.lineWidth = r * 0.55; ctx.strokeStyle = DARK; ctx.beginPath(); ctx.arc(x, py, r, 0, TAU); ctx.stroke(); ctx.lineWidth = r * 0.36; ctx.strokeStyle = '#FFE3A0'; ctx.beginPath(); ctx.arc(x, py, r, -TAU / 4, -TAU / 4 + TAU * Math.min(1, c.work / c.need)); ctx.stroke(); }
+  }
+
   function order(o, x, y, r) {
     ctx.save(); if (o.done) ctx.globalAlpha = 0.35; at(x, y, r / 58, 0, function () { food(o.food, 1, 0, true); }); ctx.restore();
     if (o.done) { ctx.lineCap = ctx.lineJoin = 'round'; line(NIGHT, r * 0.26, 'M' + (x - r * 0.45) + ' ' + y + 'L' + (x - r * 0.1) + ' ' + (y + r * 0.38) + 'L' + (x + r * 0.52) + ' ' + (y - r * 0.42)); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; }
   }
   function words(string, x, y, size, color, weight, align) { ctx.font = (weight || 700) + ' ' + size + 'px Rokkitt, Rockwell, serif'; ctx.textAlign = align || 'center'; ctx.fillStyle = color; ctx.fillText(string, x, y); }
 
-  // ui: { time, calm, cursor, lift, drag: { from, x, y }, pops, puffs, tarp, shake }
+
+  function parked(s, i, t, calm) {
+    var slot = s.slots[i], k = slot.truck, gap = SIM.MAPS[s.map].slots[s.slots.length], space = (gap[1] - gap[0]) * u, tw = Math.min(space * 0.92, u * 3.1), scale = tw / 216, cx = X(s.slotX(i));
+    if (k) {
+      var going = k.state === 'arriving' || k.state === 'leaving', off = 0, p;
+      if (k.state === 'arriving') { p = 1 - Math.min(1, k.t / 1.2); off = -p * p * (cx + tw); }
+      if (k.state === 'leaving') { p = Math.min(1, k.t / 1.1); off = p * p * (W - cx + tw); }
+      var hurry = k.state === 'waiting' && k.patience < k.wait * 0.3, x = cx - TRUCKS[k.kind].long * scale / 2 + off, bob = calm ? 0 : going ? Math.sin(t * 17 + i) * 1.8 : hurry ? Math.sin(t * 34) * 1.4 : 0;
+      truck(k.kind, x, L.road + 5, scale, (x / (25 * scale)) % TAU, bob, going ? 1 : 0);
+      if (k.state === 'waiting' || k.state === 'eating' || (k.state === 'arriving' && k.t > 0.9)) {
+        var r = Math.min(u * (L.wide ? 0.45 : 0.53), space * 0.95 / 4.9), n = k.orders.length, w = r * 2.25 * n + r * 0.4, h = r * 2.2 + 11, share = Math.max(0, k.patience / k.wait), by = L.road - 104 * scale - h / 2 - 5, shake = hurry && !calm ? Math.sin(t * 38) * 2 : 0;
+        ctx.save(); ctx.translate(shake, 0);
+        ctx.fillStyle = k.state === 'eating' ? OCHRE : hurry && t % 0.5 < 0.25 ? '#F2A68C' : CREAM; ctx.beginPath(); ctx.roundRect(cx - w / 2, by - h / 2, w, h, r * 0.5); ctx.moveTo(cx + 6, by + h / 2 - 1); ctx.lineTo(cx, by + h / 2 + 7); ctx.lineTo(cx - 6, by + h / 2 - 1); ctx.fill();
+        k.orders.forEach(function (o, m) { order(o, cx + (m - (n - 1) / 2) * r * 2.25, by - 5, r); });
+        if (k.state !== 'eating') { box(NIGHT, cx - w / 2 + 6, by + h / 2 - 13, w - 12, 8, 4); box(share < 0.3 ? RED : share < 0.6 ? OCHRE : '#7E9A5B', cx - w / 2 + 6, by + h / 2 - 13, Math.max(8, (w - 12) * share), 8, 4); }
+        ctx.restore();
+      }
+    }
+    if (slot.dirty) outlined(function () { for (var d = 0; d < slot.dirty; d++) plate(cx + tw * 0.36, L.road + u * 0.42 - d * u * 0.12, u * 0.36, true); });
+  }
+  function words(string, x, y, size, color, weight, align) { ctx.font = (weight || 700) + ' ' + size + 'px Rokkitt, Rockwell, serif'; ctx.textAlign = align || 'center'; ctx.fillStyle = color; ctx.fillText(string, x, y); }
+  // Where a target is on screen
+  function point(s, t) {
+    if (t.type === 'grill') return { x: L.sx(t.i), y: L.grate - L.spot * 0.42 }; if (t.type === 'fire') return { x: L.x, y: L.ground - L.spot * 0.2 }; if (t.type === 'truck') return { x: X(s.slotX(t.i)), y: L.road + u * 0.1 };
+    if (t.type === 'raccoon') { var r = s.raccoons.find(function (r) { return r.id === t.id; }); return r ? { x: X(r.x), y: Y(r.y) - u * 0.3 } : null; }
+    if (t.type === 'walk') return { x: X(t.x), y: Y(t.y) }; var p = SIM.MAPS[s.map].places[t.type].at; return { x: X(p[0]), y: Y(p[1]) };
+  }
+
+  // ui: { time, calm, me, pops, puffs, tarp, shake, hints, playing }
   function draw(s, ui) {
-    var t = ui.time, u = L.spot, c = s.convoy, scale = L.tw / 216, i;
+    var t = ui.time, i, key = s.map + s.menu().join(); if (key !== backKey) { backdrop(s); backKey = key; }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.drawImage(back, 0, 0, W, H);
     ctx.save(); if (ui.shake) ctx.translate(Math.sin(t * 60) * ui.shake * 5, 0);
+    var glow = Math.max(0.05, s.fire / 100) * (ui.calm ? 1 : 0.95 + Math.sin(t * 9) * 0.05), lx = L.x + s.wind * u * 0.8, reach = u * (3.2 + s.fire / 22), light = ctx.createRadialGradient(lx, L.grate, u * 0.3, lx, L.grate, reach);
+    light.addColorStop(0, 'rgba(240,160,58,' + 0.55 * glow + ')'); light.addColorStop(0.5, 'rgba(224,140,48,' + 0.22 * glow + ')'); light.addColorStop(1, 'rgba(224,140,48,0)'); ctx.fillStyle = light; ctx.fillRect(0, 0, W, H);
+    if (s.wet > 0) { ctx.fillStyle = 'rgba(17,27,34,' + 0.15 * s.wet + ')'; ctx.fillRect(0, 0, W, H); }
 
-    // Firelight on the ground and the trucks
-    var glow = Math.max(0.05, s.fire / 100) * (ui.calm ? 1 : 0.95 + Math.sin(t * 9) * 0.05), lx = L.x + s.wind * u * 0.6, reach = u * (2.2 + s.fire / 26), light = ctx.createRadialGradient(lx, L.grate, u * 0.3, lx, L.grate, reach);
-    light.addColorStop(0, 'rgba(240,160,58,' + 0.62 * glow + ')'); light.addColorStop(0.5, 'rgba(224,140,48,' + 0.26 * glow + ')'); light.addColorStop(1, 'rgba(224,140,48,0)');
-    ctx.fillStyle = light; ctx.fillRect(0, 0, W, H);
-    if (s.wet > 0) { ctx.fillStyle = 'rgba(17,27,34,' + 0.3 * s.wet + ')'; ctx.fillRect(0, 0, W, H); }
+    // Moving trucks pass behind parked ones
+    s.slots.forEach(function (x, n) { if (x.truck && x.truck.state === 'leaving') parked(s, n, t, ui.calm); }); s.slots.forEach(function (x, n) { if (!x.truck || x.truck.state !== 'leaving') parked(s, n, t, ui.calm); });
 
-    if (c) {
-      var off = 0, going = c.state !== 'parked';
-      if (c.state === 'arriving') { var k = 1 - Math.min(1, c.t / 2); off = -k * k * (W + L.tw); }
-      if (c.state === 'leaving') { var g = Math.min(1, c.t / 2.2); off = g * g * (W + L.tw * 1.6); }
-      for (i = 2; i >= 0; i--) {
-        var x = L.truckX(i) - TRUCKS[i].long * scale / 2 + off;
-        truck(i, x, L.road + 6, scale, (x / (25 * scale)) % TAU, going && !ui.calm ? Math.sin(t * 17 + i) * 1.6 : 0, going ? 1 : 0);
-      }
-      // What each truck ordered
-      if (c.state !== 'leaving') {
-        var pop = c.state === 'parked' ? 1 : Math.max(0, (c.t - 1.3) / 0.7), r = Math.min(L.tw * 0.2, 27);
-        if (pop > 0) c.trucks.forEach(function (orders, n) {
-          var bx = L.truckX(n), w = r * 2.25 * orders.length + r * 0.35, h = r * 2.35, by = L.road - 106 * scale - h / 2 - 8, all = orders.every(function (o) { return o.done; });
-          ctx.save(); ctx.translate(bx, by + h / 2); ctx.scale(pop, pop); ctx.translate(-bx, -by - h / 2);
-          ctx.fillStyle = all ? OCHRE : CREAM; ctx.beginPath(); ctx.roundRect(bx - w / 2, by - h / 2, w, h, r * 0.6); ctx.moveTo(bx + 7, by + h / 2 - 1); ctx.lineTo(bx, by + h / 2 + 8); ctx.lineTo(bx - 7, by + h / 2 - 1); ctx.fill();
-          orders.forEach(function (o, m) { order(o, bx + (m - (orders.length - 1) / 2) * r * 2.25, by, r); });
-          ctx.restore();
-        });
-      }
-    }
+    // Clean plates by the tub
+    var tub = SIM.MAPS[s.map].places.wash.at, px = X(tub[0]) + u * 0.95, py = Y(tub[1]) + u * 0.45; px = Math.min(px, W - u * 0.4);
+    outlined(function () { for (var d = 0; d < s.plates; d++) plate(px, py - d * u * 0.1, u * 0.32); }); words(s.plates, px, py - s.plates * u * 0.1 - u * 0.12, 17, s.plates ? CREAM : '#FF9A7F', 800);
+    s.sparks.forEach(function (f) { var p = point(s, { type: f.at }); flame(p.x, p.y + u * 0.4, u * (0.95 + f.t * 0.03), t); });
 
-    flames(s, t, ui.calm);
-    // The grill. Each stretch of it glows as hot as it cooks.
-    outlined(function () { [-1, 1].forEach(function (d) { line('#5B6F7B', u * 0.06, 'M' + (L.x + d * u * 2.08) + ' ' + L.ground + 'L' + (L.x + d * u * 2.08) + ' ' + L.grate); }); box('#5B6F7B', L.x - u * 2.16, L.grate - u * 0.03, u * 4.32, u * 0.1, u * 0.05); });
-    for (i = 0; i < SIM.SPOTS; i++) { var hot = s.heat(i); box(hot > 1.35 ? RED : mix(DARK, OCHRE, Math.min(1, hot / 1.3)), L.sx(i) - u * 0.46, L.grate - u * 0.015, u * 0.92, u * 0.07, u * 0.03); }
+    // Where everyone is going
+    s.cooks.forEach(function (c, n) { c.plan.forEach(function (g, order) { var p = point(s, g); if (!p) return; ctx.globalAlpha = n === ui.me ? (order ? 0.55 : 1) : 0.35; ctx.strokeStyle = n === ui.me ? PALE : SHIRTS[n]; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, g.type === 'walk' ? u * 0.22 : u * (order ? 0.6 : 0.8), 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }); });
 
-    s.grill.forEach(function (item, n) {
-      var x = L.sx(n), y = L.grate - u * 0.42, held = ui.drag && ui.drag.from === n && ui.drag.moved, stage = item && s.stage(item);
-      if (ui.keys && ui.cursor === n) { ctx.strokeStyle = OCHRE; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(x - u * 0.5, y - u * 0.5, u, u, u * 0.16); ctx.stroke(); }
-      if (ui.drag && ui.drag.moved && ui.drag.over === n && !held) { ctx.fillStyle = 'rgba(243,230,203,0.28)'; ctx.beginPath(); ctx.roundRect(x - u * 0.5, y - u * 0.5, u, u, u * 0.16); ctx.fill(); }
-      if (!item) return;
-      if (held) { x = ui.drag.x; y = ui.drag.y - u * 0.35; }
-      if (ui.keys && ui.lift && ui.cursor === n) y -= u * 0.16;
-      var wanted = stage !== 'raw' && stage !== 'burnt' && s.wants(item.food) >= 0, bounce = wanted && !ui.calm ? Math.abs(Math.sin(t * 5)) * u * 0.05 : 0;
-      disc(stage === 'raw' || stage === 'burnt' ? 'rgba(17,27,34,0.72)' : wanted ? OCHRE : 'rgba(60,83,97,0.95)', x, y - bounce, u * 0.42);
-      ring(x, y - bounce, u * 0.42, item, s);
-      at(x, y - bounce, u / 158, 0, function () { food(item.food, item.done, stage === 'burnt' ? 1 : 0); });
-      if (stage === 'burnt') { ctx.lineCap = 'round'; line(RED, u * 0.07, 'M' + (x + u * 0.2) + ' ' + (y - u * 0.4) + 'L' + (x + u * 0.38) + ' ' + (y - u * 0.22) + 'M' + (x + u * 0.38) + ' ' + (y - u * 0.4) + 'L' + (x + u * 0.2) + ' ' + (y - u * 0.22)); ctx.lineCap = 'butt'; }
-    });
-
-    L.raccoon = null; if (s.raccoon) raccoon(s.raccoon, t);
+    var things = s.cooks.map(function (c, n) { return { y: c.y, paint: function () { cook(c, n, t, ui.calm); } }; }).concat(s.raccoons.map(function (r) { return { y: r.y, paint: function () { raccoon(r, t); } }; }));
+    things.push({ y: SIM.MAPS[s.map].fire.y + 0.9, paint: function () { hearth(s, t, ui); } });
+    things.sort(function (a, b) { return a.y - b.y; }).forEach(function (o) { o.paint(); });
     tarp(s, ui.tarp, t);
 
+    // Where the thing in your hands can go
+    ui.hints.forEach(function (g) { var p = point(s, g); if (!p) return; var y = p.y - u * (g.type === 'truck' ? 0.55 : 0.95) - (ui.calm ? 0 : Math.abs(Math.sin(t * 5)) * 7), z = u * 0.24; outlined(function () { shape(OCHRE, [p.x - z, y - z, p.x + z, y - z, p.x, y + z * 0.6]); }); });
     ui.puffs.forEach(function (p) { ctx.globalAlpha = 0.5 * (1 - p.age / p.life); disc(p.color, p.x, p.y, p.r * (1 + p.age)); }); ctx.globalAlpha = 1;
     if (s.wet > 0) {
-      ctx.strokeStyle = 'rgba(179,197,206,' + 0.55 * s.wet + ')'; ctx.lineWidth = 1.6; ctx.beginPath();
-      var n = Math.round(W / 9), under = ui.tarp > 0.5 ? L.grate - u * 1.1 : Infinity, slant = 5 + s.wind * 9;
-      for (i = 0; i < n; i++) { var rx = hash(i) * (W + 40) - 20, ry = ((hash(i + 300) + t * (ui.calm ? 0.35 : 1.25)) % 1) * L.bottom; if (ry > under && Math.abs(rx - L.x) < u * 2.45) continue; ctx.moveTo(rx, ry); ctx.lineTo(rx + slant, ry + 15); }
+      ctx.strokeStyle = 'rgba(179,197,206,' + 0.55 * s.wet + ')'; ctx.lineWidth = 1.6; ctx.beginPath(); var n = Math.round(W / 8), slant = 5 + s.wind * 9;
+      for (i = 0; i < n; i++) { var rx = hash(i) * (W + 40) - 20, ry = ((hash(i + 300) + t * (ui.calm ? 0.35 : 1.25)) % 1) * H; if (ui.tarp > 0.5 && ry > L.grate - L.spot && ry < L.ground && Math.abs(rx - L.x) < L.spot * 2.3) continue; ctx.moveTo(rx, ry); ctx.lineTo(rx + slant, ry + 15); }
       ctx.stroke();
     }
-    // Who's next, so you can start early
-    var next = s.next();
-    if (next && ui.playing) {
-      var list = next.orders.reduce(function (a, b) { return a.concat(b); }, []), q = Math.min(13, W / 34), nx = 16 + (L.side || 0), ny = L.top + q + 5;
-      words('Next', nx, ny + 5, 17, CREAM, 700, 'left'); var after = nx + 42;
-      list.forEach(function (f, m) { disc(CREAM, after + q + m * q * 2.2, ny, q); at(after + q + m * q * 2.2, ny, q / 62, 0, function () { food(f, 1, 0, true); }); });
+    // The next trucks and what they'll want
+    if (ui.playing && s.queue.length) {
+      var q = L.wide ? Math.min(12, u * 0.33) : 12, nx = L.wide ? 14 : 60, ny = L.top + q + 2; if (!L.wide) words('Next', 16, ny + 6, 17, CREAM, 700, 'left');
+      s.queue.slice(0, 3).forEach(function (k) {
+        var wide = k.orders.length * q * 2.1 + 6; box(k.kind === 0 ? OCHRE : CREAM, nx, ny - q, wide, q * 2, q); k.orders.forEach(function (o, m) { at(nx + 3 + q * 1.05 + m * q * 2.1, ny, q / 62, 0, function () { food(o.food, 1, 0, true); }); });
+        if (L.wide) ny += q * 2 + 4; else nx += wide + 6;
+      });
     }
-    ui.pops.forEach(function (p) { ctx.globalAlpha = Math.min(1, (p.life - p.age) * 3); var py = p.y - p.age * 34; ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = DARK; ctx.font = '800 23px Rokkitt, Rockwell, serif'; ctx.textAlign = 'center'; ctx.strokeText(p.text, p.x, py); words(p.text, p.x, py, 23, p.color || '#FFE3A0', 800); }); ctx.globalAlpha = 1;
+    ui.pops.forEach(function (p) { ctx.globalAlpha = Math.min(1, (p.life - p.age) * 3); var py = p.y - p.age * 34, z = 21; ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = DARK; ctx.font = '800 ' + z + 'px Rokkitt, Rockwell, serif'; ctx.textAlign = 'center'; var half = ctx.measureText(p.text).width / 2 + 6, x = Math.max(half, Math.min(W - half, p.x)); ctx.strokeText(p.text, x, py); words(p.text, x, py, z, p.color || '#FFE3A0', 800); }); ctx.globalAlpha = 1;
     ctx.restore();
   }
-  // A small picture for a crate button
-  function icon(canvas, name) {
-    var keep = ctx, was = ratio; ctx = canvas.getContext('2d'); ratio = 2; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.translate(canvas.width / 2, canvas.height / 2); ctx.scale(canvas.width / 112, canvas.width / 112); food(name, 0.1, 0); ctx = keep; ratio = was;
+  function hearth(s, t, ui) {
+    var z = L.spot, i; flames(s, t, ui.calm);
+    outlined(function () { [-1, 1].forEach(function (d) { line('#5B6F7B', z * 0.06, 'M' + (L.x + d * z * 2.08) + ' ' + L.ground + 'L' + (L.x + d * z * 2.08) + ' ' + L.grate); }); box('#5B6F7B', L.x - z * 2.16, L.grate - z * 0.03, z * 4.32, z * 0.1, z * 0.05); });
+    for (i = 0; i < SIM.SPOTS; i++) { var hot = s.heat(i); box(hot > 1.35 ? RED : mix(DARK, OCHRE, Math.min(1, hot / 1.3)), L.sx(i) - z * 0.46, L.grate - z * 0.015, z * 0.92, z * 0.07, z * 0.03); }
+    s.grill.forEach(function (item, n) {
+      if (!item) return;
+      var x = L.sx(n), stage = s.stage(item), wanted = stage !== 'raw' && stage !== 'burnt' && s.slots.some(function (_, k) { return s.wants(k, item.food); }), y = L.grate - z * 0.42 - (wanted && !ui.calm ? Math.abs(Math.sin(t * 5)) * z * 0.05 : 0);
+      disc(stage === 'raw' || stage === 'burnt' ? 'rgba(17,27,34,0.78)' : wanted ? OCHRE : SLATE, x, y, z * 0.42); ring(x, y, z * 0.42, item, s);
+      at(x, y, z / 158, 0, function () { food(item.food, item.done, stage === 'burnt' ? 1 : 0); });
+      if (stage === 'burnt') { ctx.lineCap = 'round'; line(RED, z * 0.07, 'M' + (x + z * 0.2) + ' ' + (y - z * 0.4) + 'L' + (x + z * 0.38) + ' ' + (y - z * 0.22) + 'M' + (x + z * 0.38) + ' ' + (y - z * 0.4) + 'L' + (x + z * 0.2) + ' ' + (y - z * 0.22)); ctx.lineCap = 'butt'; }
+    });
   }
-  return { size: size, draw: draw, icon: icon, where: function () { return L; } };
+
+  function hit(s, x, y) {
+    var m = SIM.MAPS[s.map], wx = (x - L.ox) / u, wy = (y - L.oy) / u, best = null, least = Infinity, gap = m.slots[s.slots.length], room = (gap[1] - gap[0]) / 2;
+    s.raccoons.forEach(function (r) { var d = Math.hypot(X(r.x) - x, Y(r.y) - u * 0.3 - y); if (r.state !== 'running' && d < Math.max(28, u * 0.85) && d < least) { least = d; best = { type: 'raccoon', id: r.id }; } }); if (best) return best;
+    if (wy < m.serve + 0.25) { for (var i = 0; i < gap.length; i++) if (Math.abs(wx - gap[i]) < room) return { type: 'truck', i: i }; }
+    var side = m.fire.wide * 2 + 0.1; if (Math.abs(wx - m.fire.x) < side && wy > m.fire.y - 1.15 && wy < m.fire.y + 1.25) return wy < m.fire.y + 0.45 ? { type: 'grill', i: Math.max(0, Math.min(3, Math.round((wx - m.fire.x) / m.fire.wide + 1.5))) } : { type: 'fire' };
+    Object.keys(m.places).forEach(function (name) { var p = m.places[name].at, d = Math.hypot(wx - p[0], wy - p[1]); if (d < Math.max(1.2, 24 / u) && d < least) { least = d; best = { type: name }; } });
+    return best || { type: 'walk', x: wx, y: wy };
+  }
+  return { size: size, draw: draw, hit: hit, point: point, where: function () { return L; }, unit: function () { return u; } };
 })();
