@@ -3,43 +3,48 @@
 //     game: 'convoy',                        // picks the tracks, from GAMES below
 //     level: function () { return 1; },      // how much music right now: 1 while playing, about 0.5 between rounds, 0 when paused or on the start screen
 //     muted: SOUND.muted, mute: toggleSound, // the game's own mute
-//     pause: pause                           // V pauses the game, then opens the window
+//     pause: pause,                          // V pauses the game, then opens the window
+//     pace: function () { return 1; },       // optional: how fast to play it, about 0.95 to 1.2. The notes stay the same
+//     hurry: function () { return false; }   // optional: true while time is nearly up, for a game with a `hurry` track
 //   })
 //   CONVOY_MUSIC.effects(ctx)   what a game's sound.js connects to instead of ctx.destination, so the Effects slider works
+//   CONVOY_MUSIC.key()          the key of the song that's playing, like 'C', or '' if it isn't known
 //   CONVOY_MUSIC.open()         the volume window. A button with data-volume opens it by itself
 //   CONVOY_MUSIC.choices(), pad(i) and move(way)   for controllers. All answer nothing while the window is closed. pad.js already asks
 // Both volumes are shared by every game. If a track can't be loaded, the game just goes without.
 window.CONVOY_MUSIC = (function () {
   'use strict';
   var FOLDER = new URL('music/', document.currentScript.src).href;
-  // Where each came from is in music-credits.md. All are about as loud as each other.
+  // Where each came from is in music-credits.md. All are about as loud as each other. A third word is the key, for games that play along.
   var TRACKS = {
     'still-pickin': ['Still Pickin', 'Kevin MacLeod'], 'folk-song': ['Folk Song', 'Brian Boyko'], 'jethro-on-the-run': ['Jethro on the Run', 'Kevin MacLeod'], 'country-bumpkin': ['Country Bumpkin', 'Beetlemuse'],
     'snow-drift': ['Snow Drift', 'Holizna'], 'first-snow': ['First Snow', 'Holizna'], 'blue-skies': ['Blue Skies', 'Holizna'], '2-hour-delay': ['2 Hour Delay', 'Holizna'],
     'ukulele-island': ['Happy Ukelele Island', 'Tarush Singhal'], 'weekly-fair': ['The Weekly Fair', 'Komiku'], 'on-a-scooter': ['Poupi on a Scooter', 'Komiku'],
     'back-home': ['Back Home', 'BaDoink'], 'smooth-country-rock': ['Smooth Country Rock', 'BaDoink'], 'waterford': ['Waterford', 'Kevin MacLeod'],
-    'faraway': ['Faraway', 'obscure music'], 'calm-fireplace': ['Calm Fireplace', 'ShggothSlave'], 'un-desert': ['Un désert', 'Komiku'], 'wooden-inn': ['Wooden Inn', 'Indieteur'],
-    'barque-sur-le-lac': ['Barque sur le lac', 'Komiku'], 'de-lherbe-sous-les-pieds': ['De l’herbe sous les pieds', 'Komiku'], 'chill-out-theme': ['Chill Out Theme', 'Komiku'], 'etirwer': ['Etirwer', 'Kistol'],
-    'banjo-song': ['Banjo Song', 'Prime45'], 'drunken-saloon': ['Drunken Saloon', 'iamoneabe'], 'no-country-for-old-alex': ['No Country for Old Alex', 'Pro Sensory'],
+    'dreaming-of-you': ['Dreaming of You', 'Komiku'], 'shimmering-guitar': ['Shimmering Guitar', 'bassimat'],
+    'barque-sur-le-lac': ['Barque sur le lac', 'Komiku'], 'de-lherbe-sous-les-pieds': ['De l’herbe sous les pieds', 'Komiku'], 'keepin-the-pace': ['Keepin’ the Pace', 'noel.wav'], 'morning-breeze': ['Morning Breeze', 'noel.wav'], 'letting-go-of-the-past': ['Letting Go of the Past', 'Holizna'],
+    'drunken-saloon': ['Drunken Saloon', 'iamoneabe'], 'no-country-for-old-alex': ['No Country for Old Alex', 'Pro Sensory'],
     'scaling-up': ['Scaling Up', 'Ruskerdax'], 'a-cup-of-tea': ['A Cup of Tea', 'TAD'], 'cue': ['Cue', 'TAD'], 'countryside': ['Countryside', 'TAD'],
     'apple-cider': ['Apple Cider', 'Zane Little Music'], 'down-the-river': ['Down the River', 'Komiku'], 'joy-ride': ['Joy Ride', 'Pro Sensory'], 'fouler-lhorizon': ['Fouler l’horizon', 'Komiku'], 'gone-fishin': ['Gone Fishin’', 'Memoraphile'], 'champ-de-tournesol': ['Champ de tournesol', 'Komiku'], 'a-small-fire': ['A Small Fire Will Do', 'Trex0n'],
-    'hillbilly-swing': ['Hillbilly Swing', 'Kevin MacLeod'], 'la-montagne': ['La Montagne', 'Komiku'], 'acoustic-rock': ['Acoustic Rock', 'BaDoink'],
+    'hillbilly-swing': ['Hillbilly Swing', 'Kevin MacLeod'], 'acoustic-rock': ['Acoustic Rock', 'BaDoink'],
+    'goodnightmare': ['Goodnightmare', 'Kevin MacLeod', 'C'], 'jungle-break': ['Jungle Break', 'CVLTIV8R', 'A#'], 'action-rocker': ['Action Rocker', 'BaDoink', 'D'], 'soft-reset': ['Soft Reset', 'Holizna', 'G#'],
     'sunny-side-up': ['Sunny Side Up', 'Pro Sensory'], 'banjo-something': ['Banjo Something', 'G_P'], 'country': ['Country', 'Pro Sensory']
   };
   // `rest` is the quiet between two tracks, in seconds. Calm games get more of it.
   // `soft` turns the music down in games without engines, so it doesn't drown their clicks and thumps.
+  // The first track is the favourite, so it plays first. `hurry` is played instead while time is nearly up, and goes round and round between the two times in `loop`.
   var GAMES = {
-    'convoy': { rest: 2, tracks: ['still-pickin', 'folk-song', 'jethro-on-the-run', 'country-bumpkin'] },
-    'hold-the-pass': { rest: 4, soft: 0.7, tracks: ['snow-drift', 'first-snow', 'blue-skies', '2-hour-delay'] },
-    'mind-the-gap': { rest: 2, soft: 0.7, tracks: ['ukulele-island', 'weekly-fair', 'on-a-scooter'] },
-    'switchback': { rest: 2, tracks: ['back-home', 'smooth-country-rock', 'waterford'] },
-    'last-light': { rest: 10, tracks: ['faraway', 'calm-fireplace', 'un-desert', 'wooden-inn'] },
-    'trail-boss': { rest: 8, soft: 0.5, tracks: ['barque-sur-le-lac', 'de-lherbe-sous-les-pieds', 'chill-out-theme', 'etirwer'] },
-    'winch-out': { rest: 8, tracks: ['banjo-song', 'drunken-saloon', 'no-country-for-old-alex'] },
-    'supply-line': { rest: 6, soft: 0.5, tracks: ['scaling-up', 'a-cup-of-tea', 'cue', 'countryside'] },
-    'trail-crew': { rest: 8, soft: 0.8, tracks: ['apple-cider', 'down-the-river', 'joy-ride', 'fouler-lhorizon', 'gone-fishin', 'champ-de-tournesol', 'a-small-fire'] },
-    'powder-day': { rest: 2, soft: 0.6, tracks: ['hillbilly-swing', 'la-montagne', 'acoustic-rock'] },
-    'camp-kitchen': { rest: 2, tracks: ['sunny-side-up', 'banjo-something', 'country'] }
+    'convoy': { rest: 2, tracks: ['folk-song', 'jethro-on-the-run', 'country-bumpkin'] },
+    'hold-the-pass': { rest: 4, soft: 0.7, tracks: ['blue-skies', 'snow-drift', 'first-snow', '2-hour-delay'] },
+    'mind-the-gap': { rest: 2, soft: 0.7, tracks: ['ukulele-island', 'weekly-fair', 'on-a-scooter', 'hillbilly-swing'] },
+    'switchback': { rest: 2, tracks: ['smooth-country-rock', 'back-home', 'waterford'] },
+    'last-light': { rest: 10, tracks: ['barque-sur-le-lac', 'shimmering-guitar', 'de-lherbe-sous-les-pieds', 'dreaming-of-you'] },
+    'trail-boss': { rest: 8, soft: 0.5, tracks: ['a-cup-of-tea', 'letting-go-of-the-past', 'keepin-the-pace', 'morning-breeze'] },
+    'winch-out': { rest: 8, tracks: ['still-pickin', 'drunken-saloon', 'no-country-for-old-alex'] },
+    'supply-line': { rest: 6, soft: 0.5, tracks: ['scaling-up', 'cue', 'countryside'] },
+    'trail-crew': { rest: 8, soft: 0.8, tracks: ['apple-cider', 'gone-fishin', 'down-the-river', 'joy-ride', 'fouler-lhorizon', 'champ-de-tournesol', 'a-small-fire'] },
+    'powder-day': { rest: 2, soft: 0.9, tracks: ['goodnightmare', 'action-rocker', 'jungle-break', 'soft-reset'] },
+    'camp-kitchen': { rest: 2, tracks: ['acoustic-rock', 'sunny-side-up', 'country'], hurry: 'banjo-something', loop: [0.2, 44.51] }
   };
 
   // ---------- The two volumes ----------
@@ -112,19 +117,59 @@ window.CONVOY_MUSIC = (function () {
   // On a first visit sw.js isn't listening yet, so ask it to keep a copy for playing offline.
   function keep(url) { var sw = navigator.serviceWorker; if (sw && !sw.controller) sw.getRegistration().then(function (r) { if (r && r.active) r.active.postMessage({ keep: [url] }); }).catch(function () {}); }
 
+  // The hurry music. It's kept ready beside the song, so it can cut in at once and the song can carry on after.
+  var rush = null, rushGain = null, rushing = null, rushEnd = 0, rushAsked = 0;
+  function prepare() {
+    var name = GAMES[page.game].hurry, url = FOLDER + name + '.mp3';
+    rushAsked = performance.now();
+    fetch(url).then(function (a) { if (!a.ok) throw 0; return a.arrayBuffer(); }).then(function (b) { keep(url); return new Promise(function (yes, no) { ac.decodeAudioData(b, yes, no); }); }).then(function (b) { rush = b; }).catch(function () {});
+  }
+  // How loud the song should be, from 0 to 1: nothing while the hurry music plays.
+  function hurry(want, now) {
+    var g = GAMES[page.game];
+    if (!g.hurry || !page.hurry || !ac) return 1;
+    var close = want === 1 && !shown() && !!safe(page.hurry);
+    if (!rush) { if ((close || el.currentTime > 5) && (!rushAsked || now - rushAsked > 30000)) prepare(); return 1; }
+    if (close) rushEnd = now + 3000; // Long enough that it never flickers on and off.
+    if (now < rushEnd && want === 1 && !shown()) {
+      if (!rushing) {
+        rushGain = ac.createGain(); rushGain.gain.value = 0; rushGain.connect(ac.destination);
+        rushing = ac.createBufferSource(); rushing.buffer = rush; rushing.loop = true; rushing.loopStart = g.loop[0]; rushing.loopEnd = g.loop[1]; rushing.connect(rushGain); rushing.start(0, g.loop[0]);
+      }
+      rushGain.gain.setTargetAtTime(loud(), ac.currentTime, 0.06);
+      return 0;
+    }
+    calm(); return 1;
+  }
+  function calm() {
+    if (!rushing) return;
+    rushGain.gain.setTargetAtTime(0, ac.currentTime, 0.15); rushing.stop(ac.currentTime + 1); rushing = null; rushEnd = 0;
+  }
+  // Speeds up and slows down a little at a time. Straight from a folder there's no hurry music, so the song hurries instead.
+  function pace() {
+    var to = shown() ? 1 : page.pace ? safe(page.pace) || 1 : direct && page.hurry && safe(page.hurry) ? 1.15 : 1, is = el.playbackRate;
+    to = Math.max(0.8, Math.min(1.25, to));
+    if (Math.abs(to - is) > 0.015) el.playbackRate = Math.abs(to - is) < 0.04 ? to : is + (to - is) * 0.3;
+  }
+
   function loud() { return gain('music') * (GAMES[page.game].soft || 1); }
   function tick() {
     if (!ready) { if (page && !el && navigator.userActivation && navigator.userActivation.hasBeenActive && wanted()) wake(); return; } // Started with a controller.
     var now = performance.now(), want = wanted();
     if (want && !stopped) {
       fadeOut = 0;
+      var share = hurry(want, now);
       if (!current) { if (!loading && now > restUntil) fetchTrack(); return; }
       if (el.paused && !el.ended) {
         if (ac && ac.state !== 'running') ac.resume().catch(function () {});
         el.play().then(function () { misses = 0; }, function (e) { if (e && e.name === 'NotAllowedError') stopped = true; });
       }
-      if (ac) fader.gain.setTargetAtTime(want * loud(), ac.currentTime, shown() ? 0.05 : 0.5); else el.volume = want * loud();
-    } else if (!el.paused) {
+      pace();
+      if (ac) fader.gain.setTargetAtTime(want * loud() * share, ac.currentTime, shown() ? 0.05 : share ? 0.5 : 0.1); else el.volume = want * loud();
+      return;
+    }
+    calm();
+    if (!el.paused) {
       if (!fadeOut) { fadeOut = now; if (ac) fader.gain.setTargetAtTime(0, ac.currentTime, 0.12); else el.volume = 0; }
       if (document.hidden || now - fadeOut > 500) { fadeOut = 0; asked = true; el.pause(); setTimeout(function () { asked = false; }, 50); if (ac) ac.suspend().catch(function () {}); }
     }
@@ -215,10 +260,11 @@ window.CONVOY_MUSIC = (function () {
   }
 
   return {
-    start: function (o) { page = o; list = GAMES[o.game].tracks; at = Math.floor(Math.random() * list.length); },
+    key: function () { return el && !el.paused && current && TRACKS[current][2] || ''; },
+    start: function (o) { page = o; list = GAMES[o.game].tracks; at = 0; },
     effects: effects, open: open, choices: choices, pad: pad, move: move, set: set,
     // For tests.
-    get now() { return { playing: !!(el && ready && current && !el.paused), track: current, time: el ? el.currentTime : 0, loudness: fader ? fader.gain.value : el ? el.volume : 0, volume: { music: volume.music, effects: volume.effects }, open: shown(), wanted: wanted() }; },
+    get now() { return { playing: !!(el && ready && current && !el.paused), track: current, time: el ? el.currentTime : 0, hurrying: !!rushing, hurryReady: !!rush, rate: el ? el.playbackRate : 1, loudness: fader ? fader.gain.value : el ? el.volume : 0, volume: { music: volume.music, effects: volume.effects }, open: shown(), wanted: wanted() }; },
     GAMES: GAMES, TRACKS: TRACKS
   };
 })();

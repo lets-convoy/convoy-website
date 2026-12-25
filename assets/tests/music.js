@@ -20,7 +20,7 @@ var focus = function (p) { return p.evaluate(function () { var e = document.acti
 function files() {
   var src = fs.readFileSync(path.join(pretend.root, 'assets/music.js'), 'utf8'), credits = fs.readFileSync(path.join(pretend.root, 'assets/music-credits.md'), 'utf8'), folder = path.join(pretend.root, 'assets/music');
   var names = Object.keys(vm.runInNewContext('(' + /var TRACKS = (\{[\s\S]*?\n  \});/.exec(src)[1] + ')')), games = vm.runInNewContext('(' + /var GAMES = (\{[\s\S]*?\n  \});/.exec(src)[1] + ')');
-  var used = [].concat.apply([], Object.keys(games).map(function (g) { return games[g].tracks; })), there = fs.readdirSync(folder).map(function (f) { return f.replace('.mp3', ''); });
+  var used = [].concat.apply([], Object.keys(games).map(function (g) { return games[g].tracks.concat(games[g].hurry || []); })), there = fs.readdirSync(folder).map(function (f) { return f.replace('.mp3', ''); });
   check(names.every(function (n) { return there.indexOf(n) >= 0 && used.indexOf(n) >= 0; }) && there.every(function (n) { return names.indexOf(n) >= 0; }) && used.every(function (n) { return names.indexOf(n) >= 0; }), names.length + ' tracks: each has a file and a game, and nothing is left over');
   check(names.every(function (n) { return credits.indexOf('`' + n + '`') >= 0; }), 'every track is in music-credits.md');
 }
@@ -92,10 +92,32 @@ function files() {
     await p.evaluate(function () { window.PLAYER.pause(); }); await p.waitForTimeout(900); check(!(await now(p)).playing, name + 'paused from outside, it stays paused'); await p.keyboard.press('ArrowRight'); check(await until(p, function (v) { return v.playing; }), name + 'until the next press');
     check(!p.errors.length, name + 'no errors ' + p.errors.join(' | ')); await p.context().close();
   }
+  // Music that follows the game.
+  async function kitchen() {
+    var p = await site.open(SITE + 'games/camp-kitchen/index.html', { init: INIT }), name = 'camp-kitchen, in a hurry: ';
+    await begin(p, 'camp-kitchen'); check(await until(p, function (v) { return v.hurryReady; }, 12000), name + 'the hurry music is ready before it’s needed'); check(!(await now(p)).hurrying, name + 'and waits');
+    await p.evaluate(function () { window.TRUCK = { state: 'waiting', kind: 'jeep', wait: 1e9, patience: 1 }; KITCHEN_GAME.sim().slots.some = function (f) { return f({ truck: TRUCK }); }; });
+    var v = await until(p, function (v) { return v.hurrying && v.loudness < 0.02 && v.playing; }); check(v, name + 'it takes over when someone is about to leave');
+    await p.keyboard.press('KeyP'); check(await until(p, function (v) { return !v.hurrying && !v.playing; }), name + 'pausing stops it'); await p.keyboard.press('KeyP'); check(await until(p, function (v) { return v.hurrying; }), name + 'and carrying on brings it back');
+    await p.evaluate(function () { TRUCK.patience = 1e9; }); check(await until(p, function (v) { return !v.hurrying && v.loudness > 0.1; }, 8000), name + 'the song comes back afterwards');
+    check(!p.errors.length, name + 'no errors ' + p.errors.join(' | ')); await p.context().close();
+  }
+  async function skis() {
+    var p = await site.open(SITE + 'games/powder-day/index.html', { init: INIT }), name = 'powder-day, speeding up: ';
+    await begin(p, 'powder-day'); await until(p, function (v) { return v.playing; });
+    check((await now(p)).rate === 1, name + 'normal speed while building');
+    for (var i = 0; i < 30 && await p.evaluate(function () { return POWDER_GAME.state; }) !== 'ski'; i++) { await p.evaluate(function () { var b = [document.getElementById('next'), document.getElementById('auto'), document.getElementById('done')].filter(function (b) { return b && b.offsetWidth; }); b.forEach(function (x) { if (x.offsetWidth) x.click(); }); }); await p.waitForTimeout(300); }
+    var at = async function (speed) { await p.evaluate(function (v) { clearInterval(window.HOLD); window.HOLD = setInterval(function () { var h = POWDER_GAME.heat; if (h) h.run.skiers.forEach(function (s) { s.v = v; s.y = 20; s.x = 0; s.down = 0; s.air = false; s.rail = null; }); }, 5); }, speed); };
+    await at(22); check(await until(p, function (v) { return v.rate > 1.15 && v.playing; }), name + 'fast skis make fast drums'); await at(5); check(await until(p, function (v) { return v.rate < 1; }), name + 'slow skis slow them down');
+    check(await p.evaluate(function () { POWDER_SOUND.trick(1); POWDER_SOUND.trick(3); POWDER_SOUND.crash(); return CONVOY_MUSIC.key(); }) === 'C', name + 'the guitar knows the key'); check(!p.errors.length, name + 'no errors ' + p.errors.join(' | '));
+    await p.context().close();
+  }
   INIT = '(' + INIT + ')();var A0 = window.Audio; window.Audio = function () { return window.PLAYER = new A0(); };';
 
   var jobs = folders.map(function (f) { return function () { return game(f).catch(function (e) { check(false, f + ': ' + e.message.split('\n')[0]); }); }; });
   if (!process.argv[2] || process.argv[2] === 'switchback') jobs.unshift(function () { return player().catch(function (e) { check(false, 'the player: ' + e.message.split('\n')[0]); }); });
+  if (!process.argv[2] || process.argv[2] === 'camp-kitchen') jobs.push(function () { return kitchen().catch(function (e) { check(false, 'camp-kitchen, in a hurry: ' + e.message.split('\n')[0]); }); });
+  if (!process.argv[2] || process.argv[2] === 'powder-day') jobs.push(function () { return skis().catch(function (e) { check(false, 'powder-day, speeding up: ' + e.message.split('\n')[0]); }); });
   // Three at once. Every step waits for what it expects.
   await Promise.all([0, 1, 2].map(async function () { while (jobs.length) await jobs.shift()(); }));
   await site.close(); console.log(bad ? bad + ' failed' : 'All good'); process.exit(bad ? 1 : 0);

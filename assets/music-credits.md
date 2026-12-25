@@ -7,7 +7,6 @@ Every track is CC0 (public domain), so no credit is required. Thank you to the p
 | `apple-cider` | [Apple Cider](https://opengameart.org/content/apple-cider) by Zane Little Music |
 | `ukulele-island` | [Happy Ukelele Island Surfing Theme](https://opengameart.org/content/happy-ukelele-island-surfing-theme) by Tarush Singhal |
 | `on-a-scooter`, `weekly-fair` | [Poupi's incredible adventures](https://opengameart.org/content/poupis-incredible-adventures-full-album) by Komiku (Loyalty Freak Music) |
-| `un-desert` | [Un désert](https://opengameart.org/content/un-d%C3%A9sert) by Komiku (Loyalty Freak Music) |
 | `fouler-lhorizon` | [Fouler l'horizon](https://opengameart.org/content/fouler-lhorizon) by Komiku (Loyalty Freak Music) |
 | `down-the-river` | [Down The River](https://opengameart.org/content/down-the-river) by Komiku (Loyalty Freak Music) |
 | `champ-de-tournesol` | [Champ de tournesol](https://opengameart.org/content/champ-de-tournesol) by Komiku (Loyalty Freak Music) |
@@ -30,16 +29,18 @@ Every track is CC0 (public domain), so no credit is required. Thank you to the p
 | `back-home` | [Back Home](https://freesound.org/people/BaDoink/sounds/576081/) by BaDoink |
 | `smooth-country-rock` | [Smooth Country Rock](https://freesound.org/people/BaDoink/sounds/565665/) by BaDoink |
 | `acoustic-rock` | [Acoustic Rock](https://freesound.org/people/BaDoink/sounds/570751/) by BaDoink |
-| `banjo-song` | [Banjo Song](https://freesound.org/people/Prime45/sounds/522715/) by Prime45 |
 | `snow-drift` | [Snow Drift](https://opengameart.org/content/lo-fi-and-chill-collection) by Holizna |
 | `first-snow` | [First Snow](https://opengameart.org/content/lo-fi-and-chill-collection) by Holizna |
 | `2-hour-delay` | [2 Hour Delay](https://opengameart.org/content/lo-fi-and-chill-collection) by Holizna |
 | `blue-skies` | [Blue Skies](https://opengameart.org/content/happy-lo-fi-lofi-collection) by Holizna |
-| `faraway` | [Faraway](https://opengameart.org/content/faraway) by obscure music |
-| `calm-fireplace` | [Calm Fireplace](https://opengameart.org/content/calm-fireplace-guitar-song) by ShggothSlave |
-| `wooden-inn` | [Wooden Inn](https://opengameart.org/content/wooden-inn) by Indieteur |
 | `barque-sur-le-lac` | [Barque sur le lac](https://opengameart.org/content/barque-sur-le-lac) by Komiku (Loyalty Freak Music) |
 | `de-lherbe-sous-les-pieds` | [De l’herbe sous les pieds](https://opengameart.org/content/de-lherbe-sous-les-pieds) by Komiku (Loyalty Freak Music) |
-| `chill-out-theme` | [Chill Out Theme](https://opengameart.org/content/chill-out-theme) by Komiku (Loyalty Freak Music) |
-| `la-montagne` | [La Montagne](https://opengameart.org/content/la-montagne) by Komiku (Loyalty Freak Music) |
-| `etirwer` | [Etirwer](https://opengameart.org/content/etirwer) by Kistol |
+| `dreaming-of-you` | [Dreaming of you](https://opengameart.org/content/dreaming-of-you) by Komiku (Loyalty Freak Music) |
+| `shimmering-guitar` | [Soft Ambient Background with Shimmering Guitar Reverberations](https://freesound.org/people/bassimat/sounds/878124/) by bassimat |
+| `letting-go-of-the-past` | [Letting Go Of The Past](https://opengameart.org/content/happy-lo-fi-lofi-collection) by Holizna |
+| `keepin-the-pace` | [Lofi - keepin the pace](https://freesound.org/people/noel.wav/sounds/680399/) by noel.wav |
+| `morning-breeze` | [Lo-Fi - Morning Breeze](https://freesound.org/people/noel.wav/sounds/678119/) by noel.wav |
+| `goodnightmare` | Goodnightmare by Kevin MacLeod, from [FreePD](https://archive.org/details/freepd) |
+| `jungle-break` | [Jungle Break A# min 140bpm](https://freesound.org/people/CVLTIV8R/sounds/813200/) by CVLTIV8R |
+| `action-rocker` | [Action_Rocker_101_bpm](https://freesound.org/people/BaDoink/sounds/563509/) by BaDoink |
+| `soft-reset` | [Soft Reset](https://opengameart.org/content/we-drove-all-night-game-soundtrack), from the We Drove All Night soundtrack, by Holizna |
