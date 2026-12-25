@@ -90,6 +90,7 @@ window.LIGHT_DRAW = (function () {
   };
   function vehicle(kind, o, opt) {
     var B = BODY[kind], sin = Math.sin(o.angle), cos = Math.cos(o.angle);
+    if (opt && opt.paint) B = Object.assign({}, B, { paint: opt.paint });
     function lift(n, draw) { ctx.save(); ctx.translate(-n * sin, -n * cos); draw(); ctx.restore(); }
     ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.angle);
     if (opt && opt.shake) ctx.translate(0, Math.sin(time * 31) * opt.shake);
@@ -285,12 +286,24 @@ window.LIGHT_DRAW = (function () {
       else items.push({ y: t.y, draw: function () { vehicle(t.kind, t, { dead: t.state !== 'home' }); } });
       if (t.state !== 'home') [13, -13].forEach(function (d) { solids.push({ x: t.x + Math.cos(t.angle) * d, y: t.y + Math.sin(t.angle) * d, r: 11, back: 2.4 }); });
     });
-    items.push({ y: m.y, draw: function () { vehicle('mine', m, { steer: m.steer, shake: s.state === 'driving' ? 0.25 : 0 }); } });
-    var ahead = m;
-    s.towed.forEach(function (t) {
-      var a = ahead, N = SIM.NOSE; ahead = t;
-      items.push({ y: Math.max(a.y, t.y) - 0.1, draw: function () { outlined(function () { lines('#22333F', 2.4, [[a.x - Math.cos(a.angle) * N, a.y - Math.sin(a.angle) * N - 2, t.x + Math.cos(t.angle) * N, t.y + Math.sin(t.angle) * N - 2]]); }); } });
+    items.push({ y: m.y, draw: function () { vehicle('mine', m, { paint: view.paint, steer: m.steer, shake: s.state === 'driving' ? 0.25 : 0 }); } });
+    function rope(first, towed) {
+      var ahead = first;
+      towed.forEach(function (t) {
+        var a = ahead, N = SIM.NOSE; ahead = t;
+        items.push({ y: Math.max(a.y, t.y) - 0.1, draw: function () { outlined(function () { lines('#22333F', 2.4, [[a.x - Math.cos(a.angle) * N, a.y - Math.sin(a.angle) * N - 2, t.x + Math.cos(t.angle) * N, t.y + Math.sin(t.angle) * N - 2]]); }); } });
+      });
+    }
+    rope(m, s.towed);
+    // The rest of the crew.
+    var friends = view.friends || [], ahead;
+    friends.forEach(function (f) {
+      var o = f.me;
+      if (!seen(o, 60)) return;
+      items.push({ y: o.y, draw: function () { vehicle('mine', o, { paint: f.color, steer: o.steer, dead: f.dry }); } });
+      [12, -12].forEach(function (d) { solids.push({ x: o.x + Math.cos(o.angle) * d, y: o.y + Math.sin(o.angle) * d, r: 11, back: 2.4 }); });
     });
+    friends.forEach(function (f) { rope(f.me, f.towed); });
     items.sort(function (a, b) { return a.y - b.y; }).forEach(function (i) { i.draw(); });
 
     // The night, with holes cut in it.
@@ -303,6 +316,7 @@ window.LIGHT_DRAW = (function () {
       // A little light to see your own truck by, and what you are about to touch.
       soft(nx, m.x, m.y, 105, 0.78);
       ahead = m; s.towed.forEach(function (t) { soft(nx, t.x, t.y, 70, 0.6); });
+      friends.forEach(function (f) { if (seen(f.me, 120)) soft(nx, f.me.x, f.me.y, 85, 0.7); });
       var flick = 1 + Math.sin(time * 9) * 0.012 + Math.sin(time * 23) * 0.01, camp = (250 + s.delivered * 14) * flick;
       if (cx * cx + cy * cy < 4e6) pool(nx, 0, 0, [[camp * 1.15, 0.3], [camp * 0.86, 0.45], [camp * 0.55, 0.7]]);
       s.trucks.forEach(function (t) { if (t.state === 'stuck' && seen(t, 120) && blinking(t)) soft(nx, t.x, t.y, 105, 0.7); });
@@ -310,6 +324,11 @@ window.LIGHT_DRAW = (function () {
       s.flares.forEach(function (f) { if (seen(f, 600)) { var b = Math.min(1, f.age * 2, (6.5 - f.age) / 2); pool(nx, f.x, f.y, [[430, 0.2 * b], [260, 0.25 * b]]); } });
       if (view.bright > 0.01) [-1, 1].forEach(function (side) {
         lamp(m.x + Math.cos(m.angle) * 24 - Math.sin(m.angle) * 7 * side, m.y + Math.sin(m.angle) * 24 + Math.cos(m.angle) * 7 * side, m.angle + side * 0.05, reach * (0.55 + 0.45 * view.bright), s.spread(), view.bright, solids);
+      });
+      // Friends' headlights light the desert for you too. One wide lamp each, which is quicker than two.
+      friends.forEach(function (f) {
+        var o = f.me;
+        if (f.lights && !f.dry && seen(o, f.reach)) lamp(o.x + Math.cos(o.angle) * 24, o.y + Math.sin(o.angle) * 24, o.angle, f.reach, f.spread * 1.08, 1, solids.filter(function (q) { return Math.hypot(q.x - o.x, q.y - o.y) > 30; }));
       });
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - day; ctx.drawImage(night, 0, 0, ctx.canvas.width, ctx.canvas.height);
       if (day > 0) { ctx.globalAlpha = 0.3 * Math.sin(day * Math.PI); ctx.fillStyle = '#E8875A'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); }
@@ -343,6 +362,14 @@ window.LIGHT_DRAW = (function () {
     var back = [m].concat(s.towed), last = back[back.length - 1], braking = m.gas < 0 || s.state === 'dry';
     [-7, 7].forEach(function (p) { var L = last === m ? -22 : -25, x = last.x + Math.cos(last.angle) * L - Math.sin(last.angle) * p, y = last.y + Math.sin(last.angle) * L + Math.cos(last.angle) * p - 3; if (s.state !== 'over') { glow(RED, x, y, braking ? 26 : 13, 0.8 * dark); disc(RED, x, y, 2); } });
     if (view.bright > 0.05) [-7, 7].forEach(function (p) { var x = m.x + Math.cos(m.angle) * 24 - Math.sin(m.angle) * p, y = m.y + Math.sin(m.angle) * 24 + Math.cos(m.angle) * p - 3; glow(PALE, x, y, 17, view.bright * dark); });
+    friends.forEach(function (f) {
+      var o = f.me, c = Math.cos(o.angle), d = Math.sin(o.angle), on = f.lights && !f.dry;
+      if (!seen(o, 40)) return;
+      [-7, 7].forEach(function (p) {
+        glow(RED, o.x - c * 22 - d * p, o.y - d * 22 + c * p - 3, 13, 0.8 * dark); disc(RED, o.x - c * 22 - d * p, o.y - d * 22 + c * p - 3, 2);
+        if (on) glow(PALE, o.x + c * 24 - d * p, o.y + d * 24 + c * p - 3, 17, dark);
+      });
+    });
     if (s.hooking) { ctx.strokeStyle = PALE; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(s.hooking.x, s.hooking.y, 40, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, s.hookFor / 0.8)); ctx.stroke(); }
 
     // Clues from beyond the edge of the screen.
@@ -377,6 +404,26 @@ window.LIGHT_DRAW = (function () {
     });
 
     ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.font = '700 19px Rokkitt, Rockwell, serif'; ctx.lineWidth = 5;
+    function words(text, x, y, color) {
+      var half = ctx.measureText(text).width / 2 + 8;
+      x = Math.max(safe.left + half, Math.min(w - safe.right - half, x)); y = Math.max(safe.top + 22, Math.min(h - safe.bottom - 8, y));
+      ctx.strokeStyle = '#111B22'; ctx.fillStyle = color; ctx.strokeText(text, x, y); ctx.fillText(text, x, y);
+    }
+    // Where the rest of the crew are: their names, their lights from far off, and rings when they honk.
+    friends.forEach(function (f) {
+      var o = f.me, far = Math.hypot(o.x - m.x, o.y - m.y), honk = f.honked >= 0 && f.honked < 3, lit = f.lights && !f.dry, p = edge(o.x, o.y);
+      if (!p.on) {
+        if (lit && far < 4500) glow(PALE, p.x, p.y, 30 + size * 0.1 * (1 - far / 4500), 0.8 * dark);
+        if (lit && far < 4500 || honk) { disc('#111B22', p.x, p.y, 9); disc(PALE, p.x, p.y, 7.5); disc(f.tag, p.x, p.y, 5.5); }
+      }
+      if (honk) {
+        ctx.lineWidth = 3; ctx.strokeStyle = PALE;
+        for (var r = 0; r < 2; r++) { var q = (f.honked * 1.4 + r * 0.5) % 1; ctx.globalAlpha = (1 - q) * dark; ctx.beginPath(); ctx.arc(p.x, p.y, 12 + q * 40, 0, 7); ctx.stroke(); }
+        ctx.globalAlpha = 1; ctx.lineWidth = 5;
+      }
+      if (p.on) words(f.name, p.x, p.y - 30 * k - 6, PALE);
+      else if (honk || f.dry) words(f.name + (f.dry ? ' is out of fuel' : ''), p.x, p.y + (p.y > h / 2 ? -18 : 32), PALE);
+    });
     view.pops.forEach(function (p) {
       ctx.globalAlpha = 1 - p.age * p.age; ctx.strokeStyle = '#111B22'; ctx.fillStyle = PALE;
       var half = ctx.measureText(p.text).width / 2 + 8, x = Math.max(half, Math.min(w - half, w / 2 + (p.x - cx) * k)), y = Math.max(safe.top + 24, h / 2 + (p.y - cy) * k - 34 - 30 * p.age);
@@ -401,6 +448,8 @@ window.LIGHT_DRAW = (function () {
       rocks = {};
     },
     scale: function () { return k; },
+    // Split screen: several canvases of the same size, sharing everything else.
+    target: function (canvas) { ctx = canvas.getContext('2d'); },
     toScreen: function (x, y) { return [w / 2 + (x - cx) * k, h / 2 + (y - cy) * k]; }
   };
 })();

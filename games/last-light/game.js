@@ -17,6 +17,7 @@
   function save(key, value) { try { localStorage.setItem('last-light-' + key, value); } catch (e) {} }
 
   function resize() {
+    if (state === 'party') return;
     var w = root.clientWidth, h = root.clientHeight;
     if (!w || !h) return;
     ratio = Math.min(quality < 1 ? 1 : 2, window.devicePixelRatio || 1);
@@ -49,7 +50,7 @@
   function show(title, note, main) {
     $('title').textContent = title; $('note').textContent = note; $('again').textContent = main || '';
     $('again').className = '';
-    $('share').hidden = $('more').hidden = $('restart').hidden = $('picks').hidden = true;
+    $('share').hidden = $('more').hidden = $('restart').hidden = $('picks').hidden = $('ways').hidden = true;
     document.querySelector('.actions').hidden = !main;
     $('keys').hidden = state === 'over' || state === 'choosing';
     root.classList.add('busy'); panel.hidden = false; panel.scrollTop = 0;
@@ -58,9 +59,10 @@
   function menu() {
     stats('end', 'left');
     SCORES.drop();
-    state = 'menu'; root.classList.add('menu'); s = new SIM.Sim(Math.floor(Math.random() * 4294967296));
+    state = 'menu'; root.classList.remove('party'); root.classList.add('menu'); s = new SIM.Sim(Math.floor(Math.random() * 4294967296));
     var best = read('best'); trail = []; puffs = []; pops = []; bright = 1; dawnFor = 0;
     show('Last Light', 'Eight trucks are stranded in the dark. Find them and tow them home before your fuel runs out.' + (best ? ' Your best is ' + best.toLocaleString() + '.' : ''), 'Start');
+    $('ways').hidden = !window.LIGHT_PARTY || !LIGHT_PARTY.offered();
     resize();
   }
   function pause() {
@@ -253,6 +255,7 @@
   }
   function tick(now) {
     requestAnimationFrame(tick);
+    if (state === 'party') { last = 0; return; } // party.js has the screen.
     var gap = last ? (now - last) / 1000 : 0, dt = Math.min(0.05, gap);
     last = now;
     if (state === 'playing') settled = false; else if (!PAD.stick.x && !PAD.stick.y) settled = true;
@@ -276,7 +279,7 @@
   function honk() { if (state === 'playing') s.honk(); }
   function flick() { if (state === 'playing') s.flick(); }
   window.addEventListener('keydown', function (e) {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || state === 'party') return;
     if (e.code === 'Escape') { pause(); return; } // Never leaves the game.
     if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
     if (e.code === 'KeyP' && !e.repeat) { if (state === 'playing') pause(); else if (state === 'paused') resume(); return; }
@@ -339,10 +342,11 @@
   function choices() { return [].filter.call(panel.querySelectorAll('button, a'), function (b) { return b.getClientRects().length; }); }
   PAD.start({
     // A stick still held from driving mustn't move the choice.
-    choices: function () { return state !== 'playing' && settled ? choices() : null; },
-    first: main,
+    choices: function () { return state === 'party' ? LIGHT_PARTY.choices() : state !== 'playing' && settled ? choices() : null; },
+    first: function () { return state === 'party' ? LIGHT_PARTY.first() : main(); },
     press: function (i) {
       SOUND.wake();
+      if (state === 'party') return LIGHT_PARTY.press(i);
       if (i === 8) toggleSound();
       else if (i === 9) { if (state === 'playing') pause(); else if (state === 'paused') resume(); else if (state === 'menu') go(); }
       else if (state === 'playing') { if (i === 0) honk(); else if (i === 2) flick(); }
@@ -355,7 +359,7 @@
       }
       return true;
     },
-    lost: pause
+    lost: function () { if (state === 'party') LIGHT_PARTY.lost(); else pause(); }
   });
 
   function shareWith(id, task) {
@@ -376,5 +380,10 @@
   if (document.fonts) document.fonts.load('700 20px Rokkitt').then(resize, function () {});
   menu();
   requestAnimationFrame(tick);
+  // For party.js, which runs the game when there is more than one player.
+  window.LIGHT_SHELL = {
+    enter: function () { stats('end', 'left'); SCORES.drop(); state = 'party'; root.classList.remove('menu', 'busy', 'low'); root.classList.add('party'); panel.hidden = true; $('tip').hidden = $('banner').hidden = true; SOUND.quiet(); },
+    leave: menu
+  };
   window.LIGHT_GAME = { sim: function () { return s; }, state: function () { return state; }, quality: function () { return quality; } }; // For testing.
 })();
