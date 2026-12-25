@@ -343,6 +343,13 @@ window.KITCHEN_DRAW = (function () {
     });
   }
 
+  // The whole camp on a canvas of its own, for the picture people share
+  function photo(s, ui, w, h) {
+    var was = { ctx: ctx, W: W, H: H, ratio: ratio, back: back, backKey: backKey, L: L, u: u }, c = document.createElement('canvas');
+    back = null; try { size(c, w, h, 1, { top: 0, bottom: h - 4 }, s); draw(s, ui); } finally { ctx = was.ctx; W = was.W; H = was.H; ratio = was.ratio; back = was.back; backKey = was.backKey; L = was.L; u = was.u; }
+    return c;
+  }
+
   function hit(s, x, y) {
     var m = SIM.MAPS[s.map], wx = (x - L.ox) / u, wy = (y - L.oy) / u, best = null, least = Infinity, gap = m.slots[s.slots.length], room = (gap[1] - gap[0]) / 2;
     s.raccoons.forEach(function (r) { var d = Math.hypot(X(r.x) - x, Y(r.y) - u * 0.3 - y); if (r.state !== 'running' && d < Math.max(28, u * 0.85) && d < least) { least = d; best = { type: 'raccoon', id: r.id }; } }); if (best) return best;
@@ -351,5 +358,5 @@ window.KITCHEN_DRAW = (function () {
     Object.keys(m.places).forEach(function (name) { var p = m.places[name].at, d = Math.hypot(wx - p[0], wy - p[1]); if (d < Math.max(1.2, 24 / u) && d < least) { least = d; best = { type: name }; } });
     return best || { type: 'walk', x: wx, y: wy };
   }
-  return { size: size, draw: draw, hit: hit, point: point, where: function () { return L; }, unit: function () { return u; } };
+  return { size: size, draw: draw, photo: photo, hit: hit, point: point, where: function () { return L; }, unit: function () { return u; } };
 })();

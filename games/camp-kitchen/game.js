@@ -10,7 +10,7 @@
 
   // Who runs each cook: auto is the computer, by itself or standing in for someone. net is what an online game keeps track of:
   // the host has { ev, tick, send, heard, since }, and a guest has { ahead, resend }.
-  var auto = [], net = null, two = false, peek = false, confirmed = 0, marks = [], fedHere = 0, NAMES = ['Rust', 'Slate', 'Ochre', 'Mist'], COLORS = ['#A9672F', '#3C5361', '#E0A23A', '#8FA3AB'];
+  var auto = [], net = null, two = false, peek = false, confirmed = 0, marks = [], fedHere = 0, moment = null, lookIn = 0, NAMES = ['Rust', 'Slate', 'Ochre', 'Mist'], COLORS = ['#A9672F', '#3C5361', '#E0A23A', '#8FA3AB'];
   function me() { return ui.mine[0]; }
   function guest() { return !!net && !room.hosting; }
   // A guest's own guesses can run ahead, so the score only counts once the host has said it. It never goes down.
@@ -54,7 +54,7 @@
     o = o || {}; crew = cooks; two = !!o.two;
     s = new SIM.Sim(Math.floor(Math.random() * 4294967296), { cooks: crew, map: o.map || shapeOf() }); s.follow = guest();
     auto = o.auto || s.cooks.map(function (_, i) { return i > 0; }); ui.mine = o.mine || [0]; ui.names = o.names || (crew > 1 ? { 0: 'You' } : {});
-    told = {}; tips = []; endIn = 0; held = {}; confirmed = 0; marks = []; helperIn = [1, 0.5, 1, 1.5]; ui.pops = []; ui.puffs = []; ui.tarp = ui.shake = 0; $('tip').hidden = true; tipFor = 0; root.classList.remove('menu');
+    told = {}; tips = []; endIn = 0; held = {}; confirmed = 0; marks = []; moment = null; lookIn = 0; helperIn = [1, 0.5, 1, 1.5]; ui.pops = []; ui.puffs = []; ui.tarp = ui.shake = 0; $('tip').hidden = true; tipFor = 0; root.classList.remove('menu');
     var box = document.querySelector('dialog.scores'); if (box && box.open) box.close();
     resume(); last = owed = 0; resize(); hud(); tip('start');
     // The score server listens from the start, so someone who comes in halfway has no table to be on.
@@ -213,11 +213,28 @@
   // ---------- The end screen, and playing together ----------
 
   END = window.CONVOY_END.create({
-    name: 'Camp Kitchen', folder: 'camp-kitchen', icon: '🍳', box: $('share'), focus: 0.35,
+    name: 'Camp Kitchen', folder: 'camp-kitchen', icon: '🍳', box: $('share'),
     // One square for each truck that came: green got everything just right, yellow was fed, black left hungry
     lines: function (run) { var rows = ['']; run.marks.forEach(function (m, i) { if (i && i % 12 === 0) rows.push(''); rows[rows.length - 1] += ['⬛', '🟨', '🟩'][m]; }); return [run.fed + ' of ' + run.total + ' trucks fed' + (run.crew > 1 ? ', ' + run.crew + ' cooks' : '')].concat(rows); },
-    marks: function (run) { return run.marks.map(function (m) { return ['#66737C', '#E0A23A', '#6F9A5B'][m]; }); }, scene: function () { return view; }
+    marks: function (run) { return run.marks.map(function (m) { return ['#66737C', '#E0A23A', '#6F9A5B'][m]; }); }, scene: photo
   });
+  // The picture shows the busiest moment of the evening, not the empty camp at the end of it.
+  function watch(dt) {
+    if ((lookIn -= dt) > 0) return; lookIn = 0.5;
+    var busy = s.slots.filter(function (x) { return x.truck && x.truck.state === 'waiting'; }).length * 2 + s.grill.filter(function (g) { return g && s.stage(g) !== 'burnt'; }).length + s.cooks.filter(function (c) { return c.hand; }).length + s.raccoons.filter(function (r) { return r.state === 'creeping'; }).length * 2 + (s.fire > 45 ? 2 : 0);
+    if (!moment || busy >= moment.busy) moment = { busy: busy, camp: CREW.pack(s), map: s.map, crew: crew, time: ui.time };
+  }
+  // Where cooks stand, in the same order on either layout
+  function spots(p) { var m = SIM.MAPS[p.map], k = p.block(), list = Object.keys(m.places).map(function (n) { return { x: m.places[n].stand[0], y: m.places[n].stand[1] }; }); p.slots.forEach(function (_, i) { list.push({ x: p.slotX(i), y: m.serve }); }); p.grill.forEach(function (_, i) { list.push({ x: p.spot(i).x, y: k.t }, { x: p.spot(i).x, y: k.b }); }); return list; }
+  function photo() {
+    var p = new SIM.Sim(1, { cooks: moment ? moment.crew : crew, map: moment ? moment.map : s.map }); if (moment) CREW.unpack(p, moment.camp);
+    // The picture is wide, so an upright camp is laid out again as the wide one, with everyone by the same thing they were by
+    if (p.map === 'tall') {
+      var from = spots(p); p.map = 'wide'; var to = spots(p);
+      p.cooks.concat(p.raccoons).forEach(function (c) { var n = 0; from.forEach(function (q, i) { if (Math.hypot(q.x - c.x, q.y - c.y) < Math.hypot(from[n].x - c.x, from[n].y - c.y)) n = i; }); c.x = to[n].x + (c.x - from[n].x) * 0.6; c.y = to[n].y + (c.y - from[n].y) * 0.4; });
+    }
+    return D.photo(p, { time: moment ? moment.time : 0, calm: true, mine: [], names: {}, pops: [], puffs: [], hints: [], tarp: p.tarp ? 1 : 0, shake: 0, playing: false }, 1200, 490);
+  }
   function say(words) { tips.unshift(words); if (tipFor > 0.2) tipFor = 0.2; }
   function here() { begin(2, { two: true, mine: [0, 1], auto: [false, false], names: { 0: 'Rust', 1: 'Slate' } }); }
 
@@ -289,7 +306,7 @@
       for (var n = 0; n < crew; n++) if (auto[n] && !s.cooks[n].plan.length && (helperIn[n] -= SIM.STEP) <= 0) { var t = BOT.next(s, n, HELPER); if (t) { s.send(n, t); helperIn[n] = HELPER.think * (0.6 + Math.random() * 0.8); } }
     }
     if (net && room.hosting) net.ev = net.ev.concat(s.events).slice(-40);
-    react(); tell(dt);
+    react(); tell(dt); watch(dt);
     ui.tarp += Math.max(-dt * 5, Math.min(dt * 5, (s.tarp ? 1 : 0) - ui.tarp)); ui.shake = still.matches ? 0 : Math.max(0, ui.shake - dt * 2);
     var c = s.cooks[me()], L = D.where(); if (c.moving && (stepIn -= dt) <= 0) { stepIn = 0.17; SOUND.step(); puff(D.point(s, { type: 'walk', x: c.x, y: c.y }), 1, '#9A6E38'); }
     if (c.need > 0.3 && !c.moving && (stepIn -= dt) <= 0) { stepIn = 0.32; SOUND.chop(); }
