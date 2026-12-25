@@ -14,32 +14,31 @@ window.CONVOY_MUSIC = (function () {
   var FOLDER = new URL('music/', document.currentScript.src).href;
   // Where each came from is in music-credits.md. All are about as loud as each other.
   var TRACKS = {
-    'midnight-cruiser': ['Midnight Cruiser', 'Zane Little Music'], 'empty-stretch': ['Empty Stretch', 'Zane Little Music'], 'barriers': ['Barriers', 'Zane Little Music'],
-    'cowboy-theme': ['The Cowboy’s Theme', 'Umplix'], 'desert-theme': ['Desert Theme', 'Umplix'], 'spaghetti-western': ['Spaghetti Western', 'Spring Spring'],
-    'ukulele-island': ['Happy Ukelele Island', 'Tarush Singhal'], 'on-a-scooter': ['Poupi on a Scooter', 'Komiku'], 'weekly-fair': ['The Weekly Fair', 'Komiku'],
-    'detour': ['Detour', 'Zane Little Music'], 'drive': ['Drive', 'Zane Little Music'], 'funked-up': ['Funked Up', 'Joth'],
-    'un-desert': ['Un désert', 'Komiku'], 'lone-scavenger': ['Lone Scavenger', 'vitalezzz'], 'wasteland-caravan': ['Wasteland Caravan', 'vitalezzz'],
-    'cozy-puzzle-1': ['Cozy Puzzle 1', 'MintoDog'], 'cozy-puzzle-2': ['Cozy Puzzle 2', 'MintoDog'], 'cozy-puzzle-3': ['Cozy Puzzle 3', 'MintoDog'],
-    'slow-stride': ['Slow Stride', 'isaiah658'], 'drunken-saloon': ['Drunken Saloon', 'iamoneabe'], 'no-country-for-old-alex': ['No Country for Old Alex', 'Pro Sensory'],
+    'still-pickin': ['Still Pickin', 'Kevin MacLeod'], 'folk-song': ['Folk Song', 'Brian Boyko'], 'jethro-on-the-run': ['Jethro on the Run', 'Kevin MacLeod'], 'country-bumpkin': ['Country Bumpkin', 'Beetlemuse'],
+    'snow-drift': ['Snow Drift', 'Holizna'], 'first-snow': ['First Snow', 'Holizna'], 'blue-skies': ['Blue Skies', 'Holizna'], '2-hour-delay': ['2 Hour Delay', 'Holizna'],
+    'ukulele-island': ['Happy Ukelele Island', 'Tarush Singhal'], 'weekly-fair': ['The Weekly Fair', 'Komiku'], 'on-a-scooter': ['Poupi on a Scooter', 'Komiku'],
+    'back-home': ['Back Home', 'BaDoink'], 'smooth-country-rock': ['Smooth Country Rock', 'BaDoink'], 'waterford': ['Waterford', 'Kevin MacLeod'],
+    'faraway': ['Faraway', 'obscure music'], 'calm-fireplace': ['Calm Fireplace', 'ShggothSlave'], 'un-desert': ['Un désert', 'Komiku'], 'wooden-inn': ['Wooden Inn', 'Indieteur'],
+    'barque-sur-le-lac': ['Barque sur le lac', 'Komiku'], 'de-lherbe-sous-les-pieds': ['De l’herbe sous les pieds', 'Komiku'], 'chill-out-theme': ['Chill Out Theme', 'Komiku'], 'etirwer': ['Etirwer', 'Kistol'],
+    'banjo-song': ['Banjo Song', 'Prime45'], 'drunken-saloon': ['Drunken Saloon', 'iamoneabe'], 'no-country-for-old-alex': ['No Country for Old Alex', 'Pro Sensory'],
     'scaling-up': ['Scaling Up', 'Ruskerdax'], 'a-cup-of-tea': ['A Cup of Tea', 'TAD'], 'cue': ['Cue', 'TAD'], 'countryside': ['Countryside', 'TAD'],
-    'apple-cider': ['Apple Cider', 'Zane Little Music'], 'joy-ride': ['Joy Ride', 'Pro Sensory'], 'gone-fishin': ['Gone Fishin’', 'Memoraphile'], 'fouler-lhorizon': ['Fouler l’horizon', 'Komiku'],
-    'down-the-river': ['Down the River', 'Komiku'], 'champ-de-tournesol': ['Champ de tournesol', 'Komiku'], 'a-small-fire': ['A Small Fire Will Do', 'Trex0n'],
-    'black-diamond': ['Black Diamond', 'Joth'], 'surfing': ['Surfing', 'Komiku'], 'cool-air': ['Cool Air, Cool Drums', 'NBJDLukasAbsolute'],
+    'apple-cider': ['Apple Cider', 'Zane Little Music'], 'down-the-river': ['Down the River', 'Komiku'], 'joy-ride': ['Joy Ride', 'Pro Sensory'], 'fouler-lhorizon': ['Fouler l’horizon', 'Komiku'], 'gone-fishin': ['Gone Fishin’', 'Memoraphile'], 'champ-de-tournesol': ['Champ de tournesol', 'Komiku'], 'a-small-fire': ['A Small Fire Will Do', 'Trex0n'],
+    'hillbilly-swing': ['Hillbilly Swing', 'Kevin MacLeod'], 'la-montagne': ['La Montagne', 'Komiku'], 'acoustic-rock': ['Acoustic Rock', 'BaDoink'],
     'sunny-side-up': ['Sunny Side Up', 'Pro Sensory'], 'banjo-something': ['Banjo Something', 'G_P'], 'country': ['Country', 'Pro Sensory']
   };
   // `rest` is the quiet between two tracks, in seconds. Calm games get more of it.
   // `soft` turns the music down in games without engines, so it doesn't drown their clicks and thumps.
   var GAMES = {
-    'convoy': { rest: 2, tracks: ['midnight-cruiser', 'empty-stretch', 'barriers'] },
-    'hold-the-pass': { rest: 4, soft: 0.7, tracks: ['cowboy-theme', 'spaghetti-western', 'desert-theme'] },
+    'convoy': { rest: 2, tracks: ['still-pickin', 'folk-song', 'jethro-on-the-run', 'country-bumpkin'] },
+    'hold-the-pass': { rest: 4, soft: 0.7, tracks: ['snow-drift', 'first-snow', 'blue-skies', '2-hour-delay'] },
     'mind-the-gap': { rest: 2, soft: 0.7, tracks: ['ukulele-island', 'weekly-fair', 'on-a-scooter'] },
-    'switchback': { rest: 2, tracks: ['detour', 'drive', 'funked-up'] },
-    'last-light': { rest: 10, tracks: ['un-desert', 'lone-scavenger', 'wasteland-caravan'] },
-    'trail-boss': { rest: 8, soft: 0.5, tracks: ['cozy-puzzle-1', 'cozy-puzzle-2', 'cozy-puzzle-3'] },
-    'winch-out': { rest: 8, tracks: ['slow-stride', 'drunken-saloon', 'no-country-for-old-alex'] },
+    'switchback': { rest: 2, tracks: ['back-home', 'smooth-country-rock', 'waterford'] },
+    'last-light': { rest: 10, tracks: ['faraway', 'calm-fireplace', 'un-desert', 'wooden-inn'] },
+    'trail-boss': { rest: 8, soft: 0.5, tracks: ['barque-sur-le-lac', 'de-lherbe-sous-les-pieds', 'chill-out-theme', 'etirwer'] },
+    'winch-out': { rest: 8, tracks: ['banjo-song', 'drunken-saloon', 'no-country-for-old-alex'] },
     'supply-line': { rest: 6, soft: 0.5, tracks: ['scaling-up', 'a-cup-of-tea', 'cue', 'countryside'] },
     'trail-crew': { rest: 8, soft: 0.8, tracks: ['apple-cider', 'down-the-river', 'joy-ride', 'fouler-lhorizon', 'gone-fishin', 'champ-de-tournesol', 'a-small-fire'] },
-    'powder-day': { rest: 2, soft: 0.6, tracks: ['black-diamond', 'surfing', 'cool-air'] },
+    'powder-day': { rest: 2, soft: 0.6, tracks: ['hillbilly-swing', 'la-montagne', 'acoustic-rock'] },
     'camp-kitchen': { rest: 2, tracks: ['sunny-side-up', 'banjo-something', 'country'] }
   };
 

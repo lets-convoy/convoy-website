@@ -121,17 +121,19 @@ Every game has background music of its own, because engines and effects alone ge
 
 | Game | It feels like | So the music is |
 | --- | --- | --- |
-| Convoy | A road trip that keeps speeding up | Upbeat funk and jazz |
-| Hold the Pass | A dry stand-off with the mountain | Wry western |
+| Convoy | A mountain road trip that keeps speeding up | Bluegrass and lively folk |
+| Hold the Pass | Unhurried planning in the snow | Lofi, mostly wintry |
 | Mind the Gap | A silly party with sabotage | Ukulele and fairground |
-| Switchback | Concentrating on one clean line | A steady groove, nothing sudden |
-| Last Light | Alone in the desert at night | Sparse, lonely guitar |
-| Trail Boss | Thinking, with no clock | Calm puzzle music |
-| Winch Out | A slow, stubborn crawl | Slow blues and saloon |
+| Switchback | Concentrating on one clean line | Easy country and folk guitar |
+| Last Light | Alone in the desert at night | Soft, lonely acoustic guitar |
+| Trail Boss | Thinking, with no clock | Quiet acoustic guitar and folk |
+| Winch Out | A slow, stubborn crawl | Banjo, blues and saloon |
 | Supply Line | Quietly tending a machine | Lofi |
 | Trail Crew | A long, friendly day's work | Warm acoustic and campfire |
-| Powder Day | Speed and showing off in the snow | Fast and bright |
+| Powder Day | Speed and showing off in the snow | Swinging banjo and acoustic rock |
 | Camp Kitchen | A cheerful scramble around a campfire | Quick country and banjo |
+
+**The house sound is the mountains:** acoustic guitar, folk, banjo, bluegrass and country, at a pace that fits the game. We tried funk and jazz on Convoy, and they were wrong for it. Hold the Pass, Supply Line and Trail Crew are the laid-back ones, so they get lofi or warm acoustic. Mind the Gap is a party, and its ukulele and fairground tunes are the exception that works.
 
 Thinking games want slow, even music with long rests. Racing and party games can be fast. Give each game three tracks or more, so nobody hears one loop for an hour. A long game needs more: Trail Crew has seven.
 
@@ -139,8 +141,10 @@ Thinking games want slow, even music with long rests. Racing and party games can
 
 - [OpenGameArt](https://opengameart.org) worked best. Use its advanced search, with type Music and license CC0, and search for moods and styles ("western", "lofi", "acoustic"). Files download without an account.
 - Read the license on each track's own page. Search results and collections mix licenses, and CC-BY is not CC0. If a page offers a choice that includes CC0, that's fine. Skip covers of real songs, whatever the page says.
-- Good CC0 musicians there: Zane Little Music, Komiku (also called Loyalty Freak Music), Joth, TAD, MintoDog and Umplix.
-- The Internet Archive has whole CC0 albums, from Komiku, Monplaisir and others, but its downloads come from addresses our cloud sessions can't reach. Freesound is good for effects, but its originals need an account.
+- Good CC0 musicians there: Holizna and TAD for lofi, Komiku (also called Loyalty Freak Music) for gentle acoustic, Pro Sensory for country, and Zane Little Music.
+- [Freesound](https://freesound.org) has good country and folk guitar, by BaDoink, Beetlemuse and Prime45. Search with `f=license:"Creative Commons 0" duration:[55 TO 400]`. The originals need an account, but the `-hq.mp3` preview linked in each sound's page doesn't, and is good enough.
+- FreePD was a public domain music site, now closed, with plenty of banjo and bluegrass. The Internet Archive keeps [all of it](https://archive.org/details/freepd). `https://archive.org/metadata/freepd` lists every song, many with a style and a description from the musician. Check the tags inside each file: use only songs with a named musician, and skip any whose tags mention another license, as "Jack The Lumberer" does (CC-BY).
+- The Internet Archive's normal download links lead to addresses our cloud sessions can't reach. `https://archive.org/cors/<item>/<file>` works. Don't trust a CC0 label on other uploads there, because people put it on records that aren't theirs.
 
 **Choosing without ears.** Claude can't hear. It can read tags and descriptions, and measure with `ffmpeg`: length, tempo, and how much the loudness swings (`ebur128`, "LRA"). Skip anything that swings more than about 9 LU, because its quiet parts vanish under an engine and its loud parts startle. A person must listen before new music goes live.
 
