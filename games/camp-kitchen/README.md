@@ -4,15 +4,26 @@ Trucks roll into camp hungry, and each has its own patience. You're the cook: ru
 
 - **Trucks:** jeeps are in a hurry, pickups are in between, and wagons wait longest but order two dishes.
 - **Raw food:** food comes off the grill as it is. Lift it early and it cools down. Serve it raw and the driver spits it out and loses patience.
-- **Trouble:** the fire burns down, wind moves the heat and throws sparks, rain drains the fire unless the tarp is up, and raccoons steal cooked food.
-- **Crew:** the rules take 1 to 4 cooks, and trucks are less patient with more of them. The page offers cooking alone or with a computer helper.
+- **Trouble:** the fire burns down, wind moves the heat along the grill, rain makes the fire burn down faster, and raccoons steal cooked food. Sparks that set stations on fire and a tarp against the rain are written but switched off at the top of `sim.js`.
+- **Crew:** 1 to 4 cooks, and trucks are less patient with more of them. Cook alone, with a computer helper, with two on one keyboard, or online.
+
+## Playing online
+
+One person hosts, and friends join by link or code. The host's device runs the real game and sends the whole camp out about 12 times a second. A guest's own cook moves at once on their screen, and is corrected when the host's answer arrives (`Ahead` in `crew.js`). The first camp a guest hears about starts their game, and orders are repeated until the host has followed them, so no single message matters. When someone leaves or switches apps, the computer cooks for them, and they get the same cook back. New friends can take over a computer's cook. If the host goes, the game ends. If anyone's screen is upright, everyone gets the upright camp.
+
+## High scores
+
+Two tables: `camp-kitchen` for cooking alone, and `camp-kitchen-crew` for two or more cooks, computers included. **They must be in the score server's `boards.json` before this goes live**, or it refuses the scores. `tests/scores.js` has the lines. The best scripted cooks reach about 5,000 points, and never more than 1,000 in 8 seconds.
 
 Files:
 
 - `sim.js`: the rules, with the food, trucks, evening and both camp layouts in tables at the top
 - `bot.js`: the computer cook, for the helper and the tests
 - `draw.js`, `sound.js`, `game.js`: pictures, sound, and input with screens
+- `crew.js`, `net.js`: what online games send, and how it gets there. `net.js` is copied from Mind the Gap
+- `share.js`: the emoji recap
+- `tests/online.js`, `tests/scores.js`: four devices playing together, and real evenings ending on the high score tables
 - `tests/bots.js`: scripted cooks that check the difficulty for 1 to 4 cooks: `node games/camp-kitchen/tests/bots.js`
 - `tests/play.js`: plays the real page at seven sizes (needs Playwright)
 
-Not done yet: playing online with other people, controllers, sharing, the high score table, visit counts, offline play, a card picture and its place in `games.js`.
+Not done yet: controllers, a picture to share, a Trail Crew hook, a card picture, and its place in `games.js`, the main README and `assets/tests/`.

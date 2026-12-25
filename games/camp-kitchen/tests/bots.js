@@ -6,7 +6,7 @@ const { Sim, STEP, EVENING } = window.KITCHEN_SIM, BOT = window.KITCHEN_BOT, run
 const SKILLS = {
   perfect: { think: 0.05 }, sharp: { think: 0.35 }, average: { think: 0.8, ahead: false }, slow: { think: 1.5, ahead: false },
   'ignores timers': { think: 0.35, order: false }, 'spams the grill': { think: 0.1, raw: true }, 'no shoo': { think: 0.35, shoo: false }, 'no wood': { think: 0.35, wood: false },
-  'no tarp': { think: 0.35, tarp: false }, 'no washing': { think: 0.35, wash: false }, 'no stamping': { think: 0.35, stamp: false }
+  'no washing': { think: 0.35, wash: false }
 };
 function play(crew, map, skill, seed) {
   const s = new Sim(seed, { cooks: crew, map }), wait = Array(crew).fill(0); let r = seed * 31 + 7, idle = 0; const rnd = () => (r = (r * 1664525 + 1013904223) >>> 0) / 4294967296, lost = Array(EVENING.length).fill(0); let stole = 0, spat = 0, end = s.time;
@@ -27,8 +27,8 @@ const out = {}; for (const n in SKILLS) out[n] = row(1, 'tall', n);
 for (const n of ['sharp', 'average']) { row(1, 'wide', n); for (const c of [2, 3, 4]) out[n + c] = row(c, 'tall', n); }
 const bad = [];
 if (out.perfect.won < 95) bad.push('a perfect cook should finish');
-if (out.sharp.won < 50 || out.sharp.hungry < 0.5) bad.push('a sharp cook should be pushed, and usually finish');
-if (out.average.won > 70 || out.average.score < 2200) bad.push('an average cook alone should get past halfway, but not have it easy');
-for (const n of ['ignores timers', 'spams the grill', 'no wood', 'no washing', 'no tarp', 'no shoo', 'no stamping']) if (out[n].won >= out.sharp.won - 5) bad.push(n + ' does too well');
-for (const c of [2, 3, 4]) { if (out['average' + c].won > 85) bad.push(c + ' average cooks have it too easy'); if (out['sharp' + c].won < 50) bad.push(c + ' sharp cooks should usually finish'); }
+if (out.sharp.won < 80) bad.push('a sharp cook should usually finish');
+if (out.average.won > 75 || out.average.won < 15) bad.push('an average cook alone should finish some evenings');
+for (const n of ['ignores timers', 'spams the grill', 'no wood', 'no washing', 'no shoo']) if (out[n].hungry < out.sharp.hungry + 0.8) bad.push(n + ' does too well');
+for (const c of [2, 3, 4]) { if (out['average' + c].won > 97) bad.push(c + ' average cooks have it too easy'); if (out['sharp' + c].won < 80) bad.push(c + ' sharp cooks should usually finish'); }
 console.log(bad.length ? 'FAILED: ' + bad.join('; ') : 'OK'); process.exit(bad.length ? 1 : 0);

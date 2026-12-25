@@ -284,7 +284,7 @@ window.KITCHEN_DRAW = (function () {
     if (t.type === 'walk') return { x: X(t.x), y: Y(t.y) }; var p = SIM.MAPS[s.map].places[t.type].at; return { x: X(p[0]), y: Y(p[1]) };
   }
 
-  // ui: { time, calm, me, pops, puffs, tarp, shake, hints, playing }
+  // ui: { time, calm, mine: which cooks are played here, names: { cook: label }, pops, puffs, tarp, shake, hints, playing }
   function draw(s, ui) {
     var t = ui.time, i, key = s.map + s.menu().join(); if (key !== backKey) { backdrop(s); backKey = key; }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.drawImage(back, 0, 0, W, H);
@@ -302,7 +302,7 @@ window.KITCHEN_DRAW = (function () {
     s.sparks.forEach(function (f) { var p = point(s, { type: f.at }); flame(p.x, p.y + u * 0.4, u * (0.95 + f.t * 0.03), t); });
 
     // Where everyone is going
-    s.cooks.forEach(function (c, n) { c.plan.forEach(function (g, order) { var p = point(s, g); if (!p) return; ctx.globalAlpha = n === ui.me ? (order ? 0.55 : 1) : 0.35; ctx.strokeStyle = n === ui.me ? PALE : SHIRTS[n]; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, g.type === 'walk' ? u * 0.22 : u * (order ? 0.6 : 0.8), 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }); });
+    s.cooks.forEach(function (c, n) { c.plan.forEach(function (g, order) { var p = point(s, g); if (!p) return; ctx.globalAlpha = ui.mine.indexOf(n) >= 0 ? (order ? 0.55 : 1) : 0.35; ctx.strokeStyle = ui.mine.indexOf(n) >= 0 ? PALE : SHIRTS[n]; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, g.type === 'walk' ? u * 0.22 : u * (order ? 0.6 : 0.8), 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }); });
 
     var things = s.cooks.map(function (c, n) { return { y: c.y, paint: function () { cook(c, n, t, ui.calm); } }; }).concat(s.raccoons.map(function (r) { return { y: r.y, paint: function () { raccoon(r, t); } }; }));
     things.push({ y: SIM.MAPS[s.map].fire.y + 0.9, paint: function () { hearth(s, t, ui); } });
@@ -311,6 +311,8 @@ window.KITCHEN_DRAW = (function () {
 
     // Where the thing in your hands can go
     ui.hints.forEach(function (g) { var p = point(s, g); if (!p) return; var y = p.y - u * (g.type === 'truck' ? 0.55 : 0.95) - (ui.calm ? 0 : Math.abs(Math.sin(t * 5)) * 7), z = u * 0.24; outlined(function () { shape(OCHRE, [p.x - z, y - z, p.x + z, y - z, p.x, y + z * 0.6]); }); });
+    // Which cook is yours, once there are several
+    Object.keys(ui.names).forEach(function (n) { var c = s.cooks[n]; if (!c || (c.need > 0.05 && !c.moving)) return; var z = 15, x = X(c.x), y = Y(c.y) - u * 1.92; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = DARK; ctx.font = '800 ' + z + 'px Rokkitt, Rockwell, serif'; ctx.textAlign = 'center'; ctx.strokeText(ui.names[n], x, y); words(ui.names[n], x, y, z, '#FFE3A0', 800); });
     ui.puffs.forEach(function (p) { ctx.globalAlpha = 0.5 * (1 - p.age / p.life); disc(p.color, p.x, p.y, p.r * (1 + p.age)); }); ctx.globalAlpha = 1;
     if (s.wet > 0) {
       ctx.strokeStyle = 'rgba(179,197,206,' + 0.55 * s.wet + ')'; ctx.lineWidth = 1.6; ctx.beginPath(); var n = Math.round(W / 8), slant = 5 + s.wind * 9;

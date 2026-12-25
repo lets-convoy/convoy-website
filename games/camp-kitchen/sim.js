@@ -12,6 +12,8 @@ window.KITCHEN_SIM = (function () {
     trout: { name: 'Trout', cook: 6, keep: 0.8, points: 120, from: 'creek' }
   };
   var CRATES = ['sausage', 'beans', 'corn'];
+  // Parts of the camp that are switched off for now, because it was too much at once. Set to true to bring them back.
+  var SPARKS = false, TARP = false;
   // Seconds of standing there and working
   var WORK = { board: 1.3, creek: 1.8, wood: 1.1, wash: 0.8, tarp: 0.7, stamp: 0.8, scrape: 0.6 };
   // Each kind of truck has its own temper: seconds it waits, and how many dishes it orders.
@@ -21,7 +23,7 @@ window.KITCHEN_SIM = (function () {
     { name: 'Pickup', wait: 41, dishes: 1, mood: '' }
   ];
   // How patient trucks are with 1, 2, 3 or 4 cooks: more hands, less patience
-  var PATIENCE = [0, 1.8, 1.14, 0.7, 0.58];
+  var PATIENCE = [0, 1.62, 1.04, 0.7, 0.58];
   // Each thing left burning smokes everyone out this much faster
   var SMOKE = 0.18;
   // Food pulled off early cools down to this share of its cooking. A raw dish costs its truck this share of its patience.
@@ -50,6 +52,7 @@ window.KITCHEN_SIM = (function () {
       board: { at: [3.2, 5.2], stand: [4.2, 5.4] }, tarp: { at: [12.7, 4.9], stand: [12.4, 5.6] }, wood: { at: [1.6, 6.9], stand: [2.8, 6.9] }, wash: { at: [15.2, 5.0], stand: [14.1, 5.2] },
       sausage: { at: [5.0, 7.5], stand: [5.1, 6.75] }, beans: { at: [7.4, 7.5], stand: [7.4, 6.75] }, corn: { at: [9.8, 7.5], stand: [9.8, 6.75] }, creek: { at: [14.2, 7.3], stand: [13.1, 6.9] } } }
   };
+  if (!TARP) Object.keys(MAPS).forEach(function (m) { delete MAPS[m].places.tarp; });
   var BURNS = ['board', 'wood', 'tarp', 'sausage', 'beans', 'corn']; // What sparks can land on
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -66,6 +69,7 @@ window.KITCHEN_SIM = (function () {
     this.queue = this.plan(); this.total = this.queue.length; this.left = EVENING.map(function () { return 3; }); this.missed = EVENING.map(function () { return 0; });
     var n = this.crew > 1 ? 4 : 3; this.slots = []; while (this.slots.length < n) this.slots.push({ truck: null, dirty: 0, wait: 0.5 + this.slots.length * 2.2 });
     this.cooks = []; for (var i = 0; i < this.crew; i++) this.cooks.push({ x: 0, y: 0, hand: null, plan: [], work: 0, need: 0, face: 1, moving: false, drive: null, just: null, justAt: -9 });
+    this.follow = false; // A guest's copy of the host's game. It guesses what happens next, but starts nothing new by itself.
     this.place();
   }
   var P = Sim.prototype;
@@ -214,6 +218,7 @@ window.KITCHEN_SIM = (function () {
   };
   // A convoy that all got fed is worth extra
   P.gone = function (truck, happy) {
+    if (this.follow) return;
     var n = truck.convoy; if (!happy) this.missed[n]++;
     if (--this.left[n] === 0 && !this.missed[n]) { this.score += 150; this.say('convoy', { name: EVENING[n].name }); }
   };
@@ -268,7 +273,7 @@ window.KITCHEN_SIM = (function () {
     this.slots.forEach(function (slot, i) {
       var t = slot.truck;
       if (!t) {
-        if (!self.queue.length || (slot.wait -= dt) > 0) return;
+        if (self.follow || !self.queue.length || (slot.wait -= dt) > 0) return;
         t = slot.truck = self.queue.shift(); self.say('arrive', { slot: i, kind: t.kind });
         if (t.convoy > self.convoy) { self.convoy = t.convoy; var e = EVENING[t.convoy]; if (e.first) self.due.push({ left: 3, what: e.first }); self.trouble = e.every || 0; self.say('call', { name: e.name, convoy: t.convoy }); }
         return;
@@ -277,7 +282,8 @@ window.KITCHEN_SIM = (function () {
       if (t.state === 'arriving' && t.t >= 1.2) { t.state = 'waiting'; t.t = 0; self.say('parked', { slot: i, kind: t.kind }); }
       else if (t.state === 'waiting') {
         t.patience -= dt * (1 + self.sparks.length * SMOKE);
-        if (!t.warned && t.patience < t.wait * 0.3) { t.warned = true; self.say('honk', { slot: i }); }
+        if (self.follow) { t.patience = Math.max(0.05, t.patience); return; }
+        if (!t.warned && t.patience < t.wait * 0.3) { t.warned = true; self.say('honk', { slot: i, kind: t.kind }); }
         if (t.patience <= 0) {
           t.state = 'leaving'; t.angry = true; t.t = 0; self.hungry++; slot.dirty += t.orders.filter(function (o) { return o.done; }).length; self.say('hungry', { slot: i }); self.gone(t, false);
           if (self.hungry >= STRIKES) self.end(false);
@@ -286,21 +292,21 @@ window.KITCHEN_SIM = (function () {
       else if (t.state === 'leaving' && t.t >= 1.1) { slot.truck = null; slot.wait = EVENING[Math.max(0, self.convoy)].gap * (self.crew > 1 ? 0.6 : 1); }
     });
     if (this.state !== 'playing') return;
-    if (!this.queue.length && this.slots.every(function (s) { return !s.truck; })) { this.end(true); return; }
+    if (!this.follow && !this.queue.length && this.slots.every(function (s) { return !s.truck; })) { this.end(true); return; }
 
     // Trouble
     this.due = this.due.filter(function (d) { if ((d.left -= dt) > 0) return true; self.cause(d.what); return false; });
-    if (this.trouble > 0 && (this.trouble -= dt) <= 0) { this.trouble = EVENING[this.convoy].every * (0.8 + this.random() * 0.4) / (0.8 + (this.crew - 1) * 0.5); this.cause(this.pick(['raccoon', 'raccoon', 'wind', 'rain'])); }
+    if (!this.follow && this.trouble > 0 && (this.trouble -= dt) <= 0) { this.trouble = EVENING[this.convoy].every * (0.8 + this.random() * 0.4) / (0.8 + (this.crew - 1) * 0.5); this.cause(this.pick(['raccoon', 'raccoon', 'wind', 'rain'])); }
     this.wind += clamp(this.blow - this.wind, -dt * 0.5, dt * 0.5);
     if (this.rain > 0 && (this.rain -= dt) <= 0) { this.rain = 0; this.say('dry'); }
     this.wet = clamp(this.wet + (this.rain > 0 ? dt : -dt), 0, 1);
     // A strong wind throws sparks, and a fire left alone spreads
-    if (Math.abs(this.wind) > 0.6 && this.fire > 30 && this.rain <= 0 && (this.sparkIn -= dt) <= 0) { this.sparkIn = 11 / (1 + (this.crew - 1) * 0.4); this.light(); }
-    this.sparks.forEach(function (s) { if ((s.t += dt) > 12) { s.t = 0; self.light(); } });
+    if (SPARKS && !this.follow && Math.abs(this.wind) > 0.6 && this.fire > 30 && this.rain <= 0 && (this.sparkIn -= dt) <= 0) { this.sparkIn = 11 / (1 + (this.crew - 1) * 0.4); this.light(); }
+    this.sparks.forEach(function (s) { if ((s.t += dt) > 12 && !self.follow) { s.t = 0; self.light(); } });
 
-    // The fire. A tarp keeps the rain off, but traps the heat when it's dry.
+    // The fire. Rain eats at it. A tarp keeps the rain off, but traps the heat when it's dry.
     var add = Math.min(this.burning, dt * 24), was = this.fire; this.burning -= add;
-    this.fire = clamp(this.fire + add + (this.rain > 0 ? (this.tarp ? -1.9 : -12) : (this.tarp ? 2.5 : -1.9)) * dt, 0, 105);
+    this.fire = clamp(this.fire + add + (this.rain > 0 ? (this.tarp ? -1.9 : TARP ? -12 : -4) : (this.tarp ? 2.5 : -1.9)) * dt, 0, 105);
     if (was >= 32 && this.fire < 32) this.say('low');
     // Over a fierce fire, the tarp smokes, then burns up and lands on the food
     this.scorch = clamp(this.scorch + (this.tarp && this.fire >= 90 ? dt / 3.5 : -dt / 2), 0, 1);

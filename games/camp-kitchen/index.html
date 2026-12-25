@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Camp Kitchen</title>
-<meta name="claude:search" content="Camp Kitchen, a frantic campfire cooking game. Hungry trucks roll into camp at night, each with its own patience. Run a cook between crates, chopping board, creek, grill and wash tub, carry one thing at a time, keep the fire going, put up the tarp in the rain, stamp out sparks and chase off raccoons. Cook alone or with a computer helper. Flat poster art in dark slate, ochre, rust and cream. A kitchen rush game.">
+<meta name="claude:search" content="Camp Kitchen, a frantic campfire cooking game. Hungry trucks roll into camp at night, each with its own patience. Run a cook between crates, chopping board, creek, grill and wash tub, carry one thing at a time, keep the fire going through wind and rain, and chase off raccoons. Cook alone, with a computer helper, or with up to four people online or two on one keyboard. Flat poster art in dark slate, ochre, rust and cream. A kitchen rush game.">
 <meta name="description" content="Hungry trucks are rolling into camp, and some won’t wait. Run, cook, wash up and don’t let the fire die.">
 <meta name="theme-color" content="#16232D">
 <link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="../../assets/scores.css">
 </head>
 <body>
 <main id="game" class="menu">
@@ -31,19 +32,42 @@
   <section id="panel" role="dialog" aria-labelledby="title">
     <h1 id="title">Camp Kitchen</h1>
     <p id="note"></p>
+    <div id="choose" hidden>
+      <div class="actions"><button id="host" type="button">Host a game</button><button id="here" class="quiet" type="button">On this screen</button></div>
+      <form id="join" class="actions"><label for="code">Got a code?</label><input id="code" type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Join</button></form>
+      <p class="small">Online, your devices connect directly, so the people you play with could see your internet address. Only play with people you know.</p>
+    </div>
+    <div id="lobby" hidden>
+      <div id="invite" class="actions"><strong id="the-code"></strong><button id="copy" type="button">Copy link</button></div>
+      <ul id="crew" aria-label="Who’s cooking"></ul>
+      <button id="computer" class="quiet" type="button">Add a computer cook</button>
+    </div>
     <div class="actions">
       <button id="again" type="button">Cook alone</button>
       <button id="helper" type="button">With a helper</button>
+      <button id="together" type="button">Play together</button>
       <button id="restart" class="quiet" type="button" hidden>Start over</button>
-      <a class="quiet" href="../../index.html">All games</a>
+      <button id="leave" class="quiet" type="button" hidden>Leave game</button>
+      <a id="games" class="quiet" href="../../index.html">All games</a>
+    </div>
+    <div id="share" hidden>
+      <div id="recap" aria-hidden="true"></div>
+      <button id="share-text" type="button">Share</button>
     </div>
     <p id="keys"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows run, <kbd>Space</kbd> does the job you’re next to, <kbd>P</kbd> pause, <kbd>M</kbd> mute. Or click where to go.</p>
   </section>
 </main>
-<script src="sim.js"></script>
-<script src="bot.js"></script>
-<script src="draw.js"></script>
-<script src="sound.js"></script>
-<script src="game.js"></script>
+<script src="../../assets/stats.js"></script>
+<script src="sim.js?v=1"></script>
+<script src="bot.js?v=1"></script>
+<script src="crew.js?v=1"></script>
+<script src="draw.js?v=1"></script>
+<script src="sound.js?v=1"></script>
+<script src="share.js?v=1"></script>
+<script src="../../assets/server.js"></script>
+<script src="../../assets/scores.js"></script>
+<script src="net.js?v=1"></script>
+<script src="game.js?v=1"></script>
+<script src="../../assets/offline.js" data-keep="../../assets/sounds.js"></script>
 </body>
 </html>
