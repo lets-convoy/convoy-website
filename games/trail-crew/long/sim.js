@@ -15,7 +15,8 @@
   // Everything for sale. Prices multiply by `grow` each level, while what you get multiplies by less, so it takes every
   // upgrade working together to keep up. `is` is what each level gives, and cost[i] is the price of going from i to i + 1.
   var PRICE = 0.3; // Turns every price up or down together, to set how long a game is.
-  function costs(base, grow, levels) { return Array.apply(null, Array(levels)).map(function (_, i) { var c = base * PRICE * Math.pow(grow, i), p = Math.pow(10, Math.max(0, Math.floor(Math.log10(c)) - 1)); return Math.round(c / p) * p; }); }
+  var EARLY = [3, 2.2, 1.6, 1.25]; // The first levels cost extra, so a load early on buys one thing and not a handful.
+  function costs(base, grow, levels) { return Array.apply(null, Array(levels)).map(function (_, i) { var c = base * PRICE * Math.pow(grow, i) * (EARLY[i] || 1), p = Math.pow(10, Math.max(0, Math.floor(Math.log10(c)) - 1)); return Math.round(c / p) * p; }); }
   function up(spot, name, base, grow, is, more) {
     return Object.assign({ spot: spot, name: name, cost: costs(base, grow, is.length - 1), is: is, start: base, grow: grow }, more);
   }
