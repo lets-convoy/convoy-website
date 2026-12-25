@@ -48,10 +48,36 @@
     </div>
     <p id="keys"><span class="key"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows drive, or hold the mouse button. <kbd>Space</kbd> honk, <kbd>L</kbd> lights, <kbd>P</kbd> pause, <kbd>M</kbd> mute</span>
       <span class="pad"><span><kbd>Left stick</kbd> drive,</span> <span><kbd data-pad="1"></kbd> back up,</span> <span><kbd data-pad="0"></kbd> honk,</span> <span><kbd data-pad="2"></kbd> lights,</span> <span><kbd data-pad="9"></kbd> pause,</span> <span><kbd data-pad="8"></kbd> mute</span></span></p>
+    <div id="ways" hidden>
+      <button id="together" class="quiet" type="button">Play together</button>
+      <button id="online" class="quiet" type="button">Play online</button>
+    </div>
     <div id="share" hidden>
       <div id="recap" aria-hidden="true"></div>
       <button id="share-text" type="button">Share</button>
       <button id="share-picture" class="quiet" type="button">Copy picture</button>
+    </div>
+  </section>
+  <div id="views" hidden></div>
+  <div id="party-bar" class="buttons" hidden></div>
+  <section id="party-panel" class="panel" role="dialog" aria-labelledby="party-title" hidden>
+    <h1 id="party-title"></h1>
+    <p id="party-note"></p>
+    <div id="count" role="group" aria-label="How many players" hidden></div>
+    <ul id="drivers" hidden></ul>
+    <div id="invite" hidden>
+      <p>Code <b id="the-code"></b></p>
+      <button id="copy-link" type="button">Copy link</button>
+    </div>
+    <div id="choose" hidden>
+      <button id="host" type="button">Host a game</button>
+      <form id="join"><label for="code">Code</label><input id="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Join</button></form>
+      <p class="small">Your devices connect directly, so the people you play with could see your internet address. Only play with people you know.</p>
+    </div>
+    <div class="actions">
+      <button id="party-go" type="button" hidden></button>
+      <button id="party-again" type="button" hidden></button>
+      <button id="party-back" class="quiet" type="button">Back</button>
     </div>
   </section>
 </main>
@@ -63,6 +89,9 @@
 <script src="../../assets/server.js"></script>
 <script src="../../assets/scores.js"></script>
 <script src="../../assets/pad.js"></script>
+<script src="crew.js"></script>
+<script src="net.js"></script>
+<script src="party.js"></script>
 <script src="game.js"></script>
 <script src="../../assets/offline.js" data-keep="../../assets/sounds.js"></script>
 </body>

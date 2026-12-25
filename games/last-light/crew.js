@@ -345,7 +345,9 @@
     var walks = num(r.walks, 0, 1e4);
     // Until a guest's walk home is counted, their reports say they're already there.
     if (walks > p.walked) { p.walks = walks; p.towed.splice(0).forEach(function (t) { t.state = 'stuck'; t.by = -1; t.calm = 1.5; }); p.walked = walks; w.score = Math.max(0, w.score - WALK_COST); this.emit({ type: 'walk', who: i }); }
-    place(p.me, r.at); p.me.gas = num(r.gas, -1, 1); p.me.sand = !!r.sand; p.lights = !!r.lights;
+    p.to = r.at;
+    if (!p.placed || Math.hypot(r.at[0] - p.me.x, r.at[1] - p.me.y) > 300) place(p.me, r.at);
+    p.placed = true; p.me.gas = num(r.gas, -1, 1); p.me.sand = !!r.sand; p.lights = !!r.lights;
     p.fuel = num(r.fuel, 0, w.tank()); p.state = r.dry ? 'dry' : 'driving'; p.dry = num(r.age, 0, 1e4); p.taken = num(r.taken, -1e6, 1e6);
     if (r.drops && typeof r.drops === 'object') Object.keys(r.drops).forEach(function (id) {
       var t = w.trucks[id | 0], a = r.drops[id];
