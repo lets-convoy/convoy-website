@@ -112,6 +112,7 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   .side #tip { left: 10.5rem; transform: none; max-width: calc(100% - 11.5rem); }
 }
 @media (max-width: 375px) and (orientation: portrait) {
+  #tip { width: calc(100% - 1rem); max-width: none; padding: 0.3rem 0.5rem; font-size: 1rem; line-height: 1.15; }
   #foods button { height: 4.7rem; padding-inline: 0; font-size: 0.875rem; } #foods canvas { width: 48px; height: 48px; }
   .hud b { font-size: 1.1875rem; } #panel { padding: 1.1rem 0.9rem; font-size: 1.125rem; }
 }

@@ -21,9 +21,9 @@
     if (!w || !h) return;
     var hud = document.querySelector('.hud').getBoundingClientRect(), foods = $('foods').getBoundingClientRect(), tools = $('tools').getBoundingClientRect(), side = foods.right < w * 0.45 && tools.left > w * 0.55 && h < 521;
     D.size(view, w, h, Math.min(2, window.devicePixelRatio || 1), { top: hud.bottom + 6, bottom: side ? h - 8 : Math.min(foods.top, tools.top) - 6, left: side ? foods.right + 6 : 6, right: side ? tools.left - 6 : w - 6 });
-    // Tips sit in the sky. Where there isn't room above the orders, they go over the flames instead.
+    // Tips sit in the sky. Where there isn't room above the orders, they cover what's next instead.
     var L = D.where(), sky = hud.bottom + (side ? 3 : 38), orders = L.road - L.tw * 0.49 - Math.min(L.tw * 0.2, 27) * 2.35 - 8;
-    root.classList.toggle('side', side); root.style.setProperty('--tip', (side || sky + 54 < orders ? sky : L.grate + L.spot * 0.2) + 'px');
+    root.classList.toggle('side', side); root.style.setProperty('--tip', (side || sky + 54 < orders ? sky : hud.bottom + 3) + 'px');
   }
 
   // ---------- Screens ----------
