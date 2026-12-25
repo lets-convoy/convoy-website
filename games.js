@@ -27,7 +27,7 @@ window.CONVOY_GAMES = [
   {
     folder: 'last-light',
     name: 'Last Light',
-    about: 'Eight trucks are stranded in the dark. Find them and tow them home before your fuel runs out.',
+    about: 'Eight trucks are stranded in the dark. Find them and tow them home before your fuel runs out. For 1 to 4 people, on one device or online.',
     best: ['last-light-best']
   },
   {
@@ -38,7 +38,7 @@ window.CONVOY_GAMES = [
   {
     folder: 'winch-out',
     name: 'Winch Out',
-    about: 'Get three trucks over ledges, mud and boulders with gas, brakes and a winch. Don’t roll one.',
+    about: 'Get three trucks over ledges, mud and boulders with gas, brakes and a winch. For 1 to 3 people, on one screen or online.',
     best: ['winch-out-best']
   },
   {
