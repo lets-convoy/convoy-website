@@ -59,10 +59,14 @@
   function copy(g, seat, random) {
     var c = Object.create(SIM.Game.prototype), p = g.players[seat];
     for (var k in g) if (Object.prototype.hasOwnProperty.call(g, k)) c[k] = g[k];
-    c.events = []; c.players = g.players.slice();
-    var q = c.players[seat] = {};
-    for (var key in p) q[key] = Array.isArray(p[key]) ? p[key].slice() : p[key];
-    q.out = Object.assign({}, p.out); q.random = random; SIM.shuffle(q.deck, random);
+    c.feed = [];
+    // An obstacle touches the others, so they're all copied.
+    c.players = g.players.map(function (p) {
+      var q = {};
+      for (var key in p) q[key] = Array.isArray(p[key]) ? p[key].slice() : p[key];
+      q.out = Object.assign({}, p.out); q.random = random; return q;
+    });
+    SIM.shuffle(c.players[seat].deck, random);
     return c;
   }
   // What to throw away with a Tune-up: mud, then jerry cans once there's better fuel.
@@ -99,7 +103,7 @@
 
   function next(g, seat, plan) {
     var p = g.players[seat];
-    if (g.over || p.done) return null;
+    if (g.over || g.turn !== seat) return null;
     if (plan === 'idle') return { do: 'end' };
     var random = SIM.rng(g.seed + g.round * 977 + seat * 31 + p.played.length * 7 + p.got.length);
     if (plan === 'careless') {
@@ -119,8 +123,8 @@
     return g.end(seat);
   }
   function turn(g, seat, plan) {
-    // Ending may finish the round, and the next one mustn't be played in the same breath.
-    for (var n = 0, round = g.round; n < 40 && !g.over && g.round === round && !g.players[seat].done; n++) if (!act(g, seat, next(g, seat, plan))) g.end(seat);
+    var n = 0;
+    for (; n < 40 && !g.over && g.turn === seat; n++) if (!act(g, seat, next(g, seat, plan))) g.end(seat);
   }
 
   var api = { PLANS: PLANS, next: next, act: act, turn: turn, want: want };

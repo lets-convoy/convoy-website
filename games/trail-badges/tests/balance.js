@@ -6,7 +6,7 @@ var PLANS = ['ranger', 'builder', 'scrapper', 'rowdy', 'hauler', 'miser'];
 // plans: one for each seat. o: passed to the game
 function play(seed, plans, o) {
   var g = new SIM.Game(Object.assign({ seed: seed, players: plans.length }, o));
-  for (var guard = 0; !g.over && guard < 100; guard++) for (var i = 0; i < plans.length && !g.over; i++) BOT.turn(g, i, plans[i]);
+  for (var guard = 0; !g.over && guard < 400; guard++) BOT.turn(g, g.turn, plans[g.turn]);
   return g;
 }
 function pick(random, n) { return SIM.shuffle(PLANS.slice(), random).slice(0, n); }

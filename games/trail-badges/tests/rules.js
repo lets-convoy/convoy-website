@@ -27,18 +27,26 @@ g = table(['tuneup', 'creek', 'mud', 'jerry']); p = g.players[0];
 g.play(0, 0, [0, 1, 1, 99]);
 check(p.hand.indexOf('creek') >= 0 && p.hand.indexOf('mud') < 0, 'a Tune-up throws away mud but never badges');
 
-// Obstacles land with the next hand, and a guard stops them.
-g = table(['mudpit'], { market: SIM.FIRST }); g.play(0, 0); g.players[1].deck = ['jerry', 'jerry', 'jerry', 'jerry', 'jerry']; g.players[1].discard = []; g.players[1].hand = [];
-g.end(1); g.end(0); check(g.all(1).indexOf('mud') >= 0 && g.players[1].lastHit.indexOf('mud') >= 0, 'mud lands');
-g = table(['elk']); g.play(0, 0); g.end(0); g.end(1); check(g.players[1].trucks === 2, 'elk stop a truck');
-g.end(0); g.end(1); check(g.players[1].trucks === 3, 'for one turn');
-g = table(['mudpit']); g.play(0, 0); var q = g.players[1]; q.hand = []; q.discard = []; q.deck = ['jerry', 'jerry', 'jerry', 'jerry', 'flare'];
-g.end(0); g.end(1); check(g.all(1).indexOf('mud') < 0 && !q.lastHit.length, 'a flare in hand stops it');
+// Turns go round, one at a time, and the next hand is drawn as a turn ends.
+g = new SIM.Game({ seed: 3, players: 3 });
+check(g.turn === 0 && !g.end(1) && g.no(1, 0) === 'Not your turn' && !g.can(1, 'creek'), 'only the player whose turn it is can act');
+g.end(0); check(g.turn === 1 && g.players[0].hand.length === 5 && g.round === 1, 'the next hand is drawn at once');
+g.end(1); g.end(2); check(g.turn === 0 && g.round === 2, 'a round is a turn each');
 
-// Being quick buys nothing: a pile on sale at the start of the round sells to everyone that round.
-g = new SIM.Game({ seed: 3, players: 2 }); g.supply.creek = 1;
-g.players.forEach(function (p) { p.hand = ['drum']; });
-check(g.buy(0, 'creek') && g.buy(1, 'creek'), 'both get the last one');
+// Obstacles act as they're played, and a guard stops them.
+var plain = ['jerry', 'jerry', 'jerry', 'jerry', 'jerry'];
+g = table(['mudpit']); var q = g.players[1]; q.hand = plain.slice(); g.play(0, 0); check(g.all(1).indexOf('mud') >= 0 && q.lastHit.indexOf('mud') >= 0, 'mud lands at once');
+g = table(['weeds', 'weeds']); q = g.players[1]; q.hand = plain.slice(); g.play(0, 0); check(q.hand.length === 4, 'weeds take a card from the waiting hand');
+g.play(0, 0); check(q.hand.length === 4, 'only one card between turns');
+g = table(['elk']); g.players[1].hand = plain.slice(); g.play(0, 0); g.end(0); check(g.players[1].trucks === 2, 'elk stop a truck for the next turn');
+g.end(1); check(g.players[1].trucks === 3 && !g.players[1].lastHit.length, 'and no longer');
+g = table(['mudpit']); q = g.players[1]; q.hand = ['flare']; g.play(0, 0); check(g.all(1).indexOf('mud') < 0 && !q.lastHit.length && q.lastGuard[0] === 'mud', 'a flare in hand stops it');
+
+// The last card goes to whoever buys it first, and the game ends only after everyone has had the same turns.
+g = new SIM.Game({ seed: 3, players: 3 }); g.supply.imogene = 1;
+g.players.forEach(function (p) { p.hand = ['tanker', 'tanker']; });
+check(g.buy(0, 'imogene') && !g.over, 'buying the last one doesn’t end it at once'); g.end(0);
+check(!g.buy(1, 'imogene'), 'and it’s gone for the next'); g.end(1); check(!g.over, 'the last player still has a turn'); g.end(2); check(g.over && g.round === 1, 'then it’s over');
 
 // Every market: the two gathering cards, something that draws, a guard if there's an obstacle.
 var markets = {};
@@ -49,13 +57,13 @@ for (var seed = 1; seed <= 4000; seed++) {
 }
 check(Object.keys(markets).length > 500, 'markets vary');
 
-// The same seed and moves give the same game, whoever moves first. Points never fall. Every market ends.
+// The same seed gives the same game. Points never fall. Every market ends.
 var long = 0;
 for (seed = 1; seed <= 600; seed++) {
   var plans = seed % 3 ? ['ranger', 'rowdy'] : ['builder', 'hauler', 'scrapper', 'rowdy'];
   var a = new SIM.Game({ seed: seed, players: plans.length }), had = plans.map(function () { return 0; });
-  for (var n = 0; !a.over && n < 100; n++) {
-    plans.forEach(function (plan, i) { BOT.turn(a, i, plan); var now = a.points(i); check(now >= had[i], 'points fell, seed ' + seed); had[i] = now; });
+  for (var n = 0; !a.over && n < 400; n++) {
+    var who = a.turn; BOT.turn(a, who, plans[who]); var now = a.points(who); check(now >= had[who], 'points fell, seed ' + seed); had[who] = now;
   }
   check(a.over, 'seed ' + seed + ' never ended');
   if (a.round >= a.limit) long++;
