@@ -201,3 +201,50 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   .menu #trails { gap: 0.35rem; }
   .menu #trails button { padding-bottom: 0.25rem; }
 }
+
+/* Playing together */
+#friends { display: contents; }
+#friends[hidden] { display: none; }
+#choose .small { margin-top: 1rem; font-size: 1rem; }
+#join { align-items: center; }
+#code { width: 9rem; min-height: 44px; padding: 0.2rem 0.6rem; border: 3px solid var(--night); border-radius: 12px; background: #FBF6EA; color: var(--night); font: inherit; font-weight: 800; letter-spacing: 0.1em; text-align: center; text-transform: uppercase; user-select: text; -webkit-user-select: text; }
+#invite { align-items: center; }
+#the-code { font-size: 2.25rem; font-weight: 800; letter-spacing: 0.12em; user-select: text; -webkit-user-select: text; }
+#crew { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 0.8rem; padding: 0; list-style: none; }
+#crew:empty { display: none; }
+#crew li { display: grid; justify-items: center; min-width: 8rem; padding: 0.3rem 0.6rem 0.4rem; border: 3px solid var(--night); border-radius: 12px; line-height: 1.1; }
+#crew canvas { width: 4.4rem; height: 2.2rem; }
+#crew small { font-size: 0.9375rem; }
+#seats { display: none; }
+.here footer > :not(#seats) { display: none !important; }
+.here footer { display: block; }
+.here #seats { display: flex; justify-content: center; gap: 0.6rem; }
+#seats > div { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.6rem; align-items: center; flex: 0 1 19rem; min-width: 0; padding: 0.35rem 0.7rem 0.45rem; border-radius: 14px; background: var(--sky); box-shadow: 0 0 0 3px var(--night); line-height: 1.15; }
+#seats canvas { grid-row: span 3; width: 5rem; height: 2.5rem; }
+#seats b { font-size: 1.125rem; font-weight: 800; }
+#seats span { font-weight: 700; }
+#seats small { font-size: 0.9375rem; color: var(--slate); }
+#seats .home { background: var(--ochre); }
+#seats .home small { color: var(--night); }
+#trucks i { position: absolute; top: 0.3rem; right: 0.45rem; font-style: normal; font-weight: 800; font-size: 0.9375rem; }
+#trucks i:empty { display: none; }
+#trucks button.taken { opacity: 0.6; }
+.here .hud .extra { display: block; }
+@media (max-width: 880px) { #seats canvas { display: none; } #seats > div { grid-template-columns: minmax(0, 1fr); flex-basis: 0; flex-grow: 1; font-size: 0.9375rem; } }
+@media (max-height: 520px) { #crew canvas { display: none; } #seats canvas { width: 3.4rem; height: 1.7rem; } #seats small { font-size: 0.8125rem; } #the-code { font-size: 1.5rem; } }
+/* Start and Leave stay in sight however long the lobby gets */
+#panel:has(#lobby:not([hidden]), #choose:not([hidden])) > .actions { position: sticky; bottom: -0.8rem; z-index: 1; padding: 0.35rem 0; background: var(--sky); }
+@media (max-height: 640px), (max-width: 340px) {
+  #panel:has(#lobby:not([hidden])) #note { display: none; }
+  #panel:has(#lobby:not([hidden])) #trails canvas { display: none; }
+  #panel:has(#lobby:not([hidden])) #trails button { padding: 0.4rem 0 0.45rem; }
+  #panel:has(#lobby:not([hidden])) #trails small { display: none; }
+  #crew { margin-top: 0.4rem; }
+  #crew canvas { display: none; }
+  #crew li { min-width: 5.5rem; }
+}
+@media (max-height: 340px) {
+  #panel:has(#choose:not([hidden])) h1 { display: none; }
+  #choose .actions { margin-top: 0.35rem; }
+  #choose .small { margin-top: 0.4rem; font-size: 0.875rem; }
+}

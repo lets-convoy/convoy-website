@@ -253,6 +253,30 @@ window.WINCH_DRAW = (function () {
     var x = b.x * U, y = -top * U - (16 + Math.sin(time * 4) * 3) / zoom, k = 1 / zoom;
     shape('#22333F', [x - 15 * k, y - 20 * k, x + 15 * k, y - 20 * k, x, y + 2 * k]); shape('#E0A23A', [x - 9.5 * k, y - 17 * k, x + 9.5 * k, y - 17 * k, x, y - 4 * k]);
   }
+  // Whose truck is whose, when several people play: their arrow with a name on it.
+  function tag(t, words, own) {
+    var top = -1e9, b = t.body; (t.pts || []).forEach(function (p) { top = Math.max(top, p[1]); });
+    if (top < -1e8) top = b.y + 1.2;
+    var k = 1 / zoom, x = b.x * U, y = -top * U - (own ? 16 + Math.sin(time * 4) * 3 : 14) * k;
+    shape('#22333F', [x - 10 * k, y - 8 * k, x + 10 * k, y - 8 * k, x, y + 4 * k]);
+    ctx.font = '700 ' + 15 * k + 'px Rokkitt, Rockwell, serif';
+    var w = ctx.measureText(words).width / 2 + 8 * k;
+    ctx.fillStyle = '#22333F'; ctx.fillRect(x - w, y - 28 * k, w * 2, 21 * k);
+    ctx.fillStyle = own ? '#E0A23A' : '#FBF6EA'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(words, x, y - 12 * k);
+  }
+  // Someone who has driven out of view, pointed at from the edge of the screen.
+  function off(list, sim, cam, w, h, dpr) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.font = '700 16px Rokkitt, Rockwell, serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+    list.forEach(function (o) {
+      var b = sim.trucks[o.truck].body, x = w / 2 + (b.x - cam.x) * cam.k, y = cam.cy - (b.y - cam.y) * cam.k;
+      if (x > -20 && x < w + 20 && y > -20 && y < h + 20) return;
+      var side = x < w / 2 ? -1 : 1, wide = ctx.measureText(o.text).width + 22, at = side < 0 ? 8 + wide / 2 : w - 8 - wide / 2, up = SIM.clamp(y, h * 0.3, h * 0.6) + o.truck * 34 - 34;
+      ctx.fillStyle = '#22333F'; ctx.fillRect(at - wide / 2, up - 14, wide, 28);
+      var tip = side < 0 ? at - wide / 2 - 7 : at + wide / 2 + 7;
+      ctx.beginPath(); ctx.moveTo(tip, up); ctx.lineTo(tip - side * 8, up - 8); ctx.lineTo(tip - side * 8, up + 8); ctx.fill();
+      ctx.fillStyle = PAINT[o.truck] === '#3C5361' ? '#FBF6EA' : '#E0A23A'; ctx.fillText(o.text, at, up + 1);
+    });
+  }
   function puff(p) {
     var k = p.age;
     ctx.globalAlpha = (p.solid ? 1 : 0.6) * (1 - k * k); disc(p.color || look.dust, p.x * U, -p.y * U, p.r * U * (p.solid ? 1 - k * 0.5 : 1 + k * 1.7)); ctx.globalAlpha = 1;
@@ -279,6 +303,8 @@ window.WINCH_DRAW = (function () {
     if (look.snow && !more.still) for (var i = 0; i < 46; i++) { var fx = x0 + ((hash(i) * 40 + time * (0.3 + hash(i + 7) * 0.5) - cam.x * 0.0) % (wide * 2) + wide * 2) % (wide * 2), fy = (hash(i + 20) + time * (0.05 + hash(i + 3) * 0.05)) % 1; disc('#FFFFFF', fx * U, -(cam.y + cam.cy / cam.k) * U + fy * h / zoom, (1.6 + hash(i + 11) * 1.6) / zoom); }
     if (more.targets) more.targets.forEach(function (t, i) { ring(t.at, i === more.chosen, i === more.chosen && more.line ? t.path : null); });
     if (more.active) pointer(more.active);
+    if (more.rings) more.rings.forEach(function (r) { r.targets.forEach(function (t, i) { ring(t.at, i === r.chosen, i === r.chosen && r.line ? t.path : null); }); });
+    if (more.tags) { more.tags.forEach(function (o) { tag(sim.trucks[o.truck], o.text, o.own); }); off(more.tags, sim, cam, w, h, dpr); }
   }
 
   return {
@@ -300,7 +326,7 @@ window.WINCH_DRAW = (function () {
       c.lineJoin = c.lineCap = 'round'; line(); c.strokeStyle = '#FBF6EA'; c.lineWidth = 7; c.stroke(); c.strokeStyle = '#22333F'; c.lineWidth = 3; c.stroke();
       var f = at(sim.trail.finish, sim.ground.height(sim.trail.finish));
       c.lineWidth = 2; c.beginPath(); c.moveTo(f[0], f[1]); c.lineTo(f[0], f[1] - 15); c.stroke(); c.fillStyle = '#C9602B'; c.beginPath(); c.moveTo(f[0], f[1] - 16); c.lineTo(f[0] + 9, f[1] - 12); c.lineTo(f[0], f[1] - 8); c.fill();
-      [0, 1, 2].filter(function (i) { return i !== active; }).concat([active]).forEach(function (i) {
+      [0, 1, 2].sort(function (a, b) { return (a === active) - (b === active); }).forEach(function (i) {
         var b = sim.trucks[i].body, a = at(SIM.clamp(b.x, 0, end), sim.ground.height(b.x));
         c.beginPath(); c.arc(a[0], a[1] - 3, i === active ? 7 : 5, 0, 7); c.fillStyle = PAINT[i]; c.fill(); c.strokeStyle = i === active ? '#22333F' : '#FBF6EA'; c.lineWidth = 2; c.stroke();
       });
