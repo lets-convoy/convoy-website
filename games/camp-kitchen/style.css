@@ -1,0 +1,99 @@
+/* Colors are taken from Convoy's logo, at night */
+@font-face { font-family: "Rokkitt"; src: url("../../assets/rokkitt.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+:root { --cream: #F3E6CB; --night: #16232D; --slate: #22333F; --blue: #3C5361; --rust: #A9672F; --ochre: #E0A23A; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: var(--night); color: var(--cream); font: 500 1.125rem/1.25 "Rokkitt", Rockwell, Georgia, serif; }
+
+#game {
+  position: fixed; inset: 0; pointer-events: none;
+  padding: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+}
+#view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; pointer-events: auto; }
+#view:focus { outline: none; }
+header { position: relative; }
+button, a.quiet {
+  min-height: 44px; padding: 0.4rem 1.1rem; border: 0; border-radius: 12px; background: var(--cream); color: var(--slate); pointer-events: auto;
+  font: inherit; font-size: 1.1875rem; font-weight: 600; cursor: pointer; touch-action: manipulation;
+}
+:focus-visible { outline: 3px solid var(--ochre); outline-offset: 3px; }
+button.quiet, a.quiet { background: none; color: var(--cream); box-shadow: inset 0 0 0 3px var(--cream); }
+a.quiet { display: inline-grid; place-items: center; text-decoration: none; }
+kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--cream); color: var(--slate); font: inherit; font-weight: 700; }
+
+.hud { display: flex; align-items: flex-start; gap: clamp(0.9rem, 2.6vw, 2.25rem); }
+.hud > div { white-space: nowrap; }
+.hud b { display: block; font-size: 1.875rem; font-weight: 800; line-height: 0.95; font-variant-numeric: tabular-nums; }
+.patience { width: clamp(9rem, 24vw, 18rem); }
+#gauge { position: relative; height: 22px; margin-top: 3px; border-radius: 12px; background: var(--slate); box-shadow: 0 0 0 3px var(--cream); overflow: hidden; }
+#heat { position: absolute; inset: 0 auto 0 0; background: var(--ochre); }
+.late #heat { background: #D9482F; }
+/* A plate for each truck you can still lose */
+#hungry { display: flex; gap: 6px; padding-top: 1.45rem; }
+#hungry i { width: 22px; height: 22px; border-radius: 50%; background: var(--cream); box-shadow: inset 0 0 0 4px var(--cream), inset 0 0 0 6px var(--blue); }
+#hungry i.gone { background: none; box-shadow: inset 0 0 0 3px #D9482F; }
+.buttons { display: flex; flex: none; gap: 0.5rem; margin-left: auto; }
+.buttons button { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; }
+.buttons button { background: var(--slate); color: var(--cream); box-shadow: inset 0 0 0 3px var(--cream); }
+#mute .off, #mute[aria-pressed="true"] .on { display: none; }
+#mute[aria-pressed="true"] .off { display: inline; }
+
+/* Upright, tips cover what's next. Sideways, they sit along the bottom edge. */
+#tip {
+  position: absolute; left: 50%; top: var(--tip, 8rem); transform: translateX(-50%); width: max-content; max-width: calc(100% - 0.75rem);
+  padding: 0.45rem 1rem 0.5rem; border-radius: 14px; background: var(--cream); color: var(--slate); text-align: center; white-space: nowrap; font-weight: 600;
+}
+.low #heat { background: #8FA3AB; } .fierce #heat { background: #D9482F; }
+
+#panel {
+  position: absolute; inset: 0; margin: auto; width: min(34rem, calc(100% - 2rem)); height: max-content; max-height: calc(100% - 2rem); overflow-y: auto; pointer-events: auto;
+  padding: 1.6rem; border-radius: 24px; background: var(--slate); box-shadow: 0 0 0 5px var(--cream); font-size: 1.25rem; text-align: center; touch-action: pan-y;
+}
+h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1; }
+#note { text-wrap: balance; white-space: pre-line; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 1.1rem; }
+#again, #helper { background: var(--ochre); }
+#keys { margin-top: 1rem; font-size: 1.0625rem; line-height: 1.7; }
+/* Playing together */
+.small { margin-top: 0.8rem; font-size: 1.0625rem; line-height: 1.2; }
+#join { align-items: center; margin-top: 0.8rem; }
+#join input { width: 8.5rem; min-height: 44px; padding: 0 0.6rem; border: 3px solid var(--cream); border-radius: 12px; background: var(--night); color: var(--cream); font: inherit; font-size: 1.375rem; font-weight: 700; text-align: center; text-transform: uppercase; letter-spacing: 0.08em; pointer-events: auto; user-select: text; -webkit-user-select: text; }
+#the-code { align-self: center; font-size: 2.25rem; font-weight: 800; line-height: 1; letter-spacing: 0.12em; user-select: text; -webkit-user-select: text; }
+#crew { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin: 1rem 0 0.8rem; padding: 0; list-style: none; }
+#crew li { display: flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.9rem 0.35rem 0.5rem; border-radius: 12px; background: var(--night); font-weight: 600; }
+#crew i { width: 22px; height: 22px; border: 2px solid #FBF6EA; border-radius: 50%; }
+#host, #copy, #together { background: var(--ochre); }
+#share { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 1rem; }
+#recap { width: 100%; font-size: min(1.375rem, 5.2vw); line-height: 1.15; letter-spacing: 0.04em; white-space: pre; }
+#share-text { background: var(--ochre); min-width: 7rem; }
+#panel #scores-open { background: none; color: var(--cream); box-shadow: inset 0 0 0 3px var(--cream); }
+.menu .hud, .busy #tip { visibility: hidden; }
+@media (min-width: 1000px) { .menu #panel { margin-left: 6vw; } }
+@media (hover: none) and (pointer: coarse) { kbd, #keys { display: none; } }
+
+@media (max-width: 900px) and (orientation: portrait), (max-width: 620px) {
+  .hud { flex-wrap: wrap; gap: 0.4rem 0.75rem; font-size: 1rem; justify-content: space-between; }
+  .hud b { display: inline; font-size: 1.375rem; }
+  .patience { order: -2; flex: 1 1 calc(100% - 8.5rem); }
+  .buttons { order: -1; margin: 0; }
+  #hungry { padding-top: 0; } #hungry i { width: 19px; height: 19px; }
+  #tip { font-size: 1.0625rem; padding: 0.25rem 0.8rem 0.3rem; }
+  h1 { font-size: 2.375rem; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #game { padding-top: 0.4rem; }
+  .hud { gap: 1rem; font-size: 1rem; flex-wrap: nowrap; line-height: 1; }
+  .hud b { display: block; font-size: 1.375rem; }
+  .patience { order: -2; flex: none; width: 9rem; } #gauge { height: 16px; }
+  #hungry { padding-top: 1.1rem; gap: 4px; } #hungry i { width: 18px; height: 18px; }
+  .buttons { order: 9; margin-left: auto; } .buttons button { width: 44px; height: 44px; }
+  #panel { width: min(40rem, calc(100% - 2rem)); padding: 0.9rem 1.2rem; font-size: 1.125rem; }
+  h1 { font-size: 1.75rem; } .actions, #keys, #share { margin-top: 0.6rem; } #crew { margin: 0.6rem 0 0.5rem; } #recap { font-size: 1rem; } .small { margin-top: 0.5rem; font-size: 1rem; }
+  #tip { font-size: 1rem; padding: 0.2rem 0.8rem 0.25rem; }
+}
+@media (max-width: 375px) and (orientation: portrait) {
+  .hud b { font-size: 1.1875rem; } #panel { padding: 1.1rem 0.9rem; font-size: 1.125rem; } #tip { font-size: 0.9375rem; padding-inline: 0.5rem; }
+}
+.wide #tip { top: auto; bottom: 4px; }
