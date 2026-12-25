@@ -39,7 +39,12 @@ One table, `trail-badges`, for playing alone. A score is 100 a badge point, plus
     node games/trail-badges/tests/balance.js
     node games/trail-badges/tests/online.js     # needs Playwright and a local PeerJS server (npm peer)
     node games/trail-badges/tests/scores.js     # needs Playwright
+    node games/trail-badges/tests/visit.js      # a Trail Crew visit, alone and together; needs the same as online.js
+
+## Trail Crew
+
+A visit (`?crew=1` to `3`) is a short game played together: the crew wins as soon as someone has bought each of the four badges (the two starting creeks don't count). There are no obstacles or computer rivals, and no score table. `progress` is how many of the four the crew has, so Trail Crew's goal is `of: 4` on every level. Levels 1 and 2 start each player with two or one fuel drums instead of jerry cans. Scripted players take about 8 to 11 rounds alone and 3 to 7 with a crew of two to four.
+
+For whoever adds it to a campsite: folder `trail-badges`, `keys: ['trail-badges-']`, `view: '#view'`.
 
 ## Not done
-
-No Trail Crew campsite: a game takes ten minutes or more, which is too long for a visit.

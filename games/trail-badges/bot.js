@@ -24,6 +24,8 @@
   function want(g, seat, plan, id) {
     var p = PLANS[plan], left = g.supply.rubicon, c = CARDS[id];
     if (c.kind === 'badge') {
+      // Working together, only a badge nobody has yet is worth anything, and the dear ones are saved up for.
+      if (g.goal) return g.collected().indexOf(id) < 0 ? 100 : 0;
       if (id === 'rubicon') return 100;
       if (id === 'bear') return p.bear ? 90 : 46;
       if (id === 'imogene') return g.round >= p.green || left <= 5 ? 80 : 0;
