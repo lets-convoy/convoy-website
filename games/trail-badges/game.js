@@ -172,7 +172,9 @@
     var order = v.players.map(function (_, i) { return (seat + i) % v.players.length; });
     order.forEach(function (i) {
       var p = v.players[i], b = el('button', 'chip' + (i === seat ? ' me' : '') + (net && p.done && !v.over ? ' done' : ''));
-      b.type = 'button'; b.appendChild(el('span', '', v.players.length > 3 && i === seat ? 'You' : names[i])); b.appendChild(el('b', '', p.points));
+      b.type = 'button'; // Four names don't fit across a phone, so they're cut to a letter and a number.
+      var short = v.players.length > 3 && innerWidth <= 700;
+      b.appendChild(el('span', '', short ? names[i].replace(/^(P|F)\w+ (\d)$/, '$1$2') : names[i])); b.appendChild(el('b', '', p.points));
       var line = el('i');
       if (i !== seat && p.got.length) p.got.slice(0, 3).forEach(function (id) { line.appendChild(img(D.art(id))); });
       else line.textContent = i === seat ? v.me.deck + ' to draw' : v.round > 1 ? 'no card' : '';
