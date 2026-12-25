@@ -6,6 +6,7 @@
 window.WINCH_CREW = (function () {
   'use strict';
   var SIM = window.WINCH_SIM, AHEAD = 40; // Never predicts more than two thirds of a second.
+  var AWAY = 30; // seconds
 
   // ---------- Seats ----------
 
@@ -14,10 +15,17 @@ window.WINCH_CREW = (function () {
   function taken(seats, i) { return seats.some(function (o) { return o.truck === i; }); }
   // The first truck nobody is in, starting from the one asked for.
   function free(seats, from) { for (var n = 0; n < 3; n++) { var i = ((from || 0) + n) % 3; if (!taken(seats, i)) return i; } return -1; }
-  // Moves someone to truck i, unless somebody else is in it.
+  // Someone who hasn't touched anything for a long while may have wandered off, and mustn't strand the others.
+  function still(seats, dt) { seats.forEach(function (o) { o.still = o.input.gas || o.input.reel ? 0 : (o.still || 0) + dt; o.away = o.still >= AWAY; }); }
+  function touch(o) { o.still = 0; o.away = false; }
+  function owner(seats, i) { return seats.filter(function (o) { return o.truck === i; })[0]; }
+  function open(seats, i) { var o = owner(seats, i); return !o || !!o.away; }
+  // Moves someone to truck i, unless somebody else is in it. Taking it from someone who's away gives them yours.
   function claim(seats, who, i) {
-    if (!seats[who] || !(i === 0 || i === 1 || i === 2) || taken(seats, i)) return false;
-    seats[who].truck = i; seats[who].input = { gas: 0, reel: 0 };
+    var me = seats[who], them = owner(seats, i);
+    if (!me || !(i === 0 || i === 1 || i === 2) || them === me || !open(seats, i)) return false;
+    if (them) { them.truck = me.truck; them.input = { gas: 0, reel: 0 }; }
+    me.truck = i; me.input = { gas: 0, reel: 0 }; touch(me);
     return true;
   }
 
@@ -75,5 +83,5 @@ window.WINCH_CREW = (function () {
     return list.length;
   };
 
-  return { seat: seat, taken: taken, free: free, claim: claim, pack: pack, unpack: unpack, Ahead: Ahead, AHEAD: AHEAD };
+  return { seat: seat, taken: taken, free: free, open: open, owner: owner, still: still, touch: touch, claim: claim, AWAY: AWAY, pack: pack, unpack: unpack, Ahead: Ahead, AHEAD: AHEAD };
 })();

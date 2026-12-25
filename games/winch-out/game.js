@@ -79,7 +79,7 @@
   function fresh() {
     s = new SIM.Sim(trail); held = {}; targets = []; choice = ''; puffs = []; told = {}; warned = {}; owed = 0; pan = { x: 0, y: 0 }; drag = null; quiet = 0; ending = 0; faced = 1; rest = { drive: true, reel: true };
     $('tip').hidden = true;
-    if (team) { s.team = team.seats; team.seats.forEach(clear); if (mine()) s.active = mine().truck; }
+    if (team) { s.team = team.seats; team.seats.forEach(function (o) { clear(o); CREW.touch(o); }); if (mine()) s.active = mine().truck; }
     if (guest()) s.keep = function () {}; // Only the host can rewind.
   }
   function begin() {
@@ -222,6 +222,7 @@
   function chosen() { for (var i = 0; i < targets.length; i++) if (key(targets[i]) === choice) return i; return 0; }
   // Played together, the hook button works your own winch, and lets go of a friend's only when there is nothing else to do.
   function winch(i, want) {
+    if (team) CREW.touch(CREW.owner(team.seats, i) || {});
     if (s.cables[i]) return s.detach(i);
     var list = s.targets(i), t = list.filter(function (o) { return key(o) === want; })[0] || list[0];
     return t ? s.attach(t, i) : s.detach(i);
@@ -250,9 +251,9 @@
     if (state !== 'playing' || s.over || menuUp) return;
     if (online()) {
       if (i === mine().truck) return;
-      if (CREW.taken(team.seats, i)) { SOUND.no(); warn('taken' + i, 'Someone else is in ' + SIM.TRUCKS[i].name + '.'); return; }
+      if (!CREW.open(team.seats, i)) { SOUND.no(); warn('taken' + i, 'Someone else is in ' + SIM.TRUCKS[i].name + '.'); return; }
       if (guest()) { release(); NET.send({ t: 'do', what: 'pick', i: i }); return; } // The host settles who gets it.
-      CREW.claim(team.seats, team.me, i); s.active = i;
+      take(mine(), i); s.active = i;
     } else if (!s.pick(i)) return;
     release(); pan = { x: 0, y: 0 }; choice = ''; faced = 1; SOUND.wake(); SOUND.pick(); look(); hud();
   }
@@ -331,6 +332,7 @@
         if (team) mine().input = { gas: s.input.gas, reel: s.input.reel };
         if (guest()) { if (quietHost()) { owed = 0; break; } team.ahead.note(mine().input); }
       }
+      if (team && !guest()) CREW.still(team.seats, 1 / 60);
       s.step(); owed -= 1 / 60; if (!s.over && !guest()) advise(); news();
     }
     if (guest()) advise(); // The host decides when a run ends.
@@ -354,9 +356,10 @@
     $('in').disabled = $('out').disabled = !c;
     [].forEach.call($('trucks').children, function (b, i) {
       var who = team && team.seats.filter(function (o, n) { return o.truck === i && n !== team.me; })[0];
-      b.setAttribute('aria-pressed', i === s.active); b.classList.toggle('home', s.trucks[i].home); b.classList.toggle('taken', !!who);
+      b.setAttribute('aria-pressed', i === s.active); b.classList.toggle('home', s.trucks[i].home);
       text('side' + i, i === s.active ? '' : button(i === (s.active + 1) % 3 ? 5 : 4));
-      text('who' + i, who ? 'P' + who.n : '');
+      text('who' + i, who ? 'P' + who.n + (who.away ? ' away' : '') : '');
+      b.classList.toggle('taken', !!who && !who.away);
     });
   }
   function hookName(t) { return t.tree >= 0 ? 'Hook tree' : 'Hook ' + SIM.TRUCKS[t.truck].name; }
@@ -488,6 +491,13 @@
     });
   }
 
+  // Gets someone into another truck. If its driver was away, the two have swapped.
+  function take(o, i) {
+    var them = CREW.owner(team.seats, i);
+    if (!CREW.claim(team.seats, team.seats.indexOf(o), i)) return false;
+    if (them && them !== o) { if (here()) clear(them); note('swapped', them.n); }
+    return true;
+  }
   function hereHook(o) {
     if (s.over) return;
     look();
@@ -496,8 +506,8 @@
   }
   function hereOther(o) { if (o.targets.length > 1) { o.choice = key(o.targets[(chosenOf(o) + 1) % o.targets.length]); SOUND.pick(); hud(); } }
   function hereSwap(o) {
-    var i = CREW.free(team.seats, o.truck + 1);
-    if (s.over || i < 0 || !CREW.claim(team.seats, team.seats.indexOf(o), i)) return;
+    var i = spare(1, o.truck);
+    if (s.over || i === o.truck || !take(o, i)) return;
     clear(o); o.choice = ''; SOUND.wake(); SOUND.pick(); look(); hud();
   }
   function hereKey(e) {
@@ -553,7 +563,7 @@
     el.classList.toggle('home', s.trucks[o.truck].home);
     text2(el.children[1], 'P' + o.n + ' ' + SIM.TRUCKS[o.truck].name);
     text2(el.children[2], k.hook + ': ' + words);
-    text2(el.children[3], (SPLIT[o.by] ? SPLIT[o.by].keys : 'RT gas, stick reel') + (CREW.free(team.seats, 0) >= 0 ? ', ' + k.swap + ' switch' : ''));
+    text2(el.children[3], (SPLIT[o.by] ? SPLIT[o.by].keys : 'RT gas, stick reel') + ([0, 1, 2].some(function (i) { return i !== o.truck && CREW.open(team.seats, i); }) ? ', ' + k.swap + ' switch' : ''));
   }
   function text2(el, value) { if (el.textContent !== value) el.textContent = value; }
 
@@ -659,7 +669,7 @@
   }
 
   // What everyone is told. The words are made on each device, so nothing typed by someone else is ever shown.
-  var NOTES = { rewind: '{0} rewound.', joined: '{0} joined.', back: '{0} is back.', left: '{0} left. Their truck is free.' };
+  var NOTES = { rewind: '{0} rewound.', swapped: '{0} hadn’t moved for a while. Trucks swapped.', joined: '{0} joined.', back: '{0} is back.', left: '{0} left. Their truck is free.' };
   function note(code, n) { team.notes = [++team.made, code, n]; showNote(team.notes); team.send = 0; }
   function showNote(list) {
     if (!NOTES[list[1]] || state !== 'playing') return;
@@ -680,6 +690,7 @@
       return;
     }
     if (m.t !== 'do') return;
+    CREW.touch(o);
     if (m.what === 'rewind') {
       if (state === 'rolled' && performance.now() - endedAt > 500) { resume(); rewind(team.seats.indexOf(o)); }
       else if (state === 'playing') { var own = menuUp; menuUp = false; rewind(team.seats.indexOf(o)); menuUp = own; }
@@ -687,13 +698,13 @@
     }
     if (state !== 'playing' || s.over) return;
     if (m.what === 'hook') winch(o.truck, String(m.key));
-    else if (m.what === 'pick') { if (!CREW.claim(team.seats, team.seats.indexOf(o), m.i)) return; }
+    else if (m.what === 'pick') { if (!take(o, m.i)) return; }
     team.send = 0;
   }
   // The whole truth, twenty times a second, so a lost message mends itself.
   function broadcast() {
     var phase = state === 'playing' || state === 'rolled' || state === 'over' ? state : 'lobby';
-    var seats = team.seats.map(function (o) { return [o.n, o.truck, o.input.gas, o.input.reel]; });
+    var seats = team.seats.map(function (o) { return [o.n, o.truck, o.input.gas, o.input.reel, o.away ? 1 : 0]; });
     var m = { t: 's', n: ++team.sent, phase: phase, trail: TRAILS.indexOf(trail), run: team.run, d: CREW.pack(s), seats: seats, ev: team.ev, note: team.notes };
     team.seats.forEach(function (o, i) {
       if (o.id === null) return;
@@ -715,7 +726,7 @@
     if (newRun) { trail = TRAILS[m.trail]; team.run = m.run; }
     var me = m.you | 0, own = mine() && mine().input;
     team.seats.length = 0;
-    m.seats.forEach(function (o, i) { team.seats.push(CREW.seat(o[1], { n: o[0], id: null, input: i === me && own || { gas: num(o[2], -1, 1), reel: num(o[3], -1, 1) }, held: {}, targets: [], choice: '' })); });
+    m.seats.forEach(function (o, i) { team.seats.push(CREW.seat(o[1], { n: o[0], id: null, input: i === me && own || { gas: num(o[2], -1, 1), reel: num(o[3], -1, 1) }, held: {}, targets: [], choice: '', away: o[4] === 1 })); });
     team.me = me;
     if (newRun) { fresh(); resize(); }
     if (!CREW.unpack(s, m.d)) return;
@@ -875,10 +886,14 @@
   // Controllers. The shared helper in assets/pad.js reads the buttons and moves between them on panels.
   var SIDES = { RT: { 4: 'LB', 5: 'RB', 6: 'LT' }, R2: { 4: 'L1', 5: 'R1', 6: 'L2' }, ZR: { 4: 'L', 5: 'R', 6: 'ZL' } }; // The helper has no names for these.
   function button(i) { return $('keys').querySelector('[data-pad="' + i + '"], [data-side="' + i + '"]').textContent; }
-  // The next truck along that nobody else is in.
-  function spare(way) {
-    for (var n = 1; n < 3; n++) { var i = (s.active + way * n) % 3; if (!team || !CREW.taken(team.seats, i)) return i; }
-    return s.active;
+  // The next truck along that nobody is in. Failing that, one whose driver is away.
+  function spare(way, from) {
+    if (from === undefined) from = s.active;
+    var list = [(from + way) % 3, (from + way * 2) % 3];
+    if (!team) return list[0];
+    var i = list.filter(function (i) { return !CREW.taken(team.seats, i); })[0];
+    if (i === undefined) i = list.filter(function (i) { return CREW.open(team.seats, i); })[0];
+    return i === undefined ? from : i;
   }
   function choices() { return state === 'playing' && !menuUp ? null : [].filter.call(panel.querySelectorAll('button, a'), function (b) { return !b.disabled && b.offsetWidth; }); }
   // One control for one hand: 'drive' or 'reel'. Whatever was held when a truck, a game or a panel changed has to be let go first.
