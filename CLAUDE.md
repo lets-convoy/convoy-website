@@ -6,7 +6,7 @@ A small arcade of off-road games at https://letsconvoy.dev. Plain HTML, CSS and 
 
 ## The idea
 
-Trucks travel together, and you get all of them home. Usually it's three, driven by one person. In the party games each player has their own. Every game keeps the trucks, the trails and the look, and changes what you do. A new game needs its own answer to "what does being a convoy mean here?": following your exact line, towing each other, being pushed into a trap, or being the mountain that stops them.
+Trucks travel together, and you get all of them home. Usually it's three, driven by one person. When people play together, each has their own. Every game keeps the trucks, the trails and the look, and changes what you do. A new game needs its own answer to "what does being a convoy mean here?": following your exact line, towing each other, being pushed into a trap, or being the mountain that stops them.
 
 Trails, stages and mountains are named after real off-road places or sound like them. The tone is warm and dry. Losing a truck is a comic tumble, never gory.
 
@@ -126,16 +126,36 @@ The long version of Trail Crew opens and levels up its campsites by having peopl
 
 ## Playing online
 
-Mind the Gap and Trail Crew do this. Devices connect directly through PeerJS. Our server (the [convoy-scores](https://github.com/lets-convoy/convoy-scores) repository) introduces them and relays the game when they can't connect. If it's down, PeerJS's public service takes over: `assets/server.js` picks, and the join code's first letter tells guests which one the host used. Start from their `net.js`.
+**Most games should work both ways: together on one device, and online with each person on their own.** Plan for it from the first version, and don't call a multiplayer game finished without it. Supply Line is the likely exception. Powder Day went live with only turns on one device, because online play was left for later and nobody checked. If a game ships without it, say so plainly to the owner first.
+
+Mind the Gap and Trail Crew are the examples. Devices connect directly through PeerJS. Our server (the [convoy-scores](https://github.com/lets-convoy/convoy-scores) repository) introduces them and relays the game when they can't connect. If it's down, PeerJS's public service takes over: `assets/server.js` picks, and the join code's first letter tells guests which one the host used. The server takes any game, so a new one needs no change there.
+
+To add it to a game:
+
+1. Copy `net.js` from `games/mind-the-gap/`, which is ahead of Trail Crew's: it gives guests their seat back and notices a dead lobby sooner. Copy its `assets/peerjs.min.js` and license too.
+2. Change what belongs to one game: `PREFIX` (or two games' codes mix), the `sessionStorage` key, the names on `window`, and `MAX`, the most guests. Start `VERSION` at 1.
+3. Load `../../assets/server.js` before `net.js`. Never write a server address, a relay or its password into a game. The password is made fresh for each visitor.
+4. Offer Host and Join on the start screen, next to playing on one device. Joining works by link (`#join-CODE`) and by typing the code.
+5. Send `played-online` from every player ([Counting visits](README.md#counting-visits)). Update the game's README, its line in the main one and its card.
+
+What we learned:
 
 - Each device drives its own truck, so controls never lag. Only the host decides everything shared, such as pieces, money and scores.
+- **Do things at the same time online.** Turns are for sharing one device. With a screen each, everyone builds, picks or races together.
 - **Expect lost messages and dropped connections,** above all when someone switches apps. Guests confirm important messages, and the host repeats them until they do. Sending "start" once left players stuck in the lobby.
 - Give each guest a random key in `sessionStorage`, so they get their seat back after a reload.
+- Decide what happens when someone leaves: the computer takes over for a guest, and the game ends if the host goes.
+- Pausing, or a page in the background, must not stop the game for everyone else.
 - Never fail silently. Show the player what went wrong, and don't let extras such as sound or full screen stop a game from starting.
 - Treat everything another player sends as untrusted: check numbers, and never put their text into the page as HTML.
-- Players on different versions can't join each other. Raise the version numbers the game's README describes with each release.
+- Players on different versions can't join each other. Raise `VERSION` when the messages change, and every `?v=` in `index.html` with each release.
 - Players can see each other's internet address, so say so before they connect.
-- Claude.ai artifacts block these connections, so test on a real web address.
+- Claude.ai artifacts block these connections, so test on a real web address. Our server only answers letsconvoy.dev, so any other address gets the public service.
+
+Test with several browsers at once, starting from Mind the Gap's `tests/online.js`, `dropped.js` and `joining.js`. Run each game's online test three ways: with a local PeerJS server, with our server, and with our server and `RELAY=1`, which sends everything through the relay. To run our server, clone convoy-scores next to this repository, then:
+
+    go build -o play . && ORIGINS=http://localhost:8123 PLAY_HOST=127.0.0.1 PUBLIC_IP=127.0.0.1 RELAY_PRIVATE_FOR_TESTS=1 DATA_DIR=/tmp/scores HTTP_ADDR=:8099 ./play
+    PLAY=http://localhost:8099 PORT=8123 RELAY=1 node games/mind-the-gap/tests/online.js
 
 ## High scores and playing offline
 
