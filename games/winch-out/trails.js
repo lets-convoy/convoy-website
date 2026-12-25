@@ -3,7 +3,8 @@
 //   ledge(rise)         a rock step                          rock(width, height)  a boulder to climb over
 //   mud(length, depth)  a mud hole                           tree(back)           something to winch to, `back` meters behind
 //   rest()              where a convoy can gather (only the test driver uses it)
-//   say(text, touch, pad)  a tip that shows when a truck gets here. In the controller's words, {0} is the name of button 0
+//   say(text, touch, pad, together)  a tip that shows when a truck gets here. In the controller's words, {0} is the name of
+//                          button 0. `together` is for several people, who each have their own keys and truck
 window.WINCH_TRAILS = (function () {
   'use strict';
   function hash(n) { return Math.abs(Math.sin(n * 12.9898 + 4.1) * 43758.5453) % 1; }
@@ -47,7 +48,7 @@ window.WINCH_TRAILS = (function () {
       },
       tree: function (back) { o.trees.push({ x: x - (back || 0), eye: 1.5, size: 0.9 + hash(seed++) * 0.3 }); return B; },
       rest: function () { o.rests.push(x - 3); return B; },
-      say: function (text, touch, pad) { o.tips.push({ x: x, text: text, touch: touch || text, pad: pad || text }); return B; }
+      say: function (text, touch, pad, together) { o.tips.push({ x: x, text: text, touch: touch || text, pad: pad || text, together: together }); return B; }
     };
     trail.make(B);
     o.finish = x; o.sign = trail.name;
@@ -68,9 +69,9 @@ window.WINCH_TRAILS = (function () {
   // everyone but Rust, and a 1.9 m ledge stops everyone. Trees go at least 6.5 m past a ledge, so a long truck gets all the way up.
   return [
     { id: 'ledge', view: 30, zoom: 25, pose: [35.5, 25.5, 19.5], name: 'First Ledge', note: 'Learn the ropes', look: 'alpine', par: 115, make: function (t) {
-      t.say('Hold → to drive. Get all three trucks past the flag.', 'Hold Gas to drive. Get all three trucks past the flag.', 'Hold {7} to drive. Get all three trucks past the flag.').to(19, 0.3).rock(1.6, 0.3).to(3, 0.2)
-        .say('Too tall to drive up. Press Space to hook the cable to the tree, then hold ↑ and → together.', 'Too tall to drive up. Tap Hook to run the cable to the tree, then hold Reel in and Gas together.', 'Too tall to drive up. Press {0} to hook the cable to the tree, then push the stick up and hold {7}.').to(6, 0.5).ledge(1.9).to(6.4, 0.1).tree().to(5, 0.3)
-        .say('Up! Now press 2 or 3 to bring up the other trucks.', 'Up! Now tap another truck’s button to bring it up.', 'Up! Now press {4} or {5} to bring up the other trucks.').to(7, 0.4).rest()
+      t.say('Hold → to drive. Get all three trucks past the flag.', 'Hold Gas to drive. Get all three trucks past the flag.', 'Hold {7} to drive. Get all three trucks past the flag.', 'Get all three trucks past the flag. You’ll need each other.').to(19, 0.3).rock(1.6, 0.3).to(3, 0.2)
+        .say('Too tall to drive up. Press Space to hook the cable to the tree, then hold ↑ and → together.', 'Too tall to drive up. Tap Hook to run the cable to the tree, then hold Reel in and Gas together.', 'Too tall to drive up. Press {0} to hook the cable to the tree, then push the stick up and hold {7}.', 'Too tall to drive up. Hook to the tree, then reel in and drive at once.').to(6, 0.5).ledge(1.9).to(6.4, 0.1).tree().to(5, 0.3)
+        .say('Up! Now press 2 or 3 to bring up the other trucks.', 'Up! Now tap another truck’s button to bring it up.', 'Up! Now press {4} or {5} to bring up the other trucks.', 'Up! Now the others can hook to the truck on top. Whoever’s there can reel them in.').to(7, 0.4).rest()
         .to(7, 1.6).rock(1.8, 0.35).to(4, 0.3)
         .say('No tree here, but Rust can climb this. Then hook the others to the truck on top.').to(3, 0.1).ledge(1.2).to(17, 0.3).rest().to(5, -0.4);
     } },

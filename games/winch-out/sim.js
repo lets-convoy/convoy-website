@@ -101,7 +101,7 @@ window.WINCH_SIM = (function () {
   function Sim(trail) {
     this.trail = trail; this.ground = new Ground(trail.points); this.mud = trail.mud; this.trees = trail.trees;
     this.time = 0; this.active = 0; this.cables = [null, null, null]; this.rewinds = 0; this.events = []; this.ticks = 0;
-    this.input = { gas: 0, reel: 0 }; this.over = ''; this.past = []; this.touched = []; this.warm = new Map();
+    this.input = { gas: 0, reel: 0 }; this.team = null; this.over = ''; this.past = []; this.touched = []; this.warm = new Map();
     var self = this;
     this.trucks = TRUCKS.map(function (T, i) {
       var x = trail.starts[i], y0 = self.ground.height(x - T.half), y1 = self.ground.height(x + T.half), a = Math.atan2(y1 - y0, 2 * T.half), c = Math.cos(a), s = Math.sin(a);
@@ -119,6 +119,12 @@ window.WINCH_SIM = (function () {
   function place(t, p) { var c = Math.cos(t.body.a), s = Math.sin(t.body.a); return [t.body.x + p[0] * c - p[1] * s, t.body.y + p[0] * s + p[1] * c]; }
   Sim.prototype.hook = function (truck, end) { return place(this.trucks[truck], TRUCKS[truck].hook[end]); };
 
+  // ---------- Who is driving ----------
+
+  // One person drives one truck at a time: `active`, with `input`. Played together, `team` is a list of
+  // { truck, input: { gas, reel } }, one for each person, and no truck is in it twice.
+  Sim.prototype.drivers = function () { return this.team || [{ truck: this.active, input: this.input }]; };
+
   // ---------- The winch ----------
 
   // A cable belongs to the truck whose winch it is: { from, end, tree } or { from, end, truck, other }.
@@ -134,10 +140,11 @@ window.WINCH_SIM = (function () {
     for (var j = 0; j < 3; j++) if (this.cables[j] && this.cables[j].truck === i) return this.cables[j];
     return null;
   };
-  // Everything the active truck could hook to from here, best first.
-  Sim.prototype.targets = function () {
-    var i = this.active, self = this, list = [], me = this.trucks[i].body;
-    if (this.cable()) return list;
+  // Everything a truck could hook to from here, best first. Without a number, the active one.
+  Sim.prototype.targets = function (i) {
+    if (i === undefined) i = this.active;
+    var self = this, list = [], me = this.trucks[i].body;
+    if (this.busy(i)) return list;
     function add(c, x) {
       c.from = i; c.end = x > me.x ? 1 : 0;
       var len = pathLength(self.pathOf(c));
@@ -155,15 +162,21 @@ window.WINCH_SIM = (function () {
     function rank(c) { return c.ahead ? (c.tree >= 0 && c.len > 3.5 ? 0 : 1) : 2; }
     return list.sort(function (a, b) { return rank(a) - rank(b) || (a.ahead ? b.len - a.len : a.len - b.len); });
   };
-  Sim.prototype.attach = function (c) {
-    if (!c || this.cable()) return false;
+  // Alone, one cable at a truck is enough. Played together, the truck someone is hooked to still has its own winch free,
+  // or the person anchoring would be stuck watching.
+  Sim.prototype.busy = function (i) { return this.team ? this.cables[i] : this.cable(i); };
+  Sim.prototype.attach = function (c, i) {
+    if (i === undefined) i = this.active;
+    if (!c || this.busy(i)) return false;
+    var back = c.truck >= 0 && this.cables[c.truck];
+    if (back && back.truck === i) return false; // Two trucks can't be hooked to each other.
     var len = pathLength(this.pathOf(c));
-    this.cables[this.active] = { from: this.active, end: c.end, tree: c.tree, truck: c.truck, other: c.other, length: len + 0.03, len: len, pull: 0, strain: 0, stall: 0 };
+    this.cables[i] = { from: i, end: c.end, tree: c.tree, truck: c.truck, other: c.other, length: len + 0.03, len: len, pull: 0, strain: 0, stall: 0 };
     this.events.push({ type: 'hook' });
     return true;
   };
-  Sim.prototype.detach = function () {
-    var c = this.cable();
+  Sim.prototype.detach = function (i) {
+    var c = this.cable(i);
     if (!c) return false;
     this.cables[c.from] = null; this.events.push({ type: 'unhook', pull: c.pull });
     return true;
@@ -173,12 +186,16 @@ window.WINCH_SIM = (function () {
   // Which end of a cable gives. The stuck one does: whoever is in mud, then whoever is lower, then whoever is behind.
   Sim.prototype.gives = function (c) {
     if (c.tree >= 0) return c.from;
-    var self = this, a = c.from, b = c.truck, me = this.active, gas = this.input.gas;
+    var self = this, a = c.from, b = c.truck, says = -1, agreed = true;
     function depth(i) { var t = self.trucks[i]; return t.body.y - (t.mud[0] + t.mud[1] > 0.3 ? 4 : 0); }
-    if (gas && (a === me || b === me)) {
-      var other = a === me ? b : a;
-      return gas * (this.trucks[other].body.x - this.trucks[me].body.x) > 0 ? me : other; // Driving away tows the other one.
-    }
+    this.drivers().forEach(function (o) {
+      var me = o.truck, gas = o.input.gas;
+      if (!gas || a !== me && b !== me) return;
+      var other = a === me ? b : a, gives = gas * (self.trucks[other].body.x - self.trucks[me].body.x) > 0 ? me : other; // Driving away tows the other one.
+      if (says >= 0 && says !== gives) agreed = false;
+      says = gives;
+    });
+    if (says >= 0 && agreed) return says;
     var d = depth(a) - depth(b);
     if (Math.abs(d) > 0.6) return d < 0 ? a : b;
     return this.trucks[a].body.x < this.trucks[b].body.x ? a : b;
@@ -235,20 +252,28 @@ window.WINCH_SIM = (function () {
 
     // Decide who drives, who holds and who rolls.
     trucks.forEach(function (t) { t.free = false; t.help = 0; });
-    var reel = this.input.reel, mine = this.cable(), gas = this.input.gas;
-    if (mine) {
-      var giver = this.gives(mine), g = trucks[giver];
-      if (reel || giver !== this.active && gas) {
+    var drivers = this.drivers(), pedal = [0, 0, 0], worked = new Map();
+    drivers.forEach(function (o) {
+      var i = o.truck, c = self.cable(i), w;
+      pedal[i] = o.input.gas;
+      if (!c) return;
+      if (!(w = worked.get(c))) worked.set(c, w = { reel: 0, gas: [] });
+      w.reel = clamp(w.reel + o.input.reel, -1, 1);
+      if (o.input.gas) w.gas.push(i);
+    });
+    worked.forEach(function (w, c) {
+      var giver = self.gives(c), g = trucks[giver];
+      if (w.reel || w.gas.some(function (i) { return i !== giver; })) {
         g.free = true;
-        if (reel > 0) { var e = this.ends(mine), to = mine.from === giver ? 1 : 0; g.help = e[to][0] > g.body.x ? 1 : -1; }
+        if (w.reel > 0) { var e = self.ends(c), to = c.from === giver ? 1 : 0; g.help = e[to][0] > g.body.x ? 1 : -1; }
       }
-    }
+    });
 
     this.cables.forEach(function (c) {
       if (!c) return;
       var path = self.pathOf(c), len = pathLength(path), n = path.length, a = trucks[c.from].body, b = c.tree >= 0 ? null : trucks[c.truck].body;
       c.len = len;
-      c.busy = c === mine ? reel : 0;
+      c.busy = worked.has(c) ? worked.get(c).reel : 0;
       if (c.busy > 0) {
         // Slack comes in fast. Under load the drum slows, and at its limit it stalls.
         var load = clamp(c.pull / PULL, 0, 1), next = c.length - (c.length > len + 0.1 ? 5 : REEL * (1 - load * 0.45)) * h;
@@ -264,7 +289,7 @@ window.WINCH_SIM = (function () {
     });
 
     trucks.forEach(function (t, i) {
-      var T = TRUCKS[i], c = t.body, cos = Math.cos(c.a), sin = Math.sin(c.a), driving = i === self.active && gas && !self.over;
+      var T = TRUCKS[i], c = t.body, cos = Math.cos(c.a), sin = Math.sin(c.a), gas = pedal[i], driving = gas && !self.over;
       c.vy -= G * h;
       c.w *= 1 - 0.25 * h;
       var speed = c.vx * cos + c.vy * sin;
@@ -406,6 +431,7 @@ window.WINCH_SIM = (function () {
     // The clock keeps what was spent, so rewinding never saves time.
     this.past.forEach(function (k) { k.time += now - p[p.length - 1].time; }, this);
     this.time = now; this.over = ''; this.rewinds++; this.events.length = 0; this.input = { gas: 0, reel: 0 }; this.warm = new Map();
+    if (this.team) this.team.forEach(function (o) { o.input = { gas: 0, reel: 0 }; });
   };
 
   // ---------- Scoring ----------
