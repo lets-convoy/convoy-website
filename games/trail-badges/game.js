@@ -73,6 +73,8 @@
     return c;
   }
   function words(id) { var c = CARDS[id]; return c.text || (c.kind === 'fuel' ? '+' + c.fuel + ' fuel.' : c.kind === 'badge' ? c.points + (c.points > 1 ? ' points.' : ' point.') : ''); }
+  // The frame a card wears: what sort of thing it is, at a glance.
+  function frame(id) { var c = CARDS[id]; return 'k-' + (c.attack ? 'attack' : c.guard ? 'guard' : c.kind); }
   // A few words for the bottom of a card in a small hand.
   var GIST = { hatchet: 'wood, fuel', prybar: 'rock, fuel', spotter: '+2 cards', helper: 'no truck', firewood: '+2 wood', crusher: '+2 rock', kitchen: 'more cards', supply: 'trade', winch: '+fuel', towrope: 'again', lights: 'card, fuel', shortcut: 'cheaper', tuneup: 'thin out', skirun: '+3 fuel', flare: 'guard', radio: 'guard', weeds: 'obstacle', elk: 'obstacle', mudpit: 'obstacle', mud: 'useless' };
   function gist(id) { var c = CARDS[id]; return c.kind === 'fuel' ? '+' + c.fuel + ' fuel' : c.kind === 'badge' ? c.points + (c.points > 1 ? ' points' : ' point') : GIST[id]; }
@@ -213,7 +215,7 @@
   function market() {
     var box = $('market'), had = document.activeElement && document.activeElement.parentNode === box ? document.activeElement.dataset.id : null; box.textContent = '';
     piles().forEach(function (id) {
-      var c = CARDS[id], left = v.supply[id], on = left > 0, b = el('button', 'tile ' + (!on ? 'gone' : v.can[id] ? 'can' : 'cant'));
+      var c = CARDS[id], left = v.supply[id], on = left > 0, b = el('button', 'tile ' + frame(id) + ' ' + (!on ? 'gone' : v.can[id] ? 'can' : 'cant'));
       b.type = 'button'; b.dataset.id = id;
       b.appendChild(img(D.art(id))); b.appendChild(el('span', 'name', c.name)); b.appendChild(el('span', 'text', words(id)));
       b.appendChild(costOf(id, Math.max(0, c.cost - v.me.off))); b.appendChild(el('span', 'left', left));
@@ -233,7 +235,7 @@
     me.hand.forEach(function (id, i) {
       if (picking && i === picking.i) return;
       var c = CARDS[id], at = picking ? (i > picking.i ? i - 1 : i) : i;
-      var b = el('button', 'card ' + c.kind + (me.lit[i] ? ' lit' : '') + (picking && picking.out.indexOf(at) >= 0 ? ' pick' : '') + (fresh ? ' new' : ''));
+      var b = el('button', 'card ' + frame(id) + ' ' + c.kind + (me.lit[i] ? ' lit' : '') + (picking && picking.out.indexOf(at) >= 0 ? ' pick' : '') + (fresh ? ' new' : ''));
       b.type = 'button'; b.dataset.i = i; if (fresh) b.style.animationDelay = i * 40 + 'ms';
       b.appendChild(img(D.art(id))); b.appendChild(el('span', 'name', c.name)); b.appendChild(el('span', 'text', words(id)));
       b.appendChild(el('span', 'gist', me.lit[i] ? 'bonus!' : gist(id)));
@@ -258,11 +260,19 @@
     body.textContent = ''; go.hidden = true; go.onpick = null;
     var waitFor = !mine() && !v.over ? 'It’s ' + names[v.turn] + '’s turn' : '';
     function line(cls, words) { var p = el('p', cls, words); body.appendChild(p); return p; }
-    function head(id, kind) {
-      var c = CARDS[id]; body.appendChild(img(D.art(id), 'big'));
-      var h = el('h2', '', c.name); h.id = 'sheet-name'; body.appendChild(h); line('kind', kind);
-      line('rule', words(id));
+    // The card at full size. Its bonus, if it has one, goes in the same box as its rule.
+    var panel = null;
+    function head(id, kind, price) {
+      var c = CARDS[id], face = el('div', 'face ' + frame(id)), title = el('div', 'title');
+      var h = el('h2', '', c.name); h.id = 'sheet-name'; title.appendChild(h);
+      if (c.cost) title.appendChild(costOf(id, price));
+      face.appendChild(title); face.appendChild(img(D.art(id), 'big'));
+      if (c.points) face.appendChild(el('span', 'pts', c.points + (c.points > 1 ? ' pts' : ' pt')));
+      face.appendChild(el('p', 'kind', (c.attack ? 'Obstacle · ' : c.guard ? 'Guard · ' : '') + kind));
+      panel = el('div', 'words'); panel.appendChild(el('p', 'rule', words(id))); face.appendChild(panel);
+      body.appendChild(face);
     }
+    function note(cls, words) { panel.appendChild(el('p', cls, words)); }
     function cost(id, price) { var c = CARDS[id]; return price + ' fuel' + (c.wood ? ', ' + c.wood + ' wood' : '') + (c.rock ? ', ' + c.rock + ' rock' : ''); }
     var KIND = { fuel: 'Fuel', job: 'Job for a truck', badge: 'Badge of honor', mud: 'Stuck in your deck' };
     if (o.player !== undefined) {
@@ -277,8 +287,8 @@
       });
     } else if (o.pile) {
       var id = o.pile, c = CARDS[id], price = Math.max(0, c.cost - me.off);
-      head(id, KIND[c.kind] + ' · ' + cost(id, price) + ' · ' + v.supply[id] + ' left');
-      if (c.more) line('more', c.more);
+      head(id, KIND[c.kind] + ' · ' + v.supply[id] + ' left', price);
+      if (c.more) note('bonus', c.more);
       go.hidden = false; go.textContent = 'Buy for ' + cost(id, price); go.disabled = !v.can[id];
       if (!v.can[id]) line('why', !v.supply[id] ? 'None left' : waitFor ? waitFor : !me.buys ? 'You’ve bought all you can this turn' : me.fuel < price ? 'You have ' + me.fuel + ' fuel' : 'Not enough wood and rock in camp');
       go.onpick = function () { buy(id); };
@@ -286,8 +296,8 @@
       var i = o.i, cid = me.hand[i]; if (cid === undefined || (o.id && o.id !== cid)) return closeSheet();
       o.id = cid;
       var card = CARDS[cid];
-      head(cid, KIND[card.kind]);
-      if (card.more) line(me.lit[i] ? 'more lit' : 'more', card.more);
+      head(cid, KIND[card.kind], card.cost);
+      if (card.more) note(me.lit[i] ? 'bonus lit' : 'bonus', card.more);
       if (card.kind === 'job') {
         var truck = SIM.TRUCKS[me.jobs.length];
         go.hidden = !!waitFor; go.disabled = !!me.no[i];
