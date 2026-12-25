@@ -43,7 +43,7 @@ Red (`#A3352A`) is for danger, plus small props that are red in real life, such 
 
 Copy the structure of `games/hold-the-pass/`. Most later games did. Don't copy Convoy's: it came first, and keeps everything in one file with unseeded chance and uneven time steps.
 
-- `sim.js` holds the rules, with no drawing and no page access, and its tuning in tables at the top. `draw.js` draws. `game.js` handles input, screens and the frame loop. `share.js` and `sound.js` are adapted per game.
+- `sim.js` holds the rules, with no drawing and no page access, and its tuning in tables at the top. `draw.js` draws. `game.js` handles input, screens and the frame loop. `sound.js` is adapted per game. The end screen, sharing and online play come from shared files, below.
 - Run physics in small fixed steps, and keep chance out of the physics. Where a game needs surprises, use a seeded random number. The same input then gives the same run, so scripts can play the game, hints and computer players can use the real rules, and bugs can be repeated.
 - Expose a small `window.<NAME>_GAME` object so tests can see the state.
 - Limit the canvas to a pixel ratio of 2. If a phone can't keep up, draw fewer pixels. Many small outlined objects are slow, so draw them once to a spare canvas and reuse the picture.
@@ -52,6 +52,17 @@ Copy the structure of `games/hold-the-pass/`. Most later games did. Don't copy C
 - Time everything with the game's own clock, drawing and delays included. Mixing in real time made boulders vanish at 2x speed, and a `setTimeout` could lock a game that was paused at the wrong moment.
 - Work out any number shown in two places with one function.
 - In `games.js`, `best` shows the highest saved number. Leave it out if lower is better, such as a time.
+
+## Shared files
+
+`docs/shared-files.md` explains what's in `assets/` and how to use it. **Read it before adding online play, an end screen, sharing or high scores to a game, and before changing anything in `assets/`.**
+
+- `assets/together.js`: hosting, join codes, invite links, the lobby, and people leaving and coming back. It also lets Trail Crew bring its whole crew into the game.
+- `assets/end.js`: the recap, Share, the picture and the high score tables.
+
+New games use both. Copy from Camp Kitchen, the first to use them. The older games still have their own `net.js` and `share.js`, and move over one at a time, Trail Crew last. Don't copy those files into anything new.
+
+A change to a shared file reaches every game that uses it, so run each of those games' tests.
 
 ## What makes them good to play
 
@@ -103,7 +114,7 @@ Build the rules and a script that plays them before drawing anything. The first 
 
 ## Sharing results
 
-Like Wordle: a short emoji recap that gives nothing away, and a picture with the score. Phones get the share sheet, computers get the clipboard, and the button says "Copied!". Links go to the game's own page. Check that the recap fits a 320px-wide phone.
+Like Wordle: a short emoji recap that gives nothing away, and a picture with the score. Phones get the share sheet, computers get the clipboard, and the button says "Copied!". Links go to the game's own page. Check that the recap fits a 320px-wide phone. `assets/end.js` does all of this. The game gives it the words, the emoji and a scene for the picture. Pick a lively moment for that, because the last frame is often a dull one.
 
 ## Counting how games go
 
@@ -128,15 +139,14 @@ The long version of Trail Crew opens and levels up its campsites by having peopl
 
 **Most games should work both ways: together on one device, and online with each person on their own.** Plan for it from the first version, and don't call a multiplayer game finished without it. Supply Line is the likely exception. Powder Day went live with only turns on one device, because online play was left for later and nobody checked. If a game ships without it, say so plainly to the owner first.
 
-Mind the Gap and Trail Crew are the examples. Devices connect directly through PeerJS. Our server (the [convoy-scores](https://github.com/lets-convoy/convoy-scores) repository) introduces them and relays the game when they can't connect. If it's down, PeerJS's public service takes over: `assets/server.js` picks, and the join code's first letter tells guests which one the host used. The server takes any game, so a new one needs no change there.
+Camp Kitchen is the example to copy. Devices connect directly through PeerJS. Our server (the [convoy-scores](https://github.com/lets-convoy/convoy-scores) repository) introduces them and relays the game when they can't connect. If it's down, PeerJS's public service takes over: `assets/server.js` picks, and the join code's first letter tells guests which one the host used. The server takes any game, so a new one needs no change there.
 
-New games use `assets/together.js` for hosting, joining, the lobby and coming back, and `assets/end.js` for the end screen, sharing and high scores. Start from Camp Kitchen. The steps below are for the older games, which still have their own `net.js`:
+To add it to a game:
 
-1. Copy `net.js` from `games/mind-the-gap/`, which is ahead of Trail Crew's: it gives guests their seat back and notices a dead lobby sooner. Copy its `assets/peerjs.min.js` and license too.
-2. Change what belongs to one game: `PREFIX` (or two games' codes mix), the `sessionStorage` key, the names on `window`, and `MAX`, the most guests. Start `VERSION` at 1.
-3. Load `../../assets/server.js` before `net.js`. Never write a server address, a relay or its password into a game. The password is made fresh for each visitor.
-4. Offer Host and Join on the start screen, next to playing on one device. Joining works by link (`#join-CODE`) and by typing the code.
-5. Send `played-online` from every player ([Counting visits](README.md#counting-visits)). Update the game's README, its line in the main one and its card.
+1. Use `assets/together.js`, as `docs/shared-files.md` explains. It does the connecting, the lobby and coming back. You write what the game sends.
+2. Never write a server address, a relay or its password into a game. The password is made fresh for each visitor.
+3. Offer it on the start screen, next to playing on one device.
+4. Send `played-online` from every player ([Counting visits](README.md#counting-visits)). Update the game's README, its line in the main one and its card.
 
 What we learned:
 
@@ -152,15 +162,16 @@ What we learned:
 - Players can see each other's internet address, so say so before they connect.
 - Claude.ai artifacts block these connections, so test on a real web address. Our server only answers letsconvoy.dev, so any other address gets the public service.
 
-Test with several browsers at once, starting from Mind the Gap's `tests/online.js`, `dropped.js` and `joining.js`. Run each game's online test three ways: with a local PeerJS server, with our server, and with our server and `RELAY=1`, which sends everything through the relay. To run our server, clone convoy-scores next to this repository, then:
+Test with several browsers at once, starting from Camp Kitchen's `tests/online.js`. Mind the Gap's `dropped.js` and `joining.js` go further into bad connections. Run each game's online test three ways: with a local PeerJS server, with our server, and with our server and `RELAY=1`, which sends everything through the relay. To run our server, clone convoy-scores next to this repository, then:
 
     go build -o play . && ORIGINS=http://localhost:8123 PLAY_HOST=127.0.0.1 PUBLIC_IP=127.0.0.1 RELAY_PRIVATE_FOR_TESTS=1 DATA_DIR=/tmp/scores HTTP_ADDR=:8099 ./play
-    PLAY=http://localhost:8099 PORT=8123 RELAY=1 node games/mind-the-gap/tests/online.js
+    PLAY=http://localhost:8099 PORT=8123 RELAY=1 node games/camp-kitchen/tests/online.js
 
 ## High scores and playing offline
 
 Both are explained in `README.md`, and the server in the README of [convoy-scores](https://github.com/lets-convoy/convoy-scores).
 
+- `assets/end.js` reports scores and shows the button. `docs/shared-files.md` has the steps for a new table.
 - Never depend on the server. Games must start, play and end the same when it's off, slow or blocked.
 - Don't trust the browser. The server decides what's believable, so put each new table's limits in its `boards.json`, and check them against the fastest bot and the best possible points.
 - A score must never go down during a run, or the server stops believing it.
@@ -172,8 +183,8 @@ Both are explained in `README.md`, and the server in the README of [convoy-score
 1. Run the game's own checks (in its `tests/` or `tools/` folder, listed in its README).
 2. Play the real page in a browser at computer size, on a tablet, on an upright and a sideways phone, and on a small phone both ways (320 × 568 and 568 × 320). Repeat with the longest names, six-digit scores and saved bests. Look for page errors, missing files, sideways scrolling and covered buttons.
 3. Look at screenshots, including with buttons held down. Tests don't notice ugly: one passed on 480 screens with the top bar at the bottom.
-4. Changed something in `assets/`? Check every game, and the front page.
-5. New game? Its card needs a 4:3 picture of real play with no buttons or scores in it. Space on the front page must still open Convoy.
+4. Changed something in `assets/`? Check every game, and the front page. For `together.js` and `end.js`, run `tests/online.js` and `tests/scores.js` in each game that uses them.
+5. New game? Add it to `games.js`, the lists in `README.md`, and `GAMES` in `assets/tests/stats-games.js` and `offline.js`. Its card needs a 4:3 picture of real play with no buttons or scores in it. Space on the front page must still open Convoy.
 6. New game, or changed how one starts or ends? Run `node assets/tests/stats-games.js <folder>`.
 7. After pushing, check the live site. It takes a minute or so to update.
 

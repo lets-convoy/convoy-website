@@ -1,4 +1,4 @@
-# Camp Kitchen (demo)
+# Camp Kitchen
 
 Trucks roll into camp hungry, and each has its own patience. You're the cook: run between the crates, the board, the creek, the grill and the wash tub, carry one thing at a time, and do each job by hand. Five trucks left hungry ends the evening. Twenty-four trucks, in eight convoys, finish it.
 
@@ -26,4 +26,4 @@ Files:
 - `tests/bots.js`: scripted cooks that check the difficulty for 1 to 4 cooks: `node games/camp-kitchen/tests/bots.js`
 - `tests/play.js`: plays the real page at seven sizes (needs Playwright)
 
-Not done yet: controllers, a Trail Crew campsite (the hook is there), a card picture, and its place in `games.js`, the main README and `assets/tests/`.
+Not done yet: controllers, and a Trail Crew campsite (the hook is there).
