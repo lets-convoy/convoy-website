@@ -60,6 +60,10 @@ var GAMES = {
     await p.evaluate(function () { KITCHEN_GAME.sim().events.push({ type: 'call', convoy: 1, name: 'Hells Gate' }); }); await t('the second convoy', 'level-reached', { level: 2 });
     await p.evaluate(function () { var s = KITCHEN_GAME.sim(); s.end(true); }); await t('feeding everyone', 'run-ended', { how: 'won', level: 2 });
   } },
+  'trail-badges': { key: 'Space', first: { level: 1, players: 1 }, play: async function (p, t) {
+    await p.evaluate(function () { BADGES_GAME.auto(); }); await t('the second round', 'level-reached', { level: 2 });
+    await p.evaluate(async function () { while (BADGES_GAME.auto()) await new Promise(function (go) { setTimeout(go, 20); }); }); await t('the last badge', 'run-ended', {});
+  } },
   'trail-crew': { key: 'Space', first: { level: 1 }, play: crew(function () {
     var w = CREW_GAME.world(); w.left = w.left.map(function (n, i) { return i < w.left.length / 5 + 1 ? 0 : n; }); w.changed(); w.tell('open', { x: 0, y: 0, i: 0 });
   }, { level: 3 }) },

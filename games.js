@@ -62,5 +62,11 @@ window.CONVOY_GAMES = [
     name: 'Camp Kitchen',
     about: 'Hungry trucks, one campfire, and jeeps that won’t wait. Run, cook, carry and wash up. For 1 to 4 people online, or two on one keyboard.',
     best: ['camp-kitchen-best-1', 'camp-kitchen-best-2', 'camp-kitchen-best-3', 'camp-kitchen-best-4']
+  },
+  {
+    folder: 'trail-badges',
+    name: 'Trail Badges',
+    about: 'A deck building game. Put three trucks to work, buy better cards, and carry home the most badges of honor. For 1 to 4 people, on one device or online.',
+    best: ['trail-badges-best']
   }
 ];

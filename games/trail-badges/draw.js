@@ -71,13 +71,15 @@ window.BADGES_DRAW = (function () {
 
   var cache = {};
   // A card's picture as an image address, drawn once and kept.
-  function art(id) {
-    if (cache[id]) return cache[id];
+  var canvases = {};
+  function picture(id) {
+    if (canvases[id]) return canvases[id];
     var c = document.createElement('canvas'); c.width = 200; c.height = 144;
     ctx = c.getContext('2d'); ctx.rim = 2; ctx.scale(2, 2);
     ART[id]();
-    return (cache[id] = c.toDataURL());
+    return (canvases[id] = c);
   }
+  function art(id) { return cache[id] || (cache[id] = picture(id).toDataURL()); }
 
   // ---------- The camp behind the table, also the picture for sharing ----------
 
@@ -136,5 +138,5 @@ window.BADGES_DRAW = (function () {
     }
   }
 
-  return { art: art, truckArt: truckArt, camp: camp, has: function (id) { return !!ART[id]; } };
+  return { art: art, picture: picture, truckArt: truckArt, camp: camp, has: function (id) { return !!ART[id]; } };
 })();

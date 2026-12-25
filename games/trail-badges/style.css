@@ -144,6 +144,7 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   .card { flex: 0 1 9rem; height: 200px; font-size: 1.0625rem; }
   .card img { height: 82px; }
   .card .text { display: block; padding: 3px 3px 0; font-size: 0.9375rem; font-weight: 500; line-height: 1.08; overflow: hidden; }
+  .card:not(.lit) .gist { display: none; }
   .slot { font-size: 1.0625rem; gap: 10px; justify-content: center; }
 }
 /* A tall upright tablet has room for bigger market cards in four across */
