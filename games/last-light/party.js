@@ -96,7 +96,7 @@ window.LIGHT_PARTY = (function () {
     countEnd('left'); net = null; crew = null; mode = 'online'; state = 'lobby'; stopWorker(); SOUND.quiet(); address('');
     views.hidden = true; bar.hidden = true; views.textContent = '';
     if (code) $('code').value = code;
-    panel(note ? (code ? 'Couldn’t join' : 'Something went wrong') : 'Play online', note || (canSplit() ? 'Everyone plays on their own device. One person hosts and invites up to three friends.' : 'On a phone, each player uses their own. One person hosts and invites up to three friends.'), { choose: true, wrong: !!note });
+    panel(note ? (code ? 'Couldn’t join' : note === WHY.gone ? 'The night is over' : 'Something went wrong') : 'Play online', note || (canSplit() ? 'Everyone plays on their own device. One person hosts and invites up to three friends.' : 'On a phone, each player uses their own. One person hosts and invites up to three friends.'), { choose: true, wrong: !!note });
   }
   function hostGame() {
     online(); panel('One moment', 'Setting up your game.', {});
@@ -498,6 +498,8 @@ window.LIGHT_PARTY = (function () {
     if (!on) { last = 0; return; }
     var gap = last ? (now - last) / 1000 : 0, dt = Math.min(0.05, gap);
     last = now;
+    // A lost message must not leave anyone staring at the lobby, so it's said again and again.
+    if (state === 'lobby' && net && net.host && now - sent > 1000) { sent = now; tellLobby(); }
     if (!crew || views.hidden) return;
     readPads();
     if (state !== 'paused') clock += dt;
