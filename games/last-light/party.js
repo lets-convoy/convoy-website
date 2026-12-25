@@ -333,7 +333,6 @@ window.LIGHT_PARTY = (function () {
         if (state !== 'playing') return;
         if (hit(0)) honk(v.i);
         if (hit(2)) flick(v.i);
-        if (hit(9) && mode === 'split') pause();
         [14, 12, 15].forEach(function (b, k) { if (hit(b)) { if (v.p.picks) choose(v, k); else if (k === 0) crew.walk(v.i); } });
       });
     });
@@ -551,6 +550,7 @@ window.LIGHT_PARTY = (function () {
       if (v.bannerFor > 0 && (v.bannerFor -= dt) <= 0) v.banner.hidden = true;
       if (state === 'playing' && !dawn) tip(v, s); else v.tipEl.hidden = true;
       picks(v); hud(v, s);
+      v.el.classList.toggle('choosing', !v.picksEl.hidden);
     });
     if (sound && state === 'playing') {
       var s = sound.p, m = s.me;
@@ -661,7 +661,14 @@ window.LIGHT_PARTY = (function () {
     choices: function () { return box.hidden ? null : [].filter.call(box.querySelectorAll('button, input'), function (b) { return b.getClientRects().length && !b.disabled; }); },
     first: function () { return $('party-go').hidden ? $('party-back') : $('party-go'); },
     // During a night, controllers are read here, one for each player.
-    press: function (i) { if (i === 8) { toggleSound(); return true; } if (state === 'playing') return true; if (i === 1) { if (state === 'paused' || state === 'menu') resume(); return true; } return false; },
+    press: function (i) {
+      if (i === 8) { toggleSound(); return true; }
+      // Start is handled only here, so one press can't pause and carry straight on.
+      if (i === 9 && state === 'playing') { pause(); return true; }
+      if (i === 9 && (state === 'paused' || state === 'menu')) { resume(); return true; }
+      if (state === 'playing') return true; if (i === 1) { if (state === 'paused' || state === 'menu') resume(); return true; }
+      return false;
+    },
     lost: function () { if (mode === 'split') pause(); }
   };
 })();

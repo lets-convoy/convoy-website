@@ -201,3 +201,12 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   .view.corner .who { order: -1; }
   .view.corner .vhud::after { content: ""; flex-basis: 100%; order: -1; height: 0; }
 }
+.view.choosing .vtip { display: none; }
+/* Sideways phones and split views on a small screen have little height, so a choice takes the banner's place. */
+@media (max-height: 520px) {
+  .view.choosing .vbanner { display: none; }
+  .view .vpicks { gap: 0.3rem; padding: 0.3rem; }
+  .view .vpicks button { padding: 0.2rem 0.3rem; font-size: 0.8125rem; min-height: 44px; }
+  .view .vpicks strong { font-size: 0.9375rem; }
+  .view .walk { min-height: 44px; padding-block: 0.2rem; }
+}
