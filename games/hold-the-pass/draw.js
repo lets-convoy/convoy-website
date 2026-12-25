@@ -262,12 +262,13 @@ window.PASS_DRAW = (function () {
 
   // l runs along the truck, w across it and h up, all in tiles. A block is a box whose top can be smaller than its base.
   var BODY = {
-    j: { paint: '#A9672F', wheels: [-0.17, 0.17], r: 0.085, w: 0.17, blocks: [{ b: [-0.29, 0.29, 0.17], h: [0.09, 0.27] }, { b: [-0.27, 0.1, 0.155], t: [-0.25, 0.03, 0.14], h: [0.27, 0.45], glass: true }], spare: true },
+    j: { paint: '#A9672F', wheels: [-0.17, 0.17], r: 0.085, w: 0.17, blocks: [{ b: [-0.29, 0.29, 0.17], h: [0.09, 0.27] }, { b: [-0.27, 0.1, 0.155], t: [-0.25, 0.03, 0.14], h: [0.27, 0.45], glass: true }], spare: [-0.31, 0.085, 0.24] },
     b: { paint: '#E0A23A', wheels: [-0.16, 0.17], r: 0.095, w: 0.15, blocks: [{ b: [-0.23, 0.26, 0.12], t: [-0.2, 0.2, 0.1], h: [0.11, 0.23] }, { b: [-0.15, 0.08, 0.1], t: [-0.12, 0, 0.08], h: [0.23, 0.36], paint: '#22333F' }] },
     p: { paint: '#22333F', wheels: [-0.2, 0.2], r: 0.085, w: 0.17, blocks: [{ b: [-0.35, 0.35, 0.17], h: [0.09, 0.25] }, { b: [-0.02, 0.2, 0.155], t: [0, 0.13, 0.14], h: [0.25, 0.43], glass: true }, { b: [-0.33, -0.05, 0.16], h: [0.36, 0.45], paint: '#E0A23A', back: true }] },
     w: { paint: '#3C5361', wheels: [-0.22, 0.22], r: 0.09, w: 0.18, blocks: [{ b: [-0.38, 0.38, 0.18], h: [0.09, 0.27] }, { b: [-0.36, 0.17, 0.165], t: [-0.34, 0.1, 0.15], h: [0.27, 0.46], glass: true }] },
     t: { paint: '#FBF6EA', wheels: [-0.22, 0.22], r: 0.09, w: 0.18, blocks: [{ b: [-0.38, 0.38, 0.18], h: [0.09, 0.25] }, { b: [0.02, 0.25, 0.165], t: [0.04, 0.19, 0.15], h: [0.25, 0.45], glass: true, paint: '#C9602B' }], crane: true },
-    r: { paint: '#7E3B27', wheels: [-0.52, -0.36, 0.12, 0.44], r: 0.1, w: 0.22, blocks: [{ b: [-0.64, 0.6, 0.2], h: [0.1, 0.2], paint: '#22333F' }, { b: [-0.64, 0.14, 0.22], h: [0.2, 0.66], paint: '#8FA3AB' }, { b: [0.2, 0.44, 0.21], t: [0.21, 0.42, 0.2], h: [0.2, 0.62], glass: true }, { b: [0.44, 0.62, 0.18], h: [0.2, 0.38] }] }
+    // The expedition truck: a six-wheeled camper on big tires, with a loaded roof rack and a spare on the back.
+    r: { paint: '#2F5446', wheels: [-0.4, -0.12, 0.36], r: 0.13, w: 0.2, blocks: [{ b: [-0.54, 0.54, 0.18], h: [0.16, 0.26], paint: '#22333F' }, { b: [-0.54, 0.16, 0.21], h: [0.26, 0.66], paint: '#FBF6EA', glass: true, pane: 0.5 }, { b: [0.2, 0.54, 0.2], t: [0.2, 0.46, 0.18], h: [0.26, 0.58], glass: true, pane: 0.6 }, { b: [-0.48, 0.08, 0.16], h: [0.66, 0.74], paint: '#C98529' }], spare: [-0.56, 0.12, 0.42] }
   };
 
   function truck(kind, u, v, angle, opt) {
@@ -288,7 +289,7 @@ window.PASS_DRAW = (function () {
         if (!windows) return;
         windows.forEach(function (n) {
           function mix(s, t) { var a = [q[0][0] + (q[1][0] - q[0][0]) * s, q[0][1] + (q[1][1] - q[0][1]) * s], c = [q[3][0] + (q[2][0] - q[3][0]) * s, q[3][1] + (q[2][1] - q[3][1]) * s]; return [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t]; }
-          poly(opt.down ? '#B9C3C8' : color === '#FBF6EA' ? '#22333F' : '#F3E6CB', [mix(n[0], 0.18), mix(n[1], 0.18), mix(n[1], 0.85), mix(n[0], 0.85)]);
+          poly(opt.down ? '#B9C3C8' : color === '#FBF6EA' ? '#22333F' : '#F3E6CB', [mix(n[0], 0.18), mix(n[1], 0.18), mix(n[1], b.pane || 0.85), mix(n[0], b.pane || 0.85)]);
         });
       }
       var two = b.glass && [[0.08, 0.46], [0.54, 0.92]], one = b.glass && [[0.1, 0.9]];
@@ -314,7 +315,7 @@ window.PASS_DRAW = (function () {
         if (a.h[0] !== b.h[0] && Math.min(a.b[1], b.b[1]) > Math.max(a.b[0], b.b[0])) return a.h[0] - b.h[0];
         return (a.b[0] + a.b[1] - b.b[0] - b.b[1]) * toward;
       }).forEach(block);
-      if (B.spare && toward < 0) { var q = []; for (var a = 0; a < 12; a++) q.push(at(-0.31, Math.cos(a * 0.5236) * 0.085, 0.24 + Math.sin(a * 0.5236) * 0.085)); poly('#111B22', q); }
+      if (B.spare && toward < 0) { var q = []; for (var a = 0; a < 12; a++) q.push(at(B.spare[0], Math.cos(a * 0.5236) * B.spare[1], B.spare[2] + Math.sin(a * 0.5236) * B.spare[1])); poly('#111B22', q); }
       if (B.crane) { var a1 = at(-0.02, 0, 0.27), a2 = at(-0.4, 0, 0.56), a3 = at(-0.4, 0, 0.36); lines('#22333F', 3, [[a1[0], a1[1], a2[0], a2[1], a3[0], a3[1]]]); }
       B.wheels.forEach(wheel);
     });
