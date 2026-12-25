@@ -56,6 +56,10 @@ var GAMES = {
     await p.evaluate(function () { POWDER_GAME.match.round = POWDER_GAME.match.rounds; POWDER_GAME.match.players[0].points = 99999; });
     await slopes(p); await t('winning', 'run-ended', { how: 'won', level: 2 });
   } },
+  'camp-kitchen': { key: 'Space', first: { level: 1, players: 1 }, play: async function (p, t) {
+    await p.evaluate(function () { KITCHEN_GAME.sim().events.push({ type: 'call', convoy: 1, name: 'Hells Gate' }); }); await t('the second convoy', 'level-reached', { level: 2 });
+    await p.evaluate(function () { var s = KITCHEN_GAME.sim(); s.end(true); }); await t('feeding everyone', 'run-ended', { how: 'won', level: 2 });
+  } },
   'trail-crew': { key: 'Space', first: { level: 1 }, play: crew(function () {
     var w = CREW_GAME.world(); w.left = w.left.map(function (n, i) { return i < w.left.length / 5 + 1 ? 0 : n; }); w.changed(); w.tell('open', { x: 0, y: 0, i: 0 });
   }, { level: 3 }) },

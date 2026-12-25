@@ -18,7 +18,9 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `games/supply-line/`: Supply Line, a factory game where trucks on roads are the conveyor belts
 - `games/trail-crew/`: Trail Crew, clearing old trails and upgrading a truck and camp, for 1 to 4 people
 - `games/powder-day/`: Powder Day, building ski runs and racing down them, for 1 to 5 people taking turns or online
-- `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), the logo, the Rokkitt font (license alongside), game controllers (`pad.js`), visitor counts (`stats.js`), our server (`server.js`), high scores (`scores.js`), playing offline (`offline.js`), background music and the volume window (`music.js`, with the songs in `music/`) and the sound recordings. Music and sounds are all public domain, with sources in `music-credits.md` and `sounds-credits.md`
+- `games/camp-kitchen/`: Camp Kitchen, a cooking rush over one campfire, for 1 to 4 people online, or two on one keyboard
+- `docs/`: how the shared files and the Trail Crew hooks work
+- `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), the logo, the Rokkitt font (license alongside), game controllers (`pad.js`), visitor counts (`stats.js`), our server (`server.js`), high scores (`scores.js`), playing online (`together.js`), the end screen (`end.js`), playing offline (`offline.js`), background music and the volume window (`music.js`, with the songs in `music/`) and the sound recordings. Music and sounds are all public domain, with sources in `music-credits.md` and `sounds-credits.md`
 
 ## Adding a game
 
@@ -74,6 +76,10 @@ To add it to a game, give it a table in that repository's `boards.json`, load `s
 
 The top of `scores.js` explains timed games and saved ones. `node assets/tests/scores.js` plays games to the end against a real server (needs Playwright).
 
+## Playing online and the end screen
+
+Two shared files save each game from writing these again: `assets/together.js` for hosting, joining and the lobby, and `assets/end.js` for the recap, sharing and high scores. [docs/shared-files.md](docs/shared-files.md) explains both, and which games use them.
+
 ## Playing offline
 
 `sw.js` keeps a copy of each page you open and its files. The internet always comes first, so there's nothing to update or clear when the site changes. Every page loads `assets/offline.js`, last. Name anything a game loads later, such as the sounds, in its `data-keep`. It's off on localhost. `node assets/tests/offline.js` opens every game, takes the website away and plays them again.
@@ -111,6 +117,7 @@ What a level is, and what else `run-ended` says:
 | Trail Crew, quick | A tenth of the trails | |
 | Trail Crew, long | A map | `through` the newest map |
 | Powder Day | A round | |
+| Camp Kitchen | A convoy of three trucks | |
 
 How hard is level 12? Compare runs that ended there with runs that got there: `level-reached` 12 plus `game-started` 12. A run can end without `run-ended`, if a phone closes the page in the background, so the two never match exactly.
 

@@ -27,6 +27,9 @@ Every track is CC0 (public domain), so no credit is required. Thank you to the p
 | `drunken-saloon` | [Drunken Saloon](https://opengameart.org/content/drunken-saloon) by iamoneabe |
 | `no-country-for-old-alex` | [No Country For Old Alex](https://opengameart.org/content/no-country-for-old-alex) by Pro Sensory |
 | `joy-ride` | [Joy Ride](https://opengameart.org/content/joy-ride) by Pro Sensory |
+| `sunny-side-up` | [Sunny Side Up](https://opengameart.org/content/sunny-side-up-updated-version) by Pro Sensory |
+| `country` | [Country](https://opengameart.org/content/country) by Pro Sensory |
+| `banjo-something` | [Banjo_something](https://opengameart.org/content/banjosomething) by G_P |
 | `scaling-up` | [Scaling Up](https://opengameart.org/content/scaling-up) by Ruskerdax |
 | `a-cup-of-tea`, `cue`, `countryside` | [lofi Compilation](https://opengameart.org/content/lofi-compilation) by TAD |
 | `gone-fishin` | [Gone Fishin'](https://opengameart.org/content/gone-fishin) by Memoraphile, shared by You're Perfect Studio. Offered under a choice of licenses, and we use CC0 |

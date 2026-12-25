@@ -2,7 +2,7 @@
 // Needs Playwright.
 var http = require('http'), fs = require('fs'), path = require('path'), chromium = require('playwright').chromium;
 var root = path.join(__dirname, '../..'), bad = 0, changed = null, TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2', png: 'image/png' };
-var GAMES = ['convoy', 'hold-the-pass', 'mind-the-gap', 'switchback', 'last-light', 'trail-boss', 'winch-out', 'supply-line', 'trail-crew', 'trail-crew/long', 'powder-day'];
+var GAMES = ['convoy', 'hold-the-pass', 'mind-the-gap', 'switchback', 'last-light', 'trail-boss', 'winch-out', 'supply-line', 'trail-crew', 'trail-crew/long', 'powder-day', 'camp-kitchen'];
 function check(ok, words, more) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words + (ok || more === undefined ? '' : ' ' + JSON.stringify(more))); }
 function nap(ms) { return new Promise(function (go) { setTimeout(go, ms); }); }
 (async function () {
@@ -17,7 +17,7 @@ function nap(ms) { return new Promise(function (go) { setTimeout(go, ms); }); }
   await new Promise(function (go) { web.close(go); web.closeAllConnections(); });
   p.on('pageerror', function (e) { bad++; console.log('ERROR', p.url(), e.stack); });
   p.on('requestfailed', function (r) { lost.push(r.url().replace(home, '')); });
-  await p.goto(home); check(await p.locator('#games a').count() === 10, 'the front page opens without the website'); await nap(500);
+  await p.goto(home); check(await p.locator('#games a').count() === 11, 'the front page opens without the website'); await nap(500);
   for (g of GAMES) {
     lost = []; await p.goto(home + 'games/' + g + '/'); await nap(700); await begin(g); await nap(1200);
     // Only songs heard before are kept, so it may try a few. It should find one that was.
@@ -25,7 +25,7 @@ function nap(ms) { return new Promise(function (go) { setTimeout(go, ms); }); }
     lost = lost.filter(function (u) { return !/assets\/music\/.*\.mp3$/.test(u); });
     check(!lost.length && await p.locator('canvas').count() > 0 && await p.evaluate(function () { return document.fonts.check('16px Rokkitt') && document.styleSheets.length > 0; }), g + ' plays without it', lost);
   }
-  await p.goto(home + '?from=somewhere'); check(await p.locator('#games a').count() === 10, 'a link with something added still opens');
+  await p.goto(home + '?from=somewhere'); check(await p.locator('#games a').count() === 11, 'a link with something added still opens');
   // A new version shows straight away once the website is back.
   changed = 'New version'; web = await serve(); await p.goto(home); check(await p.title() === 'New version', 'the newest page is used as soon as it can be');
   await b.close(); web.close(); console.log(bad ? bad + ' wrong' : 'all fine'); process.exit(bad ? 1 : 0);

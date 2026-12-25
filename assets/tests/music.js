@@ -9,6 +9,7 @@ var INIT = function () {
   window.PADS_ON = false; navigator.getGamepads = function () { return [window.PADS_ON ? window.PAD : null, null, null, null]; };
 };
 var ON = { 'mind-the-gap': 'Enter' };
+var NO_PADS = ['camp-kitchen']; // Games that can't be played with a controller yet.
 var now = function (p) { return p.evaluate(function () { return CONVOY_MUSIC.now; }); };
 async function until(p, f, ms) { for (var end = Date.now() + (ms || 6000); Date.now() < end; await p.waitForTimeout(60)) { var v = await now(p); if (f(v)) return v; } return null; }
 async function begin(p, folder) { for (var i = 0; i < 12; i++) { await p.keyboard.press(ON[folder] || 'Space'); var v = await until(p, function (v) { return v.wanted === 1; }, 700); if (v) return v; } return null; }
@@ -54,12 +55,15 @@ function files() {
     await p.keyboard.press('KeyP'); check(await until(p, function (v) { return v.wanted === 1 && v.playing; }), name + 'carrying on brings it back');
     await p.keyboard.press('KeyV'); v = await now(p); check(v.open, name + 'V opens the window while playing'); await p.keyboard.press('Escape'); check(await until(p, function (v) { return !v.open && !v.wanted; }), name + 'and has paused the game');
     // A controller.
-    await flick(p, 0, 0); await p.waitForTimeout(600); await p.locator('[data-volume]:visible').first().focus(); await hit(p, 0); check((await now(p)).open, name + 'a controller opens it');
-    await flick(p, 1, 0); v = await now(p); check(v.volume.music === 55, name + 'the stick moves the slider: ' + v.volume.music);
-    await flick(p, 0, 1); check(await focus(p) === 'effects', name + 'and goes down to the next'); await flick(p, 0, 1); await hit(p, 0); await p.waitForTimeout(150);
-    v = await now(p); check(!v.open && !v.wanted, name + 'A on Done closes it, and doesn’t press anything in the game');
+    var pads = NO_PADS.indexOf(folder) < 0;
+    if (pads) {
+      await flick(p, 0, 0); await p.waitForTimeout(600); await p.locator('[data-volume]:visible').first().focus(); await hit(p, 0); check((await now(p)).open, name + 'a controller opens it');
+      await flick(p, 1, 0); v = await now(p); check(v.volume.music === 55, name + 'the stick moves the slider: ' + v.volume.music);
+      await flick(p, 0, 1); check(await focus(p) === 'effects', name + 'and goes down to the next'); await flick(p, 0, 1); await hit(p, 0); await p.waitForTimeout(150);
+      v = await now(p); check(!v.open && !v.wanted, name + 'A on Done closes it, and doesn’t press anything in the game');
+    }
     // Remembered, and shared.
-    check(await p.evaluate(function () { return localStorage.getItem('sound-music') + localStorage.getItem('sound-effects'); }) === '55100', name + 'both are remembered');
+    check(await p.evaluate(function () { return localStorage.getItem('sound-music') + localStorage.getItem('sound-effects'); }) === (pads ? '55100' : '50100'), name + 'both are remembered');
     check(!p.errors.length && !p.words.length, name + 'no errors and nothing in the console ' + p.errors.concat(p.words).join(' | '));
     await p.context().close();
 

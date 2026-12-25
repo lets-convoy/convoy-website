@@ -24,7 +24,8 @@ window.CONVOY_MUSIC = (function () {
     'scaling-up': ['Scaling Up', 'Ruskerdax'], 'a-cup-of-tea': ['A Cup of Tea', 'TAD'], 'cue': ['Cue', 'TAD'], 'countryside': ['Countryside', 'TAD'],
     'apple-cider': ['Apple Cider', 'Zane Little Music'], 'joy-ride': ['Joy Ride', 'Pro Sensory'], 'gone-fishin': ['Gone Fishin’', 'Memoraphile'], 'fouler-lhorizon': ['Fouler l’horizon', 'Komiku'],
     'down-the-river': ['Down the River', 'Komiku'], 'champ-de-tournesol': ['Champ de tournesol', 'Komiku'], 'a-small-fire': ['A Small Fire Will Do', 'Trex0n'],
-    'black-diamond': ['Black Diamond', 'Joth'], 'surfing': ['Surfing', 'Komiku'], 'cool-air': ['Cool Air, Cool Drums', 'NBJDLukasAbsolute']
+    'black-diamond': ['Black Diamond', 'Joth'], 'surfing': ['Surfing', 'Komiku'], 'cool-air': ['Cool Air, Cool Drums', 'NBJDLukasAbsolute'],
+    'sunny-side-up': ['Sunny Side Up', 'Pro Sensory'], 'banjo-something': ['Banjo Something', 'G_P'], 'country': ['Country', 'Pro Sensory']
   };
   // `rest` is the quiet between two tracks, in seconds. Calm games get more of it.
   // `soft` turns the music down in games without engines, so it doesn't drown their clicks and thumps.
@@ -38,7 +39,8 @@ window.CONVOY_MUSIC = (function () {
     'winch-out': { rest: 8, tracks: ['slow-stride', 'drunken-saloon', 'no-country-for-old-alex'] },
     'supply-line': { rest: 6, soft: 0.5, tracks: ['scaling-up', 'a-cup-of-tea', 'cue', 'countryside'] },
     'trail-crew': { rest: 8, soft: 0.8, tracks: ['apple-cider', 'down-the-river', 'joy-ride', 'fouler-lhorizon', 'gone-fishin', 'champ-de-tournesol', 'a-small-fire'] },
-    'powder-day': { rest: 2, soft: 0.6, tracks: ['black-diamond', 'surfing', 'cool-air'] }
+    'powder-day': { rest: 2, soft: 0.6, tracks: ['black-diamond', 'surfing', 'cool-air'] },
+    'camp-kitchen': { rest: 2, tracks: ['sunny-side-up', 'banjo-something', 'country'] }
   };
 
   // ---------- The two volumes ----------
