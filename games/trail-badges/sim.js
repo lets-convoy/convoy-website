@@ -49,7 +49,7 @@
   var BADGES = ['creek', 'imogene', 'rubicon', 'bear'];
   var MARKET = 8;
   // The market for a first game: one of each idea, and one obstacle with the card that stops it.
-  var FIRST = ['flare', 'firewood', 'crusher', 'spotter', 'winch', 'tuneup', 'weeds', 'towrope'];
+  var FIRST = ['flare', 'firewood', 'crusher', 'winch', 'weeds', 'towrope', 'kitchen', 'radio'];
 
   function rng(seed) {
     var a = seed >>> 0;

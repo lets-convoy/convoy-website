@@ -69,10 +69,24 @@
   var ROCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#C9CDD0" d="M1 21 5 8l9-5 9 11-2 7Z"/></svg>';
   function costOf(id, price) {
     var c = el('span', 'cost'); c.innerHTML = DROP; c.appendChild(document.createTextNode(price));
-    if (CARDS[id].wood) { var w = el('span', 'more'); w.innerHTML = (CARDS[id].wood > 1 ? CARDS[id].wood : '') + WOOD + (CARDS[id].rock > 1 ? CARDS[id].rock : '') + ROCK; c.appendChild(w); }
+    // Wood and rock each get their own picture and number, so two and two never reads as twenty-two.
+    if (CARDS[id].wood) {
+      var w = el('span', 'more');
+      [[WOOD, CARDS[id].wood], [ROCK, CARDS[id].rock]].forEach(function (r) { var one = el('span'); one.innerHTML = r[0]; one.appendChild(document.createTextNode(r[1])); w.appendChild(one); });
+      c.appendChild(w);
+    }
     return c;
   }
   function words(id) { var c = CARDS[id]; return c.text || (c.kind === 'fuel' ? '+' + c.fuel + ' fuel.' : c.kind === 'badge' ? c.points + (c.points > 1 ? ' points.' : ' point.') : ''); }
+  // A small phone drops the last word of the longest names rather than cut them off.
+  function tileName(id) {
+    var name = CARDS[id].name, rest = { creek: ' Creek', bear: ' Pass', firewood: ' stack' }[id];
+    var n = el('span', 'name', rest ? name.slice(0, -rest.length) : name);
+    if (rest) n.appendChild(el('span', 'rest', rest));
+    return n;
+  }
+  // A card's words, with what a truck in the right place adds.
+  function rules(id) { var t = el('span', 'text', words(id)); if (CARDS[id].more) t.appendChild(el('em', '', CARDS[id].more)); return t; }
   // The frame a card wears: what sort of thing it is, at a glance.
   function frame(id) { var c = CARDS[id]; return 'k-' + (c.attack ? 'attack' : c.guard ? 'guard' : c.kind); }
   // A few words for the bottom of a card in a small hand.
@@ -118,6 +132,7 @@
     }
     fresh(); seat = 0; save('played', '1');
   }
+  var sideways = window.matchMedia('(max-height: 520px) and (orientation: landscape)');
   function fresh() { told = {}; tips = []; picking = null; shownTurn = ''; heard = 0; think = STEP; lastJobs = 0; dealt = ''; hideTip(); caption(''); root.className = ''; state = 'playing'; $('panel').hidden = true; background(); }
   function humans() { return seats.filter(function (s) { return s === null; }).length; }
   // Only one device being passed around hides hands between turns.
@@ -144,7 +159,7 @@
     state = 'over'; endedAt = performance.now(); if (g) v = CREW.view(g, seat, names);
     var order = v.players.map(function (p, i) { return i; }).sort(function (a, b) { return v.players[b].points - v.players[a].points || v.players[a].cards - v.players[b].cards; });
     var me = passing() ? -1 : seat, won = v.winners.indexOf(me) >= 0;
-    var title = v.winners.length > 1 ? 'A shared trail' : won ? 'You win!' : names[v.winners[0]] + (me >= 0 ? ' got there first' : ' wins!');
+    var title = v.winners.length > 1 ? 'A shared trail' : won ? 'You win!' : names[v.winners[0]] + (me >= 0 ? ' wins on points' : ' wins!');
     var note = order.map(function (i) { return names[i] + ': ' + pointsWord(v.players[i].points) + ', ' + v.players[i].cards + ' cards'; }).join('\n');
     if (net && !room.hosting) note += '\nThe host can start another.';
     if (net) room.over();
@@ -171,7 +186,7 @@
     text('end', picking ? 'Done' : mine() || v.over ? 'End turn' : names[v.turn] + '’s turn');
     $('end').disabled = state === 'over' || !mine() || !!(net && net.open && net.open.length);
     timer();
-    var top = $('market').getBoundingClientRect().top; root.style.setProperty('--tip', Math.round(top + 2) + 'px');
+    place();
     if (open) openSheet(open);
   }
   function mine() { return !!v && !v.over && v.turn === seat; }
@@ -217,10 +232,12 @@
     piles().forEach(function (id) {
       var c = CARDS[id], left = v.supply[id], on = left > 0, b = el('button', 'tile ' + frame(id) + ' ' + (!on ? 'gone' : v.can[id] ? 'can' : 'cant'));
       b.type = 'button'; b.dataset.id = id;
-      b.appendChild(img(D.art(id))); b.appendChild(el('span', 'name', c.name)); b.appendChild(el('span', 'text', words(id)));
+      b.appendChild(img(D.art(id))); b.appendChild(tileName(id)); b.appendChild(rules(id));
+      // Too small for the words: a mark says which truck it likes.
+      if (c.bonus) b.appendChild(el('span', 'mark', c.bonus));
       b.appendChild(costOf(id, Math.max(0, c.cost - v.me.off))); b.appendChild(el('span', 'left', left));
       if (c.points) b.appendChild(el('span', 'pts', c.points + (c.points > 1 ? ' pts' : ' pt')));
-      b.setAttribute('aria-label', c.name + ', ' + c.cost + ' fuel, ' + left + ' left. ' + words(id));
+      b.setAttribute('aria-label', c.name + ', ' + c.cost + ' fuel, ' + (c.wood ? c.wood + ' wood, ' + c.rock + ' rock, ' : '') + left + ' left. ' + words(id) + (c.more ? ' ' + c.more : ''));
       press(b, function () { openSheet({ pile: id }); });
       box.appendChild(b); if (had === id) b.focus({ preventScroll: true });
     });
@@ -237,7 +254,7 @@
       var c = CARDS[id], at = picking ? (i > picking.i ? i - 1 : i) : i;
       var b = el('button', 'card ' + frame(id) + ' ' + c.kind + (me.lit[i] ? ' lit' : '') + (picking && picking.out.indexOf(at) >= 0 ? ' pick' : '') + (fresh ? ' new' : ''));
       b.type = 'button'; b.dataset.i = i; if (fresh) b.style.animationDelay = i * 40 + 'ms';
-      b.appendChild(img(D.art(id))); b.appendChild(el('span', 'name', c.name)); b.appendChild(el('span', 'text', words(id)));
+      b.appendChild(img(D.art(id))); b.appendChild(el('span', 'name', c.name)); b.appendChild(rules(id));
       b.appendChild(el('span', 'gist', me.lit[i] ? 'bonus!' : gist(id)));
       b.setAttribute('aria-label', c.name + '. ' + words(id) + (me.lit[i] ? ' Its bonus would count now.' : ''));
       press(b, function () { if (picking) toss(at); else openSheet({ i: i }); });
@@ -389,11 +406,18 @@
     guard: 'A flare or radio mast in hand keeps obstacles off.'
   };
   function tip(name) { if (told[name] || passing()) return; told[name] = true; say(TIPS[name], false, true); }
+  // Tips sit where nothing's needed just then: over the trucks, or on a sideways phone over the names, clear of the buttons.
+  // One that says to send a truck can't hide them, so it goes along the bottom of the market.
+  function place() {
+    var box = $('tip'), low = /send a truck|your trucks/i.test(box.textContent);
+    var spot = $(low ? 'market' : sideways.matches ? 'players' : 'truck-row').getBoundingClientRect();
+    root.style.setProperty('--tip', Math.round(low ? spot.bottom - box.offsetHeight : spot.top) + 'px'); root.style.setProperty('--tip-x', Math.round(spot.left + spot.width / 2) + 'px'); root.style.setProperty('--tip-w', Math.round(spot.width) + 'px');
+  }
   // News is shown at once, and a teaching tip waits its turn.
   function say(words, bad, wait) {
     if (wait && !$('tip').hidden) { if (tips.length < 2) tips.push(words); return; }
     $('tip').textContent = touch.matches ? words : words.replace(/Tap/g, 'Click').replace(/ tap/g, ' click');
-    $('tip').classList.toggle('bad', !!bad); $('tip').hidden = false; tipLeft = 6;
+    $('tip').classList.toggle('bad', !!bad); $('tip').hidden = false; tipLeft = 6; if (v) { place(); place(); }
   }
   function hideTip() { $('tip').hidden = true; tipLeft = 0; }
   function nextTip() { hideTip(); if (tips.length && state === 'playing') say(tips.shift()); }
