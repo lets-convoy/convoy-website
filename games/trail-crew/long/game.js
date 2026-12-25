@@ -321,7 +321,7 @@
   // One press of the work button. Answers whether there was anything to do.
   function work() {
     var t = mine(), what = state === 'playing' && t && w.task(t);
-    if (!what) return false;
+    if (!what) return state === 'playing' && !!t && !!resting(t); // Space mustn't go on to buy something.
     SOUND.wake();
     if (what === 'load' || what === 'unload') { carry(); return true; }
     if (clock - swungAt < S.BEAT.rest) return true;
@@ -330,11 +330,16 @@
     return true;
   }
   function carry() { if (state !== 'playing') return; SOUND.wake(); if (guest()) NET.send({ t: 'do', a: 'load' }); else w.act(me, 'load'); }
+  // At the yard, saw, crusher and stand the button stays when the work runs out, so a thumb still hammering it
+  // can't land on an upgrade that slid into its place.
+  var RESTS = { yard: 'unload', splitter: 'split', crusher: 'crush', stand: 'sell' };
+  function resting(t) { return !t.tow && !w.task(t) && RESTS[w.atSpot(t)] || ''; }
   function hands(t) {
-    var what = w.task(t), b = $('work'), l = $('lift'), n = JOBS[what], extra = what === 'break' && !w.up.grab && !!w.loose(t);
+    var what = w.task(t), rest = resting(t), b = $('work'), l = $('lift'), n = rest ? 'All done' : JOBS[what], extra = what === 'break' && !w.up.grab && !!w.loose(t);
     if (what === 'break') n = n[M.blocks[w.beside(t)].kind % 2];
-    if (b.hidden !== !what) b.hidden = !what; if (l.hidden !== !extra) l.hidden = !extra;
-    if (what && b.firstElementChild.textContent !== n) b.firstElementChild.textContent = n;
+    if (b.hidden !== !(what || rest)) b.hidden = !(what || rest);
+    if (b.classList.contains('done') !== !!rest) { b.classList.toggle('done', !!rest); b.setAttribute('aria-disabled', !!rest); } if (l.hidden !== !extra) l.hidden = !extra;
+    if (n && b.firstElementChild.textContent !== n) b.firstElementChild.textContent = n;
     var on = !!what && !/load/.test(what) && onBeat(); if (b.classList.contains('beat') !== on) b.classList.toggle('beat', on);
     var k = pad ? PADS[pad][6] : 'Space'; if (b.lastElementChild.textContent !== k) { b.lastElementChild.textContent = k; l.lastElementChild.textContent = pad ? PADS[pad][7] : 'E'; }
   }

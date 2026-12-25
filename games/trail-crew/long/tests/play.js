@@ -76,7 +76,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     // Steers with the arrow keys or a thumb, the way a person would: toward the next bend.
     async function steer(dx, dy) {
       if (mode === 'pad') { var r = Math.hypot(dx, dy * 0.62) || 1; await peek(p, function (a) { PAD.axes = [a[0], a[1], 0, 0]; }, [dx / r, dy * 0.62 / r]); return; }
-      if (phone) { var x = SIZE[mode][0] * 0.6, y = SIZE[mode][1] * 0.7, l = Math.hypot(dx, dy * 0.62) || 1; if (!down) { await p.mouse.move(x, y); await p.mouse.down(); down = true; } await p.mouse.move(x + dx / l * 45, y + dy * 0.62 / l * 45); return; }
+      if (phone) { var x = SIZE[mode][0] * 0.45, y = SIZE[mode][1] * 0.7, l = Math.hypot(dx, dy * 0.62) || 1; if (!down) { await p.mouse.move(x, y); await p.mouse.down(); down = true; } await p.mouse.move(x + dx / l * 45, y + dy * 0.62 / l * 45); return; }
       var a = Math.atan2(dy * 0.62, dx), want = []; if (Math.cos(a) > 0.38) want.push('KeyD'); if (Math.cos(a) < -0.38) want.push('KeyA'); if (Math.sin(a) > 0.38) want.push('KeyS'); if (Math.sin(a) < -0.38) want.push('KeyW');
       for (var k of held) if (want.indexOf(k) < 0) await p.keyboard.up(k); for (k of want) if (held.indexOf(k) < 0) await p.keyboard.down(k); held = want;
     }
