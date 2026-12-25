@@ -23,11 +23,11 @@
     p: { name: 'Pickup', grit: 74, speed: 0.95, pay: 8, flags: 1 },
     w: { name: 'Wagon', grit: 130, speed: 0.75, pay: 11, flags: 1 },
     t: { name: 'Tow truck', grit: 115, speed: 0.85, pay: 14, flags: 1, tow: true },
-    r: { name: 'Big rig', grit: 560, speed: 0.5, pay: 45, flags: 3 }
+    r: { name: 'Expedition truck', grit: 560, speed: 0.5, pay: 45, flags: 3 }
   };
   var CONVOYS = ['jjj', 'jpj', 'jpjp', 'bbbb', 'jpwjp', 'wtjj', 'bbbbppp', 'wwtwj', 'jpwjpwt', 'rjj', 'bbbbbbbbb', 'pptppwpp',
     'wwwtwwww', 'bbbbppppjjjj', 'rtwwj', 'jpwtjpwtjpw', 'bbbbbbbwwtww', 'wwtwwtwwpp', 'rtrbbbbb', 'rwtwrtwwr'];
-  var NEWS = { 1: 'Three trucks want your summit.', 4: 'Buggies: quick, and they pass everyone.', 6: 'Tow trucks get broken-down trucks going again.', 10: 'A big rig. It plants three flags.', 20: 'The last convoy before winter.' };
+  var NEWS = { 1: 'Three trucks want your summit.', 4: 'Buggies: quick, and they pass everyone.', 6: 'Tow trucks get broken-down trucks going again.', 10: 'An expedition truck. It plants three flags.', 20: 'The last convoy before winter.' };
 
   // Starts are where trails begin. Stones and lakes were there before you.
   var MAPS = [

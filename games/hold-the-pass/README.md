@@ -20,7 +20,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 | Rockslide | A slow boulder that hits every truck near where it lands |
 | Snowstorm | Slows and wears down every truck around it |
 
-Stopping trucks charges Rumble, which stalls every truck on the mountain. Tow trucks get broken-down trucks going again, buggies pass everyone, and a big rig plants three flags.
+Stopping trucks charges Rumble, which stalls every truck on the mountain. Tow trucks get broken-down trucks going again, buggies pass everyone, and an expedition truck plants three flags.
 
 **Controllers** (named here as on Xbox): the left stick aims where it points, and the pad of arrows moves like the keyboard. A places, X upgrades, Y removes, B puts the piece away, LB and RB change it, RT sends the next convoy, LT rumbles, View changes the speed and Menu pauses. Words on screen follow whatever was used last. `node tests/pad.js [folder]` plays the page with a pretend controller and can save pictures.
 
