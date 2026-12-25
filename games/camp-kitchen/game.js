@@ -167,9 +167,11 @@
   function order(n, o) { if (guest()) { net.ahead.order(s, n, o); net.resend = 0.25; room.send({ t: 'do', run: room.run, o: net.ahead.open }); } else CREW.apply(s, n, o); }
   function send(n, t, now) { order(n, { to: CREW.aim(t), now: now ? 1 : 0 }); }
   function mute() { SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
+  function leaving(k) { return !!k && k.state === 'waiting' && k.patience < k.wait * 0.3; } // Almost out of patience.
   if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({
     game: 'camp-kitchen', muted: SOUND.muted, mute: mute, pause: pause,
-    level: function () { return state === 'playing' ? (peek ? 0.5 : 1) : state === 'over' ? 0.5 : 0; }
+    level: function () { return state === 'playing' ? (peek ? 0.5 : 1) : state === 'over' ? 0.5 : 0; },
+    hurry: function () { return state === 'playing' && s.slots.some(function (x) { return leaving(x.truck); }); }
   });
   $('mute').setAttribute('aria-pressed', SOUND.muted()); ['mute', 'pause'].forEach(function (id) { $(id).addEventListener('mousedown', function (e) { e.preventDefault(); }); });
   $('mute').addEventListener('click', mute); $('pause').addEventListener('click', pause); $('again').addEventListener('click', function () { go(1); }); $('helper').addEventListener('click', function () { go(2); });
@@ -322,7 +324,7 @@
     var c = s.cooks[me()], L = D.where(); if (c.moving && (stepIn -= dt) <= 0) { stepIn = 0.17; SOUND.step(); puff(D.point(s, { type: 'walk', x: c.x, y: c.y }), 1, '#9A6E38'); }
     if (c.need > 0.3 && !c.moving && (stepIn -= dt) <= 0) { stepIn = 0.32; SOUND.chop(); }
     // Anyone about to leave keeps honking
-    if ((nagIn -= dt) <= 0) { nagIn = 2.4; s.slots.some(function (x) { var k = x.truck; if (k && k.state === 'waiting' && k.patience < k.wait * 0.3) { SOUND.honk(k.kind); return true; } return false; }); }
+    if ((nagIn -= dt) <= 0) { nagIn = 2.4; s.slots.some(function (x) { var k = x.truck; if (leaving(k)) { SOUND.honk(k.kind); return true; } return false; }); }
     if (Math.random() < dt * (1 + s.fire / 30)) puff({ x: L.x + s.wind * L.spot, y: L.grate - L.spot * 0.2 }, 1);
     if (s.scorch > 0 && Math.random() < dt * 20) puff({ x: L.x + (Math.random() - 0.5) * L.spot * 3, y: L.grate - L.spot * 1.1 }, 1, '#D9482F');
     s.sparks.forEach(function (f) { if (Math.random() < dt * 5) puff(D.point(s, { type: f.at }), 1, '#5B6F7B'); });

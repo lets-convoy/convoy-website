@@ -46,7 +46,7 @@ To let your game open and level up a Trail Crew campsite, see [docs/trail-crew-h
 
 To add it to a game:
 
-1. Give the game a line in `GAMES`, at the top of `music.js`, with at least three tracks.
+1. Give the game a line in `GAMES`, at the top of `music.js`, with at least three tracks. The first one plays first.
 2. Load `../../assets/music.css`, and `../../assets/music.js` before the game's `sound.js`.
 3. In `sound.js`, connect the last thing to the mixer instead of the speakers:
 
@@ -58,6 +58,8 @@ To add it to a game:
          game: 'last-light', muted: SOUND.muted, mute: toggleSound, pause: pause,
          level: function () { return state === 'playing' ? 1 : state === 'over' ? 0.5 : 0; } // 0 when paused, or on the start screen.
        });
+
+   Two more are optional. `pace` returns how fast to play, from about 0.95 to 1.2, as in Powder Day. `hurry` returns true while time is nearly up, and plays the `hurry` track from the game's line in `GAMES`, as in Camp Kitchen.
 
 5. Put a button with `data-volume` on the pause screen. It opens the window by itself, and so does V. Mention V beside the other keys.
 

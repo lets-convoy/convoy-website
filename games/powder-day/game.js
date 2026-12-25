@@ -813,7 +813,9 @@
   function mute() { SOUND.wake(); SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
   if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({
     game: 'powder-day', muted: SOUND.muted, mute: mute, pause: pause,
-    level: function () { return paused ? (net ? 0.5 : 0) : state === 'build' || state === 'ski' || state === 'ready' ? 1 : /handover|waiting|results|over/.test(state) ? 0.5 : 0; }
+    level: function () { return paused ? (net ? 0.5 : 0) : state === 'build' || state === 'ski' || state === 'ready' ? 1 : /handover|waiting|results|over/.test(state) ? 0.5 : 0; },
+    // The drums keep up with your skis.
+    pace: function () { var me = state === 'ski' && !paused && heat && skierOf(heat.me); return me && !me.done && me.down <= 0 ? Math.max(0.95, Math.min(1.2, 0.95 + (me.v - 8) / 14 * 0.25)) : 1; }
   });
   function pause() {
     if (state !== 'ski' && state !== 'build') return;

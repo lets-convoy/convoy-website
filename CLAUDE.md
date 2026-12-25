@@ -125,24 +125,27 @@ Every game has background music of its own, because engines and effects alone ge
 | Hold the Pass | Unhurried planning in the snow | Lofi, mostly wintry |
 | Mind the Gap | A silly party with sabotage | Ukulele and fairground |
 | Switchback | Concentrating on one clean line | Easy country and folk guitar |
-| Last Light | Alone in the desert at night | Soft, lonely acoustic guitar |
-| Trail Boss | Thinking, with no clock | Quiet acoustic guitar and folk |
+| Last Light | Alone in the desert at night | Soft, lonely guitar, with nothing that thumps or clinks |
+| Trail Boss | Thinking, with no clock. It's OK to stop and think | Lofi |
 | Winch Out | A slow, stubborn crawl | Banjo, blues and saloon |
-| Supply Line | Quietly tending a machine | Lofi |
+| Supply Line | Tending a machine that grows into a bustling city | Cheerful lofi |
 | Trail Crew | A long, friendly day's work | Warm acoustic and campfire |
-| Powder Day | Speed and showing off in the snow | Swinging banjo and acoustic rock |
-| Camp Kitchen | A cheerful scramble around a campfire | Quick country and banjo |
-| Trail Badges | A card game with friends around the fire | Warm, slow campfire acoustic |
+| Powder Day | Speed and showing off in the snow | Electronic drums that speed up with your skis, and an electric guitar when you land a trick or crash |
+| Camp Kitchen | A cheerful scramble around a campfire | Quick acoustic guitar and country, and frantic banjo when someone is almost out of patience |
 
-**The house sound is the mountains:** acoustic guitar, folk, banjo, bluegrass and country, at a pace that fits the game. We tried funk and jazz on Convoy, and they were wrong for it. Hold the Pass, Supply Line and Trail Crew are the laid-back ones, so they get lofi or warm acoustic. Mind the Gap is a party, and its ukulele and fairground tunes are the exception that works.
+**The house sound is the mountains:** acoustic guitar, folk, bluegrass and country, at a pace that fits the game. Go easy on the banjo: a lot of it sounds southern, not outdoors. We tried funk and jazz on Convoy, and they were wrong for it. Hold the Pass, Supply Line, Trail Boss and Trail Crew are the laid-back ones, so they get lofi or warm acoustic. Mind the Gap is a party, so it gets ukulele and fairground tunes. Powder Day is about speed, so it gets drums.
 
-Thinking games want slow, even music with long rests. Racing and party games can be fast. Give each game three tracks or more, so nobody hears one loop for an hour. A long game needs more: Trail Crew has seven.
+Thinking games want slow, even music with long rests. Racing and party games can be fast. Give each game three tracks or more, so nobody hears one loop for an hour. A long game needs more: Trail Crew has seven. The first in the list plays first, so put the favourite there.
+
+**What listeners turned down,** so you don't pick it again: songs with chains, pounding or animal noises, which sound like the game's own effects; short loops that repeat themselves; and slow starts where a drum beat should be. Trimming a song to begin at its drums fixed one of those.
+
+**Music can follow the game.** Use it for the one thing the player should feel. `pace` speeds a song up without changing its notes. `hurry` swaps to another track while time is nearly up. `CONVOY_MUSIC.key()` lets a sound effect play in the song's key, as Powder Day's guitar does.
 
 **Where to find it:**
 
 - [OpenGameArt](https://opengameart.org) worked best. Use its advanced search, with type Music and license CC0, and search for moods and styles ("western", "lofi", "acoustic"). Files download without an account.
 - Read the license on each track's own page. Search results and collections mix licenses, and CC-BY is not CC0. If a page offers a choice that includes CC0, that's fine. Skip covers of real songs, whatever the page says.
-- Good CC0 musicians there: Holizna and TAD for lofi, Komiku (also called Loyalty Freak Music) for gentle acoustic, Pro Sensory for country, and Zane Little Music.
+- Good CC0 musicians there: Holizna, TAD and (on Freesound) noel.wav for lofi, Komiku (also called Loyalty Freak Music) for gentle acoustic, Pro Sensory for country, and Zane Little Music.
 - [Freesound](https://freesound.org) has good country and folk guitar, by BaDoink, Beetlemuse and Prime45. Search with `f=license:"Creative Commons 0" duration:[55 TO 400]`. The originals need an account, but the `-hq.mp3` preview linked in each sound's page doesn't, and is good enough.
 - FreePD was a public domain music site, now closed, with plenty of banjo and bluegrass. The Internet Archive keeps [all of it](https://archive.org/details/freepd). `https://archive.org/metadata/freepd` lists every song, many with a style and a description from the musician. Check the tags inside each file: use only songs with a named musician, and skip any whose tags mention another license, as "Jack The Lumberer" does (CC-BY).
 - The Internet Archive's normal download links lead to addresses our cloud sessions can't reach. `https://archive.org/cors/<item>/<file>` works. Don't trust a CC0 label on other uploads there, because people put it on records that aren't theirs.
