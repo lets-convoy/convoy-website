@@ -1024,6 +1024,6 @@
   if (!invited()) rehost();
   requestAnimationFrame(tick);
   // For testing.
-  window.WINCH_GAME = { speed: 1, each: null, sim: function () { return s; }, team: function () { return team; }, camera: function () { return room; }, state: function () { return state; }, targets: function () { return targets; }, cam: cam,
+  window.WINCH_GAME = { speed: 1, each: null, sim: function () { return s; }, team: function () { return team; }, camera: function () { return room; }, shown: function () { return shownBodies(); }, state: function () { return state; }, targets: function () { return targets; }, cam: cam,
     on: function (x, y) { return [root.clientWidth / 2 + (x - cam.x) * cam.k, cam.cy - (y - cam.y) * cam.k]; } };
 })();
