@@ -13,6 +13,7 @@
   var last = 0, owed = 0, clock = 0, shownAt = 0, puffs = [], pops = [], tracks = [], bannerFor = 0, shake = 0;
   var keys = {}, stick = { x: 0, y: 0, id: null }, pressed = { jump: false, grab: false };
   var build = null, heat = null, onNext = null;
+  var NET = window.POWDER_NET, net = null; // Set while playing on separate devices.
 
   // Also kept here, for browsers that block saving.
   var kept = {};
@@ -48,10 +49,13 @@
     $('title').textContent = title; $('note').textContent = note || ''; $('next').textContent = main;
     $('body').innerHTML = ''; $('keys').textContent = '';
     $('share-text').hidden = !(extras && extras.share); $('quit').hidden = !(extras && extras.quit);
+    $('quit').textContent = extras && extras.back ? 'Back' : net ? 'Leave' : 'New game';
+    $('next').disabled = false;
+    $('next').hidden = !!(extras && extras.waits); $('online').hidden = !(extras && extras.online);
     onNext = then; shownAt = performance.now();
     panel.classList.toggle('over', !!(extras && extras.share));
     panel.hidden = false; panel.scrollTop = 0; $('banner').hidden = true; $('combo').hidden = true;
-    $('next').focus({ preventScroll: true });
+    ($('next').hidden ? $('quit') : $('next')).focus({ preventScroll: true });
   }
   function hidePanel() { panel.hidden = true; view.focus({ preventScroll: true }); }
   function next() {
@@ -74,15 +78,16 @@
   function name(i) { return D.LOOKS[match.players[i].look].name; }
   function humans() { return match.players.filter(function (p) { return !p.cpu; }).length; }
   // What to call a player: "You" when there's only one person.
-  function who(i) { return !match.players[i].cpu && humans() === 1 ? 'You' : name(i); }
+  function who(i) { return (match.online ? i === match.me : !match.players[i].cpu && humans() === 1) ? 'You' : name(i); }
 
   function menu() {
     if (match && state !== 'over') stats('end', 'left');
     SCORES.drop();
+    leave();
     state = 'menu'; paused = ''; match = null; build = null; heat = null; SOUND.skis(0);
     $('hud').hidden = $('builder').hidden = $('touch').hidden = true;
     demo();
-    show('Powder Day', 'Build a ski run, then race the others down everyone’s.', 'Start', start);
+    show('Powder Day', 'Build a ski run, then race the others down everyone’s.', 'Start', start, { online: true });
     var rows = function (focus) {
       $('body').innerHTML = '';
       seats.forEach(function (seat, i) {
@@ -123,7 +128,7 @@
     if (players.length < 2) { $('note').textContent = 'Add at least one more skier.'; return; }
     // Everyone skis every run, so people taking turns on one device get fewer rounds.
     var people = players.filter(function (p) { return !p.cpu; }).length;
-    match = { players: players, round: 1, rounds: people > 3 ? 1 : people > 2 || players.length > 3 ? 2 : 3, seed: Math.floor(Math.random() * 1e9) };
+    match = { players: players, round: 1, rounds: rounds(people, players.length), seed: Math.floor(Math.random() * 1e9) };
     if (touch.matches && root.requestFullscreen && !document.fullscreenElement) try { root.requestFullscreen().catch(function () {}); } catch (e) {}
     stats('start', { level: 1, players: people });
     match.best = 0;
@@ -131,6 +136,7 @@
     SCORES.start({ board: 'powder-day', read: function () { return mine.best; } });
     round();
   }
+  function rounds(people, all) { return people > 3 ? 1 : people > 2 || all > 3 ? 2 : 3; }
   function round() { match.courses = []; match.course = 0; builder(0); }
 
   // ---------- Building ----------
@@ -140,14 +146,15 @@
     var p = match.players[i], random = BOTS.seeded(match.seed + match.round * 101 + i);
     if (p.cpu) { finishCourse(i, BOTS.fill([], BOTS.hand(), random)); return; }
     state = 'handover'; heat = null; $('hud').hidden = $('touch').hidden = $('builder').hidden = true;
-    show('Round ' + match.round + ' of ' + match.rounds, (humans() > 1 ? name(i) + ', build' : 'Build') + ' your ski run. Everyone has to get down it, you too.', 'Build', function () {
-      state = 'build'; hidePanel();
-      build = { i: i, pieces: [], left: {}, tool: 'kicker', time: BUILD_TIME, random: random, camY: SIM.CLEAR_TOP + 14, ghost: null, drag: null, half: 20 };
-      SIM.ORDER.forEach(function (k) { build.left[k] = SIM.PIECES[k].hand; });
-      $('builder').hidden = false; $('hud').hidden = false;
-      $('label-a').textContent = 'Time left'; $('label-b').textContent = 'To place'; $('label-c').textContent = 'Builder'; $('stat-c').textContent = name(i);
-      tray(); buildView(); tip();
-    });
+    show('Round ' + match.round + ' of ' + match.rounds, (humans() > 1 ? name(i) + ', build' : 'Build') + ' your ski run. Everyone has to get down it, you too.', 'Build', function () { openBuilder(i, random, BUILD_TIME); });
+  }
+  function openBuilder(i, random, time) {
+    state = 'build'; hidePanel();
+    build = { i: i, pieces: [], left: {}, tool: 'kicker', time: time, random: random, camY: SIM.CLEAR_TOP + 14, ghost: null, drag: null, half: 20 };
+    SIM.ORDER.forEach(function (k) { build.left[k] = SIM.PIECES[k].hand; });
+    $('builder').hidden = false; $('hud').hidden = false;
+    $('label-a').textContent = 'Time left'; $('label-b').textContent = 'To place'; $('label-c').textContent = 'Builder'; $('stat-c').textContent = name(i);
+    tray(); buildView(); tip();
   }
   function tray() {
     var box = $('tray'); box.innerHTML = '';
@@ -220,7 +227,7 @@
     if (state !== 'build') return;
     autoPlace();
     var b = build; build = null; $('builder').hidden = true;
-    finishCourse(b.i, b.pieces);
+    if (match.online) sendCourse(b.pieces); else finishCourse(b.i, b.pieces);
   }
   function finishCourse(i, pieces) {
     var course = { pieces: pieces };
@@ -239,19 +246,455 @@
     match.courses[c].queue = people.map(function (i, n) { return n ? [i] : [i].concat(cpus); });
     turn();
   }
-  function turn() {
-    var course = match.courses[match.course], ids = course.queue.shift(), owner = course.owner, me = ids[0];
-    var run = new SIM.Run(course.course, ids);
-    heat = { run: run, me: me, bots: {}, count: 2.4, ended: 0, trace: {}, tick: 0 };
-    ids.forEach(function (i) { heat.trace[i] = []; if (match.players[i].cpu) heat.bots[i] = new BOTS.Skier(STYLES[i], 'normal', match.seed + match.round * 17 + i * 5 + match.course); });
-    state = 'ready'; $('hud').hidden = $('touch').hidden = true; puffs = []; pops = []; tracks = [];
+  function skier(i) { return new BOTS.Skier(STYLES[i], 'normal', match.seed + match.round * 17 + i * 5 + match.course); }
+  function mountain(owner) { return who(owner) === 'You' ? 'Your mountain' : name(owner) + '’s mountain'; }
+  function startHeat(course, ids) {
+    heat = { run: new SIM.Run(course, ids), me: ids[0], bots: {}, others: {}, count: 2.4, ended: 0, trace: {}, tick: 0 };
+    ids.forEach(function (i) { heat.trace[i] = []; if (match.players[i].cpu && !match.online) heat.bots[i] = skier(i); });
+    $('hud').hidden = $('touch').hidden = true; puffs = []; pops = []; tracks = [];
     skiView(); v.camX = 0; v.camY = 4; follow(1);
-    show(who(owner) === 'You' ? 'Your mountain' : name(owner) + '’s mountain', humans() > 1 ? name(me) + ', you’re up.' : 'You’re up.', 'Drop in', function () {
-      state = 'ski'; hidePanel(); owed = 0; keys = {}; releaseTouch();
-      $('hud').hidden = false; $('label-a').textContent = 'Time'; $('label-b').textContent = 'Tricks'; $('label-c').textContent = 'Speed +';
-      $('touch').hidden = !touch.matches;
-    });
+  }
+  function dropIn() {
+    state = 'ski'; hidePanel(); owed = 0; keys = {}; releaseTouch();
+    $('hud').hidden = false; $('label-a').textContent = 'Time'; $('label-b').textContent = 'Tricks'; $('label-c').textContent = 'Speed +';
+    $('touch').hidden = !touch.matches;
+  }
+  function turn() {
+    var course = match.courses[match.course], ids = course.queue.shift(), owner = course.owner;
+    startHeat(course.course, ids); state = 'ready';
+    show(mountain(owner), humans() > 1 ? name(ids[0]) + ', you’re up.' : 'You’re up.', 'Drop in', dropIn);
     $('keys').textContent = touch.matches ? 'Pull the stick down to tuck. In the air it spins and flips.' : 'A D steer, S tuck, Space jump. In the air: A D spin, W S flip, Shift grab.';
+  }
+
+  // ---------- Online ----------
+  // Each device skis its own skier. The host alone holds the game: the courses, the computer's skiers,
+  // the clocks and the points. It sends the whole state every second, so a lost message mends itself.
+
+  var HOST_KEY = 'powder-day-hosting', JOINED_KEY = 'powder-day-joined';
+  var BUILD_LIMIT = BUILD_TIME + 8, SKI_LIMIT = 3 + SIM.LIMIT + 8, LOOK_TIME = 20, COUNT = 2.4, QUICKEST = 14;
+  var ADDRESS = 'Players can see each other’s internet address.';
+  var WHY = {
+    service: 'Couldn’t reach the service that connects players. Check your connection and try again.',
+    nobody: 'No game has that code. Check it with whoever is hosting.',
+    unreachable: 'Couldn’t connect to that game. Some mobile, work and school networks block direct connections, so try another network.',
+    full: 'That game is full.', busy: 'That game has already started. Try again when it’s over.',
+    version: 'You have different versions of the game. Both of you: reload the page.', gone: 'The connection to the host was lost, so the game is over. If they’re still playing, join again to get your skier back.'
+  };
+  function stored(key) { try { return sessionStorage.getItem(key); } catch (e) { return null; } }
+  function store(key, v) { try { if (v === null) sessionStorage.removeItem(key); else sessionStorage.setItem(key, v); } catch (e) {} }
+  function address(hash) { try { history.replaceState(null, '', location.pathname + location.search + hash); } catch (e) {} }
+  // Whatever arrives is checked: anything that isn't a number in range counts as the least.
+  function num(x, a, b) { x = +x; return x >= a && x <= b ? x : a; }
+  function whole(x, a, b) { return Math.round(num(x, a, b)); }
+  function person(role) { return role === 'host' || role === 'friend'; }
+  function fullScreen() { if (touch.matches && root.requestFullscreen && !document.fullscreenElement) try { root.requestFullscreen().catch(function () {}); } catch (e) {} }
+  function button(words, name, press) { var b = document.createElement('button'); b.type = 'button'; b.className = name; b.textContent = words; b.onclick = press; return b; }
+
+  function leave() {
+    if (!net) return;
+    clearInterval(net.timer); if (net.host) store(HOST_KEY, null); net = null; NET.close(); address('');
+  }
+  function begin(host) {
+    menu(); state = 'lobby';
+    net = { host: host, me: 0, n: -1, code: '', seats: [], game: null, pending: null, sig: '', at: performance.now(), since: 0, count: 0 };
+    // A timer, not the frame loop, so a host in another app keeps the game going.
+    net.timer = setInterval(netTick, 100);
+  }
+  function waiting(title, note) { state = 'waiting'; paused = ''; $('hud').hidden = $('touch').hidden = $('builder').hidden = true; show(title, note, '', null, { waits: true, quit: true }); }
+
+  function playOnline(note, code) {
+    menu(); state = 'online';
+    show(!note ? 'Play online' : note === WHY.gone ? 'Game over' : code ? 'Couldn’t join' : 'Something went wrong', note || 'Everyone skis on their own device. ' + ADDRESS, 'Host a game', function () { fullScreen(); hostGame(); }, { quit: true, back: true });
+    var form = document.createElement('form'); form.id = 'join';
+    var label = document.createElement('label'); label.htmlFor = 'code'; label.textContent = 'Got a code?';
+    var input = document.createElement('input'); input.id = 'code'; input.maxLength = 8; input.autocomplete = 'off'; input.spellcheck = false; input.setAttribute('autocapitalize', 'characters'); input.value = code || '';
+    var go = button('Join', 'quiet', null); go.type = 'submit';
+    form.appendChild(label); form.appendChild(input); form.appendChild(go);
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      var c = NET.clean(input.value);
+      if (c.length < 6) { $('note').textContent = 'The code is six letters.'; input.focus(); return; }
+      SOUND.wake(); fullScreen(); joinGame(c);
+    };
+    $('body').appendChild(form);
+    if (note) $('keys').textContent = ADDRESS;
+  }
+  // An invite link. Ask first, unless this tab has already said yes and was reloaded.
+  function invited(code) {
+    code = NET.clean(code);
+    if (stored(JOINED_KEY) === code) { joinGame(code); return; }
+    menu(); state = 'online'; address('#join-' + code);
+    show('Join a game', 'Code ' + code + '. ' + ADDRESS, 'Join', function () { fullScreen(); joinGame(code); }, { quit: true, back: true });
+  }
+
+  function hostGame(was) {
+    begin(true);
+    var mine = net;
+    // The same skiers as on one device, with this device's person in the first seat.
+    net.seats = seats.map(function (s, i) { return { look: s.look, role: i === 0 ? 'host' : s.role === 'off' ? 'off' : 'computer', id: '', key: '' }; });
+    waiting('One moment', 'Setting up your game.');
+    NET.host({
+      ready: function (code) { if (net !== mine) return; net.code = code; store(HOST_KEY, JSON.stringify(NET.ticket())); net.sig = ''; push(); },
+      lost: function (why) { playOnline(WHY[why] || WHY.service); }, stale: function () { freshen(); },
+      // Once a game is on, only someone who dropped out of it can come in.
+      allow: function (key) { return !net.game || net.seats.some(function (s, i) { return s.key === key && !person(s.role) && playerAt(i) >= 0; }); },
+      joined: joined, left: left, message: fromGuest,
+      aside: function (id, away) { var i = net.game ? playerOf(id) : -1; if (i >= 0 && away) banner(name(i) + ' has stepped away', 2.5); }
+    }, was);
+  }
+  function joinGame(code) {
+    code = NET.clean(code);
+    begin(false);
+    var mine = net;
+    net.me = -1; net.code = code; address('#join-' + code); store(JOINED_KEY, code);
+    waiting('Joining ' + code, 'Looking for the game.');
+    NET.join(code, {
+      // Losing the host before the game starts usually means their page is reloading, so wait for them.
+      lost: function (why) { if (net !== mine) return; if (why === 'gone' && !match) joinGame(code); else { store(JOINED_KEY, null); playOnline(WHY[why] || WHY.unreachable, code); } },
+      stale: function () { waiting('Different versions', 'You and the host have different versions of the game. Both should update in a moment. If not, ask them to reload and send a new link.'); freshen(); },
+      missing: function () { waiting('Waiting for the host', 'They may have switched apps to send the link. You’ll join as soon as they’re back, so keep this open. The code is ' + code + '.'); },
+      idle: function () { return !match; },
+      message: function (id, m) { if (net !== mine) return; if (m.t === 'state') apply(m); else if (m.t === 'ps' && m.n === net.n) positions(m.l); },
+      aside: function (id, away) { if (away) banner('The host has stepped away', 2.5); },
+      broke: function (type) { banner('Something went wrong on this device (' + type + ')', 3, true); }
+    });
+  }
+  // Looks for a newer version than the one that's loaded, and switches to it.
+  function freshen() {
+    var v = +(/v=(\d+)/.exec((document.querySelector('script[src^="game.js"]') || {}).src) || [])[1] || 0;
+    if (!v || !/^https?:$/.test(location.protocol)) return;
+    fetch(location.pathname + '?look=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (page) {
+      var latest = +(/game\.js\?v=(\d+)/.exec(page) || [])[1] || 0;
+      if (latest > v && location.search !== '?v=' + latest) location.replace(location.pathname + '?v=' + latest + location.hash);
+    }).catch(function () {});
+  }
+
+  // --- The host's side ---
+
+  function playerAt(seat) { var g = net.game; for (var i = 0; g && i < g.players.length; i++) if (g.players[i].seat === seat) return i; return -1; }
+  function seatOf(id) { for (var i = 1; i < net.seats.length; i++) if (net.seats[i].id === id) return i; return -1; }
+  function playerOf(id) { var s = seatOf(id); return s < 0 ? -1 : playerAt(s); }
+
+  function joined(id, key) {
+    var s = net.seats, i = -1, k;
+    for (k = 1; k < s.length; k++) if (s[k].key === key && !person(s[k].role)) i = k;
+    if (i < 0 && !net.game) ['computer', 'off'].forEach(function (role) { for (k = 1; k < s.length; k++) if (i < 0 && s[k].role === role) i = k; });
+    if (i < 0) return;
+    s[i].role = 'friend'; s[i].id = id; s[i].key = key; SOUND.place();
+    var g = net.game, p = playerAt(i);
+    // Back in the middle of a run, they watch this one and ski the next.
+    if (g && p >= 0) { g.players[p].cpu = false; g.players[p].id = id; if (g.ph === 'ski') g.players[p].sits = true; }
+    push();
+  }
+  // Someone left, so a computer takes their skier from here on.
+  function left(id) {
+    var i = seatOf(id);
+    if (i < 0) return;
+    net.seats[i].role = 'computer'; net.seats[i].id = '';
+    var g = net.game, p = playerAt(i);
+    if (g && p >= 0) {
+      g.players[p].cpu = true; g.players[p].sits = false;
+      if (g.ph === 'build' && !g.courses[p]) { hostCourse(p, []); return; }
+      if (g.ph === 'ski' && !g.fins[p]) computers([p]);
+    }
+    push();
+  }
+  // Choosing a skier somebody else has takes the next one along. A computer swaps.
+  function setLook(seat, to) {
+    var s = net.seats;
+    for (var k = 0; k < D.LOOKS.length; k++) {
+      var look = (to + k) % D.LOOKS.length, holder = s.filter(function (o) { return o.look === look; })[0];
+      if (holder === s[seat]) continue;
+      if (holder && person(holder.role)) continue;
+      if (holder) holder.look = s[seat].look;
+      s[seat].look = look;
+      break;
+    }
+    push();
+  }
+  function fromGuest(id, m) {
+    var seat = seatOf(id);
+    if (seat < 0) return;
+    var g = net.game;
+    if (!g) { if (m.t === 'look') setLook(seat, whole(m.to, 0, D.LOOKS.length - 1)); return; }
+    var i = playerAt(seat);
+    if (i < 0 || m.n !== g.n) return;
+    if (m.t === 'course') hostCourse(i, m.pieces);
+    else if (m.t === 'fin' && m.r) hostFinish(i, m.r);
+    else if (m.t === 'p' && g.ph === 'ski' && Array.isArray(m.s) && m.s.length === 7) g.pos[i] = m.s.map(function (x) { return num(x, -1000, 1000); });
+  }
+
+  function hostStart() {
+    var list = net.seats.map(function (s, i) { return { seat: i, look: s.look, cpu: s.role === 'computer', id: s.id, points: 0, tricks: 0, crashes: 0, sits: false, off: s.role === 'off' }; }).filter(function (p) { return !p.off; });
+    if (list.length < 2) { $('note').textContent = 'Add at least one more skier.'; return; }
+    var people = list.filter(function (p) { return !p.cpu; }).length;
+    net.game = { id: Math.floor(Math.random() * 1e9), players: list, round: 1, rounds: rounds(people, list.length), seed: Math.floor(Math.random() * 1e9), ph: '', n: 0, t: 0 };
+    hostBuild();
+  }
+  function phase(ph) { var g = net.game; g.ph = ph; g.n = ++net.count; g.t = 0; }
+  function builderRandom(seed, round, i) { return BOTS.seeded(seed + round * 101 + i); }
+  function hostBuild() {
+    var g = net.game;
+    phase('build'); g.courses = [];
+    g.players.forEach(function (p, i) { if (p.cpu) g.courses[i] = { pieces: checked([], builderRandom(g.seed, g.round, i)) }; });
+    push();
+  }
+  // Only what the rules allow gets onto the mountain. Whatever is missing is placed for them.
+  function checked(list, random) {
+    var out = [], left = {};
+    SIM.ORDER.forEach(function (k) { left[k] = SIM.PIECES[k].hand; });
+    (Array.isArray(list) ? list.slice(0, 60) : []).forEach(function (p) {
+      if (!p || SIM.ORDER.indexOf(p.kind) < 0 || !left[p.kind] || !Number.isInteger(p.x) || !Number.isInteger(p.y)) return;
+      var piece = { kind: p.kind, x: p.x, y: p.y };
+      if (!SIM.refuse(out, piece)) { out.push(piece); left[p.kind]--; }
+    });
+    return BOTS.fill(out, BOTS.hand().filter(function (k) { return left[k]-- > 0; }), random);
+  }
+  function hostCourse(i, pieces) {
+    var g = net.game;
+    if (!g || g.ph !== 'build' || g.courses[i]) return;
+    g.courses[i] = { pieces: checked(pieces, builderRandom(g.seed, g.round, i)) };
+    for (var k = 0; k < g.players.length; k++) if (!g.courses[k]) { push(); return; }
+    g.courses.forEach(function (c) { c.par = BOTS.par(c); });
+    hostSki(0);
+  }
+  function hostSki(c) {
+    var g = net.game;
+    phase('ski'); g.c = c; g.fins = {}; g.pos = {}; g.traces = {}; g.botsDone = 0;
+    var cpus = [];
+    g.players.forEach(function (p, i) { p.sits = false; if (p.cpu) cpus.push(i); });
+    computers(cpus);
+    push();
+  }
+  // Computer skiers are run here all at once, then played back as the others ski.
+  function computers(ids) {
+    var g = net.game;
+    if (!ids.length) return;
+    var run = new SIM.Run(g.courses[g.c], ids), bots = {}, inputs = {}, tick = 0;
+    ids.forEach(function (i) { bots[i] = new BOTS.Skier(STYLES[i], 'normal', g.seed + g.round * 17 + i * 5 + g.c); g.traces[i] = []; });
+    while (!run.over) {
+      run.skiers.forEach(function (s) { inputs[s.id] = s.done ? { x: 0, y: 0 } : bots[s.id].step(run, s, SIM.STEP); });
+      run.step(inputs); run.events.length = 0;
+      if (++tick % 4 === 0) run.skiers.forEach(function (s) { g.traces[s.id].push(snapshot(s)); });
+    }
+    run.skiers.forEach(function (s) { g.fins[s.id] = { y: s.y, time: s.time, fast: s.fast, style: s.style, crashes: s.crashes, tricks: tricksOf(s) }; g.botsDone = Math.max(g.botsDone, COUNT + s.time + 1.5); });
+  }
+  function snapshot(s) { return [s.x, s.y, s.z, s.a + s.spin, s.flip, s.down > 0 ? s.down : 0, s.done ? 1 : 0].map(function (v) { return Math.round(v * 100) / 100; }); }
+  // A person's run, as their device reports it. Nothing that couldn't have happened counts.
+  function hostFinish(i, r) {
+    var g = net.game;
+    if (!g || g.ph !== 'ski' || g.fins[i] || g.players[i].cpu || g.players[i].sits) return;
+    var time = num(r.time, 0, SIM.LIMIT), y = num(r.y, 0, SIM.LENGTH);
+    if (y >= SIM.LENGTH && !(time >= QUICKEST && time <= g.t + 1)) y = 0;
+    g.fins[i] = { y: y, time: time, fast: num(r.fast, 0, time * SIM.SCORE.fast + 1), style: whole(r.style, 0, 8000), crashes: whole(r.crashes, 0, 60), tricks: whole(r.tricks, 0, 40) };
+    push();
+  }
+  function hostResults() {
+    var g = net.game, list = g.players.map(function (p, i) {
+      var f = g.fins[i] || { y: g.pos[i] ? g.pos[i][1] : 0, time: SIM.LIMIT, fast: 0, style: 0, crashes: 0, tricks: 0 };
+      p.crashes += f.crashes; p.tricks += f.tricks; p.sits = false;
+      return SIM.result({ id: i, y: f.y, time: f.time, fast: f.fast, style: f.style, crashes: f.crashes }, g.courses[g.c].par);
+    });
+    g.got = score(g.players, g.c, list);
+    phase('course'); push();
+  }
+  function hostNext() {
+    var g = net.game;
+    if (!g) return;
+    if (g.ph === 'course') {
+      if (g.c + 1 < g.players.length) { hostSki(g.c + 1); return; }
+      phase(g.round >= g.rounds ? 'over' : 'round'); push();
+    } else if (g.ph === 'round') { g.round++; hostBuild(); }
+  }
+  function hostAgain() { net.game = null; net.sig = ''; push(); }
+
+  // Everything a guest needs to draw their screen. `you` is their seat in the lobby, or their player in a game.
+  function stateFor(you) {
+    var g = net.game;
+    if (!g) return { t: 'state', n: 0, ph: 'lobby', you: you, seats: net.seats.map(function (s) { return { look: s.look, role: s.role }; }) };
+    var m = { t: 'state', n: g.n, ph: g.ph, you: you, key: g.id, round: g.round, rounds: g.rounds, seed: g.seed, c: g.c,
+      players: g.players.map(function (p) { return { look: p.look, cpu: p.cpu, points: p.points, tricks: p.tricks, crashes: p.crashes, sits: p.sits }; }) };
+    var limit = g.ph === 'build' ? BUILD_LIMIT : g.ph === 'ski' ? SKI_LIMIT : LOOK_TIME;
+    m.left = Math.max(0, Math.ceil(limit - g.t));
+    if (g.ph === 'build') m.built = g.players.map(function (p, i) { return !!g.courses[i]; });
+    if (g.ph === 'ski') { m.course = g.courses[g.c]; m.done = g.players.map(function (p, i) { return p.cpu || p.sits ? g.t >= g.botsDone : !!g.fins[i]; }); }
+    if (g.ph === 'course') m.got = g.got;
+    return m;
+  }
+  function push() {
+    if (!net || !net.host || !net.code) return;
+    var g = net.game;
+    net.seats.forEach(function (s, i) { if (s.role === 'friend') NET.tell(s.id, stateFor(g ? playerAt(i) : i)); });
+    net.since = 0;
+    apply(stateFor(0));
+  }
+
+  function netTick() {
+    if (!net) return;
+    var now = performance.now(), dt = (now - net.at) / 1000;
+    net.at = now; net.since += dt;
+    var me = heat && heat.online && state === 'ski' ? heat.run.skiers[0] : null;
+    if (!net.host) {
+      if (me && !me.done && heat.count <= 0) NET.send({ t: 'p', n: net.n, s: snapshot(me) });
+      // Said again until the host has it.
+      if (net.since >= 1) { net.since = 0; if (net.pending) NET.send(net.pending); }
+      return;
+    }
+    var g = net.game;
+    if (g) {
+      g.t += dt;
+      if (g.ph === 'build' && g.t >= BUILD_LIMIT) { for (var i = 0; g.ph === 'build' && i < g.players.length; i++) hostCourse(i, []); }
+      else if (g.ph === 'ski') {
+        if (me && heat.count <= 0) g.pos[0] = snapshot(me);
+        var list = [];
+        g.players.forEach(function (p, i) {
+          var trace = g.traces[i], s = trace ? trace[Math.min(trace.length - 1, Math.floor(Math.max(0, g.t - COUNT) * 30))] : g.pos[i];
+          if (s) list.push([i].concat(s));
+        });
+        net.seats.forEach(function (s) { if (s.role === 'friend') NET.tell(s.id, { t: 'ps', n: g.n, l: list }); });
+        positions(list);
+        var all = g.players.every(function (p, i) { return g.fins[i]; });
+        if (all && g.t >= g.botsDone || g.t >= SKI_LIMIT) hostResults();
+      } else if ((g.ph === 'course' || g.ph === 'round') && g.t >= LOOK_TIME) hostNext();
+    }
+    if (net && net.since >= 1) push();
+  }
+
+  // --- Everyone's side ---
+
+  function positions(list) {
+    if (!heat || !heat.online || !Array.isArray(list)) return;
+    list.slice(0, 5).forEach(function (e) {
+      if (!Array.isArray(e)) return;
+      var i = e[0];
+      if (!Number.isInteger(i) || !match.players[i] || i === heat.me) return;
+      var to = { x: num(e[1], -20, 20), y: num(e[2], 0, SIM.LENGTH), z: num(e[3], 0, 40), h: num(e[4], -100, 100), flip: num(e[5], -100, 100), down: num(e[6], 0, 5), done: !!e[7] };
+      var o = heat.others[i] || (heat.others[i] = { x: to.x, y: to.y });
+      o.to = to; o.z = to.z; o.h = to.h; o.flip = to.flip; o.down = to.down; o.done = to.done;
+    });
+  }
+  function glide(dt) {
+    Object.keys(heat.others).forEach(function (i) { var o = heat.others[i], k = Math.min(1, dt * 14); o.x += (o.to.x - o.x) * k; o.y += (o.to.y - o.y) * k; });
+  }
+
+  function apply(m) {
+    if (!net) return;
+    if (m.ph === 'lobby') { lobby(m); return; }
+    if (!Array.isArray(m.players) || m.players.length < 2 || m.players.length > 5) return;
+    var me = whole(m.you, 0, m.players.length - 1), was = match && match.online && match.key === m.key ? match.players : null;
+    var players = m.players.map(function (p) { p = p || {}; return { look: whole(p.look, 0, D.LOOKS.length - 1), cpu: !!p.cpu, points: whole(p.points, 0, 1e7), tricks: whole(p.tricks, 0, 1e5), crashes: whole(p.crashes, 0, 1e5), sits: !!p.sits }; });
+    var round = whole(m.round, 1, 9);
+    if (!was) {
+      match = { online: true, key: m.key, players: players, round: round, rounds: whole(m.rounds, 1, 9), seed: whole(m.seed, 0, 1e9), courses: [], course: 0, best: 0, me: me };
+      heat = null; net.n = -1;
+      var people = players.filter(function (p) { return !p.cpu; }).length;
+      stats('start', { level: round, players: people }); stats('event', 'played-online', { players: people });
+      var mine = match;
+      SCORES.start({ board: 'powder-day', read: function () { return mine.best; } });
+    } else {
+      match.players = players; match.me = me;
+      if (round > match.round) stats('reach', { level: round });
+      match.round = round;
+      was.forEach(function (p, i) { if (!p.cpu && players[i] && players[i].cpu) banner(name(i) + ' left, so a computer takes over', 3); });
+    }
+    if (m.n !== net.n) { net.n = m.n; net.pending = null; net.sig = ''; paused = ''; build = null; $('builder').hidden = true; SOUND.skis(0); enter(m); }
+    update(m);
+  }
+  function enter(m) {
+    var me = match.me, guest = !net.host;
+    if (m.ph === 'build') {
+      heat = null; match.courses = []; match.course = 0; $('hud').hidden = $('touch').hidden = true;
+      if (m.built && m.built[me]) waiting('Waiting for the others', '');
+      else { openBuilder(me, builderRandom(match.seed, match.round, me), num(m.left - 8, 1, BUILD_TIME)); banner('Round ' + match.round + ' of ' + match.rounds + ': build a run. You ski it too.', 3); }
+    } else if (m.ph === 'ski') {
+      var c = whole(m.c, 0, match.players.length - 1), course = m.course || {};
+      var pieces = (Array.isArray(course.pieces) ? course.pieces.slice(0, 60) : []).filter(function (p) { return p && SIM.ORDER.indexOf(p.kind) >= 0; }).map(function (p) { return { kind: p.kind, x: num(p.x, -SIM.HALF, SIM.HALF), y: num(p.y, 0, SIM.LENGTH) }; });
+      match.course = c; match.courses = []; match.courses[c] = { course: { pieces: pieces }, owner: c, par: num(course.par, 1, SIM.LIMIT), results: [], tracks: {} };
+      if (match.players[me].sits) { heat = null; waiting('You’re back in', 'You ski from the next run.'); return; }
+      startHeat(match.courses[c].course, [me]); heat.online = true; heat.at = performance.now(); dropIn();
+      banner(mountain(c), 2.4);
+    } else if (m.ph === 'course') {
+      var got = m.got || {}, list = (Array.isArray(got.results) ? got.results.slice(0, 5) : []).map(function (r) {
+        r = r || {};
+        return { id: whole(r.id, 0, match.players.length - 1), time: num(r.time, 0, SIM.LIMIT), pace: whole(r.pace, 0, 1e5), speed: whole(r.speed, 0, 1e5), style: whole(r.style, 0, 1e5), place: whole(r.place, 0, 1e4), crashes: whole(r.crashes, 0, 99), total: whole(r.total, 0, 1e5) };
+      });
+      list.forEach(function (r) { if (r.id === me) match.best = Math.max(match.best, r.total); });
+      heat = null; match.course = whole(m.c, 0, match.players.length - 1);
+      if (!match.courses[match.course]) match.courses[match.course] = { course: { pieces: [] }, owner: match.course, tracks: {} };
+      showCourse(match.course, { results: list, crashes: whole(got.crashes, 0, 999), pay: whole(got.pay, 0, 1e5) }, hostNext, { quit: true, waits: guest });
+    } else if (m.ph === 'round') showRound(false, hostNext, { quit: true, waits: guest });
+    else if (m.ph === 'over') showRound(true, hostAgain, { share: true, quit: true, waits: guest });
+  }
+  // What changes while a screen is up: who is still being waited for, and how long is left.
+  function update(m) {
+    var left = whole(m.left, 0, 999), me = match.me;
+    function still(list) { return match.players.map(function (p, i) { return list && !list[i] ? name(i) : ''; }).filter(Boolean).join(', '); }
+    if (m.ph === 'build' && state === 'waiting') $('note').textContent = 'Still building: ' + (still(m.built) || 'nobody') + '. (' + left + ' s)';
+    else if (m.ph === 'ski' && state === 'ski' && heat && heat.run.skiers[0].done) banner('Waiting for ' + (still(m.done) || 'the scores'), 1.5);
+    else if ((m.ph === 'course' || m.ph === 'round') && !paused) $('note').textContent = (net.host ? 'Moves on by itself in ' : 'The next part starts in ') + left + ' s.';
+    else if (m.ph === 'over' && !net.host && !match.asked) { match.asked = true; $('keys').textContent = 'The host can start another game.'; }
+    if (m.ph === 'ski' && heat && m.done && m.done[me]) net.pending = null;
+  }
+
+  function lobby(m) {
+    if (!Array.isArray(m.seats) || m.seats.length !== 5) return;
+    var list = m.seats.map(function (s) { s = s || {}; return { look: whole(s.look, 0, D.LOOKS.length - 1), role: ['host', 'friend', 'computer', 'off'].indexOf(s.role) >= 0 ? s.role : 'off' }; });
+    var me = whole(m.you, 0, 4), sig = JSON.stringify([list, me, net.code]);
+    if (match) {
+      if (state !== 'over') stats('end', 'left');
+      SCORES.drop(); match = null; heat = null; build = null; net.n = -1; demo();
+    }
+    if (sig === net.sig && state === 'lobby') return;
+    var at = [].indexOf.call($('body').querySelectorAll('button'), document.activeElement), first = state !== 'lobby';
+    net.sig = sig; net.me = me; net.pending = null; state = 'lobby'; paused = '';
+    $('hud').hidden = $('touch').hidden = $('builder').hidden = true;
+    var keep = !first && document.activeElement;
+    show(net.host ? 'Invite friends' : 'You’re in', net.host ? 'Send the link or say the code, then come back here.' : 'Waiting for the host to start.', 'Start', function () { fullScreen(); hostStart(); }, { waits: !net.host, quit: true });
+    if (net.host) {
+      var invite = document.createElement('div'); invite.id = 'invite';
+      var code = document.createElement('strong'); code.id = 'the-code'; code.textContent = net.code; invite.appendChild(code);
+      var link = NET.link();
+      if (link) invite.appendChild(button(touch.matches ? 'Send link' : 'Copy link', 'quiet', function () { sendLink(this, link); }));
+      $('body').appendChild(invite);
+    }
+    list.forEach(function (seat, i) {
+      var role = null, toggle = net.host && !person(seat.role);
+      if (toggle) {
+        role = button(seat.role === 'computer' ? 'Computer' : 'Add', 'role quiet', function () { net.seats[i].role = net.seats[i].role === 'computer' ? 'off' : 'computer'; push(); });
+        role.setAttribute('aria-label', 'Seat ' + (i + 1) + ': ' + role.textContent);
+      }
+      var words = i === me ? 'You. Tap the face to change.' : seat.role === 'host' ? 'Host' : seat.role === 'friend' ? 'Friend' : seat.role === 'computer' ? 'Computer' : '';
+      var el = row(seat.look, seat.role === 'off' ? 'Empty seat' : D.LOOKS[seat.look].name, words, role);
+      el.style.opacity = seat.role === 'off' ? 0.6 : 1;
+      if (i !== me) return;
+      var face = button('', 'face', function () { var to = (seat.look + 1) % D.LOOKS.length; if (net.host) setLook(i, to); else NET.send({ t: 'look', to: to }); });
+      face.setAttribute('aria-label', 'Change your skier'); face.appendChild(el.firstChild); el.insertBefore(face, el.firstChild);
+    });
+    $('keys').textContent = ADDRESS;
+    $('next').disabled = list.filter(function (s) { return s.role !== 'off'; }).length < 2;
+    var buttons = $('body').querySelectorAll('button');
+    // Friends arriving don't move the choice.
+    if (at >= 0 && buttons[at]) buttons[at].focus({ preventScroll: true });
+    else if (keep && keep.isConnected && panel.contains(keep)) keep.focus({ preventScroll: true });
+  }
+  function sendLink(b, link) {
+    var words = b.textContent;
+    function tell(w) { b.textContent = w; setTimeout(function () { b.textContent = words; }, 2000); }
+    function copy() { if (!navigator.clipboard) { tell('Can’t copy'); return; } navigator.clipboard.writeText(link).then(function () { tell('Copied!'); }, function () { tell('Can’t copy'); }); }
+    if (touch.matches && navigator.share) navigator.share({ title: 'Powder Day', text: 'Race me in Powder Day', url: link }).catch(function (e) { if (e.name !== 'AbortError') copy(); });
+    else copy();
+  }
+  function sendCourse(pieces) {
+    waiting('Waiting for the others', 'Your run is in.');
+    if (net.host) { hostCourse(0, pieces); return; }
+    net.pending = { t: 'course', n: net.n, pieces: pieces }; NET.send(net.pending);
+  }
+  function sendFinish(s) {
+    if (heat.sent) return;
+    heat.sent = true;
+    var r = { time: s.time, y: s.y, fast: s.fast, style: s.style, crashes: s.crashes, tricks: tricksOf(s) };
+    if (net.host) { hostFinish(0, r); return; }
+    net.pending = { t: 'fin', n: net.n, r: r }; NET.send(net.pending);
   }
 
   // ---------- Input ----------
@@ -268,6 +711,7 @@
   function mix(a, b) { return { x: Math.abs(b.x) > Math.abs(a.x) ? b.x : a.x, y: Math.abs(b.y) > Math.abs(a.y) ? b.y : a.y, jump: a.jump || b.jump, grab: a.grab || b.grab }; }
   // One person skis at a time, so every key, the screen and any controller all drive them.
   function input() {
+    if (paused) return { x: 0, y: 0 };
     var keyboard = {
       x: (down(['KeyD', 'ArrowRight']) ? 1 : 0) - (down(['KeyA', 'ArrowLeft']) ? 1 : 0),
       y: (down(['KeyS', 'ArrowDown']) ? 1 : 0) - (down(['KeyW', 'ArrowUp']) ? 1 : 0),
@@ -338,6 +782,8 @@
 
   document.addEventListener('keydown', function (e) {
     var c = e.code;
+    // Typing a join code.
+    if (e.target && e.target.tagName === 'INPUT') return;
     if (c === 'KeyM' && !e.repeat) { mute(); return; }
     if ((c === 'KeyP' || c === 'Escape') && !e.repeat) { if (paused) resume(); else pause(); return; }
     if (paused) return;
@@ -368,15 +814,17 @@
   function pause() {
     if (state !== 'ski' && state !== 'build') return;
     paused = state; keys = {}; releaseTouch(); SOUND.skis(0);
-    show('Paused', 'Round ' + match.round + ' of ' + match.rounds, 'Keep going', resume, { quit: true });
+    // Online, the others don't wait, so the run carries on behind the menu.
+    show(match.online ? 'Menu' : 'Paused', match.online ? 'The others keep going.' : 'Round ' + match.round + ' of ' + match.rounds, 'Keep going', resume, { quit: true });
   }
   function resume() { if (!paused) return; paused = ''; last = 0; hidePanel(); }
-  document.addEventListener('visibilitychange', function () { if (document.hidden) { pause(); SOUND.skis(0); } });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { if (!net) pause(); SOUND.skis(0); } });
   $('mute').onclick = mute; $('mute').setAttribute('aria-pressed', SOUND.muted());
   $('pause').onclick = pause;
   ['mute', 'pause', 'auto', 'done'].forEach(function (id) { $(id).onmousedown = function (e) { e.preventDefault(); }; });
   $('auto').onclick = autoPlace; $('done').onclick = doneBuilding;
-  $('next').onclick = next; $('quit').onclick = menu;
+  $('next').onclick = next; $('quit').onclick = function () { address(''); store(JOINED_KEY, null); menu(); };
+  $('online').onclick = function () { SOUND.wake(); playOnline(); };
 
   PAD.start({
     choices: function () {
@@ -419,6 +867,8 @@
 
   function follow(snap) {
     var f = skierOf(heat.me);
+    // Once you're down, watch someone who's still going.
+    if (match.online && f.done) f = Object.keys(heat.others).map(function (i) { return heat.others[i]; }).filter(function (o) { return !o.done; })[0] || f;
     var room = Math.max(0, 18 - W / 2 / v.k), x = Math.max(-room, Math.min(room, f.x));
     v.camX += (x - v.camX) * (snap || 0.12);
     v.camY = f.y;
@@ -446,7 +896,8 @@
     var me = skierOf(heat.me);
     SOUND.skis(me && !me.done && !me.air && me.down <= 0 ? me.v : 0, me && !me.rail);
     hud(me);
-    if (run.over) { heat.ended += dt; if (heat.ended > 1.6) endTurn(); }
+    if (match.online) { if (me.done) sendFinish(me); }
+    else if (run.over) { heat.ended += dt; if (heat.ended > 1.6) endTurn(); }
   }
   function text(id, value) { if ($(id).textContent !== String(value)) $(id).textContent = value; }
   function hud(me) {
@@ -458,26 +909,34 @@
     if (show) { $('combo').firstChild.textContent = 'Combo ' + me.pending + ' × ' + SIM.mult(me.chain); $('combo').lastChild.style.width = Math.max(0, me.hold / SIM.SCORE.hold) * 100 + '%'; }
   }
 
+  function tricksOf(s) { return Object.keys(s.used).filter(function (k) { return !/^gate|Gate|Close/.test(k); }).length; }
   function endTurn() {
     var course = match.courses[match.course];
     heat.run.skiers.forEach(function (s) {
       course.results.push(SIM.result(s, course.par));
       course.tracks[s.id] = heat.trace[s.id];
-      var p = match.players[s.id]; p.crashes += s.crashes; p.tricks += Object.keys(s.used).filter(function (k) { return !/^gate|Gate|Close/.test(k); }).length;
+      var p = match.players[s.id]; p.crashes += s.crashes; p.tricks += tricksOf(s);
     });
     SOUND.skis(0);
     if (course.queue.length) turn(); else courseResults();
   }
+  // Totals a course's runs, adds them to the match, and pays its builder for the others' crashes.
+  function score(players, owner, list) {
+    var results = SIM.standings(list).sort(function (a, b) { return b.total - a.total; }), crashes = 0;
+    results.forEach(function (r) { players[r.id].points += r.total; if (r.id !== owner) crashes += r.crashes; });
+    players[owner].points += crashes * SIM.SCORE.trap;
+    return { results: results, crashes: crashes, pay: crashes * SIM.SCORE.trap };
+  }
   function courseResults() {
-    var course = match.courses[match.course], owner = course.owner, results = SIM.standings(course.results).sort(function (a, b) { return b.total - a.total; });
-    state = 'results'; $('hud').hidden = $('touch').hidden = true;
-    var crashes = 0;
-    results.forEach(function (r) { match.players[r.id].points += r.total; if (r.id !== owner) crashes += r.crashes; if (!match.players[r.id].cpu) match.best = Math.max(match.best, r.total); });
-    var pay = crashes * SIM.SCORE.trap;
-    match.players[owner].points += pay;
+    var owner = match.courses[match.course].owner, got = score(match.players, owner, match.courses[match.course].results);
+    got.results.forEach(function (r) { if (!match.players[r.id].cpu) match.best = Math.max(match.best, r.total); });
     var more = match.course + 1 < match.players.length;
-    show(who(owner) === 'You' ? 'Your mountain' : name(owner) + '’s mountain', '', 'Next', function () { if (more) ski(match.course + 1); else roundResults(); });
-    results.forEach(function (r) {
+    showCourse(owner, got, function () { if (more) ski(match.course + 1); else roundResults(); });
+  }
+  function showCourse(owner, got, then, extras) {
+    state = 'results'; $('hud').hidden = $('touch').hidden = true;
+    show(mountain(owner), '', 'Next', then, extras);
+    got.results.forEach(function (r) {
       var bits = [r.time.toFixed(1) + ' s +' + r.pace];
       if (r.style) bits.push('tricks +' + r.style);
       if (r.speed) bits.push('speed +' + r.speed);
@@ -485,28 +944,32 @@
       if (r.crashes) bits.push(r.crashes + (r.crashes > 1 ? ' crashes' : ' crash') + ' −' + r.crashes * SIM.SCORE.crash);
       row(match.players[r.id].look, who(r.id), bits.join(', '), points(r.total));
     });
-    row(match.players[owner].look, who(owner) + ' built it', crashes ? 'The others crashed ' + (crashes > 1 ? crashes + ' times.' : 'once.') : 'The others got down clean.', points(pay));
+    row(match.players[owner].look, who(owner) + ' built it', got.crashes ? 'The others crashed ' + (got.crashes > 1 ? got.crashes + ' times.' : 'once.') : 'The others got down clean.', points(got.pay));
   }
   function ranked() { return match.players.map(function (p, i) { return i; }).sort(function (a, b) { return match.players[b].points - match.players[a].points; }); }
   function roundResults() {
-    var order = ranked(), over = match.round >= match.rounds;
-    state = over ? 'over' : 'results';
-    var top = order[0], title = over ? (who(top) === 'You' ? 'You win!' : name(top) + ' wins') : 'After round ' + match.round;
-    show(title, over ? '' : match.rounds - match.round > 1 ? match.rounds - match.round + ' rounds to go.' : 'Last round next.', over ? 'Play again' : 'Next round', function () {
+    var over = match.round >= match.rounds;
+    showRound(over, function () {
       if (over) { start(); return; }
       match.round++; stats('reach', { level: match.round }); round();
     }, { share: over, quit: over });
+  }
+  function showRound(over, then, extras) {
+    var order = ranked(); state = over ? 'over' : 'results'; $('hud').hidden = $('touch').hidden = true;
+    var top = order[0], title = over ? (who(top) === 'You' ? 'You win!' : name(top) + ' wins') : 'After round ' + match.round;
+    show(title, over ? '' : match.rounds - match.round > 1 ? match.rounds - match.round + ' rounds to go.' : 'Last round next.', over ? 'Play again' : 'Next round', then, extras);
     order.forEach(function (i, n) { row(match.players[i].look, (n + 1) + '. ' + who(i), '', points(match.players[i].points)); });
     if (!over) return;
-    stats('end', match.players[top].cpu ? 'lost' : 'won');
+    // Whose game this device counts: its own player online, otherwise the best placed person.
+    var mine = match.online ? match.me : order.filter(function (i) { return !match.players[i].cpu; })[0];
+    stats('end', (match.online ? top === mine : !match.players[top].cpu) ? 'won' : 'lost');
     SCORES.finish(match.best);
-    var mine = order.filter(function (i) { return !match.players[i].cpu; })[0];
     if (match.best > read('best-run', 0)) {
-      // On their own row, so it can't read as being about whoever won.
+      // On their own line, so it can't read as being about whoever won.
       save('best-run', match.best);
       $('note').textContent = 'Best run yet: ' + match.best.toLocaleString() + ' points.';
     } else if (match.best) $('note').textContent = 'Best run this game: ' + match.best.toLocaleString() + ' points.';
-    var p = match.players[mine], words = SHARE.text(order.map(function (i) { return { name: name(i), points: match.players[i].points, mine: i === mine }; }), p);
+    var words = SHARE.text(order.map(function (i) { return { name: name(i), points: match.players[i].points, mine: i === mine }; }), match.players[mine]);
     $('share-text').onclick = function () { SHARE.send(words, $('share-text')); };
   }
 
@@ -537,11 +1000,17 @@
         if (!g || g[6]) return;
         extra.push({ y: g[1], draw: function () { drawSkier(match.players[id].look, g[0], g[1], g[2], { heading: g[3], flip: g[4], down: g[5], air: g[2] > 0.05 }, 0.45); } });
       });
+      Object.keys(heat.others).forEach(function (id) {
+        var o = heat.others[id];
+        if (o.done) return;
+        extra.push({ y: o.y, draw: function () { drawSkier(match.players[id].look, o.x, o.y, o.z, { heading: o.h, flip: o.flip, down: o.down, air: o.z > 0.05 }, 0.8); } });
+      });
       run.skiers.forEach(function (s) {
+        if (s.sits) return;
         extra.push({ y: s.y + (s.rail ? 8 : 0), draw: function () {
           drawSkier(match.players[s.id].look, s.x, s.y, s.z, { heading: s.a + s.spin, flip: s.flip, air: s.air, tuck: s.tuck, grab: s.air && s.grabbing, down: s.down });
           // A marker over your own skier.
-          if (s.id === heat.me && run.skiers.length > 1) { var X = D.sx(v, s.x), Y = D.sy(v, s.y) - s.z * v.k - v.k * 2.9; D.shape('#A9672F', [X - 6, Y - 7, X + 6, Y - 7, X, Y + 1]); }
+          if (s.id === heat.me && (run.skiers.length > 1 || match.online)) { var X = D.sx(v, s.x), Y = D.sy(v, s.y) - s.z * v.k - v.k * 2.9; D.shape('#A9672F', [X - 6, Y - 7, X + 6, Y - 7, X, Y + 1]); }
         } });
       });
     }
@@ -560,6 +1029,7 @@
       // How far down, with everyone on it.
       var top = skyHeight() + 34, tall = H * 0.3, lx = W - 12;
       D.line('#3C5361', 3, [lx, top, lx, top + tall]);
+      Object.keys(heat.others).forEach(function (id) { D.disc(D.LOOKS[match.players[id].look].jacket, lx, top + tall * heat.others[id].y / SIM.LENGTH, 4); });
       heat.run.skiers.forEach(function (s) { var c = D.LOOKS[match.players[s.id].look]; D.disc(c.jacket, lx, top + tall * s.y / SIM.LENGTH, s.id === heat.me ? 6 : 4); });
     }
     if (state === 'ski' && heat.count > 0) {
@@ -589,9 +1059,9 @@
     requestAnimationFrame(frame);
     var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
     last = now;
-    if (paused) { render(); return; }
+    if (paused && !net) { render(); return; }
     clock += dt;
-    if (state === 'menu') { v.camY += dt * 4; if (v.camY > SIM.LENGTH - 40) v.camY = 30; }
+    if (state === 'menu' || state === 'online' || state === 'lobby' || state === 'waiting' && !match) { v.camY += dt * 4; if (v.camY > SIM.LENGTH - 40) v.camY = 30; }
     else if (state === 'build') {
       build.time -= dt;
       text('stat-a', Math.max(0, Math.ceil(build.time)));
@@ -600,12 +1070,16 @@
       if (p && Math.abs(p.axes[3] || 0) > 0.25) scrollTo(build.camY + p.axes[3] * 40 * dt);
       if (build.time <= 0) doneBuilding();
     } else if (state === 'ski') {
+      var passed = dt;
+      // Online, a slow frame or a hidden page is made up, so everyone stays on the same clock.
+      if (match.online) { passed = heat.at ? Math.min(SIM.LIMIT, (now - heat.at) / 1000) : 0; heat.at = now; }
       if (heat.count > 0) {
         var was = Math.ceil(heat.count / 0.8);
-        heat.count -= dt;
+        heat.count -= passed;
         if (Math.ceil(heat.count / 0.8) !== was) SOUND.count(heat.count <= 0);
         hud(skierOf(heat.me));
-      } else step(dt);
+      } else step(passed);
+      if (match.online) glide(dt);
     }
     if (bannerFor > 0 && (bannerFor -= dt) <= 0) $('banner').hidden = true;
     if (shake > 0) shake = Math.max(0, shake - dt * 3);
@@ -616,11 +1090,17 @@
 
   window.addEventListener('resize', function () { resize(); if (state === 'build' || paused === 'build') { buildView(); scrollTo(build.camY); } else skiView(); });
   window.POWDER_GAME = {
-    get state() { return paused ? 'paused' : state; }, get match() { return match; }, get heat() { return heat; }, get build() { return build; }, view: v,
+    get state() { return paused ? 'paused' : state; }, get net() { return net; }, get match() { return match; }, get heat() { return heat; }, get build() { return build; }, view: v,
     // For tests: skip the clock forward.
     advance: function (seconds) { while (seconds > 0 && state === 'ski') { if (heat.count > 0) heat.count = 0; step(Math.min(0.05, seconds)); seconds -= 0.05; } }
   };
 
+  var asked = /^#join-([A-Za-z]{6})$/.exec(location.hash), open = null;
+  try { open = JSON.parse(sessionStorage.getItem(HOST_KEY)); } catch (e) {}
   resize(); D.use(ctx); menu();
+  // An invite link, or a host whose phone reloaded the page.
+  if (asked) invited(asked[1]);
+  else if (open && /^[A-Z]{6}$/.test(open.code) && open.token && Date.now() - open.at < 3600000) hostGame({ code: open.code, token: String(open.token) });
+  window.addEventListener('hashchange', function () { var m = /^#join-([A-Za-z]{6})$/.exec(location.hash); if (m) invited(m[1]); });
   requestAnimationFrame(frame);
 })();
