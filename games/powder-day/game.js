@@ -51,7 +51,7 @@
     $('share-text').hidden = !(extras && extras.share); $('quit').hidden = !(extras && extras.quit);
     $('quit').textContent = extras && extras.back ? 'Back' : net ? 'Leave' : 'New game';
     $('next').disabled = false;
-    $('next').hidden = !!(extras && extras.waits); $('online').hidden = !(extras && extras.online);
+    $('volume').hidden = !paused; $('next').hidden = !!(extras && extras.waits); $('online').hidden = !(extras && extras.online);
     onNext = then; shownAt = performance.now();
     panel.classList.toggle('over', !!(extras && extras.share));
     panel.hidden = false; panel.scrollTop = 0; $('banner').hidden = true; $('combo').hidden = true;
@@ -811,6 +811,10 @@
   window.addEventListener('blur', function () { keys = {}; releaseTouch(); });
 
   function mute() { SOUND.wake(); SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
+  if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({
+    game: 'powder-day', muted: SOUND.muted, mute: mute, pause: pause,
+    level: function () { return paused ? (net ? 0.5 : 0) : state === 'build' || state === 'ski' || state === 'ready' ? 1 : /handover|waiting|results|over/.test(state) ? 0.5 : 0; }
+  });
   function pause() {
     if (state !== 'ski' && state !== 'build') return;
     paused = state; keys = {}; releaseTouch(); SOUND.skis(0);

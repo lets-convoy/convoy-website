@@ -226,7 +226,7 @@
   function show(heading, text, button, levels) {
     title.textContent = heading; note.textContent = text; again.textContent = button;
     banner.hidden = true; $('game-share').hidden = true; picked = 0; resumeText = button;
-    picker.hidden = !levels || unlocked < 2;
+    picker.hidden = !levels || unlocked < 2; $('game-volume').hidden = state !== 'paused';
     $('game-pick').textContent = 'Pick a level to start from';
     [].forEach.call(picker.querySelectorAll('button'), function (b, i) { b.disabled = i >= unlocked; b.setAttribute('aria-pressed', false); });
     panel.scrollTop = 0;
@@ -1414,6 +1414,11 @@
     soundLabel();
     if (state === 'playing') pop(g.x, g.y - 80, SOUND.muted() ? 'Sound off' : 'Sound on');
   }
+  if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({
+    game: 'convoy', muted: SOUND.muted, mute: toggleSound, pause: pause,
+    ready: function () { return state !== 'closed'; },
+    level: function () { return state === 'playing' ? 1 : state === 'over' ? 0.5 : 0; }
+  });
   soundLabel();
   $('game-sound').addEventListener('click', toggleSound);
   $('game-mute').addEventListener('click', toggleSound);

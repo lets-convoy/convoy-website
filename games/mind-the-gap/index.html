@@ -8,7 +8,8 @@
 <meta name="description" content="Everyone adds a piece to the trail, then everyone has to drive it. A party game for 1 to 4 people.">
 <meta name="theme-color" content="#F3E6CB">
 <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="../../assets/music.css">
 </head>
 <body>
 <canvas id="view" aria-label="The trail"></canvas>
@@ -123,6 +124,7 @@
   <div class="actions">
     <button id="resume" class="main" type="button">Keep playing</button>
     <button id="sound" class="plain" type="button"></button>
+    <button id="volume" class="plain" type="button" data-volume>Volume</button>
     <button class="plain ask" type="button">Help</button>
     <button id="quit" class="plain" type="button">Start over</button>
     <a class="button plain" href="../../">All games</a>
@@ -136,17 +138,18 @@
 </dialog>
 
 <script src="../../assets/stats.js"></script>
-<script src="sim.js?v=14"></script>
-<script src="trails.js?v=14"></script>
-<script src="pieces.js?v=14"></script>
-<script src="rules.js?v=14"></script>
-<script src="bots.js?v=14"></script>
-<script src="draw.js?v=14"></script>
-<script src="sound.js?v=14"></script>
-<script src="share.js?v=14"></script>
+<script src="sim.js?v=15"></script>
+<script src="trails.js?v=15"></script>
+<script src="pieces.js?v=15"></script>
+<script src="rules.js?v=15"></script>
+<script src="bots.js?v=15"></script>
+<script src="draw.js?v=15"></script>
+<script src="../../assets/music.js"></script>
+<script src="sound.js?v=15"></script>
+<script src="share.js?v=15"></script>
 <script src="../../assets/server.js"></script>
-<script src="net.js?v=14"></script>
-<script src="game.js?v=14"></script>
+<script src="net.js?v=15"></script>
+<script src="game.js?v=15"></script>
 <script src="../../assets/offline.js" data-keep="assets/sounds.js"></script>
 </body>
 </html>

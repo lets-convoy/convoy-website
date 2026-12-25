@@ -11,6 +11,7 @@
 
   // The stage. `stage` is the choice, one of TRAILS or -1 for a surprise, and `trail` is the one on screen.
   var TRAILS = window.BAD_ROAD_TRAILS, STAGE_KEY = 'bad-road-stage', stage = 0, home = 0, trail = TRAILS[0];
+  var MUSIC = window.CONVOY_MUSIC || ['pad', 'choices', 'move'].reduce(function (o, name) { o[name] = function () {}; return o; }, {});
   var state = 'menu', paused = false, vw = 0, vh = 0, ratio = 1, last = 0, clock = 0; // clock runs all the time, for scenery
   var cam = null, shotAll = false;
   var setup = load(SETUP_KEY, ['person', 'computer', 'computer', 'off']), skill = load(SKILL_KEY, 'normal');
@@ -214,6 +215,11 @@
   function menuPads(dt, hits, best, far) {
     var top = playing() ? null : panel(), was = stick, late = top && (top.id === 'scores' || top.id === 'pass');
     stick = !best || far < (was ? 0.45 : 0.6) ? '' : Math.abs(best[0]) > Math.abs(best[1]) ? (best[0] > 0 ? 'right' : 'left') : best[1] > 0 ? 'down' : 'up';
+    if (MUSIC.choices()) { // The volume window is on top.
+      hits.forEach(function (hit) { MUSIC.pad(hit[0] === 'ok' ? 0 : hit[0] === 'back' || hit[0] === 'start' ? 1 : -1); });
+      if (!stick) again = Infinity; else if (stick !== was) { again = 0.4; MUSIC.move(stick); } else if ((again -= dt) <= 0) { again = 0.15; MUSIC.move(stick); }
+      return;
+    }
     // Whatever is still held when a panel opens does nothing there.
     if (top !== topmost) { topmost = top; again = Infinity; calm = late ? 0.7 : 0; if (top) return; }
     if (!top) return;
@@ -872,7 +878,7 @@
 
   function pauseWords() {
     $('keys').textContent = pauseWhy; if (pauseWhy) $('keys').append(document.createElement('br'));
-    $('keys').insertAdjacentHTML('beforeend', 'First to ' + RULES.TARGET + ' points wins.' + (pad ? ' <kbd>' + PADS[pad][4] + '</kbd> pause' : touch.matches ? '' : ' <kbd>M</kbd> sound, <kbd>P</kbd> pause') + (net ? '<br>The game carries on while this is open.' : ''));
+    $('keys').insertAdjacentHTML('beforeend', 'First to ' + RULES.TARGET + ' points wins.' + (pad ? ' <kbd>' + PADS[pad][4] + '</kbd> pause' : touch.matches ? '' : ' <kbd>M</kbd> sound, <kbd>V</kbd> volume, <kbd>P</kbd> pause') + (net ? '<br>The game carries on while this is open.' : ''));
   }
   var pauseWhy = '';
   function pause(why) {
@@ -885,6 +891,10 @@
   function resume() { if (!paused) return; unhelp(); paused = false; last = 0; show('paused', false); SOUND.wake(); if (document.activeElement) document.activeElement.blur(); }
   function soundLabel() { $('mute').setAttribute('aria-pressed', SOUND.muted()); $('sound').textContent = SOUND.muted() ? 'Sound: off' : 'Sound: on'; }
   function toggleSound() { SOUND.mute(!SOUND.muted()); soundLabel(); }
+  if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({
+    game: 'mind-the-gap', muted: SOUND.muted, mute: toggleSound, pause: pause,
+    level: function () { return !g || state === 'menu' || state === 'lobby' ? 0 : paused ? (net ? 0.5 : 0) : state === 'scores' || state === 'pass' ? 0.5 : 1; }
+  });
   soundLabel();
   $('mute').addEventListener('click', function () { toggleSound(); if (!pad) $('mute').blur(); }); $('sound').addEventListener('click', toggleSound);
   $('pause').addEventListener('click', pause); $('resume').addEventListener('click', resume); $('quit').addEventListener('click', function () { menu(); });

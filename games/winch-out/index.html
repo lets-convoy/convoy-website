@@ -8,8 +8,9 @@
 <meta name="description" content="Get three trucks over the pass with gas, brakes and a winch. Don’t roll one.">
 <meta name="theme-color" content="#F3E6CB">
 <link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 <link rel="stylesheet" href="../../assets/scores.css">
+<link rel="stylesheet" href="../../assets/music.css">
 </head>
 <body>
 <main id="game">
@@ -64,10 +65,11 @@
       <button id="again" class="quiet" type="button" hidden>Start over</button>
       <button id="pick" class="quiet" type="button" hidden>Pick a trail</button>
       <span id="friends" class="one" hidden><button id="together" class="quiet" type="button">Play together</button></span>
+      <button id="volume" class="quiet" type="button" data-volume hidden>Volume</button>
       <button id="leave" class="quiet" type="button" hidden>Leave game</button>
       <a id="games" class="quiet" href="../../index.html">All games</a>
     </div>
-    <p id="keys"><span class="keys"><kbd>→</kbd> gas, <kbd>←</kbd> brake and reverse, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> pick a truck, <kbd>Space</kbd> hook or unhook, <kbd>X</kbd> choose another hook, <kbd>↑</kbd> reel in, <kbd>↓</kbd> let out, <kbd>R</kbd> rewind, <kbd>P</kbd> pause, <kbd>M</kbd> mute</span><span class="pad"><kbd data-pad="7"></kbd> gas, <kbd data-side="6"></kbd> brake and reverse, <kbd data-side="4"></kbd> <kbd data-side="5"></kbd> switch trucks, <kbd data-pad="0"></kbd> hook or unhook, <kbd data-pad="2"></kbd> choose another hook, stick <kbd>↑</kbd> reel in, <kbd>↓</kbd> let out, right stick look around, <kbd data-pad="3"></kbd> rewind, <kbd data-pad="9"></kbd> pause, <kbd data-pad="8"></kbd> mute</span></p>
+    <p id="keys"><span class="keys"><kbd>→</kbd> gas, <kbd>←</kbd> brake and reverse, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> pick a truck, <kbd>Space</kbd> hook or unhook, <kbd>X</kbd> choose another hook, <kbd>↑</kbd> reel in, <kbd>↓</kbd> let out, <kbd>R</kbd> rewind, <kbd>P</kbd> pause, <kbd>M</kbd> mute, <kbd>V</kbd> volume</span><span class="pad"><kbd data-pad="7"></kbd> gas, <kbd data-side="6"></kbd> brake and reverse, <kbd data-side="4"></kbd> <kbd data-side="5"></kbd> switch trucks, <kbd data-pad="0"></kbd> hook or unhook, <kbd data-pad="2"></kbd> choose another hook, stick <kbd>↑</kbd> reel in, <kbd>↓</kbd> let out, right stick look around, <kbd data-pad="3"></kbd> rewind, <kbd data-pad="9"></kbd> pause, <kbd data-pad="8"></kbd> mute</span></p>
     <div id="share" hidden>
       <div id="recap" aria-hidden="true"></div>
       <button id="share-text" type="button">Share</button>
@@ -76,17 +78,18 @@
   </section>
 </main>
 <script src="../../assets/stats.js"></script>
-<script src="sim.js?v=1"></script>
-<script src="trails.js?v=1"></script>
-<script src="crew.js?v=1"></script>
-<script src="draw.js?v=1"></script>
-<script src="sound.js?v=1"></script>
-<script src="share.js?v=1"></script>
+<script src="sim.js?v=2"></script>
+<script src="trails.js?v=2"></script>
+<script src="crew.js?v=2"></script>
+<script src="draw.js?v=2"></script>
+<script src="../../assets/music.js"></script>
+<script src="sound.js?v=2"></script>
+<script src="share.js?v=2"></script>
 <script src="../../assets/server.js"></script>
 <script src="../../assets/scores.js"></script>
 <script src="../../assets/pad.js"></script>
-<script src="net.js?v=1"></script>
-<script src="game.js?v=1"></script>
+<script src="net.js?v=2"></script>
+<script src="game.js?v=2"></script>
 <script src="../../assets/offline.js" data-keep="../../assets/sounds.js"></script>
 </body>
 </html>

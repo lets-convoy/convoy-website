@@ -98,6 +98,7 @@
   function show(title, note, main) {
     $('title').textContent = title; $('note').textContent = note; $('main').textContent = main;
     $('trails').hidden = $('share').hidden = $('again').hidden = $('pick').hidden = $('sums').hidden = true;
+    $('volume').hidden = state !== 'paused' && !menuUp;
     $('friends').hidden = $('lobby').hidden = $('choose').hidden = $('leave').hidden = true; $('main').hidden = $('games').hidden = false; $('main').disabled = false;
     $('keys').hidden = state === 'over' || state === 'rolled' || state === 'join' || state === 'choose' || state === 'lobby' || here();
     panel.hidden = false; panel.scrollTop = 0;
@@ -1004,6 +1005,10 @@
   });
 
   function toggleSound() { SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
+  if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({
+    game: 'winch-out', muted: SOUND.muted, mute: toggleSound, pause: pause,
+    level: function () { return state === 'playing' ? (menuUp ? 0.5 : 1) : state === 'over' || state === 'rolled' ? 0.5 : 0; }
+  });
   $('mute').setAttribute('aria-pressed', SOUND.muted());
   $('mute').addEventListener('click', toggleSound);
   $('pause').addEventListener('click', pause);

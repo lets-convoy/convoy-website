@@ -85,7 +85,7 @@ Build the rules and a script that plays them before drawing anything. The first 
 - Design for phones as their own game, not as a keyboard with buttons on top. Thumbs shouldn't cover the action, and each should have its own job.
 - Detect touch with `matchMedia('(hover: none) and (pointer: coarse)')`, and change the words too: "Tap", not "Press Space".
 - Touch targets are at least 44px. Allow for notches, and lay out upright and sideways phones separately.
-- Keyboard: WASD and arrows both work, M mutes, P pauses. **Escape only pauses or leaves full screen.** It must never throw away a game or the end screen.
+- Keyboard: WASD and arrows both work, M mutes, V opens the volume window, P pauses. **Escape only pauses or leaves full screen.** It must never throw away a game or the end screen.
 - Ignore the last frantic key presses when a run ends, so nobody skips their score. When a new truck takes over, freeze everything for about a second, or a key still held down sends it over too.
 - On-screen buttons act on `pointerdown`. Phones send no click for a second finger while the first is steering. Use `click` only for the keyboard (`e.detail` is 0).
 - Stop buttons taking keyboard focus (`preventDefault` on `mousedown`), or Space presses them again.
@@ -96,10 +96,53 @@ Build the rules and a script that plays them before drawing anything. The first 
 
 ## Sound
 
-- Use only CC0 recordings, and list each source in `sounds-credits.md`. Horns and fanfares are made in code.
+- Use only CC0 recordings and music, and list each source in `sounds-credits.md` or `music-credits.md`. Horns and fanfares are made in code.
 - Reuse `assets/sounds.js` before looking for more. Recordings are stored as text there so games also work when opened straight from a folder.
 - Sound starts only after the first tap or key press. Every game has a visible mute button.
+- Connect a game's sound to `CONVOY_MUSIC.effects(ctx)`, not straight to the speakers, or the Effects slider does nothing.
 - Engine and tire sounds change pitch with speed. If they sound flat, check that first.
+
+### Music
+
+Every game has background music of its own, because engines and effects alone get tiring. `assets/music.js` plays it, and its Volume window has a slider for music and one for effects. Both are remembered, and shared by every game. The README's "Music and volume" says how to hook up a game.
+
+**Match the music to what the player's head is doing,** not to how fast the trucks go. Read the game's README and ask: are they thinking, steering, laughing or lonely?
+
+| Game | It feels like | So the music is |
+| --- | --- | --- |
+| Convoy | A road trip that keeps speeding up | Upbeat funk and jazz |
+| Hold the Pass | A dry stand-off with the mountain | Wry western |
+| Mind the Gap | A silly party with sabotage | Ukulele and fairground |
+| Switchback | Concentrating on one clean line | A steady groove, nothing sudden |
+| Last Light | Alone in the desert at night | Sparse, lonely guitar |
+| Trail Boss | Thinking, with no clock | Calm puzzle music |
+| Winch Out | A slow, stubborn crawl | Slow blues and saloon |
+| Supply Line | Quietly tending a machine | Lofi |
+| Trail Crew | A long, friendly day's work | Warm acoustic and campfire |
+| Powder Day | Speed and showing off in the snow | Fast and bright |
+
+Thinking games want slow, even music with long rests. Racing and party games can be fast. Give each game three tracks or more, so nobody hears one loop for an hour. A long game needs more: Trail Crew has seven.
+
+**Where to find it:**
+
+- [OpenGameArt](https://opengameart.org) worked best. Use its advanced search, with type Music and license CC0, and search for moods and styles ("western", "lofi", "acoustic"). Files download without an account.
+- Read the license on each track's own page. Search results and collections mix licenses, and CC-BY is not CC0. If a page offers a choice that includes CC0, that's fine. Skip covers of real songs, whatever the page says.
+- Good CC0 musicians there: Zane Little Music, Komiku (also called Loyalty Freak Music), Joth, TAD, MintoDog and Umplix.
+- The Internet Archive has whole CC0 albums, from Komiku, Monplaisir and others, but its downloads come from addresses our cloud sessions can't reach. Freesound is good for effects, but its originals need an account.
+
+**Choosing without ears.** Claude can't hear. It can read tags and descriptions, and measure with `ffmpeg`: length, tempo, and how much the loudness swings (`ebur128`, "LRA"). Skip anything that swings more than about 9 LU, because its quiet parts vanish under an engine and its loud parts startle. A person must listen before new music goes live.
+
+**Preparing a track:** trim the silence at both ends, and fade out the last five seconds if it stops dead. Set it to -16 LUFS with peaks under -0.5 dB, so no track is louder than the next. Save as MP3 at about 80 kbps with the tags removed, around 1.3 MB each. Every browser plays MP3. Add it to `assets/music/`, to `TRACKS` and `GAMES` in `music.js`, and to `music-credits.md`.
+
+**What we learned about playing it:**
+
+- Fetch one track at a time, and only once someone is playing. Muted, or at zero, fetch nothing.
+- `soft` in `GAMES` turns music down in games without engines. At the same loudness, it was up to 20 dB over their clicks and thumps.
+- Quieter between rounds, silent when paused, and silent at once when the page is hidden.
+- Phones only let a player start inside a tap, so one `<audio>` is woken at the first tap and reused for every track.
+- Straight from a folder, browsers won't let a page mix a file, so `music.js` uses the player's own volume there.
+- Offline, only songs heard before are kept. It tries the others until it finds one. If none load, the game goes without.
+- The volume slider is squared, because ears don't hear evenly: half on the slider then sounds about half as loud.
 
 ## Sharing results
 
@@ -174,7 +217,7 @@ Both are explained in `README.md`, and the server in the README of [convoy-score
 3. Look at screenshots, including with buttons held down. Tests don't notice ugly: one passed on 480 screens with the top bar at the bottom.
 4. Changed something in `assets/`? Check every game, and the front page.
 5. New game? Its card needs a 4:3 picture of real play with no buttons or scores in it. Space on the front page must still open Convoy.
-6. New game, or changed how one starts or ends? Run `node assets/tests/stats-games.js <folder>`.
+6. New game, or changed how one starts, pauses or ends? Run `node assets/tests/stats-games.js <folder>` and `node assets/tests/music.js <folder>`.
 7. After pushing, check the live site. It takes a minute or so to update.
 
 Testing traps:

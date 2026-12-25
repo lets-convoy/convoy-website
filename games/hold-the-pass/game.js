@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   // The game works without the high scores.
+  var MUSIC = window.CONVOY_MUSIC || ['pad', 'choices', 'move'].reduce(function (o, name) { o[name] = function () {}; return o; }, {});
   var SCORES = window.CONVOY_SCORES || ['start', 'finish', 'drop', 'pad', 'choices'].reduce(function (o, name) { o[name] = function () {}; return o; }, {});
   var SIM = window.PASS_SIM, D = window.PASS_DRAW, SOUND = window.PASS_SOUND, SHARE = window.PASS_SHARE, N = SIM.N;
   var $ = function (id) { return document.getElementById(id); };
@@ -65,6 +66,7 @@
   function show(title, note, main) {
     $('title').textContent = title; $('note').textContent = note; $('again').textContent = main;
     $('maps').hidden = $('share').hidden = $('more').hidden = $('restart').hidden = true;
+    $('volume').hidden = state !== 'paused';
     $('keys').hidden = state === 'over';
     $('banner').hidden = true; bannerFor = 0;
     panel.hidden = false; panel.scrollTop = 0;
@@ -507,7 +509,7 @@
   }
   function look() { picked = s.board[hover] ? hover : -1; tip(); hud(); }
   function padPress(i) {
-    if (SCORES.pad(i)) return;
+    if (MUSIC.pad(i) || SCORES.pad(i)) return;
     if (state !== 'playing') {
       if (state === 'over' && performance.now() - endedAt < 1000) return; // Still hammering away at the last convoy.
       if (i === 9 && state === 'paused' || i === 1 && state === 'paused') resume();
@@ -537,6 +539,7 @@
     });
   }
   function choices(to) {
+    if (MUSIC.move(to)) return;
     var all = offered(), from = document.activeElement, best = null, least = Infinity, side = to === 'left' || to === 'right', sign = to === 'right' || to === 'down' ? 1 : -1;
     if (all.indexOf(from) < 0) { (SCORES.choices() ? all[0] : $('again')).focus(); return; }
     var a = from.getBoundingClientRect();
@@ -573,6 +576,10 @@
   map = SIM.MAPS[0];
 
   function toggleSound() { SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
+  if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({
+    game: 'hold-the-pass', muted: SOUND.muted, mute: toggleSound, pause: pause,
+    level: function () { return state === 'playing' ? 1 : state === 'over' ? 0.5 : 0; }
+  });
   $('mute').setAttribute('aria-pressed', SOUND.muted());
   $('mute').addEventListener('click', toggleSound);
   $('fast').addEventListener('click', speed);

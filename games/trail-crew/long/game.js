@@ -7,6 +7,7 @@
   var touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
   var V = window.CREW_VISIT;
   var STEP = 1 / 60, KEY = 'trail-crew-save-2', web = !/claude/.test(location.hostname);
+  var MUSIC = window.CONVOY_MUSIC || ['pad', 'choices', 'move'].reduce(function (o, name) { o[name] = function () {}; return o; }, {});
   var w = null, me = 1, state = 'menu', page = '', last = 0, owed = 0, clock = 0, saved = 0, overAt = 0;
   var cam = { x: 0, y: 0 }, zoom = 1, dpr = 1, stick = null, keys = {}, fx = [], hits = {}, said = {}, tipFor = 0, tipKey = '', shotFor = 0, shown = 0, offers = [], cardKey = '', shake = 0, quietFor = 0, reachKey = '';
   // While playing together: { host, ids: { connection: truck number }, sent: what everyone has, out: news to pass on }
@@ -56,7 +57,7 @@
     stats('start', { level: mark(), resumed: !guest() && w.time > 5 || undefined, plus: w.plus || undefined }, function () { return { through: w.map === w.reached ? Math.floor(w.cleared / M.blocks.length * 10) * 10 : undefined }; });
     if (guest()) stats('event', 'played-online', { players: w.trucks.length });
   }
-  var PARTS = ['map', 'maps', 'invite', 'crew', 'join', 'share', 'host', 'tow', 'together', 'plus', 'fresh', 'back', 'leave', 'keys', 'go'];
+  var PARTS = ['map', 'maps', 'invite', 'crew', 'join', 'share', 'host', 'tow', 'together', 'plus', 'fresh', 'back', 'volume', 'leave', 'keys', 'go'];
   function show(what, title, note, main, parts) {
     page = what; $('versions').hidden = what !== 'menu' || !!net; $('title').textContent = title; $('note').textContent = note; $('go').textContent = main;
     PARTS.forEach(function (id) { $(id).hidden = parts.indexOf(id) < 0; });
@@ -87,7 +88,7 @@
     state = 'paused'; save(); if (!net) SOUND.quiet();
     var t = mine(), out = t && !t.tow && !M.inCamp(t.x, t.y);
     show('pause', net ? 'Still rolling' : 'Paused', (net ? 'The trails don’t stop while you’re playing together. ' : 'Your game is saved. ') + M.name + ': ' + w.cleared + ' of ' + M.blocks.length + ' blockages cleared. ' + found() + ' of ' + M.pictures + ' campsites open.', 'Keep driving',
-      ['go', 'together', 'leave', 'keys'].concat(out ? ['tow'] : [], net ? [] : ['fresh']));
+      ['go', 'together', 'volume', 'leave', 'keys'].concat(out ? ['tow'] : [], net ? [] : ['fresh']));
     $('together').textContent = net ? 'Your crew' : 'Play together';
   }
   function chart() {
@@ -672,6 +673,7 @@
     else if ((again -= dt) <= 0) { again = 0.15; choose(to); }
   }
   function padPress(i) {
+    if (MUSIC.pad(i)) return;
     if (i === 9) { if (state === 'playing') pause(); else if (state === 'paused') play(); else if (state === 'menu' && !$('go').hidden) go(); }
     else if (i === 8) { if (state === 'playing') chart(); else if (page === 'map') play(); }
     else if (state === 'playing') { if (i === 5 || i === 7) work(); else if (i === 4 || i === 6) carry(); else if (i < 4) { if (i || offers.length) press(i); else work(); } }
@@ -685,6 +687,7 @@
     });
   }
   function choose(to) {
+    if (MUSIC.move(to)) return;
     var all = choices(), from = document.activeElement, best = null, least = Infinity, side = to === 'left' || to === 'right', sign = to === 'right' || to === 'down' ? 1 : -1;
     if (all.indexOf(from) < 0) { best = $($('go').hidden ? 'back' : 'go'); best.focus(); return; }
     var a = from.getBoundingClientRect();
@@ -700,6 +703,11 @@
   window.addEventListener('keydown', function () { using(''); }, true);
 
   function sound() { SOUND.wake(); SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
+  if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({
+    game: 'trail-crew', muted: SOUND.muted, mute: sound, pause: pause,
+    ready: function () { return state !== 'visit'; }, // A game opened inside this one has music of its own.
+    level: function () { return state === 'playing' ? 1 : state === 'over' || state === 'paused' && (net || page !== 'pause') ? 0.5 : 0; }
+  });
   $('mute').setAttribute('aria-pressed', SOUND.muted());
   function go() { if (page === 'mapped') { travel(w.map + 1); return; } if (state === 'over' && performance.now() - overAt < 700) return; play(); }
   $('mute').addEventListener('click', sound); $('pause').addEventListener('click', pause); $('chart').addEventListener('click', chart); $('go').addEventListener('click', go);

@@ -18,7 +18,7 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `games/supply-line/`: Supply Line, a factory game where trucks on roads are the conveyor belts
 - `games/trail-crew/`: Trail Crew, clearing old trails and upgrading a truck and camp, for 1 to 4 people
 - `games/powder-day/`: Powder Day, building ski runs and racing down them, for 1 to 5 people taking turns or online
-- `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), the logo, the Rokkitt font (license alongside), game controllers (`pad.js`), visitor counts (`stats.js`), our server (`server.js`), high scores (`scores.js`), playing offline (`offline.js`) and the sound recordings, all public domain, with sources in `sounds-credits.md`
+- `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), the logo, the Rokkitt font (license alongside), game controllers (`pad.js`), visitor counts (`stats.js`), our server (`server.js`), high scores (`scores.js`), playing offline (`offline.js`), background music and the volume window (`music.js`, with the songs in `music/`) and the sound recordings. Music and sounds are all public domain, with sources in `music-credits.md` and `sounds-credits.md`
 
 ## Adding a game
 
@@ -31,10 +31,36 @@ Every game should:
 - Link back to the front page (`../../index.html`).
 - Start its saved keys (`localStorage`) with its own name. Every game shares one store.
 - Work with a keyboard and by touch, and have a mute button.
+- Have background music, and a Volume button on its pause screen. See [Music and volume](#music-and-volume).
 - Be counted. See [Counting visits](#counting-visits).
 - Use Escape only to pause or leave full screen, never to quit.
 
 To let your game open and level up a Trail Crew campsite, see [docs/trail-crew-hooks.md](docs/trail-crew-hooks.md).
+
+## Music and volume
+
+`assets/music.js` plays each game's background music, and adds a Volume window with a slider for music and one for effects. Both are saved as `sound-music` and `sound-effects`, which every game shares. **A game must work the same without the file.** `CLAUDE.md` explains how to choose, find and prepare music.
+
+To add it to a game:
+
+1. Give the game a line in `GAMES`, at the top of `music.js`, with at least three tracks.
+2. Load `../../assets/music.css`, and `../../assets/music.js` before the game's `sound.js`.
+3. In `sound.js`, connect the last thing to the mixer instead of the speakers:
+
+       limit.connect(window.CONVOY_MUSIC ? CONVOY_MUSIC.effects(ctx) : ctx.destination);
+
+4. In `game.js`, say when to play:
+
+       if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({
+         game: 'last-light', muted: SOUND.muted, mute: toggleSound, pause: pause,
+         level: function () { return state === 'playing' ? 1 : state === 'over' ? 0.5 : 0; } // 0 when paused, or on the start screen.
+       });
+
+5. Put a button with `data-volume` on the pause screen. It opens the window by itself, and so does V. Mention V beside the other keys.
+
+`pad.js` already handles controllers. A game that reads them itself asks `CONVOY_MUSIC.pad(i)` and `CONVOY_MUSIC.move(way)` first, as Hold the Pass does. If something else can cover the game, `ready` says when V should do nothing.
+
+`node assets/tests/music.js [folder]` checks all this in every game (needs Playwright). It can't tell whether music sounds right, so listen to it.
 
 ## High scores
 
