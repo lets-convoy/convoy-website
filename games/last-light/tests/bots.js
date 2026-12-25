@@ -109,11 +109,20 @@ function night(seed, names, opt) {
 }
 module.exports = { night: night, think: think, steer: steer, SKILLS: SKILLS, Crew: Crew, SIM: SIM, pick: pick };
 
+// Each crew plays in a process of its own, as many at once as there are cores.
+var CREWS = [['good'], ['plain'], ['good', 'good'], ['plain', 'plain'], ['plain', 'plain', 'plain'], ['plain', 'plain', 'plain', 'plain'], ['good', 'idle'], ['plain', 'idle'], ['plain', 'loner'], ['loner', 'loner'], ['plain', 'plain', 'idle'], ['plain', 'plain', 'loner'], ['plain', 'plain', 'plain', 'idle']];
+function row(names, N) {
+  var sum = { won: 0, home: 0, time: 0, dries: 0, gifts: 0, walks: 0 };
+  for (var s = 0; s < N; s++) { var r = night(1000 + s * 77, names); for (var k in sum) sum[k] += +r[k]; }
+  return names.join('+').padEnd(26) + ' cleared ' + Math.round(sum.won / N * 100) + '%  home ' + (sum.home / N).toFixed(1) + '  seconds ' + Math.round(sum.time / N) + '  dry ' + (sum.dries / N).toFixed(1) + '  gifts ' + (sum.gifts / N).toFixed(1) + '  walks ' + (sum.walks / N).toFixed(1);
+}
+
 if (require.main === module) {
-  var N = +process.argv[2] || 10;
-  [['good'], ['plain'], ['good', 'good'], ['plain', 'plain'], ['plain', 'plain', 'plain'], ['plain', 'plain', 'plain', 'plain'], ['good', 'idle'], ['plain', 'idle'], ['plain', 'loner'], ['loner', 'loner'], ['plain', 'plain', 'idle'], ['plain', 'plain', 'loner'], ['plain', 'plain', 'plain', 'idle']].forEach(function (names) {
-    var won = 0, home = 0, time = 0, gifts = 0, dries = 0;
-    for (var s = 0; s < N; s++) { var r = night(1000 + s * 77, names); won += r.won; home += r.home; time += r.time; gifts += r.gifts; dries += r.dries; }
-    console.log(names.join('+').padEnd(26), 'cleared', Math.round(won / N * 100) + '%', ' home', (home / N).toFixed(1), ' seconds', Math.round(time / N), ' dry', (dries / N).toFixed(1), ' gifts', (gifts / N).toFixed(1));
-  });
+  var N = +process.argv[2] || 30;
+  if (process.argv[3]) console.log(row(process.argv[3].split('+'), N));
+  else {
+    var run = require('util').promisify(require('child_process').execFile), rows = [], next = 0;
+    var worker = function () { var i = next++; return i < CREWS.length && run(process.execPath, [__filename, String(N), CREWS[i].join('+')]).then(function (o) { rows[i] = o.stdout.trim(); return worker(); }); };
+    Promise.all(Array.from({ length: require('os').cpus().length }, worker)).then(function () { console.log(rows.join('\n')); });
+  }
 }

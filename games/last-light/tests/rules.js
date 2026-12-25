@@ -34,9 +34,12 @@ ok('hooked', a.towed[0] === t);
 put(a, 2000, 2000); t.x = 2040; t.y = 2000; a.fuel = 0; a.state = 'dry';
 run(C, 1);
 ok('no walking home straight away', !C.canWalk(0));
-run(C, WALK_AFTER);
+const drive = (C, seconds) => { for (let s = 0; s < seconds; s += 1) { b.fuel = C.w.tank(); run(C, 1, [{}, { steer: 1, gas: 1, power: 1 }]); } };
+put(b, -3000, 3000); drive(C, WALK_AFTER);
+ok('no walking home while a friend is still out driving', Math.abs(b.me.speed) > 14 && !C.canWalk(0));
+run(C, 40);
 C.w.score = 1000;
-ok('walking home is offered after a wait', C.walk(0));
+ok('walking home is offered once nobody is coming', C.walk(0));
 ok('it costs, fills the tank and drops the rope', C.w.score === 1000 - WALK_COST && a.fuel === C.w.tank() && !a.towed.length && t.state === 'stuck' && Math.hypot(a.me.x, a.me.y) < SIM.CAMP);
 
 C = new Crew(5, undefined, 2); [a, b] = C.players; t = stuck(C)[0];

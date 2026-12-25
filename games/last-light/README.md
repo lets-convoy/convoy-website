@@ -54,7 +54,7 @@ A search party: one to four trucks look through the same dark desert, each with 
 
 What's different from playing alone:
 
-- **A dry truck waits.** A friend who stops beside it shares up to 30 fuel. After 40 seconds the driver can walk back to camp instead: it costs 200 points, the rope is left behind, and the truck starts again with a full tank. The night is lost only when everyone is dry at once.
+- **A dry truck waits.** A friend who stops beside it shares up to 30 fuel. If nobody is coming (every friend who could has sat still for 30 seconds, and it has been at least 40), the driver can walk back to camp instead: it costs 200 points, the rope is left behind, and the truck starts again with a full tank. The night is lost only when everyone is dry at once.
 - **Upgrades belong to the crew.** Whoever brings trucks home picks, while everyone else keeps driving. After 15 seconds the first choice is taken.
 - **A bigger crew gets a bigger desert** and burns a bit more fuel (`STRETCH` and `THIRST` in `crew.js`).
 - **The host settles ties**, such as two trucks beside the same stranded one, or the same fuel can.
@@ -74,7 +74,7 @@ Every sound is a CC0 recording from `../../assets/sounds.js` (sources in `../../
 | Command | What it does |
 | --- | --- |
 | `node tests/rules.js` | The crew's rules |
-| `node tests/bots.js [nights]` | Scripted crews play, for the difficulty. About a minute |
+| `node tests/bots.js [nights]` | Scripted crews play, for the difficulty, one process per core. Under a minute on four |
 | `node tests/pad.js [folder]` | The one-person game with a pretend controller |
 | `node tests/together.js [folder]` | Split screen: keyboard halves, controllers, a tablet, and a phone |
 | `node tests/online.js [folder]` | Three browsers play online, with a local PeerJS server (needs the `peer` package) |

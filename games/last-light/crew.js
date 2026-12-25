@@ -9,8 +9,8 @@
   var SIM = root.LIGHT_SIM, TRUCKS = SIM.TRUCKS, CAMP = SIM.CAMP, NOSE = SIM.NOSE, ROPE = SIM.ROPE, KINDS = SIM.KINDS, UPGRADES = SIM.UPGRADES, clamp = SIM.clamp, wrap = SIM.wrap, TAU = Math.PI * 2;
 
   // By crew size. More searchers clear a desert sooner, so everyone is farther out and fuel goes faster.
-  var STRETCH = [1, 1, 1.26, 1.34, 1.4], THIRST = [1, 1, 1.05, 1.06, 1.1];
-  var MAX_TOW = 3, GIFT = 30, KEEP = 10, WALK_AFTER = 40, WALK_COST = 200, PICK_TIME = 15;
+  var STRETCH = [1, 1, 1.26, 1.3, 1.34], THIRST = [1, 1, 1.05, 1.05, 1.05];
+  var MAX_TOW = 3, GIFT = 30, KEEP = 10, WALK_AFTER = 40, IDLE = 30, WALK_COST = 200, PICK_TIME = 15;
   // What each player's truck has to itself.
   var OWN = ['me', 'towed', 'fuel', 'state', 'dry', 'eyes', 'lights', 'hornRest', 'out', 'spares', 'hookFor', 'hooking'];
 
@@ -40,7 +40,7 @@
         i: i, me: { x: Math.cos(a) * 95, y: Math.sin(a) * 95, angle: a, vx: 0, vy: 0, steer: 0, speed: 0, gas: 0, sand: false, slip: 0 },
         towed: [], fuel: w.tank(), state: 'driving', dry: 0, eyes: 0, lights: true, hornRest: 0, out: false, spares: w.level('spare'), hookFor: 0, hooking: null,
         local: !o.local || o.local.indexOf(i) >= 0, gone: false, given: 0, taken: 0, honks: 0, heard: 0, walks: 0, walked: 0,
-        owed: 0, picks: null, pickId: 0, pickFor: 0, chose: null, drops: {}, giving: -1, giveFor: 0, target: null, honkAt: 0
+        still: 0, owed: 0, picks: null, pickId: 0, pickFor: 0, chose: null, drops: {}, giving: -1, giveFor: 0, target: null, honkAt: 0
       });
     }
   }
@@ -84,6 +84,7 @@
       if (p.gone) return;
       p.hornRest = Math.max(0, p.hornRest - dt);
       if (p.local) s.move(p, dt, inputs[p.i] || {});
+      p.still = Math.abs(p.me.speed) < 14 ? p.still + dt : 0;
     });
     if (this.host) this.decide(dt);
     else this.players.forEach(function (p) { if (p.local && !p.gone) s.ring(p, dt); });
@@ -284,8 +285,15 @@
     if (!p || p.state !== 'driving') return;
     p.lights = !p.lights; this.events.push({ type: 'lights', who: i, local: true });
   };
-  P.canWalk = function (i) { var p = this.players[i]; return !!p && p.state === 'dry' && p.dry > WALK_AFTER && this.phase === 'driving' && this.present().length > 1; };
-  // Nobody is coming, so leave the truck and ride home with whoever's at camp. It costs, and the rope is left behind.
+  // Only when nobody is coming: every friend who could has sat still for a long while, as if they'd wandered off.
+  // A friend who is out searching has to be waited for, or nobody would need anybody.
+  P.canWalk = function (i) {
+    var p = this.players[i];
+    if (!p || p.state !== 'dry' || p.dry <= WALK_AFTER || this.phase !== 'driving') return false;
+    var can = this.present().filter(function (q) { return q !== p && q.state !== 'dry'; });
+    return can.length > 0 && can.every(function (q) { return q.still > IDLE; });
+  };
+  // So leave the truck and ride home with whoever's at camp. It costs, and the rope is left behind.
   P.walk = function (i) {
     if (!this.canWalk(i)) return false;
     var p = this.players[i];

@@ -141,7 +141,7 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 #party-note.wrong { color: #FF9A7F; }
 .panel { z-index: 3; }
 #count, #choose { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.6rem; margin-top: 1rem; }
-#count button[aria-pressed="true"] { background: var(--ochre); }
+#count button[aria-pressed="true"] { background: var(--ochre); color: var(--night); }
 #drivers { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 1rem; padding: 0; list-style: none; }
 #drivers li { display: flex; flex-direction: column; gap: 0.1rem; min-width: 6.5rem; padding: 0.4rem 0.7rem; border: 3px solid var(--of); border-radius: 12px; line-height: 1.2; }
 #drivers b { font-weight: 800; }
