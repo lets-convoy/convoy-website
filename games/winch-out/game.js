@@ -99,7 +99,7 @@
     $('title').textContent = title; $('note').textContent = note; $('main').textContent = main;
     $('trails').hidden = $('share').hidden = $('again').hidden = $('pick').hidden = $('sums').hidden = true;
     $('friends').hidden = $('lobby').hidden = $('choose').hidden = $('leave').hidden = true; $('main').hidden = $('games').hidden = false; $('main').disabled = false;
-    $('keys').hidden = state === 'over' || state === 'rolled' || state === 'join' || state === 'choose' || state === 'lobby';
+    $('keys').hidden = state === 'over' || state === 'rolled' || state === 'join' || state === 'choose' || state === 'lobby' || here();
     panel.hidden = false; panel.scrollTop = 0;
     $('main').focus({ preventScroll: true });
   }

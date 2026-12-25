@@ -232,3 +232,19 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 .here .hud .extra { display: block; }
 @media (max-width: 880px) { #seats canvas { display: none; } #seats > div { grid-template-columns: minmax(0, 1fr); flex-basis: 0; flex-grow: 1; font-size: 0.9375rem; } }
 @media (max-height: 520px) { #crew canvas { display: none; } #seats canvas { width: 3.4rem; height: 1.7rem; } #seats small { font-size: 0.8125rem; } #the-code { font-size: 1.5rem; } }
+/* Start and Leave stay in sight however long the lobby gets */
+#panel:has(#lobby:not([hidden]), #choose:not([hidden])) > .actions { position: sticky; bottom: -0.8rem; z-index: 1; padding: 0.35rem 0; background: var(--sky); }
+@media (max-height: 640px), (max-width: 340px) {
+  #panel:has(#lobby:not([hidden])) #note { display: none; }
+  #panel:has(#lobby:not([hidden])) #trails canvas { display: none; }
+  #panel:has(#lobby:not([hidden])) #trails button { padding: 0.4rem 0 0.45rem; }
+  #panel:has(#lobby:not([hidden])) #trails small { display: none; }
+  #crew { margin-top: 0.4rem; }
+  #crew canvas { display: none; }
+  #crew li { min-width: 5.5rem; }
+}
+@media (max-height: 340px) {
+  #panel:has(#choose:not([hidden])) h1 { display: none; }
+  #choose .actions { margin-top: 0.35rem; }
+  #choose .small { margin-top: 0.4rem; font-size: 0.875rem; }
+}
