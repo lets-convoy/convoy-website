@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trail Badges</title>
+<meta name="claude:search" content="Trail Badges, a deck building card game. Start with a few jerry cans and a hatchet, send three trucks to do a job each, spend fuel on better cards from a shared market, and collect badges of honor from real trails such as Fordyce Creek, Imogene Pass, the Rubicon and Black Bear Pass. Elk, tumbleweeds and mud holes get in other players' way. Play the computer, pass one phone around, or play online with up to four people. Flat poster art in cream, ochre, rust and night.">
+<meta name="description" content="A deck building game. Start with jerry cans and a hatchet, build a better kit, and collect the most badges of honor.">
+<meta name="theme-color" content="#22333F">
+<link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
+<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="../../assets/scores.css">
+<link rel="stylesheet" href="../../assets/together.css">
+</head>
+<body>
+<main id="game" class="menu">
+  <canvas id="view" aria-hidden="true"></canvas>
+  <header id="bar">
+    <p id="round">Round <b id="round-n">1</b></p>
+    <div id="players"></div>
+    <span class="buttons">
+      <button id="mute" type="button" aria-label="Mute" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6a8.4 8.4 0 0 1 0 12"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg>
+      </button>
+      <button id="pause" type="button" aria-label="Pause">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+      </button>
+    </span>
+  </header>
+  <div id="trucks" role="list" aria-label="Your three trucks"></div>
+  <div id="market" aria-label="The market"></div>
+  <div id="have">
+    <span class="res" title="Fuel this turn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#A3352A" d="M12 2Q20 12 19 16a7 7 0 0 1-14 0Q4 12 12 2Z"/></svg><b id="fuel">0</b><small>Fuel</small></span>
+    <span class="res" title="Wood in camp"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#6E4524"/><circle cx="12" cy="12" r="6" fill="#D9A86A"/></svg><b id="wood">0</b><small>Wood</small></span>
+    <span class="res" title="Rock in camp"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#8B8F93" d="M2 20 6 8l8-4 8 10-2 6Z"/></svg><b id="rock">0</b><small>Rock</small></span>
+    <span class="res" title="Cards you can still buy"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#22333F" d="M3 5h18l-2 10H6L4 8Z"/><circle cx="8" cy="19" r="2.4" fill="#22333F"/><circle cx="17" cy="19" r="2.4" fill="#22333F"/></svg><b id="buys">1</b><small>Buys</small></span>
+    <button id="end" type="button">End turn</button>
+  </div>
+  <div id="hand" aria-label="Your hand"></div>
+  <p id="tip" aria-live="polite" hidden></p>
+  <div id="sheet" hidden>
+    <section role="dialog" aria-modal="true" aria-labelledby="sheet-name">
+      <div id="sheet-body"></div>
+      <div class="actions">
+        <button id="sheet-go" type="button"></button>
+        <button id="sheet-close" class="quiet" type="button">Close</button>
+      </div>
+    </section>
+  </div>
+  <section id="panel" role="dialog" aria-labelledby="title">
+    <h1 id="title">Trail Badges</h1>
+    <p id="note"></p>
+    <div id="room"></div>
+    <div class="actions">
+      <button id="again" type="button">Play</button>
+      <button id="helper" type="button">Pass and play</button>
+      <button id="two" type="button" hidden>2 people</button>
+      <button id="three" type="button" hidden>3 people</button>
+      <button id="four" type="button" hidden>4 people</button>
+      <button id="together" type="button">Play together</button>
+      <button id="restart" class="quiet" type="button" hidden>Start over</button>
+      <button id="leave" class="quiet" type="button" hidden>Leave game</button>
+      <a id="games" class="quiet" href="../../index.html">All games</a>
+    </div>
+    <div id="share" hidden></div>
+    <p id="keys"><kbd>1</kbd> to <kbd>9</kbd> look at a card, <kbd>Enter</kbd> plays or buys it, <kbd>E</kbd> ends your turn, <kbd>P</kbd> pause, <kbd>M</kbd> mute.</p>
+  </section>
+</main>
+<script src="../../assets/stats.js"></script>
+<script src="sim.js?v=1"></script>
+<script src="bot.js?v=1"></script>
+<script src="crew.js?v=1"></script>
+<script src="draw.js?v=1"></script>
+<script src="sound.js?v=1"></script>
+<script src="../../assets/server.js"></script>
+<script src="../../assets/scores.js"></script>
+<script src="../../assets/end.js"></script>
+<script src="../../assets/together.js"></script>
+<script src="game.js?v=1"></script>
+<script src="../../assets/offline.js" data-keep="../../assets/sounds.js"></script>
+</body>
+</html>

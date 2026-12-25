@@ -87,7 +87,7 @@
     this.round = 1; this.over = false; this.players = [];
     this.events = [];
     for (var i = 0; i < n; i++) {
-      var p = { random: rng(this.seed + 7919 * (i + 1)), deck: [], hand: [], discard: [], played: [], wood: 0, rock: 0, hit: {}, out: {}, did: [], got: [], lastDid: [], lastGot: [], lastHit: [] };
+      var p = { random: rng(this.seed + 7919 * (i + 1)), deck: [], hand: [], discard: [], played: [], wood: 0, rock: 0, hit: {}, out: {}, did: [], got: [], lastDid: [], lastGot: [], lastHit: [], lastGuard: [] };
       for (var id in RULES.start) for (var k = 0; k < RULES.start[id]; k++) p.deck.push(id);
       shuffle(p.deck, p.random); this.players.push(p); this.fresh(p);
       this.draw(p, RULES.hand);
@@ -212,7 +212,7 @@
     var out = this.players.map(function (p) { return p.out; });
     this.players.forEach(function (p, seat) {
       p.discard = p.discard.concat(p.hand, p.played); p.hand = []; p.played = [];
-      g.fresh(p); p.lastHit = [];
+      g.fresh(p); p.lastHit = []; p.lastGuard = [];
       if (last) return;
       var hit = {};
       out.forEach(function (o, from) { if (from !== seat) for (var k in o) hit[k] = true; });
@@ -223,7 +223,7 @@
       // Mud is picked up before the draw, so a flare can't stop it unless it's checked here too.
       if (p.hand.some(function (id) { return CARDS[id].guard; })) {
         if (hit.mud) { var at = p.discard.lastIndexOf('mud'); if (at >= 0) p.discard.splice(at, 1); else { at = p.hand.lastIndexOf('mud'); if (at >= 0) { p.hand.splice(at, 1); g.draw(p, 1); } else { at = p.deck.lastIndexOf('mud'); if (at >= 0) p.deck.splice(at, 1); } } }
-        g.events.push({ type: 'guard', seat: seat, kinds: kinds }); return;
+        p.lastGuard = kinds; g.events.push({ type: 'guard', seat: seat, kinds: kinds }); return;
       }
       if (hit.weeds && p.hand.length) p.discard.push(p.hand.splice(Math.floor(p.random() * p.hand.length), 1)[0]);
       if (hit.elk && p.trucks > 1) p.trucks--;

@@ -119,7 +119,8 @@
     return g.end(seat);
   }
   function turn(g, seat, plan) {
-    for (var n = 0; n < 40 && !g.over && !g.players[seat].done; n++) if (!act(g, seat, next(g, seat, plan))) g.end(seat);
+    // Ending may finish the round, and the next one mustn't be played in the same breath.
+    for (var n = 0, round = g.round; n < 40 && !g.over && g.round === round && !g.players[seat].done; n++) if (!act(g, seat, next(g, seat, plan))) g.end(seat);
   }
 
   var api = { PLANS: PLANS, next: next, act: act, turn: turn, want: want };
