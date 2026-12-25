@@ -12,9 +12,9 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `games/mind-the-gap/`: Mind the Gap, a party game for 1 to 4 people, on one device or online
 - `games/bad-road/`: the old address of Mind the Gap, which sends people to the new one
 - `games/switchback/`: Switchback, a top-down drive where the trucks behind follow your exact line
-- `games/last-light/`: Last Light, finding stranded trucks in the desert at night
+- `games/last-light/`: Last Light, finding stranded trucks in the desert at night, for 1 to 4 people on a split screen or online
 - `games/trail-boss/`: Trail Boss, sliding puzzles with three trucks
-- `games/winch-out/`: Winch Out, a slow physics crawl with a winch
+- `games/winch-out/`: Winch Out, a slow physics crawl with a winch, for 1 to 3 people on one screen or online
 - `games/supply-line/`: Supply Line, a factory game where trucks on roads are the conveyor belts
 - `games/trail-crew/`: Trail Crew, clearing old trails and upgrading a truck and camp, for 1 to 4 people
 - `games/powder-day/`: Powder Day, building ski runs and racing down them, for 1 to 5 people taking turns or online
@@ -78,7 +78,7 @@ What a level is, and what else `run-ended` says:
 | Hold the Pass | A convoy sent up the mountain | |
 | Mind the Gap | A round | |
 | Switchback | A road | `through`, `home`: trucks left, and `by`: how the last lost one went |
-| Last Light | A night. Surviving it is a win | `home`: trucks towed home |
+| Last Light | A night, alone or as a crew. Surviving it is a win | `home`: trucks towed home |
 | Trail Boss | A puzzle | `hints`, and `extra` moves over the fewest |
 | Winch Out | A trail | `through`, `rewinds`, and `by`: `rolled`, if they gave up after a roll |
 | Supply Line | A piece of land | |

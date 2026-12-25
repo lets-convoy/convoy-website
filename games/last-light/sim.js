@@ -63,7 +63,7 @@
   P.sight = function () { return 1500 * (1 + this.eyes) * Math.pow(0.9, this.night - 1); };
   P.weight = function () { var k = Math.pow(0.72, this.level('tow')); return this.towed.reduce(function (sum, t) { return sum + KINDS[t.kind].weight; }, 0) * k; };
   P.topSpeed = function () { return 250 / (1 + 0.17 * this.weight()); };
-  P.burning = function (gas) { return (0.28 + 1.5 * gas * (1 + 0.4 * this.weight())) * Math.pow(0.87, this.level('engine')); };
+  P.burning = function (gas) { return (0.28 + 1.5 * gas * (1 + 0.4 * this.weight())) * Math.pow(0.87, this.level('engine')) * (this.thirst || 1); };
   // Fuel to drive straight home from here, with a little to spare for going around things.
   P.needed = function () { var d = Math.max(0, Math.hypot(this.me.x, this.me.y) - CAMP); return d / this.topSpeed() * this.burning(1) * 1.12; };
 
@@ -72,7 +72,7 @@
   P.dawn = function () {
     var rnd = this.rnd = random(this.seed + this.night * 7919), s = this, i;
     this.place = PLACES[this.wanted === undefined ? Math.floor(rnd() * PLACES.length) : this.wanted % PLACES.length];
-    var far = this.place.spread * (1 + 0.22 * (this.night - 1)), turn = rnd() * TAU;
+    var far = this.place.spread * (1 + 0.22 * (this.night - 1)) * (this.stretch || 1), turn = rnd() * TAU;
     this.cells = {}; this.trail = {}; this.broken = {}; this.tracks = []; this.trucks = []; this.cans = []; this.spots = [];
     this.towed = []; this.flares = []; this.state = 'driving'; this.choices = null; this.owed = 0; this.delivered = 0; this.dry = 0; this.eyes = 0; this.lights = true;
     this.hornRest = 0; this.out = false; this.spares = this.level('spare'); this.hookFor = 0; this.edge = RINGS[TRUCKS - 1] * far;
@@ -143,9 +143,10 @@
     c = this.cells[key] = { things: [], sand: [] };
     var rnd = random(Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ this.seed ^ this.night * 977), here = this.place;
     function count(mean) { return Math.floor(mean + rnd()); }
+    // A crew's trucks remember where they started, so every device lays the same rocks.
     function clear(x, y, room) {
       return Math.hypot(x, y) > 330 + room && !s.onTrail(x, y, 44 + room) &&
-        ![s.trucks, s.spots, s.cans].some(function (list, n) { return list.some(function (o) { return near(o, { x: x, y: y }, (n === 1 ? 130 : 50) + room); }); });
+        ![s.trucks, s.spots, s.cans].some(function (list, n) { return list.some(function (o) { return near(o.stuckAt || o, { x: x, y: y }, (n === 1 ? 130 : 50) + room); }); });
     }
     var n = count(here.rocks * 0.95), k, x, y;
     for (k = 0; k < n; k++) {
@@ -218,6 +219,14 @@
   P.step = function (dt, input) {
     if (this.state !== 'driving' && this.state !== 'dry') return;
     this.time += dt;
+    var gas = this.drive(dt, input), m = this.me;
+    this.drivers(dt);
+    this.pickUp(dt);
+    this.burn(dt, gas);
+  };
+
+  // One truck and whatever is on its rope. A crew (crew.js) moves each of theirs with this. Answers with the throttle.
+  P.drive = function (dt, input) {
     var m = this.me, gas = input.gas || 0, turn = input.turn || 0, s = this;
     if (input.aim !== undefined) {
       if (m.dodge > 0 && !(m.back > 0)) m.dodge -= dt;
@@ -252,11 +261,12 @@
       if (knock > 165 + 60 * this.level('bar')) this.snap();
     }
     this.pull(dt);
-    this.drivers(dt);
-    this.pickUp(dt);
+    return gas;
+  };
 
-    // Fuel.
-    var out = Math.hypot(m.x, m.y);
+  // Fuel.
+  P.burn = function (dt, gas) {
+    var m = this.me, out = Math.hypot(m.x, m.y);
     this.farthest = Math.max(this.farthest, out);
     if (out < CAMP) {
       if (this.fuel < this.tank()) this.fuel = Math.min(this.tank(), this.fuel + 70 * dt);
