@@ -206,7 +206,10 @@ window.HOT_DRAW = (function () {
     // One picture at any size, for sharing: the same scene from just behind the convoy
     function photo(s, o, w, h) {
       var was = [W, H, ratio], c = document.createElement('canvas'); c.width = w; c.height = h; size(w, h, 1);
-      var t = s.trucks[o.truck], cam, back = Math.max(4, t.s - 10); road.at(back, at); var e = { x: at.x + Math.cos(at.th) * (t.x + 2.6), y: at.y + 3.1, z: at.z + Math.sin(at.th) * (t.x + 2.6) }, p = pose(t, true); e.yaw = Math.atan2(p.x - e.x, -(p.z - e.z)) + 0.12; e.pitch = -0.1; e.roll = 0;
+      var t = s.trucks[o.truck], cam, back = Math.max(4, t.s - 10), side = 2.6, best = -1;
+      // From whichever side has no other truck standing in front of the camera
+      [[2.6, 10], [-2.6, 10], [2.6, 14], [-2.6, 14], [2.6, 7], [-2.6, 7]].forEach(function (c) { var room = Math.min.apply(null, s.trucks.map(function (q) { return q === t || q.out ? 9 : Math.min(9, Math.hypot(q.s - (t.s - c[1]) - 1, (q.x - t.x - c[0]) * 2)); })); if (room > best + 1 && t.s - c[1] >= 4) { best = room; side = c[0]; back = t.s - c[1]; } });
+      road.at(back, at); var e = { x: at.x + Math.cos(at.th) * (t.x + side), y: at.y + 3.1, z: at.z + Math.sin(at.th) * (t.x + side) }, p = pose(t, true); e.yaw = Math.atan2(p.x - e.x, -(p.z - e.z)) + 0.046 * side; e.pitch = Math.max(-0.35, Math.min(0.3, Math.atan2(p.y + 1 - e.y, Math.hypot(p.x - e.x, p.z - e.z)) + 0.1)); e.roll = 0;
       lamps(s, o.truck); cam = camera(e, w, h, 0.72, 520); cam.wide = 2; R.window(0, 0, w, h, land.look.sky); scene(s, cam, -1, { calm: true, time: 0 }); R.gl.disable(R.gl.SCISSOR_TEST); c.getContext('2d').drawImage(canvas, 0, 0); size(was[0], was[1], was[2]); return c;
     }
     function size(w, h, r) { W = w; H = h; ratio = r; R.size(w, h, r); }

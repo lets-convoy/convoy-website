@@ -15,6 +15,7 @@ What every game can use from `assets/`, so nobody writes it twice. This page cov
 | `music.js`, `music.css` | Background music, and the Volume window. See "Music and volume" in the README |
 | `travel.css`, `travel.js` | The moves between pages. Every page loads both in its `<head>`. See "Moving between pages" in the README |
 | `base.css`, `scene.js`, `rokkitt.woff2`, `convoy-logo.svg` | The look: base styles, the original truck art, the font and the logo |
+| `3d/` | Driving a truck in 3D: roads, vehicles, scenery and the renderer. See [below](#driving-in-3d) |
 | `peerjs.min.js` | The library under `together.js`, which loads it when it's needed |
 
 **A change to a shared file reaches every game that uses it.** Run each of those games' tests before pushing, not only the one you're working on.
@@ -151,3 +152,20 @@ One game at a time, on its own branch. Trail Crew goes last: it's the oldest cop
 - `games/camp-kitchen/tests/online.js`: four devices over real connections, with lost messages, people leaving and coming back, nonsense messages, and the Trail Crew hook. `DELAY=150` slows it down.
 - `games/camp-kitchen/tests/scores.js`: real evenings ending on the tables, a server without the table, no server at all, and the picture. It uses a stand-in for the server, or the real one with `PLAY=http://localhost:8099`.
 - `node assets/tests/stats-games.js` and `node assets/tests/offline.js` check every game.
+
+## Driving in 3D
+
+`assets/3d/` came out of No Way Back, so another game or map can have the same roads, trucks and mountains. There's no library in it. Load only what you need, in this order:
+
+| File | Global | What it does |
+| --- | --- | --- |
+| `road.js` | `CONVOY_ROAD` | Turns a list of straights, bends and jumps into a road: where its middle is, how steep and wide it is, and what the ground is |
+| `drive.js` | `CONVOY_DRIVE` | The five vehicles, every kind of ground, and one step of driving: grip, hills, rivers, jumps and boost |
+| `models.js` | `CONVOY_MODELS` | The trucks, their cabs, and trees, rocks, elk and signs, all built in code |
+| `gl.js` | `CONVOY_GL` | The renderer: flat colors, the pale outline, haze and headlights. `create` gives null where there's no WebGL, so say so kindly |
+| `land.js` | `CONVOY_LAND` | The country around a road, in any of its `LOOKS`: hills, dunes, canyon, snow, frozen lake, volcano and more |
+
+- `road.js` and `drive.js` never touch the page and have no chance in them, so scripts in Node can drive too.
+- The game owns the race. `CONVOY_DRIVE.move(sim, truck, input)` asks your `sim` for its road and tells it what happened. No Way Back's `sim.js` is the example, and its `draw.js` shows how the pieces are drawn.
+- A new landscape is a new entry in `LOOKS`, made from one that's there with `like(base, changes)`.
+- No Way Back's high scores depend on `road.js` and `drive.js`. After changing either, run its `tests/same.js` before and after: the lines for stages that are live must not change. Then run its `drive.js` and `models.js`.

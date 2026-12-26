@@ -1,11 +1,14 @@
-// The rally's stages. `node games/no-way-back/tests/drive.js` drives them all, and says if one can't be driven or is too easy.
-//   road: pieces of [metres, degrees it bends (right is +), metres it climbs, { on, half, bridge, wide, drop, wall }]. See road.js.
-//     on: mud, sand, snow, ice, water or gravel, for that piece only. wide: half the road's width. drop: 1 a drop on the right, -1 on the left, 2 both, 0 none
+// The stages, and at the end the circuits that put them in order. `node games/no-way-back/tests/drive.js` drives them all, and says if one can't be driven or is too easy.
+//   road: pieces of [metres, degrees it bends (right is +), metres it climbs, { on, half, bridge, flow, gap, lip, wide, drop, wall }]. See road.js.
+//     on: mud, sand, snow, powder, ice, scree, water, river or gravel, for that piece only. wide: half the road's width. drop: 1 a drop on the right, -1 on the left, 2 both, 0 none
   //     half: 1 or -1 puts the `on` ground on the right or left half only. bridge: a wooden one, over a gorge. wall: 1 canyon walls, 2 a snow shed, 0 none
   //   arches: [metres]: where a rock arch stands over the road
 //   things: [metres from the start line, what, where: -1 is the left edge and 1 the right]. See THINGS in sim.js.
 //   falls: [metres from the start line, side]: where half the road drops away in front of the leader. The other half always holds
 //   calm: how much of their usual nerve the other racers have in the bends here
+//   haul: how hard hills pull. 0 is gentle, and 1.9 makes a steep climb a fight and the way down a handful. JUMP(gap) is a ramp, a gap and a landing
+//   `more` makes a stage whose rocks, logs, elk and falls are laid out for it, clear of bends, crests, rivers and jumps:
+//     fallen: how many falls. litter: what lies on the road. elk: how many. sharp: see road.js. bare: places in metres to keep clear
 //   crumble: metres a second the road breaks up at, behind everyone. A stage without falls isn't ready to race yet, so it's left out
 window.HOT_STAGES = (function () {
   'use strict';
@@ -124,7 +127,7 @@ window.HOT_STAGES = (function () {
     S(140,4,{wide:6}), B(80,50,-4), S(60,-10), R(46,1,2), S(60,12), B(40,-80,6), S(100,8), B(60,60,-6), S(80,-16), R(44,-1,-2.4), S(70,14), B(35,90,8,{drop:-1}), S(90,16,{drop:0}), B(35,-95,-4,{drop:1}), S(90,-24,{drop:0}), R(44,1,2.6), S(50,4),
     B(70,-50,2), S(110,6), B(45,85,-6), S(80,-14), R(50,-1,-2.6), S(70,16), B(50,-75,6), S(90,12), S(80,-22), B(90,40,-2), S(40,-4), R(50,1,3), S(60,10), B(60,-60,2), S(130,0)
   ]);
-  more('medano', 'Medano Creek', 'Half beach, half river, and nobody knows which half.', 'creek', { on: 'sand', calm: 0.905, bare: [2280, 1160, 2168, 577], crumble: 13.5, litter: ['log', 'rock'], fallen: 4, sharp: 3 }, [
+  more('medano', 'Medano Creek', 'Half beach, half river, and nobody knows which half.', 'creek', { on: 'sand', calm: 0.92, bare: [2280, 1160, 2168, 577], crumble: 13.5, litter: ['log', 'rock'], fallen: 4, sharp: 3 }, [
     S(130,2,{wide:7}), B(110,45,0), S(70,12), S(70,-13), R(60,-1,-2), S(60,2), B(32,-85,2), S(60,11), S(60,-12), R(50,1,2.4), S(30,0), R(50,-1,-2.4), S(60,6), B(80,70,2,{on:'gravel'}), S(90,20,{on:'gravel'}), S(80,-20), B(50,-90,0,{on:'gravel'}),
     S(70,3), R(70,1,2), S(70,10), B(100,60,4), S(70,14), S(70,-18), R(50,-1,-3), S(20,0), R(50,1,3), S(70,8), B(30,-90,4), S(80,16), S(90,-20), B(90,60,0), S(130,0)
   ]);
@@ -156,7 +159,7 @@ window.HOT_STAGES = (function () {
     S(130,-4,{wide:6}), B(60,-60,-6), S(90,-20), B(50,70,-4), S(60,-4), S(110,0,{on:'ice',wide:9}), B(120,50,0,{on:'ice'}), S(60,2,{on:'ice'}), ...JUMP(10, 0.14, 1.5), S(60,0,{on:'ice'}), B(120,-65,0,{on:'ice'}), S(90,0,{on:'ice'}), R(48,1,1.6), S(50,3,{wide:6}), B(45,85,8), S(110,24),
     B(36,-95,6,{drop:1}), S(90,20,{drop:0}), S(60,2,{on:'powder',half:1}), B(45,-60,-4), S(110,-28), B(50,85,-6), S(70,-6), S(80,0,{on:'ice',wide:9}), R(46,-1,-1.8), B(110,-60,0,{on:'ice'}), S(60,2,{on:'ice'}), ...JUMP(12, 0.15, 1.5), S(70,0,{on:'ice'}), S(60,8,{wide:6}), B(80,45,2), S(130,0)
   ]);
-  more('hagerman', 'Hagerman Pass', 'After dark, in a blizzard, over the top. Whose idea was this?', 'blizzard', { on: 'snow', calm: 0.92, bare: [1408, 2060, 2130], crumble: 12.5, litter: ['rock', 'log'], fallen: 5, elk: 1 }, [
+  more('hagerman', 'Hagerman Pass', 'After dark, in a blizzard, over the top. Whose idea was this?', 'blizzard', { on: 'snow', calm: 0.92, bare: [1408, 1868, 2060, 2130], crumble: 12.5, litter: ['rock', 'log'], fallen: 5, elk: 1 }, [
     S(130,10,{wide:5.5}), B(55,65,8), S(100,24), B(34,-100,8,{drop:1}), S(80,18,{drop:0}), S(96,4,{on:'gravel',wall:2,drop:-1}), S(50,2,{wall:0,drop:0}), B(36,105,8,{drop:-1}), S(100,26,{drop:0}), B(60,-60,4), S(60,2,{on:'ice'}), S(72,0,{bridge:true}), S(60,2), B(50,-70,-2),
     S(100,-20,{on:'powder',half:1}), B(36,100,-8,{drop:-1}), S(110,-28,{drop:0}), S(104,-6,{on:'gravel',wall:2,drop:1}), S(50,-2,{wall:0,drop:0}), B(38,-100,-8,{drop:1}), S(100,-24,{drop:0}), B(60,60,-4), S(60,-6,{on:'ice'}), S(60,14), S(80,-20), B(70,-55,-4), S(130,0)
   ]);

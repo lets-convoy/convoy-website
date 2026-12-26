@@ -67,7 +67,7 @@
     r.bends.forEach(function (b) { if (b.tight < 6 && b.to > r.start && b.from < r.finish) list.push({ s: b.from, to: b.to, words: (WORDS[b.tight] + (b.way > 0 ? ' right' : ' left')).trim().replace(/^./, function (c) { return c.toUpperCase(); }), icon: arrow(b.tight, b.way), hard: b.tight < 3 }); });
     for (i = 0; i < r.n; i++) { var on = r.on[i]; if (on !== was && on !== r.base && on !== 'gravel' && GROUND[on]) list.push({ s: i * r.ds, to: i * r.ds + 8, words: GROUND[on] + (r.half[i] ? ', keep ' + (r.half[i] > 0 ? 'left' : 'right') : ''), icon: sign(on === 'powder' ? 'ice' : on), river: on === 'river', hard: on === 'ice' || on === 'river' }); was = on; }
     for (i = 8; i < r.n - 8; i++) if (r.g[i - 4] - r.g[i + 5] > 0.17 && i * r.ds < r.finish && !r.gaps.some(function (g) { return g.s - i * r.ds < 40 && i * r.ds - g.to < 60; })) { list.push({ s: i * r.ds, to: i * r.ds + 8, words: 'Crest', icon: sign('crest') }); i += 25; }
-    r.gaps.forEach(function (g) { list.push({ s: g.s, to: g.to, jump: true, words: 'Jump! Keep your foot in', icon: sign('jump'), hard: true }); });
+    r.gaps.forEach(function (g) { list.push({ s: g.s, to: g.to, jump: true, words: 'Jump! Don’t slow down', icon: sign('jump'), hard: true }); });
     // Hills steep enough to change how you drive
     if (r.haul) for (i = Math.round(r.start / r.ds); i * r.ds < r.finish - 60; i++) { var g = r.g[i], way = g > 0.24 ? 1 : g < -0.24 ? -1 : 0, n = i; if (!way) continue; while (r.g[n] * way > 0.2) n++; if (n - i > 22) list.push({ s: i * r.ds, to: i * r.ds + 8, hill: way, words: way > 0 ? 'Steep climb' : 'Steep way down', icon: sign(way > 0 ? 'up' : 'down') }); i = n; }
     sim.falls.forEach(function (f) { list.push({ s: f.s, to: f.to, fall: true, words: 'Road’s going, keep ' + (f.side > 0 ? 'left' : 'right'), icon: sign('fall'), hard: true }); });
@@ -207,7 +207,7 @@
   var TIPS = {
     start: ['Hold W to drive. A and D steer', 'Slide your left thumb to steer. The gas is automatic'], boost: ['Straight road! Hold Space to boost', 'Straight road! Hold Boost'], hot: ['Too hot to boost. It’ll cool while you drive'],
     front: ['The road’s breaking up behind you. Don’t let it catch you'], fall: ['Cones mean half the road is about to go'], tow: ['Tucked in behind someone, you go faster. Then pull out and pass'],
-    elk: ['Elk! Press H to honk', 'Elk! Tap Honk'], water: ['Fords slow you down, but cool your engine'], roll: ['Back on the road. Mind what’s behind you'], river: ['Dark water is deep. Keep to the pale side'], stuck: ['Swing the wheel from side to side to rock free', 'Slide your thumb left and right to rock free'], jump: ['Flags mean a jump. Don’t slow down'], short: ['Too slow for that one. Boost up the ramp'],
+    elk: ['Elk! Press H to honk', 'Elk! Tap Honk'], water: ['Fords slow you down, but cool your engine'], roll: ['Back on the road. Mind what’s behind you'], river: ['Dark water is deep. Keep to the pale side'], stuck: ['Swing the wheel from side to side to rock free', 'Slide your thumb left and right to rock free'], jump: ['Red flags mean the road stops for a bit. Fly over it'], short: ['Too slow for that one. Boost up the ramp'],
     up: ['Get a run at steep hills, and boost up them'], down: ['It runs away with you downhill. Brake early'], two: ['Left: W A S D, Space to boost. Right: arrows, Enter to boost']
   };
   function tip(name) { if (told[name]) return; told[name] = true; tips.push(name); if (tips.length > 3) tips.splice(1, 1); }
@@ -298,7 +298,7 @@
   function whole(run) { return run.times.every(function (t) { return t.t; }) ? run.times.reduce(function (a, t) { return a + t.t; }, 0) : 0; }
   END = window.CONVOY_END.create({
     name: 'No Way Back', folder: 'no-way-back', icon: '🏁', box: $('share'),
-    lines: function (run) { return [run.circuit + ': ' + (whole(run) ? NTH[run.overall] + ' overall' : 'overall, with ' + run.times.filter(function (t) { return t.t; }).length + ' of ' + run.times.length + ' stages finished')].concat(run.times.map(function (t, i) { return SQUARE[run.places[i]] + ' ' + t.name + (t.t ? ' ' + minutes(t.t / 100, true) : ''); })); },
+    lines: function (run) { return [run.circuit + ': ' + NTH[run.overall] + ' overall' + (whole(run) ? '' : ', ' + run.times.filter(function (t) { return t.t; }).length + ' of ' + run.times.length + ' home')].concat(run.times.map(function (t, i) { return SQUARE[run.places[i]] + ' ' + t.name + (t.t ? ' ' + minutes(t.t / 100, true) : ''); })); },
     // The time for the whole rally, or the place if the road took a stage
     head: function (run) {
       var all = whole(run), home = run.times.filter(function (t) { return t.t; }).length, place = NTH[run.overall];

@@ -5,7 +5,7 @@
 //     lines: function (run) {},          // the recap: [one line of words, then rows of emoji]
 //     scene: function (run) {},          // optional: a canvas to put in the picture. Without it there's only the Share button
 //     marks: function (run) {},          // optional: colors for the picture's row of squares
-//     head: function (run) {}            // optional, for results that aren't points: { big: '5:04.31', small: '1st overall', rows: [['Elephant Hill', '1:45.20', '2nd']] }. The rows take the place of the words and squares
+//     head: function (run) {}            // optional, for results that aren't points: { big: '5:04.31', small: '1st overall', rows: [['Elephant Hill', '1:45.20', '2nd']] }. Up to four rows, which take the place of the words and squares
 //   })
 //   END.start({ board, read })           a run begins. The same as CONVOY_SCORES.start. Leave out board for a run that has no table
 //   END.show(run, { more })              it ended. run: { score, record, ... and whatever `lines` needs }
@@ -46,7 +46,7 @@ window.CONVOY_END = (function () {
     var head = o.head;
     write(head ? head.big : o.score.toLocaleString(), 96, 800, '#FBF6EA', 46, top + 100, 370); write(head ? head.small : o.record ? 'New high score' : 'Score', head ? 40 : 32, head ? 700 : 500, '#F3E6CB', 48, top + (head ? 150 : 146), 340);
     write(o.name, 46, 800, '#E0A23A', 440, top + (head ? 56 : 62), 400);
-    if (head) head.rows.forEach(function (row, i) { var y = top + 94 + i * 34; write(row[0], 28, 500, '#FBF6EA', 440, y, 270); write(row[1], 28, 700, '#FBF6EA', 730, y, 130); write(row[2], 28, 500, '#F3E6CB', 880, y, 272); });
+    if (head) head.rows.forEach(function (row, i) { var four = head.rows.length > 3, y = top + (four ? 87 + i * 28 : 94 + i * 34), size = four ? 25 : 28; write(row[0], size, 500, '#FBF6EA', 440, y, 270); write(row[1], size, 700, '#FBF6EA', 730, y, 130); write(row[2], size, 500, '#F3E6CB', 880, y, 272); });
     else write(o.words, 32, 500, '#FBF6EA', 440, top + 102, 712);
     var marks = !head && o.marks || [], step = Math.min(50, 712 / Math.max(1, marks.length)); marks.forEach(function (color, i) { x.fillStyle = color; x.fillRect(440 + i * step, top + 124, step * 0.82, 26); });
     x.textAlign = 'right'; write(SITE, 30, 700, '#E0A23A', W - 48, top + 60, 300);
