@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Convoy: controller test</title>
+<meta name="description" content="See what your browser hears from your game controller.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F3E6CB">
+<link rel="icon" type="image/svg+xml" href="assets/convoy-logo.svg">
+<link rel="stylesheet" href="assets/travel.css">
+<script src="assets/travel.js"></script>
+<link rel="stylesheet" href="assets/base.css">
+<style>
+  main { display: block; width: min(100%, 52rem); margin: 0 auto; padding-top: 1.5rem; padding-bottom: 3rem; text-align: left; }
+  h1 { font-size: clamp(2.5rem, 8vw, 4rem); }
+  h2 { font-size: 1.375rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+  #verdict { margin: 1rem 0; padding: 0.75rem 1rem; border: 4px solid var(--night); border-radius: 16px; background: #FBF6EA; color: var(--night); font-size: 1.375rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
+  dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.2rem 1rem; margin: 1rem 0; font-size: 1.125rem; line-height: 1.3; }
+  dt { font-weight: 700; }
+  dd { overflow-wrap: anywhere; }
+  .one { margin: 1rem 0; padding: 0.75rem 1rem 1rem; border: 4px solid var(--night); border-radius: 16px; }
+  .one p { margin-top: 0.4rem; font-size: 1.125rem; }
+  .lamps { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.6rem; }
+  .lamps span { min-width: 2.4rem; padding: 0.3rem; border: 2px solid var(--night); border-radius: 8px; font-weight: 700; text-align: center; }
+  .lamps .seen { background: #E0A23A; }
+  .lamps .on { background: var(--night); color: var(--sky); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Controller test</h1>
+  <p id="verdict" role="status"></p>
+  <div class="row">
+    <button id="tap" type="button">1. Tap here</button>
+    <button id="copy" type="button">Copy report</button>
+    <a class="button" href="index.html">All games</a>
+  </div>
+  <p>2. Then press every button and move both sticks. Orange means it worked at least once.</p>
+  <div id="pads"></div>
+  <dl id="facts"></dl>
+</main>
+<script>
+  // Shows what the browser says, without assets/pad.js, so it can tell a problem in our code from one before it.
+  (function () {
+    'use strict';
+    var $ = function (id) { return document.getElementById(id); };
+    var taps = 0, keys = [], events = [], error = '', seen = {}, shown = {}, unfocused = false, since = performance.now();
+    function short(n) { return (Math.round(n * 100) / 100).toFixed(2); }
+    function at() { return Math.round((performance.now() - since) / 1000) + 's'; }
+
+    function read() {
+      error = '';
+      if (!navigator.getGamepads) { error = 'not offered'; return []; }
+      try { return [].filter.call(navigator.getGamepads(), Boolean); } catch (e) { error = String(e && e.message || e); return []; }
+    }
+    // Remembers every button and the farthest each stick went, so one screenshot tells the whole story.
+    function note(p) {
+      var s = seen[p.index];
+      if (!s || s.id !== p.id) s = seen[p.index] = { id: p.id, buttons: {}, axes: [], rest: [].slice.call(p.axes), used: false };
+      p.buttons.forEach(function (b, i) { if (b.pressed || b.value > 0.5) s.buttons[i] = s.used = true; });
+      [].forEach.call(p.axes, function (v, i) {
+        var a = s.axes[i] = s.axes[i] || { low: v, high: v };
+        a.low = Math.min(a.low, v); a.high = Math.max(a.high, v);
+        if (Math.abs(v - s.rest[i]) > 0.4) s.used = true;
+      });
+      if (s.used && !document.hasFocus()) unfocused = true;
+      return s;
+    }
+
+    function verdict(list) {
+      var used = list.filter(function (p) { return seen[p.index].used; })[0];
+      if (error === 'not offered') return 'This browser can’t read controllers at all.';
+      if (error) return 'The browser refused to share the controller: ' + error;
+      if (used && !document.hasFocus()) return 'The controller works, but the browser says this page isn’t in front, so our games would ignore it.';
+      if (used && used.mapping !== 'standard') return 'The controller works, but in an unusual layout, so our games may mix up its buttons.';
+      if (used) return 'The controller works here, so it should work in our games.';
+      if (list.length) return 'The browser sees a controller. Press its buttons and move its sticks.';
+      if (keys.length) return 'No controller yet, but a key press arrived. If that was your controller, it’s pretending to be a keyboard, and needs a different mode.';
+      if (!taps) return 'No controller yet. Tap the first button below with your finger, then press a button on the controller.';
+      return 'No controller yet. Press its buttons. If this doesn’t change, nothing is reaching the browser, so check the controller’s mode and pair it again.';
+    }
+    function facts(list) {
+      return [
+        ['Controllers', String(list.length)],
+        ['Page in front', (document.hasFocus() ? 'yes' : 'no') + (unfocused ? ' (was no while the controller was used)' : '')],
+        ['Secure page', window.isSecureContext ? 'yes' : 'no'],
+        ['Inside another page', window.top === window ? 'no' : 'yes'],
+        ['Taps', String(taps)],
+        ['Key presses', keys.join(', ') || 'none'],
+        ['Events', events.join(', ') || 'none'],
+        ['Error', error || 'none'],
+        ['Browser', navigator.userAgent],
+        ['Touch points', String(navigator.maxTouchPoints)]
+      ];
+    }
+    function sticks(p) { return [].map.call(p.axes, function (v, i) { var a = seen[p.index].axes[i]; return i + ': ' + short(v) + ' (' + short(a.low) + ' to ' + short(a.high) + ')'; }); }
+
+    function text(el, words) { if (el.textContent !== words) el.textContent = words; }
+    function make(tag, parent, name) { var e = document.createElement(tag); if (name) e.className = name; parent.appendChild(e); return e; }
+    function draw() {
+      requestAnimationFrame(draw);
+      var list = read(); list.forEach(note);
+      text($('verdict'), verdict(list));
+      facts(list).forEach(function (f, i) {
+        var dl = $('facts');
+        if (!dl.children[i * 2]) { make('dt', dl); make('dd', dl); }
+        text(dl.children[i * 2], f[0]); text(dl.children[i * 2 + 1], f[1]);
+      });
+      Object.keys(shown).forEach(function (n) { if (!list.some(function (p) { return p.index === +n && p.id === shown[n].id; })) { shown[n].box.remove(); delete shown[n]; } });
+      list.forEach(function (p) {
+        var v = shown[p.index], s = seen[p.index];
+        if (!v) {
+          v = shown[p.index] = { id: p.id, box: make('section', $('pads'), 'one') };
+          v.name = make('h2', v.box); v.kind = make('p', v.box); v.lamps = make('div', v.box, 'lamps'); v.sticks = make('p', v.box);
+        }
+        text(v.name, p.id || 'No name'); text(v.kind, 'Layout: ' + (p.mapping || 'unknown') + '. Buttons: ' + p.buttons.length + '. Stick directions: ' + p.axes.length + '.');
+        p.buttons.forEach(function (b, i) {
+          var l = v.lamps.children[i] || make('span', v.lamps);
+          text(l, String(i)); l.className = b.pressed || b.value > 0.5 ? 'on' : s.buttons[i] ? 'seen' : '';
+        });
+        text(v.sticks, 'Sticks ' + sticks(p).join(', '));
+      });
+    }
+    function report() {
+      var list = read(); list.forEach(note);
+      return ['Convoy controller test', verdict(list)].concat(facts(list).map(function (f) { return f[0] + ': ' + f[1]; }), list.map(function (p) {
+        return '#' + p.index + ' ' + p.id + ' | layout ' + (p.mapping || 'unknown') + ' | ' + p.buttons.length + ' buttons, worked: ' + (Object.keys(seen[p.index].buttons).join(' ') || 'none') + ' | sticks ' + sticks(p).join(', ');
+      })).join('\n');
+    }
+
+    function log(to, words) { to.push(words); if (to.length > 8) to.shift(); }
+    window.addEventListener('pointerdown', function () { taps++; }, true);
+    window.addEventListener('keydown', function (e) { if (!e.repeat) log(keys, e.code || e.key || 'unnamed'); }, true);
+    window.addEventListener('gamepadconnected', function (e) { log(events, 'connected ' + (e.gamepad ? e.gamepad.id : '') + ' at ' + at()); });
+    window.addEventListener('gamepaddisconnected', function () { log(events, 'disconnected at ' + at()); });
+    ['focus', 'blur'].forEach(function (n) { window.addEventListener(n, function () { log(events, n + ' at ' + at()); }); });
+    $('copy').addEventListener('click', function () {
+      function say(words) { $('copy').textContent = words; setTimeout(function () { $('copy').textContent = 'Copy report'; }, 2500); }
+      try { navigator.clipboard.writeText(report()).then(function () { say('Copied!'); }, function () { say('Take a screenshot instead'); }); } catch (e) { say('Take a screenshot instead'); }
+    });
+    draw();
+    window.CONTROLLER_TEST = { report: report }; // For testing.
+  })();
+</script>
+<script src="assets/offline.js"></script>
+</body>
+</html>

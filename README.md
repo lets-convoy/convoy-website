@@ -5,6 +5,7 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `index.html`, `style.css`, `portal.js`: the front page, with a card for each game
 - `scores.html`: every game's high scores, linked from the front page when the server is there
 - `privacy.html`: the privacy note, linked from the front page
+- `controller.html`: shows what a browser hears from a game controller, for finding out why one doesn't work. Nothing links to it, and it sends nothing. `node assets/tests/controller.js` checks it
 - `sw.js`: keeps a copy of the pages you've opened, so they work without a connection
 - `games.js`: the list of games on the front page
 - `games/convoy/`: Convoy, the driving game
