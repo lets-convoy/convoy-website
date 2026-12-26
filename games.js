@@ -72,7 +72,7 @@ window.CONVOY_GAMES = [
   {
     folder: 'hot-seat',
     name: 'Hot Seat',
-    about: 'A 3D rally from the driver’s seat, with three trucks and one driver. Push one until it’s hot, then hop into the next. For 1 to 4 people, on one screen or online.',
-    best: ['hot-seat-best', 'hot-seat-best-crew']
+    about: 'A 3D rally from the driver’s seat. Five trucks race home on a road that’s falling apart behind them. Pick a truck and a color, and don’t get caught. For one, or two on one keyboard.',
+    best: ['hot-seat-best-race']
   }
 ];

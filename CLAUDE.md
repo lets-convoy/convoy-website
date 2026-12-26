@@ -133,7 +133,7 @@ Every game has background music of its own, because engines and effects alone ge
 | Powder Day | Speed and showing off in the snow | Electronic drums that speed up with your skis, and an electric guitar when you land a trick or crash |
 | Camp Kitchen | A cheerful scramble around a campfire | Quick acoustic guitar and country, and frantic banjo when someone is almost out of patience |
 | Trail Badges | A card game with friends around the fire | Warm, slow campfire acoustic |
-| Hot Seat | A rally at full tilt, always one hop from boiling over | Rock and country guitar, a little faster when the road is about to close |
+| Hot Seat | A race at full tilt, with the road falling apart behind you | Rock and country guitar, a little faster when the broken road gets close |
 
 **The house sound is the mountains:** acoustic guitar, folk, bluegrass and country, at a pace that fits the game. Go easy on the banjo: a lot of it sounds southern, not outdoors. We tried funk and jazz on Convoy, and they were wrong for it. Hold the Pass, Supply Line, Trail Boss and Trail Crew are the laid-back ones, so they get lofi or warm acoustic. Mind the Gap is a party, so it gets ukulele and fairground tunes. Powder Day is about speed, so it gets drums.
 

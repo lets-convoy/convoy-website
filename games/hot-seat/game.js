@@ -1,7 +1,7 @@
-// Hot Seat: input, screens and the frame loop. The rules are in sim.js, the pictures in draw.js and online play in crew.js.
+// Hot Seat: input, screens and the frame loop. The rules are in sim.js, the pictures in draw.js.
 (function () {
   'use strict';
-  var SIM = window.HOT_SIM, ROAD = window.HOT_ROAD, STAGES = window.HOT_STAGES, SOUND = window.HOT_SOUND, CREW = window.HOT_CREW, PAD = window.CONVOY_PAD, $ = function (id) { return document.getElementById(id); };
+  var SIM = window.HOT_SIM, ROAD = window.HOT_ROAD, STAGES = window.HOT_STAGES, SOUND = window.HOT_SOUND, PAD = window.CONVOY_PAD, $ = function (id) { return document.getElementById(id); };
   var root = $('game'), canvas = $('view'), touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
   // In Trail Crew's frame the picture has to stay readable after it's drawn, because Trail Crew photographs it.
   var D = window.HOT_DRAW.create(canvas, { keep: /[?&]crew=/.test(location.search) }), END = null, room = null, roads = {};
@@ -285,12 +285,10 @@
   }
   function here() { two = true; net = null; begin(from, { players: 2 }); }
 
-  // Online play still speaks the old game's language (crew.js), so nothing on the page opens it yet.
-
+  // Not played online yet. This is here for Trail Crew, which watches the game through it.
   room = window.CONVOY_ROOM({ game: 'hot-seat', name: 'Hot Seat', version: 2, most: 4, box: $('room'), colors: COLORS, place: 'seat', show: function () {} });
   // For Trail Crew's campsites: how many trucks this visit has brought home
   room.hook({ view: '#view', begin: function () { homeHere = 0; }, progress: function () { return homeHere; } });
-
 
   // ---------- Frames ----------
 

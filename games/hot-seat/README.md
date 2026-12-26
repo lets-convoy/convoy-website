@@ -2,11 +2,7 @@
 
 A first-person rally race. Five trucks race home on a road that's falling apart: it breaks up behind everyone, and half of it drops away in places ahead. You see it all from the driver's seat, and what's behind you in the mirror.
 
-**This is a trial of a new idea, with two stages ready.** The first version had three trucks, one driver and hopping between them. It's in the history, up to `991671e`. What's left over from it:
-
-- Four more stages are in `stages.js`. They're left out until someone gives them `falls` and a `crumble` speed, and tests them
-- Online play (`crew.js`) still sends the old game's messages, so no button opens it. There's no high score table
-- `tests/online.js`, `scores.js`, `pad.js` and `picture.js` still test the old game, and `picture.png`, `games.js` and the main README still describe it
+Not in it yet: playing online, a high score table, and four more stages in `stages.js`, which are left out until they have `falls` and a `crumble` speed and have been tested.
 
 **What being a convoy means here:** a line of trucks is faster than one alone. Tuck in behind the others, then pick your moment to pull out.
 
@@ -59,14 +55,12 @@ Pick any vehicle in any of eight colors. Rivals drive the others, and never shar
 
 ## Tests
 
-`drive.js` is plain Node. The rest need Playwright, and `online.js` also needs the `peer` package.
+`drive.js` is plain Node. The rest need Playwright.
 
 - `drive.js`: checks every road, then races it with good, average, clumsy and lazy players. Run it after any change to `sim.js`, `road.js` or `stages.js`. `STAGE=elephant` runs one stage
 - `play.js`: plays both stages on the real page at seven sizes, with keys and touches
 - `pad.js`: the same page with a pretend controller
 - `models.js`, `sound.js`: every model is solid and faces the right way, and every sound plays and stops
-- `online.js`: several browsers in one rally, with people leaving and coming back
-- `scores.js`: the high score table and its limits
 - `picture.js`: makes the front page's `picture.png` from real play
 
 Two renderers on one page can't share the trucks, so a test that draws for itself must not load `game.js`.
