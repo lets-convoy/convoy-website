@@ -7,7 +7,7 @@
   var D = window.HOT_DRAW.create(canvas, { keep: /[?&]crew=/.test(location.search) }), END = null, room = null, roads = {};
   // state: 'menu', 'lobby', 'loading', 'playing', 'paused', 'done' between stages, or 'over'
   // from: the stage a rally starts on. leg: how far into it we are, from 0. at: the stage being driven. got: the points everyone earned, a list for each leg. kinds: which truck each racer has, people first
-  var s = null, state = 'menu', at = 0, from = 0, leg = 0, got = {}, kinds = [0, 1, 2, 3, 4], paints = [0, 1, 2, 3, 4], homeHere = 0, two = false, net = null, peek = false, views = [], notes = [], last = 0, owed = 0, clock = 0, endIn = 0, endedAt = 0, next = 0, moment = null, lookIn = 0, tips = [], told = {}, tipFor = 0, fps = 60, sharp = 2;
+  var s = null, state = 'menu', at = 0, from = 0, leg = 0, got = {}, times = {}, kinds = [0, 1, 2, 3, 4], paints = [0, 1, 2, 3, 4], homeHere = 0, two = false, net = null, peek = false, views = [], notes = [], last = 0, owed = 0, clock = 0, endIn = 0, endedAt = 0, next = 0, moment = null, lookIn = 0, tips = [], told = {}, tipFor = 0, fps = 60, sharp = 2;
   // The first five are the colors the five vehicles are known by, in the same order. Racers go by their color.
   var PAINTS = [['Rust', '#A9672F'], ['Slate', '#3C5361'], ['Ochre', '#E0A23A'], ['Mist', '#8FA3AB'], ['Sage', '#6F8F72'], ['Cream', '#EAD9B4'], ['Lake', '#5F8FA6'], ['Night', '#22333F']];
   var COLORS = ['#A9672F', '#3C5361', '#E0A23A', '#8FA3AB', '#6F8F72'], NTH = ['', '1st', '2nd', '3rd', '4th', '5th'];
@@ -29,7 +29,7 @@
   // Everyone's points so far. Every screen that shows a score gets it from here.
   function score(n) { return Object.keys(got).reduce(function (a, k) { return a + got[k][n]; }, 0); }
   function standings() { return kinds.map(function (_, n) { return n; }).sort(function (a, b) { return score(b) - score(a) || a - b; }); }
-  function minutes(t, fine) { t = Math.max(0, t); var m = Math.floor(t / 60), r = t - m * 60; return m + ':' + (r < 10 ? '0' : '') + (fine ? r.toFixed(1) : Math.floor(r)); }
+  function minutes(t, fine) { t = Math.max(0, t); if (fine) t = hundredths(t) / 100; var m = Math.floor(t / 60), r = t - m * 60; return m + ':' + (r < 10 ? '0' : '') + (fine ? r.toFixed(2) : Math.floor(r)); } // Fine is to the hundredth, as on the high score tables
   // Each stage has its own high score table, of times. It listens from the start line, and only ever for the stage being driven.
   function hundredths(t) { return Math.max(0, Math.floor(t * 100 + 1e-6)); }
   function timed(sim) { if (!SCORES) return; if (two) { SCORES.drop(); return; } SCORES.start({ board: 'no-way-back-' + sim.stage.id, time: true, read: function () { return hundredths(sim.trucks[0].home || sim.time); } }); }
@@ -145,7 +145,7 @@
     [-1, 1].forEach(function (way, i) {
       var b = make('button', '', '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (i ? 'm9 5 7 7-7 7' : 'm15 5-7 7 7 7') + '"/></svg>'); b.type = 'button'; b.setAttribute('aria-label', i ? 'Next stage' : 'Stage before');
       b.addEventListener('click', function (e) { from = (from + way + STAGES.length) % STAGES.length; demo(from); front(); refocus(e, box.querySelectorAll('button')[i]); }); box.appendChild(b);
-      if (!i) { var p = make('p', ''); p.setAttribute('aria-live', 'polite'); [['b', STAGES[from].name], ['span', 'then ' + STAGES[stageOf(1)].name + ' and ' + STAGES[stageOf(2)].name]].forEach(function (x) { var e = make(x[0], ''); e.textContent = x[1]; p.appendChild(e); }); box.appendChild(p); }
+      if (!i) { var p = make('p', ''); p.setAttribute('aria-live', 'polite'); [['b', STAGES[from].name], ['span', 'then ' + STAGES[stageOf(1)].name + ' and ' + STAGES[stageOf(2)].name]].concat(best(STAGES[from].id) ? [['span', 'Your best: ' + minutes(best(STAGES[from].id), true)]] : []).forEach(function (x) { var e = make(x[0], ''); e.textContent = x[1]; p.appendChild(e); }); box.appendChild(p); }
     });
     SIM.TRUCKS.forEach(function (k, i) { choose(pick, i, i === mine(), icon(k.id, i === mine() ? color() : i), k.name + '. ' + k.good + '. ' + k.bad, function () { save('truck', i); demo(from); }); });
     var tins = $('paint'); tins.textContent = ''; PAINTS.forEach(function (c, i) { choose(tins, i, i === color(), '<i style="background:' + c[1] + '"></i>', c[0], function () { save('paint', i); demo(from); }); });
@@ -157,12 +157,12 @@
   }
   // Racing begins, from stage i. o: { players, kinds }
   function begin(i, o) {
-    o = o || {}; from = i; got = {}; begin.players = o.players || 1; kinds = o.kinds || line(begin.players); paints = o.paints || line.paints; told = {}; moment = null;
+    o = o || {}; from = i; got = {}; times = {}; begin.players = o.players || 1; kinds = o.kinds || line(begin.players); paints = o.paints || line.paints; told = {}; moment = null;
     END.start({}); stats('start', { level: i + 1, players: begin.players }); enter(0);
   }
   // Leg n of the rally
   function enter(n) {
-    var i = stageOf(n); leg = n; at = i; delete got[n]; if (n) stats('reach', { level: i + 1 }); scenery(i);
+    var i = stageOf(n); leg = n; at = i; delete got[n]; delete times[n]; if (n) stats('reach', { level: i + 1 }); scenery(i);
     s = new SIM.Sim(STAGES[i], { road: road(i), players: begin.players, kinds: kinds, paints: paints.map(coat) }); notes = takeNotes(s); timed(s); $('huds').textContent = ''; views = s.players.map(function (p, n) { return { player: n, truck: p.truck, fly: 1 }; });
     root.classList.remove('menu'); views.forEach(hud); tips = []; tipFor = 0; $('tip').hidden = true; endIn = 0; next = 0; $('touch').hidden = !touch.matches || two; owed = last = 0; held = {}; aimX = null; state = 'playing'; resume(); layout(); dials(); shout(STAGES[i].name, 1); tip(two ? 'two' : 'start');
   }
@@ -175,15 +175,15 @@
   }
   // A stage has ended, one way or the other.
   function finish() {
-    var st = s.stage, me = s.trucks[0], place = s.place(0), was = best(st.id), record = !!me.home && (!was || me.home < was); got[leg] = s.trucks.map(function (_, n) { return s.points(n); }); SOUND.quiet(); endedAt = performance.now(); peek = false; letGo(); if (me.home) homeHere++; else if (SCORES) SCORES.drop();
-    if (record) { var t = Object.assign({}, load('race-times', {})); t[st.id] = Math.round(me.home * 100) / 100; save('race-times', t); }
+    var st = s.stage, me = s.trucks[0], place = s.place(0), was = best(st.id), record = !!me.home && (!was || me.home < was); got[leg] = s.trucks.map(function (_, n) { return s.points(n); }); times[leg] = { name: st.name, t: hundredths(me.home || 0), best: record && !two }; SOUND.quiet(); endedAt = performance.now(); peek = false; letGo(); if (me.home) homeHere++; else if (SCORES) SCORES.drop();
+    if (record) { var t = Object.assign({}, load('race-times', {})); t[st.id] = hundredths(me.home) / 100; save('race-times', t); }
     var box = $('table'), done = leg + 1 >= LEGS, table = standings(); box.textContent = '';
     table.forEach(function (n, i) { var tr = make('tr', n < begin.players ? 'mine' : ''), k = SIM.TRUCKS[kinds[n]]; [NTH[i + 1], '', '+' + got[leg][n], score(n)].forEach(function (c, j) { var td = make('td'); if (j === 1) { td.innerHTML = icon(k.id, paints[n]); td.appendChild(document.createTextNode(n < begin.players ? (two ? (n ? 'Right' : 'Left') : 'You') : PAINTS[paints[n]][0])); } else td.textContent = c; tr.appendChild(td); }); box.appendChild(tr); });
     var how = me.out ? 'The road went, and you went with it. No points here.' : 'You came ' + NTH[place] + ' in ' + minutes(me.home, true) + '.' + (record && was ? ' That’s your best time here.' : was && !record ? ' Your best is ' + minutes(was, true) + '.' : '');
     if (!done) { state = 'done'; if (SCORES && me.home) SCORES.finish(hundredths(me.home)); var n = STAGES[stageOf(leg + 1)]; show(two ? 'Stage done' : me.out ? 'Road’s gone' : place === 1 ? 'First home!' : NTH[place] + ' place', (two ? '' : how + '\n') + 'Next is ' + n.name + '. ' + n.about, { again: 'Next stage', restart: 'Race it again', leave: 'Menu' }, 'done'); return; }
-    state = 'over'; var won = table[0] < begin.players, total = score(0), key = 'best-race', b = +load(key, 0) || 0, top = !two && total > b; if (top) save(key, total);
-    stats('end', won ? 'won' : 'lost'); END.show({ value: hundredths(me.home || 0), score: total, record: top, places: Object.keys(got).map(function (k) { return got[k][0]; }), overall: table.indexOf(0) + 1 });
-    show(two ? (table[0] > 1 ? PAINTS[paints[table[0]]][0] + ' wins it' : table[0] ? 'Right wins it!' : 'Left wins it!') : won ? 'You won it!' : NTH[table.indexOf(0) + 1] + ' overall', two ? 'That’s every stage.' : how, { again: 'Race again', restart: 'Redo this stage', leave: 'Menu' }, 'over'); $('table').hidden = false; if (won) SOUND.won();
+    state = 'over'; var won = table[0] < begin.players, total = score(0), run = { value: hundredths(me.home || 0), score: total, places: Object.keys(got).map(function (k) { return got[k][0]; }), times: Object.keys(times).map(function (k) { return times[k]; }), overall: table.indexOf(0) + 1 };
+    stats('end', won ? 'won' : 'lost'); END.show(run);
+    show(two ? (table[0] > 1 ? PAINTS[paints[table[0]]][0] + ' wins it' : table[0] ? 'Right wins it!' : 'Left wins it!') : won ? 'You won it!' : NTH[table.indexOf(0) + 1] + ' overall', two ? 'That’s every stage.' : how + (whole(run) ? '\nAll ' + run.times.length + ' stages: ' + minutes(whole(run) / 100, true) + '.' : ''), { again: 'Race again', restart: 'Redo this stage', leave: 'Menu' }, 'over'); $('table').hidden = false; if (won) SOUND.won();
   }
   // Phones get the whole screen. A mouse needs no such thing.
   function fullScreen() { if (touch.matches && root.requestFullscreen && !document.fullscreenElement) try { root.requestFullscreen().catch(function () {}); } catch (e) {} }
@@ -284,10 +284,15 @@
   // ---------- The end screen, and playing together ----------
 
   var SQUARE = { 10: '🥇', 8: '🥈', 6: '🥉', 4: '4️⃣', 2: '5️⃣', 0: '🕳️' };
+  function whole(run) { return run.times.every(function (t) { return t.t; }) ? run.times.reduce(function (a, t) { return a + t.t; }, 0) : 0; }
   END = window.CONVOY_END.create({
     name: 'No Way Back', folder: 'no-way-back', icon: '🏁', box: $('share'),
-    lines: function (run) { return [NTH[run.overall] + ' of 5 after ' + run.places.length + (run.places.length === 1 ? ' stage' : ' stages'), run.places.map(function (p) { return SQUARE[p]; }).join('')]; },
-    marks: function (run) { return run.places.map(function (p) { return { 10: '#E0A23A', 8: '#8FA3AB', 6: '#A9672F' }[p] || '#66737C'; }); }, scene: photo
+    lines: function (run) { return [whole(run) ? NTH[run.overall] + ' overall' : 'overall, with ' + run.times.filter(function (t) { return t.t; }).length + ' of ' + run.times.length + ' stages finished'].concat(run.times.map(function (t, i) { return SQUARE[run.places[i]] + ' ' + t.name + (t.t ? ' ' + minutes(t.t / 100, true) : ''); })); },
+    // The time for the whole rally, or the place if the road took a stage
+    head: function (run) {
+      var all = whole(run), home = run.times.filter(function (t) { return t.t; }).length, place = NTH[run.overall];
+      return { big: all ? minutes(all / 100, true) : place, small: all ? place + ' overall' : 'overall, ' + home + ' of ' + run.times.length + ' home', rows: run.times.map(function (t, i) { return t.t ? [t.name, minutes(t.t / 100, true), NTH[5 - run.places[i] / 2 + 1] + (t.best ? ', my best yet' : '')] : [t.name, '', 'Fell with the road']; }) };
+    }, scene: photo
   });
   // The picture is of the moment the trucks were closest together, or somebody was flying.
   function watch(dt) {
@@ -336,7 +341,7 @@
   function measure(dt) { if (!dt || dt > 0.09 || document.hidden) return; fps += (1 / dt - fps) * 0.03; if (fps < 44 && state === 'playing') { if ((slow += dt) > 2.5 && sharp > 1) { sharp = Math.max(1, sharp - 0.35); slow = 0; fps = 60; layout(); } } else slow = 0; }
 
   var byHand = drive;
-  window.HOT_GAME = { sim: function () { return s; }, state: function () { return state; }, room: room, net: function () { return net; }, views: function () { return views; }, stage: function () { return at; }, leg: function () { return leg; }, notes: function () { return notes; }, total: function () { return score(0); }, fps: function () { return fps; }, draw: D, begin: begin, enter: enter, drive: function (how) { drive = how ? function () { views.forEach(function (v) { var t = s.trucks[v.truck]; if (!t.home && !t.out) t.input = s.mate(t, how); }); } : byHand; }, advance: function (sec) { for (var i = 0; i < sec * 60 && state === 'playing'; i++) advance(1 / 60); } };
+  window.HOT_GAME = { end: END, sim: function () { return s; }, state: function () { return state; }, room: room, net: function () { return net; }, views: function () { return views; }, stage: function () { return at; }, leg: function () { return leg; }, notes: function () { return notes; }, total: function () { return score(0); }, fps: function () { return fps; }, draw: D, begin: begin, enter: enter, drive: function (how) { drive = how ? function () { views.forEach(function (v) { var t = s.trucks[v.truck]; if (!t.home && !t.out) t.input = s.mate(t, how); }); } : byHand; }, advance: function (sec) { for (var i = 0; i < sec * 60 && state === 'playing'; i++) advance(1 / 60); } };
   if (!D) { // Very old devices, and browsers with graphics turned off
     state = 'none'; show('No Way Back', 'This game draws in 3D, and this browser can’t right now. Turning on graphics acceleration in its settings may help. The other games don’t need it.', { games: true }); $('keys').hidden = true; root.classList.add('menu'); return;
   }

@@ -4,7 +4,8 @@
 //     box: element,                      // an empty element with the id "share", on the end screen
 //     lines: function (run) {},          // the recap: [one line of words, then rows of emoji]
 //     scene: function (run) {},          // optional: a canvas to put in the picture. Without it there's only the Share button
-//     marks: function (run) {}           // optional: colors for the picture's row of squares
+//     marks: function (run) {},          // optional: colors for the picture's row of squares
+//     head: function (run) {}            // optional, for results that aren't points: { big: '5:04.31', small: '1st overall', rows: [['Elephant Hill', '1:45.20', '2nd']] }. The rows take the place of the words and squares
 //   })
 //   END.start({ board, read })           a run begins. The same as CONVOY_SCORES.start. Leave out board for a run that has no table
 //   END.show(run, { more })              it ended. run: { score, record, ... and whatever `lines` needs }
@@ -42,9 +43,12 @@ window.CONVOY_END = (function () {
     var k = Math.max(W / scene.width, top / scene.height), w = scene.width * k, h = scene.height * k; x.drawImage(scene, (W - w) / 2, (top - h) * (o.focus == null ? 0.5 : o.focus), w, h);
     x.fillStyle = '#22333F'; x.fillRect(0, top, W, band); x.fillStyle = '#C98529'; x.fillRect(0, top, W, 8);
     function write(string, size, weight, color, left, y, room) { do { x.font = weight + ' ' + size + 'px Rokkitt, Rockwell, serif'; size -= 2; } while (x.measureText(string).width > room && size > 18); x.fillStyle = color; x.fillText(string, left, y); }
-    write(o.score.toLocaleString(), 96, 800, '#FBF6EA', 46, top + 100, 370); write(o.record ? 'New high score' : 'Score', 32, 500, '#F3E6CB', 48, top + 146, 340);
-    write(o.name, 46, 800, '#E0A23A', 440, top + 62, 400); write(o.words, 32, 500, '#FBF6EA', 440, top + 102, 712);
-    var marks = o.marks || [], step = Math.min(50, 712 / Math.max(1, marks.length)); marks.forEach(function (color, i) { x.fillStyle = color; x.fillRect(440 + i * step, top + 124, step * 0.82, 26); });
+    var head = o.head;
+    write(head ? head.big : o.score.toLocaleString(), 96, 800, '#FBF6EA', 46, top + 100, 370); write(head ? head.small : o.record ? 'New high score' : 'Score', head ? 40 : 32, head ? 700 : 500, '#F3E6CB', 48, top + (head ? 150 : 146), 340);
+    write(o.name, 46, 800, '#E0A23A', 440, top + (head ? 56 : 62), 400);
+    if (head) head.rows.forEach(function (row, i) { var y = top + 94 + i * 34; write(row[0], 28, 500, '#FBF6EA', 440, y, 270); write(row[1], 28, 700, '#FBF6EA', 730, y, 130); write(row[2], 28, 500, '#F3E6CB', 880, y, 272); });
+    else write(o.words, 32, 500, '#FBF6EA', 440, top + 102, 712);
+    var marks = !head && o.marks || [], step = Math.min(50, 712 / Math.max(1, marks.length)); marks.forEach(function (color, i) { x.fillStyle = color; x.fillRect(440 + i * step, top + 124, step * 0.82, 26); });
     x.textAlign = 'right'; write(SITE, 30, 700, '#E0A23A', W - 48, top + 60, 300);
     return new Promise(function (done, fail) { c.toBlob(function (blob) { if (blob) done(blob); else fail(new Error('No picture')); }, 'image/png'); });
   }
@@ -56,8 +60,8 @@ window.CONVOY_END = (function () {
     var recap = make('div', 'recap'), words = make('button', 'share-text', 'Share'), picture = make('button', 'share-picture', touch.matches ? 'Share picture' : 'Copy picture');
     recap.setAttribute('aria-hidden', 'true'); picture.className = 'quiet'; o.box.appendChild(recap); o.box.appendChild(words); if (o.scene) o.box.appendChild(picture);
 
-    function text() { return o.name + ' ' + o.icon + ' ' + run.score.toLocaleString() + (run.record ? ' 🏆' : '') + '\n' + o.lines(run).join('\n') + '\n' + link; }
-    function snap() { return photo || (photo = card(o.scene(run), { name: o.name, score: run.score, record: run.record, words: o.lines(run)[0], marks: o.marks && o.marks(run), focus: o.focus })); }
+    function text() { return o.name + ' ' + o.icon + ' ' + (o.head ? o.head(run).big : run.score.toLocaleString()) + (run.record ? ' 🏆' : '') + '\n' + o.lines(run).join('\n') + '\n' + link; }
+    function snap() { return photo || (photo = card(o.scene(run), { name: o.name, score: run.score, record: run.record, words: o.lines(run)[0], marks: o.marks && o.marks(run), head: o.head && o.head(run), focus: o.focus })); }
     words.addEventListener('click', function () { if (run) send(words, { text: text() }, text()); });
     picture.addEventListener('click', function () {
       if (!run) return;

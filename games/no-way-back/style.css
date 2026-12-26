@@ -88,7 +88,7 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 #table td { padding: 0.1rem 0.6rem; text-align: left; } #table td:last-child { text-align: right; font-weight: 700; }
 #room { --room-ink: var(--night); --room-back: var(--pale); --room-main: var(--rust); --room-on-main: var(--pale); }
 #share { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 1rem; }
-#recap { width: 100%; font-size: min(1.5rem, 6vw); line-height: 1.15; letter-spacing: 0.04em; white-space: pre; }
+#recap { display: none; } /* The table and the times above it say it already */
 #share-text { min-width: 7rem; }
 /* Between stages there's nothing to share yet, only a time for the tables */
 #share.stage > :not(#scores-open) { display: none; }
@@ -124,8 +124,9 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   .menu #panel:has(#pick:not([hidden])) > * { margin: 0; } .menu #title, .menu #paint { grid-column: 1 / 3; } .menu #note { display: none; } .menu #pick { width: 100%; } .menu #traits { font-size: 1rem; line-height: 1.25; } .menu .actions { flex-wrap: nowrap; } .menu .actions > * { padding-inline: 0.7rem; min-width: 0; }
   #table { font-size: 1rem; line-height: 1.15; } #table td { padding-block: 0; } #table svg { height: 18px; }
   .menu #keys, .menu .pad { display: none; }
-  h1 { font-size: 1.75rem; } .actions, #keys, #share, #stages, #table { margin-top: 0.6rem; } #recap { font-size: 1.125rem; }
+  h1 { font-size: 1.75rem; } .actions, #keys, #share, #stages, #table { margin-top: 0.6rem; }
 }
+@media (max-height: 360px) and (orientation: landscape) { #panel { padding-block: 0.6rem; width: calc(100% - 1rem); } #note { white-space: normal; } .actions, #share, #table { margin-top: 0.4rem; } }
 @media (max-width: 375px) and (orientation: portrait) {
   #panel { padding: 1.1rem 0.9rem; font-size: 1.125rem; } #tip { font-size: 1rem; padding-inline: 0.6rem; } 
   #steer { width: 120px; } #t-boost { width: 84px; height: 84px; } #t-brake { right: calc(var(--right) + 92px); width: 64px; height: 64px; } #t-honk { right: calc(var(--right) + 98px); bottom: calc(var(--bottom) + 74px); width: 52px; height: 52px; }

@@ -108,6 +108,7 @@ var END = window.CONVOY_END.create({
   name: 'Camp Kitchen', folder: 'camp-kitchen', icon: '🍳', box: $('share'),
   lines: function (run) { return ['12 of 24 trucks fed', '🟩🟩🟨⬛']; },   // one line of words, then rows of emoji
   marks: function (run) { return ['#6F9A5B', '#E0A23A']; },             // optional: the picture's row of squares
+  head: function (run) { return { big: '5:04.31', small: '1st overall', rows: [['Elephant Hill', '1:45.20', '2nd']] }; },   // optional: for results that aren't points, as in No Way Back
   scene: function (run) { return canvas; }                              // optional: what the picture shows. Without it, there's no picture button
 });
 

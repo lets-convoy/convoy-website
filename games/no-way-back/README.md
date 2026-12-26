@@ -27,7 +27,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - Mud and sand sometimes cover half the road. The other half is quicker
 - Rivals ease off a little when they're ahead of you, and try a little harder when they're behind
 
-Every stage has its own high score table, for the fastest time home. Points would only tie, because a rally has 30 at most. Your time can go in after each stage. Two players on one keyboard aren't on the tables, and a truck that goes down with the road has no time.
+Every stage has its own high score table, for the fastest time home. Points would only tie, because a rally has 30 at most. Your time can go in after each stage. The shared picture and text lead with your time for the whole rally and your overall place, and list each stage. The start screen shows your best time on the stage you picked. Every time comes from `minutes()`, to the hundredth, so it is the same everywhere. Two players on one keyboard aren't on the tables, and a truck that goes down with the road has no time.
 
 There is no chance in the rules. The same driving always gives the same race.
 
