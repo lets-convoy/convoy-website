@@ -21,6 +21,7 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `games/powder-day/`: Powder Day, building ski runs and racing down them, for 1 to 5 people taking turns or online
 - `games/camp-kitchen/`: Camp Kitchen, a cooking rush over one campfire, for 1 to 4 people online, or two on one keyboard
 - `games/trail-badges/`: Trail Badges, a deck building game for 1 to 4 people, on one device or online, with computer players
+- `games/hot-seat/`: Hot Seat, a first-person 3D rally with three trucks and one driver, for 1 to 4 people, on one screen or online
 - `docs/`: how the shared files and the Trail Crew hooks work
 - `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), the logo, the Rokkitt font (license alongside), game controllers (`pad.js`), visitor counts (`stats.js`), our server (`server.js`), high scores (`scores.js`), playing online (`together.js`), the end screen (`end.js`), playing offline (`offline.js`), the moves between pages (`travel.js`), background music and the volume window (`music.js`, with the songs in `music/`) and the sound recordings. Music and sounds are all public domain, with sources in `music-credits.md` and `sounds-credits.md`
 
@@ -132,6 +133,7 @@ What a level is, and what else `run-ended` says:
 | Powder Day | A round | |
 | Camp Kitchen | A convoy of three trucks | |
 | Trail Badges | A round | |
+| Hot Seat | A stage | `home`: trucks brought home |
 
 How hard is level 12? Compare runs that ended there with runs that got there: `level-reached` 12 plus `game-started` 12. A run can end without `run-ended`, if a phone closes the page in the background, so the two never match exactly.
 

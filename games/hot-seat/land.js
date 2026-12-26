@@ -1,0 +1,123 @@
+// The country around a road: the hills, the road itself, the trees and the mountains behind. Made once for each stage.
+// It's only looks. The rules never ask about anything here, so it can differ a little between devices.
+window.HOT_LAND = (function () {
+  'use strict';
+  var GL = window.HOT_GL, M = GL.M, CELL = 5, TILE = 80, REACH = 130, NEAR = 6; // NEAR: how far past the edge the ground stays level
+
+  // The colors come from Convoy's own landscapes (levels/themes.js). far, mid and near are the mountains, a, b and c the ground, steep what's too steep for grass.
+  // hill: how lumpy. trees: [what, how many out of a hundred spots], low: small things near the road
+  var LOOKS = {
+    hills: { sky: '#F3E6CB', sun: '#FBF6EA', far: '#8FA3AB', mid: '#3C5361', near: '#22333F', haze: '#C9CDB9', a: '#C9A85A', b: '#BC9F4E', c: '#A98F48', steep: '#A9672F', edge: '#A9672F', road: '#E0A23A', rut: '#EDBE68', line: '#FBF6EA', dust: '#F3E6CB', ridge: 'peak', hill: 7, trees: [['oak', 5], ['aspen', 4], ['hay', 1]], low: [['bush', 7], ['grass', 12]], wall: 0.35 },
+    mesa: { sky: '#F4D29C', sun: '#FBF6EA', far: '#DC9C6B', mid: '#B8623A', near: '#7E3B27', haze: '#E9B583', a: '#C9774B', b: '#BD6A40', c: '#C4803F', steep: '#8F452C', edge: '#7E3B27', road: '#E8B874', rut: '#F4D29C', line: '#FBF6EA', dust: '#F4D29C', ridge: 'mesa', hill: 9, trees: [['cactus', 5], ['boulder', 3], ['butte', 0.35]], low: [['bush', 8], ['grass', 5]], wall: 1.1 },
+    forest: { sky: '#ECE8CF', sun: '#FBF6EA', far: '#B9BE90', mid: '#7F9058', near: '#46583A', haze: '#C3C7A2', a: '#7F9058', b: '#73844F', c: '#7C6040', steep: '#5A4630', edge: '#5A4630', road: '#B98A5A', rut: '#CDA377', line: '#FBF6EA', dust: '#D9BD93', ridge: 'hill', hill: 8, trees: [['pine', 20], ['oak', 2]], low: [['bush', 5], ['grass', 12]], wall: 0.4 },
+    dunes: { sky: '#CFE0E2', sun: '#FBF6EA', far: '#7FA9B8', mid: '#E3C585', near: '#CFA45C', haze: '#E0D5B8', a: '#E3C585', b: '#D9B877', c: '#CFA45C', steep: '#C99C52', edge: '#CFA45C', road: '#F1DDAE', rut: '#E0C184', line: '#FBF6EA', dust: '#F6E5BD', ridge: 'hill', hill: 11, trees: [['grass', 7], ['boulder', 0.5]], low: [['grass', 9]], wall: 0.4 },
+    snow: { sky: '#CFDDE3', sun: '#FBF6EA', far: '#B3C5CE', mid: '#7390A0', near: '#3C5361', haze: '#C4D3DA', a: '#E6ECEB', b: '#D5E0E4', c: '#DCE5E7', steep: '#8FA3AB', edge: '#A9BFCA', road: '#F4F1E8', rut: '#C6D5DC', line: '#7390A0', dust: '#FBF6EA', ridge: 'peak', hill: 9, trees: [['pinesnow', 12], ['boulder', 0.6]], low: [['pinesnow', 1.5]], wall: 0.9 },
+    night: { night: true, sky: '#16232D', sun: '#F3E6CB', far: '#34495A', mid: '#22333F', near: '#111B22', haze: '#16232D', a: '#A98F48', b: '#9A8242', c: '#8A7A5C', steep: '#8A5C3C', edge: '#A9672F', road: '#E0A23A', rut: '#EDBE68', line: '#F3E6CB', dust: '#C9A26B', ridge: 'peak', hill: 8, trees: [['pine', 13], ['aspen', 2], ['boulder', 1]], low: [['bush', 5], ['grass', 9]], wall: 0.8 }
+  };
+  var ON = { mud: ['#6B4632', '#5A3A29'], water: ['#5F8FA6', '#6F9DB3'], ice: ['#BFD9E4', '#D8E8EE'], sand: ['#EBD09A', '#DDB27C'], snow: ['#F4F1E8', '#C6D5DC'], rock: ['#C9B79A', '#B9A587'] };
+  // Colors that shine by themselves in the dark: lamps, tail lights and flags
+  var GLOW = { '#A3352A': 1, '#FBF6EA': 0 };
+
+  function dice(seed) { return function () { seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function hash(x, y) { var h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); }
+  function noise(x, y) { var i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; }
+  function mix(a, b, t) { return a + (b - a) * t; }
+  function ease(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
+
+  function build(stage, road, models) {
+    var L = LOOKS[stage.look] || LOOKS.hills, rand = dice(stage.id.length * 7919 + stage.road.length), items = [], things = {}, i, j;
+    function thing(name) { return things[name] || (things[name] = models.thing(name)); }
+
+    // ---------- The ground ----------
+
+    // Road points by square, to find the near ones quickly
+    var BIN = 65, bins = {}, step = 3, pts = [];
+    for (i = 0; i < road.n; i += step) { var p = { x: road.x[i], y: road.y[i], z: road.z[i], c: Math.cos(road.th[i]), s: Math.sin(road.th[i]), w: road.w[i], d: road.drop[i], i: i }; pts.push(p); var q = Math.floor(p.x / BIN) + ',' + Math.floor(p.z / BIN); (bins[q] || (bins[q] = [])).push(p); }
+    var gx = {}, spots = {};
+    function height(x, z) {
+      var bx = Math.floor(x / BIN), bz = Math.floor(z / BIN), sum = 0, all = 0, near = null, least = 1e9, r = REACH + 10;
+      for (var a = -2; a <= 2; a++) for (var b = -2; b <= 2; b++) { var list = bins[(bx + a) + ',' + (bz + b)]; if (!list) continue; for (var n = 0; n < list.length; n++) {
+        var p = list[n], dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz; if (d2 > r * r) continue; if (d2 < least) { least = d2; near = p; }
+        var k = 1 / ((d2 + 30) * (d2 + 30)), side = dx * p.c + dz * p.s, d = Math.sqrt(d2) - p.w, h = p.y;
+        // A drop falls away on its own side, and the mountain goes up on the other
+        if (p.d) { if (side * p.d > 0) h -= Math.min(34, Math.max(0, d - 3) * 1.7); else h += Math.min(45, Math.max(0, d - NEAR - 1) * L.wall); }
+        sum += h * k; all += k;
+      } }
+      if (!near) return null;
+      var dist = Math.sqrt(least), out = dist - near.w - NEAR, fx = x - near.x, fz = z - near.z, along = fx * near.s - fz * near.c, g = road.g[near.i], level = near.y + along * g - 0.35;
+      if (near.d && (fx * near.c + fz * near.s) * near.d > 0) out += NEAR - 2.5;
+      if (out <= 0) return { h: level, d: dist - near.w, near: near };
+      var lump = (noise(x / 38, z / 38) - 0.42) * L.hill * 1.8 + (noise(x / 13 + 9, z / 13) - 0.5) * L.hill * 0.35, far = ease(out / 45);
+      return { h: mix(level, sum / all - 0.35 + lump * far + Math.max(0, out - 25) * 0.1 * (near.d ? 0 : 1), ease(out / 14)), d: dist - near.w, near: near };
+    }
+    var least = [1e9, 1e9], most = [-1e9, -1e9], low = 1e9; pts.forEach(function (p) { least[0] = Math.min(least[0], p.x); most[0] = Math.max(most[0], p.x); least[1] = Math.min(least[1], p.z); most[1] = Math.max(most[1], p.z); low = Math.min(low, p.y); });
+    function at(a, b) { var k = a + ',' + b; if (k in gx) return gx[k]; return (gx[k] = height(a * CELL, b * CELL)); }
+    var tiles = {}, x0 = Math.floor((least[0] - REACH) / CELL), x1 = Math.ceil((most[0] + REACH) / CELL), z0 = Math.floor((least[1] - REACH) / CELL), z1 = Math.ceil((most[1] + REACH) / CELL), per = TILE / CELL;
+    function tile(x, z) { var k = Math.floor(x / TILE) + ',' + Math.floor(z / TILE); return tiles[k] || (tiles[k] = { x: (Math.floor(x / TILE) + 0.5) * TILE, z: (Math.floor(z / TILE) + 0.5) * TILE, y: 0, v: [], c: [], put: [], small: [] }); }
+    for (var a = x0; a < x1; a++) for (var b = z0; b < z1; b++) {
+      // Whole tiles with no road near are skipped at once
+      var P = at(a, b), Q = at(a + 1, b), R = at(a + 1, b + 1), S = at(a, b + 1); if (!P || !Q || !R || !S) continue;
+      var t = tile((a + 0.5) * CELL, (b + 0.5) * CELL), X = a * CELL, Z = b * CELL; t.y = P.h;
+      // Rock shows where it's steep. Judged by the whole square, or slopes come out checkered
+      var rise = Math.max(Math.abs(P.h + S.h - Q.h - R.h), Math.abs(P.h + Q.h - S.h - R.h)) / 2 / CELL + (noise(X / 17, Z / 17) - 0.5) * 0.5;
+      function face(ax, az, A, bx, bz, B, cx, cz, C) {
+        t.v.push(ax, A.h, az, bx, B.h, bz, cx, C.h, cz); var n = noise((ax + bx + cx) / 3 / 24, (az + bz + cz) / 3 / 24);
+        t.c.push(rise > 1 ? L.steep : n > 0.62 ? L.b : n < 0.3 ? L.c : L.a);
+      }
+      if ((a + b) % 2) { face(X, Z, P, X, Z + CELL, S, X + CELL, Z, Q); face(X + CELL, Z, Q, X, Z + CELL, S, X + CELL, Z + CELL, R); } else { face(X, Z, P, X, Z + CELL, S, X + CELL, Z + CELL, R); face(X, Z, P, X + CELL, Z + CELL, R, X + CELL, Z, Q); }
+      // Something growing here?
+      var jx = X + rand() * CELL, jz = Z + rand() * CELL, d = P.d < 14 ? height(jx, jz).d : P.d, roll = rand() * 100, list = d > 6.8 ? L.trees : d > 2.4 && d < 6 ? L.low : null, pick = rand(), sum = 0, size = 0.8 + rand() * 0.5, turn = rand() * 6.28;
+      if (!list || Math.max(P.h, Q.h, R.h, S.h) - Math.min(P.h, Q.h, R.h, S.h) > CELL * 0.8 || P.near.i * road.ds < road.start - 60) continue;
+      // They stand in clumps, with clearings between
+      var thick = list === L.trees ? Math.max(0, noise(jx / 45 + 50, jz / 45) * 2.4 - 0.45) : 1;
+      for (j = 0; j < list.length; j++) { sum += list[j][1] * thick; if (roll < sum) { var big = list[j][0] === 'butte' || list[j][0] === 'boulder'; if (big && d < (list[j][0] === 'butte' ? 45 : 10)) break; var y = Math.min(P.h, Q.h, R.h, S.h); t[/grass|bush/.test(list[j][0]) ? 'small' : 'put'].push({ mesh: thing(list[j][0]), at: M.pose(jx, y - (big ? 0.5 : 0.1), jz, turn, 0, 0, size) }); break; } }
+    }
+    Object.keys(tiles).forEach(function (k) {
+      var t = tiles[k]; if (!t.c.length) return;
+      items.push({ x: t.x, z: t.z, r: TILE * 0.75, mesh: { v: t.v, c: t.c, plain: true }, line: false });
+      if (t.put.length) items.push({ x: t.x, z: t.z, r: TILE * 0.8, mesh: GL.bake(t.put, GLOW), line: true });
+      if (t.small.length) items.push({ x: t.x, z: t.z, r: TILE * 0.8, mesh: GL.bake(t.small, GLOW), line: true, small: true }); // Only drawn up close
+    });
+
+    // ---------- The road ----------
+
+    // Strips across: a rust edge, the surface, two worn wheel tracks. Each length of it is its own piece, to skip the ones out of sight.
+    var LONG = 40;
+    for (var from = 0; from < road.n - 1; from += LONG) {
+      var v = [], c = [], to = Math.min(road.n - 1, from + LONG);
+      for (i = from; i < to; i++) {
+        var w0 = road.w[i], w1 = road.w[i + 1], on = road.on[i], col = ON[on] && on !== road.base ? ON[on] : [L.road, L.rut], water = on === 'water', y0 = water ? -0.12 : 0;
+        var cuts = [-1.35, -1.02, -0.42, -0.2, 0.2, 0.42, 1.02, 1.35], colors = [L.edge, col[0], col[1], col[0], col[1], col[0], L.edge], skirt = road.drop[i] ? 7 : 1.1;
+        var A = [], B = []; cuts.forEach(function (u, n) { var end = n === 0 || n === 7; A.push(put(i, u * w0, end ? -skirt : y0)); B.push(put(i + 1, u * w1, end ? -skirt : road.on[i + 1] === 'water' ? -0.12 : 0)); });
+        // The edge is level for a bit before it goes down into the ground
+        var eA = [put(i, -1.18 * w0, -0.08), put(i, 1.18 * w0, -0.08)], eB = [put(i + 1, -1.18 * w1, -0.08), put(i + 1, 1.18 * w1, -0.08)];
+        quad(A[0], eA[0], eB[0], B[0], road.drop[i] ? L.steep : L.edge); quad(eA[0], A[1], B[1], eB[0], L.edge); for (j = 1; j < 6; j++) quad(A[j], A[j + 1], B[j + 1], B[j], colors[j]); quad(A[6], eA[1], eB[1], B[6], L.edge); quad(eA[1], A[7], B[7], eB[1], road.drop[i] ? L.steep : L.edge);
+      }
+      var mid = Math.round((from + to) / 2); items.push({ x: road.x[mid], z: road.z[mid], r: LONG * road.ds * 0.6, mesh: { v: v, c: c, plain: true }, line: false });
+    }
+    function put(i, x, y) { return [road.x[i] + Math.cos(road.th[i]) * x, road.y[i] + y, road.z[i] + Math.sin(road.th[i]) * x]; }
+    function quad(a, b, cc, d, color) { v.push(a[0], a[1], a[2], b[0], b[1], b[2], cc[0], cc[1], cc[2], a[0], a[1], a[2], cc[0], cc[1], cc[2], d[0], d[1], d[2]); c.push(color, color); }
+
+    return { look: L, items: items, sky: sky(L, stage), low: low, glow: GLOW, thing: thing };
+  }
+
+  // Everything too far away to ever reach: a sun, and three rows of mountains, the farthest palest. They turn with you but never come closer.
+  function sky(L, stage) {
+    var t = [], N = 90, seed = stage.id.length * 3.7 + stage.id.charCodeAt(0);
+    function ridge(color, base, tall, rough, up) {
+      var pts = []; for (var i = 0; i <= N; i++) { var a = i / N * Math.PI * 2, w = i % N, n = noise(w / N * rough + seed + up, up * 7.3), s = noise(w / N * rough * 3 + seed, up * 3.1);
+        // The two ends have to meet
+        var h = L.ridge === 'mesa' ? (n > 0.5 ? 1 : n > 0.42 ? 0.55 : 0.18) + s * 0.06 : L.ridge === 'hill' ? n * 0.7 + 0.1 : n * 0.75 + (i % 2 ? 0.16 : 0) + s * 0.25; if (w === N - 1 || w === 0) h = 0.4; pts.push([Math.sin(a), base + h * tall, -Math.cos(a)]); }
+      for (i = 0; i < N; i++) { var p = pts[i], q = pts[i + 1]; if (L.ridge === 'mesa' && Math.abs(p[1] - q[1]) > tall * 0.2) { var m = 0.75; q = [p[0] + (q[0] - p[0]) * m, p[1], p[2] + (q[2] - p[2]) * m]; wall(q, pts[i + 1], color); } wall(p, q, color); }
+    }
+    function wall(p, q, color) { var a = [p[0], -0.4, p[2], color], b = [q[0], -0.4, q[2], color], c = [q[0], q[1], q[2], color], d = [p[0], p[1], p[2], color]; t.push(a, b, c, a, c, d); }
+    // The sun sits low, a little left of where the stage starts out
+    var yaw = -0.5, up = L.night ? 0.34 : 0.26, r = L.night ? 0.035 : 0.06, cx = Math.sin(yaw), cz = -Math.cos(yaw), i;
+    for (i = 0; i < 28; i++) { var a0 = i / 28 * 6.2832, a1 = (i + 1) / 28 * 6.2832; t.push([cx, up, cz, L.sun], [cx + Math.cos(yaw) * Math.cos(a0) * r, up + Math.sin(a0) * r, cz + Math.sin(yaw) * Math.cos(a0) * r, L.sun], [cx + Math.cos(yaw) * Math.cos(a1) * r, up + Math.sin(a1) * r, cz + Math.sin(yaw) * Math.cos(a1) * r, L.sun]); }
+    ridge(L.far, 0.03, 0.17, 13, 1); ridge(L.mid, 0.0, 0.12, 17, 2); ridge(L.near, -0.02, 0.07, 23, 3);
+    // Below the horizon, the country fades into the same haze as the ground near it
+    for (i = 0; i < 24; i++) { var b0 = i / 24 * 6.2832, b1 = (i + 1) / 24 * 6.2832; t.push([0, -1, 0, L.haze], [Math.sin(b0), -0.03, -Math.cos(b0), L.haze], [Math.sin(b1), -0.03, -Math.cos(b1), L.haze]); }
+    return GL.paint(t);
+  }
+  return { build: build, LOOKS: LOOKS, GLOW: GLOW };
+})();

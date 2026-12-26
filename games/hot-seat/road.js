@@ -1,0 +1,60 @@
+// Turns a stage's list of road pieces into a road you can ask about, and the ground around it. No drawing here.
+//   HOT_ROAD.build(stage)   a road. Its `at(s, out)` says where the middle is, s metres from the start
+// Distances along the road are `s`, and across it `x`, right of the middle. All the rules use those two.
+// On the map, +x is right, +y up and -z ahead. A heading of 0 points along -z, and grows as the road bends right.
+window.HOT_ROAD = (function () {
+  'use strict';
+  var DS = 2, LEAD = 40, AFTER = 150; // the start line is LEAD metres in, and the road goes on after the finish to park on
+
+  // A piece is [metres, degrees it bends (right is +), metres it climbs, { on, wide, drop }]. What's set in the last part stays set
+  // until another piece changes it, except `on`, which is for one piece only.
+  function build(stage) {
+    var pieces = [[LEAD, 0, 0]].concat(stage.road, [[AFTER, 0, 0, { drop: 0 }]]), len = 0, wide = 5, drop = 0;
+    pieces.forEach(function (p) { len += p[0]; });
+    var n = Math.ceil(len / DS) + 1, a = function () { return new Float32Array(n); };
+    var r = { n: n, ds: DS, len: len, start: LEAD, finish: len - AFTER, x: a(), y: a(), z: a(), th: a(), k: a(), g: a(), w: a(), drop: a(), on: new Array(n), base: stage.on || 'gravel' };
+    var i = 0, from = 0, grade = a();
+    pieces.forEach(function (p) {
+      var o = p[3] || {}; if (o.wide) wide = o.wide; if (o.drop != null) drop = o.drop;
+      for (; i < n && i * DS < from + p[0] + (p === pieces[pieces.length - 1] ? 9 : 0); i++) {
+        var t = (i * DS - from) / p[0], ramp = Math.min(1, t * 4, (1 - t) * 4); // bends ease in and out, over a quarter of the piece each
+        r.k[i] = (p[1] || 0) * Math.PI / 180 / (p[0] * 0.75) * Math.max(0, ramp); grade[i] = (p[2] || 0) / p[0];
+        r.w[i] = wide; r.drop[i] = drop; r.on[i] = o.on || r.base;
+      }
+      from += p[0];
+    });
+    // Widths and slopes change gradually, or the road would have steps in it.
+    r.g = smooth(grade, stage.sharp || 5); r.w = smooth(r.w, 6);
+    for (i = 1; i < n; i++) {
+      r.th[i] = r.th[i - 1] + (r.k[i - 1] + r.k[i]) / 2 * DS; var th = (r.th[i] + r.th[i - 1]) / 2;
+      r.x[i] = r.x[i - 1] + Math.sin(th) * DS; r.z[i] = r.z[i - 1] - Math.cos(th) * DS; r.y[i] = r.y[i - 1] + (r.g[i - 1] + r.g[i]) / 2 * DS;
+    }
+    r.at = function (s, o) {
+      o = o || {}; var f = Math.max(0, Math.min(n - 1.001, s / DS)), i = Math.floor(f), t = f - i;
+      ['x', 'y', 'z', 'th', 'k', 'g', 'w'].forEach(function (c) { o[c] = r[c][i] + (r[c][i + 1] - r[c][i]) * t; });
+      o.on = r.on[i]; o.drop = r.drop[i]; return o;
+    };
+    // The same for one thing at a time, for the rules, which ask thousands of times a second
+    r.get = function (c, s) { var f = Math.max(0, Math.min(n - 1.001, s / DS)), i = Math.floor(f); return r[c][i] + (r[c][i + 1] - r[c][i]) * (f - i); };
+    r.ground = function (s) { return r.on[Math.max(0, Math.min(n - 1, Math.floor(s / DS)))]; };
+    r.edge = function (s) { return r.drop[Math.max(0, Math.min(n - 1, Math.floor(s / DS)))]; };
+    r.bends = bends(r);
+    return r;
+  }
+  function smooth(a, reach) {
+    var n = a.length, out = new Float32Array(n);
+    for (var i = 0; i < n; i++) { var sum = 0, m = 0; for (var j = Math.max(0, i - reach); j <= Math.min(n - 1, i + reach); j++) { sum += a[j]; m++; } out[i] = sum / m; }
+    return out;
+  }
+  // The bends, for the notes at the top of the screen: where each starts and ends, which way, and how tight, from 1 (hairpin) to 6 (barely)
+  function bends(r) {
+    var list = [], b = null;
+    for (var i = 0; i < r.n; i++) {
+      var k = r.k[i], way = Math.abs(k) < 0.004 ? 0 : k > 0 ? 1 : -1;
+      if (b && way !== b.way) { b.to = i * DS; list.push(b); b = null; }
+      if (way) { if (!b) b = { from: i * DS, to: 0, way: way, k: 0, turn: 0 }; b.k = Math.max(b.k, Math.abs(k)); b.turn += Math.abs(k) * DS; }
+    }
+    return list.filter(function (b) { return b.turn > 0.2; }).map(function (b) { var R = 1 / b.k; b.tight = R < 24 ? 1 : R < 38 ? 2 : R < 56 ? 3 : R < 80 ? 4 : R < 120 ? 5 : 6; return b; });
+  }
+  return { build: build, DS: DS, LEAD: LEAD };
+})();

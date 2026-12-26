@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hot Seat</title>
+<meta name="claude:search" content="Hot Seat, a first-person 3D rally game with three trucks and one driver. Push one truck until its engine is hot, then hop into the next and let the first cool down. The clock stops when the last truck is home. Six stages: green hills, red rock hairpins, forest fords, dunes with jumps, snow and night. Alone, two on one keyboard, or up to four people online. Flat poster art in 3D. A racing, rally and driving game.">
+<meta name="description" content="Three trucks, one driver. Push one until it’s hot, hop into the next, and get the last one home before the road closes.">
+<meta name="theme-color" content="#F3E6CB">
+<link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
+<link rel="stylesheet" href="../../assets/travel.css">
+<script src="../../assets/travel.js"></script>
+<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="../../assets/scores.css">
+<link rel="stylesheet" href="../../assets/together.css">
+<link rel="stylesheet" href="../../assets/music.css">
+</head>
+<body>
+<main id="game" class="menu">
+  <canvas id="view" tabindex="0" aria-label="The road ahead, from the driver’s seat. Steer with A and D, push with W, brake with S, and hop to another truck with Space."></canvas>
+  <div id="huds"></div>
+  <span class="buttons">
+    <button id="mute" type="button" aria-label="Mute" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6a8.4 8.4 0 0 1 0 12"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg>
+    </button>
+    <button id="pause" type="button" aria-label="Pause">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+    </button>
+  </span>
+  <div id="touch" hidden>
+    <div id="steer" aria-hidden="true"><i></i></div>
+    <button id="t-honk" type="button">Honk</button>
+    <button id="t-hop" type="button">Hop</button>
+    <button id="t-brake" type="button">Brake</button>
+    <button id="t-push" type="button">Push</button>
+  </div>
+  <p id="tip" aria-live="polite" hidden></p>
+  <section id="panel" role="dialog" aria-labelledby="title">
+    <h1 id="title">Hot Seat</h1>
+    <p id="note"></p>
+    <div id="stages" role="radiogroup" aria-label="Start at" hidden></div>
+    <table id="table" hidden></table>
+    <div id="room"></div>
+    <div class="actions">
+      <button id="again" type="button">Drive</button>
+      <button id="together" type="button">Play together</button>
+      <button id="restart" class="quiet" type="button" hidden>Start over</button>
+      <button id="volume" class="quiet" type="button" data-volume hidden>Volume</button>
+      <button id="leave" class="quiet" type="button" hidden>Menu</button>
+      <a id="games" class="quiet" href="../../index.html">All games</a>
+    </div>
+    <div id="share" hidden></div>
+    <p id="keys"><kbd>A</kbd> <kbd>D</kbd> steer, <kbd>W</kbd> push, <kbd>S</kbd> brake, <kbd>Space</kbd> hop to another truck, <kbd>H</kbd> honk, <kbd>P</kbd> pause, <kbd>M</kbd> mute, <kbd>V</kbd> volume. Arrows work too.</p>
+    <p class="pad">Stick to steer, <kbd data-pad="7"></kbd> push, left trigger to brake, <kbd data-pad="0"></kbd> hop, <kbd data-pad="2"></kbd> honk, <kbd data-pad="9"></kbd> pause.</p>
+  </section>
+</main>
+<script src="../../assets/stats.js"></script>
+<script src="road.js?v=1"></script>
+<script src="sim.js?v=1"></script>
+<script src="stages.js?v=1"></script>
+<script src="models.js?v=1"></script>
+<script src="gl.js?v=1"></script>
+<script src="land.js?v=1"></script>
+<script src="draw.js?v=1"></script>
+<script src="crew.js?v=1"></script>
+<script src="../../assets/pad.js"></script>
+<script src="../../assets/music.js"></script>
+<script src="sound.js?v=1"></script>
+<script src="../../assets/server.js"></script>
+<script src="../../assets/scores.js"></script>
+<script src="../../assets/end.js"></script>
+<script src="../../assets/together.js"></script>
+<script src="game.js?v=1"></script>
+<script src="../../assets/offline.js" data-keep="../../assets/sounds.js"></script>
+</body>
+</html>
