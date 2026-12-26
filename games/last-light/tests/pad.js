@@ -99,5 +99,15 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     await p.evaluate(function () { var s = LIGHT_GAME.sim(); s.score = 284550; s.me.x = 1500; var t = setInterval(function () { s.fuel = Math.min(s.fuel, 0.1); if (s.state !== 'driving') clearInterval(t); }, 30); }); await lean(p, 1, 0); check(await until(p, 'over'), n + ' runs dry'); await lean(p, 0, 0); await p.waitForTimeout(700); await neat(p, n + ' end screen'); await snap(p, s[0] + '-end');
     await p.context().close();
   }
+  // The High scores button on the end screen, with a pretend server.
+  for (var z of [[1106, 829, 1], [390, 844, 1], [320, 568, 1], [568, 320, 1], [1280, 800, 0]]) {
+    var w = z[0] + '×' + z[1]; p = await open(z[0], z[1], !!z[2], XBOX);
+    await p.evaluate(function () { CONVOY_SERVER.on = true; CONVOY_SERVER.known = function () { return true; }; CONVOY_SERVER.ask = function (how, where) { return Promise.resolve(where === '/runs' ? { run: 'test' } : { game: 'Last Light', kind: 'points', watched: [], offline: [] }); }; });
+    await hit(p, 0); await p.evaluate(function () { var s = LIGHT_GAME.sim(); s.score = 284550; s.me.x = 1500; var t = setInterval(function () { s.fuel = Math.min(s.fuel, 0.1); if (s.state !== 'driving') clearInterval(t); }, 30); });
+    await lean(p, 1, 0); check(await until(p, 'over'), w + ' ends'); await lean(p, 0, 0); await p.waitForTimeout(700);
+    var paint = await p.evaluate(function () { return [getComputedStyle(document.getElementById('scores-open')).color, getComputedStyle(document.getElementById('panel')).backgroundColor]; });
+    check(await p.locator('#scores-open').isVisible() && paint[0] !== paint[1], w + ' High scores can be read: ' + paint.join(' on ')); await neat(p, w + ' with High scores'); await snap(p, z[0] + '-scores');
+    await p.locator('#scores-open').click(); check(await p.locator('.scores[open]').count(), w + ' and opens'); await p.waitForTimeout(200); await snap(p, z[0] + '-scores-open'); await p.context().close();
+  }
   console.log(bad ? bad + ' problems' : 'all ok'); await b.close(); process.exit(bad ? 1 : 0);
 })();
