@@ -17,6 +17,8 @@ A party platformer with the Convoy trucks. Each round everyone picks a piece and
 
 Finishing is worth 3, being first through 1 more, and each rival your trap catches 1. Nobody scores if everybody gets through. First to 15 wins, or whoever leads after 12 rounds. A rival who falls within 2.5 seconds of touching your mud, elk or spring, or being pushed by your eagle, counts as caught. Falling off an eagle's back doesn't.
 
+An eagle’s back is four cells long, longer than its nest (`back` in `pieces.js`), and it holds a truck’s wheels: driving does nothing up there, and a jump gets you off.
+
 ## Dynamite
 
 The more pieces are on the trail, the more dynamite is on offer: a stick from 8 pieces, two from 14 and three from 20, though a trap and a helper always keep their places. From 16, one stick is a big bomb that clears 7 × 7 squares instead of 3 × 3. The numbers are `CROWDED` and `PACKED` in `rules.js`. A blocked trail always brings dynamite.
