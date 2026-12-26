@@ -2,7 +2,7 @@
 
 A first-person rally race. Five trucks race home on a road that's falling apart: it breaks up behind everyone, and half of it drops away in places ahead. You see it all from the driver's seat, and what's behind you in the mirror.
 
-Not in it yet: playing online, and a high score table.
+Not in it yet: playing online.
 
 **What being a convoy means here:** a line of trucks is faster than one alone. Tuck in behind the others, then pick your moment to pull out.
 
@@ -26,6 +26,8 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - Bridges have rails that a truck can go through. Canyon walls and snow sheds only slow you down
 - Mud and sand sometimes cover half the road. The other half is quicker
 - Rivals ease off a little when they're ahead of you, and try a little harder when they're behind
+
+Every stage has its own high score table, for the fastest time home. Points would only tie, because a rally has 30 at most. Your time can go in after each stage. Two players on one keyboard aren't on the tables, and a truck that goes down with the road has no time.
 
 There is no chance in the rules. The same driving always gives the same race.
 
@@ -76,6 +78,7 @@ Pick any vehicle in any of eight colors. Rivals drive the others, and never shar
 - `drive.js`: checks every road, then races it with good, average, clumsy and lazy players. Run it after any change to `sim.js`, `road.js` or `stages.js`. `STAGE=elephant` runs one stage
 - `play.js`: plays a whole rally on the real page at seven sizes, with keys and touches
 - `pad.js`: the same page with a pretend controller
+- `scores.js`: races that end on the high score tables, and the tables' limits. A new or changed stage needs its line in `boards.json` in convoy-scores, with a `least` about 12% under the fastest scripted time
 - `models.js`, `sound.js`: every model is solid and faces the right way, and every sound plays and stops
 - `picture.js`: makes the front page's `picture.png` from real play
 

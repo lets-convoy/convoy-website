@@ -1,7 +1,7 @@
 // No Way Back: input, screens and the frame loop. The rules are in sim.js, the pictures in draw.js.
 (function () {
   'use strict';
-  var SIM = window.HOT_SIM, ROAD = window.HOT_ROAD, STAGES = window.HOT_STAGES, SOUND = window.HOT_SOUND, PAD = window.CONVOY_PAD, $ = function (id) { return document.getElementById(id); };
+  var SIM = window.HOT_SIM, ROAD = window.HOT_ROAD, STAGES = window.HOT_STAGES, SOUND = window.HOT_SOUND, SCORES = window.CONVOY_SCORES, PAD = window.CONVOY_PAD, $ = function (id) { return document.getElementById(id); };
   var root = $('game'), canvas = $('view'), touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
   // In Trail Crew's frame the picture has to stay readable after it's drawn, because Trail Crew photographs it.
   var D = window.HOT_DRAW.create(canvas, { keep: /[?&]crew=/.test(location.search) }), END = null, room = null, roads = {};
@@ -30,6 +30,9 @@
   function score(n) { return Object.keys(got).reduce(function (a, k) { return a + got[k][n]; }, 0); }
   function standings() { return kinds.map(function (_, n) { return n; }).sort(function (a, b) { return score(b) - score(a) || a - b; }); }
   function minutes(t, fine) { t = Math.max(0, t); var m = Math.floor(t / 60), r = t - m * 60; return m + ':' + (r < 10 ? '0' : '') + (fine ? r.toFixed(1) : Math.floor(r)); }
+  // Each stage has its own high score table, of times. It listens from the start line, and only ever for the stage being driven.
+  function hundredths(t) { return Math.max(0, Math.floor(t * 100 + 1e-6)); }
+  function timed(sim) { if (!SCORES) return; if (two) { SCORES.drop(); return; } SCORES.start({ board: 'no-way-back-' + sim.stage.id, time: true, read: function () { return hundredths(sim.trucks[0].home || sim.time); } }); }
   function guest() { return !!net && !room.hosting; }
   function me() { return views[0] ? views[0].player : 0; }
 
@@ -117,7 +120,7 @@
   // buttons: { again: 'words', ... }. The rest are hidden.
   function show(title, note, buttons, part) {
     text($('title'), title); text($('note'), note); ROW.forEach(function (id) { $(id).hidden = !buttons[id]; if (buttons[id] && id !== 'games') text($(id), buttons[id]); });
-    $('room').hidden = part !== 'choose' && part !== 'lobby'; $('share').hidden = part !== 'over'; $('stages').hidden = $('pick').hidden = $('paint').hidden = $('traits').hidden = state !== 'menu'; $('table').hidden = part !== 'done'; $('keys').hidden = state !== 'menu' && state !== 'paused'; $('volume').hidden = state !== 'paused' && !peek;
+    $('room').hidden = part !== 'choose' && part !== 'lobby'; $('share').hidden = part !== 'over' && part !== 'done'; $('share').classList.toggle('stage', part === 'done'); $('stages').hidden = $('pick').hidden = $('paint').hidden = $('traits').hidden = state !== 'menu'; $('table').hidden = part !== 'done'; $('keys').hidden = state !== 'menu' && state !== 'paused'; $('volume').hidden = state !== 'paused' && !peek;
     $('panel').hidden = false; $('panel').scrollTop = 0; root.classList.add('busy'); var first = ROW.filter(function (id) { return !$(id).hidden; })[0]; if (first && part !== 'choose') $(first).focus({ preventScroll: true });
   }
   function road(i) { return roads[i] || (roads[i] = ROAD.build(STAGES[i])); }
@@ -155,12 +158,12 @@
   // Racing begins, from stage i. o: { players, kinds }
   function begin(i, o) {
     o = o || {}; from = i; got = {}; begin.players = o.players || 1; kinds = o.kinds || line(begin.players); paints = o.paints || line.paints; told = {}; moment = null;
-    END.start({ read: function () { return score(0); } }); stats('start', { level: i + 1, players: begin.players }); enter(0);
+    END.start({}); stats('start', { level: i + 1, players: begin.players }); enter(0);
   }
   // Leg n of the rally
   function enter(n) {
     var i = stageOf(n); leg = n; at = i; delete got[n]; if (n) stats('reach', { level: i + 1 }); scenery(i);
-    s = new SIM.Sim(STAGES[i], { road: road(i), players: begin.players, kinds: kinds, paints: paints.map(coat) }); notes = takeNotes(s); $('huds').textContent = ''; views = s.players.map(function (p, n) { return { player: n, truck: p.truck, fly: 1 }; });
+    s = new SIM.Sim(STAGES[i], { road: road(i), players: begin.players, kinds: kinds, paints: paints.map(coat) }); notes = takeNotes(s); timed(s); $('huds').textContent = ''; views = s.players.map(function (p, n) { return { player: n, truck: p.truck, fly: 1 }; });
     root.classList.remove('menu'); views.forEach(hud); tips = []; tipFor = 0; $('tip').hidden = true; endIn = 0; next = 0; $('touch').hidden = !touch.matches || two; owed = last = 0; held = {}; aimX = null; state = 'playing'; resume(); layout(); dials(); shout(STAGES[i].name, 1); tip(two ? 'two' : 'start');
   }
   function resume() { state = 'playing'; peek = false; $('panel').hidden = true; root.classList.remove('busy'); if (!net) last = 0; canvas.focus({ preventScroll: true }); aimMouse = false; }
@@ -172,14 +175,14 @@
   }
   // A stage has ended, one way or the other.
   function finish() {
-    var st = s.stage, me = s.trucks[0], place = s.place(0), was = best(st.id), record = !!me.home && (!was || me.home < was); got[leg] = s.trucks.map(function (_, n) { return s.points(n); }); SOUND.quiet(); endedAt = performance.now(); peek = false; letGo(); if (me.home) homeHere++;
+    var st = s.stage, me = s.trucks[0], place = s.place(0), was = best(st.id), record = !!me.home && (!was || me.home < was); got[leg] = s.trucks.map(function (_, n) { return s.points(n); }); SOUND.quiet(); endedAt = performance.now(); peek = false; letGo(); if (me.home) homeHere++; else if (SCORES) SCORES.drop();
     if (record) { var t = Object.assign({}, load('race-times', {})); t[st.id] = Math.round(me.home * 100) / 100; save('race-times', t); }
     var box = $('table'), done = leg + 1 >= LEGS, table = standings(); box.textContent = '';
     table.forEach(function (n, i) { var tr = make('tr', n < begin.players ? 'mine' : ''), k = SIM.TRUCKS[kinds[n]]; [NTH[i + 1], '', '+' + got[leg][n], score(n)].forEach(function (c, j) { var td = make('td'); if (j === 1) { td.innerHTML = icon(k.id, paints[n]); td.appendChild(document.createTextNode(n < begin.players ? (two ? (n ? 'Right' : 'Left') : 'You') : PAINTS[paints[n]][0])); } else td.textContent = c; tr.appendChild(td); }); box.appendChild(tr); });
     var how = me.out ? 'The road went, and you went with it. No points here.' : 'You came ' + NTH[place] + ' in ' + minutes(me.home, true) + '.' + (record && was ? ' That’s your best time here.' : was && !record ? ' Your best is ' + minutes(was, true) + '.' : '');
-    if (!done) { state = 'done'; var n = STAGES[stageOf(leg + 1)]; show(two ? 'Stage done' : me.out ? 'Road’s gone' : place === 1 ? 'First home!' : NTH[place] + ' place', (two ? '' : how + '\n') + 'Next is ' + n.name + '. ' + n.about, { again: 'Next stage', restart: 'Race it again', leave: 'Menu' }, 'done'); return; }
+    if (!done) { state = 'done'; if (SCORES && me.home) SCORES.finish(hundredths(me.home)); var n = STAGES[stageOf(leg + 1)]; show(two ? 'Stage done' : me.out ? 'Road’s gone' : place === 1 ? 'First home!' : NTH[place] + ' place', (two ? '' : how + '\n') + 'Next is ' + n.name + '. ' + n.about, { again: 'Next stage', restart: 'Race it again', leave: 'Menu' }, 'done'); return; }
     state = 'over'; var won = table[0] < begin.players, total = score(0), key = 'best-race', b = +load(key, 0) || 0, top = !two && total > b; if (top) save(key, total);
-    stats('end', won ? 'won' : 'lost'); END.show({ score: total, record: top, places: Object.keys(got).map(function (k) { return got[k][0]; }), overall: table.indexOf(0) + 1 });
+    stats('end', won ? 'won' : 'lost'); END.show({ value: hundredths(me.home || 0), score: total, record: top, places: Object.keys(got).map(function (k) { return got[k][0]; }), overall: table.indexOf(0) + 1 });
     show(two ? (table[0] > 1 ? PAINTS[paints[table[0]]][0] + ' wins it' : table[0] ? 'Right wins it!' : 'Left wins it!') : won ? 'You won it!' : NTH[table.indexOf(0) + 1] + ' overall', two ? 'That’s every stage.' : how, { again: 'Race again', restart: 'Redo this stage', leave: 'Menu' }, 'over'); $('table').hidden = false; if (won) SOUND.won();
   }
   // Phones get the whole screen. A mouse needs no such thing.
