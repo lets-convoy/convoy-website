@@ -4,7 +4,7 @@
 // game.js decides what the messages mean. This file only gets them there.
 window.BAD_ROAD_NET = (function () {
   'use strict';
-  var PREFIX = 'letsconvoy-bad-road-', VERSION = 7; // raise VERSION when the messages change
+  var PREFIX = 'letsconvoy-bad-road-', VERSION = 8; // raise VERSION when the messages change
   var LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', SERVER = window.CONVOY_SERVER || { meet: function () { return { letters: LETTERS, options: {} }; } }, place = null, MAX = 3;    // no vowels, so no words; at most three guests
   var PATIENCE = 600000, QUIET = 15000, ASIDE = 60000, LOBBY = 8000; // how long to wait for a silent device, for one whose page is in the background, and for the host before a game
   var peer = null, conns = [], on = {}, hosting = false, code = '', beat = 0, live = 0, joined = false, token = '', hid = 0;

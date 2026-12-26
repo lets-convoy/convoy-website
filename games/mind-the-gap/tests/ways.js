@@ -26,6 +26,8 @@ check(flight('alpine').tall > 60 && flight('night').tall > 80 && flight('redrock
 // Eagles: you can stand on one and be carried, and one flying at you pushes you along.
 function ledge(turn, x) { var T = { name: 'Test', theme: 'alpine', start: [2, 20], finish: 46, water: 27, ground: [[-10, 20, 30], [30, 20, 40]], slabs: [], slopes: [] }, f = P.fit(T, [], 'eagle', x, 18, turn); if (!f.ok) throw new Error(f.why); return P.world(T, [Object.assign({ id: 5, owner: 0 }, f)]); }
 var ride = drive(ledge(0, 10), 440, 20 * C - 52 - 34, 3.5, stay); check(!ride.t.dead && ride.t.x > 780 && ride.t.y < G - 30, 'an eagle carries a truck out over the gap, to ' + Math.round(ride.t.x));
+var held = drive(ledge(0, 10), 440, 20 * C - 52 - 34, 3.5, go); check(!held.t.dead && Math.abs(held.t.x - ride.t.x) < 20, 'holding forward doesn’t drive off its back');
+var off = drive(ledge(0, 10), 440, 20 * C - 52 - 34, 3.5, function (t) { return [1, t.t > 2]; }); check(off.jumps === 1 && off.t.x > ride.t.x, 'but a jump gets off');
 var shoved = drive(ledge(0, 10), 600, G, 6, stay); check(shoved.t.dead === 'fell' && shoved.t.killer && shoved.t.killer.kind === 'eagle', 'an eagle pushes a parked truck off a ledge, and gets the credit');
 var fight = drive(ledge(1, 36), 1300, G, 4, go); check(fight.t.dead === 'fell' && fight.t.killer, 'full throttle can’t hold one back');
 // Launchers take turns, but a round starts with nothing in the air, and every shot sets off from its launcher.
