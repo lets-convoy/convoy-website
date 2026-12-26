@@ -98,7 +98,7 @@ window.HOT_LAND = (function () {
     function put(i, x, y) { return [road.x[i] + Math.cos(road.th[i]) * x, road.y[i] + y, road.z[i] + Math.sin(road.th[i]) * x]; }
     function quad(a, b, cc, d, color) { v.push(a[0], a[1], a[2], b[0], b[1], b[2], cc[0], cc[1], cc[2], a[0], a[1], a[2], cc[0], cc[1], cc[2], d[0], d[1], d[2]); c.push(color, color); }
 
-    return { look: L, items: items, sky: sky(L, stage), low: low, glow: GLOW, thing: thing };
+    return { look: L, items: items, sky: sky(L, stage), low: low, glow: GLOW, thing: thing, height: function (x, z) { return height(x, z).h; } };
   }
 
   // Everything too far away to ever reach: a sun, and three rows of mountains, the farthest palest. They turn with you but never come closer.

@@ -36,7 +36,8 @@ window.HOT_DRAW = (function () {
       if (!calm) y += l.bob;
       if (t.down > 0) { // Over it goes. Down the mountain if there's a drop, into the bushes if there isn't.
         var p = 1 - t.down / SIM.ROLL, side = Math.sign(x) || 1, out = t.lost === 'drop' ? 1 : t.lost === 'bushes' ? 0.5 : 0.12;
-        x += side * out * 16 * p; y += Math.abs(Math.sin(Math.min(1, p * 1.2) * Math.PI * 2)) * 1.6 * (1 - p) - (t.lost === 'drop' ? p * p * 22 : 0); roll += side * ease(p * 1.15) * Math.PI * (t.lost === 'drop' ? 6 : 4); yaw += p * side * 1.2; y += 0.5 * Math.sin(Math.min(1, p) * Math.PI);
+        x += side * out * 20 * p; y += Math.abs(Math.sin(Math.min(1, p * 1.2) * Math.PI * 2)) * 1.6 * (1 - p) - (t.lost === 'drop' ? p * p * 22 : 0); roll += side * ease(p * 1.15) * Math.PI * (t.lost === 'drop' ? 6 : 4); yaw += p * side * 1.2; y += 0.5 * Math.sin(Math.min(1, p) * Math.PI);
+        if (Math.abs(x) > at.w + 1) y = Math.max(y, land.height(at.x + Math.cos(at.th) * x, at.z + Math.sin(at.th) * x) + 0.7); // Down the slope, not into it
       }
       return { x: at.x + Math.cos(at.th) * x, y: y, z: at.z + Math.sin(at.th) * x, yaw: yaw, pitch: pitch, roll: roll, road: at.th };
     }
@@ -73,7 +74,7 @@ window.HOT_DRAW = (function () {
     function eye(s, v, o) {
       var t = s.trucks[v.truck], p = pose(t, o.calm), m = model(t.kind.id), inside = true, e;
       if (t.down > 0 || t.home && !o.inside) { // Watching from behind
-        inside = false; road.at(Math.max(4, t.s - (t.home ? 9 : 10)), at); var hx = clamp(t.x * 0.5, -3, 3), dx, dz; e = { x: at.x + Math.cos(at.th) * hx, y: Math.max(at.y, t.home ? 0 : -999) + 3.6, z: at.z + Math.sin(at.th) * hx };
+        inside = false; road.at(Math.max(4, t.s - (t.home ? 9 : 10)), at); var hx = clamp(t.x * 0.5, -3, 3), dx, dz; e = { x: at.x + Math.cos(at.th) * hx, y: Math.max(at.y, t.home ? 0 : -999) + (t.lost === 'drop' && !t.home ? 7 : 3.6), z: at.z + Math.sin(at.th) * hx };
         dx = p.x - e.x; dz = p.z - e.z; e.yaw = Math.atan2(dx, -dz); e.pitch = Math.atan2(Math.max(p.y, at.y - 9) + 0.8 - e.y, Math.hypot(dx, dz)); e.roll = 0;
       } else {
         var a = M.pose(p.x, p.y, p.z, p.yaw, p.pitch, p.roll), q = M.point(a, m.eye[0], m.eye[1], m.eye[2]), ahead = road.get('th', t.s + 9 + t.v * 0.45) - p.road - t.head;
