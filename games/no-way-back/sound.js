@@ -17,6 +17,7 @@ window.HOT_SOUND = (function () {
     sand: { loop: 'dirt', gain: 0.27, rate: 0.72, cut: 1500 }, mud: { loop: 'dirt', gain: 0.3, rate: 0.5, cut: 1000 },
     wood: { loop: 'dirt', gain: 0.36, rate: 0.55, cut: 850 },
     snow: { loop: 'snow', gain: 0.26, rate: 1, cut: 4500 }, ice: { loop: 'snow', gain: 0.17, rate: 1.35, cut: 8000 },
+    scree: { loop: 'dirt', gain: 0.34, rate: 1.22, cut: 7500 }, powder: { loop: 'snow', gain: 0.36, rate: 0.62, cut: 2200 }, deep: { loop: 'river', gain: 0.5, rate: 0.85, cut: 3600 },
     water: { loop: 'river', gain: 0.34, rate: 1.1, cut: 6000 }
   };
 

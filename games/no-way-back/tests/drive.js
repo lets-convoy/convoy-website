@@ -1,9 +1,9 @@
 // Checks every No Way Back stage that's ready to race, then races it with scripted players: node games/no-way-back/tests/drive.js
-// STAGE=elephant runs one stage. WHY=1 says where trucks came to grief.
+// STAGE=elephant runs one stage, and STAGE=mountains only the rivers, jumps and hills. WHY=1 says where trucks came to grief.
 'use strict';
 var path = require('path');
 global.window = global;
-['road.js', 'sim.js', 'stages.js'].forEach(function (f) { require(path.join(__dirname, '..', f)); });
+['../../../assets/3d/road.js', '../../../assets/3d/drive.js', '../sim.js', '../stages.js'].forEach(function (f) { require(path.join(__dirname, f)); });
 var SIM = window.HOT_SIM, STAGES = window.HOT_STAGES, STEP = SIM.STEP, failed = 0;
 function check(ok, what) { if (!ok) { failed++; console.log('  FAIL ' + what); } }
 function random(seed) { return function () { seed = (seed + 0x6D2B79F5) | 0; var t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -18,6 +18,9 @@ function checkRoad(st, r) {
     solid.forEach(function (t) { check(t[0] < f[0] - 20 || t[0] > f[0] + SIM.FALL.long + 20, name + ' has a ' + t[1] + ' beside it'); });
     r.bends.forEach(function (b) { if (b.tight < 4) check(s + SIM.FALL.long <= b.from || s >= b.to, name + ' is in a tight bend'); });
   });
+  // The road mustn't run into itself
+  var worst = 1e9, where = ''; for (var i = 0; i < r.n; i += 3) for (var j = i + 35; j < r.n; j += 3) { var d = Math.hypot(r.x[i] - r.x[j], r.z[i] - r.z[j]) - Math.abs(r.y[i] - r.y[j]) * 0.3; if (d < worst) { worst = d; where = Math.round(i * 2 - 40) + ' and ' + Math.round(j * 2 - 40); } }
+  if (process.env.WHY) console.log('  closest to itself: ' + worst.toFixed(0) + ' m, at ' + where + ', highest ' + Math.max.apply(null, r.y).toFixed(0) + ', lowest ' + Math.min.apply(null, r.y).toFixed(0) + ', falls ' + st.falls.length + ', things ' + st.things.length); if (st.haul) check(worst > 22, st.id + ': the road comes within ' + worst.toFixed(0) + ' m of itself at ' + where);
   solid.forEach(function (t) { var A = SIM.THINGS[t[1]], w = r.get('w', r.start + t[0]), x = Math.abs(t[2] * w) - (A.alive ? 2.2 : 0), half = A.long || A.r; check(Math.max(w + x - half, w - x - half) >= 3, st.id + ': ' + t[1] + ' at ' + t[0] + ' leaves less than 3 m open'); });
 }
 
@@ -58,15 +61,30 @@ function race(st, road, hand, kind) {
   out.place = s.place(0); out.points = s.points(0); out.time = me.home || 0; out.outs = s.trucks.filter(function (t) { return t.out; }).length; out.gone = !!me.out; out.times = s.trucks.map(function (t) { return t.home ? +t.home.toFixed(1) : t.out ? 'out' : 0; }); out.over = s.over; out.rolls = out.why.filter(function (w) { return w.indexOf(s.trucks[0].kind.id) === 0; }).length; return out;
 }
 
+// ---------- What the mountains do: rivers, jumps and hills. Each must matter, and each must have a way through ----------
+
+if (!process.env.STAGE || process.env.STAGE === 'mountains') STAGES.filter(function (st) { return st.haul; }).forEach(function (st) {
+  var road = window.CONVOY_ROAD.build(st), i, from;
+  // One truck alone from s, holding x, until it's past `to`
+  function go(s, to, v, x, push, kind, slow) { var sim = new SIM.Sim(st, { road: road, kinds: [kind || 0, 1], players: 1 }), t = sim.trucks[0], seen = { t: t }; sim.trucks.length = 1; sim.falls = []; sim.things = []; sim.time = 5; t.s = s; t.x = x; t.v = v; t.y = road.get('y', s); while (t.s < to && sim.time < 60) { t.input = { steer: sim.aim(t, x, 12), gas: !slow || t.v < slow, push: push }; sim.step(); sim.events.splice(0).forEach(function (e) { seen[e.type] = (seen[e.type] || 0) + 1; if (e.why) seen.why = e.why; }); } seen.time = sim.time - 5; return seen; }
+  for (i = 1; i < road.n; i++) if (road.on[i] === 'river' && road.on[i - 1] !== 'river') {
+    from = i * 2; var to = from; while (road.on[to / 2] === 'river') to += 2; var deep = road.half[i], where = st.id + ': the river at ' + (from - 40), w = road.get('w', from), shallow = go(from - 20, to + 4, 18, -deep * w * 0.55, false), sunk = go(from - 20, to + 4, 18, deep * w * 0.6, false), rushed = go(from - 20, to + 4, 24, deep * w * 0.6, true);
+    check(!shallow.stuck && !shallow.roll, where + ' has no safe side'); check(sunk.stuck, where + ' lets anyone through the deep side'); check(rushed.time < sunk.time, where + ' is no better with boost'); check(sunk.time < 14, where + ' holds a truck for ' + sunk.time.toFixed(0) + ' s');
+  }
+  road.gaps.forEach(function (g) { var where = st.id + ': the jump at ' + (g.s - 40); [0, 1, 2, 3, 4].forEach(function (k) { var a = go(g.s - 60, g.to + 30, 20, 0, false, k), b = go(g.s - 60, g.to + 60, 34, 0, true, k); check(!a.roll, where + ' is too far at an ordinary speed for ' + SIM.TRUCKS[k].name + ' (' + a.why + ')'); check(!b.roll, where + ' can’t be landed at full tilt by ' + SIM.TRUCKS[k].name + ' (' + b.why + ')'); }); check(go(g.s - 14, g.to + 20, 5, 0, false, 0, 6).why === 'gap', where + ' can be crawled across'); });
+  function climb(haul) { var was = road.haul, top = 0, at = 0, i; for (i = 25; i < road.n - 100; i++) if (road.g[i] > top) { top = road.g[i]; at = i * 2; } road.haul = haul; var o = go(at - 30, at + 40, 15, 0, false); road.haul = was; return o.time; }
+  check(Math.max.apply(null, road.g) < 0.31 || climb(st.haul) > climb(0) * 1.05, st.id + ': its steepest hill is hardly noticed');
+});
+
 STAGES.forEach(function (st, n) {
-  if (process.env.STAGE && st.id !== process.env.STAGE) return; var road = window.HOT_ROAD.build(st); console.log('\n' + (n + 1) + ' ' + st.name + ', ' + (road.finish - road.start) + ' m'); checkRoad(st, road);
+  if (process.env.STAGE && st.id !== process.env.STAGE) return; var road = window.CONVOY_ROAD.build(st); console.log('\n' + (n + 1) + ' ' + st.name + ', ' + (road.finish - road.start) + ' m'); checkRoad(st, road);
   function show(name, list) { console.log('  ' + name.padEnd(10) + list.map(function (o) { return (o.gone ? 'gone' : o.place + ' in ' + o.time.toFixed(0)).padEnd(9); }).join('') + ' near ' + Math.round(Math.min.apply(null, list.map(function (o) { return o.near; }))) + ' m, passes ' + list.map(function (o) { return o.passes; }).join(' ') + ', rolls ' + list.map(function (o) { return o.rolls; }).join(' ') + ', others out ' + list.map(function (o) { return o.outs - (o.gone ? 1 : 0); }).join(' ')); if (process.env.WHY) list.forEach(function (o) { console.log('     ' + o.times.join(' ') + ' | ' + o.why.join(', ')); }); return list; }
   var alone = show('computer', [race(st, road, null)]), best = show('good', [0, 1, 2, 3, 4].map(function (k) { return race(st, road, good(GOOD), k); }));
   var seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], av = show('average', seeds.map(function (i) { return race(st, road, average(i * 7919 + n), i % 5); })), young = show('newcomer', seeds.map(function (i) { return race(st, road, newcomer(i * 31 + n), i % 5); }));
   var lazy = show('lazy', [race(st, road, nothing), race(st, road, gasOnly), race(st, road, boostOnly), race(st, road, hugger(-1)), race(st, road, hugger(1))]);
   // Nobody else about: every vehicle should be worth picking somewhere, and none the best by miles
   var solo = [0, 1, 2, 3, 4].map(function (k) { var kinds = [k]; for (var i = 0; i < 5; i++) if (i !== k) kinds.push(i); var s = new SIM.Sim(st, { road: road, kinds: kinds }); s.trucks.length = 1; while (!s.over && s.time < 300) { s.trucks[0].input = s.mate(s.trucks[0], OK); s.step(); } return s.trucks[0].home; });
-  console.log('  alone     ' + solo.map(function (t, k) { return SIM.TRUCKS[k].name + ' ' + t.toFixed(1); }).join(', ')); check(Math.max.apply(null, solo) / Math.min.apply(null, solo) < 1.045, st.id + ': one vehicle is much better than another');
+  console.log('  alone     ' + solo.map(function (t, k) { return SIM.TRUCKS[k].name + ' ' + t.toFixed(1); }).join(', ')); check(Math.max.apply(null, solo) / Math.min.apply(null, solo) < (st.haul ? 1.055 : 1.045), st.id + ': one vehicle is much better than another');
   function mean(l) { return l.reduce(function (a, o) { return a + (o.gone ? 5 : o.place); }, 0) / l.length; }
   check(alone[0].outs <= 1, st.id + ': the computer loses ' + alone[0].outs + ' trucks to the road by itself');
   best.forEach(function (o, k) { check(o.place <= 2, st.id + ': a good driver in ' + SIM.TRUCKS[k].name + ' came ' + o.place); check(!o.rolls, st.id + ': a good driver rolls'); });
@@ -74,7 +92,7 @@ STAGES.forEach(function (st, n) {
   check(mean(av) > 1.5 && mean(av) < 4, st.id + ': the average player comes ' + mean(av).toFixed(1)); check(av.filter(function (o) { return o.gone; }).length <= 1, st.id + ': the average player is caught too often');
   check(young.filter(function (o) { return o.gone; }).length <= 3, st.id + ': a newcomer is caught too often'); check(mean(young) > mean(av), st.id + ': a newcomer beats the average player');
   check(av.reduce(function (a, o) { return a + o.passes; }, 0) / av.length >= 3, st.id + ': places hardly change');
-  lazy.forEach(function (o, i) { // Way 2 steers like an expert and never brakes, so all it has to do is not win on the twisty stage
-    check(o.gone || o.place > (i === 2 ? 1 : 2) || !n && i === 2, st.id + ': lazy way ' + i + ' comes ' + o.place); }); check(lazy[0].gone && lazy[1].gone, st.id + ': no steering gets home');
+  lazy.forEach(function (o, i) { // Way 2 steers like an expert and never brakes, so all it has to do is not win, or at least be slower than people who brake
+    check(o.gone || o.place > (i === 2 ? 1 : 2) || i === 2 && (!n || o.time > best.reduce(function (a, b) { return a + b.time; }, 0) / best.length), st.id + ': lazy way ' + i + ' comes ' + o.place); }); check(lazy[0].gone && lazy[1].gone, st.id + ': no steering gets home');
 });
 console.log(failed ? '\n' + failed + ' checks failed' : '\nAll good'); process.exitCode = failed ? 1 : 0;

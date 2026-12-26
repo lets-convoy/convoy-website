@@ -1,7 +1,7 @@
 // Real races end on the high score tables: node games/no-way-back/tests/scores.js [folder for pictures] (needs Playwright, takes about two minutes)
 // Uses a small stand-in that believes times by the same rules as the real server (hear() in convoy-scores/scores.go). PLAY=http://localhost:8099 uses the real one.
 const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright'), root = path.join(__dirname, '../../..'), out = process.argv[2];
-global.window = global; ['road.js', 'sim.js', 'stages.js'].forEach(f => require(path.join(__dirname, '..', f)));
+global.window = global; ['assets/3d/road.js', 'assets/3d/drive.js', 'games/no-way-back/sim.js', 'games/no-way-back/stages.js'].forEach(f => require(path.join(root, f)));
 // These belong in boards.json in the convoy-scores repository. least: hundredths of a second nobody can beat.
 const LEAST = { cottonwood: 5900, elephant: 8300, rubicon: 8900, glamis: 8900, longcanyon: 8700, blackbear: 10300, dusy: 10600 };
 const BOARDS = HOT_STAGES.map(s => ({ id: 'no-way-back-' + s.id, game: 'No Way Back', name: s.name, kind: 'time', least: LEAST[s.id], most: 60000, speed: 1 }));
@@ -10,7 +10,7 @@ const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 
 const check = (ok, w, more) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + w + (ok ? '' : ' ' + JSON.stringify(more))); }, wait = ms => new Promise(r => setTimeout(r, ms));
 // The limits: a perfect driver with an empty road can't get near one
 HOT_STAGES.forEach(st => {
-  const road = HOT_ROAD.build(st); let best = 1e9;
+  const road = CONVOY_ROAD.build(st); let best = 1e9;
   for (let k = 0; k < 5; k++) for (const bend of [0.9, 1, 1.1]) { const s = new HOT_SIM.Sim(st, { road, kinds: [k], players: 1 }), t = s.trucks[0]; s.trucks.length = 1; while (!s.over && s.time < 300) { t.input = s.mate(t, { pace: 1.3, bend, alone: true }); s.step(); } if (t.home) best = Math.min(best, t.home); }
   const room = 1 - LEAST[st.id] / best / 100; check(room > 0.08 && room < 0.2, st.name + ': the fastest script takes ' + best.toFixed(1) + ' s, and the limit is ' + Math.round(room * 100) + '% under it');
 });

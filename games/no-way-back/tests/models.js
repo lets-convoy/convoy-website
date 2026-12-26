@@ -1,7 +1,7 @@
 // Checks every model: node games/no-way-back/tests/models.js
 global.window = global;
-require('../models.js');
-var M = window.HOT_MODELS, failed = 0, counts = [];
+require('../../../assets/3d/models.js');
+var M = window.CONVOY_MODELS, failed = 0, counts = [];
 function ok(pass, what) { if (!pass) { failed++; console.log('FAIL ' + what); } }
 
 function bounds(m) {

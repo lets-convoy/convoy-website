@@ -9,9 +9,7 @@
 //   crumble: metres a second the road breaks up at, behind everyone. A stage without falls isn't ready to race yet, so it's left out
 window.HOT_STAGES = (function () {
   'use strict';
-  // S(metres, climb): a straight. B(radius at its tightest, degrees, climb): a bend. The length makes the radius come out right.
-  function S(len, climb, o) { return [len, 0, climb || 0, o]; }
-  function B(radius, deg, climb, o) { return [Math.round(radius * Math.abs(deg) * Math.PI / 135), deg, climb || 0, o]; }
+  var S = window.CONVOY_ROAD.S, B = window.CONVOY_ROAD.B, JUMP = window.CONVOY_ROAD.JUMP;
   // Snow poles just off the outside of every bend that is on snow or ice, to show which way it goes
   function posts(stage) {
     var from = 0;
@@ -101,6 +99,112 @@ window.HOT_STAGES = (function () {
     ],
     things: [[100, 'rock', 0.6], [156, 'log', -0.6], [345, 'rock', 0.6], [480, 'log', 0.6], [640, 'elk', 0], [955, 'log', 0.6], [1052, 'rock', -0.6], [1260, 'rock', 0.6], [1350, 'log', -0.6], [1540, 'rock', 0.6], [1785, 'rock', -0.6], [1918, 'rock', -0.6], [2260, 'log', 0.6], [2340, 'rock', -0.6], [2420, 'rock', 0.6], [2570, 'rock', -0.6], [2645, 'log', 0.6], [2800, 'log', -0.6], [2985, 'rock', 0.6], [3050, 'elk', 0], [3300, 'log', -0.6], [3400, 'rock', 0.6], [3500, 'rock', -0.6]]
   }
+  ];
+
+  // The newer circuits are proper mountains: `haul` makes hills pull. Their rocks and falls are laid out by `strew`.
+  function R(len, half, flow, climb) { return S(len, climb || 0, { on: 'river', half: half, flow: flow }); } // a river, deep on one half, that pushes you sideways
+  function more(id, name, about, look, o, road) { var st = { id: id, name: name, about: about, look: look, things: [], falls: [], haul: 1.9, sharp: 4, road: road }; Object.keys(o).forEach(function (k) { st[k] = o[k]; }); stages.push(strew(st)); }
+
+  // ---------- High Country: up over the tundra, along the shelf, and straight down the other side ----------
+  more('imogene', 'Imogene Pass', 'Straight up. Get a run at it.', 'alpine', { calm: 0.91, bare: [1938], crumble: 14, litter: ['rock', 'rock', 'log'], fallen: 5, elk: 1 }, [
+    S(140,10,{wide:5.5}), B(70,55,8), S(90,24), B(30,-95,10,{drop:1}), S(120,38,{drop:0}), S(40,2), B(26,125,12,{drop:-1}), S(110,34,{drop:0,on:'scree'}), B(28,-120,12,{drop:1}), S(100,31,{on:'scree'}), B(60,40,6,{drop:0}),
+    S(90,30), S(60,2,{drop:2}), B(90,-50,-4), S(110,-34,{drop:0}), B(30,100,-10,{drop:-1}), S(120,-36,{on:'scree',drop:0}), B(26,-125,-12,{drop:1}), S(110,-30,{drop:0}), S(24,0,{on:'water'}), S(70,20), B(40,80,4), S(130,-32), B(55,-70,-8,{drop:1}), S(110,-22,{drop:0}), B(90,50,-4), S(130,0)
+  ]);
+  more('engineer', 'Engineer Pass', 'The road along the top. Some of it is missing.', 'summit', { calm: 0.89, bare: [867], crumble: 15.5, litter: ['rock'], fallen: 5 }, [
+    S(130,20,{wide:5.5}), B(50,-70,10,{drop:1}), S(100,24,{drop:0,on:'scree'}), B(45,75,8), S(90,4,{drop:2,wide:6}), ...JUMP(14, 0.2, 3), S(110,-6,{drop:0}), B(100,-45,-3), S(70,-18), S(80,24), B(80,60,4), S(100,6), B(46,-90,-6,{drop:1}),
+    S(90,-28,{on:'scree',drop:0}), S(100,30), B(60,60,4,{drop:2}), S(70,2), ...JUMP(16, 0.22, 3), S(120,-10,{drop:0}), S(60,-2), B(90,-70,-6), S(110,-34), B(30,105,-9,{drop:-1}), S(120,-34,{on:'scree',drop:0}), B(50,-60,-6), S(140,-6)
+  ]);
+  more('ophir', 'Ophir Pass', 'All the way down on loose rock. The brakes will have opinions.', 'talus', { on: 'scree', calm: 0.88, bare: [1110, 1860], crumble: 14.5, litter: ['rock'], fallen: 5 }, [
+    S(120,14,{wide:5.5}), B(60,50,4), S(80,-22), B(32,-110,-10,{drop:1}), S(120,-40,{drop:0}), B(34,130,-12,{drop:-1}), S(100,-32,{drop:0}), B(26,-135,-12,{drop:1}), S(120,-40,{drop:0}), B(50,70,-6), S(90,18,{on:'gravel'}), S(60,-16), S(50,-6),
+    B(36,-90,-10,{drop:1}), S(130,-44,{drop:0}), B(28,120,-12,{drop:-1}), S(110,-36,{drop:0}), B(28,-125,-12,{drop:1}), S(70,-10,{drop:0}), ...JUMP(12, 0.18, 4), S(60,-16), B(60,80,-8), S(130,-38), B(70,-60,-8), S(80,-10,{on:'gravel'}), B(90,40,-2,{on:'gravel'}), S(120,0,{on:'gravel'})
+  ]);
+
+  // ---------- High Water: rivers that take you with them ----------
+  more('slate', 'Slate River', 'The road crosses it five times. Keep to the pale water.', 'aspens', { calm: 0.9, bare: [1987], crumble: 14, litter: ['log', 'rock'], fallen: 4, elk: 1 }, [
+    S(140,4,{wide:6}), B(80,50,-4), S(60,-10), R(46,1,2), S(60,12), B(40,-80,6), S(100,8), B(60,60,-6), S(80,-16), R(44,-1,-2.4), S(70,14), B(35,90,8,{drop:-1}), S(90,16,{drop:0}), B(35,-95,-4,{drop:1}), S(90,-24,{drop:0}), R(44,1,2.6), S(50,4),
+    B(70,-50,2), S(110,6), B(45,85,-6), S(80,-14), R(50,-1,-2.6), S(70,16), B(50,-75,6), S(90,12), S(80,-22), B(90,40,-2), S(40,-4), R(50,1,3), S(60,10), B(60,-60,2), S(130,0)
+  ]);
+  more('medano', 'Medano Creek', 'Half beach, half river, and nobody knows which half.', 'creek', { on: 'sand', calm: 0.905, bare: [2280, 1160, 2168, 577], crumble: 13.5, litter: ['log', 'rock'], fallen: 4, sharp: 3 }, [
+    S(130,2,{wide:7}), B(110,45,0), S(70,12), S(70,-13), R(60,-1,-2), S(60,2), B(32,-85,2), S(60,11), S(60,-12), R(50,1,2.4), S(30,0), R(50,-1,-2.4), S(60,6), B(80,70,2,{on:'gravel'}), S(90,20,{on:'gravel'}), S(80,-20), B(50,-90,0,{on:'gravel'}),
+    S(70,3), R(70,1,2), S(70,10), B(100,60,4), S(70,14), S(70,-18), R(50,-1,-3), S(20,0), R(50,1,3), S(70,8), B(30,-90,4), S(80,16), S(90,-20), B(90,60,0), S(130,0)
+  ]);
+  more('blackcanyon', 'Black Canyon', 'The river has the canyon floor. You can have it when it’s finished.', 'storm', { calm: 0.92, crumble: 13.5, litter: ['rock', 'log'], fallen: 4 }, [
+    S(120,4,{wide:5.5}), B(50,-60,-6), S(110,-36), B(30,110,-10,{drop:-1}), S(100,-32,{drop:0}), B(30,-105,-8,{drop:1}), S(70,-6,{drop:0,wall:1}), R(48,1,2.8), S(60,2), B(45,70,0), S(60,0,{on:'mud',half:-1}), B(45,-75,0), R(50,-1,-3), S(70,2), B(60,60,2,{on:'mud'}), S(60,3),
+    R(56,1,2.6), S(50,4,{wall:0}), B(32,-100,10,{drop:1}), S(100,34,{drop:0}), B(28,115,12,{drop:-1}), S(100,32,{drop:0,on:'mud',half:1}), S(72,0,{bridge:true}), S(50,2), B(60,-70,-4), S(120,-36), B(50,65,-6), S(40,-4), R(44,-1,-3), S(60,8), S(130,0)
+  ]);
+
+  // ---------- Big Air: slickrock fins with gaps between them ----------
+  more('fins', 'Fins and Things', 'Up a fin, off the end, onto the next one.', 'slickrock', { on: 'rock', calm: 0.88, bare: [1300, 330, 1390], crumble: 16.5, litter: ['rock'], fallen: 4, sharp: 3 }, [
+    S(130,4,{wide:6}), B(80,50,4), S(60,16), S(80,-10), ...JUMP(12, 0.2, 2), S(100,0), B(60,-90,0), S(60,18,{drop:2}), S(60,4), ...JUMP(16, 0.2, 3), S(70,-12,{drop:0}), B(70,80,2), S(100,6), S(50,14), S(50,-14), S(50,14), S(60,-16), S(80,0), B(46,-100,2),
+    S(80,20), S(70,2), ...JUMP(20, 0.24, 4), S(80,-14), B(60,70,0), S(120,10,{on:'sand'}), B(90,-60,4), S(60,16), S(40,0), ...JUMP(16, 0.2, 3), S(80,-10), B(60,60,-4), S(130,0)
+  ]);
+  more('potato', 'Potato Salad Hill', 'Short, steep and famous for the noises trucks make on it.', 'redrock', { on: 'rock', calm: 0.9, bare: [1047, 1998], crumble: 14, litter: ['rock'], fallen: 5, sharp: 3 }, [
+    S(140,2,{wide:6}), S(60,24), S(40,0), S(60,-22), B(40,80,0), S(70,4), S(70,30), S(70,0), B(30,-110,-8,{drop:1}), S(70,-26,{drop:0}), S(60,2,{on:'sand'}), B(60,60,2), S(80,34), S(30,0), S(80,-32), B(28,115,0), S(90,6),
+    S(60,24), ...JUMP(12, 0.16, 5), S(60,-18), B(35,-100,0), S(80,4,{on:'sand',half:1}), S(70,30), S(60,2), B(45,-60,2,{drop:2}), S(70,2), B(45,70,-4), S(90,-36,{drop:0}), B(70,50,-2), S(60,22), S(60,-22), S(40,0), B(50,-60,0), S(140,0)
+  ]);
+  more('poison', 'Poison Spider Mesa', 'It ends with a jump. Everything else is a run-up.', 'dusk', { on: 'rock', calm: 0.95, bare: [1297], crumble: 15.5, litter: ['rock'], fallen: 5, arches: [], sharp: 4 }, [
+    S(120,10,{wide:5.5}), B(40,85,8), S(100,30), B(26,-130,10,{drop:1}), S(100,30,{drop:0}), B(26,130,10,{drop:-1}), S(90,26,{drop:0}), B(50,-70,4), S(110,6,{on:'sand'}), S(60,4,{drop:2}), ...JUMP(16, 0.2, 2), S(80,-4), B(60,-65,0,{drop:0}), S(80,16), S(80,-20,{on:'sand'}),
+    B(40,95,2), S(100,8,{wall:1}), B(45,-75,4), S(70,4,{wall:0}), B(60,60,4,{drop:1}), S(110,20,{drop:0}), B(40,-80,0), S(140,-10,{wide:6.5}), ...JUMP(26, 0.28, 8), S(100,-26), B(90,45,-4), S(140,0)
+  ]);
+
+  // ---------- Deep Winter: powder, ice, and hills that want neither ----------
+  more('redcone', 'Red Cone', 'Deep powder on one side, a deep drop on the other.', 'powder', { on: 'snow', calm: 0.88, crumble: 12.5, litter: ['rock', 'log'], fallen: 5, elk: 1 }, [
+    S(140,8,{wide:6}), B(70,55,6), S(90,16,{on:'powder',half:1}), B(40,-85,8), S(110,26), S(60,2), B(34,105,8,{drop:-1}), S(100,24,{drop:0}), S(80,2,{on:'powder',half:-1}), B(36,-100,8,{drop:1}), S(90,22,{drop:0}), B(80,50,2), S(110,2,{drop:2}), S(50,-2,{on:'ice'}),
+    S(110,-26,{drop:0}), B(45,80,-6), S(90,-14,{on:'powder',half:1}), B(40,-95,-8,{drop:1}), S(110,-28,{drop:0}), B(40,90,-8,{drop:-1}), S(80,-10,{drop:0,on:'powder',half:-1}), S(60,14), B(60,-65,0), S(100,-22), B(80,50,-4), S(130,0)
+  ]);
+  more('mirror', 'Mirror Lake', 'Straight across, before it thaws. It’s thawing.', 'frozen', { on: 'snow', calm: 0.95, bare: [698], crumble: 13.5, litter: ['log', 'rock'], fallen: 4 }, [
+    S(130,-4,{wide:6}), B(60,-60,-6), S(90,-20), B(50,70,-4), S(60,-4), S(110,0,{on:'ice',wide:9}), B(120,50,0,{on:'ice'}), S(60,2,{on:'ice'}), ...JUMP(10, 0.14, 1.5), S(60,0,{on:'ice'}), B(120,-65,0,{on:'ice'}), S(90,0,{on:'ice'}), R(48,1,1.6), S(50,3,{wide:6}), B(45,85,8), S(110,24),
+    B(36,-95,6,{drop:1}), S(90,20,{drop:0}), S(60,2,{on:'powder',half:1}), B(45,-60,-4), S(110,-28), B(50,85,-6), S(70,-6), S(80,0,{on:'ice',wide:9}), R(46,-1,-1.8), B(110,-60,0,{on:'ice'}), S(60,2,{on:'ice'}), ...JUMP(12, 0.15, 1.5), S(70,0,{on:'ice'}), S(60,8,{wide:6}), B(80,45,2), S(130,0)
+  ]);
+  more('hagerman', 'Hagerman Pass', 'After dark, in a blizzard, over the top. Whose idea was this?', 'blizzard', { on: 'snow', calm: 0.92, bare: [1408, 2060, 2130], crumble: 12.5, litter: ['rock', 'log'], fallen: 5, elk: 1 }, [
+    S(130,10,{wide:5.5}), B(55,65,8), S(100,24), B(34,-100,8,{drop:1}), S(80,18,{drop:0}), S(96,4,{on:'gravel',wall:2,drop:-1}), S(50,2,{wall:0,drop:0}), B(36,105,8,{drop:-1}), S(100,26,{drop:0}), B(60,-60,4), S(60,2,{on:'ice'}), S(72,0,{bridge:true}), S(60,2), B(50,-70,-2),
+    S(100,-20,{on:'powder',half:1}), B(36,100,-8,{drop:-1}), S(110,-28,{drop:0}), S(104,-6,{on:'gravel',wall:2,drop:1}), S(50,-2,{wall:0,drop:0}), B(38,-100,-8,{drop:1}), S(100,-24,{drop:0}), B(60,60,-4), S(60,-6,{on:'ice'}), S(60,14), S(80,-20), B(70,-55,-4), S(130,0)
+  ]);
+
+  // ---------- Fire Mountain: black sand, fresh lava, and a very bad idea at the top ----------
+  more('cinder', 'Cinder Hills', 'Black sand up to the axles, all the way to the crater.', 'cinder', { on: 'scree', calm: 0.86, bare: [367, 487], crumble: 14.5, litter: ['rock'], fallen: 5, sharp: 3 }, [
+    S(130,4,{wide:6.5}), B(90,55,4), S(60,16), S(60,-16), S(60,18), S(70,-20), B(50,-85,0), S(90,28), B(45,75,6,{drop:-1}), S(80,24,{drop:0}), S(60,0,{on:'sand'}), B(70,-70,2,{drop:2}), S(90,2), ...JUMP(14, 0.2, 4), S(80,-24,{drop:0}),
+    B(36,100,-8), S(100,-30), B(70,-60,-2), S(60,18), S(60,-18), S(90,2,{on:'sand',half:1}), B(36,-100,4), S(100,30), B(60,75,2), S(60,-12), S(100,-30), B(80,45,-2), S(130,0)
+  ]);
+  more('devils', 'Devils Garden', 'The road ran through here until Tuesday.', 'lava', { on: 'rock', calm: 0.82, crumble: 15, litter: ['rock'], fallen: 4 }, [
+    S(130,4,{wide:5.5}), B(50,-65,4), S(70,6), ...JUMP(12, 0.18, 2), S(60,4), B(40,90,4), S(80,8,{wall:1}), B(40,-80,2), S(70,2), B(45,70,2), S(60,2,{wall:0}), S(72,0,{bridge:true}), S(70,14), B(30,-110,8,{drop:1}), S(90,28,{drop:0,on:'scree'}), S(50,2),
+    ...JUMP(18, 0.22, 4), S(70,-14), B(45,85,-6), S(110,-32,{on:'scree'}), B(36,-95,-6,{drop:1}), S(60,-4,{drop:0}), S(72,0,{bridge:true}), S(60,4), B(70,65,2), S(90,16), ...JUMP(16, 0.2, 3), S(80,-14), B(70,-45,-2), S(130,0)
+  ]);
+  more('crater', 'Crater Rim', 'Once round the edge, then home. Mind the glow.', 'eruption', { on: 'scree', calm: 0.96, bare: [1517], crumble: 13.5, litter: ['rock'], fallen: 5 }, [
+    S(120,12,{wide:5.5}), B(45,80,8), S(110,38), B(28,-120,12,{drop:1}), S(110,38,{drop:0}), B(28,115,12,{drop:-1}), S(90,28,{drop:0}), S(50,2,{drop:2}), B(110,-70,0,{wide:6}), S(70,2), ...JUMP(16, 0.2, 2), S(70,0,{drop:2}), B(110,-65,0), S(80,-6),
+    B(45,80,-6,{drop:-1}), S(120,-42,{drop:0}), B(30,-105,-10,{drop:1}), S(70,-10,{drop:0}), S(72,0,{bridge:true}), S(60,-4), B(36,105,-8,{drop:-1}), S(120,-42,{drop:0}), B(55,-65,-6), S(80,-14), ...JUMP(14, 0.18, 5), S(70,-14), B(80,50,-2), S(130,0)
+  ]);
+
+  // `litter`: what lies about. `fallen`, `elk`: how many. `bare`: metres where something in the way was more than unlucky
+  // Lays out rocks and falls: the same every time, evenly along the road, and never where there'd be no way past them
+  function strew(st) {
+    var from = 0, spans = [], len = st.road.reduce(function (a, p) { return a + p[0]; }, 0), side = 1, i;
+    st.road.forEach(function (p, i) {
+      var o = p[3] || {}, R = p[1] ? p[0] * 135 / Math.abs(p[1]) / Math.PI : 999, near = [-2, -1, 1].some(function (d) { var q = st.road[i + d]; return q && q[3] && (q[3].gap || q[3].on === 'river' && d !== -2); });
+      spans.push({ grade: (p[2] || 0) / p[0], from: from, to: from + p[0], fall: R > 80 && p[2] / p[0] > -0.24 && !o.bridge && !o.lip && !o.gap && !near && o.on !== 'river' && o.on !== 'ice' && !o.half, clear: !(R < 50 || o.bridge || o.lip || o.gap || near || o.on === 'river' || o.half) }); from += p[0];
+    });
+    // Just past a crest nobody can see what's coming, and a truck may well be in the air
+    function blind(m) { return spans.some(function (p, i) { return i && spans[i - 1].grade - p.grade > 0.15 && m > p.from - 12 && m < p.from + 60; }); }
+    function fits(a, b, what) { return spans.every(function (p) { return p[what] || p.to <= a || p.from >= b; }); }
+    for (i = 0; i < st.fallen; i++) for (var d = 0, want = 230 + (len - 480) * i / (st.fallen - 1 || 1); d < 260; d += 10) {
+      var a = [want + d, want - d].filter(function (m) { return m > 170 && m < len - 190 && !blind(m) && (st.bare || []).every(function (b) { return m > b + 40 || m < b - 60; }) && fits(m - 6, m + 32, 'fall') && st.falls.every(function (f) { return Math.abs(f[0] - m) > 200; }); })[0];
+      if (a) { a = Math.round(a); st.falls.push([a, side]); side = -side; break; }
+    }
+    st.falls.sort(function (a, b) { return a[0] - b[0]; });
+    function free(m) { return !blind(m) && (st.bare || []).every(function (b) { return Math.abs(b - m) > 40; }) && fits(m - 8, m + 8, 'clear') && st.falls.every(function (f) { return m < f[0] - 26 || m > f[0] + 50; }) && st.things.every(function (t) { return Math.abs(t[0] - m) > 60; }); }
+    for (i = 0; i < (st.elk || 0); i++) for (d = 0; d < 300; d += 10) if (free(Math.round(len * (0.45 + i * 0.3)) + d)) { st.things.push([Math.round(len * (0.45 + i * 0.3)) + d, 'elk', 0]); break; }
+    for (var m = 250, n = 0; m < len - 90; m += 10) if (free(m)) { st.things.push([m, st.litter[n % st.litter.length], n % 2 ? -0.62 : 0.62]); n++; m += 70; }
+    st.things.sort(function (a, b) { return a[0] - b[0]; }); return st;
+  }
+  // Each circuit is a race of its own: these stages in this order, with one overall place
+  window.HOT_CIRCUITS = [
+    { id: 'home-roads', name: 'Home Roads', about: 'Hills, hairpins and fords. The friendly one.', stages: ['cottonwood', 'elephant', 'rubicon'] },
+    { id: 'high-country', name: 'High Country', about: 'Three passes. Up is hard, down is worse.', stages: ['imogene', 'engineer', 'ophir'] },
+    { id: 'high-water', name: 'High Water', about: 'Rivers that take you with them.', stages: ['slate', 'medano', 'blackcanyon'] },
+    { id: 'big-air', name: 'Big Air', about: 'Slickrock, with gaps to jump.', stages: ['fins', 'potato', 'poison'] },
+    { id: 'deep-winter', name: 'Deep Winter', about: 'Powder, ice and a frozen lake.', stages: ['redcone', 'mirror', 'hagerman'] },
+    { id: 'fire-mountain', name: 'Fire Mountain', about: 'Up a volcano, round the crater and out.', stages: ['cinder', 'devils', 'crater'] },
+    { id: 'long-haul', name: 'The Long Haul', about: 'Dunes, canyon, snow, then night. Four stages.', stages: ['glamis', 'longcanyon', 'blackbear', 'dusy'] }
   ];
   return stages.filter(function (st) { return st.falls; }).map(posts);
 })();

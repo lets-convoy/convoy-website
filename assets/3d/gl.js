@@ -1,8 +1,8 @@
 // A small WebGL renderer for the poster look: one flat color a triangle, darker in steps by which way it faces, haze in steps,
 // and the same thin pale outline around every solid object. It knows nothing about trucks. No library, so the game stays plain files.
-//   HOT_GL.create(canvas)    a renderer, or null where there's no WebGL
-//   HOT_GL.bake([{ mesh, at: matrix, tint }])   many meshes into one, for things that never move
-window.HOT_GL = (function () {
+//   CONVOY_GL.create(canvas)    a renderer, or null where there's no WebGL
+//   CONVOY_GL.bake([{ mesh, at: matrix, tint }])   many meshes into one, for things that never move
+window.CONVOY_GL = (function () {
   'use strict';
 
   // ---------- Matrices, column by column as WebGL likes them ----------

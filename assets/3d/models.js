@@ -633,5 +633,5 @@
     return (cache.arch = out);
   }
 
-  window.HOT_MODELS = { truck: truck, thing: thing, arch: finish };
+  window.CONVOY_MODELS = { truck: truck, thing: thing, arch: finish };
 })();

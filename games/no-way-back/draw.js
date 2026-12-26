@@ -5,7 +5,7 @@
 //   D.draw(sim, views, o)      views: [{ player, truck, x, y, w, h }] in CSS pixels. o: { calm, time, mirror }
 window.HOT_DRAW = (function () {
   'use strict';
-  var GL = window.HOT_GL, M = GL.M, SIM = window.HOT_SIM, LAND = window.HOT_LAND, MODELS = window.HOT_MODELS, FLY = 0.5;
+  var GL = window.CONVOY_GL, M = GL.M, SIM = window.HOT_SIM, LAND = window.CONVOY_LAND, MODELS = window.CONVOY_MODELS, FLY = 0.5;
   function mix(a, b, t) { return a + (b - a) * t; }
   function ease(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -17,11 +17,12 @@ window.HOT_DRAW = (function () {
     function solid(mesh) { GL.prepare(mesh, LAND.GLOW); return mesh; }
 
     function build(st, rd) {
-      if (land) { land.items.forEach(function (i) { R.free(i.mesh); }); Object.keys(land.slabs).forEach(function (k) { R.free(land.slabs[k].mesh); R.free(land.slabs[k].pit); }); } // Six stages of hills would fill a phone
+      if (land) { land.items.concat(land.foam).forEach(function (i) { R.free(i.mesh); }); Object.keys(land.slabs).forEach(function (k) { R.free(land.slabs[k].mesh); R.free(land.slabs[k].pit); }); } // Six stages of hills would fill a phone
       stage = st; road = rd; land = LAND.build(st, rd, MODELS); puffs = []; looks = []; R.night(!!land.look.night);
       arch = solid(MODELS.arch()); needle = needle || { v: [-0.09, -1, 0, 0.09, -1, 0, 0, 1, 0], c: ['#22333F'], plain: true };
       extra = [place(arch, rd.finish, 0, 0)]; [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), rd.start, side * (rd.get('w', rd.start) + 0.7), 0); f.s = rd.start; extra.push(f); });
       [[-14, 'tent'], [-11.5, 'campfire'], [15, 'tent'], [-19, 'cabin']].forEach(function (c, i) { extra.push(place(solid(MODELS.thing(c[1])), rd.finish + 30 + i * 12, c[0], c[0] < 0 ? 1.2 : -1.2)); });
+      rd.gaps.forEach(function (g) { [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), g.s - 2, side * (rd.get('w', g.s) + 0.5), 0); f.s = g.s - 2; extra.push(f); }); }); // Flags where the road ends in the air
       built(st, rd);
     }
     // Bridges, snow sheds and rock arches stand over the road, a module every 8 m, until the road under them goes
@@ -43,30 +44,34 @@ window.HOT_DRAW = (function () {
       pitch = Math.atan(at.g) + l.nod + (t.air > 0 ? clamp(t.vy * 0.02, -0.2, 0.15) - at.g * 0.5 : 0); yaw = at.th + t.head;
       if (!calm) y += l.bob;
       if (t.down > 0) { // Over it goes. Down the mountain if there's a drop, into the bushes if there isn't.
-        var p = 1 - t.down / SIM.ROLL, side = Math.sign(x) || 1, out = t.lost === 'drop' ? 1 : t.lost === 'bushes' ? 0.5 : t.lost === 'hole' ? 0.04 : 0.12;
-        x += side * out * 20 * p; y += Math.abs(Math.sin(Math.min(1, p * 1.2) * Math.PI * 2)) * 1.6 * (1 - p) - (t.lost === 'drop' ? p * p * 22 : t.lost === 'hole' ? p * p * 11 : 0); roll += side * ease(p * 1.15) * Math.PI * (t.lost === 'drop' ? 6 : t.lost === 'hole' ? 0.5 : 4); if (t.lost === 'hole') pitch -= p * 1.1; yaw += p * side * 1.2; y += 0.5 * Math.sin(Math.min(1, p) * Math.PI);
+        var p = 1 - t.down / SIM.ROLL, side = Math.sign(x) || 1, out = t.lost === 'drop' ? 1 : t.lost === 'bushes' ? 0.5 : t.lost === 'hole' || t.lost === 'gap' ? 0.04 : 0.12;
+        x += side * out * 20 * p; y += Math.abs(Math.sin(Math.min(1, p * 1.2) * Math.PI * 2)) * 1.6 * (1 - p) - (t.lost === 'drop' ? p * p * 22 : t.lost === 'hole' || t.lost === 'gap' ? p * p * 11 : 0); roll += side * ease(p * 1.15) * Math.PI * (t.lost === 'drop' ? 6 : t.lost === 'hole' || t.lost === 'gap' ? 0.5 : 4); if (t.lost === 'hole' || t.lost === 'gap') pitch -= p * 1.1; yaw += p * side * 1.2; y += 0.5 * Math.sin(Math.min(1, p) * Math.PI);
         if (Math.abs(x) > at.w + 1) y = Math.max(y, land.height(at.x + Math.cos(at.th) * x, at.z + Math.sin(at.th) * x) + 0.7); // Down the slope, not into it
       }
       if (l.sunk) { y -= l.sunk * l.sunk * 7; pitch += l.sunk * 0.55; roll += l.sunk * 0.3 * (t.i % 2 ? 1 : -1); } // Went down with the road
       return { x: at.x + Math.cos(at.th) * x, y: y, z: at.z + Math.sin(at.th) * x, yaw: yaw, pitch: pitch, roll: roll, road: at.th };
     }
 
-    function puff(x, y, z, r, color, a, vx, vy, vz, life) { if (puffs.length < 260) puffs.push({ x: x, y: y, z: z, r: r, r0: r, color: color, a0: a, a: a, vx: vx || 0, vy: vy || 0, vz: vz || 0, age: 0, life: life || 1 }); }
+    function puff(x, y, z, r, color, a, vx, vy, vz, life) { if (puffs.length < 340) puffs.push({ x: x, y: y, z: z, r: r, r0: r, color: color, a0: a, a: a, vx: vx || 0, vy: vy || 0, vz: vz || 0, age: 0, life: life || 1 }); }
     function burst(t, n, color, r, up) { var p = pose(t); for (var i = 0; i < n; i++) puff(p.x + (Math.random() - 0.5) * 2, p.y + 0.3, p.z + (Math.random() - 0.5) * 2, r * (0.6 + Math.random() * 0.7), color, 0.75, (Math.random() - 0.5) * 6, up * (0.4 + Math.random() * 0.6), (Math.random() - 0.5) * 6, 0.7 + Math.random() * 0.5); }
     function tick(s, dt, calm) {
       if (!land) return; falling(s, dt);
       s.trucks.forEach(function (t) {
-        var l = look(t.i); if (t.out) l.sunk = Math.min(3, l.sunk + dt); var g = t.ground, rough = g === 'rough' ? 1 : g === 'mud' ? 0.6 : g === 'gravel' ? 0.32 : 0.18, k = Math.min(1, t.v / 22); l.wheel += t.v * dt / 0.4;
+        var l = look(t.i); if (t.out) l.sunk = Math.min(3, l.sunk + dt); var g = t.ground, rough = g === 'rough' ? 1 : g === 'scree' ? 0.75 : g === 'mud' || g === 'deep' ? 0.6 : g === 'gravel' ? 0.32 : 0.18, k = Math.min(1, t.v / 22); l.wheel += t.v * dt / 0.4;
         l.bob = t.air > 0 ? 0 : (Math.sin(t.s * 0.9) * 0.6 + Math.sin(t.s * 2.3 + t.i) * 0.4) * 0.05 * (rough + clamp(1 - (t.s - s.front) / 70, 0, 1) * 0.8) * k; l.dip = Math.max(0, l.dip - dt * 3);
         var lean = clamp(-t.steer * t.v * 0.0022 - t.slip * 0.1, -0.09, 0.09), nod = (t.brake && t.v > 2 ? -0.035 : t.push ? 0.018 : 0) - l.dip * 0.05;
         l.lean += (lean - l.lean) * Math.min(1, dt * 7); l.nod += (nod - l.nod) * Math.min(1, dt * 7);
         if (!t.out && (t.down > 0 || t.v > 7 && t.air <= 0)) {
           l.dust -= dt * (t.down > 0 ? 2.2 : (0.5 + k) * (Math.abs(t.slip) > 0.12 || t.push ? 1.7 : 1));
           while (l.dust < 0) {
-            l.dust += 0.075; var p = pose(t), wet = g === 'water', side = Math.random() < 0.5 ? -0.75 : 0.75, back = 1.9;
+            l.dust += 0.075; var p = pose(t), wet = g === 'water' || g === 'deep', side = Math.random() < 0.5 ? -0.75 : 0.75, back = 1.9;
             puff(p.x + Math.cos(p.yaw) * side - Math.sin(p.yaw) * back, p.y + 0.25, p.z + Math.sin(p.yaw) * side + Math.cos(p.yaw) * back, wet ? 0.35 : 0.42, wet ? '#CFE3EA' : g === 'mud' ? '#6B4632' : land.look.dust, g === 'mud' || wet ? 0.8 : g === 'ice' ? 0.25 : 0.5, (Math.random() - 0.5) * 2 + Math.sin(p.road) * t.v * 0.25, wet || g === 'mud' ? 3 + Math.random() * 2 : 0.7 + Math.random(), (Math.random() - 0.5) * 2 - Math.cos(p.road) * t.v * 0.25, wet || g === 'mud' ? 0.6 : 1.1);
           }
         }
+        // Stuck: the wheels throw water about
+        if (t.stuck > 0 && Math.random() < dt * 30) { var w0 = pose(t); puff(w0.x + (Math.random() - 0.5) * 2.4, w0.y + 0.3, w0.z + (Math.random() - 0.5) * 3, 0.35, '#CFE3EA', 0.8, (Math.random() - 0.5) * 4, 3 + Math.random() * 3, (Math.random() - 0.5) * 4, 0.6); }
+        // Weather, only around people
+        if (land.look.weather && t.i < s.players.length && !t.out) for (l.sky = (l.sky || 0) + dt * (calm ? 25 : 70); l.sky > 1; l.sky--) { var ash = land.look.weather === 'ash', far = 6 + Math.random() * 34 + t.v * 0.6, off = (Math.random() - 0.5) * 34; road.at(Math.min(road.len - 2, t.s + far), at); puff(at.x + Math.cos(at.th) * off, at.y + 1 + Math.random() * 9, at.z + Math.sin(at.th) * off, ash ? 0.05 : 0.07, ash && Math.random() < 0.4 ? '#F0A03C' : ash ? '#A08878' : '#FBF6EA', 0.9, ash ? 0.6 : 5, ash ? 0.5 : -2.2, 1.5, 1.4); }
         // Steam, before it boils and much more after
         if ((t.boil || t.heat > 0.8) && t.down <= 0 && Math.random() < dt * (t.boil ? 26 : 9)) { var q = pose(t); puff(q.x + Math.sin(q.yaw) * 1.35 + (Math.random() - 0.5) * 0.7, q.y + 1.25, q.z - Math.cos(q.yaw) * 1.35 + (Math.random() - 0.5) * 0.7, t.boil ? 0.2 : 0.11, '#FBF6EA', 0.6, Math.sin(q.road) * t.v * 0.86, 1.3, -Math.cos(q.road) * t.v * 0.86, 0.7); }
       });
@@ -81,7 +86,7 @@ window.HOT_DRAW = (function () {
     }
     function event(s, e) {
       var t = e.truck != null ? s.trucks[e.truck] : null; if (!land || !t) return;
-      if (e.type === 'splash') burst(t, 22, '#CFE3EA', 0.6, 6); else if (e.type === 'land') { look(t.i).dip = e.hard; burst(t, 8, land.look.dust, 0.6, 2); } else if (e.type === 'roll') burst(t, 20, land.look.dust, 0.9, 4); else if (e.type === 'boil') burst(t, 10, '#FBF6EA', 0.4, 4); else if (e.type === 'out') burst(t, 26, land.look.dust, 1.2, 5); else if (e.type === 'knock') burst(t, 5, land.look.dust, 0.4, 2);
+      if (e.type === 'splash') burst(t, 22, '#CFE3EA', 0.6, 6); else if (e.type === 'land') { look(t.i).dip = e.hard; burst(t, 8, land.look.dust, 0.6, 2); } else if (e.type === 'roll') burst(t, 20, land.look.dust, 0.9, 4); else if (e.type === 'free') burst(t, 26, '#CFE3EA', 0.7, 6); else if (e.type === 'boil') burst(t, 10, '#FBF6EA', 0.4, 4); else if (e.type === 'out') burst(t, 26, land.look.dust, 1.2, 5); else if (e.type === 'knock') burst(t, 5, land.look.dust, 0.4, 2);
     }
 
     // ---------- The eye ----------
@@ -141,6 +146,7 @@ window.HOT_DRAW = (function () {
         else if (out) { x += Math.sin(at.th) * out * 9 + Math.cos(at.th) * g.way * out * 5; z += -Math.cos(at.th) * out * 9 + Math.sin(at.th) * g.way * out * 5; y += Math.max(-0.2, out * 6 - out * out * 7); roll = -g.way * out * 5; pitch = -out * 3; }
         list.push({ mesh: solid(g.left ? lefty() : MODELS.thing(g.what)), at: M.pose(x, y, z, yaw, pitch, roll) });
       });
+      land.foam.forEach(function (f) { if (f.from > s.front && shows(c, f.x, 0, f.z, f.r)) { var o = ((time * f.flow) % 6 + 6) % 6; list.push({ mesh: f.mesh, line: false, at: M.pose(f.c * o, 0, f.s * o, 0, 0, 0) }); } });
       extra.forEach(function (e) { if ((e.s == null || e.s > s.front) && shows(c, e.x, 0, e.z, e.r + 6)) list.push(e); });
       return list;
     }

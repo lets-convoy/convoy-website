@@ -9,7 +9,7 @@ const BEST = { pace: 1, bend: 0.8, alone: true };
   // Links to the old address still work, and so do best times saved under the old name
   if (!process.env.PAGE && (!only || only === 'desk')) {
     const p = await b.newPage(); await p.goto(page.replace('no-way-back', 'hot-seat')); await p.waitForURL(/no-way-back/, { timeout: 8000 }).catch(() => say('the old address goes nowhere')); await p.waitForTimeout(400); if (await p.innerText('#title') !== 'No Way Back') say('the old address should open the game');
-    await p.evaluate(() => localStorage.setItem('hot-seat-race-times', '{"cottonwood":99.5,"rubicon":1}')); await p.reload(); await p.waitForTimeout(400); if (!/Your best: 1:39.50/.test(await p.innerText('#stages'))) say('the start screen should show an old best time');
+    await p.evaluate(() => localStorage.setItem('hot-seat-race-times', '{"cottonwood":99.5,"rubicon":1}')); await p.evaluate(() => localStorage.setItem('hot-seat-circuit-times', '{"home-roads":299.5}')); await p.reload(); await p.waitForTimeout(400); if (!/Your best: 4:59.50/.test(await p.innerText('#stages'))) say('the start screen should show an old best time');
     // Every time is the same wherever it's shown, and a rally without all three has no total
     const rally = slow => p.evaluate(async slow => { HOT_GAME.begin(0); for (let i = 0; i < 3; i++) { HOT_GAME.enter(i); HOT_GAME.drive(i === 1 && slow ? { pace: 0.01, bend: 0.01, steady: true } : { pace: 1, bend: 0.8, alone: true }); HOT_GAME.advance(240); } const t = HOT_GAME.end.text(), b = await HOT_GAME.end.picture(); return { t, note: document.querySelector('#note').innerText, best: JSON.parse(localStorage.getItem('hot-seat-race-times')), pic: await new Promise(d => { const r = new FileReader(); r.onload = () => d(r.result.split(',')[1]); r.readAsDataURL(b); }) }; }, slow);
     const all = await rally(false), hit = await rally(true), cs = x => { const m = x.split(':'); return Math.round((m[0] * 60 + +m[1]) * 100); }, found = all.t.match(/\d+:\d\d\.\d\d/g) || []; fs.writeFileSync(out + '/shared.png', Buffer.from(all.pic, 'base64')); fs.writeFileSync(out + '/shared-fell.png', Buffer.from(hit.pic, 'base64')); console.log(all.t + '\n' + hit.t);
@@ -30,8 +30,8 @@ const BEST = { pace: 1, bend: 0.8, alone: true };
       const press = all.filter(e => e.tagName === 'BUTTON' && !e.closest('#panel')); if (document.querySelector('#panel').hidden) press.forEach((a, i) => press.slice(i + 1).forEach(z => { const p = box(a), q = box(z); if (Math.hypot(p.left + p.width / 2 - q.left - q.width / 2, p.top + p.height / 2 - q.top - q.height / 2) < (Math.min(p.width, p.height) + Math.min(q.width, q.height)) / 2 - 1) list.push(a.id + ' covers ' + z.id); }));
       return list; }); if (wrong.length) say(`${name} ${what}: ${wrong.join(', ')}`); };
     await p.goto(page); await rest(500); await shot('menu'); await fits('menu');
-    // The arrows go round every stage, and each fits
-    for (let i = 0; i < 7; i++) { await press('#stages button:last-child'); await rest(120); await fits('stage picker ' + i); if (i === 3) await shot('picker'); } if (await E(() => HOT_GAME.stage())) say(name + ' the stage picker should come back round');
+    // The arrows go round every circuit, and each fits
+    const rounds = await E(() => HOT_CIRCUITS.length); for (let i = 0; i < rounds; i++) { await press('#stages button:last-child'); await rest(120); await fits('circuit picker ' + i); if (i === 3) await shot('picker'); } if (await E(() => HOT_GAME.stage())) say(name + ' the circuit picker should come back round');
     if (touch) await press('#again'); else await p.keyboard.press('Space'); await rest(150); if (await state() !== 'playing') say(name + ' did not start');
     if (touch) { if (!await E(() => !!document.fullscreenElement)) say(name + ' should be full screen'); await E(() => document.exitFullscreen()); await rest(300); if (await state() !== 'paused') say(name + ' leaving full screen should pause'); await shot('paused'); await fits('paused'); await press('#again'); await rest(200); }
     await E(() => HOT_GAME.advance(5)); await rest(120); await shot('road'); await fits('road');
@@ -57,6 +57,20 @@ const BEST = { pace: 1, bend: 0.8, alone: true };
     // Doing nothing goes down with the road, and the next stage is still there
     if (touch) await press('#again'); else await p.keyboard.press('Enter'); await rest(300); if (await state() !== 'playing') say(name + ' should race again'); await E(() => { HOT_GAME.drive({ pace: 0.01, bend: 0.01, steady: true }); HOT_GAME.advance(60); }); await rest(1500); if (!await E(() => HOT_GAME.sim().trucks[0].out) || await state() !== 'done' || await E(() => HOT_GAME.total())) say(name + ' doing nothing should be caught'); await shot('caught'); await fits('caught');
     console.log(name, 'done', end.join(' '), fps + ' fps'); await c.close();
+  }
+  // Every circuit from its first start line to its last finish, at its own length, each on two screens
+  if (!only || only === 'desk') for (const [name, width, height] of [['wide', 1000, 640], ['phone', 320, 568]]) {
+    const p = await b.newPage({ viewport: { width, height } }); p.on('pageerror', e => say('circuits ' + e.message)); await p.goto(page); await p.waitForTimeout(400);
+    for (const c of await p.evaluate(() => HOT_CIRCUITS.map(c => ({ id: c.id, n: c.stages.length, first: HOT_STAGES.findIndex(s => s.id === c.stages[0]) })))) {
+      const r = await p.evaluate(async c => {
+        const G = HOT_GAME, seen = [], words = new Set(); G.begin(c.first); G.drive({ pace: 1, bend: 0.8, alone: true });
+        for (let i = 0; i < c.n; i++) { seen.push(G.sim().stage.id); G.notes().forEach(n => words.add(n.words)); G.advance(260); await new Promise(d => setTimeout(d, 60)); if (G.state() === 'done') document.querySelector('#again').blur(), await new Promise(d => setTimeout(d, 750)), document.querySelector('#again').click(); }
+        const b = await G.end.picture(), pic = await new Promise(d => { const r = new FileReader(); r.onload = () => d(r.result.split(',')[1]); r.readAsDataURL(b); });
+        return { seen, words: [...words], state: G.state(), want: HOT_CIRCUITS.find(x => x.id === c.id).stages, text: G.end.text(), pic, wide: document.documentElement.scrollWidth > innerWidth, again: document.querySelector('#again').getBoundingClientRect().bottom <= innerHeight };
+      }, c); if (name === 'wide') fs.writeFileSync(`${out}/shared-${c.id}.png`, Buffer.from(r.pic, 'base64')); await p.screenshot({ path: `${out}/circuit-${name}-${c.id}.png` });
+      if (r.state !== 'over' || r.seen.join() !== r.want.join()) say(`${c.id} should race ${r.want}: ${r.seen}, then ${r.state}`); if (r.wide || !r.again) say(`${c.id} end screen doesn't fit at ${width}`); if (r.words.some(w => !w || /undefined/.test(w))) say(c.id + ' has an empty pace note'); if (name === 'wide') console.log(r.text.split('\n').slice(0, 3).join(' / '), '|', r.words.filter(w => !/right|left/.test(w)).join(', '));
+      if (await p.evaluate(id => !(JSON.parse(localStorage.getItem('hot-seat-circuit-times')) || {})[id], c.id)) say(c.id + ' should have a best time');
+    } await p.close();
   }
   await b.close(); console.log(bad ? bad + ' problems' : 'OK'); process.exit(bad ? 1 : 0);
 })();
