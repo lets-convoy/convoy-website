@@ -1,4 +1,4 @@
-// Every solid in Hot Seat, built in code. Metres, +x right, +y up, -z forward.
+// Every solid in No Way Back, built in code. Metres, +x right, +y up, -z forward.
 // A mesh is { v: 9 numbers a triangle, c: one color a triangle }, counter-clockwise from outside.
 // Closed pieces overlap a little instead of sharing faces, so nothing flickers.
 (function () {

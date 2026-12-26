@@ -1,4 +1,4 @@
-// Hot Seat: input, screens and the frame loop. The rules are in sim.js, the pictures in draw.js.
+// No Way Back: input, screens and the frame loop. The rules are in sim.js, the pictures in draw.js.
 (function () {
   'use strict';
   var SIM = window.HOT_SIM, ROAD = window.HOT_ROAD, STAGES = window.HOT_STAGES, SOUND = window.HOT_SOUND, PAD = window.CONVOY_PAD, $ = function (id) { return document.getElementById(id); };
@@ -17,6 +17,7 @@
   function text(el, v) { if (el.textContent !== String(v)) el.textContent = v; }
   // Saved things live in memory too, because storage can be blocked
   var memory = {};
+  // Saved under the game's first name, Hot Seat, so nobody loses their bests
   function load(k, or) { if (k in memory) return memory[k]; try { var v = JSON.parse(localStorage.getItem('hot-seat-' + k)); if (v !== null) return (memory[k] = v); } catch (e) {} return or; }
   function save(k, v) { memory[k] = v; try { localStorage.setItem('hot-seat-' + k, JSON.stringify(v)); } catch (e) {} }
   function mine() { return Math.max(0, Math.min(4, +load('truck', 0) || 0)); } // The truck you picked
@@ -147,7 +148,7 @@
     var tins = $('paint'); tins.textContent = ''; PAINTS.forEach(function (c, i) { choose(tins, i, i === color(), '<i style="background:' + c[1] + '"></i>', c[0], function () { save('paint', i); demo(from); }); });
     var k = SIM.TRUCKS[mine()]; $('traits').innerHTML = '<b>' + k.name + '</b><span class="plus">' + k.good + '</span><span class="minus">' + k.bad + '</span>';
   }
-  function front() { choices(); show('Hot Seat', 'Five trucks race home on a road that’s falling apart behind them.', { again: 'Race', together: touch.matches ? '' : 'Two players', games: true }); }
+  function front() { choices(); show('No Way Back', 'Five trucks race home on a road that’s falling apart behind them.', { again: 'Race', together: touch.matches ? '' : 'Two players', games: true }); }
   function menu(stay) {
     if (state === 'playing' || state === 'paused' || state === 'done') stats('end', 'left'); END.drop(); state = 'menu'; two = false; net = null; peek = false; SOUND.quiet(); demo(from); front();
   }
@@ -177,7 +178,7 @@
     table.forEach(function (n, i) { var tr = make('tr', n < begin.players ? 'mine' : ''), k = SIM.TRUCKS[kinds[n]]; [NTH[i + 1], '', '+' + got[leg][n], score(n)].forEach(function (c, j) { var td = make('td'); if (j === 1) { td.innerHTML = icon(k.id, paints[n]); td.appendChild(document.createTextNode(n < begin.players ? (two ? (n ? 'Right' : 'Left') : 'You') : PAINTS[paints[n]][0])); } else td.textContent = c; tr.appendChild(td); }); box.appendChild(tr); });
     var how = me.out ? 'The road went, and you went with it. No points here.' : 'You came ' + NTH[place] + ' in ' + minutes(me.home, true) + '.' + (record && was ? ' That’s your best time here.' : was && !record ? ' Your best is ' + minutes(was, true) + '.' : '');
     if (!done) { state = 'done'; var n = STAGES[stageOf(leg + 1)]; show(two ? 'Stage done' : me.out ? 'Road’s gone' : place === 1 ? 'First home!' : NTH[place] + ' place', (two ? '' : how + '\n') + 'Next is ' + n.name + '. ' + n.about, { again: 'Next stage', restart: 'Race it again', leave: 'Menu' }, 'done'); return; }
-    state = 'over'; var won = table[0] < begin.players, total = score(0), key = 'best-race', b = END.best(key), top = !two && total > b; if (top) END.keep(key, total);
+    state = 'over'; var won = table[0] < begin.players, total = score(0), key = 'best-race', b = +load(key, 0) || 0, top = !two && total > b; if (top) save(key, total);
     stats('end', won ? 'won' : 'lost'); END.show({ score: total, record: top, places: Object.keys(got).map(function (k) { return got[k][0]; }), overall: table.indexOf(0) + 1 });
     show(two ? (table[0] > 1 ? PAINTS[paints[table[0]]][0] + ' wins it' : table[0] ? 'Right wins it!' : 'Left wins it!') : won ? 'You won it!' : NTH[table.indexOf(0) + 1] + ' overall', two ? 'That’s every stage.' : how, { again: 'Race again', restart: 'Redo this stage', leave: 'Menu' }, 'over'); $('table').hidden = false; if (won) SOUND.won();
   }
@@ -244,7 +245,7 @@
     });
   }
   function mute() { SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
-  if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({ game: 'hot-seat', muted: SOUND.muted, mute: mute, pause: pause, level: function () { return state === 'playing' ? (peek ? 0.5 : 1) : state === 'done' || state === 'over' ? 0.5 : 0; }, pace: function () { return state === 'playing' && !s.over && s.trucks[0].s - s.front < 85 && s.time > 8 ? 1.08 : 1; } });
+  if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({ game: 'no-way-back', muted: SOUND.muted, mute: mute, pause: pause, level: function () { return state === 'playing' ? (peek ? 0.5 : 1) : state === 'done' || state === 'over' ? 0.5 : 0; }, pace: function () { return state === 'playing' && !s.over && s.trucks[0].s - s.front < 85 && s.time > 8 ? 1.08 : 1; } });
   $('mute').setAttribute('aria-pressed', SOUND.muted()); ['mute', 'pause'].forEach(function (id) { $(id).addEventListener('mousedown', function (e) { e.preventDefault(); }); });
   $('mute').addEventListener('click', mute); $('pause').addEventListener('click', pause); $('again').addEventListener('click', go); $('together').addEventListener('click', function () { SOUND.wake(); if (state === 'over' && performance.now() - endedAt < 700) return; here(); });
   $('restart').addEventListener('click', function () { SOUND.wake(); fullScreen(); enter(leg); }); $('leave').addEventListener('click', function () { SOUND.wake(); if ((state === 'over' || state === 'done') && performance.now() - endedAt < 700) return; if (net || room.online()) { if (state === 'playing' || state === 'done') stats('end', 'left'); state = 'menu'; room.leave(); } menu(); });
@@ -281,7 +282,7 @@
 
   var SQUARE = { 10: '🥇', 8: '🥈', 6: '🥉', 4: '4️⃣', 2: '5️⃣', 0: '🕳️' };
   END = window.CONVOY_END.create({
-    name: 'Hot Seat', folder: 'hot-seat', icon: '🏁', box: $('share'),
+    name: 'No Way Back', folder: 'no-way-back', icon: '🏁', box: $('share'),
     lines: function (run) { return [NTH[run.overall] + ' of 5 after ' + run.places.length + (run.places.length === 1 ? ' stage' : ' stages'), run.places.map(function (p) { return SQUARE[p]; }).join('')]; },
     marks: function (run) { return run.places.map(function (p) { return { 10: '#E0A23A', 8: '#8FA3AB', 6: '#A9672F' }[p] || '#66737C'; }); }, scene: photo
   });
@@ -298,7 +299,7 @@
   function here() { two = true; net = null; begin(from, { players: 2 }); }
 
   // Not played online yet. This is here for Trail Crew, which watches the game through it.
-  room = window.CONVOY_ROOM({ game: 'hot-seat', name: 'Hot Seat', version: 2, most: 4, box: $('room'), colors: COLORS, place: 'seat', show: function () {} });
+  room = window.CONVOY_ROOM({ game: 'no-way-back', name: 'No Way Back', version: 2, most: 4, box: $('room'), colors: COLORS, place: 'seat', show: function () {} });
   // For Trail Crew's campsites: how many trucks this visit has brought home
   room.hook({ view: '#view', begin: function () { homeHere = 0; }, progress: function () { return homeHere; } });
 
@@ -334,7 +335,7 @@
   var byHand = drive;
   window.HOT_GAME = { sim: function () { return s; }, state: function () { return state; }, room: room, net: function () { return net; }, views: function () { return views; }, stage: function () { return at; }, leg: function () { return leg; }, notes: function () { return notes; }, total: function () { return score(0); }, fps: function () { return fps; }, draw: D, begin: begin, enter: enter, drive: function (how) { drive = how ? function () { views.forEach(function (v) { var t = s.trucks[v.truck]; if (!t.home && !t.out) t.input = s.mate(t, how); }); } : byHand; }, advance: function (sec) { for (var i = 0; i < sec * 60 && state === 'playing'; i++) advance(1 / 60); } };
   if (!D) { // Very old devices, and browsers with graphics turned off
-    state = 'none'; show('Hot Seat', 'This game draws in 3D, and this browser can’t right now. Turning on graphics acceleration in its settings may help. The other games don’t need it.', { games: true }); $('keys').hidden = true; root.classList.add('menu'); return;
+    state = 'none'; show('No Way Back', 'This game draws in 3D, and this browser can’t right now. Turning on graphics acceleration in its settings may help. The other games don’t need it.', { games: true }); $('keys').hidden = true; root.classList.add('menu'); return;
   }
   menu(); requestAnimationFrame(frame);
 })();

@@ -1,4 +1,4 @@
-// Calls every sound in a bare page, and listens to what comes out. Needs Playwright: node games/hot-seat/tests/sound.js
+// Calls every sound in a bare page, and listens to what comes out. Needs Playwright: node games/no-way-back/tests/sound.js
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -11,7 +11,7 @@ function check(ok, words) { console.log((ok ? 'ok   ' : 'FAIL ') + words); if (!
 
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
-  if (url === '/games/hot-seat/bare.html') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end(PAGE); }
+  if (url === '/games/no-way-back/bare.html') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end(PAGE); }
   fs.readFile(path.join(ROOT, path.normalize(url)), (err, data) => {
     if (err) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(url)] || 'application/octet-stream' }); res.end(data);
@@ -73,7 +73,7 @@ async function open(browser, setup, errors, ignore) {
   page.on('console', m => { if (m.type() === 'error' && !(ignore && ignore.test(m.text()))) errors.push(m.text()); });
   if (setup) await page.addInitScript(setup);
   await page.addInitScript(helpers);
-  await page.goto('http://127.0.0.1:' + server.address().port + '/games/hot-seat/bare.html');
+  await page.goto('http://127.0.0.1:' + server.address().port + '/games/no-way-back/bare.html');
   return { context, page };
 }
 const calm = (page, errors, words) => page.evaluate(() => HOT_SOUND.broke).then(broke => check(!errors.length && !broke, words + (errors.length ? ': ' + errors.join(' | ') : '') + (broke ? ' (' + broke + ')' : '')));

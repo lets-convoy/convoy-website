@@ -24,7 +24,7 @@ Who uses what:
 | | `together.js` | `end.js` |
 | --- | --- | --- |
 | Camp Kitchen | Yes | Yes |
-| Hot Seat | Only for Trail Crew's hook. Not played online yet | Yes |
+| No Way Back | Only for Trail Crew's hook. Not played online yet | Yes |
 | Mind the Gap, Winch Out, Last Light, Powder Day, both Trail Crews | Not yet: their own `net.js` | Not yet: their own `share.js` |
 | Convoy, Hold the Pass, Switchback, Trail Boss, Supply Line | Not played online | Not yet: their own `share.js` |
 

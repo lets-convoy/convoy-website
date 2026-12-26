@@ -1,4 +1,4 @@
-// Plays the real page with a pretend controller: node games/hot-seat/tests/pad.js [folder for pictures] (needs Playwright)
+// Plays the real page with a pretend controller: node games/no-way-back/tests/pad.js [folder for pictures] (needs Playwright)
 const { chromium } = require('playwright'), path = require('path'), URL = 'file://' + path.resolve(__dirname, '../index.html'), OUT = process.argv[2];
 let bad = 0; const check = (ok, what) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + what); };
 (async () => {

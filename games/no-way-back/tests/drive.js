@@ -1,4 +1,4 @@
-// Checks every Hot Seat stage that's ready to race, then races it with scripted players: node games/hot-seat/tests/drive.js
+// Checks every No Way Back stage that's ready to race, then races it with scripted players: node games/no-way-back/tests/drive.js
 // STAGE=elephant runs one stage. WHY=1 says where trucks came to grief.
 'use strict';
 var path = require('path');

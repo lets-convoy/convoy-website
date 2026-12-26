@@ -1,11 +1,17 @@
-// Plays the real page at seven sizes, with real keys and touches, and takes pictures: node games/hot-seat/tests/play.js [folder for pictures] [size] (needs Playwright)
+// Plays the real page at seven sizes, with real keys and touches, and takes pictures: node games/no-way-back/tests/play.js [folder for pictures] [size] (needs Playwright)
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
-const out = process.argv[2] || '/tmp/hot-seat', only = process.argv[3]; fs.mkdirSync(out, { recursive: true });
+const out = process.argv[2] || '/tmp/no-way-back', only = process.argv[3]; fs.mkdirSync(out, { recursive: true });
 const page = process.env.PAGE || 'file://' + path.resolve(__dirname, '../index.html');
 const SIZES = [['phone', 390, 760, 1], ['side', 844, 390, 1], ['small', 320, 568, 1], ['smallside', 568, 320, 1], ['tablet', 820, 1180, 1], ['desk', 1280, 800, 0], ['wide', 1920, 700, 0]].filter(s => !only || s[0] === only);
 const BEST = { pace: 1, bend: 0.8, alone: true };
 (async () => {
   const b = await chromium.launch(); let bad = 0; const say = m => { bad++; console.log('  PROBLEM', m); };
+  // Links to the old address still work, and so do bests saved under the old name
+  if (!process.env.PAGE && (!only || only === 'desk')) {
+    const p = await b.newPage(); await p.goto(page.replace('no-way-back', 'hot-seat')); await p.waitForURL(/no-way-back/, { timeout: 8000 }).catch(() => say('the old address goes nowhere')); await p.waitForTimeout(400); if (await p.innerText('#title') !== 'No Way Back') say('the old address should open the game');
+    const won = async best => { await p.evaluate(b => localStorage.setItem('hot-seat-best-race', b), best); await p.reload(); await p.waitForTimeout(400); return p.evaluate(async () => { HOT_GAME.begin(0); HOT_GAME.drive({ pace: 1, bend: 0.8, alone: true }); for (let i = 0; i < 3; i++) { HOT_GAME.enter(i); HOT_GAME.advance(240); } return [HOT_GAME.total(), +localStorage.getItem('hot-seat-best-race')]; }); };
+    const low = await won('10'), high = await won('30'); if (low[1] !== low[0]) say('a better total should be saved: ' + low); if (high[1] !== 30) say('an old best should be kept: ' + high); await p.close();
+  }
   for (const [name, width, height, touch] of SIZES) {
     const c = await b.newContext({ viewport: { width, height }, hasTouch: !!touch, isMobile: !!touch, deviceScaleFactor: touch ? 2 : 1 }), p = await c.newPage(), E = (f, a) => p.evaluate(f, a), cdp = await c.newCDPSession(p);
     p.on('pageerror', e => say(name + ' ' + e.message)); p.on('requestfailed', r => say(name + ' missing ' + r.url())); p.on('console', m => { if (m.type() === 'error') say(name + ' ' + m.text()); });

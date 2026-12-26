@@ -1,4 +1,4 @@
-// Makes the front page's picture from the game's own drawing, without the dials: node games/hot-seat/tests/picture.js [stage, seconds, truck] (needs Playwright)
+// Makes the front page's picture from the game's own drawing, without the dials: node games/no-way-back/tests/picture.js [stage, seconds, truck] (needs Playwright)
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs'), [stage = 1, sec = 24, truck = 0] = process.argv.slice(2).map(Number);
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 640, height: 480 }, deviceScaleFactor: 2 }); await p.setContent('<body></body>');

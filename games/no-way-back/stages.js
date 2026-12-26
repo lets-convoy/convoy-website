@@ -1,4 +1,4 @@
-// The rally's stages. `node games/hot-seat/tests/drive.js` drives them all, and says if one can't be driven or is too easy.
+// The rally's stages. `node games/no-way-back/tests/drive.js` drives them all, and says if one can't be driven or is too easy.
 //   road: pieces of [metres, degrees it bends (right is +), metres it climbs, { on, half, bridge, wide, drop, wall }]. See road.js.
 //     on: mud, sand, snow, ice, water or gravel, for that piece only. wide: half the road's width. drop: 1 a drop on the right, -1 on the left, 2 both, 0 none
   //     half: 1 or -1 puts the `on` ground on the right or left half only. bridge: a wooden one, over a gorge. wall: 1 canyon walls, 2 a snow shed, 0 none

@@ -70,8 +70,8 @@ window.CONVOY_GAMES = [
     best: ['trail-badges-best']
   },
   {
-    folder: 'hot-seat',
-    name: 'Hot Seat',
+    folder: 'no-way-back',
+    name: 'No Way Back',
     about: 'A 3D rally from the driver’s seat. Five trucks race home on a road that’s falling apart behind them. Pick a truck and a color, and don’t get caught. For one, or two on one keyboard.',
     best: ['hot-seat-best-race']
   }

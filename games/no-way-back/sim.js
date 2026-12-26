@@ -1,4 +1,4 @@
-// Hot Seat's rules. No drawing, no page and no chance in here, so the same driving always gives the same stage.
+// No Way Back's rules. No drawing, no page and no chance in here, so the same driving always gives the same stage.
 // Everything happens on the road: `s` is metres along it, `x` is metres right of its middle.
 window.HOT_SIM = (function () {
   'use strict';

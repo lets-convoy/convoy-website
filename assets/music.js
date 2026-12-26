@@ -46,7 +46,7 @@ window.CONVOY_MUSIC = (function () {
     'powder-day': { rest: 2, soft: 0.9, tracks: ['goodnightmare', 'action-rocker', 'jungle-break', 'soft-reset'] },
     'camp-kitchen': { rest: 2, tracks: ['acoustic-rock', 'sunny-side-up', 'country'], hurry: 'banjo-something', loop: [0.2, 44.51] },
     'trail-badges': { rest: 8, soft: 0.5, tracks: ['a-small-fire', 'barque-sur-le-lac', 'de-lherbe-sous-les-pieds', 'apple-cider'] },
-    'hot-seat': { rest: 2, tracks: ['action-rocker', 'acoustic-rock', 'joy-ride', 'smooth-country-rock'] }
+    'no-way-back': { rest: 2, tracks: ['action-rocker', 'acoustic-rock', 'joy-ride', 'smooth-country-rock'] }
   };
 
   // ---------- The two volumes ----------

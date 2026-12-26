@@ -1,4 +1,4 @@
-// Checks every model: node games/hot-seat/tests/models.js
+// Checks every model: node games/no-way-back/tests/models.js
 global.window = global;
 require('../models.js');
 var M = window.HOT_MODELS, failed = 0, counts = [];

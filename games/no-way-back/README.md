@@ -1,4 +1,4 @@
-# Hot Seat
+# No Way Back
 
 A first-person rally race. Five trucks race home on a road that's falling apart: it breaks up behind everyone, and half of it drops away in places ahead. You see it all from the driver's seat, and what's behind you in the mirror.
 
@@ -81,4 +81,4 @@ Pick any vehicle in any of eight colors. Rivals drive the others, and never shar
 
 Two renderers on one page can't share the trucks, so a test that draws for itself must not load `game.js`.
 
-Recordings come from `../../assets/sounds.js` (sources in `../../assets/sounds-credits.md`), and the rest is made in code. Saved data uses keys that start with `hot-seat-`.
+Recordings come from `../../assets/sounds.js` (sources in `../../assets/sounds-credits.md`), and the rest is made in code. The game was first called Hot Seat, so saved data uses keys that start with `hot-seat-`, the code's shared names start with `HOT_`, and `../hot-seat/` sends old links here.
