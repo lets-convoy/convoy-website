@@ -133,7 +133,7 @@ What a level is, and what else `run-ended` says:
 | Powder Day | A round | |
 | Camp Kitchen | A convoy of three trucks | |
 | Trail Badges | A round | |
-| Hot Seat | A stage | `home`: trucks brought home |
+| Hot Seat | A stage | |
 
 How hard is level 12? Compare runs that ended there with runs that got there: `level-reached` 12 plus `game-started` 12. A run can end without `run-ended`, if a phone closes the page in the background, so the two never match exactly.
 
