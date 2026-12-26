@@ -1,0 +1,80 @@
+// Checks every Hot Seat stage that's ready to race, then races it with scripted players: node games/hot-seat/tests/drive.js
+// STAGE=elephant runs one stage. WHY=1 says where trucks came to grief.
+'use strict';
+var path = require('path');
+global.window = global;
+['road.js', 'sim.js', 'stages.js'].forEach(function (f) { require(path.join(__dirname, '..', f)); });
+var SIM = window.HOT_SIM, STAGES = window.HOT_STAGES, STEP = SIM.STEP, failed = 0;
+function check(ok, what) { if (!ok) { failed++; console.log('  FAIL ' + what); } }
+function random(seed) { return function () { seed = (seed + 0x6D2B79F5) | 0; var t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+// ---------- The road ----------
+
+function checkRoad(st, r) {
+  var L = r.finish - r.start, solid = st.things.filter(function (t) { return SIM.THINGS[t[1]].stop; });
+  st.falls.forEach(function (f) {
+    var name = st.id + ': the fall at ' + f[0], s = r.start + f[0];
+    check(f[0] > 150 && f[0] < L - 120, name + ' is too near the start or finish');
+    solid.forEach(function (t) { check(t[0] < f[0] - 20 || t[0] > f[0] + SIM.FALL.long + 20, name + ' has a ' + t[1] + ' beside it'); });
+    r.bends.forEach(function (b) { if (b.tight < 4) check(s + SIM.FALL.long <= b.from || s >= b.to, name + ' is in a tight bend'); });
+  });
+  solid.forEach(function (t) { var A = SIM.THINGS[t[1]], w = r.get('w', r.start + t[0]), x = Math.abs(t[2] * w) - (A.alive ? 2.2 : 0), half = A.long || A.r; check(Math.max(w + x - half, w - x - half) >= 3, st.id + ': ' + t[1] + ' at ' + t[0] + ' leaves less than 3 m open'); });
+}
+
+// ---------- The drivers ----------
+
+var GOOD = { pace: 1, bend: 0.8, alone: true }, OK = { pace: 1, bend: 0.62, alone: true };
+function good(how) { return function (s, t) { return s.mate(t, how); }; }
+// Sees things late, wobbles, and now and then misses a braking point
+function average(seed) {
+  var rnd = random(seed), seen = [], wobble = 0, wait = 0, late = 0, next = 0;
+  return function (s, t) {
+    seen.push(s.mate(t, OK)); var i = seen.length > 12 ? seen.shift() : seen[0]; if ((wait -= STEP) <= 0) { wait = 0.3; wobble = (rnd() - 0.5) * 0.4; }
+    if (i.brake && s.time > next) { next = s.time + 3; if (rnd() < 0.25) late = s.time + 0.5; } var missed = s.time < late;
+    return { steer: Math.max(-1, Math.min(1, i.steer + wobble)), gas: i.gas || missed, push: i.push, brake: i.brake && !missed };
+  };
+}
+// All or nothing steering, chosen 8 times a second from what the road looked like 0.18 s ago, and hardly any boost
+function newcomer(seed) {
+  var rnd = random(seed), seen = [], next = 0, now = { steer: 0 }, how = { pace: 0.95, bend: 0.5, alone: true };
+  return function (s, t) {
+    seen.push(s.mate(t, how)); if (seen.length > 11) seen.shift();
+    if (s.time >= next) { next = s.time + 0.12 * (0.7 + rnd() * 0.6); var o = seen[0], w = o.steer + (rnd() - 0.5) * 0.2; now = { steer: Math.abs(w) < 0.28 ? 0 : Math.sign(w), gas: o.gas, push: o.push && seed % 2, brake: o.brake }; }
+    return now;
+  };
+}
+function nothing() { return {}; }
+function gasOnly() { return { gas: true }; }
+function boostOnly(s, t) { return { steer: s.mate(t, OK).steer, gas: true, push: true }; }
+function hugger(way) { return function (s, t) { return { steer: s.aim(t, way * (s.road.get('w', t.s) - 0.7), 7 + Math.max(3, t.v) * 0.55), gas: true }; }; }
+
+function race(st, road, hand, kind) {
+  var kinds = [kind || 0]; for (var i = 0; i < 5; i++) if (i !== kinds[0]) kinds.push(i);
+  var s = new SIM.Sim(st, { road: road, kinds: kinds, players: hand ? 1 : 0 }), me = s.trucks[0], out = { why: [], boils: 0, near: 1e9, passes: 0, draft: 0 }, was = 0, last = 0;
+  while (!s.over && s.time < 400) {
+    if (hand) me.input = hand(s, me); s.step(); if (s.time > 8 && !me.home && !me.out) { out.near = Math.min(out.near, me.s - s.front); if (me.tow) out.draft += STEP; var p = s.place(0); if (p !== was && s.time - last > 1) { out.passes++; was = p; last = s.time; } }
+    s.events.splice(0).forEach(function (e) { if (e.type === 'roll') out.why.push(s.trucks[e.truck].kind.id + ' ' + e.why + '@' + Math.round(s.trucks[e.truck].s - road.start)); if (e.type === 'out') out.why.push(s.trucks[e.truck].kind.id + ' OUT@' + Math.round(s.trucks[e.truck].s - road.start)); if (e.type === 'boil' && e.truck === 0) out.boils++; });
+  }
+  out.place = s.place(0); out.points = s.points(0); out.time = me.home || 0; out.outs = s.trucks.filter(function (t) { return t.out; }).length; out.gone = !!me.out; out.times = s.trucks.map(function (t) { return t.home ? +t.home.toFixed(1) : t.out ? 'out' : 0; }); out.over = s.over; out.rolls = out.why.filter(function (w) { return w.indexOf(s.trucks[0].kind.id) === 0; }).length; return out;
+}
+
+STAGES.forEach(function (st, n) {
+  if (process.env.STAGE && st.id !== process.env.STAGE) return; var road = window.HOT_ROAD.build(st); console.log('\n' + (n + 1) + ' ' + st.name + ', ' + (road.finish - road.start) + ' m'); checkRoad(st, road);
+  function show(name, list) { console.log('  ' + name.padEnd(10) + list.map(function (o) { return (o.gone ? 'gone' : o.place + ' in ' + o.time.toFixed(0)).padEnd(9); }).join('') + ' near ' + Math.round(Math.min.apply(null, list.map(function (o) { return o.near; }))) + ' m, passes ' + list.map(function (o) { return o.passes; }).join(' ') + ', rolls ' + list.map(function (o) { return o.rolls; }).join(' ') + ', others out ' + list.map(function (o) { return o.outs - (o.gone ? 1 : 0); }).join(' ')); if (process.env.WHY) list.forEach(function (o) { console.log('     ' + o.times.join(' ') + ' | ' + o.why.join(', ')); }); return list; }
+  var alone = show('computer', [race(st, road, null)]), best = show('good', [0, 1, 2, 3, 4].map(function (k) { return race(st, road, good(GOOD), k); }));
+  var seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], av = show('average', seeds.map(function (i) { return race(st, road, average(i * 7919 + n), i % 5); })), young = show('newcomer', seeds.map(function (i) { return race(st, road, newcomer(i * 31 + n), i % 5); }));
+  var lazy = show('lazy', [race(st, road, nothing), race(st, road, gasOnly), race(st, road, boostOnly), race(st, road, hugger(-1)), race(st, road, hugger(1))]);
+  // Nobody else about: every vehicle should be worth picking somewhere, and none the best by miles
+  var solo = [0, 1, 2, 3, 4].map(function (k) { var kinds = [k]; for (var i = 0; i < 5; i++) if (i !== k) kinds.push(i); var s = new SIM.Sim(st, { road: road, kinds: kinds }); s.trucks.length = 1; while (!s.over && s.time < 300) { s.trucks[0].input = s.mate(s.trucks[0], OK); s.step(); } return s.trucks[0].home; });
+  console.log('  alone     ' + solo.map(function (t, k) { return SIM.TRUCKS[k].name + ' ' + t.toFixed(1); }).join(', ')); check(Math.max.apply(null, solo) / Math.min.apply(null, solo) < 1.045, st.id + ': one vehicle is much better than another');
+  function mean(l) { return l.reduce(function (a, o) { return a + (o.gone ? 5 : o.place); }, 0) / l.length; }
+  check(alone[0].outs <= 1, st.id + ': the computer loses ' + alone[0].outs + ' trucks to the road by itself');
+  best.forEach(function (o, k) { check(o.place <= 2, st.id + ': a good driver in ' + SIM.TRUCKS[k].name + ' came ' + o.place); check(!o.rolls, st.id + ': a good driver rolls'); });
+  check(best.filter(function (o) { return o.place === 1; }).length >= 4, st.id + ': a good driver should win in nearly anything');
+  check(mean(av) > 1.5 && mean(av) < 4, st.id + ': the average player comes ' + mean(av).toFixed(1)); check(av.filter(function (o) { return o.gone; }).length <= 1, st.id + ': the average player is caught too often');
+  check(young.filter(function (o) { return o.gone; }).length <= 3, st.id + ': a newcomer is caught too often'); check(mean(young) > mean(av), st.id + ': a newcomer beats the average player');
+  check(av.reduce(function (a, o) { return a + o.passes; }, 0) / av.length >= 3, st.id + ': places hardly change');
+  lazy.forEach(function (o, i) { // Way 2 steers like an expert and never brakes, so all it has to do is not win on the twisty stage
+    check(o.gone || o.place > (i === 2 ? 1 : 2) || !n && i === 2, st.id + ': lazy way ' + i + ' comes ' + o.place); }); check(lazy[0].gone && lazy[1].gone, st.id + ': no steering gets home');
+});
+console.log(failed ? '\n' + failed + ' checks failed' : '\nAll good'); process.exitCode = failed ? 1 : 0;

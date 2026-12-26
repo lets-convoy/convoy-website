@@ -1,0 +1,165 @@
+// A small WebGL renderer for the poster look: one flat color a triangle, darker in steps by which way it faces, haze in steps,
+// and the same thin pale outline around every solid object. It knows nothing about trucks. No library, so the game stays plain files.
+//   HOT_GL.create(canvas)    a renderer, or null where there's no WebGL
+//   HOT_GL.bake([{ mesh, at: matrix, tint }])   many meshes into one, for things that never move
+window.HOT_GL = (function () {
+  'use strict';
+
+  // ---------- Matrices, column by column as WebGL likes them ----------
+
+  var M = {
+    make: function () { var m = new Float32Array(16); m[0] = m[5] = m[10] = m[15] = 1; return m; },
+    mul: function (a, b, o) {
+      o = o || new Float32Array(16); var r = o === a || o === b ? new Float32Array(16) : o;
+      for (var c = 0; c < 4; c++) for (var i = 0; i < 4; i++) r[c * 4 + i] = a[i] * b[c * 4] + a[4 + i] * b[c * 4 + 1] + a[8 + i] * b[c * 4 + 2] + a[12 + i] * b[c * 4 + 3];
+      if (r !== o) o.set(r); return o;
+    },
+    // Moved to x, y, z, then turned: yaw to the right, pitch up, roll to the right
+    pose: function (x, y, z, yaw, pitch, roll, scale) {
+      var cy = Math.cos(-(yaw || 0)), sy = Math.sin(-(yaw || 0)), cp = Math.cos(pitch || 0), sp = Math.sin(pitch || 0), cr = Math.cos(-(roll || 0)), sr = Math.sin(-(roll || 0)), k = scale || 1, m = new Float32Array(16);
+      m[0] = (cy * cr + sy * sp * sr) * k; m[1] = cp * sr * k; m[2] = (-sy * cr + cy * sp * sr) * k;
+      m[4] = (-cy * sr + sy * sp * cr) * k; m[5] = cp * cr * k; m[6] = (sy * sr + cy * sp * cr) * k;
+      m[8] = sy * cp * k; m[9] = -sp * k; m[10] = cy * cp * k; m[12] = x; m[13] = y; m[14] = z; m[15] = 1; return m;
+    },
+    // The way back from a pose without scale: turns a camera's pose into a view
+    undo: function (a) {
+      var m = new Float32Array(16), i, j; for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) m[i * 4 + j] = a[j * 4 + i];
+      for (i = 0; i < 3; i++) m[12 + i] = -(a[i * 4] * a[12] + a[i * 4 + 1] * a[13] + a[i * 4 + 2] * a[14]); m[15] = 1; return m;
+    },
+    lens: function (fov, aspect, near, far, mirrored) { var f = 1 / Math.tan(fov / 2), m = new Float32Array(16); m[0] = f / aspect * (mirrored ? -1 : 1); m[5] = f; m[10] = (far + near) / (near - far); m[11] = -1; m[14] = 2 * far * near / (near - far); return m; },
+    point: function (m, x, y, z) { return [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14], m[3] * x + m[7] * y + m[11] * z + m[15]]; }
+  };
+  var seen = {};
+  function rgb(hex) { return seen[hex] || (seen[hex] = [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]); }
+
+  // ---------- Meshes ----------
+
+  // From { v, c } to what the card wants. Each corner gets the face's own normal for the shade, and the average of every face that
+  // meets there for the outline, so the outline has no gaps at the edges of a box. Colors in `glow` stay bright in the dark.
+  var STRIDE = 24;
+  function prepare(mesh, glow) {
+    if (mesh.ready) return mesh.ready;
+    var v = mesh.v, c = mesh.c, n = c.length, data = new ArrayBuffer(n * 3 * STRIDE), f = new Float32Array(data), b = new Int8Array(data), u = new Uint8Array(data), soft = {}, N = new Float32Array(n * 3), i, j, k;
+    function key(i) { return Math.round(v[i] * 200) + ',' + Math.round(v[i + 1] * 200) + ',' + Math.round(v[i + 2] * 200); }
+    for (i = 0; i < n; i++) {
+      var o = i * 9, ax = v[o + 3] - v[o], ay = v[o + 4] - v[o + 1], az = v[o + 5] - v[o + 2], bx = v[o + 6] - v[o], by = v[o + 7] - v[o + 1], bz = v[o + 8] - v[o + 2];
+      var x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = Math.hypot(x, y, z) || 1; N[i * 3] = x /= l; N[i * 3 + 1] = y /= l; N[i * 3 + 2] = z /= l;
+      if (!mesh.plain) for (j = 0; j < 3; j++) { k = key(o + j * 3); var s = soft[k] || (soft[k] = []); if (!s.some(function (q) { return q[0] * x + q[1] * y + q[2] * z > 0.99; })) s.push([x, y, z]); }
+    }
+    for (i = 0; i < n; i++) for (j = 0; j < 3; j++) {
+      var at = i * 3 + j, from = i * 9 + j * 3, color = rgb(c[i]), sx = 0, sy = 0, sz = 0;
+      f[at * 6] = v[from]; f[at * 6 + 1] = v[from + 1]; f[at * 6 + 2] = v[from + 2];
+      for (k = 0; k < 3; k++) b[at * STRIDE + 12 + k] = Math.round(N[i * 3 + k] * 127);
+      if (!mesh.plain) { soft[key(from)].forEach(function (q) { sx += q[0]; sy += q[1]; sz += q[2]; }); var sl = Math.hypot(sx, sy, sz) || 1; b[at * STRIDE + 16] = Math.round(sx / sl * 127); b[at * STRIDE + 17] = Math.round(sy / sl * 127); b[at * STRIDE + 18] = Math.round(sz / sl * 127); }
+      for (k = 0; k < 3; k++) u[at * STRIDE + 20 + k] = color[k]; u[at * STRIDE + 23] = glow && glow[c[i]] ? 255 : 0;
+    }
+    return (mesh.ready = { data: data, count: n * 3 });
+  }
+  function bake(list, glow) {
+    var total = 0; list.forEach(function (o) { total += prepare(o.mesh, glow).count; });
+    var data = new ArrayBuffer(total * STRIDE), f = new Float32Array(data), b = new Int8Array(data), u = new Uint8Array(data), at = 0;
+    list.forEach(function (o) {
+      var src = prepare(o.mesh, glow), sf = new Float32Array(src.data), sb = new Int8Array(src.data), su = new Uint8Array(src.data), m = o.at, k = Math.hypot(m[0], m[1], m[2]);
+      for (var i = 0; i < src.count; i++, at++) {
+        var x = sf[i * 6], y = sf[i * 6 + 1], z = sf[i * 6 + 2];
+        for (var r = 0; r < 3; r++) f[at * 6 + r] = m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r];
+        for (var p = 12; p < 20; p += 4) for (r = 0; r < 3; r++) b[at * STRIDE + p + r] = Math.round((m[r] * sb[i * STRIDE + p] + m[4 + r] * sb[i * STRIDE + p + 1] + m[8 + r] * sb[i * STRIDE + p + 2]) / k);
+        for (r = 0; r < 4; r++) u[at * STRIDE + 20 + r] = su[i * STRIDE + 20 + r];
+      }
+    });
+    return { ready: { data: data, count: total } };
+  }
+
+  // ---------- Drawing ----------
+
+  // Night: everything is dark except in headlights, with one crisp edge and a slow fade. Up to six trucks have them.
+  var LIGHT = 'uniform vec4 uHaze; uniform vec4 uFar; uniform float uNight; uniform vec3 uEye; uniform vec3 uLamp[6]; uniform vec3 uBeam[6];' +
+    'vec3 light(vec3 c, vec3 w, float glow) {' +
+    ' float d = distance(w, uEye);' +
+    ' if (uNight > 0.0 && glow < 0.5) { float l = 0.0; for (int i = 0; i < 6; i++) { vec3 to = w - uLamp[i]; float far = length(to), a = dot(to / max(far, 0.01), uBeam[i]);' +
+    '   float cone = smoothstep(0.885, 0.9, a) * 0.8 + smoothstep(0.6, 0.95, a) * 0.2; l = max(l, cone * clamp(1.18 - far / 85.0, 0.0, 1.0)); }' +
+    '   c = mix(c * vec3(0.13, 0.18, 0.24), c, clamp(l, 0.0, 1.0)); }' +
+    ' float h = clamp((d - uFar.x) / uFar.y, 0.0, 1.0); h = floor(h * uFar.z + 0.5) / uFar.z; return mix(c, uHaze.rgb, h * uHaze.a); }';
+  var SOLID = ['attribute vec3 aAt; attribute vec3 aFace; attribute vec3 aSoft; attribute vec4 aColor; uniform mat4 uSee; uniform mat4 uAt; uniform vec4 uLine; uniform vec2 uPixel; uniform vec3 uSun;' +
+    'varying vec4 vColor; varying vec3 vWorld; void main() { vec4 w = uAt * vec4(aAt, 1.0); vWorld = w.xyz; gl_Position = uSee * w; vec3 n = normalize(mat3(uAt[0].xyz, uAt[1].xyz, uAt[2].xyz) * aFace);' +
+    ' if (uLine.a > 0.0) { vec3 s = mat3(uAt[0].xyz, uAt[1].xyz, uAt[2].xyz) * aSoft; vec2 p = (uSee * vec4(s, 0.0)).xy / uPixel; float l = length(p);' +
+    '  float wide = min(uLine.a, 42.0 * uLine.a / max(gl_Position.w, 1.0)); if (l > 0.0001) gl_Position.xy += p / l * wide * uPixel * gl_Position.w; vColor = vec4(uLine.rgb, 0.0); }' +
+    ' else { float d = dot(n, uSun); float t = d > 0.62 ? 1.0 : d > 0.12 ? 0.9 : d > -0.35 ? 0.76 : 0.64; vColor = vec4(aColor.rgb * mix(t, 1.0, step(0.5, aColor.a)), aColor.a); } }',
+    'precision mediump float; varying vec4 vColor; varying highp vec3 vWorld;' + LIGHT.replace(/vec3 uEye/, 'highp vec3 uEye').replace('vec3 w,', 'highp vec3 w,').replace('vec3 uLamp', 'highp vec3 uLamp') + 'void main() { gl_FragColor = vec4(light(vColor.rgb, vWorld, vColor.a), 1.0); }'];
+  // Puffs of dust and steam, always facing the eye
+  var PUFF = ['attribute vec4 aAt; attribute vec2 aCorner; attribute vec4 aColor; uniform mat4 uSee; uniform vec3 uRight; uniform vec3 uUp; varying vec4 vColor; varying vec2 vCorner; varying vec3 vWorld;' +
+    'void main() { vec3 w = aAt.xyz + (uRight * aCorner.x + uUp * aCorner.y) * aAt.w; vWorld = w; vCorner = aCorner; vColor = aColor; gl_Position = uSee * vec4(w, 1.0); }',
+    'precision mediump float; varying vec4 vColor; varying vec2 vCorner; varying highp vec3 vWorld;' + LIGHT.replace(/vec3 uEye/, 'highp vec3 uEye').replace('vec3 w,', 'highp vec3 w,').replace('vec3 uLamp', 'highp vec3 uLamp') + 'void main() { if (dot(vCorner, vCorner) > 1.0) discard; gl_FragColor = vec4(light(vColor.rgb, vWorld, 0.0), vColor.a); }'];
+  // The sky and the far mountains: flat shapes with nothing done to them
+  var FLAT = ['attribute vec3 aAt; attribute vec3 aColor; uniform mat4 uSee; varying vec3 vColor; void main() { vColor = aColor; vec4 p = uSee * vec4(aAt, 1.0); gl_Position = vec4(p.xy, p.w * 0.9999, p.w); }', 'precision mediump float; varying vec3 vColor; void main() { gl_FragColor = vec4(vColor, 1.0); }'];
+
+  function create(canvas, keep) {
+    var gl = null, how = { alpha: false, antialias: true, preserveDrawingBuffer: !!keep, powerPreference: 'high-performance' };
+    try { gl = canvas.getContext('webgl', how) || canvas.getContext('experimental-webgl', how); } catch (e) {}
+    if (!gl) return null;
+    var life = 1, solid, puff, flat, puffs, quads = 0, R = { gl: gl, draws: 0, triangles: 0, lost: false }, W = 1, H = 1, px = 1, night = 0;
+    function program(src) {
+      var p = gl.createProgram(); [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].forEach(function (type, i) { var s = gl.createShader(type); gl.shaderSource(s, src[i]); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); });
+      gl.linkProgram(p); var o = { p: p, u: {}, a: {} }, i, n, info;
+      for (n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0, i = 0; i < n; i++) { info = gl.getActiveUniform(p, i); o.u[info.name.replace('[0]', '')] = gl.getUniformLocation(p, info.name); }
+      for (n = gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES) || 0, i = 0; i < n; i++) { info = gl.getActiveAttrib(p, i); o.a[info.name] = gl.getAttribLocation(p, info.name); }
+      return o;
+    }
+    function begin() { solid = program(SOLID); puff = program(PUFF); flat = program(FLAT); puffs = gl.createBuffer(); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); }
+    begin();
+    // Phones take the graphics away from pages in the background, and give them back empty. Everything is sent again when it's next drawn.
+    canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); R.lost = true; });
+    canvas.addEventListener('webglcontextrestored', function () { life++; begin(); R.lost = false; });
+
+    var on = null;
+    function use(p, list) { if (on !== p) { gl.useProgram(p.p); on = p; } for (var i = 0; i < 4; i++) if (i < list) gl.enableVertexAttribArray(i); else gl.disableVertexAttribArray(i); }
+    function send(mesh) {
+      if (mesh.life === life) { gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer); return; }
+      var r = prepare(mesh); mesh.buffer = gl.createBuffer(); mesh.life = life; gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer); gl.bufferData(gl.ARRAY_BUFFER, r.data, gl.STATIC_DRAW);
+    }
+    function world(p, v) {
+      gl.uniformMatrix4fv(p.u.uSee, false, v.see); gl.uniform4f(p.u.uHaze, v.haze[0] / 255, v.haze[1] / 255, v.haze[2] / 255, v.thick); gl.uniform4f(p.u.uFar, v.from, v.over, v.steps || 6, 0); gl.uniform1f(p.u.uNight, night); gl.uniform3fv(p.u.uEye, v.eye);
+      if (night) { gl.uniform3fv(p.u.uLamp, v.lamps); gl.uniform3fv(p.u.uBeam, v.beams); }
+    }
+
+    R.size = function (w, h, ratio) { canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio); px = ratio; };
+    // Everything after this goes in one rectangle of the canvas, in its own pixels from the top left
+    R.window = function (x, y, w, h, color) { W = w; H = h; gl.viewport(x, canvas.height - y - h, w, h); gl.scissor(x, canvas.height - y - h, w, h); gl.enable(gl.SCISSOR_TEST); var c = rgb(color); gl.clearColor(c[0] / 255, c[1] / 255, c[2] / 255, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); };
+    R.nearer = function () { gl.clear(gl.DEPTH_BUFFER_BIT); }; // What comes next is in front of everything
+    R.night = function (is) { night = is ? 1 : 0; };
+    R.flat = function (mesh, see) {
+      use(flat, 2); if (mesh.life !== life) { mesh.buffer = gl.createBuffer(); mesh.life = life; gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer); gl.bufferData(gl.ARRAY_BUFFER, mesh.data, gl.STATIC_DRAW); } else gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
+      gl.uniformMatrix4fv(flat.u.uSee, false, see); gl.vertexAttribPointer(flat.a.aAt, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(flat.a.aColor, 3, gl.FLOAT, false, 24, 12);
+      gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLES, 0, mesh.count); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); R.draws++;
+    };
+    // items: [{ mesh, at, line: false for ground and water }]. v: what camera() in draw.js makes.
+    R.solid = function (items, v) {
+      if (!items.length) return;
+      use(solid, 4); world(solid, v); var u = solid.u, a = solid.a, last = null; gl.uniform2f(u.uPixel, 2 * px / W, 2 * px / H); gl.uniform3fv(u.uSun, v.sun);
+      function one(o) {
+        if (last !== o.mesh) { send(o.mesh); gl.vertexAttribPointer(a.aAt, 3, gl.FLOAT, false, STRIDE, 0); gl.vertexAttribPointer(a.aFace, 3, gl.BYTE, true, STRIDE, 12); gl.vertexAttribPointer(a.aSoft, 3, gl.BYTE, true, STRIDE, 16); gl.vertexAttribPointer(a.aColor, 4, gl.UNSIGNED_BYTE, true, STRIDE, 20); last = o.mesh; }
+        gl.uniformMatrix4fv(u.uAt, false, o.at || ONE); gl.drawArrays(gl.TRIANGLES, 0, o.mesh.ready.count); R.draws++; R.triangles += o.mesh.ready.count / 3;
+      }
+      gl.cullFace(v.mirrored ? gl.FRONT : gl.BACK); gl.uniform4f(u.uLine, 0, 0, 0, 0); items.forEach(one);
+      if (!v.line) return;
+      // The outline: the same shapes again, a little bigger and inside out, so only a rim shows
+      gl.cullFace(v.mirrored ? gl.BACK : gl.FRONT); var c = rgb(v.line); gl.uniform4f(u.uLine, c[0] / 255, c[1] / 255, c[2] / 255, v.wide || 1.6); items.forEach(function (o) { if (o.line !== false) one(o); });
+    };
+    // list: [{ x, y, z, r, color, a }]
+    var room = null, CORNERS = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1];
+    R.puffs = function (list, v) {
+      if (!list.length) return;
+      var n = list.length * 6, i, j; if (!room || room.byteLength < n * 28) room = new ArrayBuffer(Math.max(n, 600) * 28); var f = new Float32Array(room), b = new Uint8Array(room);
+      for (i = 0; i < list.length; i++) for (j = 0; j < 6; j++) { var o = list[i], at = i * 6 + j, c = rgb(o.color); f[at * 7] = o.x; f[at * 7 + 1] = o.y; f[at * 7 + 2] = o.z; f[at * 7 + 3] = o.r; f[at * 7 + 4] = CORNERS[j * 2]; f[at * 7 + 5] = CORNERS[j * 2 + 1]; b[at * 28 + 24] = c[0]; b[at * 28 + 25] = c[1]; b[at * 28 + 26] = c[2]; b[at * 28 + 27] = Math.round(o.a * 255); }
+      use(puff, 3); world(puff, v); gl.uniform3fv(puff.u.uRight, v.right); gl.uniform3fv(puff.u.uUp, v.up); gl.bindBuffer(gl.ARRAY_BUFFER, puffs); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(room, 0, n * 28), gl.DYNAMIC_DRAW);
+      gl.vertexAttribPointer(puff.a.aAt, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(puff.a.aCorner, 2, gl.FLOAT, false, 28, 16); gl.vertexAttribPointer(puff.a.aColor, 4, gl.UNSIGNED_BYTE, true, 28, 24);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLES, 0, n); gl.enable(gl.CULL_FACE); gl.depthMask(true); gl.disable(gl.BLEND); R.draws++;
+    };
+    R.free = function (mesh) { if (mesh.life === life && mesh.buffer) gl.deleteBuffer(mesh.buffer); mesh.life = 0; };
+    return R;
+  }
+  var ONE = M.make();
+  // Triangles and their colors, for flat(). list: [[x, y, z, hex] x3, ...]
+  function paint(list) { var f = new Float32Array(list.length * 6); list.forEach(function (p, i) { var c = rgb(p[3]); f.set([p[0], p[1], p[2], c[0] / 255, c[1] / 255, c[2] / 255], i * 6); }); return { data: f, count: list.length }; }
+  return { create: create, bake: bake, prepare: prepare, paint: paint, rgb: rgb, M: M };
+})();

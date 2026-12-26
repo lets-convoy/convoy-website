@@ -68,5 +68,11 @@ window.CONVOY_GAMES = [
     name: 'Trail Badges',
     about: 'A deck building game. Put three trucks to work, buy better cards, and carry home the most badges of honor. For 1 to 4 people, on one device or online.',
     best: ['trail-badges-best']
+  },
+  {
+    folder: 'hot-seat',
+    name: 'Hot Seat',
+    about: 'A 3D rally from the driver’s seat. Five trucks race home on a road that’s falling apart behind them. Pick a truck and a color, and don’t get caught. For one, or two on one keyboard.',
+    best: ['hot-seat-best-race']
   }
 ];
