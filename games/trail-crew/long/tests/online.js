@@ -66,7 +66,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   await two.waitForSelector('#card button.buy'); await snap(two, 'garage-phone'); await two.locator('#card button.buy').first().tap();
   await until('a guest’s purchase reaches everyone', async function () { return (await one.evaluate(function () { return CREW_GAME.world().up.bed; })) === 1 && (await host.evaluate(function () { return CREW_GAME.world().up.bed; })) === 1; });
   // Two presses at once can only be paid for once.
-  await host.evaluate(function () { var w = CREW_GAME.world(); w.pay(w.money - 900); });
+  await host.evaluate(function () { var w = CREW_GAME.world(); w.pay(w.money - 3000); });
   await Promise.all([two.evaluate(function () { CREW_NET.send({ t: 'do', a: 'buy', x: 'tank' }); }), two.evaluate(function () { CREW_NET.send({ t: 'do', a: 'buy', x: 'tools' }); CREW_NET.send({ t: 'do', a: 'buy', x: 'engine' }); })]);
   await two.waitForTimeout(500); check(await whole(host) && await host.evaluate(function () { var u = CREW_GAME.world().up; return u.tank + u.tools + u.engine === 1; }), 'the till can’t be spent twice');
 

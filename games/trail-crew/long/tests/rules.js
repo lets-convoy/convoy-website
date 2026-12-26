@@ -82,6 +82,17 @@ check(!w.act(1, 'move', '1') && !w.act(1, 'move', '-1') && !w.act(1, 'move', 'x'
   var late = S.ORDER.filter(function (k) { return k !== 'god' && w.price(k); }), total = 0;
   late.forEach(function (k) { check(!w.campFor(k) && !w.needs(k), k + ' goes further at home camp'); for (var l = w.up[k]; l < S.UP[k].cost.length; l++) total += S.UP[k].cost[l]; });
   check(total > 4e6, late.length + ' upgrades go further there, $' + total + ' in all');
+  check(!w.price('stand'), 'the stand is already fast enough');
+  var arm = S.UP.ram.cost.slice(S.UP.ram.top).reduce(function (a, b) { return a + b; }); check(arm < S.UP.god.cost[0], 'the whole breaker arm costs $' + arm + ', less than the first Summit horn');
+  var was = [w.worth(6), w.worth(7)], speed = w.stats.splitter; w.trucks[0].x = M.spots.splitter[0]; w.trucks[0].y = M.spots.splitter[1];
+  check(w.act(1, 'buy', 'splitter') && w.worth(6) === Math.round(was[0] * 1.15) && w.worth(7) === was[1] && w.stats.splitter === speed, 'a late splitter makes firewood, and only firewood, worth more');
+  // Saves from when the stand had two late levels get back what those cost. New Game+ never paid for them.
+  [[9, 60000], [10, 230000]].forEach(function (l) {
+    [false, true].forEach(function (plus) {
+      var o = w.save(); o.up.stand = l[0]; o.plus = plus; var n = new S.World(o), again = new S.World(n.save()), back = plus ? 0 : l[1] * 100;
+      check(n.up.stand === 8 && n.money - w.money === back && n.money === n.count.earned - n.count.spent && again.money === n.money, 'an older ' + (plus ? 'New Game+' : 'save') + ' with stand level ' + l[0] + ' gets $' + back / 100 + ' back, once');
+    });
+  });
   w.up.ram = 0; w.up.skill = S.UP.skill.top + 1; w.changed();
   for (var i = 0; i < 30 * 60 * 10; i++) { w.step(1 / 30); w.events.length = 0; }
   check(w.cleared > 0, 'with blasting charges, helpers alone opened ' + w.cleared + ' trails');

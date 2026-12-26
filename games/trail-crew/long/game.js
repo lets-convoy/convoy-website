@@ -167,11 +167,13 @@
     if (!w.act(me, what, arg)) SOUND.no();
     cardKey = '';
   }
-  function level(u, level) { if (u.says) return ''; var f = u.show || function (v) { return v; }; return u.tell + f(u.is[level]); }
+  // Late levels of the splitter and crusher raise prices, not speed.
+  function level(u, level) { if (u.more && u.more[level]) return u.goods + ' pays +' + u.more[level] + '%'; if (u.says) return ''; var f = u.show || function (v) { return v; }; return u.tell + f(u.is[level]); }
   // What gets built for each upgrade. You pay to build it, and it pays you back.
   var SITES = { bed: 'Wagon barn', tank: 'Fuel shed', engine: 'Engine bay', tools: 'Tool forge', ram: 'Breaker shop', unload: 'Unloading ramp', grab: 'Loading dock', pump: 'Buried fuel tank', drums: 'Fuel drum racks', splitter: 'Splitter shed', crusher: 'Crusher shed', stand: 'Camp store', tents: 'Tent sites', helpers: 'Bunkhouse', rigs: 'Truck shed', pace: 'Graded camp road', skill: 'Training yard', god: 'Summit horn' };
   function offer(k) {
     var u = S.UP[k], l = w.up[k], cost = w.price(k), f = u.show || function (v) { return v; };
+    if (cost && u.more && u.more[l + 1]) return { name: SITES[k], small: 'You get: ' + u.goods.toLowerCase() + ' pays ' + (u.more[l] ? '+' + u.more[l] + '% → ' : '') + '+' + u.more[l + 1] + '%', price: cost, act: ['buy', k] };
     return { name: SITES[k], small: !cost ? u.says ? 'All built' : level(u, l) : 'You get: ' + (u.says ? u.says[l].charAt(0).toLowerCase() + u.says[l].slice(1) : u.tell.charAt(0).toLowerCase() + u.tell.slice(1) + f(u.is[l]) + ' → ' + f(u.is[l + 1])), price: cost, most: !cost, act: ['buy', k] };
   }
   function playCard(id) { var n = w.found[id] + 1; return { name: 'Play level ' + n, small: V.list[id].game + ': ' + V.list[id].levels[n - 1].goal.toLowerCase(), act: ['visit', id] }; }
@@ -197,6 +199,7 @@
       if (spot === 'pump') words = 'The first ' + Math.round(w.stats.free) + ' of gas is free. After that it’s ' + S.GAS + '¢ each.';
       else if (spot === 'yard') words = t.cargo.length ? w.up.unload ? 'Unloading' : 'Throw it off a piece at a time.' : S.sum(w.raw) ? S.sum(w.raw) + ' waiting to be split and crushed' : 'Park here with a load to drop it off.';
       else if (spot === 'splitter' || spot === 'crusher') { var q = spot === 'crusher' ? 1 : 0, n = S.sum(w.raw.filter(function (c, k) { return k % 2 === q; })); words = n ? n + (q ? ' rocks to crush into gravel.' : ' logs to split into firewood.') + ' Work it by hand to go faster.' : q ? 'Crushes rock into gravel to sell.' : 'Splits logs into firewood to sell.'; }
+      else if (spot === 'shop' && w.stats.god) words = 'Your Summit horn does all the breaking now, so there’s no need to buy more here.';
       else if (spot === 'stand') words = S.sum(w.ready) ? S.sum(w.ready) + ' for sale. Serve campers yourself to go faster.' : 'Campers buy firewood and gravel here.';
       else if (spot === 'bunk') { var h = w.helpers.filter(function (h) { return h.why === 'gas'; }).length; words = !w.up.helpers ? 'Helpers haul what’s left on the trails and at the landings.' : h ? 'Waiting for money to buy gas.' : w.up.skill > S.UP.skill.top ? 'Helpers haul, break things down and open the trails themselves. Between trips they speed up the camp.' : w.up.skill ? 'Helpers haul, and break things down to the last piece. The last piece is yours. Between trips they speed up the camp.' : 'Helpers haul anything that pays for its gas. Between trips they speed up the camp.'; }
     } else if (w.atCamp(t)) {
