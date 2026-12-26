@@ -2,7 +2,7 @@
 
 A first-person rally race. Five trucks race home on a road that's falling apart: it breaks up behind everyone, and half of it drops away in places ahead. You see it all from the driver's seat, and what's behind you in the mirror.
 
-Not in it yet: playing online, a high score table, and four more stages in `stages.js`, which are left out until they have `falls` and a `crumble` speed and have been tested.
+Not in it yet: playing online, and a high score table.
 
 **What being a convoy means here:** a line of trucks is faster than one alone. Tuck in behind the others, then pick your moment to pull out.
 
@@ -16,16 +16,32 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 
 ## The rules
 
-- Five race, and places are worth 10, 8, 6, 4 and 2 points. Most points after every stage wins
+- Five race, and places are worth 10, 8, 6, 4 and 2 points. A rally is three stages in a row, starting from whichever you pick. Most points wins
 - The road breaks up from the start line on, at the stage's `crumble` speed. It speeds up if it drops too far behind the last truck, so somebody always has it in their mirror. If it catches you, you score nothing for that stage, but you're still in the rally
 - Cones and cracks mark places where half the road drops away just before the leader gets there. The other half always holds
 - Boost is fast and heats the engine. Overheat it and there's no boost for 6 seconds, but the truck drives as fast as ever
 - Close behind another truck you go 7% faster, and cool faster
 - Hitting a rock, falling in a hole or going over the edge costs about 3 seconds, and the road behind doesn't wait
 - Honking moves elk
+- Bridges have rails that a truck can go through. Canyon walls and snow sheds only slow you down
+- Mud and sand sometimes cover half the road. The other half is quicker
 - Rivals ease off a little when they're ahead of you, and try a little harder when they're behind
 
 There is no chance in the rules. The same driving always gives the same race.
+
+## The stages
+
+| | What's different |
+| --- | --- |
+| Cottonwood Creek | Wide green hills, to learn on |
+| Elephant Hill | Red rock hairpins with a drop beside them |
+| Rubicon Springs | Fords, half-muddy road, elk, and wooden bridges over a gorge |
+| Glamis Dunes | Sand everywhere, big jumps, and ridges with a drop on both sides |
+| Long Canyon | Down between canyon walls, along a river, under rock arches, and out on the rim |
+| Black Bear Pass | A long climb over a snowy pass, with ice and snow sheds |
+| Dusy Ershim | A bit of everything, by headlight |
+
+A stage is a list of straights `S` and bends `B` in `stages.js`. `road.js` explains what a piece can have: its ground, width, bridge, walls or drops. `sharp: 2` makes crests that trucks fly off.
 
 ## The vehicles
 
@@ -58,7 +74,7 @@ Pick any vehicle in any of eight colors. Rivals drive the others, and never shar
 `drive.js` is plain Node. The rest need Playwright.
 
 - `drive.js`: checks every road, then races it with good, average, clumsy and lazy players. Run it after any change to `sim.js`, `road.js` or `stages.js`. `STAGE=elephant` runs one stage
-- `play.js`: plays both stages on the real page at seven sizes, with keys and touches
+- `play.js`: plays a whole rally on the real page at seven sizes, with keys and touches
 - `pad.js`: the same page with a pretend controller
 - `models.js`, `sound.js`: every model is solid and faces the right way, and every sound plays and stops
 - `picture.js`: makes the front page's `picture.png` from real play

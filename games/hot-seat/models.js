@@ -580,6 +580,21 @@
       });
       return out;
     },
+    // Built 5 m from the middle of the road to its edge, and stretched to fit
+    bridge: function () {
+      var out = mesh();
+      [-4, 0].forEach(function (z) { out = merge(out, both(box(5.15, 5.4, -0.9, 1.05, z - 0.12, z + 0.12, WOOD))); });
+      return merge(out, both(box(5.18, 5.36, 0.85, 1.12, -4.15, 4.15, BARK)), both(box(4.4, 5.0, -1.15, -0.55, -4.2, 4.2, WOOD)),
+        both(beam([4.4, -1.0, 0], [6.4, -16, 0], 0.5, WOOD)), beam([-4.9, -5, 0], [4.9, -5, 0], 0.35, BARK), beam([-5.6, -10.5, 0], [5.6, -10.5, 0], 0.35, BARK));
+    },
+    shed: function () {
+      return merge(both(box(5.5, 5.95, -0.6, 4.9, -0.25, 0.25, WOOD)), box(-6.1, 6.1, 4.7, 5.2, -0.28, 0.28, WOOD),
+        both(beam([5.6, 3.3, 0], [4.0, 4.8, 0], 0.26, BARK)), box(-6.4, 6.4, 5.15, 5.4, -4.15, 4.15, BARK), box(-6.6, 6.6, 5.35, 6.1, -4.12, 4.12, PALE),
+        both(box(5.72, 5.88, 0.5, 1.5, -4.1, 4.1, BARK)), both(box(5.72, 5.88, 2.2, 3.2, -4.1, 4.1, BARK)));
+    },
+    rockarch: function () {
+      return prism3([[-13, -2], [-8.2, -2], [-7.8, 3.5], [-6, 7], [-2.5, 9], [2, 9.2], [5.5, 7.4], [7.6, 3.6], [8, -2], [14, -2], [13.2, 5], [10.5, 10.5], [5, 13.6], [-1, 13], [-7, 12.4], [-11.4, 8.5]], -2.4, 2.4, '#B27B52');
+    },
     crate: function () {
       var out = box(-0.4, 0.4, 0, 0.8, -0.4, 0.4, LOW);
       return merge(out, backPatch(-0.34, 0.34, 0.06, 0.16, 0.4, WOOD), backPatch(-0.34, 0.34, 0.64, 0.74, 0.4, WOOD),

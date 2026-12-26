@@ -67,7 +67,8 @@ var GAMES = {
   'hot-seat': { key: 'Space', first: { level: 1, players: 1 }, play: async function (p, t) {
     var home = function () { var s = HOT_GAME.sim(); s.time = 60; s.trucks.forEach(function (o) { o.home = 60; }); s.homes = 5; HOT_GAME.advance(4); };
     await p.evaluate(home); await p.waitForTimeout(800); await p.click('#again'); await t('the second stage', 'level-reached', { level: 2 });
-    await p.evaluate(function () { var s = HOT_GAME.sim(); s.time = 60; s.front = s.trucks[0].s + 1; HOT_GAME.advance(4); }); await t('going down with the road', 'run-ended', { how: 'lost', level: 2 });
+    await p.evaluate(home); await p.waitForTimeout(800); await p.click('#again'); await t('the third stage', 'level-reached', { level: 3 });
+    await p.evaluate(function () { var s = HOT_GAME.sim(); s.time = 60; s.front = s.trucks[0].s + 1; HOT_GAME.advance(4); }); await t('going down with the road', 'run-ended', { how: 'lost', level: 3 });
     await p.waitForTimeout(800); await p.click('#again'); await t('racing again', 'game-started', { level: 1 });
   } },
   'trail-crew': { key: 'Space', first: { level: 1 }, play: crew(function () {

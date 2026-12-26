@@ -6,20 +6,20 @@ window.HOT_ROAD = (function () {
   'use strict';
   var DS = 2, LEAD = 40, AFTER = 150; // the start line is LEAD metres in, and the road goes on after the finish to park on
 
-  // A piece is [metres, degrees it bends (right is +), metres it climbs, { on, wide, drop }]. What's set in the last part stays set
-  // until another piece changes it, except `on`, which is for one piece only.
+  // A piece is [metres, degrees it bends (right is +), metres it climbs, { on, half, bridge, wide, drop, wall }]. What's set in the last part
+  // stays set until another piece changes it, except `on`, `half` and `bridge`, which are for one piece only.
   function build(stage) {
-    var pieces = [[LEAD, 0, 0]].concat(stage.road, [[AFTER, 0, 0, { drop: 0 }]]), len = 0, wide = 5, drop = 0;
+    var pieces = [[LEAD, 0, 0]].concat(stage.road, [[AFTER, 0, 0, { drop: 0, wall: 0 }]]), len = 0, wide = 5, drop = 0, wall = 0;
     pieces.forEach(function (p) { len += p[0]; });
     var n = Math.ceil(len / DS) + 1, a = function () { return new Float32Array(n); };
-    var r = { n: n, ds: DS, len: len, start: LEAD, finish: len - AFTER, x: a(), y: a(), z: a(), th: a(), k: a(), g: a(), w: a(), drop: a(), on: new Array(n), base: stage.on || 'gravel' };
+    var r = { n: n, ds: DS, len: len, start: LEAD, finish: len - AFTER, x: a(), y: a(), z: a(), th: a(), k: a(), g: a(), w: a(), drop: a(), wall: a(), bridge: a(), half: a(), on: new Array(n), base: stage.on || 'gravel' };
     var i = 0, from = 0, grade = a();
     pieces.forEach(function (p) {
-      var o = p[3] || {}; if (o.wide) wide = o.wide; if (o.drop != null) drop = o.drop;
+      var o = p[3] || {}; if (o.wide) wide = o.wide; if (o.drop != null) drop = o.drop; if (o.wall != null) wall = o.wall;
       for (; i < n && i * DS < from + p[0] + (p === pieces[pieces.length - 1] ? 9 : 0); i++) {
         var t = (i * DS - from) / p[0], ramp = Math.min(1, t * 4, (1 - t) * 4); // bends ease in and out, over a quarter of the piece each
         r.k[i] = (p[1] || 0) * Math.PI / 180 / (p[0] * 0.75) * Math.max(0, ramp); grade[i] = (p[2] || 0) / p[0];
-        r.w[i] = wide; r.drop[i] = drop; r.on[i] = o.on || r.base;
+        r.w[i] = wide; r.drop[i] = o.bridge ? 2 : drop; r.wall[i] = o.bridge ? 0 : wall; r.bridge[i] = o.bridge ? 1 : 0; r.half[i] = o.half || 0; r.on[i] = o.on || (o.bridge ? 'wood' : r.base);
       }
       from += p[0];
     });
@@ -36,8 +36,11 @@ window.HOT_ROAD = (function () {
     };
     // The same for one thing at a time, for the rules, which ask thousands of times a second
     r.get = function (c, s) { var f = Math.max(0, Math.min(n - 1.001, s / DS)), i = Math.floor(f); return r[c][i] + (r[c][i + 1] - r[c][i]) * (f - i); };
-    r.ground = function (s) { return r.on[Math.max(0, Math.min(n - 1, Math.floor(s / DS)))]; };
-    r.edge = function (s) { return r.drop[Math.max(0, Math.min(n - 1, Math.floor(s / DS)))]; };
+    function near(s) { return Math.max(0, Math.min(n - 1, Math.floor(s / DS))); }
+    // Where only half the road is mud or sand, x says which half you're on
+    r.ground = function (s, x) { var i = near(s); return r.half[i] && (x || 0) * r.half[i] < r.w[i] * 0.2 ? r.base : r.on[i]; };
+    r.walled = function (s) { return r.wall[near(s)]; }; r.over = function (s) { return r.bridge[near(s)]; };
+    r.edge = function (s) { return r.drop[near(s)]; };
     r.bends = bends(r);
     return r;
   }

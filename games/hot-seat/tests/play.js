@@ -15,11 +15,13 @@ const BEST = { pace: 1, bend: 0.8, alone: true };
     // Nothing cut off, too small to press, or on top of something else
     const fits = async what => { const wrong = await E(() => {
       const all = [...document.querySelectorAll('#game button, #game a, #tip, #huds *, #title, #note, #table')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden'; }), box = e => e.getBoundingClientRect(), list = document.documentElement.scrollWidth > innerWidth ? ['page scrolls sideways'] : [];
-      for (const e of all) { const r = box(e), id = e.id || e.className.baseVal || e.className || e.tagName, panel = e.closest('#panel'); if (r.left < -1 || r.right > innerWidth + 1 || !panel && (r.top < -1 || r.bottom > innerHeight + 1)) list.push(id + ' cut off'); if (e.tagName === 'BUTTON' && !e.closest('#stages') && (r.width < 43 || r.height < 43)) list.push(id + ' small'); }
+      for (const e of all) { const r = box(e), id = e.id || e.className.baseVal || e.className || e.tagName, panel = e.closest('#panel'); if (r.left < -1 || r.right > innerWidth + 1 || !panel && (r.top < -1 || r.bottom > innerHeight + 1)) list.push(id + ' cut off'); if (e.tagName === 'BUTTON' && (r.width < 43 || r.height < 43)) list.push(id + ' small'); }
       const main = document.querySelector('#again'); if (!document.querySelector('#panel').hidden && main && main.getClientRects().length && box(main).bottom > innerHeight) list.push('main button needs scrolling');
       const press = all.filter(e => e.tagName === 'BUTTON' && !e.closest('#panel')); if (document.querySelector('#panel').hidden) press.forEach((a, i) => press.slice(i + 1).forEach(z => { const p = box(a), q = box(z); if (Math.hypot(p.left + p.width / 2 - q.left - q.width / 2, p.top + p.height / 2 - q.top - q.height / 2) < (Math.min(p.width, p.height) + Math.min(q.width, q.height)) / 2 - 1) list.push(a.id + ' covers ' + z.id); }));
       return list; }); if (wrong.length) say(`${name} ${what}: ${wrong.join(', ')}`); };
     await p.goto(page); await rest(500); await shot('menu'); await fits('menu');
+    // The arrows go round every stage, and each fits
+    for (let i = 0; i < 7; i++) { await press('#stages button:last-child'); await rest(120); await fits('stage picker ' + i); if (i === 3) await shot('picker'); } if (await E(() => HOT_GAME.stage())) say(name + ' the stage picker should come back round');
     if (touch) await press('#again'); else await p.keyboard.press('Space'); await rest(150); if (await state() !== 'playing') say(name + ' did not start');
     if (touch) { if (!await E(() => !!document.fullscreenElement)) say(name + ' should be full screen'); await E(() => document.exitFullscreen()); await rest(300); if (await state() !== 'paused') say(name + ' leaving full screen should pause'); await shot('paused'); await fits('paused'); await press('#again'); await rest(200); }
     await E(() => HOT_GAME.advance(5)); await rest(120); await shot('road'); await fits('road');
@@ -37,11 +39,11 @@ const BEST = { pace: 1, bend: 0.8, alone: true };
     if (touch) await press('#t-honk'); else await p.keyboard.press('h'); await rest(60); if (!await E(() => HOT_GAME.sim().players[0].honk > 0)) say(name + ' should have honked');
     // Then the whole rally, with the computer's hands on the wheel
     await E(h => HOT_GAME.drive(h), BEST); await rest(1500); const fps = await E(() => Math.round(HOT_GAME.fps()));
-    let n = 0; while (await state() !== 'over' && n++ < 3) {
-      await E(() => HOT_GAME.advance(38)); await rest(200); await shot('stage' + n); await fits('stage ' + n); await E(() => HOT_GAME.advance(200)); await rest(900); const st = await state(); if (n === 1) { await shot('done'); await fits('done'); }
+    let n = 0; while (await state() !== 'over' && n++ < 4) {
+      const odd = await E(() => HOT_GAME.notes().filter(n => !n.words || /undefined/.test(n.words + n.icon)).length); if (odd) say(name + ' ' + odd + ' pace notes with nothing to say'); await E(() => HOT_GAME.advance(38)); await rest(200); await shot('stage' + n); await fits('stage ' + n); await E(() => HOT_GAME.advance(200)); await rest(900); const st = await state(); if (n === 1) { await shot('done'); await fits('done'); }
       if (st === 'done') { if (touch) await press('#again'); else await p.keyboard.press('Enter'); await rest(300); if (await state() !== 'playing') say(name + ' the next stage did not start'); }
     }
-    const end = await E(() => [HOT_GAME.state(), HOT_GAME.stage() + 1, HOT_GAME.total()]); if (end[0] !== 'over' || end[1] !== 2 || end[2] < 14) say(name + ' should have raced both stages well: ' + end); await rest(700); await shot('won'); await fits('won');
+    const end = await E(() => [HOT_GAME.state(), HOT_GAME.stage() + 1, HOT_GAME.total()]); if (end[0] !== 'over' || end[1] !== 3 || end[2] < 20) say(name + ' should have raced three stages well: ' + end); await rest(700); await shot('won'); await fits('won');
     // Doing nothing goes down with the road, and the next stage is still there
     if (touch) await press('#again'); else await p.keyboard.press('Enter'); await rest(300); if (await state() !== 'playing') say(name + ' should race again'); await E(() => { HOT_GAME.drive({ pace: 0.01, bend: 0.01, steady: true }); HOT_GAME.advance(60); }); await rest(1500); if (!await E(() => HOT_GAME.sim().trucks[0].out) || await state() !== 'done' || await E(() => HOT_GAME.total())) say(name + ' doing nothing should be caught'); await shot('caught'); await fits('caught');
     console.log(name, 'done', end.join(' '), fps + ' fps'); await c.close();

@@ -112,6 +112,11 @@ things.forEach(function (name) {
   ok(Math.abs(b.lo[1]) < 0.01, name + ': stands on the ground (' + b.lo[1].toFixed(3) + ')');
   if (tall[name]) ok(b.hi[1] >= tall[name][0] && b.hi[1] <= tall[name][1], name + ': height ' + b.hi[1]);
 });
+// These go over or under the road. Nothing may stand in it: 4.3 m either side of the middle, and 4 m up.
+['bridge', 'shed', 'rockarch'].forEach(function (name) {
+  var m = M.thing(name); check(name, m, 200);
+  for (var i = 0; i < m.v.length; i += 3) if (Math.abs(m.v[i]) < 4.3 && m.v[i + 1] > 0 && m.v[i + 1] < 4) { ok(false, name + ': in the road'); break; }
+});
 var log = bounds(M.thing('log'));
 ok(Math.abs(log.hi[0] - log.lo[0] - 4) < 0.15, 'log: 4 m along x');
 

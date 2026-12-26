@@ -22,6 +22,15 @@ window.HOT_DRAW = (function () {
       arch = solid(MODELS.arch()); needle = needle || { v: [-0.09, -1, 0, 0.09, -1, 0, 0, 1, 0], c: ['#22333F'], plain: true };
       extra = [place(arch, rd.finish, 0, 0)]; [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), rd.start, side * (rd.get('w', rd.start) + 0.7), 0); f.s = rd.start; extra.push(f); });
       [[-14, 'tent'], [-11.5, 'campfire'], [15, 'tent'], [-19, 'cabin']].forEach(function (c, i) { extra.push(place(solid(MODELS.thing(c[1])), rd.finish + 30 + i * 12, c[0], c[0] < 0 ? 1.2 : -1.2)); });
+      built(st, rd);
+    }
+    // Bridges, snow sheds and rock arches stand over the road, a module every 8 m, until the road under them goes
+    function built(st, rd) {
+      for (var i = 0; i < rd.n - 4; i += 4) {
+        var name = rd.bridge[i + 2] && rd.bridge[i] ? 'bridge' : rd.wall[i] === 2 && rd.wall[i + 4] === 2 ? 'shed' : ''; if (!name) continue;
+        var s = (i + 2) * rd.ds, w = rd.get('w', s), e = { mesh: solid(MODELS.thing(name)), s: s, r: 9 }; rd.at(s, at); var a = M.pose(at.x, at.y, at.z, at.th, Math.atan(at.g), 0); for (var n = 0; n < 3; n++) a[n] *= w / 5; e.at = a; e.x = at.x; e.z = at.z; extra.push(e);
+      }
+      (st.arches || []).forEach(function (m, n) { var a = place(solid(MODELS.thing('rockarch')), rd.start + m, 0, n % 2 ? 0.12 : -0.1); a.r = 16; extra.push(a); });
     }
     function place(mesh, s, x, turn) { road.at(s, at); return { mesh: mesh, at: M.pose(at.x + Math.cos(at.th) * x, at.y - (Math.abs(x) > at.w + 1 ? 0.35 : 0), at.z + Math.sin(at.th) * x, at.th + (turn || 0), 0, 0), x: at.x, z: at.z, r: 9 }; }
 

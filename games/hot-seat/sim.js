@@ -20,14 +20,15 @@ window.HOT_SIM = (function () {
   // speed: how much of a truck's speed is left on it (`soft` trucks keep more). grip: of the truck's own. cool: heat lost a second.
   var GROUNDS = {
     gravel: { speed: 1, grip: 1 }, rock: { speed: 1, grip: 1.05 }, mud: { speed: 0.55, grip: 0.7 }, sand: { speed: 0.86, grip: 0.78 },
-    snow: { speed: 0.97, grip: 0.68 }, ice: { speed: 1, grip: 0.42 }, water: { speed: 0.6, grip: 0.8, cool: 0.3 }, rough: { speed: 0.5, grip: 0.75 }
+    snow: { speed: 0.97, grip: 0.68 }, ice: { speed: 1, grip: 0.42 }, wood: { speed: 1, grip: 0.92 }, water: { speed: 0.6, grip: 0.8, cool: 0.3 }, rough: { speed: 0.5, grip: 0.75 }
   };
   // Things on the road. r: how big. stop: hitting it fast rolls the truck. Otherwise it's knocked over, and costs a little speed.
   var THINGS = { rock: { r: 0.95, stop: true }, log: { r: 0.7, long: 2, stop: true }, elk: { r: 1, stop: true, alive: true }, hay: { r: 0.8 }, cone: { r: 0.4 }, post: { r: 0.3 }, chevron: { r: 0.6 } };
   var HARD = 13;          // faster than this into something solid, and it rolls
   var CLIP = 0.55;        // metres of overlap that only count as a scrape
   var ROLL = 2.6, SAFE = 2; // seconds rolling, and seconds nothing can hurt it after
-  var OFF = 5.5, DROP = 2.1;  // metres past the edge before it's lost: into the bushes, and over a drop
+  var OFF = 5.5, DROP = 2.1, RAIL = 0.7; // metres past the edge before it's lost: into the bushes, over a drop, and off a bridge
+  var WALL = 0.35;        // metres a truck's middle keeps from the edge between canyon walls or shed posts. Scraping along one is slow, but never the end
   var REST = 1 / 11;      // heat lost each second without boost
   var TOW = { near: 4, far: 28, cool: 0.06, speed: 1.07 }; // close behind another truck, out of the wind. A line of trucks is faster than one alone
   var BOIL = 6;           // seconds without boost after overheating. The truck still drives as fast as ever
@@ -112,7 +113,7 @@ window.HOT_SIM = (function () {
     t.safe = Math.max(0, t.safe - dt); t.bump = Math.max(0, t.bump - dt * 3); 
     if (t.down > 0) { t.down -= dt * K.tough; t.v *= 0.97; t.heat = Math.max(0, t.heat - REST * dt); if (t.down <= 0) this.right(t); return; }
 
-    var k = r.get('k', t.s), w = r.get('w', t.s), name = Math.abs(t.x) > w + 0.3 ? 'rough' : r.ground(t.s), gr = GROUNDS[name] || GROUNDS.gravel, grade = r.get('g', t.s);
+    var k = r.get('k', t.s), w = r.get('w', t.s), name = Math.abs(t.x) > w + 0.3 ? 'rough' : r.ground(t.s, t.x), gr = GROUNDS[name] || GROUNDS.gravel, grade = r.get('g', t.s);
     if (name !== t.ground) { if (name === 'water' && !t.air) this.tell('splash', { truck: t.i }); t.ground = name; }
     t.push = !!input.push && go && !t.boil && !t.home; t.gas = !!(input.gas || t.push) && go; t.brake = !!input.brake || !go;
     t.steer += clamp((input.steer || 0) - t.steer, -dt * 6, dt * 6);
@@ -145,6 +146,12 @@ window.HOT_SIM = (function () {
     t.slip = slip; t.head = clamp(t.head, -1.5, 1.5); t.course = clamp(t.course, -1.4, 1.4);
     if (go || t.v > 0) { t.s += along * dt; t.x += t.v * Math.sin(t.course) * dt; }
 
+    if (r.walled(t.s) && Math.abs(t.x) > w - WALL) {
+      var way = Math.sign(t.x), into = t.v * Math.sin(t.course) * way; t.x = way * (w - WALL);
+      if (into > 1.5) { t.v -= Math.min(t.v * 0.5, into * 2.6); t.bump = clamp(into / 8, 0.3, 1); this.tell('knock', { truck: t.i }); }
+      t.v -= t.v * 0.8 * dt; if (into > 0) { t.course = -way * 0.03; t.head = clamp(t.head * way, -1, 0.02) * way; }
+    }
+
     // Over a crest faster than the ground falls away, and it flies.
     var h = r.get('y', t.s), down = r.get('g', t.s) * along;
     if (t.air > 0) {
@@ -154,9 +161,9 @@ window.HOT_SIM = (function () {
     else { t.vy = down; t.y = h; }
 
     // Off the road. A drop comes sooner than the bushes.
-    var out = Math.abs(t.x) - r.get('w', t.s), side = r.edge(t.s);
+    var out = Math.abs(t.x) - r.get('w', t.s), side = r.edge(t.s), over = side === 2 || side && side === Math.sign(t.x);
     var hole = t.air <= 0 && t.down <= 0 && this.hole(t.s); if (hole && t.x * hole.side > FALL.from && !t.home) { this.roll(t, 'hole'); return; }
-    if (out > (side && side === Math.sign(t.x) ? DROP : OFF)) this.roll(t, side && side === Math.sign(t.x) ? 'drop' : 'bushes');
+    if (out > (r.over(t.s) ? RAIL : over ? DROP : OFF)) this.roll(t, over ? 'drop' : 'bushes');
     if (!t.home && t.s >= r.finish && go) {
       t.home = this.time; t.x = clamp(t.x, -4, 4); this.homes++; this.tell('home', { truck: t.i, n: this.homes, time: t.home });
     }
@@ -243,7 +250,7 @@ window.HOT_SIM = (function () {
     var dareBend = how.bend * (t.driver < 0 && this.stage.calm || 1) * Math.pow(t.pace / how.pace, 2), ahead = this.bend(t.s + 25); if (how.lapse && ahead && this.whim(t.i, ahead.from) < how.lapse) dareBend *= 1.45;
     // Slow enough for every bend within braking distance
     for (d = 0; d < 80; d += 5) {
-      var k = Math.abs(r.get('k', t.s + d)), g = GROUNDS[r.ground(t.s + d)] || GROUNDS.gravel, dare = K.grip * g.grip * dareBend;
+      var k = Math.abs(r.get('k', t.s + d)), g = GROUNDS[r.ground(t.s + d, t.x)] || GROUNDS.gravel, dare = K.grip * g.grip * dareBend;
       var most = k > 0.002 ? Math.sqrt(dare / k) : 99; 
       lim = Math.min(lim, Math.sqrt(most * most + 2 * 10 * g.grip * Math.max(0, d - 4)));
     }
@@ -257,6 +264,8 @@ window.HOT_SIM = (function () {
       else if (Math.abs(gap) < 5 && Math.abs(o.x - x) < 2.3) x = o.x + (t.x > o.x ? 2.4 : -2.4);
     }
     x = clamp(x, -w + 1.1, w - 1.1);
+    // Half the road ahead is mud or sand, so keep to the better half
+    for (d = 0; d < 12 + v * 1.6; d += 6) { var bad = r.half[Math.min(r.n - 1, Math.floor((t.s + d) / r.ds))]; if (bad) { x = -bad * clamp(-x * bad, w * 0.22, w - 1.2); break; } }
     // Half the road ahead is going
     for (i = 0; i < this.falls.length; i++) { o = this.falls[i]; if (o.to > t.s && o.s - t.s < 20 + v * 1.8) { x = -o.side * clamp(Math.abs(x) || 9, w * 0.42, w - 1.2); break; } }
     var honk = false;

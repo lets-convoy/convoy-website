@@ -1,6 +1,8 @@
-// The rally's six stages. `node games/hot-seat/tests/drive.js` drives them all, and says if one can't be driven or is too easy.
-//   road: pieces of [metres, degrees it bends (right is +), metres it climbs, { on, wide, drop }]. See road.js.
-//     on: mud, sand, snow, ice, water or gravel, for that piece only. wide: half the road's width. drop: 1 a drop on the right, -1 on the left, 0 none
+// The rally's stages. `node games/hot-seat/tests/drive.js` drives them all, and says if one can't be driven or is too easy.
+//   road: pieces of [metres, degrees it bends (right is +), metres it climbs, { on, half, bridge, wide, drop, wall }]. See road.js.
+//     on: mud, sand, snow, ice, water or gravel, for that piece only. wide: half the road's width. drop: 1 a drop on the right, -1 on the left, 2 both, 0 none
+  //     half: 1 or -1 puts the `on` ground on the right or left half only. bridge: a wooden one, over a gorge. wall: 1 canyon walls, 2 a snow shed, 0 none
+  //   arches: [metres]: where a rock arch stands over the road
 //   things: [metres from the start line, what, where: -1 is the left edge and 1 the right]. See THINGS in sim.js.
 //   falls: [metres from the start line, side]: where half the road drops away in front of the leader. The other half always holds
 //   calm: how much of their usual nerve the other racers have in the bends here
@@ -48,57 +50,56 @@ window.HOT_STAGES = (function () {
     ]
   },
   {
-    id: 'rubicon', name: 'Rubicon Springs', about: 'Cold fords, deep mud, and elk with nowhere to be.', look: 'forest', limit: 172, silver: 165, gold: 158,
+    id: 'rubicon', name: 'Rubicon Springs', about: 'Cold fords, deep mud, and elk with nowhere to be.', look: 'forest', crumble: 15.5,
+    falls: [[480, 1], [1048, -1], [1560, 1], [2130, -1], [2780, 1]],
     road: [
-      S(140,3,{wide:5}), B(55,60,3), S(80,-4), S(14,0,{on:'water'}), S(60,4), B(30,-95,4), S(100,2), B(40,70,0), B(40,-55,-2), S(90,-5),
-      S(70,0,{on:'mud'}), B(26,110,4), S(80,5), B(90,-50,4), S(120,-6), S(24,-1,{on:'water'}), S(55,6), B(24,-120,7), S(90,3), B(60,55,0), B(35,-45,0,{on:'mud'}), B(28,75,2), S(90,-6),
-      B(22,100,-5), S(80,-3), B(70,-90,-2), S(60,-2), S(28,0,{on:'water'}), S(80,5), B(45,-50,3), B(45,70,2), S(100,0), B(20,-130,-3), S(60,0), S(50,0,{on:'mud'}), B(50,80,4), S(110,0), B(110,-35,0), S(60,0)
+      S(150,6.4,{wide:5}), B(60,60,6.4), S(70,-8), S(16,0,{on:'water'}), S(70,11.2), B(32,-95,8), S(100,4.8), B(44,70,0), B(44,-55,-4.8), S(80,-9.6),
+      S(100,0,{on:'mud',half:1}), B(30,105,8), S(90,9.6), S(72,0,{bridge:true}), S(50,3.2), B(90,-55,8), S(110,-14.4), S(26,-1.6,{on:'water'}), S(60,11.2), B(26,-120,12.8), S(90,6.4),
+      B(60,55,0), S(90,-1.6,{on:'mud',half:-1}), S(30,0), B(32,80,-4.8), S(80,-12.8), B(28,95,-9.6), S(70,-6.4), B(70,-85,-3.2), S(50,-3.2), S(80,0,{bridge:true}), S(60,4.8),
+      B(50,-50,4.8), S(90,-11.2), S(30,0,{on:'water'}), S(60,9.6), B(26,-115,3.2), S(110,-4.8), B(90,60,0), S(130,0)
     ],
-    things: [
-      [200, 'log', 0.6], [340, 'log', -0.6], [490, 'rock', 0.6], [660, 'log', 0.6], [780, 'log', -0.6], [920, 'elk', 0.1],
-      [1070, 'log', 0.6], [1140, 'rock', -0.65], [1230, 'log', -0.6], [1400, 'rock', -0.65], [1470, 'log', 0.6], [1620, 'log', -0.6],
-      [1760, 'rock', 0.65], [1880, 'elk', -0.2], [1960, 'log', 0.6], [2080, 'log', -0.6], [2200, 'rock', 0.65], [2300, 'log', 0.6],
-      [2440, 'rock', -0.6], [2560, 'elk', 0], [2660, 'log', -0.6], [2750, 'log', 0.6],
-      [1250, 'hay', -.9], [2335, 'hay', -.9]
-    ]
+    things: [[120, 'log', 0.6], [262, 'rock', -0.6], [540, 'log', 0.6], [592, 'log', -0.6], [730, 'log', 0.6], [1000, 'log', -0.6], [1200, 'elk', 0], [1335, 'log', 0.6], [1442, 'rock', -0.6], [1650, 'log', 0.6], [1915, 'rock', -0.6], [2060, 'log', 0.6], [2205, 'elk', 0.1], [2400, 'log', -0.6], [2530, 'log', 0.6], [2640, 'rock', -0.6], [2890, 'log', -0.6], [2990, 'log', 0.6], [1900, 'hay', -0.9], [2700, 'hay', 0.9]]
   },
   {
-    id: 'glamis', name: 'Glamis Dunes', about: 'What goes up will land eventually.', look: 'dunes', on: 'sand', sharp: 2, limit: 154, silver: 146, gold: 140,
+    id: 'glamis', name: 'Glamis Dunes', about: 'What goes up will land eventually.', look: 'dunes', on: 'sand', sharp: 2, crumble: 16.5,
+    falls: [[652, 1], [930, -1], [1768, 1], [2336, -1], [2570, 1]],
     road: [
-      S(100,0,{wide:6.5}), B(120,40,0), S(60,5.6), S(70,-6.3), B(80,-75,0), S(70,6.5), S(60,-5.4), S(60,0), B(60,85,3), B(60,-70,-3), S(90,4), S(55,5.1), S(65,-5.8), S(80,0),
-      B(140,-45,0), S(55,5.1), S(60,-5.4), B(45,95,2), S(70,-2), B(100,-80,4), S(55,5.1), S(70,-6.3), S(50,0), B(75,70,0), B(38,-100,0), S(80,4), B(70,60,2), B(55,-90,0), S(70,3), B(90,50,-3), S(100,0)
+      S(110,0,{wide:6.5}), B(120,40,0), S(60,10.4), S(70,-12), B(85,-75,0), S(70,12.8), S(60,-10.4), S(50,0), B(65,80,8), S(60,9.6), S(130,3.2,{drop:2,wide:6}), B(120,35,-3.2), S(70,-14.4,{drop:0,wide:6.5}),
+      B(36,-85,0), S(103,9), S(50,-8), S(55,9), S(50,-8), S(55,9), S(60,-11.2), S(60,0), B(30,100,4.8), S(114,-3.2), B(100,-80,6.4), S(60,11.2), S(80,-14.4), S(50,0), B(30,-100,0), S(125,14.4), B(80,50,3.2),
+      S(140,0,{drop:2,wide:6}), B(110,-45,-4.8), S(80,-17.6,{drop:0,wide:6.5}), B(60,-80,0), S(55,9), S(65,-10.6), S(120,0)
     ],
-    things: [
-      [160, 'rock', -0.6], [430, 'rock', 0.6], [660, 'rock', -0.6], [900, 'rock', 0.6], [1160, 'rock', -0.6], [1270, 'rock', 0.6],
-      [1530, 'rock', -0.6], [1700, 'rock', 0.6], [1980, 'rock', -0.6], [2200, 'rock', 0.6], [2450, 'rock', -0.6], [2590, 'rock', 0.6],
-      [90, 'cone', .9], [95, 'cone', -.9], [2085, 'cone', -.9]
-    ]
+    things: [[160, 'rock', -0.6], [420, 'rock', 0.6], [725, 'rock', -0.6], [1040, 'rock', 0.6], [1210, 'rock', -0.6], [1358, 'rock', 0.6], [1463, 'rock', -0.6], [1700, 'rock', 0.6], [2005, 'rock', -0.6], [2195, 'rock', 0.6], [2275, 'rock', -0.6], [2460, 'rock', 0.6], [2700, 'rock', -0.6], [2885, 'rock', 0.6], [3120, 'rock', -0.6], [90, 'cone', 0.9], [95, 'cone', -0.9]]
   },
   {
-    id: 'blackbear', name: 'Black Bear Pass', about: 'The posts show where the road was last seen.', look: 'snow', on: 'snow', limit: 175, silver: 167, gold: 161,
+    id: 'longcanyon', name: 'Long Canyon', about: 'Down into the narrows, through the river, and out along the rim.', look: 'badlands', crumble: 16.5, calm: 0.95,
+    falls: [[270, 1], [640, -1], [1080, 1], [1660, -1], [2176, 1], [2440, 1], [2848, -1]], arches: [85, 712, 1172, 2712],
     road: [
-      S(130,6,{wide:5}), B(60,50,6), S(120,8), B(35,-90,6), S(80,8,{drop:1}), B(24,120,8,{drop:-1}), S(120,8,{drop:0}), B(24,-135,8,{drop:1}), S(60,4,{drop:0,on:'ice'}), B(50,60,5), B(70,-40,4), S(100,9), B(22,125,7,{drop:-1}), S(120,6,{drop:0}),
-      B(100,-70,2), S(50,0,{on:'ice'}), B(45,-45,0), S(100,-4,{drop:-1,wide:4.5}), B(70,55,0), B(70,-45,0), S(80,-2,{on:'ice'}), B(30,95,-5,{drop:-1}), S(120,-10,{drop:0,wide:5}), B(26,-120,-7,{drop:1}), S(90,-8,{drop:0}), B(55,70,-6), B(55,-30,-4), S(80,-7,{on:'ice'}), S(50,-4), B(24,115,-6,{drop:-1}), S(110,-9,{drop:0}), B(80,-60,-5), S(140,-6)
+      S(150,4.1,{wide:5.5}), B(80,50,-4.1), S(90,-12.2), B(45,-70,-8.1,{wide:4.8}), S(60,-6.8,{wall:1}), B(34,60,-2.7), B(34,-65,-1.4), S(131,-2.7), B(38,80,0), S(70,0), S(26,0,{on:'water'}), S(40,1.4), B(36,-85,0), B(60,50,0), S(100,1.4),
+      S(60,1.4,{wall:0,wide:6}), S(110,0,{on:'sand',half:1}), B(70,-60,1.4), S(110,0,{on:'sand',half:-1}), S(40,4.1,{wide:5}), B(26,115,13.5), S(80,10.8,{drop:-1}), B(24,-130,13.5,{drop:1}), S(80,9.5,{drop:0}), B(30,95,8.1),
+      S(130,4.1,{drop:2}), B(90,-40,0), S(90,0,{drop:0,bridge:true}), S(70,0), B(32,-75,0), S(140,5.4,{drop:1}), B(60,60,-4.1,{drop:0}), S(60,-8.1), S(110,-6.8,{wall:1,wide:4.8}), B(48,-60,-4.1), S(80,-2.7), S(40,0,{wall:0,wide:5.5}), S(120,0)
     ],
-    things: [
-      [180, 'rock', 0.6], [380, 'rock', -0.6], [540, 'rock', 0.6], [745, 'rock', -0.6], [870, 'rock', 0.6], [1085, 'rock', -0.6],
-      [1180, 'elk', 0], [1400, 'rock', -0.6], [1520, 'rock', 0.65], [1660, 'rock', -0.6], [1795, 'rock', 0.6], [2000, 'rock', -0.6],
-      [2110, 'rock', 0.6], [2240, 'rock', -0.6], [2405, 'rock', 0.6], [2550, 'rock', -0.6]
-    ]
+    things: [[120, 'rock', 0.6], [205, 'rock', -0.6], [375, 'hay', 0.9], [500, 'rock', 0.6], [570, 'rock', -0.6], [735, 'rock', 0.6], [800, 'rock', -0.6], [945, 'rock', 0.6], [1010, 'rock', -0.6], [1180, 'rock', 0.6], [1360, 'rock', 0.6], [1540, 'rock', -0.6], [1822, 'rock', -0.6], [1985, 'rock', 0.6], [2110, 'rock', -0.6], [2285, 'rock', 0.6], [2352, 'rock', -0.6], [2545, 'rock', 0.6], [2690, 'rock', 0.6], [2790, 'rock', -0.6], [3000, 'rock', 0.6]]
   },
   {
-    id: 'dusy', name: 'Dusy Ershim', about: 'All of it again, as far as your headlights go.', look: 'night', sharp: 2, limit: 179, silver: 171, gold: 164,
+    id: 'blackbear', name: 'Black Bear Pass', about: 'Over the top in the snow. The posts show where the road was last seen.', look: 'snow', on: 'snow', crumble: 15.5,
+    falls: [[240, 1], [592, -1], [1100, 1], [1520, 1], [1960, -1], [2264, -1], [2888, 1]],
     road: [
-      S(100,3,{wide:5}), B(60,60,4), B(30,-100,4), S(70,6,{on:'rock'}), B(22,120,7,{drop:-1}), S(80,4,{drop:0}), S(24,-2,{on:'water'}), S(50,4), B(45,-60,3), B(40,55,0), S(60,0,{on:'mud'}), B(28,-110,6), S(70,6), B(20,140,8,{drop:-1}), S(70,3,{drop:0}),
-      B(70,-55,2,{on:'snow'}), B(35,-80,2,{on:'snow'}), S(50,0,{on:'ice'}), B(50,70,-4,{on:'snow'}), B(24,110,-6,{drop:-1}), S(80,-9,{drop:0}), B(100,-60,-3), S(55,5.2,{on:'sand'}), S(70,-6.4,{on:'sand'}), B(80,-60,0,{on:'sand'}),
-      B(26,100,0), S(50,0), B(26,-95,0), S(80,-3,{drop:1,wide:4.5}), B(40,-70,-4,{drop:1}), S(70,-3,{drop:0,wide:5}), S(26,0,{on:'water'}), S(60,3), B(22,110,4), S(55,0), B(55,-50,0,{on:'mud'}), B(32,-70,0), S(70,-4), B(20,-100,-3,{drop:1}), S(90,-2,{drop:0}), B(75,75,0), S(68,0)
+      S(140,11.2,{wide:5}), B(60,50,7.5), S(110,15), B(35,-90,8.8), S(90,12.5,{drop:1}), B(26,120,11.2,{drop:-1}), S(110,15,{drop:0}), B(26,-130,11.2,{drop:1}), S(50,3.8,{drop:0}), S(96,2.5,{on:'gravel',wall:2,drop:1}), S(40,0,{wall:0}), B(55,55,5,{drop:0}), S(70,0,{on:'ice'}),
+      S(80,11.2), B(26,120,8.8,{drop:-1}), S(100,8.8,{drop:0}), B(100,-60,2.5), S(120,1.2,{drop:2}), S(60,0,{on:'ice',drop:0}), B(48,-50,-2.5), S(100,-11.2), S(72,-1.2,{bridge:true}), S(50,-2.5), B(70,55,-5), S(104,-8.8,{on:'gravel',wall:2,drop:-1}), S(40,-3.8,{wall:0}),
+      B(30,95,-8.8,{drop:-1}), S(120,-17.5,{drop:0}), B(28,-115,-10,{drop:1}), S(90,-12.5,{drop:0}), B(55,65,-7.5), S(60,-7.5), S(80,-7.5,{on:'ice'}), S(50,-5), B(28,110,-8.8,{drop:-1}), S(110,-13.8,{drop:0}), B(80,-60,-6.2), S(140,-7.5)
     ],
-    things: [
-      [150, 'rock', 0.6], [270, 'log', -0.6], [440, 'elk', 0], [520, 'rock', 0.65], [585, 'log', 0.6], [690, 'rock', -0.6],
-      [775, 'log', 0.6], [940, 'elk', 0.1], [1040, 'rock', -0.6], [1180, 'rock', 0.6], [1240, 'log', -0.6], [1390, 'rock', 0.6],
-      [1500, 'elk', 0], [1750, 'rock', -0.65], [1860, 'log', 0.6], [2000, 'elk', -0.1], [2110, 'rock', 0.6], [2210, 'log', -0.6],
-      [2370, 'rock', 0.6], [2420, 'log', -0.6], [2540, 'rock', 0.6], [2670, 'elk', 0], [2735, 'log', -0.6], [2790, 'rock', 0.6]
-    ]
+    things: [[110, 'rock', 0.6], [180, 'rock', -0.6], [362, 'rock', -0.6], [440, 'rock', -0.6], [645, 'rock', 0.6], [768, 'rock', -0.6], [968, 'rock', 0.6], [1290, 'rock', -0.6], [1420, 'elk', 0], [1675, 'rock', 0.6], [1770, 'rock', -0.6], [2136, 'rock', 0.6], [2325, 'rock', 0.6], [2460, 'rock', -0.6], [2555, 'rock', 0.6], [2622, 'elk', 0], [2760, 'rock', -0.6], [2945, 'rock', 0.6], [3030, 'rock', -0.6], [3140, 'rock', 0.6]]
+  },
+  {
+    id: 'dusy', name: 'Dusy Ershim', about: 'All of it again, as far as your headlights go.', look: 'night', sharp: 2, crumble: 14.5,
+    falls: [[568, 1], [904, -1], [1184, 1], [1632, -1], [1856, 1], [2480, 1], [2920, -1], [3112, 1]], arches: [2352, 2636],
+    road: [
+      S(140,4.1,{wide:5}), B(60,60,5.4), B(34,-95,6.8), S(80,9.5,{on:'rock'}), B(26,115,10.8,{drop:-1}), S(80,5.4,{drop:0}), S(24,-2.7,{on:'water'}), S(60,6.8), B(48,-60,4.1), S(90,0,{on:'mud',half:1}), S(30,1.4), B(34,-105,8.1), S(80,9.5), S(64,0,{bridge:true}), S(50,2.7),
+      B(28,120,10.8,{drop:-1}), S(70,4.1,{drop:0}), B(70,-55,2.7,{on:'snow'}), S(70,4.1,{on:'snow'}), B(45,-70,2.7,{on:'snow'}), S(50,0,{on:'ice'}), B(50,70,-5.4,{on:'snow'}), S(80,-4.1), B(28,105,-9.5,{drop:-1}), S(80,-13.5,{drop:0}), B(100,-60,-4.1),
+      S(55,7.6,{on:'sand'}), S(60,-8.9,{on:'sand'}), S(55,7.6,{on:'sand'}), S(70,-9.7,{on:'sand'}), B(80,-60,0), S(70,-4.1,{wall:1,wide:4.8}), B(48,70,0), S(80,0), B(46,-70,-1.4), S(60,0), S(60,0,{wall:0,wide:5}), S(28,0,{on:'water'}), S(60,8.1),
+      B(28,105,8.1), S(120,2.7,{drop:2}), B(60,-60,-2.7,{drop:0}), S(80,-9.5), B(28,-100,-5.4,{drop:1}), S(90,-4.1,{drop:0}), B(75,70,0), S(120,0)
+    ],
+    things: [[100, 'rock', 0.6], [156, 'log', -0.6], [345, 'rock', 0.6], [480, 'log', 0.6], [640, 'elk', 0], [955, 'log', 0.6], [1052, 'rock', -0.6], [1260, 'rock', 0.6], [1350, 'log', -0.6], [1540, 'rock', 0.6], [1785, 'rock', -0.6], [1918, 'rock', -0.6], [2260, 'log', 0.6], [2340, 'rock', -0.6], [2420, 'rock', 0.6], [2570, 'rock', -0.6], [2645, 'log', 0.6], [2800, 'log', -0.6], [2985, 'rock', 0.6], [3050, 'elk', 0], [3300, 'log', -0.6], [3400, 'rock', 0.6], [3500, 'rock', -0.6]]
   }
   ];
   return stages.filter(function (st) { return st.falls; }).map(posts);

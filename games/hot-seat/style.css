@@ -72,10 +72,9 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 1.1rem; }
 #again { background: var(--rust); color: var(--pale); min-width: 8rem; }
 #keys, .pad { margin-top: 1rem; font-size: 1.0625rem; line-height: 1.7; }
-#stages { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; margin-top: 0.9rem; }
-#stages button { display: grid; place-items: center; gap: 2px; min-width: 46px; padding: 0.25rem 0.5rem; background: none; color: var(--night); box-shadow: inset 0 0 0 2px var(--mist); line-height: 1; }
-#stages button[aria-checked="true"] { box-shadow: inset 0 0 0 4px var(--night); }
-#stages button:disabled { opacity: 0.45; cursor: default; }
+#stages { display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-top: 0.9rem; }
+#stages p { margin: 0; flex: 0 1 19rem; min-width: 0; line-height: 1.15; } #stages b, #stages span { display: block; } #stages b { font-size: 1.25rem; } #stages span { font-size: 0.95rem; color: var(--slate); }
+#stages button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: none; color: var(--night); box-shadow: inset 0 0 0 2px var(--mist); }
 #pick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; margin-top: 0.9rem; }
 #pick button { display: grid; place-items: center; min-width: 0; padding: 0.3rem; background: none; box-shadow: inset 0 0 0 2px var(--mist); } #pick svg { width: 100%; max-width: 64px; height: 34px; }
 #pick button[aria-checked="true"] { background: var(--pale); box-shadow: inset 0 0 0 4px var(--night); }
@@ -120,9 +119,9 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   #t-boost { width: 88px; height: 88px; } #t-brake { right: calc(var(--right) + 98px); width: 70px; height: 70px; } #t-honk { right: calc(var(--right) + 106px); bottom: calc(var(--bottom) + 80px); width: 54px; height: 54px; }
   #panel { width: min(40rem, calc(100% - 2rem)); padding: 0.9rem 1.2rem; font-size: 1.125rem; }
   .menu #panel:has(#pick:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-items: center; gap: 0.35rem 0.8rem; padding: 0.6rem 0.9rem; width: min(44rem, calc(100% - 1rem)); max-height: calc(100% - 0.8rem); }
-  .menu #panel:has(#pick:not([hidden])) > * { margin: 0; } .menu #title, .menu #paint { grid-column: 1 / 3; } .menu #note { display: none; } .menu #pick { width: 100%; } .menu #traits { font-size: 1rem; line-height: 1.25; } .menu #stages button { font-size: 1rem; padding-inline: 0.5rem; } .menu .actions { flex-wrap: nowrap; } .menu .actions > * { padding-inline: 0.7rem; min-width: 0; }
+  .menu #panel:has(#pick:not([hidden])) > * { margin: 0; } .menu #title, .menu #paint { grid-column: 1 / 3; } .menu #note { display: none; } .menu #pick { width: 100%; } .menu #traits { font-size: 1rem; line-height: 1.25; } .menu .actions { flex-wrap: nowrap; } .menu .actions > * { padding-inline: 0.7rem; min-width: 0; }
   #table { font-size: 1rem; line-height: 1.15; } #table td { padding-block: 0; } #table svg { height: 18px; }
-  .menu #stages { flex-wrap: nowrap; } .menu #keys, .menu .pad { display: none; }
+  .menu #keys, .menu .pad { display: none; }
   h1 { font-size: 1.75rem; } .actions, #keys, #share, #stages, #table { margin-top: 0.6rem; } #recap { font-size: 1.125rem; }
 }
 @media (max-width: 375px) and (orientation: portrait) {

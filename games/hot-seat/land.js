@@ -14,7 +14,8 @@ window.HOT_LAND = (function () {
     snow: { sky: '#CFDDE3', sun: '#FBF6EA', far: '#B3C5CE', mid: '#7390A0', near: '#3C5361', haze: '#C4D3DA', a: '#E6ECEB', b: '#D5E0E4', c: '#DCE5E7', steep: '#8FA3AB', edge: '#A9BFCA', road: '#F4F1E8', rut: '#C6D5DC', line: '#7390A0', dust: '#FBF6EA', ridge: 'peak', hill: 9, trees: [['pinesnow', 12], ['boulder', 0.6]], low: [['pinesnow', 1.5]], wall: 0.9 },
     night: { night: true, sky: '#16232D', sun: '#F3E6CB', far: '#34495A', mid: '#22333F', near: '#111B22', haze: '#16232D', a: '#A98F48', b: '#9A8242', c: '#8A7A5C', steep: '#8A5C3C', edge: '#A9672F', road: '#E0A23A', rut: '#EDBE68', line: '#F3E6CB', dust: '#C9A26B', ridge: 'peak', hill: 8, trees: [['pine', 13], ['aspen', 2], ['boulder', 1]], low: [['bush', 5], ['grass', 9]], wall: 0.8 }
   };
-  var ON = { mud: ['#6B4632', '#5A3A29'], water: ['#5F8FA6', '#6F9DB3'], ice: ['#BFD9E4', '#D8E8EE'], sand: ['#EBD09A', '#DDB27C'], snow: ['#F4F1E8', '#C6D5DC'], rock: ['#C9B79A', '#B9A587'] };
+  LOOKS.badlands = { sky: '#F6DDB5', sun: '#FBF6EA', far: '#CDA680', mid: '#A06F4D', near: '#5F4130', haze: '#DDBB8F', a: '#C39A68', b: '#B88C5A', c: '#CDA878', steep: '#8A5C3C', edge: '#8A5C3C', road: '#E3C08E', rut: '#EBCB9C', line: '#FBF6EA', dust: '#EFD7AE', ridge: 'mesa', hill: 9, trees: [['boulder', 2.5], ['cactus', 1.5], ['butte', 0.25]], low: [['bush', 4], ['grass', 8]], wall: 1, bands: ['#8A5C3C', '#C08A5C', '#A06F4D', '#D9B07C', '#B27B52'] };
+  var ON = { wood: ['#8A6238', '#9C7347'], mud: ['#6B4632', '#5A3A29'], water: ['#5F8FA6', '#6F9DB3'], ice: ['#BFD9E4', '#D8E8EE'], sand: ['#EBD09A', '#DDB27C'], snow: ['#F4F1E8', '#C6D5DC'], rock: ['#C9B79A', '#B9A587'] };
   var PIT = '#1B2A35';
   // Colors that shine by themselves in the dark: lamps, tail lights and flags
   var GLOW = { '#A3352A': 1, '#FBF6EA': 0 };
@@ -33,23 +34,36 @@ window.HOT_LAND = (function () {
 
     // Road points by square, to find the near ones quickly
     var BIN = 65, bins = {}, step = 3, pts = [];
-    for (i = 0; i < road.n; i += step) { var p = { x: road.x[i], y: road.y[i], z: road.z[i], c: Math.cos(road.th[i]), s: Math.sin(road.th[i]), w: road.w[i], d: road.drop[i], i: i }; pts.push(p); var q = Math.floor(p.x / BIN) + ',' + Math.floor(p.z / BIN); (bins[q] || (bins[q] = [])).push(p); }
+    for (i = 0; i < road.n; i += step) { var p = { x: road.x[i], y: road.y[i], z: road.z[i], c: Math.cos(road.th[i]), s: Math.sin(road.th[i]), w: road.w[i], d: road.drop[i], b: road.bridge[i], i: i }; pts.push(p); var q = Math.floor(p.x / BIN) + ',' + Math.floor(p.z / BIN); (bins[q] || (bins[q] = [])).push(p); }
     var gx = {}, spots = {};
+    // How high the canyon walls stand at each point of the road, tapering at both ends
+    var tall = new Float32Array(road.n); for (i = 0; i < road.n; i++) { for (var sum0 = 0, m0 = -5; m0 <= 5; m0++) sum0 += road.wall[Math.max(0, Math.min(road.n - 1, i + m0))] === 1 ? 1 : 0; tall[i] = ease(sum0 / 11) * (11 + noise(i / 14, 4) * 9); }
+    // The gorges that bridges cross
+    var gorges = [], DEEP = 15; for (i = 0; i < road.n; i++) if (road.bridge[i] && !road.bridge[i - 1]) { for (j = i; road.bridge[j]; j++); var gm = Math.floor((i + j) / 2); gorges.push({ x: road.x[gm], z: road.z[gm], y: Math.min(road.y[i], road.y[j]), s: Math.sin(road.th[gm]), c: Math.cos(road.th[gm]), half: (j - i) * road.ds / 2, from: i, to: j }); }
+    function gorge(x, z, out) {
+      for (var n = 0; n < gorges.length; n++) { var o = gorges[n], dx = x - o.x, dz = z - o.z, along = Math.abs(dx * o.s - dz * o.c), across = Math.abs(dx * o.c + dz * o.s); if (across > 115 || along > o.half + 12) continue; return { y: o.y, k: (1 - ease((along - o.half + 4) / 8)) * (1 - ease((across - 75) / 40)) * (out ? ease(out / 6) : 1) }; }
+      return null;
+    }
     function height(x, z) {
       var bx = Math.floor(x / BIN), bz = Math.floor(z / BIN), sum = 0, all = 0, near = null, least = 1e9, r = REACH + 10;
       for (var a = -2; a <= 2; a++) for (var b = -2; b <= 2; b++) { var list = bins[(bx + a) + ',' + (bz + b)]; if (!list) continue; for (var n = 0; n < list.length; n++) {
         var p = list[n], dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz; if (d2 > r * r) continue; if (d2 < least) { least = d2; near = p; }
         var k = 1 / ((d2 + 30) * (d2 + 30)), side = dx * p.c + dz * p.s, d = Math.sqrt(d2) - p.w, h = p.y;
         // A drop falls away on its own side, and the mountain goes up on the other
-        if (p.d) { if (side * p.d > 0) h -= Math.min(34, Math.max(0, d - 3) * 1.7); else h += Math.min(45, Math.max(0, d - NEAR - 1) * L.wall); }
+        if (p.d === 2) h -= p.b ? 0 : Math.min(34, Math.max(0, d - 3) * 1.7); else if (p.d) { if (side * p.d > 0) h -= Math.min(34, Math.max(0, d - 3) * 1.7); else h += Math.min(45, Math.max(0, d - NEAR - 1) * L.wall); }
         sum += h * k; all += k;
       } }
       if (!near) return null;
       var dist = Math.sqrt(least), out = dist - near.w - NEAR, fx = x - near.x, fz = z - near.z, along = fx * near.s - fz * near.c, g = road.g[near.i], level = near.y + along * g - 0.35;
-      if (near.d && (fx * near.c + fz * near.s) * near.d > 0) out += NEAR - 2.5;
+      if (near.d === 2 || near.d && (fx * near.c + fz * near.s) * near.d > 0) out += NEAR - 2.5;
+      if (near.b) out = Math.max(out, 0.01);
+      var cut = gorge(x, z, near.b ? 0 : out);
       if (out <= 0) return { h: level, d: dist - near.w, near: near };
+      // Behind canyon walls the country is as high as they are
+      if (tall[near.i] > 0.5) { var past = dist - near.w; return { h: level + tall[near.i] * ease((past - 4) / 4) + Math.max(0, noise(x / 30, z / 30) - 0.3) * 9 * ease((past - 10) / 14), d: past < 11 ? 0 : past, near: near }; }
       var lump = (noise(x / 38, z / 38) - 0.42) * L.hill * 1.8 + (noise(x / 13 + 9, z / 13) - 0.5) * L.hill * 0.35, far = ease(out / 45);
-      return { h: mix(level, sum / all - 0.35 + lump * far + Math.max(0, out - 25) * 0.1 * (near.d ? 0 : 1), ease(out / 14)), d: dist - near.w, near: near };
+      var h1 = mix(level, sum / all - 0.35 + lump * far + Math.max(0, out - 25) * 0.1 * (near.d ? 0 : 1), ease(out / 14));
+      return { h: cut ? mix(h1, Math.min(h1, cut.y - DEEP + noise(x / 9, z / 9) * 1.2), cut.k) : h1, d: cut && cut.k > 0.02 ? 0 : dist - near.w, near: near };
     }
     var least = [1e9, 1e9], most = [-1e9, -1e9], low = 1e9; pts.forEach(function (p) { least[0] = Math.min(least[0], p.x); most[0] = Math.max(most[0], p.x); least[1] = Math.min(least[1], p.z); most[1] = Math.max(most[1], p.z); low = Math.min(low, p.y); });
     function at(a, b) { var k = a + ',' + b; if (k in gx) return gx[k]; return (gx[k] = height(a * CELL, b * CELL)); }
@@ -86,8 +100,10 @@ window.HOT_LAND = (function () {
     // A length is four slabs long, and a slab is two halves. Once the road starts to go, the slabs are drawn one by one.
     var LONG = 16, SLAB = 4, v, c, slabs = {}, CUTS = [-1.35, -1.18, -1.02, -0.42, -0.2, 0.2, 0.42, 1.02, 1.18, 1.35];
     function strip(i, a, b, wall) { // the road from point i to the next, between a and b across. Those are lists, one for each end
-      var w0 = road.w[i], w1 = road.w[i + 1], on = road.on[i], col = ON[on] && on !== road.base ? ON[on] : [L.road, L.rut], y0 = on === 'water' ? -0.12 : 0, y1 = road.on[i + 1] === 'water' ? -0.12 : 0, skirt = road.drop[i] ? 7 : 1.1, side = road.drop[i] ? L.steep : L.edge;
-      var colors = [side, L.edge, col[0], col[1], col[0], col[1], col[0], L.edge, side];
+      var w0 = road.w[i], w1 = road.w[i + 1], on = road.on[i], col = ON[on] && on !== road.base ? ON[on] : [L.road, L.rut], y0 = on === 'water' ? -0.12 : 0, y1 = road.on[i + 1] === 'water' ? -0.12 : 0, skirt = road.bridge[i] ? 0.5 : road.drop[i] ? 7 : 1.1, side = road.drop[i] ? L.steep : L.edge;
+      var colors = [side, L.edge, col[0], col[1], col[0], col[1], col[0], L.edge, side], good = [0, 0, L.road, L.rut, L.road, L.rut, L.road], half = road.half[i];
+      if (half) for (var g = 2; g < 7; g++) if ((g - 4) * half <= 0) colors[g] = good[g];
+      if (road.bridge[i]) for (g = 0; g < 9; g++) colors[g] = g === 0 || g === 8 ? L.steep : col[i % 2];
       for (var n = 0; n < 9; n++) {
         var l0 = Math.max(a[0], CUTS[n]), r0 = Math.min(b[0], CUTS[n + 1]), l1 = Math.max(a[1], CUTS[n]), r1 = Math.min(b[1], CUTS[n + 1]); if (r0 <= l0 && r1 <= l1) continue; if (r0 < l0) r0 = l0 = Math.max(CUTS[n], Math.min(CUTS[n + 1], l0)); if (r1 < l1) r1 = l1 = Math.max(CUTS[n], Math.min(CUTS[n + 1], l1));
         quad(put(i, l0 * w0, high(l0, y0, skirt)), put(i, r0 * w0, high(r0, y0, skirt)), put(i + 1, r1 * w1, high(r1, y1, skirt)), put(i + 1, l1 * w1, high(l1, y1, skirt)), colors[n]);
@@ -114,8 +130,24 @@ window.HOT_LAND = (function () {
         var u = side > 0 ? [[s0, s1], [s0 + 0.1, s1 + 0.1], [rim[0] - 0.16, rim[1] - 0.16], rim] : [[-rim[0], -rim[1]], [0.16 - rim[0], 0.16 - rim[1]], [s0 - 0.1, s1 - 0.1], [s0, s1]];
         for (var k = 0; k < 3; k++) quad(put(i, u[k][0] * w0, -0.14), put(i, u[k + 1][0] * w0, -0.14), put(i + 1, u[k + 1][1] * w1, -0.14), put(i + 1, u[k][1] * w1, -0.14), k === 1 ? PIT : k === (side > 0 ? 2 : 0) ? L.steep : PIT);
       }
+      if (road.bridge[m]) { v = []; c = []; } // Through a broken bridge, you see the river
       o.pit = { v: v, c: c, plain: true }; o.lie = L.night; return (slabs[key] = o);
     }
+    // Canyon walls: ledges of rock in bands, close on both sides, with a cap that reaches back to the country behind
+    var BANDS = L.bands || [L.steep, L.a, L.near, L.b, L.steep], LEDGE = [[0, 0], [0.26, 0.5], [0.3, 1.1], [0.55, 1.3], [0.6, 2.1], [0.82, 2.2], [1, 2.9]];
+    for (from = 0; from < road.n - 2; from += LONG) {
+      v = []; c = []; to = Math.min(road.n - 3, from + LONG);
+      for (i = from; i < to; i += 2) if (tall[i] > 0.6 || tall[i + 2] > 0.6) [-1, 1].forEach(function (side) {
+        function rim(i, n) { var e = LEDGE[n], w = road.w[i] + 0.7, bulge = (noise(i / 3.1 + side * 40, e[0] * 5) - 0.3) * 1.5; return put(i, side * (w + e[1] + Math.max(0, bulge)), e[0] * tall[i] - (n ? 0 : 1)); }
+        function wallquad(a, b, cc, d, color) { if (side > 0) quad(a, b, cc, d, color); else quad(b, a, d, cc, color); }
+        for (var n = 0; n < LEDGE.length - 1; n++) wallquad(rim(i, n), rim(i + 2, n), rim(i + 2, n + 1), rim(i, n + 1), BANDS[(n + (hash(Math.floor(i / 10), 2) > 0.8 ? 1 : 0)) % BANDS.length]);
+        function cap(i, x, y) { return put(i, side * (road.w[i] + x), tall[i] + y); }
+        wallquad(rim(i, 6), rim(i + 2, 6), cap(i + 2, 7, 0.5), cap(i, 7, 0.5), L.a); wallquad(cap(i, 7, 0.5), cap(i + 2, 7, 0.5), cap(i + 2, 12, -3), cap(i, 12, -3), L.b);
+      });
+      if (c.length) { mid = Math.round((from + to) / 2); items.push({ x: road.x[mid], z: road.z[mid], r: LONG * road.ds * 0.8 + 12, mesh: { v: v, c: c, plain: true }, line: false }); }
+    }
+    // The river under each bridge
+    gorges.forEach(function (o) { v = []; c = []; for (var a = -110; a < 110; a += 10) { var bend = function (a) { return Math.sin(a / 24) * 3; }, w = 3.4, spot = function (a, b) { return [o.x + o.c * a + o.s * b, o.y - DEEP + 1.3, o.z + o.s * a - o.c * b]; }; quad(spot(a, bend(a) - w), spot(a + 10, bend(a + 10) - w), spot(a + 10, bend(a + 10) + w), spot(a, bend(a) + w), a % 20 ? '#5F8FA6' : '#6F9DB3'); } items.push({ x: o.x, z: o.z, r: 110, mesh: { v: v, c: c, plain: true }, line: false }); });
     // Cracks, over the places that will go
     (stage.falls || []).forEach(function (f) {
       var a = Math.round((road.start + f[0]) / 8) * 8, w = road.get('w', a), side = f[1]; v = []; c = [];
@@ -128,7 +160,7 @@ window.HOT_LAND = (function () {
     function put(i, x, y) { return [road.x[i] + Math.cos(road.th[i]) * x, road.y[i] + y, road.z[i] + Math.sin(road.th[i]) * x]; }
     function quad(a, b, cc, d, color) { v.push(a[0], a[1], a[2], b[0], b[1], b[2], cc[0], cc[1], cc[2], a[0], a[1], a[2], cc[0], cc[1], cc[2], d[0], d[1], d[2]); c.push(color, color); }
 
-    return { look: L, items: items, slab: slab, slabs: slabs, sky: sky(L, stage), low: low, glow: GLOW, thing: thing, height: function (x, z) { return height(x, z).h; } };
+    return { look: L, items: items, gorges: gorges, deep: DEEP, slab: slab, slabs: slabs, sky: sky(L, stage), low: low, glow: GLOW, thing: thing, height: function (x, z) { return height(x, z).h; } };
   }
 
   // Everything too far away to ever reach: a sun, and three rows of mountains, the farthest palest. They turn with you but never come closer.
