@@ -75,7 +75,7 @@
       var tall = v.h > v.w, mw = Math.round(Math.min(330, v.w * (tall ? 0.6 : 0.27))), mh = Math.round(mw * 0.25), box = v.clock.getBoundingClientRect(), top = tall ? v.list.getBoundingClientRect().bottom - v.y + 12 : Math.max(9, box.top - v.y + 3), room2 = v.w - 2 * (box.width + 26);
       if (!tall && room2 < mw) mw = Math.max(110, room2), mh = Math.round(mw * 0.25);
       var mx = Math.round((v.w - mw) / 2); v.mirror = { x: v.x + mx, y: v.y + top, w: mw, h: mh }; v.mirrorBox.style.cssText = 'left:' + mx + 'px;top:' + top + 'px;width:' + mw + 'px;height:' + mh + 'px'; v.call.style.top = top + mh + 12 + 'px';
-      if (!i) root.style.setProperty('--tip', v.y + top + mh + (v.h < 520 ? 52 : 68) + 'px');
+      if (!i) root.style.setProperty('--tip', v.y + top + mh + (v.h < 520 ? 58 : 82) + 'px');
     });
   }
   function dials() {
@@ -132,6 +132,7 @@
   }
   function trucksFor(drivers) { return Math.max(3, drivers + 1); } // Always at least one more truck than drivers, so there's always a seat to hop to
   function enter(i) {
+    if (!guest()) enter.had = { total: total, homes: homes, marks: marks.slice() }; // For a friend who comes back halfway
     at = i; if (i !== from) stats('reach', { level: i + 1 }); var n = trucksFor(begin.drivers), seats = []; for (var p = 0; p < begin.drivers; p++) seats.push(p);
     scenery(i); s = new SIM.Sim(STAGES[i], { road: road(i), trucks: n, drivers: seats }); s.remote = guest(); notes = takeNotes(s); $('huds').textContent = ''; views = begin.mine.map(function (p) { return { player: p, truck: s.players[p].truck, fly: 1 }; });
     if (guest()) s.trucks.forEach(function (t) { t.remote = t.driver !== me(); }); else if (net) {
@@ -305,7 +306,7 @@
   function fromHost(m) {
     var stage = CREW.int(m.stage, 0, STAGES.length - 1), go = CREW.int(m.go, 1, 1e6), drivers = CREW.int(m.drivers, 1, 4), you = CREW.int(m.you, 0, 3);
     if (m.run !== room.run) { // The first news of a rally starts it, so there's no one message to miss
-      if (you >= drivers || !Array.isArray(m.k) || m.done) return; room.run = m.run; room.playing(you); net = { send: 0, go: go, hops: CREW.int(m.hops, 0, 1e6), heard: [] }; begin(stage, { drivers: drivers, mine: [you], people: CREW.int(m.people, 1, 4), late: m.time > 15 || CREW.int(m.from, 0, 9) !== stage }); from = CREW.int(m.from, 0, stage);
+      if (you >= drivers || !Array.isArray(m.k) || m.done) return; room.run = m.run; room.playing(you); net = { send: 0, go: go, hops: CREW.int(m.hops, 0, 1e6), heard: [] }; begin(stage, { drivers: drivers, mine: [you], people: CREW.int(m.people, 1, 4), late: m.time > 15 || CREW.int(m.from, 0, 9) !== stage }); from = CREW.int(m.from, 0, stage); var had = m.had || {}; total = CREW.int(had.total, 0, 1e6); homes = CREW.int(had.homes, 0, 99); marks = (Array.isArray(had.marks) ? had.marks : []).slice(0, 6).filter(function (k) { return ['gold', 'silver', 'bronze'].indexOf(k) >= 0; });
     } else if (go !== net.go) { if (state === 'over' || go < net.go) return; if (state === 'playing') finish(); net.go = go; enter(stage); }
     if (state !== 'playing' || !net) return; CREW.take(s, m, me());
   }
@@ -313,7 +314,7 @@
   function wire(dt) {
     if (!net || !s || (net.send -= dt) > 0) return; net.send = state === 'playing' ? 1 / 15 : 0.5;
     if (guest()) { if (state === 'playing') { var o = CREW.mine(s, me()); o.t = 'me'; o.run = room.run; o.go = net.go; o.hop = net.hop; room.send(o); } return; }
-    var all = CREW.pack(s); all.t = 's'; all.run = room.run; all.go = net.go; all.stage = at; all.from = from; all.drivers = begin.drivers; all.people = room.seats.length; all.done = state === 'over' ? 1 : 0; s.players.forEach(function (_, n) { if (n) { all.you = n; all.hops = net.heard[n]; room.tell(n, all); } });
+    var all = CREW.pack(s); all.t = 's'; all.run = room.run; all.go = net.go; all.stage = at; all.from = from; all.had = enter.had; all.drivers = begin.drivers; all.people = room.seats.length; all.done = state === 'over' ? 1 : 0; s.players.forEach(function (_, n) { if (n) { all.you = n; all.hops = net.heard[n]; room.tell(n, all); } });
   }
 
   // ---------- Frames ----------

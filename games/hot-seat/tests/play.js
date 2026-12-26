@@ -23,6 +23,7 @@ const BEST = { pace: 0.97, bend: 0.78, soft: 1, push: true, honk: true, pass: tr
     if (touch) await press('#again'); else await p.keyboard.press('Space'); await rest(150); if (await state() !== 'playing') say(name + ' did not start');
     if (touch) { if (!await E(() => !!document.fullscreenElement)) say(name + ' should be full screen'); await E(() => document.exitFullscreen()); await rest(300); if (await state() !== 'paused') say(name + ' leaving full screen should pause'); await shot('paused'); await fits('paused'); await press('#again'); await rest(200); }
     await E(() => HOT_GAME.advance(5)); await rest(120); await shot('road'); await fits('road');
+    const gap = await E(() => { const c = document.querySelector('.call'), t = document.querySelector('#tip'), was = [c.hidden, t.hidden]; c.hidden = t.hidden = false; const g = t.getBoundingClientRect().top - c.getBoundingClientRect().bottom; c.hidden = was[0]; t.hidden = was[1]; return g; }); if (gap < 6) say(name + ' the tip touches the pace note: ' + gap.toFixed(0));
     // Steering, pushing and braking, by hand
     const me = () => E(() => { const G = HOT_GAME, t = G.sim().trucks[G.views()[0].truck]; return { i: t.i, steer: t.input.steer, push: t.input.push, brake: t.input.brake, heat: t.heat }; });
     if (touch) {
