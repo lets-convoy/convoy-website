@@ -2,7 +2,7 @@
 // which only loads once someone plays. The whistle, hiss, ticking, horns and elk are made here.
 window.HOT_SOUND = (function () {
   'use strict';
-  var KEY = 'hot-seat-muted', ctx = null, master, cab, loops = {}, shots = {}, noise = null, whistle, hiss, asked = false, muted = false;
+  var KEY = 'hot-seat-muted', ctx = null, master, cab, loops = {}, shots = {}, noise = null, whistle, hiss, rumble, asked = false, muted = false;
   var last = {}, spool = 0, tick = 0, driving = '';
   try { muted = localStorage.getItem(KEY) === '1'; } catch (e) {}
   var WANT = ['idle', 'rev', 'dirt', 'snow', 'river', 'wind', 'skid', 'rock1', 'rock2', 'metal1', 'metal2', 'thud1', 'thud2', 'wood2', 'spring', 'lock', 'mud1', 'mud2', 'mud3', 'splash1', 'splash2'];
@@ -40,6 +40,9 @@ window.HOT_SOUND = (function () {
         chain(turbo, turboGain, master); turbo.start(); whistle = { pitch: turbo.frequency, gain: turboGain.gain };
         var steam = ctx.createBufferSource(), high = node('createBiquadFilter', { frequency: 3800 }), steamGain = node('createGain', { gain: 0 });
         steam.buffer = noise; steam.loop = true; high.type = 'highpass'; chain(steam, high, steamGain, master); steam.start(); hiss = steamGain.gain;
+        // The road coming apart behind you: the same noise, very low
+        var under = ctx.createBufferSource(), deep = node('createBiquadFilter', { frequency: 130 }), underGain = node('createGain', { gain: 0 });
+        under.buffer = noise; under.loop = true; under.playbackRate.value = 0.5; deep.type = 'lowpass'; chain(under, deep, underGain, master); under.start(); rumble = underGain.gain;
       } catch (e) { ctx = null; return; }
     }
     if (ctx.state !== 'running') { var r = ctx.resume(); if (r && r.catch) r.catch(function () {}); }
@@ -153,6 +156,9 @@ window.HOT_SOUND = (function () {
       }
     }
 
+    var shaking = num(o.rumble); ease(rumble, shaking * shaking * 0.9, 0.2);
+    if (shaking > 0.45 && may('stones', 0.5)) play('rock1', shaking * 0.22, 0.6);
+
     // An engine close to boiling ticks faster and faster, and hisses.
     var over = boiling ? 1 : Math.max(0, (heat - 0.75) / 0.25);
     ease(hiss, over * over * (boiling ? 0.05 : 0.028));
@@ -172,7 +178,7 @@ window.HOT_SOUND = (function () {
       if (!ctx) return;
       spool = 0; tick = 0;
       Object.keys(loops).forEach(function (k) { ease(loops[k].gain, 0, 0.05); });
-      ease(whistle.gain, 0, 0.05); ease(hiss, 0, 0.05);
+      ease(whistle.gain, 0, 0.05); ease(hiss, 0, 0.05); ease(rumble, 0, 0.05);
     },
     frame: frame,
     honk: function (name) { if (!may('honk', 0.4)) return; var n = truck(name).horn; horn(n, 0, 0.13, 0.05); horn(n, 0.18, 0.24, 0.05); },
@@ -182,6 +188,7 @@ window.HOT_SOUND = (function () {
       if (!may('tumble', 1)) return;
       play('metal2', 0.45, 0.85); play('thud1', 0.5, 0.65); play('rock1', 0.4, 0.8, 0.22); play('wood2', 0.35, 0.7, 0.4); play('metal1', 0.35, 0.7, 0.55); burst(0.5, 0.6, 500);
     },
+    fall: function (near) { if (!may('fall', 0.8)) return; var n = num(near); burst(0.2 + n * 0.5, 1.1, 140); play('rock1', 0.15 + n * 0.4, 0.55); play('thud1', 0.1 + n * 0.4, 0.5, 0.25); play('rock1', n * 0.3, 0.75, 0.5); },
     land: function (hard) { if (!may('land', 0.25)) return; var h = num(hard); play('thud1', 0.25 + h * 0.4, 0.85 - h * 0.2); play('spring', 0.08 + h * 0.14, 0.8); if (h > 0.6) play('metal1', h * 0.3, 0.8); },
     splash: function () { if (may('splash', 0.5)) play(Math.random() < 0.5 ? 'splash1' : 'splash2', 0.45); },
     hot: function () { if (may('hot', 1.2)) tune([[740], [740], [740]], 0.12, 0.035, 0, 'square'); },

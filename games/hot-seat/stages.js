@@ -2,7 +2,9 @@
 //   road: pieces of [metres, degrees it bends (right is +), metres it climbs, { on, wide, drop }]. See road.js.
 //     on: mud, sand, snow, ice, water or gravel, for that piece only. wide: half the road's width. drop: 1 a drop on the right, -1 on the left, 0 none
 //   things: [metres from the start line, what, where: -1 is the left edge and 1 the right]. See THINGS in sim.js.
-//   gold, silver, limit: seconds until the last truck is home. After the limit, the road closes
+//   falls: [metres from the start line, side]: where half the road drops away in front of the leader. The other half always holds
+//   calm: how much of their usual nerve the other racers have in the bends here
+//   crumble: metres a second the road breaks up at, behind everyone. A stage without falls isn't ready to race yet, so it's left out
 window.HOT_STAGES = (function () {
   'use strict';
   // S(metres, climb): a straight. B(radius at its tightest, degrees, climb): a bend. The length makes the radius come out right.
@@ -21,7 +23,8 @@ window.HOT_STAGES = (function () {
 
   var stages = [
   {
-    id: 'cottonwood', name: 'Cottonwood Creek', about: 'Wide, green and forgiving. Mostly.', look: 'hills', limit: 140, silver: 124, gold: 116,
+    id: 'cottonwood', name: 'Cottonwood Creek', about: 'Wide, green and forgiving. Mostly.', look: 'hills', crumble: 21,
+    falls: [[525, 1], [1030, -1], [1560, 1], [2060, -1]],
     road: [
       [170, 0, 2, { wide: 6 }], [110, 40, 4], [90, 0, 3], [120, -55, -3], [110, 0, -4], [90, 45, 0], [70, 0, 1], [30, 0, 0, { on: 'water' }], [100, 0, 6], [120, -70, 6], [80, 0, 3],
       [110, 80, 0], [140, 0, -5], [90, -40, -6], [90, 50, -4], [120, 0, 2], [130, -100, 4], [100, 0, 4], [100, 60, -2], [150, 0, -3], [90, -35, 0], [200, 0, 0]
@@ -29,7 +32,8 @@ window.HOT_STAGES = (function () {
     things: [[125, 'hay', -0.9], [250, 'hay', 0.9], [258, 'hay', 0.9], [420, 'hay', -0.9], [610, 'elk', 0], [905, 'rock', 0.7], [1150, 'hay', 0.8], [1275, 'hay', -0.9], [1420, 'rock', -0.6], [1700, 'elk', 0.2], [1900, 'hay', -0.8], [1908, 'hay', -0.8], [2040, 'hay', 0.9], [2290, 'hay', 0.9]]
   },
   {
-    id: 'elephant', name: 'Elephant Hill', about: 'Red rock, hairpins, and a long look down.', look: 'mesa', limit: 168, silver: 156, gold: 145,
+    id: 'elephant', name: 'Elephant Hill', about: 'Red rock, hairpins, and a long look down.', look: 'mesa', crumble: 15.5, calm: 0.94,
+    falls: [[215, 1], [650, 1], [1440, -1], [1975, 1], [2360, -1]],
     road: [
       S(130,5,{wide:5}), B(70,45,4), S(60,2), B(32,-85,2), S(70,5), B(22,110,6,{drop:-1}), S(110,3,{drop:0}),
       B(20,-138,7,{drop:1}), S(75,4,{drop:0}), B(20,138,7,{drop:-1}), S(120,4,{drop:0,on:'rock'}), B(45,-60,0), B(45,50,-2), S(80,-4),
@@ -37,9 +41,9 @@ window.HOT_STAGES = (function () {
       B(65,45,3), B(40,-50,3), B(30,60,2), S(100,6,{wide:5}), B(55,-115,-2,{drop:1}), S(70,0,{drop:0}), B(20,130,-6,{drop:-1}), S(130,-5,{drop:0}), B(80,-40,0), S(120,0)
     ],
     things: [
-      [170, 'rock', 0.6], [360, 'rock', -0.6], [480, 'rock', 0.65], [660, 'rock', -0.6], [815, 'rock', 0.6], [865, 'rock', -0.65],
-      [1030, 'rock', 0.6], [1190, 'rock', -0.6], [1265, 'rock', 0.6], [1355, 'rock', -0.65], [1450, 'rock', 0.6], [1720, 'rock', -0.6],
-      [1800, 'rock', 0.65], [2000, 'rock', -0.6], [2150, 'rock', 0.65], [2220, 'rock', -0.6], [2380, 'rock', 0.6], [2445, 'rock', -0.6],
+      [170, 'rock', 0.6], [360, 'rock', -0.6], [480, 'rock', 0.65], [815, 'rock', 0.6], [865, 'rock', -0.65],
+      [1030, 'rock', 0.6], [1190, 'rock', -0.6], [1265, 'rock', 0.6], [1355, 'rock', -0.65], [1720, 'rock', -0.6],
+      [1800, 'rock', 0.65], [2150, 'rock', 0.65], [2220, 'rock', -0.6], [2445, 'rock', -0.6],
       [540, 'cone', -.9], [690, 'cone', -.9], [1500, 'hay', .9], [2250, 'hay', -.9]
     ]
   },
@@ -97,5 +101,5 @@ window.HOT_STAGES = (function () {
     ]
   }
   ];
-  return stages.map(posts);
+  return stages.filter(function (st) { return st.falls; }).map(posts);
 })();

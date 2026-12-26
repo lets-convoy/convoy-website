@@ -15,6 +15,7 @@ window.HOT_LAND = (function () {
     night: { night: true, sky: '#16232D', sun: '#F3E6CB', far: '#34495A', mid: '#22333F', near: '#111B22', haze: '#16232D', a: '#A98F48', b: '#9A8242', c: '#8A7A5C', steep: '#8A5C3C', edge: '#A9672F', road: '#E0A23A', rut: '#EDBE68', line: '#F3E6CB', dust: '#C9A26B', ridge: 'peak', hill: 8, trees: [['pine', 13], ['aspen', 2], ['boulder', 1]], low: [['bush', 5], ['grass', 9]], wall: 0.8 }
   };
   var ON = { mud: ['#6B4632', '#5A3A29'], water: ['#5F8FA6', '#6F9DB3'], ice: ['#BFD9E4', '#D8E8EE'], sand: ['#EBD09A', '#DDB27C'], snow: ['#F4F1E8', '#C6D5DC'], rock: ['#C9B79A', '#B9A587'] };
+  var PIT = '#1B2A35';
   // Colors that shine by themselves in the dark: lamps, tail lights and flags
   var GLOW = { '#A3352A': 1, '#FBF6EA': 0 };
 
@@ -82,23 +83,52 @@ window.HOT_LAND = (function () {
     // ---------- The road ----------
 
     // Strips across: a rust edge, the surface, two worn wheel tracks. Each length of it is its own piece, to skip the ones out of sight.
-    var LONG = 40;
-    for (var from = 0; from < road.n - 1; from += LONG) {
-      var v = [], c = [], to = Math.min(road.n - 1, from + LONG);
-      for (i = from; i < to; i++) {
-        var w0 = road.w[i], w1 = road.w[i + 1], on = road.on[i], col = ON[on] && on !== road.base ? ON[on] : [L.road, L.rut], water = on === 'water', y0 = water ? -0.12 : 0;
-        var cuts = [-1.35, -1.02, -0.42, -0.2, 0.2, 0.42, 1.02, 1.35], colors = [L.edge, col[0], col[1], col[0], col[1], col[0], L.edge], skirt = road.drop[i] ? 7 : 1.1;
-        var A = [], B = []; cuts.forEach(function (u, n) { var end = n === 0 || n === 7; A.push(put(i, u * w0, end ? -skirt : y0)); B.push(put(i + 1, u * w1, end ? -skirt : road.on[i + 1] === 'water' ? -0.12 : 0)); });
-        // The edge is level for a bit before it goes down into the ground
-        var eA = [put(i, -1.18 * w0, -0.08), put(i, 1.18 * w0, -0.08)], eB = [put(i + 1, -1.18 * w1, -0.08), put(i + 1, 1.18 * w1, -0.08)];
-        quad(A[0], eA[0], eB[0], B[0], road.drop[i] ? L.steep : L.edge); quad(eA[0], A[1], B[1], eB[0], L.edge); for (j = 1; j < 6; j++) quad(A[j], A[j + 1], B[j + 1], B[j], colors[j]); quad(A[6], eA[1], eB[1], B[6], L.edge); quad(eA[1], A[7], B[7], eB[1], road.drop[i] ? L.steep : L.edge);
+    // A length is four slabs long, and a slab is two halves. Once the road starts to go, the slabs are drawn one by one.
+    var LONG = 16, SLAB = 4, v, c, slabs = {}, CUTS = [-1.35, -1.18, -1.02, -0.42, -0.2, 0.2, 0.42, 1.02, 1.18, 1.35];
+    function strip(i, a, b, wall) { // the road from point i to the next, between a and b across. Those are lists, one for each end
+      var w0 = road.w[i], w1 = road.w[i + 1], on = road.on[i], col = ON[on] && on !== road.base ? ON[on] : [L.road, L.rut], y0 = on === 'water' ? -0.12 : 0, y1 = road.on[i + 1] === 'water' ? -0.12 : 0, skirt = road.drop[i] ? 7 : 1.1, side = road.drop[i] ? L.steep : L.edge;
+      var colors = [side, L.edge, col[0], col[1], col[0], col[1], col[0], L.edge, side];
+      for (var n = 0; n < 9; n++) {
+        var l0 = Math.max(a[0], CUTS[n]), r0 = Math.min(b[0], CUTS[n + 1]), l1 = Math.max(a[1], CUTS[n]), r1 = Math.min(b[1], CUTS[n + 1]); if (r0 <= l0 && r1 <= l1) continue; if (r0 < l0) r0 = l0 = Math.max(CUTS[n], Math.min(CUTS[n + 1], l0)); if (r1 < l1) r1 = l1 = Math.max(CUTS[n], Math.min(CUTS[n + 1], l1));
+        quad(put(i, l0 * w0, high(l0, y0, skirt)), put(i, r0 * w0, high(r0, y0, skirt)), put(i + 1, r1 * w1, high(r1, y1, skirt)), put(i + 1, l1 * w1, high(l1, y1, skirt)), colors[n]);
       }
-      var mid = Math.round((from + to) / 2); items.push({ x: road.x[mid], z: road.z[mid], r: LONG * road.ds * 0.6, mesh: { v: v, c: c, plain: true }, line: false });
+      // Where it broke, the side of the slab shows
+      if (wall > 0) quad(put(i, a[0] * w0, -1.3), put(i, a[0] * w0, 0), put(i + 1, a[1] * w1, 0), put(i + 1, a[1] * w1, -1.3), L.steep);
+      if (wall < 0) quad(put(i, b[0] * w0, 0), put(i, b[0] * w0, -1.3), put(i + 1, b[1] * w1, -1.3), put(i + 1, b[1] * w1, 0), L.steep);
     }
+    function high(u, y, skirt) { u = Math.abs(u); return u > 1.3 ? -skirt : u > 1.1 ? -0.08 : u > 1.01 ? 0 : y; }
+    for (var from = 0; from < road.n - 1; from += LONG) {
+      v = []; c = []; var to = Math.min(road.n - 1, from + LONG); for (i = from; i < to; i++) strip(i, [-1.35, -1.35], [1.35, 1.35], 0);
+      var mid = Math.round((from + to) / 2); items.push({ x: road.x[mid], z: road.z[mid], r: LONG * road.ds * 0.7, mesh: { v: v, c: c, plain: true }, line: false, road: true, from: from / SLAB, to: Math.ceil(to / SLAB), s: from * road.ds, end: to * road.ds });
+    }
+    // Where slab n breaks in two, at road point i. Beside a marked fall, it's where the rules say
+    function split(i) { var s = i * road.ds, f = (stage.falls || []).filter(function (f) { var a = Math.round((road.start + f[0]) / 8) * 8; return s >= a && s <= a + 24; })[0], j = (hash(i, 3) - 0.5) * 0.16; return f ? f[1] * 0.05 + j * 0.5 : j * 2 + (hash(Math.floor(i / SLAB), 9) - 0.5) * 0.5; }
+    // Half of slab n (side -1 or 1), and the pit it leaves
+    function slab(n, side) {
+      var key = n + ':' + side; if (slabs[key]) return slabs[key]; var a = n * SLAB, b = Math.min(road.n - 1, a + SLAB), m = Math.floor((a + b) / 2), i, o = {}, x = side * road.w[m] * 0.6;
+      v = []; c = []; for (i = a; i < b; i++) strip(i, side > 0 ? [split(i), split(i + 1)] : [-1.35, -1.35], side > 0 ? [1.35, 1.35] : [split(i), split(i + 1)], side);
+      [[a, 1], [b, -1]].forEach(function (e) { var i = e[0], w = road.w[i], l = side > 0 ? split(i) * w : -1.18 * w, r = side > 0 ? 1.18 * w : split(i) * w, q = [put(i, l, -1.3), put(i, r, -1.3), put(i, r, 0), put(i, l, 0)]; if (e[1] > 0) quad(q[0], q[1], q[2], q[3], L.steep); else quad(q[1], q[0], q[3], q[2], L.steep); });
+      o.mesh = { v: v, c: c, plain: true }; o.at = [road.x[m] + Math.cos(road.th[m]) * x, road.y[m], road.z[m] + Math.sin(road.th[m]) * x];
+      v = []; c = []; for (i = a; i < b; i++) {
+        var w0 = road.w[i], w1 = road.w[i + 1], rim = [1.12 + hash(i, side) * 0.2, 1.12 + hash(i + 1, side) * 0.2], s0 = split(i), s1 = split(i + 1);
+        var u = side > 0 ? [[s0, s1], [s0 + 0.1, s1 + 0.1], [rim[0] - 0.16, rim[1] - 0.16], rim] : [[-rim[0], -rim[1]], [0.16 - rim[0], 0.16 - rim[1]], [s0 - 0.1, s1 - 0.1], [s0, s1]];
+        for (var k = 0; k < 3; k++) quad(put(i, u[k][0] * w0, -0.14), put(i, u[k + 1][0] * w0, -0.14), put(i + 1, u[k + 1][1] * w1, -0.14), put(i + 1, u[k][1] * w1, -0.14), k === 1 ? PIT : k === (side > 0 ? 2 : 0) ? L.steep : PIT);
+      }
+      o.pit = { v: v, c: c, plain: true }; o.lie = L.night; return (slabs[key] = o);
+    }
+    // Cracks, over the places that will go
+    (stage.falls || []).forEach(function (f) {
+      var a = Math.round((road.start + f[0]) / 8) * 8, w = road.get('w', a), side = f[1]; v = []; c = [];
+      function spot(s, x) { var o = road.at(s); return [o.x + Math.cos(o.th) * x, o.y + 0.05, o.z + Math.sin(o.th) * x]; }
+      function crack(s0, x0, s1, x1, thick) { var t = thick / 2; if (Math.abs(x1 - x0) > Math.abs(s1 - s0)) { if (x1 < x0) { var q = x0; x0 = x1; x1 = q; q = s0; s0 = s1; s1 = q; } quad(spot(s0 - t, x0), spot(s1 - t, x1), spot(s1 + t, x1), spot(s0 + t, x0), PIT); } else { if (s1 < s0) { var p = x0; x0 = x1; x1 = p; p = s0; s0 = s1; s1 = p; } quad(spot(s0, x0 - t), spot(s0, x0 + t), spot(s1, x1 + t), spot(s1, x1 - t), PIT); } }
+      var x = side * 0.3, s; for (s = a; s < a + 24; s += 3) { var nx = side * (0.3 + (hash(s, 5) - 0.5) * 0.7); crack(s, x, s + 3, nx, 0.24); if (hash(s, 7) > 0.4) crack(s + 3, nx, s + 3 + (hash(s, 8) - 0.5) * 5, side * w * (0.45 + hash(s, 6) * 0.45), 0.2); x = nx; }
+      [a, a + 24].forEach(function (e) { for (var n = 0; n < 4; n++) crack(e + (hash(e, n) - 0.5) * 1.6, side * (0.3 + n * (w - 0.3) / 4), e + (hash(e, n + 1) - 0.5) * 1.6, side * (0.3 + (n + 1) * (w - 0.3) / 4), 0.34); });
+      var o = road.at(a + 12); items.push({ x: o.x, z: o.z, r: 22, mesh: { v: v, c: c, plain: true }, line: false, crack: a });
+    });
     function put(i, x, y) { return [road.x[i] + Math.cos(road.th[i]) * x, road.y[i] + y, road.z[i] + Math.sin(road.th[i]) * x]; }
     function quad(a, b, cc, d, color) { v.push(a[0], a[1], a[2], b[0], b[1], b[2], cc[0], cc[1], cc[2], a[0], a[1], a[2], cc[0], cc[1], cc[2], d[0], d[1], d[2]); c.push(color, color); }
 
-    return { look: L, items: items, sky: sky(L, stage), low: low, glow: GLOW, thing: thing, height: function (x, z) { return height(x, z).h; } };
+    return { look: L, items: items, slab: slab, slabs: slabs, sky: sky(L, stage), low: low, glow: GLOW, thing: thing, height: function (x, z) { return height(x, z).h; } };
   }
 
   // Everything too far away to ever reach: a sun, and three rows of mountains, the farthest palest. They turn with you but never come closer.

@@ -412,7 +412,7 @@
         box(0.57, 0.61, ey - 0.35, ey - 0.31, face - 0.01, face + 0.05, DARK));
     } else {
       // The van brought a cactus and a mug.
-      out = merge(out, trim(SAGE, ey - 0.35, ey - 0.26),
+      out = merge(out, trim(t.paint, ey - 0.35, ey - 0.26),
         move(lathe([[0, 0.03], [0.05, 0.042]], 7, RUST), 0.24, topNear - 0.02, near - 0.09),
         move(lathe([[0, 0.022], [0.055, 0.022], [0.08, 0]], 6, '#5F7A3C'), 0.24, topNear + 0.025, near - 0.09),
         move(cyl(0.032, 0.07, 8, PALE), 0.45, topNear - 0.03, near - 0.09),
@@ -428,11 +428,13 @@
   }
 
   var cache = {};
-  function truck(name) {
-    var key = 'truck:' + name;
+  // paint: a color for the bodywork, or nothing for the one it's known by
+  function truck(name, paint) {
+    var key = 'truck:' + name + (paint || '');
     if (cache[key]) return cache[key];
     var t = TRUCKS[name];
     if (!t) throw new Error('No truck called ' + name);
+    if (paint) t = Object.assign({}, t, { paint: paint, trim: NIGHT });
     var body = merge(shell(t), nose(t), windows(t), tail(t), EXTRAS[name]());
     var w = wheel(), wheels = [[-WX, WR, -t.wb], [WX, WR, -t.wb], [-WX, WR, t.wb], [WX, WR, t.wb]];
     var seat = makeCab(name, t);
