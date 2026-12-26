@@ -42,7 +42,7 @@ var PLANS = {
         if (e.scrollWidth > e.clientWidth + 1 && st.display !== 'inline') out.push(id + ' is clipped');
         if (/^(BUTTON|A)$/.test(e.tagName) && (r.height < 43.5 || r.width < 43.5)) out.push(id + ' is ' + Math.round(r.width) + 'x' + Math.round(r.height));
       });
-      var parts = [].filter.call(document.querySelectorAll('#goal, .facts, .buttons, #tools, #info'), function (e) { return getComputedStyle(e).visibility !== 'hidden' && e.getClientRects().length; }).map(function (e) { return [e.id || e.className, e.getBoundingClientRect()]; });
+      var parts = [].filter.call(document.querySelectorAll('#goal, .facts, .buttons, #tools, #info, #stick'), function (e) { return getComputedStyle(e).visibility !== 'hidden' && e.getClientRects().length; }).map(function (e) { return [e.id || e.className, e.getBoundingClientRect()]; });
       parts.forEach(function (a, i) { parts.slice(i + 1).forEach(function (b) { var x = Math.min(a[1].right, b[1].right) - Math.max(a[1].left, b[1].left), y = Math.min(a[1].bottom, b[1].bottom) - Math.max(a[1].top, b[1].top); if (x > 1 && y > 1) out.push(a[0] + ' covers ' + b[0]); }); });
       return out;
     });
@@ -54,7 +54,7 @@ var PLANS = {
   async function spot(t, area) { // The map can be anywhere no button covers it.
     await p.waitForFunction(function () { return SUPPLY_GAME.still(); }, null, { timeout: 5000 }); // It glides to each new lesson.
     for (var i = 0; i < 8; i++) {
-      var q = await look(function (t) { var s = SUPPLY_GAME.sim(), a = SUPPLY_GAME.at(t[1] * s.W + t[0]), r = document.getElementById('stage').getBoundingClientRect(), i = document.getElementById('info').getBoundingClientRect(); return { x: a[0], y: a[1], l: r.left + 20, r: r.right - 20, t: r.top + 10, b: Math.min(r.bottom, i.width > r.width * 0.8 ? i.top : 1e4) - 14, clear: a[0] > 30 && a[1] > r.top + 10 && a[0] < innerWidth - 30 && a[1] < innerHeight - 30 && document.elementFromPoint(a[0], a[1]) === document.getElementById('view') }; }, t);
+      var q = await look(function (t) { var s = SUPPLY_GAME.sim(), a = SUPPLY_GAME.at(t[1] * s.W + t[0]), r = document.getElementById('stage').getBoundingClientRect(), i = document.getElementById('info').getBoundingClientRect(); return { x: a[0], y: a[1], l: r.left + 20, r: r.right - 20, t: r.top + 10, b: Math.min(r.bottom, i.width > r.width * 0.8 && i.top > r.top + r.height / 2 ? i.top : 1e4) - 14, clear: a[0] > 30 && a[1] > r.top + 10 && a[0] < innerWidth - 30 && a[1] < innerHeight - 30 && document.elementFromPoint(a[0], a[1]) === document.getElementById('view') }; }, t);
       var dx = q.x < q.l ? q.l - q.x + 40 : q.x > q.r ? q.r - q.x - 40 : 0, dy = q.y < q.t ? q.t - q.y + 30 : q.y > q.b ? q.b - q.y - 30 : 0;
       if (q.clear || area) return q;
       if (!dx && !dy) dy = 40;

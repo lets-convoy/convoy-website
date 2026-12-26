@@ -47,7 +47,7 @@ Each game has its own copy of its map (`sim.region`), because the map grows as i
 | Move the map, zoom | Right-drag, scroll | Right stick, LT and RT |
 | Pause | P or Escape | Menu |
 
-With a mouse or a finger, press and drag. Two fingers move and zoom. Names and hints follow whatever was used last, with PlayStation and Nintendo names on those controllers. Unplugging a controller pauses the game.
+With a mouse or a finger, press and drag. On a touch screen, the stick on the left moves the map, so there's no need to change tools, and a road can go on growing under one finger while the other thumb moves the map. Two fingers also move and zoom. Names and hints follow whatever was used last, with PlayStation and Nintendo names on those controllers. Unplugging a controller pauses the game.
 
 ## Tests
 
@@ -62,6 +62,7 @@ The first four need only Node. The rest play the real page and need Playwright.
 | `node tests/play.js desktop` | Plays the first piece of land by hand through the page. Also `upright`, `sideways`, `small`, `short` and `wide`, and `careful` or `careless` after a folder for pictures |
 | `node tests/grow.js desktop gorge 6` | Six pieces of land on the page, through the end screen, a pause and a reload. Also the other sizes, `tablet`, `frost` and `bay` |
 | `node tests/pad.js desktop xbox` | Plays with a pretend controller and nothing else. Also the other sizes, `sony` and `nintendo` |
+| `node tests/stick.js` | The on-screen stick, on phones and tablets both ways: alone, while drawing, and through a pause. Takes a folder for pictures |
 | `node tests/controls.js` | Keyboard, tools, undo, Escape, saving and starting over |
 | `node tests/speed.js desktop` | Time per frame with a busy network. Also `phone`. Run it alone |
 

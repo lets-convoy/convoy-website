@@ -9,9 +9,10 @@
   var $ = function (id) { return document.getElementById(id); };
   var root = $('game'), canvas = $('view'), ctx = canvas.getContext('2d'), panel = $('panel');
   var touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var sideways = window.matchMedia('(max-height: 520px) and (orientation: landscape)');
   var region = DATA.REGIONS[0], s = null, state = 'menu', saved = null;
   var TOOLS = [
-    { id: 'look', name: 'Look', tip: 'Drag to move the map. Tap anything to see what it’s doing.' },
+    { id: 'look', name: 'Look', tip: 'Drag to move the map. Tap anything to see what it’s doing.', touch: 'Tap anything to see what it’s doing. Drag or use the stick to move the map.' },
     { id: 'road', name: 'Road', tip: 'Drag to draw a road. Slide back along it to shorten it.' },
     { id: 'oneway', name: 'One-way', short: '1-way', tip: 'Tap a road to turn it one-way, tap again for the other way. Or drag along it.' },
     { id: 'overpass', name: 'Overpass', short: 'Over', tip: 'Draw across a road to go over it, or tap a crossroads.' },
@@ -53,7 +54,7 @@
     var start = closeUp();
     if (first || state === 'menu') { back = D.bounds(s).back; view.k = state === 'menu' ? Math.max(low, Math.min(start, low * 1.35)) : start; home(); }
     else { if (whole && !touch.matches) view.k = closeUp(); view.k = clamp(view.k, low, high); view.x = room.left + room.width / 2 - mid[0] * view.k; view.y = room.top + room.height / 2 - mid[1] * view.k; }
-    glide = null; keep();
+    glide = null; keep(); placeStick();
     D.sharpen(view.k * view.dpr);
   }
   // How tall the mountains are on the screen. They stand on the plain behind the land, whatever the zoom.
@@ -74,10 +75,10 @@
   function center(u, v) { var p = D.project(u, v); view.x = room.left + room.width / 2 - p[0] * view.k; view.y = room.top + room.height / 2 - p[1] * view.k; }
   // The map can't be dragged out of sight.
   function keep() {
-    var b = D.bounds(s), w = (b.x1 - b.x0) * view.k, pad = 24, sign = D.gate(s), x0 = Math.min(b.x0, sign[0] - 40), x1 = Math.max(b.x1, sign[0] + 40);
-    if (w <= room.width) view.x = room.left + (room.width - w) / 2 - b.x0 * view.k; else view.x = clamp(view.x, room.right - pad - x1 * view.k, room.left + pad - x0 * view.k);
+    var b = D.bounds(s), w = (b.x1 - b.x0) * view.k, pad = 24, sign = D.gate(s), free = touch.matches || root.classList.contains('touch'), side = free && state !== 'menu' ? room.width * 0.2 : 0, x0 = Math.min(b.x0, sign[0] - 40), x1 = Math.max(b.x1, sign[0] + 40);
+    if (w <= room.width) { var mid = room.left + (room.width - w) / 2 - b.x0 * view.k; view.x = clamp(view.x, mid - side, mid + side); } else view.x = clamp(view.x, room.right - pad - x1 * view.k, room.left + pad - x0 * view.k);
     // From the mountains at the top to the front of the land at the bottom.
-    var top = room.top + peaks() + 4 - (b.back - 9) * view.k, bottom = room.bottom - 8 - b.y1 * view.k, spare = bottom - top, slack = touch.matches ? room.height * 0.3 : 0;
+    var top = room.top + peaks() + 4 - (b.back - 9) * view.k, bottom = room.bottom - 8 - b.y1 * view.k, spare = bottom - top, slack = free ? room.height * 0.3 : 0;
     if (spare >= 0) { slack /= 2; top += spare * 0.5; view.y = slack ? clamp(view.y, top - slack, top + spare * 0.2) : top; if (!slack) return; }
     else view.y = clamp(view.y, bottom - slack - 16, top);
   }
@@ -88,9 +89,10 @@
   }
   function goTo(u, v) {
     // The box can cover the bottom of the map.
-    var p = toScreen(u, v), m = 50, box = $('info').getBoundingClientRect(), floor = box.width > room.width * 0.8 ? Math.min(room.bottom, box.top) : room.bottom;
-    if (p[0] > room.left + m && p[0] < room.right - m && p[1] > room.top + m && p[1] < floor - m * 0.7) return;
-    var was = [view.x, view.y], high = p[1] > room.top + m && p[1] < floor - m * 0.7;
+    var p = toScreen(u, v), m = 50, box = $('info').getBoundingClientRect(), floor = !sideways.matches && box.width > room.width * 0.8 ? Math.min(room.bottom, box.top) : room.bottom;
+    var t = $('stick').getBoundingClientRect(), under = t.width && p[0] < t.right + 20 && p[1] > t.top - 20 && p[1] < t.bottom + 20; // A thumb would be in the way.
+    if (!under && p[0] > room.left + m && p[0] < room.right - m && p[1] > room.top + m && p[1] < floor - m * 0.7) return;
+    var was = [view.x, view.y], high = !under && p[1] > room.top + m && p[1] < floor - m * 0.7;
     center(u, v); view.y -= (room.bottom - floor) / 2;
     if (high) view.y = was[1]; // Only sideways when that is enough, so the mountains stay in sight.
     keep(); glide = { x: view.x, y: view.y }; view.x = was[0]; view.y = was[1];
@@ -280,7 +282,7 @@
     if (state !== 'playing' || $('tool-' + id).hidden) return;
     tool = id; stroke = null;
     TOOLS.forEach(function (t) { $('tool-' + t.id).setAttribute('aria-pressed', t.id === id); });
-    if (!quiet) { picked = null; var l = current(); if (l && !l.ok) { noteFor = 0; info(); } else tell(TOOLS.filter(function (t) { return t.id === id; })[0].tip, 6); }
+    if (!quiet) { picked = null; var l = current(); if (l && !l.ok) { noteFor = 0; info(); } else { var t = TOOLS.filter(function (t) { return t.id === id; })[0]; tell(touch.matches && t.touch || t.tip, 6); } }
   }
 
   // ---------- Teaching, one step at a time ----------
@@ -667,7 +669,7 @@
     if (settle > 0 && (settle -= dt) <= 0) D.sharpen(view.k * view.dpr);
     // When land opens further back, the mountains move off to make room.
     var to = D.bounds(s).back; back = Math.abs(to - back) < 1 || still.matches ? to : back + (to - back) * Math.min(1, dt * 2.5);
-    readPads(dt); paint(ctx); lens();
+    readPads(dt); shove(dt); paint(ctx); lens();
     requestAnimationFrame(tick);
   }
 
@@ -734,6 +736,47 @@
   canvas.addEventListener('pointerleave', function (e) { if (!keys && e.pointerType === 'mouse') hover = -1; });
   canvas.addEventListener('wheel', function (e) { e.preventDefault(); if (state === 'playing') zoom(view.k * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0022), e.clientX, e.clientY); }, { passive: false });
   root.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  // The stick on a touch screen moves the map, so a finger can go on drawing roads without changing tools.
+  var thumb = null;
+  function knob() { $('stick').lastChild.style.transform = thumb ? 'translate(' + thumb.x * 36 + 'px,' + thumb.y * 36 + 'px)' : ''; $('stick').classList.toggle('held', !!thumb); }
+  function lean(e) {
+    var x = e.clientX - thumb.ax, y = e.clientY - thumb.ay, l = Math.hypot(x, y), far = 44;
+    // The middle follows a thumb that slides too far, so turning back is always quick.
+    if (l > far) { thumb.ax = e.clientX - x / l * far; thumb.ay = e.clientY - y / l * far; x *= far / l; y *= far / l; }
+    thumb.x = x / far; thumb.y = y / far; knob();
+  }
+  function thumbUp() { if (thumb) { thumb = null; knob(); placeStick(); } }
+  function shove(dt) {
+    if (!thumb) return;
+    if (state !== 'playing' || pad) { thumbUp(); return; }
+    var l = Math.hypot(thumb.x, thumb.y); if (l < 0.18) return;
+    var fast = Math.max(420, Math.min(room.width, 900) * 0.8) * (l - 0.18) / 0.82 / l;
+    view.x -= thumb.x * fast * dt; view.y -= thumb.y * fast * dt; keep(); glide = null;
+    // The road goes on growing under a finger that holds still while the map moves.
+    if (stroke && stroke.moved && stroke.x !== undefined) extend(cellAt(stroke.x, stroke.y));
+  }
+  // In the corner, or above the box where that takes up the corner. It never moves under a thumb.
+  function placeStick() {
+    var e = $('stick'); if (thumb || !e.offsetWidth) return;
+    var box = $('info').getBoundingClientRect(), h = root.clientHeight, base = 12;
+    var right = base + 8 + e.offsetWidth, corner = sideways.matches || box.left > right && $('tools').getBoundingClientRect().left > right; // Nothing is in the corner itself.
+    e.style.bottom = (corner ? base : h - box.top + base) + 'px';
+  }
+  function touched() { if (!root.classList.contains('touch')) { root.classList.add('touch'); placeStick(); } }
+  $('stick').addEventListener('pointerdown', function (e) {
+    if (state !== 'playing' || thumb) return;
+    e.preventDefault(); SOUND.wake(); glide = null;
+    try { this.setPointerCapture(e.pointerId); } catch (err) {}
+    var r = this.getBoundingClientRect(); thumb = { id: e.pointerId, ax: r.left + r.width / 2, ay: r.top + r.height / 2, x: 0, y: 0 }; lean(e);
+  });
+  $('stick').addEventListener('pointermove', function (e) { if (thumb && e.pointerId === thumb.id) lean(e); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { $('stick').addEventListener(n, function (e) { if (thumb && e.pointerId === thumb.id) thumbUp(); }); });
+  $('stick').addEventListener('touchend', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  if (window.ResizeObserver) new ResizeObserver(placeStick).observe($('info'));
+  // An iPad with a trackpad says it has a mouse, until a finger touches it.
+  if (touch.matches) touched();
+  window.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch') touched(); }, true);
 
   // Up, down, left and right run along the map's two diagonals.
   var MOVES = { KeyW: 2, ArrowUp: 2, KeyS: 0, ArrowDown: 0, KeyA: 1, ArrowLeft: 1, KeyD: 3, ArrowRight: 3 };
@@ -804,6 +847,7 @@
   // The words on screen follow whatever was used last.
   function using(kind) {
     if (pad === kind) return;
+    setTimeout(placeStick, 0);
     pad = kind; root.classList.toggle('pad', !!kind); infoKey = '';
     var n = PADS[kind], k = function (i) { return '<kbd>' + n[i] + '</kbd>'; };
     $('keys').innerHTML = !n ? keyWords : '<kbd>Left stick</kbd> move, ' + k(0) + ' choose, or hold it to draw, ' + k(1) + ' cancel, ' + k(2) + ' undo, ' + k(3) + ' look, ' + k(4) + ' ' + k(5) + ' change tool, <kbd>Right stick</kbd> move the map, ' + k(6) + ' ' + k(7) + ' zoom, ' + k(8) + ' speed, ' + k(9) + ' pause';
