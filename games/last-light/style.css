@@ -78,6 +78,8 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 #again:not(.quiet):hover, #more:hover, #share-text:hover { background: #EDBE68; }
 #recap { width: 100%; font-size: min(1.5rem, 6vw); letter-spacing: 0.06em; white-space: pre; }
 #share-text { min-width: 7rem; }
+/* The shared button is drawn for a pale panel. */
+#panel #scores-open { background: none; color: var(--cream); box-shadow: inset 0 0 0 3px var(--cream); }
 #keys { margin-top: 1rem; font-size: 1.0625rem; line-height: 1.7; }
 
 /* The start screen shows just the camp */
