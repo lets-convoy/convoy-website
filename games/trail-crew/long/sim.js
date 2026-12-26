@@ -32,8 +32,8 @@
     unload: up('yard', 'Unloading crew', 60, 5, [0, 4, 11, 30, 80], { says: ['Unloads for you, anywhere in camp', 'Unloads faster', 'Unloads much faster', 'Unloads in a blink'] }),
     pump: up('pump', 'Bigger free pump', 45, 3.4, [48, 66, 90, 130, 190, 280, 400], { tell: 'Free gas up to ' }),
     drums: up('pump', 'Gas at the landings', 400, 1, [0, 1], { says: ['Buy gas at every landing'] }),
-    splitter: up('splitter', 'Better splitter', 35, 2.9, [0.05, 0.12, 0.25, 0.5, 1, 2, 4, 8, 15], { tell: 'Logs a minute ', show: minute }),
-    crusher: up('crusher', 'Better crusher', 35, 2.9, [0.05, 0.12, 0.25, 0.5, 1, 2, 4, 8, 15], { tell: 'Rocks a minute ', show: minute }),
+    splitter: up('splitter', 'Better splitter', 35, 2.9, [0.05, 0.12, 0.25, 0.5, 1, 2, 4, 8, 15], { goods: 'Firewood', tell: 'Logs a minute ', show: minute }),
+    crusher: up('crusher', 'Better crusher', 35, 2.9, [0.05, 0.12, 0.25, 0.5, 1, 2, 4, 8, 15], { goods: 'Gravel', tell: 'Rocks a minute ', show: minute }),
     stand: up('stand', 'Bigger stand', 40, 2.9, [0.07, 0.16, 0.34, 0.7, 1.5, 3, 6, 12, 24], { tell: 'Sales a minute ', show: minute }),
     tents: up('stand', 'More tents', 55, 3, [0, 12, 26, 42, 60, 85, 115, 150, 200], { tell: 'Campers pay +', show: function (v) { return v + '%'; } }),
     helpers: up('bunk', 'Hire helpers', 50, 2.25, [0, 1, 2, 4, 7, 10, 14, 19, 25, 32, 40], { tell: 'Helpers ' }),
@@ -47,14 +47,23 @@
   // More of the same for The Great Divide, so there's always something to put the money into. No campsite is needed for
   // these. `top` is where each one stops before then.
   var LATE = {
-    bed: [140, 190, 260], tank: [700, 850], engine: [9.8, 11], tools: [140, 210, 320], ram: [24, 32, 44], splitter: [25, 40], crusher: [25, 40],
-    stand: [36, 54], tents: [260, 330, 400], helpers: [48, 56, 64], rigs: [140, 200, 280], pace: [15, 17], skill: [1600, 3000, 5500]
+    bed: [140, 190, 260], tank: [700, 850], engine: [9.8, 11], tools: [140, 210, 320], ram: [28, 42, 60], splitter: [15, 15], crusher: [15, 15],
+    tents: [260, 330, 400], helpers: [48, 56, 64], rigs: [140, 200, 280], pace: [15, 17], skill: [1600, 3000, 5500]
   };
   var SAYS = { ram: ['Faster than before', 'Faster again', 'As fast as they come'], skill: ['Blasting charges: helpers take the last piece and open trails themselves', 'They hit harder', 'As strong as they come'] };
+  // By then the camp keeps up with anything a crew can bring in, so its machines stop getting faster. The splitter's and
+  // crusher's late levels raise what their goods sell for instead, by this many percent. The stand has none.
+  var FINER = [15, 30];
+  // The arm and the tools have to come well before the Summit horn, which outdoes them, so their late levels cost less.
+  var SOONER = { ram: [18000, 40000, 90000], tools: [35000, 70000, 140000] };
+  // What the stand's two late levels cost before they were taken out. Saves that bought them get the money back.
+  var REFUND = [60000, 170000];
   Object.keys(UP).forEach(function (k) {
     var u = UP[k]; u.top = u.is.length - 1;
     if (!LATE[k]) return;
     u.is = u.is.concat(LATE[k]); u.cost = costs(u.start, u.grow, u.is.length - 1);
+    if (SOONER[k]) u.cost = u.cost.slice(0, u.top).concat(SOONER[k]);
+    if (k === 'splitter' || k === 'crusher') u.more = u.is.map(function (_, i) { return i > u.top ? FINER[i - u.top - 1] : 0; });
     if (u.says) u.says = u.says.slice(0, u.top).concat(SAYS[k]); // says[i] is what going from i to i + 1 does.
   });
   var HIRED = { helpers: 1, rigs: 1, pace: 1, skill: 1 }, HIRE = 4; // Everything about the helpers, and what New Game+ asks for it.
@@ -224,6 +233,8 @@
     if (!Array.isArray(o.left) || o.left.length !== MAP.blocks.length || !o.trucks || !o.count || !(o.money >= 0)) throw new Error('Not a Trail Crew save');
     o = JSON.parse(JSON.stringify(o));
     KEEP.forEach(function (k) { this[k] = o[k]; }, this);
+    // New Game+ was given those levels, so there's nothing to pay back.
+    if (!this.plus) for (var n = UP.stand.cost.length, i = 0; i < REFUND.length && this.up.stand > n + i; i++) { this.money += REFUND[i] * 100; this.count.spent -= REFUND[i] * 100; }
     ORDER.forEach(function (k) { this.up[k] = Math.max(0, Math.min(UP[k].cost.length, this.up[k] | 0)); }, this);
     this.changed();
     (this.trucks || []).forEach(function (t) { t.gas = Math.min(t.gas, this.stats.tank); }, this);
@@ -268,7 +279,7 @@
   W.earn = function (cents) { this.money += cents; this.count.earned += cents; };
   W.pay = function (cents) { if (cents > this.money) return false; this.money -= cents; this.count.spent += cents; return true; };
   W.price = function (id) { var u = UP[id], c = u && (this.up[id] < u.top || this.reached >= 3 || this.plus) ? u.cost[this.up[id]] : undefined; return c === undefined ? 0 : c * 100 * (this.plus && HIRED[id] ? HIRE : 1); };
-  W.worth = function (kind) { return Math.round(KINDS[kind].pay * this.stats.pay); };
+  W.worth = function (kind) { var k = KINDS[kind], m = k.wood ? 'splitter' : 'crusher'; return Math.round(k.pay * this.stats.pay * (1 + UP[m].more[this.up[m]] / 100)); };
   W.buy = function (id) {
     var cost = this.price(id);
     if (!cost || !this.pay(cost)) return false;

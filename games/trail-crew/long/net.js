@@ -4,7 +4,7 @@
 // game.js decides what the messages mean. This file only gets them there.
 window.CREW_NET = (function () {
   'use strict';
-  var PREFIX = 'letsconvoy-trail-crew-long-', VERSION = 5; // raise VERSION when the messages change
+  var PREFIX = 'letsconvoy-trail-crew-long-', VERSION = 6; // raise VERSION when the messages change
   var LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', SERVER = window.CONVOY_SERVER || { meet: function () { return { letters: LETTERS, options: {} }; } }, place = null, MAX = 3;    // no vowels, so no words; at most three guests
   var PATIENCE = 600000, QUIET = 15000, ASIDE = 60000;                 // how long to wait for a silent device, and for one whose page is in the background
   var peer = null, conns = [], on = {}, hosting = false, code = '', beat = 0, live = 0, joined = false, token = '', hid = 0;
