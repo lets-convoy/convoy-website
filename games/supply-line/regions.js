@@ -35,10 +35,11 @@
     bakery: { name: 'Bakery', on: 'pad', makes: 'bread', from: { wheat: 1, timber: 1 }, every: 2.1, room: 8 },
     engineshop: { name: 'Engine shop', on: 'pad', makes: 'engine', from: { steel: 1, plank: 1 }, every: 2.4, room: 8 },
     lampworks: { name: 'Lampworks', on: 'pad', makes: 'lamp', from: { glass: 1, steel: 1 }, every: 2.4, room: 8 },
+    crossing: { name: 'Bridge site', on: 'crossing', cross: true }, // A bridge of the player's own. sim.js says what it takes.
     site: { name: 'Building site', on: 'site', site: true } // Each region says what is being built there.
   };
   var SPOTS = {
-    forest: { name: 'Forest' }, rock: { name: 'Rock face' }, seam: { name: 'Ore seam' }, dune: { name: 'Sand dune' }, clay: { name: 'Clay bank' }, field: { name: 'Wheat field' }, pad: { name: 'Building plot' }, site: { name: 'Building site' }
+    forest: { name: 'Forest' }, rock: { name: 'Rock face' }, seam: { name: 'Ore seam' }, dune: { name: 'Sand dune' }, clay: { name: 'Clay bank' }, field: { name: 'Wheat field' }, pad: { name: 'Building plot' }, site: { name: 'Building site' }, crossing: { name: 'Bridge site' }
   };
 
   // A region is four tiles of land, in two rows of two. at says where each one goes: column, then row. They open one by one,

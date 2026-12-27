@@ -25,6 +25,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - If trucks end up in a ring, each waiting for the next, the game finds the ring and they squeeze past slowly. That costs time, but it can't lock up for good.
 - A one-way road uses both lanes in the same direction, and trucks go a third faster on it. An overpass carries one road over another with no waiting. A finished bridge always runs both ways, because it can be the only way across.
 - Trucks go at half speed through mud, until its road has gravel. Each muddy piece of land brings four loads, and they can be picked up again.
+- Once one bridge is finished, players can build their own over up to three tiles of water: draw a road across, or tap the water. Trucks bring the stone, planks and steel (`CROSSING_COST` in `sim.js`), and each costs more than the last. The site stands on the water, so it never blocks a road on the bank. These can be one-way.
 - Finished projects stay useful (`PERKS` in `regions.js`): some speed up trucks, buildings or junctions on their land, and others take orders that earn more trucks.
 
 ## Adding to it

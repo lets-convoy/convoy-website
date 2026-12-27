@@ -222,6 +222,14 @@ window.SUPPLY_DRAW = (function () {
     }
   };
 
+  ART.crossing = function () {
+    shadow(0, 2, 26);
+    box(-0.4, -0.4, 0.4, 0.4, -0.2, 0.05, '#8FA3AB');
+    box(-0.32, 0.02, 0.04, 0.3, 0.05, 0.17, GOLD); box(0.12, 0.06, 0.34, 0.3, 0.05, 0.22, '#C3D0D6');
+    lines(INK, 3, [[-14, -8, -14, -44], [-14, -38, 12, -44], [-14, -44, -21, -37]]); lines(INK, 1.4, [[-14, -44, 12, -44], [9, -44, 9, -30]]);
+    shape('#C9602B', [5, -30, 13, -30, 13, -24, 5, -24]);
+  };
+
   // The bridge from the site to the far bank, as far as it has been built. done runs from 0 to 5. It goes back from the
   // site, or toward the player if down is set.
   function bridge(done, down) {
@@ -572,7 +580,7 @@ window.SUPPLY_DRAW = (function () {
       l.away = 0;
       if (l.rev !== rev || !l.key) { // Kept for each one, as some are out of sight when things change.
         l.rev = rev;
-        var p = plot(s, i), key = s.region.id + s.tile() + '/' + sharp + '/' + s.W + '/' + Object.keys(s.gravel).join();
+        var p = plot(s, i), key = s.region.id + s.tile() + '/' + sharp + '/' + s.W + '/' + Object.keys(s.gravel).join() + '/' + s.own.map(function (o) { return o.id + (o.done ? 'd' : ''); }).join();
         for (var y = p[1] - 1; y <= p[3]; y++) if (y >= 0 && y < s.H) key += s.links.slice((y * s.W + Math.max(0, p[0] - 1)) * 4, (y * s.W + Math.min(s.W, p[2] + 1)) * 4).join('');
         if (key !== l.key) { l.key = key; ground(s, i, l.canvas, b); }
       }
@@ -613,7 +621,7 @@ window.SUPPLY_DRAW = (function () {
         c = cells[n];
         if (s.locked(c)) continue;
         var x = c % N, y = (c / N) | 0, g = s.ground[c], right = x === N - 1 || s.locked(c + 1), under = y === M - 1 || s.locked(c + N);
-        ctx.fillStyle = g === '~' || s.decks[c] ? look.water : look.ground[(x + y) % 2];
+        ctx.fillStyle = g === '~' || g === 'x' || s.decks[c] ? look.water : look.ground[(x + y) % 2];
         ctx.fillRect(x - 0.01, y - 0.01, right ? 1.01 : 1.02, under ? 1.01 : 1.02);
       }
       // Mud, in overlapping blots so that a patch has no corners.
@@ -626,9 +634,9 @@ window.SUPPLY_DRAW = (function () {
       // The bank, on every side of the land that meets water.
       var shore = look.shore || 0.09;
       ctx.fillStyle = look.bank;
-      for (n = 0; n < cells.length; n++) if ((c = cells[n]) >= 0 && s.ground[c] !== '~' && !s.decks[c] && !s.locked(c)) for (var e = 0; e < 4; e++) {
+      for (n = 0; n < cells.length; n++) if ((c = cells[n]) >= 0 && s.ground[c] !== '~' && s.ground[c] !== 'x' && !s.decks[c] && !s.locked(c)) for (var e = 0; e < 4; e++) {
         var by = s.next(c, e), bx = c % N, bv = (c / N) | 0;
-        if (by >= 0 && !s.locked(by) && (s.ground[by] === '~' || s.decks[by])) ctx.fillRect(e ? bx : bx + 1 - shore, e === 1 ? bv + 1 - shore : bv, e % 2 ? 1 : shore, e % 2 ? shore : 1);
+        if (by >= 0 && !s.locked(by) && (s.ground[by] === '~' || s.ground[by] === 'x' || s.decks[by])) ctx.fillRect(e ? bx : bx + 1 - shore, e === 1 ? bv + 1 - shore : bv, e % 2 ? 1 : shore, e % 2 ? shore : 1);
       }
       // Where something will be built later on this land.
       for (n = 0; n < cells.length; n++) if ((c = cells[n]) >= 0 && s.spot(c) === 'site' && !s.buildings[c]) {
@@ -698,6 +706,20 @@ window.SUPPLY_DRAW = (function () {
     });
   }
 
+  // One cell of a bridge the player built: planks on stone, with steel rails. way is -1 for both ways, or the heading.
+  function span(along, way) {
+    function p(f, w, h) { return along ? project(f, w, h) : project(w, f, h); }
+    function slab(f0, w0, f1, w1, h0, h1, color) { if (along) box(f0, w0, f1, w1, h0, h1, color); else box(w0, f0, w1, f1, h0, h1, color); }
+    var H = 0.18, n;
+    slab(-0.14, -0.4, 0.14, 0.4, -0.22, H - 0.05, '#8FA3AB');
+    for (n = 0; n < 6; n++) slab(-0.5 + n / 6, -0.45, -0.5 + (n + 1) / 6 - 0.012, 0.45, H - 0.05, H, n % 2 ? '#D6962F' : GOLD);
+    [-0.45, 0.42].forEach(function (w) {
+      [-0.3, 0.3].forEach(function (f) { slab(f - 0.02, w, f + 0.02, w + 0.03, H, H + 0.17, '#6F8894'); });
+      var a = p(-0.5, w + 0.015, H + 0.17), b = p(0.5, w + 0.015, H + 0.17); lines('#6F8894', 2, [[a[0], a[1], b[0], b[1]]]);
+    });
+    if (way >= 0) [-0.2, 0.2].forEach(function (w) { var k = way < 2 ? 1 : -1, a = p(-0.1 * k, w - 0.1, H), b = p(0.12 * k, w, H), c = p(-0.1 * k, w + 0.1, H); poly(INK, [a, b, c]); });
+  }
+
   // ---------- Signs over the map ----------
 
   function bubble(x, y, r, color, rim) {
@@ -763,11 +785,19 @@ window.SUPPLY_DRAW = (function () {
       });
       if (tower === lighthouse && mark === 4) lit = project(x + 0.5, y + 0.5, 2.22);
     });
+    s.own.forEach(function (o) {
+      if (!o.done) return;
+      o.cells.slice(1, -1).forEach(function (c) {
+        var x = c % N, y = (c / N) | 0, p = project(x + 0.5, y + 0.5), along = o.d % 2 === 0, way = s.oneway(c, o.d) ? s.link(c, o.d) === 1 ? o.d : (o.d + 2) % 4 : -1;
+        if (near(p, 60)) add(x + y + 0.5, function () { ctx.save(); ctx.translate(p[0], p[1]); sprite('span' + along + way, 48, 40, 34, function () { outlined(function () { span(along, way); }, 1.2); }); ctx.restore(); });
+      });
+    });
     Object.keys(s.over).forEach(function (c) { var x = c % N, y = (c / N) | 0; add(x + y + 1, function () { var p = project(x + 0.5, y + 0.5); ctx.save(); ctx.translate(p[0], p[1]); overpass(s, +c); ctx.restore(); }); });
     o.trucks.forEach(function (t) {
       if (!near(project(t.u, t.v), 40)) return;
       var h = t.h || 0, d = t.d || t.u + t.v, c = (t.v | 0) * N + (t.u | 0), top = s.over[c];
-      if (s.decks[c]) { var on = s.decks[c] - 1, pier = s.sites[on] % N + ((s.sites[on] / N) | 0); h = 0.18; d = pier + (s.region.tiles[on].down ? 1.15 : -0.45) + (t.v % N) * 0.001; }
+      if (s.decks[c] === -1) { h = 0.18; d = c % N + ((c / N) | 0) + 0.55 + (t.u % 1 + t.v % 1) * 0.2; }
+      else if (s.decks[c]) { var on = s.decks[c] - 1, pier = s.sites[on] % N + ((s.sites[on] / N) | 0); h = 0.18; d = pier + (s.region.tiles[on].down ? 1.15 : -0.45) + (t.v % N) * 0.001; }
       if (top) {
         var fu = t.u % 1 - 0.5, fv = t.v % 1 - 0.5, alongX = Math.abs(Math.cos(t.angle)) > 0.7, mid = c % N + ((c / N) | 0) + 1;
         if (alongX === (top === 1)) { h = hump(alongX ? fu : fv); d = mid + 0.05 + (fu + fv) * 0.1; }

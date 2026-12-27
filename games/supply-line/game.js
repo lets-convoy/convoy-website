@@ -371,11 +371,13 @@
     return ways.list;
   }
   function carries() { var g = {}; routes().forEach(function (w) { g[w.good] = 1; }); g = Object.keys(g).map(function (k) { return GOODS[k].name.toLowerCase(); }); return g.length ? ' Carries ' + (g.length > 1 ? g.slice(0, -1).join(', ') + ' and ' : '') + g[g.length - 1] + '.' : ''; }
+  function cost(needs) { var g = Object.keys(needs).map(function (k) { return needs[k] + ' ' + GOODS[k].name.toLowerCase(); }); return g.slice(0, -1).join(', ') + ' and ' + g[g.length - 1]; }
   // Full because it isn't needed, not because of the roads.
   function enough(c) { return s.trucks.some(function (t) { return t.from === c && t.why === 'room'; }); }
   function status(c) {
     var b = s.buildings[c], K = KINDS[b.kind], st = s.status(b), stock = K.makes ? b.stock[K.makes] : 0;
     if (K.site) return c === s.site ? progress() : s.region.tiles[s.siteOf(c)].won + '. ' + purpose(c);
+    if (K.cross) return 'Your own bridge. It has ' + Object.keys(b.needs).map(function (g) { return b.stock[g] + ' of ' + b.needs[g] + ' ' + GOODS[g].name.toLowerCase(); }).join(', ') + '.';
     var has = Object.keys(K.from || {}).map(function (g) { return b.stock[g] + ' ' + GOODS[g].name.toLowerCase(); }), out = stock + ' ' + GOODS[K.makes].name.toLowerCase() + ' ready.';
     if (st.state === 'empty') return 'Idle: no ' + GOODS[st.good].name.toLowerCase() + '. ' + out;
     if (st.state === 'full' && enough(c)) return 'Resting: there is enough ' + GOODS[K.makes].name.toLowerCase() + ' for now.';
@@ -405,7 +407,7 @@
   function addTruck(o) { if (s.addTruck(o.from, o.to, o.good)) { SOUND.truck(); changed(); } else { SOUND.no(); tell(s.free() ? 'It needs a road first.' : 'No free trucks. Take one off another haul.'); } }
   function info() {
     if (state === 'menu') return;
-    var l = current(), title = '', words = '', c = picked && picked.cell, rows = [], builds = [], key, pave = '', send = '';
+    var l = current(), title = '', words = '', c = picked && picked.cell, rows = [], builds = [], key, pave = '', send = '', plan = null, wide = null, down = null;
     if (picked && picked.truck) {
       var t = s.trucks.filter(function (t) { return t.id === picked.truck; })[0];
       if (!t) { picked = null; } else { title = 'Truck'; words = truckNews(t); }
@@ -414,16 +416,25 @@
       var j = jams.filter(function (j) { return j.cell === c; })[0] || s.jams().filter(function (j) { return j.cell === c; })[0];
       if (s.buildings[c]) { title = nameOf(c); words = j && j.why === 'gate' && j.count > 2 ? reason(j) : status(c); rows = s.options(c).filter(function (o) { return !s.buildings[o.to].order || o.trucks || o.road; }).sort(function (a, b) { return (b.to === s.site) - (a.to === s.site); }); if (!rows.length && KINDS[s.buildings[c].kind].makes) words += ' Nothing takes ' + GOODS[KINDS[s.buildings[c].kind].makes].name.toLowerCase() + ' yet.'; }
       else if (s.spot(c)) { title = SPOTS[s.spot(c)].name; builds = s.choices(c); words = s.spot(c) === 'site' ? later(c) : builds.length ? (s.rich(c) && KINDS[builds[0]].makes === s.rich(c) ? 'Good land for it, so it works faster here:' : 'Build here:') : { rock: 'Stone, once the ' + job().thing + ' needs it.', seam: 'Ore, once something needs steel.', dune: 'Sand, once something needs glass.', clay: 'Clay, once something needs brick.', field: 'Wheat, once something needs bread.' }[s.spot(c)] || ''; }
-      else if (s.isRoad(c)) { title = s.over[c] ? 'Overpass' : s.junction(c) ? 'Junction' : s.ground[c] === 'm' && !s.over[c] ? s.gravel[c] ? 'Gravel road' : 'Muddy road' : s.fast(c) ? 'One-way road' : 'Road'; words = j ? reason(j) : s.over[c] ? 'Two roads, no turning, no waiting.' : s.junction(c) ? 'Trucks slow down and take turns here.' : s.mud(c) ? 'Trucks crawl through mud at half speed. Go around it, or lay gravel.' : s.gravel[c] && !s.over[c] ? 'No mud here now, so trucks keep their speed.' : s.fast(c) ? 'Both lanes run the same way, and trucks go faster.' : 'Clear road.'; words += carries(); if (s.ground[c] === 'm' && !s.over[c] && (s.gravel[c] || s.loads() > 0)) pave = s.gravel[c] ? 'Take up the gravel' : 'Lay gravel (' + s.loads() + ' left)'; else if (s.mud(c)) words += ' All your gravel is in use.'; }
+      else if (s.water(c)) {
+        title = 'Water'; plan = s.canBridge() && s.crossing(c);
+        words = !s.canBridge() ? 'Finish a bridge for the map first. After that you can build your own.' : plan ? 'A bridge fits here. It takes ' + cost(s.price()) + ', brought by truck.' : 'Too wide for a bridge here. It can cross 3 tiles of water, straight from bank to bank.';
+      }
+      else if (s.isRoad(c)) { down = s.ownAt(c); title = down ? 'Your bridge' : s.over[c] ? 'Overpass' : s.junction(c) ? 'Junction' : s.ground[c] === 'm' && !s.over[c] ? s.gravel[c] ? 'Gravel road' : 'Muddy road' : s.fast(c) ? 'One-way road' : 'Road'; words = j ? reason(j) : s.over[c] ? 'Two roads, no turning, no waiting.' : s.junction(c) ? 'Trucks slow down and take turns here.' : s.mud(c) ? 'Trucks crawl through mud at half speed. Go around it, or lay gravel.' : s.gravel[c] && !s.over[c] ? 'No mud here now, so trucks keep their speed.' : s.fast(c) ? 'Both lanes run the same way, and trucks go faster.' : 'Clear road.'; words += carries(); if (s.ground[c] === 'm' && !s.over[c] && (s.gravel[c] || s.loads() > 0)) pave = s.gravel[c] ? 'Take up the gravel' : 'Lay gravel (' + s.loads() + ' left)'; else if (s.mud(c)) words += ' All your gravel is in use.'; }
       else picked = null;
     }
     var inside = $('info').contains(document.activeElement);
     if (!picked) { words = noteFor > 0 ? note : l ? l.say : progress(); }
     else if (noteFor > 0) words = note;
     var ok = !picked && l && l.ok && noteFor <= 0;
+    if (picked && s.buildings[c] && s.buildings[c].kind === 'crossing') {
+      var lacks = Object.keys(s.buildings[c].needs).filter(function (g) { return s.buildings[c].stock[g] < s.buildings[c].needs[g] && !s.trucks.some(function (t) { return t.to === c && t.good === g && !t.quit; }); });
+      if (wide = s.supply(c)) wide = 'Send ' + plural(wide, 'truck');
+      else if (lacks.length && noteFor <= 0) words += s.free() ? ' Nowhere that makes ' + GOODS[lacks[0]].name.toLowerCase() + ' has a road here and back yet.' : ' No free trucks. Take some off another haul.';
+    }
     if (!picked && noteFor <= 0 && (send = s.moveOn()).n) send = 'Send ' + plural(send.n, 'truck') + (send.goods.length < 2 ? ' for ' + GOODS[send.goods[0]].name.toLowerCase() : ' to the ' + job().thing); else send = '';
     words = wording(words);
-    key = [pad, title, words, ok, pave, send, builds.join(), c, rows.map(function (o) { return o.to + ' ' + o.trucks + o.there + o.back; }).join(), s.free() > 0].join('|');
+    key = [pad, title, words, ok, pave, send, plan && plan.join(), wide, !!down, builds.join(), c, rows.map(function (o) { return o.to + ' ' + o.trucks + o.there + o.back; }).join(), s.free() > 0].join('|');
     if (key === infoKey) return;
     infoKey = key;
     // Rebuilding the buttons would lose the keyboard's place.
@@ -437,6 +448,9 @@
     });
     function act(label, f) { var b = make('button', label, box); b.type = 'button'; b.className = 'build'; b.addEventListener('click', f); }
     if (pave) act(pave, function () { if (did(s.pave(c))) { SOUND.road(4); buzz(); changed(); } });
+    if (plan) act('Build a bridge', function () { if (did(s.bridge(plan))) { SOUND.build(); buzz(); picked = { cell: plan[1] }; noteFor = 0; changed(); } });
+    if (wide) act(wide, function () { var was = s.design(); if (s.supply(c, true)) { did(was); SOUND.truck(); buzz(); changed(); } });
+    if (down) act('Take down the bridge', function () { var was = s.design(); s.unbridge(down); s.mend(); did(was); SOUND.remove(); picked = null; changed(); cutOff(); });
     if (send) act(send, function () { var was = s.design(); if (s.moveOn(true).n) { did(was); SOUND.truck(); buzz(); changed(); } });
     if (ok) { var b = make('button', 'Got it', box); if (pad) make('kbd', PADS[pad][1], b); b.type = 'button'; b.className = 'build'; b.addEventListener('click', function () { l.read = true; teach(); infoKey = ''; info(); }); }
     $('scrap').hidden = !picked || !s.buildings[c] || s.buildings[c].kind === 'site';
@@ -498,7 +512,7 @@
       s.trucks.forEach(function (t) { var b = bodies[t.id]; if (!b || !t.cur || t.gate) return; var p = toScreen(b.u, b.v, 0.15), d = Math.hypot(p[0] - x, p[1] - y); if (d < best) { best = d; hit = t.id; } });
       if (hit && !(s.junction(c) && jams.some(function (j) { return j.cell === c; }))) { picked = { truck: hit }; info(); return; }
     }
-    picked = s.spot(c) || s.isRoad(c) ? picked && picked.cell === c ? null : { cell: c } : null;
+    picked = s.spot(c) || s.isRoad(c) || s.water(c) ? picked && picked.cell === c ? null : { cell: c } : null;
     info();
     if (picked && s.spot(c)) { var m = middle(c); goTo(m[0], m[1]); }
   }
@@ -515,8 +529,22 @@
     for (c = b; c !== a; c = from[c]) out.unshift(c);
     return out.length < 9 ? out : [];
   }
+  // Going straight over water to the far bank plans a bridge. The finger may land a tile to the side.
+  function over(a, c) {
+    if (!stroke.wet || !s.canBridge() || !s.open(c)) return null;
+    var best = null, least = 3, u = middle(c);
+    for (var d = 0; d < 4; d++) { var g = s.gap(a, d); if (!g) continue; var m = middle(g[g.length - 1]), far = Math.abs(m[0] - u[0]) + Math.abs(m[1] - u[1]); if (far < least) { least = far; best = { cells: g, d: d }; } }
+    if (!best) return null;
+    var end = best.cells[best.cells.length - 1], out = best.cells.slice(1);
+    if (s.ground[end] === '-') out.push(end = s.next(end, best.d)); // Trees on the bank: straight on through.
+    return out.concat(c === end || out.indexOf(c) >= 0 ? [] : s.trace(end, c));
+  }
   function extend(c) {
     var line = stroke.cells, n = line.length;
+    if (c >= 0 && n && s.water(c) && (stroke.tool === 'road' || stroke.tool === 'overpass')) {
+      if (!stroke.wet && s.canBridge() && !seen.span) { seen.span = 1; tell('Go straight to the far bank and let go to plan a bridge there.', 5); }
+      stroke.wet = true; return;
+    }
     if (c < 0 || !n && !s.passable(c)) return;
     if (!n) { line.push(c); return; }
     if (c === line[n - 1]) return;
@@ -525,7 +553,8 @@
     var back = line.indexOf(c);
     if (back >= 0) { line.length = back + 1; return; }
     if (stroke.tool === 'remove') { line.push(c); return; }
-    var way = stroke.tool === 'oneway' ? along(line[n - 1], c) : s.trace(line[n - 1], c, n > 1 ? s.heading(line[n - 2], line[n - 1]) : undefined);
+    var leap = stroke.tool === 'oneway' ? null : over(line[n - 1], c); stroke.wet = false;
+    var way = leap || (stroke.tool === 'oneway' ? along(line[n - 1], c) : s.trace(line[n - 1], c, n > 1 ? s.heading(line[n - 2], line[n - 1]) : undefined));
     way.forEach(function (p) { var i = line.indexOf(p); if (i >= 0) line.length = i + 1; else line.push(p); });
   }
   function commit() {
@@ -533,11 +562,12 @@
     if (!k || k.cells.length < 2 && k.tool !== 'remove') return;
     if (k.tool === 'remove') { clear(k.cells.filter(function (c) { return s.isRoad(c); })); return; }
     if (k.tool === 'oneway') { if (did(s.direct(k.cells))) { SOUND.tool(); buzz(); noteFor = 0; changed(); cutOff(); } return; }
-    var spare = s.spare();
+    var spare = s.spare(), sites = s.own.length;
     if (!did(s.draw(k.cells, k.tool === 'overpass'))) { SOUND.no(); return; }
     SOUND.road(k.cells.length); buzz(); noteFor = 0;
     k.cells.forEach(function (c) { var p = middle(c); puff(p[0], p[1], 1); });
     changed();
+    if (s.own.length > sites) { var o = s.own[s.own.length - 1]; picked = { cell: o.cells[1] }; info(); return; }
     if (k.tool === 'overpass' && s.spare() === spare) tell('Roads joined. To go over one, cross it straight.');
   }
 
@@ -549,6 +579,7 @@
       else if (e.type === 'tow') { SOUND.tow(); for (var i = 0; i < 4; i++) puff(e.x, e.y, 1.4); if (state === 'playing' && !picked) tell('A truck lost its road and was towed home.'); }
       else if (e.type === 'gridlock' && !seen.gridlock && !picked && state === 'playing') { seen.gridlock = 1; tell('Gridlock! Trucks in a ring, each waiting for the next. They will squeeze past, slowly. ' + advice(), 9); }
       else if (e.type === 'order') { var om = middle(e.cell); SOUND.stage(); pops.push({ u: om[0], v: om[1], text: '+' + e.trucks + ' trucks', age: 0 }); if (state === 'playing') say(nameOf(e.cell) + ' order done', '+' + e.trucks + ' trucks. Thank you!', 4); changed(); }
+      else if (e.type === 'bridged') { var bm = middle(e.cell); SOUND.stage(); for (var bn = 0; bn < 14; bn++) puff(bm[0] + Math.random() - 0.5, bm[1] + Math.random() - 0.5, 1.4); if (picked && picked.cell === e.cell) picked = null; if (state === 'playing') say('Your bridge is open', 'Trucks can cross both ways.', 4); changed(); }
       else if (e.type === 'stage') {
         lesson = 0; lessons().forEach(function (l) { l.read = false; }); tools(); choose(tool, true); picked = null; stroke = null; noteFor = 0; SOUND.stage();
         say(s.region.stages[s.stage - 1].name + ' done', (s.stageNow().trucks ? '+' + s.stageNow().trucks + ' trucks. ' : '') + 'Next: ' + s.stageNow().name.toLowerCase() + '.', 4); changed();
@@ -563,6 +594,7 @@
         // All of the map's own land is built: the end screen comes first, and the new land after it.
         if (last4) { say(was.won + '!', was.cheer, 4); return; }
         changed(); welcome(was.won + '!');
+        if (was.project === 'bridge' && !seen.own) { seen.own = 1; tell('New: you can build your own bridges. Draw a road across water, or tap the water.', 12); }
       }
       else if (e.type === 'won') {
         var key = 'best4-' + region.id, best = +read(key);
@@ -651,6 +683,8 @@
           });
           c.globalAlpha = 1;
         });
+        var plan = picked && s.water(picked.cell) && s.canBridge() && s.crossing(picked.cell);
+        if (plan) { rounded(c, plan); c.strokeStyle = INK; c.lineWidth = 0.7; c.stroke(); rounded(c, plan); c.strokeStyle = '#E0A23A'; c.lineWidth = 0.54; c.stroke(); }
         if (stroke && stroke.cells.length && stroke.tool !== 'remove') {
           rounded(c, stroke.cells); c.strokeStyle = INK; c.lineWidth = 0.7; c.stroke();
           rounded(c, stroke.cells); c.strokeStyle = stroke.tool === 'road' ? CREAM : '#E0A23A'; c.lineWidth = 0.54; c.stroke();
