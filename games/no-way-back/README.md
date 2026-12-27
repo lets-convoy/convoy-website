@@ -74,10 +74,21 @@ There is no chance in the rules. The same driving always gives the same race.
 | The San Juans | Imogene Pass, Engineer Pass, Ophir Pass, Black Bear Pass | Real passes in Colorado, mostly downhill, in sun, cloud, dark and snow |
 | Snow Line | Slate River, Red Cone, Hagerman Pass | Real Colorado roads: aspens and rivers, then deep snow, then a blizzard |
 | Granite and Sand | Medano Creek, Rubicon Springs, Dusy Ershim | Real trails: creek and sand by the dunes, a climb in fog, and the Sierra at night |
+| The Scenic Route | Sunday Drive, Left at the Fork, The Short Cut | It has a secret. See below |
 
-The last four circuits follow the real trails, bend for bend, from public survey maps. [`track-credits.md`](../../track-credits.md) says where they come from and what we changed. Their `id`s end in `-trail`. The older stages that used those names were made up, and have new names but the same `id`s and score tables.
+Canyon Country, The San Juans, Snow Line, and Granite and Sand follow the real trails, bend for bend, from public survey maps. [`track-credits.md`](../../track-credits.md) says where they come from and what we changed. Their `id`s end in `-trail`. The older stages that used those names were made up, and have new names but the same `id`s and score tables.
 
 A stage is a list of straights `S` and bends `B` in `stages.js`. `assets/3d/road.js` explains what a piece can have: its ground, width, bridge, gap, walls or drops. Its `look` is one of the landscapes in `assets/3d/land.js`. Saved bests and score tables go by a stage's `id`, so never change one, or the road of a stage that's live. `sharp: 2` makes crests that trucks fly off.
+
+### The Scenic Route (spoilers)
+
+It looks like the dullest circuit in the game, and it has to stay that way until the race starts. Its names and `about` lines give nothing away, and the drive behind the menu and in the lobby leaves out everything marked `secret` in `THINGS`. The runaway drive in an old family cartoon gave us the idea. Nothing in it is copied, so don't add its characters or songs.
+
+- **Trees** with a tunnel through them, and **cabins** with a door at each end. Steer for the middle: hitting the side is like hitting a rock, and clipping it costs some speed. The doors open for everyone
+- **Washing lines.** On one side of the road there are only socks. Anywhere else, somebody's pants cover your windscreen for 2.4 seconds, less if you swing the wheel. Rivals wear theirs on the roof. A line never runs out, so nobody online has to agree on who took what
+- **The river.** The Short Cut finishes on a steep hill with a river at the bottom, and everybody drives into it. The time stops at the arch, before the water
+
+`gag` in `stages.js` puts one in the middle of a road piece, and `outing` keeps falls and rocks well away from it. `race.js` checks that.
 
 ## Today's race
 

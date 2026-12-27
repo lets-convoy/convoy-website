@@ -6,7 +6,7 @@ global.window = global; ['assets/3d/road.js', 'assets/3d/drive.js', 'games/no-wa
 const LEAST = { cottonwood: 5900, elephant: 8300, rubicon: 8900, glamis: 8900, longcanyon: 8700, blackbear: 10300, dusy: 10600,
   imogene: 7600, engineer: 7100, ophir: 8200, slate: 6800, medano: 7600, blackcanyon: 6900, fins: 7700, potato: 7700, poison: 7500, redcone: 7800, mirror: 8700, hagerman: 7500, cinder: 7900, devils: 6900, crater: 8600,
   'elephant-trail': 8700, 'longcanyon-trail': 8700, 'fins-trail': 9500, 'poison-trail': 10200, 'imogene-trail': 9100, 'engineer-trail': 8900, 'ophir-trail': 9500, 'blackbear-trail': 11400,
-  'slate-trail': 8800, 'redcone-trail': 10300, 'hagerman-trail': 10000, 'medano-trail': 8900, 'rubicon-trail': 8600, 'dusy-trail': 8100 };
+  'slate-trail': 8800, 'redcone-trail': 10300, 'hagerman-trail': 10000, 'medano-trail': 8900, 'rubicon-trail': 8600, 'dusy-trail': 8100, sunday: 5750, leftfork: 6150, shortcut: 5850 };
 const WITH = CONVOY_DRIVE.TRUCKS.map(t => t.name), BOARDS = HOT_STAGES.map(s => ({ id: 'no-way-back-' + s.id, game: 'No Way Back', name: s.name, kind: 'time', least: LEAST[s.id], most: 60000, speed: 1, with: WITH }));
 // One line for every day's race. Days before `first` have no table, so it has to be the same as FIRST in daily.js.
 const DAILY = { id: 'no-way-back-daily', game: 'No Way Back', name: 'Today’s race', kind: 'time', least: 23000, most: 240000, speed: 1, first: HOT_DAILY.FIRST, tries: HOT_DAILY.TRIES || 3, with: WITH };

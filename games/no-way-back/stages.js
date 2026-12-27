@@ -10,6 +10,7 @@
 //   `more` makes a stage whose rocks, logs, elk and falls are laid out for it, clear of bends, crests, rivers and jumps:
 //     fallen: how many falls. litter: what lies on the road. elk: how many. sharp: see road.js. bare: places in metres to keep clear
 //   crumble: metres a second the road breaks up at, behind everyone. A stage without falls isn't ready to race yet, so it's left out
+//   after: road pieces past the finish, instead of plain road
 //   keen: 1 where drivers boost out of bends and up hills too, for trails with few straights
 window.HOT_STAGES = (function () {
   'use strict';
@@ -272,6 +273,30 @@ window.HOT_STAGES = (function () {
   ]);
   // GPS END
 
+  // ---------- The Scenic Route: a quiet drive that isn't ----------
+  // Its names say nothing about what's out there, and the drive behind the menu leaves it out (see `demo` in game.js). Keep it that way.
+  // gag: [what, where across: -1 to 1, which side of the washing is safe], put near the middle of that piece, with nothing else in the way near it
+  function outing(id, name, about, look, o, road) {
+    var from = 0; o.things = []; o.bare = o.bare || [];
+    road.forEach(function (p) {
+      var g = p[3] && p[3].gag, m = Math.round(from + p[0] * 0.6); from += p[0]; if (!g) return;
+      o.things.push([m, g[0], g[1], g[2]]); o.bare.push.apply(o.bare, (g[0] === 'washing' ? [-30, 0, 40, 80, 110] : [-40, 0, 35]).map(function (d) { return m + d; }));
+    });
+    more(id, name, about, look, o, road);
+  }
+  outing('sunday', 'Sunday Drive', 'Green hills, gentle bends, and somebody brought a guitar.', 'hills', { haul: 1.2, calm: 0.9, bare: [815], crumble: 17.5, litter: ['hay', 'rock'], fallen: 4 }, [
+    S(140,4,{wide:6}), B(90,50,2), S(100,-6), B(70,-70,2), S(90,6), S(150,-4,{gag:['bigtree',0.15]}), B(80,60,0), S(80,-8), S(24,0,{on:'water'}), S(60,8), B(60,-80,4), S(150,-6,{gag:['washing',0,1]}), S(100,0),
+    B(70,65,-4), S(90,8), B(50,-90,-2), S(150,-6,{gag:['bigtree',-0.15]}), B(90,50,0), S(110,-4), B(60,-60,0), S(130,0)
+  ]);
+  outing('leftfork', 'Left at the Fork', 'It looked shorter on the map. The map was upside down.', 'aspens', { calm: 0.9, crumble: 15.5, litter: ['log', 'rock'], fallen: 4 }, [
+    S(130,6,{wide:6}), B(60,-75,6), S(110,14), B(45,85,6), S(150,4,{gag:['drivethru',0.1]}), B(70,-60,-4), S(100,-18), B(50,90,-6), S(80,0,{on:'mud',half:1}), S(60,2), S(150,-4,{gag:['washing',0,-1]}), S(110,-4),
+    B(60,-80,2), S(90,16), B(45,70,4), S(150,-4,{gag:['bigtree',0.2]}), S(90,-16), B(60,-85,-4), S(140,-4,{gag:['drivethru',-0.12]}), B(80,60,0), S(140,0)
+  ]);
+  outing('shortcut', 'The Short Cut', 'All downhill from here.', 'forest', { calm: 0.9, crumble: 17, litter: ['log', 'rock'], fallen: 4, after: [[14, 0, -1, { drop: 0, wall: 0 }], [100, 0, 0, { on: 'river', flow: 0.8 }], [36, 0, 1]] }, [
+    S(120,8,{wide:6}), B(60,60,4), S(100,-10), B(50,-80,-6), S(150,-22,{gag:['bigtree',0.15]}), B(80,50,-6), S(160,-24,{gag:['drivethru',0]}), S(60,-6), S(150,-14,{gag:['washing',0,1]}), S(120,-14), B(70,-70,-8), S(110,-26),
+    B(60,75,-6), S(150,-20,{gag:['bigtree',-0.15]}), B(90,-45,-8), S(140,-20,{gag:['drivethru',-0.1]}), S(60,-8), S(150,-18,{gag:['washing',0,-1]}), S(120,-18), B(110,35,-8), S(150,-40), S(80,-4)
+  ]);
+
   // `litter`: what lies about. `fallen`, `elk`: how many. `bare`: metres where something in the way was more than unlucky
   // Lays out rocks and falls: the same every time, evenly along the road, and never where there'd be no way past them
   function strew(st) {
@@ -306,7 +331,8 @@ window.HOT_STAGES = (function () {
     { id: 'canyon-country', real: true, name: 'Canyon Country', about: 'Real trails around Moab, Utah. Four stages.', stages: ['elephant-trail', 'longcanyon-trail', 'fins-trail', 'poison-trail'] },
     { id: 'san-juans', real: true, name: 'The San Juans', about: 'Four real passes in Colorado, one after another.', stages: ['imogene-trail', 'engineer-trail', 'ophir-trail', 'blackbear-trail'] },
     { id: 'snow-line', real: true, name: 'Snow Line', about: 'Real Colorado roads, from the aspens up into the snow.', stages: ['slate-trail', 'redcone-trail', 'hagerman-trail'] },
-    { id: 'granite-and-sand', real: true, name: 'Granite and Sand', about: 'Real trails: the Sierra, and the back of the dunes.', stages: ['medano-trail', 'rubicon-trail', 'dusy-trail'] }
+    { id: 'granite-and-sand', real: true, name: 'Granite and Sand', about: 'Real trails: the Sierra, and the back of the dunes.', stages: ['medano-trail', 'rubicon-trail', 'dusy-trail'] },
+    { id: 'scenic-route', name: 'The Scenic Route', about: 'A quiet Sunday drive in the country.', stages: ['sunday', 'leftfork', 'shortcut'] }
   ];
   return stages.filter(function (st) { return st.falls; }).map(posts);
 })();

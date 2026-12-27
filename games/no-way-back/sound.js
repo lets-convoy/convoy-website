@@ -193,6 +193,8 @@ window.HOT_SOUND = (function () {
     fall: function (near) { if (!may('fall', 0.8)) return; var n = num(near); burst(n * 0.45, 0.09, 1900); burst(n * 0.35, 0.12, 1100, 0.12); burst(0.2 + n * 0.5, 1.1, 140, 0.15); play('rock1', 0.15 + n * 0.4, 0.55); play('thud1', 0.1 + n * 0.4, 0.5, 0.25); play('rock1', n * 0.3, 0.75, 0.5); },
     land: function (hard) { if (!may('land', 0.25)) return; var h = num(hard); play('thud1', 0.25 + h * 0.4, 0.85 - h * 0.2); play('spring', 0.08 + h * 0.14, 0.8); if (h > 0.6) play('metal1', h * 0.3, 0.8); },
     splash: function () { if (may('splash', 0.5)) play(Math.random() < 0.5 ? 'splash1' : 'splash2', 0.45); },
+    smash: function () { if (!may('smash', 0.3)) return; play('wood2', 0.5, 0.95); play('thud1', 0.35, 1.1); play('wood2', 0.35, 1.35, 0.12); play('metal1', 0.22, 1.5, 0.22); burst(0.35, 0.2, 700); },
+    flap: function () { if (!may('flap', 0.4)) return; burst(0.4, 0.12, 420); [0.16, 0.27, 0.38, 0.5].forEach(function (w) { burst(0.16, 0.06, 650, w); }); play('spring', 0.16, 1.2, 0.05); },
     hot: function () { if (may('hot', 1.2)) tune([[740], [740], [740]], 0.12, 0.035, 0, 'square'); },
     boil: function () { if (!may('boil', 1.5)) return; burst(0.45, 1.6, 4200); burst(0.3, 0.9, 1100); play('metal2', 0.3, 0.7); play('thud2', 0.35, 0.7); },
     cool: function () { if (may('cool', 1)) tune([[523], [784]], 0.11, 0.08, 0, 'triangle'); },

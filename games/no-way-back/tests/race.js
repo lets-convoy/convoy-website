@@ -19,6 +19,12 @@ function checkRoad(st, r) {
     solid.forEach(function (t) { check(t[0] < f[0] - 20 || t[0] > f[0] + SIM.FALL.long + 20, name + ' has a ' + t[1] + ' beside it'); });
     r.bends.forEach(function (b) { if (b.tight < 4) check(s + SIM.FALL.long <= b.from || s >= b.to, name + ' is in a tight bend'); });
   });
+  // Surprises have a clear road up to them and past them
+  st.things.filter(function (t) { return SIM.THINGS[t[1]].secret; }).forEach(function (g) {
+    var A = SIM.THINGS[g[1]], name = st.id + ': the ' + g[1] + ' at ' + g[0], from = g[0] - 45, to = g[0] + (A.wash ? 100 : 30);
+    st.falls.forEach(function (f) { check(f[0] + SIM.FALL.long < from || f[0] > to + 40, name + ' has a fall near it'); }); solid.forEach(function (t) { check(t[0] < from || t[0] > to, name + ' has a ' + t[1] + ' near it'); });
+    for (var m = from; m < to; m += 2) if (Math.abs(r.get('k', r.start + m)) > 1 / 80) { check(false, name + ' is on a bend'); break; }
+  });
   // The road mustn't run into itself
   var worst = 1e9, where = ''; for (var i = 0; i < r.n; i += 3) for (var j = i + 35; j < r.n; j += 3) { var d = Math.hypot(r.x[i] - r.x[j], r.z[i] - r.z[j]) - Math.abs(r.y[i] - r.y[j]) * 0.3; if (d < worst) { worst = d; where = Math.round(i * 2 - 40) + ' and ' + Math.round(j * 2 - 40); } }
   if (process.env.WHY) say('  closest to itself: ' + worst.toFixed(0) + ' m, at ' + where + ', highest ' + Math.max.apply(null, r.y).toFixed(0) + ', lowest ' + Math.min.apply(null, r.y).toFixed(0) + ', falls ' + st.falls.length + ', things ' + st.things.length); if (st.haul) check(worst > 22, st.id + ': the road comes within ' + worst.toFixed(0) + ' m of itself at ' + where);
@@ -68,7 +74,7 @@ function mountains(st) {
   var road = window.CONVOY_ROAD.build(st), i, from;
   // One truck alone from s, holding x, until it's past `to`
   function go(s, to, v, x, push, kind, slow) { var sim = new SIM.Sim(st, { road: road, kinds: [kind || 0, 1], players: 1 }), t = sim.trucks[0], seen = { t: t }; sim.trucks.length = 1; sim.falls = []; sim.things = []; sim.time = 5; t.s = s; t.x = x; t.v = v; t.y = road.get('y', s); while (t.s < to && sim.time < 60) { t.input = { steer: sim.aim(t, x, 12), gas: !slow || t.v < slow, push: push }; sim.step(); sim.events.splice(0).forEach(function (e) { seen[e.type] = (seen[e.type] || 0) + 1; if (e.why) seen.why = e.why; }); } seen.time = sim.time - 5; return seen; }
-  for (i = 1; i < road.n; i++) if (road.on[i] === 'river' && road.on[i - 1] !== 'river') {
+  for (i = 1; i < road.n; i++) if (i * 2 < road.finish && road.on[i] === 'river' && road.on[i - 1] !== 'river') {
     from = i * 2; var to = from; while (road.on[to / 2] === 'river') to += 2; var deep = road.half[i], where = st.id + ': the river at ' + (from - 40), w = road.get('w', from), shallow = go(from - 20, to + 4, 18, -deep * w * 0.55, false), sunk = go(from - 20, to + 4, 18, deep * w * 0.6, false), rushed = go(from - 20, to + 4, 24, deep * w * 0.6, true);
     check(!shallow.stuck && !shallow.roll, where + ' has no safe side'); check(sunk.stuck, where + ' lets anyone through the deep side'); check(rushed.time < sunk.time, where + ' is no better with boost'); check(sunk.time < 14, where + ' holds a truck for ' + sunk.time.toFixed(0) + ' s');
   }
