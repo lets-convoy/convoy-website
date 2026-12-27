@@ -77,7 +77,7 @@ window.CONVOY_GAMES = [
   {
     folder: 'rockfall',
     name: 'Rockfall',
-    about: 'You are the boulder. Gather boulders along a cliff edge, drop on the side by sides tearing up three passes, then ignite their oil and gas. For 1 to 4 people, taking turns or online.',
+    about: 'Drive down a cliff trail into the side by sides tearing up three passes, start a pile-up, then ignite their oil and gas. For 1 to 4 people, taking turns or online.',
     best: ['rockfall-best-imogene', 'rockfall-best-blackbear', 'rockfall-best-ophir']
   }
 ];

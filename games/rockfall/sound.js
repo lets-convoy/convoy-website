@@ -70,7 +70,7 @@ window.ROCKFALL_SOUND = (function () {
     wake: wake, muted: function () { return muted; },
     mute: function (value) { muted = value; try { localStorage.setItem(KEY, muted ? '1' : '0'); } catch (e) {} if (ctx) master.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.03); },
     quiet: function () { if (ctx) Object.keys(loops).forEach(function (n) { set(n, 0); }); },
-    // speed: the boulder's, in m/s, or 0 when it isn't on the ground
+    // speed: your truck's, in m/s, or 0 when it isn't on the ground
     frame: function (speed, air) { if (!ctx) return; set('road', Math.min(0.55, speed / 40), 0.45 + speed / 90); set('wind', air ? 0.3 : 0.07 + speed / 200); },
     wreck: function () { play('metal1', 0.5, 0.85, 0.05); play('wood1', 0.4, 0.8, 0.08); play('metal2', 0.4, 0.7, 0.12); play('thud1', 0.5, 0.8, 0.1); },
     thud: function (hard) { play('thud2', Math.min(0.8, hard / 20), 0.6, 0.15); play('rock1', Math.min(0.6, hard / 26), 0.6, 0.15); },

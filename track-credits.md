@@ -19,7 +19,7 @@ Each stage is a stretch of about two miles, redrawn as straights and round bends
 
 ## Rockfall's mountains
 
-The ground in Rockfall (`games/rockfall/land.js`) is real: heights around Imogene Pass, Black Bear Pass and Ophir Pass, Colorado, from the U.S. Geological Survey's [3D Elevation Program](https://www.usgs.gov/3d-elevation-program), by way of the [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS (Mapzen), fetched on December 27, 2026. Each trail is No Way Back's copy of the real one, above, turned and moved until its heights matched the ground. It was cut to a square of about 900 m and turned so that downhill is ahead. Around each crossing the ground is reshaped into a bowl with a way in from uphill, and the cliff and its trail above them are made up. The side by sides, their tracks and the trees are made up.
+The ground in Rockfall (`games/rockfall/land.js`) is real: heights around Imogene Pass, Black Bear Pass and Ophir Pass, Colorado, from the U.S. Geological Survey's [3D Elevation Program](https://www.usgs.gov/3d-elevation-program), by way of the [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS (Mapzen), fetched on December 27, 2026. Only the ground away from the trail uses them. The trail you drive, its cliff, the junctions, the vehicles and the trees are made up.
 
 ## The Utah data
 

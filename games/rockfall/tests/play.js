@@ -1,4 +1,4 @@
-// Plays the real page at seven sizes, with keys, touches and a pretend controller: every mountain to the end, turns on one
+// Plays the real page at seven sizes, with keys, touches and a pretend controller: every pass to the end, turns on one
 // device, and the screens in between. Needs Playwright: node games/rockfall/tests/play.js [folder for pictures]
 const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright');
 const root = path.join(__dirname, '../../..'), shots = process.argv[2], TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
@@ -33,18 +33,15 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     await fits('the start', ['again']); await shot('menu');
     await tap('again'); await p.waitForTimeout(400);
     await fits('the hill', touch ? ['t-left', 't-right', 't-go', 'pause', 'mute'] : ['pause', 'mute']); await shot('aim');
-    // Lean, then let go
-    const z0 = await p.evaluate(() => ROCKFALL_GAME.sim.ball.z);
-    if (touch) { const b = await p.locator('#t-right').boundingBox(); await p.mouse.move(b.x + 20, b.y + 20); await p.locator('#t-right').dispatchEvent('pointerdown', { pointerId: 7 }); await p.waitForTimeout(500); await p.locator('#t-right').dispatchEvent('pointerup', { pointerId: 7 }); await p.locator('#t-go').dispatchEvent('pointerdown', { pointerId: 8 }); }
+    // Pick a lane, then go
+    const x0 = await p.evaluate(() => ROCKFALL_GAME.sim.ball.x);
+    if (touch) { await p.locator('#t-right').dispatchEvent('pointerdown', { pointerId: 7 }); await p.waitForTimeout(500); await p.locator('#t-right').dispatchEvent('pointerup', { pointerId: 7 }); await p.locator('#t-go').dispatchEvent('pointerdown', { pointerId: 8 }); }
     else { await p.keyboard.down('KeyD'); await p.waitForTimeout(500); await p.keyboard.up('KeyD'); await p.keyboard.press('Space'); }
     await p.waitForTimeout(600);
-    check(await p.evaluate(z0 => ROCKFALL_GAME.sim.ball.z > z0 + 2 && ROCKFALL_GAME.sim.phase === 'roll' && ROCKFALL_GAME.sim.ball.ledge, z0), name + ': leaning moves it, and it lets go');
-    // Drop, with the same button
-    await p.evaluate(() => ROCKFALL_GAME.step(90));
-    if (touch) await p.locator('#t-go').dispatchEvent('pointerdown', { pointerId: 6 }); else await p.keyboard.press('Space');
-    await p.waitForTimeout(250); check(await p.evaluate(() => !ROCKFALL_GAME.sim.ball.ledge), name + ': it goes over when you say');
-    // Down at the crossing, fill the meter and ignite it
-    await p.evaluate(() => { const s = ROCKFALL_GAME.sim; s.leap = null; s.ball.air = false; s.ball.x = s.g.x; s.ball.z = s.g.z + 60; s.ball.y = ROCKFALL.height(s.g, s.ball.x, s.ball.z) + ROCKFALL.BALL.r; s.ball.vx = 0; s.ball.vz = -30; s.meter = s.need; }); await p.waitForTimeout(100);
+    check(await p.evaluate(x0 => Math.abs(ROCKFALL_GAME.sim.ball.x - x0) > 0.5 && ROCKFALL_GAME.sim.phase === 'roll' && !ROCKFALL_GAME.sim.ball.crashed, x0), name + ': it changes lane, and sets off');
+    // Drive on until the crash, fill the meter and ignite it
+    await p.evaluate(() => { const s = ROCKFALL_GAME.sim; for (let i = 0; i < 1800 && !s.ball.crashed; i++) ROCKFALL_GAME.step(1); ROCKFALL_GAME.step(30); s.meter = s.need; }); await p.waitForTimeout(100);
+    check(await p.evaluate(() => ROCKFALL_GAME.sim.ball.crashed && ROCKFALL_GAME.sim.wrecked > 0), name + ': it crashes into them');
     if (touch) await p.locator('#t-go').dispatchEvent('pointerdown', { pointerId: 9 }); else await p.keyboard.press('Space');
     await p.waitForTimeout(250); check(await p.evaluate(() => ROCKFALL_GAME.sim.booms === 1), name + ': it ignites'); await shot('boom');
     await tap('pause'); await p.waitForTimeout(150); const t0 = await p.evaluate(() => ROCKFALL_GAME.sim.t); await p.waitForTimeout(400);
@@ -74,7 +71,7 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
   const frames = () => p.evaluate(() => new Promise(done => { let n = 3; const next = () => --n ? requestAnimationFrame(next) : done(); requestAnimationFrame(next); }));
   const press = async n => { await frames(); await p.evaluate(n => { PRETEND.buttons[n] = { pressed: true, value: 1 }; }, n); await frames(); await p.evaluate(n => { PRETEND.buttons[n] = { pressed: false, value: 0 }; }, n); await frames(); };
   await press(0); check(await p.evaluate(() => ROCKFALL_GAME.state === 'playing'), 'controller: A starts');
-  await press(0); check(await p.evaluate(() => ROCKFALL_GAME.sim.phase === 'roll'), 'controller: A lets go');
+  await press(0); check(await p.evaluate(() => ROCKFALL_GAME.sim.phase === 'roll'), 'controller: A sets off');
   await press(9); check(await p.evaluate(() => ROCKFALL_GAME.state === 'paused'), 'controller: Menu pauses');
   await press(9); check(await p.evaluate(() => ROCKFALL_GAME.state === 'playing'), 'controller: and carries on');
   for (const [i, id] of ['imogene', 'blackbear', 'ophir'].entries()) {
