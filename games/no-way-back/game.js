@@ -240,7 +240,7 @@
   function dayWords(date) { var k = kept(date), best = k.best ? 'Your best: ' + minutes(k.best / 100, true) + (k.on ? ', try ' + k.on : '') : ''; return (date === DAY.today() ? [tries(left(date))] : []).concat(best || (shared(date) ? [] : 'Finish it to race friends')).join('. '); }
   function front() {
     fresh = DAY ? DAY.today() : ''; if (tab) return tab === 'day' ? dayFront() : pastFront();
-    var on = !!DAY && DAY.real(fresh), k = on && kept(fresh); if (on) text($('today').lastChild, when(fresh, true) + ', ' + (k.n < TRIES ? tries(TRIES - k.n) : k.best ? 'best ' + minutes(k.best / 100, true) : 'raced'));
+    var on = !!DAY && DAY.real(fresh), k = on && kept(fresh); if (on) text($('today').lastChild, k.n >= TRIES && k.best ? 'Best ' + minutes(k.best / 100, true) : when(fresh, true) + ', ' + (k.n < TRIES ? tries(TRIES - k.n) : 'raced'));
     choices(); show('No Way Back', 'Five trucks race home on a road that’s falling apart behind them.', { again: 'Race', today: on, together: 'Play together', units: true, initials: !!SCORES && window.CONVOY_SERVER.on, games: true });
   }
   function menu(stay) {
