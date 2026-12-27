@@ -76,22 +76,22 @@ window.KITCHEN_CREW = (function () {
     });
   }
 
-  // An order is { n, to: target } or { n, go: [x, y] } for keys. The same ones are used on both ends.
+  // An order is { n, c: cook, to: target } or { n, c, go: [x, y] } for keys and sticks. The same ones are used on both ends.
   function apply(s, n, o) { if (o.go) s.steer(n, num(o.go[0], -1, 1), num(o.go[1], -1, 1)); else if (o.to) { var t = target(o.to); if (t) s.send(n, t, !!o.now); } }
 
-  // A guest's cook. Orders are followed here at once and numbered. When the host's picture of the camp arrives it's a moment old,
+  // A guest's cooks, one for each person on that device. Orders are followed here at once and numbered. When the host's picture of the camp arrives it's a moment old,
   // so the cook is taken forward again by that moment, with any orders the host hadn't heard yet.
   function Ahead() { this.tick = 0; this.n = 0; this.open = []; this.at = {}; this.lag = 0; this.off = []; }
-  Ahead.prototype.order = function (s, me, o) { o.n = ++this.n; this.at[o.n] = this.tick; this.open.push(o); if (this.open.length > 12) this.open.shift(); apply(s, me, o); };
+  Ahead.prototype.order = function (s, cook, o) { o.n = ++this.n; o.c = cook; this.at[o.n] = this.tick; this.open.push(o); if (this.open.length > 40) this.open.shift(); apply(s, cook, o); };
   Ahead.prototype.step = function (s) { this.tick++; s.step(); s.events.length = 0; };
   // heard: the newest order the host had followed, and since: how many steps ago that was
-  Ahead.prototype.take = function (s, me, m, heard, since) {
+  Ahead.prototype.take = function (s, mine, m, heard, since) {
     var self = this, shown = s.cooks.map(function (c, i) { var o = self.off[i] || [0, 0]; return [c.x + o[0], c.y + o[1]]; });
     unpack(s, m);
     if (this.at[heard] != null) { this.lag = Math.max(0, Math.min(60, this.tick - this.at[heard] - since)); for (var k in this.at) if (k <= heard) delete this.at[k]; }
     this.open = this.open.filter(function (o) { return o.n > heard; });
-    var c = s.cooks[me], waiting = this.open.slice();
-    if (c && s.state === 'playing') for (var i = this.tick - this.lag; i <= this.tick; i++) { while (waiting.length && (this.at[waiting[0].n] || 0) <= i) apply(s, me, waiting.shift()); if (i < this.tick) s.act(c, me); }
+    var waiting = this.open.slice(), own = mine.filter(function (n) { return s.cooks[n]; });
+    if (s.state === 'playing') for (var i = this.tick - this.lag; i <= this.tick; i++) { while (waiting.length && (this.at[waiting[0].n] || 0) <= i) { var next = waiting.shift(); if (own.indexOf(next.c) >= 0) apply(s, next.c, next); } if (i < this.tick) own.forEach(function (n) { s.act(s.cooks[n], n); }); }
     s.events.length = 0;
     this.off = s.cooks.map(function (c, i) { var x = shown[i][0] - c.x, y = shown[i][1] - c.y; return Math.hypot(x, y) > 2.5 ? [0, 0] : [x, y]; });
   };

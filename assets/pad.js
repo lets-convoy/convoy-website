@@ -2,11 +2,12 @@
 //   CONVOY_PAD.start({
 //     choices: function () {},       // the buttons and links to move between right now, or null while driving
 //     first: function () {},         // where the focus starts
-//     press: function (button) {},   // a button went down. Return true if it was used. Otherwise A presses the focused choice
+//     press: function (button, pad) {}, // a button went down, on the controller with that index. Return true if it was used. Otherwise A presses the focused choice
 //     change: function () {},        // the player picked up a controller, or put it down
 //     lost: function () {}           // the controller was unplugged
 //   })
 // CONVOY_PAD.stick is the left stick or arrow pad: x and y from -1 to 1. CONVOY_PAD.down(button) says if a button is held.
+// With a player on each controller, CONVOY_PAD.sticks[pad] is each one's own stick, and CONVOY_PAD.name(button) is what theirs calls a button.
 // Words that name a button are written <kbd data-pad="0"></kbd> inside something with the class "pad", which only shows while a controller is in use.
 window.CONVOY_PAD = (function () {
   'use strict';
@@ -17,7 +18,9 @@ window.CONVOY_PAD = (function () {
     nintendo: { 0: 'B', 1: 'A', 2: 'Y', 3: 'X', 7: 'ZR', 8: '−', 9: '+' }
   };
   var page = null, kind = '', held = {}, way = '', again = Infinity, last = 0, born = performance.now();
-  var stick = { x: 0, y: 0 };
+  var stick = { x: 0, y: 0 }, sticks = {};
+  // Worn sticks don't rest at zero, so the middle does nothing.
+  function eased(x, y) { var far = Math.hypot(x, y), n = Math.min(1, Math.max(0, far - 0.2) / 0.7); return far ? { x: x / far * n, y: y / far * n } : { x: 0, y: 0 }; }
   // The volume window (music.js) and the high score window (scores.js) take over while they're open.
   function scores() { return window.CONVOY_MUSIC && window.CONVOY_MUSIC.choices() || (window.CONVOY_SCORES ? window.CONVOY_SCORES.choices() : null); }
   function choices() { return scores() || page.choices(); }
@@ -42,29 +45,31 @@ window.CONVOY_PAD = (function () {
     requestAnimationFrame(read);
     if (document.hasFocus()) try { list = [].filter.call(navigator.getGamepads(), function (p) { return p && p.connected; }); } catch (e) {}
     var seen = {};
+    for (var k in sticks) delete sticks[k];
     list.forEach(function (p) {
       var was = held[p.index], down = seen[p.index] = {};
       // The press that opened this page may still be held. It has already done its job.
       var fresh = was || performance.now() - born > 500;
       p.buttons.forEach(function (b, i) {
         down[i] = b.pressed || b.value > 0.5;
-        if (down[i] && fresh && !(was && was[i])) { using(brand(p.id)); pressed.push(i); }
+        if (down[i] && fresh && !(was && was[i])) { using(brand(p.id)); pressed.push([i, p.index]); }
       });
       var ax = (down[15] ? 1 : 0) - (down[14] ? 1 : 0), ay = (down[13] ? 1 : 0) - (down[12] ? 1 : 0);
       if (!ax && !ay) { ax = p.axes[0] || 0; ay = p.axes[1] || 0; }
       var l = Math.hypot(ax, ay);
+      sticks[p.index] = eased(ax, ay);
       if (l > far) { far = l; x = ax; y = ay; }
       if (l > 0.5) using(brand(p.id));
     });
     if (list.length || document.hasFocus()) held = seen;
-    // Worn sticks don't rest at zero, so the middle does nothing.
-    var n = Math.min(1, Math.max(0, far - 0.2) / 0.7);
-    stick.x = far ? x / far * n : 0; stick.y = far ? y / far * n : 0;
+    var both = eased(x, y);
+    stick.x = both.x; stick.y = both.y;
 
-    pressed.forEach(function (i) {
+    pressed.forEach(function (one) {
+      var i = one[0];
       if (window.CONVOY_MUSIC && window.CONVOY_MUSIC.pad(i)) return;
       if (window.CONVOY_SCORES && window.CONVOY_SCORES.pad(i)) return;
-      if (page.press && page.press(i)) return;
+      if (page.press && page.press(i, one[1])) return;
       var all = page.choices();
       if (i || !all) return;
       var on = all.indexOf(document.activeElement) < 0 ? page.first() : document.activeElement;
@@ -97,6 +102,8 @@ window.CONVOY_PAD = (function () {
 
   return {
     stick: stick,
+    sticks: sticks,
+    name: function (i) { return NAMES[kind || 'xbox'][i]; },
     label: label,
     using: function () { return !!kind; },
     down: function (i) { return Object.keys(held).some(function (n) { return held[n][i]; }); },

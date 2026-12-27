@@ -52,16 +52,17 @@ The shared file gets everyone into the same game and keeps them there. The game 
 ```js
 var room = window.CONVOY_ROOM({
   game: 'camp-kitchen', name: 'Camp Kitchen',
-  version: 2,                    // raise it when your messages change, so old and new pages don't mix
+  version: 4,                    // raise it when your messages change, so old and new pages don't mix
   most: 4,                       // players, host included
   box: $('room'),                // an empty element in your panel. The choices and the lobby are built in it
   colors: COLORS,                // one for each place
   computers: 'computer cook',    // what can fill an empty place. Leave out for none
   place: 'cook',                 // what someone gets back when they return
+  couch: controllers,            // leave out unless several can play on one device, each on a controller. Answers how many
   here: playOnThisScreen,        // leave out if the game can't be shared on one screen. Never offered on touch screens
   show: function (view) {},      // put up your own panel, see below
   message: function (n, m) {},   // something arrived
-  took: function (n, returned) {}, left: function (n) {}, away: function (n, is) {},
+  took: function (n, returned, extra) {}, left: function (n) {}, away: function (n, is) {},
   background: function (dt) {}
 });
 ```
@@ -77,6 +78,8 @@ var room = window.CONVOY_ROOM({
 5. Both call `room.over()` at the end. The host goes back with `room.lobby()`.
 
 Call `room.beat(dt)` every frame, and `room.enter()` once when the page is ready: it follows invite links, and reopens a host's game after a reload.
+
+**Several on one device.** With `couch`, a device gets a place for each of its controllers. `room.mine(n)` lists every place played where place `n` is, or the host's own if `n` is left out. A message from that device arrives as its first place, and `room.tell` to its other places sends nothing, so tell each device once which places are its own. `took` gets `extra` when the place is a second one on a device that's already there.
 
 **What you still have to do:**
 
