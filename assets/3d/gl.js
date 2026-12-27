@@ -95,7 +95,7 @@ window.CONVOY_GL = (function () {
   var FLAT = ['attribute vec3 aAt; attribute vec3 aColor; uniform mat4 uSee; uniform vec4 uMist; varying vec3 vColor; void main() { vColor = mix(aColor, uMist.rgb, uMist.a); vec4 p = uSee * vec4(aAt, 1.0); gl_Position = vec4(p.xy, p.w * 0.9999, p.w); }', 'precision mediump float; varying vec3 vColor; void main() { gl_FragColor = vec4(vColor, 1.0); }'];
 
   function create(canvas, keep) {
-    var gl = null, how = { alpha: false, antialias: true, preserveDrawingBuffer: !!keep, powerPreference: 'high-performance' };
+    var gl = null, how = { alpha: false, antialias: true, stencil: true, preserveDrawingBuffer: !!keep, powerPreference: 'high-performance' };
     try { gl = canvas.getContext('webgl', how) || canvas.getContext('experimental-webgl', how); } catch (e) {}
     if (!gl) return null;
     var life = 1, solid, puff, flat, puffs, quads = 0, sky = null, air = null, R = { gl: gl, draws: 0, triangles: 0, lost: false }, W = 1, H = 1, px = 1, night = 0;
@@ -151,6 +151,16 @@ window.CONVOY_GL = (function () {
       if (!v.line) return;
       // The outline: the same shapes again, a little bigger and inside out, so only a rim shows
       gl.cullFace(v.mirrored ? gl.BACK : gl.FRONT); var c = rgb(v.line); gl.uniform4f(u.uLine, c[0] / 255, c[1] / 255, c[2] / 255, v.wide || 1.6); items.forEach(function (o) { if (o.line !== false) one(o); });
+    };
+    // A hole in ground that's already drawn. lids: the openings. inside: what's down there, seen only through them.
+    R.under = function (lids, inside, v) {
+      if (!lids.length) return;
+      var line = v.line; v.line = ''; gl.enable(gl.STENCIL_TEST); gl.clear(gl.STENCIL_BUFFER_BIT);
+      // Mark where the openings show, then forget how near the ground there was
+      gl.colorMask(false, false, false, false); gl.depthMask(false); gl.stencilFunc(gl.ALWAYS, 1, 1); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE); R.solid(lids, v);
+      gl.depthMask(true); gl.depthFunc(gl.ALWAYS); gl.depthRange(1, 1); gl.stencilFunc(gl.EQUAL, 1, 1); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); R.solid(lids, v);
+      gl.depthRange(0, 1); gl.depthFunc(gl.LESS); gl.colorMask(true, true, true, true); R.solid(inside, v);
+      gl.disable(gl.STENCIL_TEST); v.line = line;
     };
     // list: [{ x, y, z, r, color, a }]
     var room = null, CORNERS = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1];

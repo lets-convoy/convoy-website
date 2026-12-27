@@ -180,6 +180,40 @@ window.CONVOY_LAND = (function () {
       if (road.bridge[m] || road.gap[m]) { v = []; c = []; } // Through a broken bridge, you see the river
       o.pit = { v: v, c: c, plain: true }; o.lie = L.night; return (slabs[key] = o);
     }
+    // Half of slab n in eight jagged pieces, for when the road gives way in front of someone
+    var shards = {}, DOWN = -1.3;
+    function shard(n, side) {
+      var key = n + ':' + side; if (shards[key]) return shards[key]; var list = shards[key] = [];
+      for (var i = n * SLAB; i < Math.min(road.n - 1, n * SLAB + SLAB); i++) [0, 1].forEach(function (outer) {
+        function mid(i) { return side * (0.52 + (hash(i, 11) - 0.5) * 0.34); }
+        var a = [split(i), split(i + 1)], b = [mid(i), mid(i + 1)], rim = [side * 1.35, side * 1.35];
+        var from = side > 0 ? (outer ? b : a) : (outer ? rim : b), to = side > 0 ? (outer ? rim : b) : (outer ? b : a);
+        v = []; c = []; strip(i, from, to, 0);
+        var w0 = road.w[i], w1 = road.w[i + 1], l0 = Math.max(-1.18, from[0]) * w0, l1 = Math.max(-1.18, from[1]) * w1, r0 = Math.min(1.18, to[0]) * w0, r1 = Math.min(1.18, to[1]) * w1;
+        quad(put(i, l0, DOWN), put(i, l0, 0), put(i + 1, l1, 0), put(i + 1, l1, DOWN), L.steep); quad(put(i, r0, 0), put(i, r0, DOWN), put(i + 1, r1, DOWN), put(i + 1, r1, 0), L.steep);
+        quad(put(i, l0, DOWN), put(i, r0, DOWN), put(i, r0, 0), put(i, l0, 0), L.edge); quad(put(i + 1, r1, DOWN), put(i + 1, l1, DOWN), put(i + 1, l1, 0), put(i + 1, r1, 0), L.edge);
+        var m = put(i, (l0 + r0) / 2, 0), q = put(i + 1, (l1 + r1) / 2, 0);
+        list.push({ mesh: { v: v, c: c, plain: true }, at: [(m[0] + q[0]) / 2, (m[1] + q[1]) / 2, (m[2] + q[2]) / 2], i: i, h: hash(i, side * 5 + outer), j: hash(i, side * 9 + outer) - 0.5 });
+      });
+      return list;
+    }
+    // What's under a fall: the opening, and the sheer sides and floor of the drop seen through it
+    var holes = {}, DEPTH = 14;
+    function hole(f) {
+      var key = f.s + ':' + f.side; if (holes[key]) return holes[key];
+      var from = Math.round(f.s / road.ds), to = Math.min(road.n - 1, Math.round(f.to / road.ds)), side = f.side, lid, i;
+      function inner(i) { return split(i) * road.w[i]; }
+      function outer(i) { return side * (1.2 + hash(i, side * 3) * 0.14) * road.w[i]; }
+      function both(a, b, cc, d, color) { quad(a, b, cc, d, color); quad(d, cc, b, a, color); }
+      v = []; c = []; for (i = from; i < to; i++) both(put(i, inner(i), -0.03), put(i, outer(i), -0.03), put(i + 1, outer(i + 1), -0.03), put(i + 1, inner(i + 1), -0.03), PIT);
+      lid = { v: v, c: c, plain: true }; v = []; c = [];
+      for (i = from; i < to; i++) {
+        [inner, outer].forEach(function (x) { [[0, -1.2, L.edge], [-1.2, -4, L.steep], [-4, -8, L.near], [-8, -DEPTH, PIT]].forEach(function (b) { both(put(i, x(i), b[0]), put(i + 1, x(i + 1), b[0]), put(i + 1, x(i + 1), b[1]), put(i, x(i), b[1]), b[2]); }); });
+        both(put(i, inner(i), -DEPTH), put(i, outer(i), -DEPTH), put(i + 1, outer(i + 1), -DEPTH), put(i + 1, inner(i + 1), -DEPTH), PIT);
+      }
+      [from, to].forEach(function (i) { [[0, -1.2, L.edge], [-1.2, -4, L.steep], [-4, -8, L.near], [-8, -DEPTH, PIT]].forEach(function (b) { both(put(i, inner(i), b[0]), put(i, outer(i), b[0]), put(i, outer(i), b[1]), put(i, inner(i), b[1]), b[2]); }); });
+      return (holes[key] = { lid: lid, walls: { v: v, c: c, plain: true } });
+    }
     // Canyon walls: ledges of rock in bands, close on both sides, with a cap that reaches back to the country behind
     var BANDS = L.bands || [L.steep, L.a, L.near, L.b, L.steep], LEDGE = [[0, 0], [0.26, 0.5], [0.3, 1.1], [0.55, 1.3], [0.6, 2.1], [0.82, 2.2], [1, 2.9]];
     for (from = 0; from < road.n - 2; from += LONG) {
@@ -214,15 +248,15 @@ window.CONVOY_LAND = (function () {
       var a = Math.round((road.start + f[0]) / 8) * 8, w = road.get('w', a), side = f[1]; v = []; c = [];
       function spot(s, x) { var o = road.at(s); return [o.x + Math.cos(o.th) * x, o.y + 0.05, o.z + Math.sin(o.th) * x]; }
       function crack(s0, x0, s1, x1, thick) { var t = thick / 2; if (Math.abs(x1 - x0) > Math.abs(s1 - s0)) { if (x1 < x0) { var q = x0; x0 = x1; x1 = q; q = s0; s0 = s1; s1 = q; } quad(spot(s0 - t, x0), spot(s1 - t, x1), spot(s1 + t, x1), spot(s0 + t, x0), PIT); } else { if (s1 < s0) { var p = x0; x0 = x1; x1 = p; p = s0; s0 = s1; s1 = p; } quad(spot(s0, x0 - t), spot(s0, x0 + t), spot(s1, x1 + t), spot(s1, x1 - t), PIT); } }
-      var x = side * 0.3, s; for (s = a; s < a + 24; s += 3) { var nx = side * (0.3 + (hash(s, 5) - 0.5) * 0.7); crack(s, x, s + 3, nx, 0.24); if (hash(s, 7) > 0.4) crack(s + 3, nx, s + 3 + (hash(s, 8) - 0.5) * 5, side * w * (0.45 + hash(s, 6) * 0.45), 0.2); x = nx; }
-      [a, a + 24].forEach(function (e) { for (var n = 0; n < 4; n++) crack(e + (hash(e, n) - 0.5) * 1.6, side * (0.3 + n * (w - 0.3) / 4), e + (hash(e, n + 1) - 0.5) * 1.6, side * (0.3 + (n + 1) * (w - 0.3) / 4), 0.34); });
+      var x = side * 0.3, s; for (s = a; s < a + 24; s += 3) { var nx = side * (0.3 + (hash(s, 5) - 0.5) * 0.7); crack(s, x, s + 3, nx, 0.55); if (hash(s, 7) > 0.2) crack(s + 3, nx, s + 3 + (hash(s, 8) - 0.5) * 5, side * w * (0.45 + hash(s, 6) * 0.55), 0.4); x = nx; }
+      [a, a + 24].forEach(function (e) { for (var n = 0; n < 4; n++) crack(e + (hash(e, n) - 0.5) * 1.6, side * (0.3 + n * (w - 0.3) / 4), e + (hash(e, n + 1) - 0.5) * 1.6, side * (0.3 + (n + 1) * (w - 0.3) / 4), 0.6); });
       var o = road.at(a + 12); items.push({ x: o.x, z: o.z, r: 22, mesh: { v: v, c: c, plain: true }, line: false, crack: a });
     });
     function put(i, x, y) { return [road.x[i] + Math.cos(road.th[i]) * x, road.y[i] + y, road.z[i] + Math.sin(road.th[i]) * x]; }
     function quad(a, b, cc, d, color) { v.push(a[0], a[1], a[2], b[0], b[1], b[2], cc[0], cc[1], cc[2], a[0], a[1], a[2], cc[0], cc[1], cc[2], d[0], d[1], d[2]); c.push(color, color); }
 
     var above = sky(L, stage); if (L.air) above.air = weather(L.air, road);
-    return { look: L, items: items, foam: foam, gorges: gorges, deep: DEEP, slab: slab, slabs: slabs, sky: above, low: low, glow: GLOW, thing: thing, height: function (x, z) { return height(x, z).h; } };
+    return { look: L, items: items, foam: foam, gorges: gorges, deep: DEEP, slab: slab, slabs: slabs, shard: shard, shards: shards, hole: hole, holes: holes, sky: above, low: low, glow: GLOW, thing: thing, height: function (x, z) { return height(x, z).h; } };
   }
 
   // A thin post with a reflector toward drivers
