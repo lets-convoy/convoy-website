@@ -132,9 +132,9 @@
   }
   function show(title, words, main) {
     $('title').textContent = title; $('note').textContent = words; $('again').textContent = main;
-    $('share').hidden = $('more').hidden = $('restart').hidden = $('leave').hidden = $('maps').hidden = true;
+    $('share').hidden = $('more').hidden = $('restart').hidden = $('leave').hidden = $('maps').hidden = $('news').hidden = true;
     $('volume').hidden = state !== 'paused';
-    $('restart').textContent = 'Start over'; $('restart').sure = false;
+    $('restart').textContent = 'Start over'; $('restart').sure = false; panel.classList.remove('brief');
     $('keys').hidden = state === 'over'; $('banner').hidden = true; bannerFor = 0;
     panel.hidden = false; panel.scrollTop = 0; $('again').focus({ preventScroll: true });
   }
@@ -178,7 +178,7 @@
     var was = s.region.tiles[s.tile() - 1], now = job(), g = s.stageNow(), box = $('news'), a, b, loads;
     state = 'paused'; SOUND.quiet(); picked = stroke = null; hover = -1; noteFor = 0; info(); store();
     fresh = { at: performance.now() };
-    show(was.won, was.cheer, 'Keep building'); $('keys').hidden = true; $('leave').hidden = false; panel.classList.add('brief');
+    show(was.won, was.cheer, 'Keep building'); $('keys').hidden = true; $('volume').hidden = true; $('leave').hidden = false; panel.classList.add('brief');
     box.textContent = ''; box.hidden = false;
     a = make('div', '', box); make('small', 'Done, ' + count(), a);
     var use = was.project === 'bridge' ? 'Trucks can drive over it now.' : purpose(s.sites[s.tile() - 1]);

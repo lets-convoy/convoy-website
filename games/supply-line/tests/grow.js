@@ -61,7 +61,7 @@ var bot = '(function () { var module = { exports: {} }, require = function (f) {
   }
   // The box about a building, a pause, and coming back.
   await look(function () { var s = SUPPLY_GAME.sim(); window.keep = s.design(); });
-  await press('#pause'); await p.waitForTimeout(500); await snap('paused');
+  await press('#pause'); await p.waitForTimeout(500); await snap('paused'); check(!await p.isVisible('#news'), 'old news on the pause screen');
   if (tiles >= 4) { check(await p.isVisible('#share-text'), 'nothing to share from the pause'); await press('#share-text'); await p.waitForTimeout(150); }
   var was = await look(function () { var s = SUPPLY_GAME.sim(); return JSON.stringify([s.design(), s.tile(), s.W]); });
   await p.reload(); await p.waitForTimeout(500); await snap('back'); await press('#again'); await p.waitForTimeout(300);
