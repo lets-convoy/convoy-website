@@ -13,7 +13,7 @@ window.CONVOY_LAND = (function () {
     forest: { sky: '#ECE8CF', sun: '#FBF6EA', far: '#B9BE90', mid: '#7F9058', near: '#46583A', haze: '#C3C7A2', a: '#7F9058', b: '#73844F', c: '#7C6040', steep: '#5A4630', edge: '#5A4630', road: '#B98A5A', rut: '#CDA377', line: '#FBF6EA', dust: '#D9BD93', ridge: 'hill', hill: 8, trees: [['pine', 20], ['oak', 2]], low: [['bush', 5], ['grass', 12]], wall: 0.4 },
     dunes: { sky: '#CFE0E2', sun: '#FBF6EA', far: '#7FA9B8', mid: '#E3C585', near: '#CFA45C', haze: '#E0D5B8', a: '#E3C585', b: '#D9B877', c: '#CFA45C', steep: '#C99C52', edge: '#CFA45C', road: '#F1DDAE', rut: '#E0C184', line: '#FBF6EA', dust: '#F6E5BD', ridge: 'hill', hill: 11, trees: [['grass', 7], ['boulder', 0.5]], low: [['grass', 9]], wall: 0.4 },
     snow: { sky: '#CFDDE3', sun: '#FBF6EA', far: '#B3C5CE', mid: '#7390A0', near: '#3C5361', haze: '#C4D3DA', a: '#E6ECEB', b: '#D5E0E4', c: '#DCE5E7', steep: '#8FA3AB', edge: '#A9BFCA', road: '#F4F1E8', rut: '#C6D5DC', line: '#7390A0', dust: '#FBF6EA', ridge: 'peak', hill: 9, trees: [['pinesnow', 12], ['boulder', 0.6]], low: [['pinesnow', 1.5]], wall: 0.9 },
-    night: { night: true, sky: '#16232D', sun: '#F3E6CB', far: '#34495A', mid: '#22333F', near: '#111B22', haze: '#16232D', a: '#A98F48', b: '#9A8242', c: '#8A7A5C', steep: '#8A5C3C', edge: '#A9672F', road: '#E0A23A', rut: '#EDBE68', line: '#F3E6CB', dust: '#C9A26B', ridge: 'peak', hill: 8, trees: [['pine', 13], ['aspen', 2], ['boulder', 1]], low: [['bush', 5], ['grass', 9]], wall: 0.8 }
+    night: { night: true, sky: '#16232D', sun: '#F3E6CB', far: '#34495A', mid: '#22333F', near: '#111B22', haze: '#16232D', a: '#A98F48', b: '#9A8242', c: '#8A7A5C', steep: '#8A5C3C', edge: '#A9672F', road: '#E0A23A', rut: '#EDBE68', line: '#F3E6CB', dust: '#C9A26B', ridge: 'peak', hill: 8, trees: [['pine', 13], ['aspen', 2], ['boulder', 1]], low: [['bush', 5], ['grass', 9]], wall: 0.8, bands: ['#8A5C3C', '#6E4A33', '#7D5338', '#99693F', '#5E4030'] }
   };
   LOOKS.badlands = { sky: '#F6DDB5', sun: '#FBF6EA', far: '#CDA680', mid: '#A06F4D', near: '#5F4130', haze: '#DDBB8F', a: '#C39A68', b: '#B88C5A', c: '#CDA878', steep: '#8A5C3C', edge: '#8A5C3C', road: '#E3C08E', rut: '#EBCB9C', line: '#FBF6EA', dust: '#EFD7AE', ridge: 'mesa', hill: 9, trees: [['boulder', 2.5], ['cactus', 1.5], ['butte', 0.25]], low: [['bush', 4], ['grass', 8]], wall: 1, bands: ['#8A5C3C', '#C08A5C', '#A06F4D', '#D9B07C', '#B27B52'] };
   // The rest start from one of those. water: what's under bridges, in gaps and in rivers. vein: lava showing through the ground.
@@ -94,8 +94,8 @@ window.CONVOY_LAND = (function () {
       if (near.b) out = Math.max(out, 0.01);
       var cut = gorge(x, z, near.b ? 0 : out);
       if (out <= 0) return { h: level, lake: near.lake, d: dist - near.w, near: near };
-      // Behind canyon walls the country is as high as they are
-      if (tall[near.i] > 0.5) { var past = dist - near.w; return { h: level + tall[near.i] * ease((past - 4) / 4) + Math.max(0, noise(x / 30, z / 30) - 0.3) * 9 * ease((past - 10) / 14), d: past < 11 ? 0 : past, near: near }; }
+      // Behind canyon walls the country is as high as they are. It starts well back: its squares are big, and a slope between two of them would stick out through the rock
+      if (tall[near.i] > 0.5) { var past = dist - near.w; return { h: level + tall[near.i] * ease(past - 12) + Math.max(0, noise(x / 30, z / 30) - 0.3) * 9 * ease((past - 20) / 14), d: past < 21 ? 0 : past, near: near }; }
       var lump = (noise(x / 38, z / 38) - 0.42) * L.hill * 1.8 + (noise(x / 13 + 9, z / 13) - 0.5) * L.hill * 0.35, far = ease(out / 45);
       if (near.lake) far *= ease((out - 45) / 40); // A frozen lake is flat a long way out
       var h1 = mix(level, sum / all - 0.35 + lump * far + Math.max(0, out - (near.lake ? 80 : 25)) * 0.1 * (near.d ? 0 : 1), ease(out / 14)); if (near.lake) h1 = mix(level, h1, ease((out - 30) / 40));
@@ -220,12 +220,12 @@ window.CONVOY_LAND = (function () {
       v = []; c = []; to = Math.min(road.n - 3, from + LONG);
       for (i = from; i < to; i += 2) if (tall[i] > 0.6 || tall[i + 2] > 0.6) [-1, 1].forEach(function (side) {
         function rim(i, n) { var e = LEDGE[n], w = road.w[i] + 0.7, bulge = (noise(i / 3.1 + side * 40, e[0] * 5) - 0.3) * 1.5; return put(i, side * (w + e[1] + Math.max(0, bulge)), e[0] * tall[i] - (n ? 0 : 1)); }
-        function wallquad(a, b, cc, d, color) { if (side > 0) quad(a, b, cc, d, color); else quad(b, a, d, cc, color); }
+        function wallquad(a, b, cc, d, color) { if (side < 0) quad(a, b, cc, d, color); else quad(b, a, d, cc, color); } // Facing the road. The other way round, you look straight into the rock
         for (var n = 0; n < LEDGE.length - 1; n++) wallquad(rim(i, n), rim(i + 2, n), rim(i + 2, n + 1), rim(i, n + 1), BANDS[(n + (hash(Math.floor(i / 10), 2) > 0.8 ? 1 : 0)) % BANDS.length]);
         function cap(i, x, y) { return put(i, side * (road.w[i] + x), tall[i] + y); }
-        wallquad(rim(i, 6), rim(i + 2, 6), cap(i + 2, 7, 0.5), cap(i, 7, 0.5), L.a); wallquad(cap(i, 7, 0.5), cap(i + 2, 7, 0.5), cap(i + 2, 12, -3), cap(i, 12, -3), L.b);
+        wallquad(rim(i, 6), rim(i + 2, 6), cap(i + 2, 7, 0.5), cap(i, 7, 0.5), L.a); wallquad(cap(i, 7, 0.5), cap(i + 2, 7, 0.5), cap(i + 2, 19, 0.4), cap(i, 19, 0.4), L.b); wallquad(cap(i, 19, 0.4), cap(i + 2, 19, 0.4), cap(i + 2, 23, -4), cap(i, 23, -4), L.b);
       });
-      if (c.length) { mid = Math.round((from + to) / 2); items.push({ x: road.x[mid], z: road.z[mid], r: LONG * road.ds * 0.8 + 12, mesh: { v: v, c: c, plain: true }, line: false }); }
+      if (c.length) { mid = Math.round((from + to) / 2); items.push({ x: road.x[mid], z: road.z[mid], r: LONG * road.ds * 0.8 + 23, mesh: { v: v, c: c, plain: true }, line: false }); }
     }
     // The water under each bridge, and lava on a volcano. Most gaps are dry
     var foam = [];
