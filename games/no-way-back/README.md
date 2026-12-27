@@ -34,6 +34,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - Red flags mark a gap to jump. Every vehicle clears it at an ordinary speed. A slow one falls in
 - On the mountain circuits, steep climbs slow you down and steep descents run away with you. Loose rock and deep snow give the tires less to push with, so a run-up helps
 - Mud and sand sometimes cover half the road. The other half is quicker
+- Rivals boost too, and overheat like you do. Fire out of the exhausts shows who's boosting. On the real trails (`keen` in `stages.js`) they also boost out of bends and up hills, because there are few long straights
 - Rivals ease off a little when they're ahead of you, and try a little harder when they're behind
 
 ## Weather
@@ -42,14 +43,14 @@ It only falls on mountain stages.
 
 | Weather | Stages | What it does |
 | --- | --- | --- |
-| Morning fog | Wet Sock Fork, Soggy Boot Crossing | The road fades out about 100 to 120 m ahead, all stage long |
-| Cloud on the summit | Surveyor’s Regret | A third of the way up, the mountains go first and then the road, down to about 100 m. It lifts near the end |
-| Night | Hot Brake Grade, Devils Garden, and as before Cold Coffee Pass, Crater Rim and Lantern Oil Trail | Headlights reach about 80 m |
-| Snow | Old Grumbler Pass, Frozen Mustache Hill, Mirror Lake, Cold Coffee Pass | Falling snow and haze, to about 135 to 180 m, or 100 m in Cold Coffee Pass's blizzard |
+| Morning fog | Wet Sock Fork, Soggy Boot Crossing, Rubicon Springs | The road fades out about 100 to 120 m ahead, all stage long |
+| Cloud on the summit | Surveyor’s Regret, Engineer Pass | A third of the way up, the mountains go first and then the road, down to about 100 m. It lifts near the end |
+| Night | Hot Brake Grade, Devils Garden, Cold Coffee Pass, Crater Rim, Lantern Oil Trail, Ophir Pass, Hagerman Pass, Dusy Ershim | Headlights reach about 80 m |
+| Snow | Old Grumbler Pass, Frozen Mustache Hill, Mirror Lake, Cold Coffee Pass, Black Bear Pass, Red Cone, Hagerman Pass | Falling snow and haze, to about 135 to 180 m, or 100 m in the blizzards on Cold Coffee and Hagerman Pass |
 
 - Snow on the road, wherever it is, takes about a third off the tires' grip and 7% off the top speed
 - Foggy stages, the new night stages and the snow stages have reflective posts along both edges, pale on the left and amber on the right
-- The co-driver's notes on the dash are as early as ever, however little you can see
+- The co-driver calls bends, hills, jumps and rivers just as early as in clear weather, however little you can see
 - Computer drivers aren't bothered by what they can't see. Only the snow slows them
 - `air` in a look in `../../assets/3d/land.js` says how far you can see
 
