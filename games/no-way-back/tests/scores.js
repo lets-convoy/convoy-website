@@ -4,7 +4,9 @@ const http = require('http'), fs = require('fs'), path = require('path'), { chro
 global.window = global; ['assets/3d/road.js', 'assets/3d/drive.js', 'games/no-way-back/sim.js', 'games/no-way-back/stages.js'].forEach(f => require(path.join(root, f)));
 // These belong in boards.json in the convoy-scores repository. least: hundredths of a second nobody can beat.
 const LEAST = { cottonwood: 5900, elephant: 8300, rubicon: 8900, glamis: 8900, longcanyon: 8700, blackbear: 10300, dusy: 10600,
-  imogene: 7600, engineer: 7100, ophir: 8200, slate: 6800, medano: 7600, blackcanyon: 6900, fins: 7700, potato: 7700, poison: 7500, redcone: 7800, mirror: 8700, hagerman: 7500, cinder: 8300, devils: 6900, crater: 8600 };
+  imogene: 7600, engineer: 7100, ophir: 8200, slate: 6800, medano: 7600, blackcanyon: 6900, fins: 7700, potato: 7700, poison: 7500, redcone: 7800, mirror: 8700, hagerman: 7500, cinder: 8300, devils: 6900, crater: 8600,
+  'elephant-trail': 8700, 'longcanyon-trail': 8700, 'fins-trail': 9500, 'poison-trail': 10600, 'imogene-trail': 9100, 'engineer-trail': 8900, 'ophir-trail': 9600, 'blackbear-trail': 11400,
+  'slate-trail': 8900, 'redcone-trail': 10400, 'hagerman-trail': 10100, 'medano-trail': 9000, 'rubicon-trail': 8700, 'dusy-trail': 8200 };
 const BOARDS = HOT_STAGES.map(s => ({ id: 'no-way-back-' + s.id, game: 'No Way Back', name: s.name, kind: 'time', least: LEAST[s.id], most: 60000, speed: 1 }));
 if (process.env.LINES) { BOARDS.forEach(b => console.log('  ' + JSON.stringify(b).replace(/":/g, '": ').replace(/,"/g, ', "') + ',')); process.exit(); }
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' }, runs = {}, tables = {}; let bad = 0, made = 0;

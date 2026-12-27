@@ -4,7 +4,7 @@
   //     half: 1 or -1 puts the `on` ground on the right or left half only. bridge: a wooden one, over a gorge. wall: 1 canyon walls, 2 a snow shed, 0 none
   //   arches: [metres]: where a rock arch stands over the road
 //   things: [metres from the start line, what, where: -1 is the left edge and 1 the right]. See THINGS in sim.js.
-//   falls: [metres from the start line, side]: where half the road drops away in front of the leader. The other half always holds
+//   falls: [metres from the start line, side]: where half the road drops away in front of whoever is nearest, each time. The other half always holds
 //   calm: how much of their usual nerve the other racers have in the bends here
 //   haul: how hard hills pull. 0 is gentle, and 1.9 makes a steep climb a fight and the way down a handful. JUMP(gap) is a ramp, a gap and a landing
 //   `more` makes a stage whose rocks, logs, elk and falls are laid out for it, clear of bends, crests, rivers and jumps:
@@ -72,7 +72,7 @@ window.HOT_STAGES = (function () {
     things: [[160, 'rock', -0.6], [420, 'rock', 0.6], [725, 'rock', -0.6], [1040, 'rock', 0.6], [1210, 'rock', -0.6], [1358, 'rock', 0.6], [1463, 'rock', -0.6], [1700, 'rock', 0.6], [2005, 'rock', -0.6], [2195, 'rock', 0.6], [2275, 'rock', -0.6], [2460, 'rock', 0.6], [2700, 'rock', -0.6], [2885, 'rock', 0.6], [3120, 'rock', -0.6], [90, 'cone', 0.9], [95, 'cone', -0.9]]
   },
   {
-    id: 'longcanyon', name: 'Echo Gullet', about: 'Down into the narrows, through the river, and out along the rim.', look: 'badlands', crumble: 16.5, calm: 0.95,
+    id: 'longcanyon', name: 'Echo Gullet', about: 'Down into the narrows, through the river, and out along the rim.', look: 'badlands', crumble: 15.5, calm: 0.95,
     falls: [[270, 1], [640, -1], [1080, 1], [1660, -1], [2176, 1], [2440, 1], [2848, -1]], arches: [85, 712, 1172, 2712],
     road: [
       S(150,4.1,{wide:5.5}), B(80,50,-4.1), S(90,-12.2), B(45,-70,-8.1,{wide:4.8}), S(60,-6.8,{wall:1}), B(34,60,-2.7), B(34,-65,-1.4), S(131,-2.7), B(38,80,0), S(70,0), S(26,0,{on:'water'}), S(40,1.4), B(36,-85,0), B(60,50,0), S(100,1.4),
@@ -89,7 +89,7 @@ window.HOT_STAGES = (function () {
       S(80,11.2), B(26,120,8.8,{drop:-1}), S(100,8.8,{drop:0}), B(100,-60,2.5), S(120,1.2,{drop:2}), S(60,0,{on:'ice',drop:0}), B(48,-50,-2.5), S(100,-11.2), S(72,-1.2,{bridge:true}), S(50,-2.5), B(70,55,-5), S(104,-8.8,{on:'gravel',wall:2,drop:-1}), S(40,-3.8,{wall:0}),
       B(30,95,-8.8,{drop:-1}), S(120,-17.5,{drop:0}), B(28,-115,-10,{drop:1}), S(90,-12.5,{drop:0}), B(55,65,-7.5), S(60,-7.5), S(80,-7.5,{on:'ice'}), S(50,-5), B(28,110,-8.8,{drop:-1}), S(110,-13.8,{drop:0}), B(80,-60,-6.2), S(140,-7.5)
     ],
-    things: [[110, 'rock', 0.6], [180, 'rock', -0.6], [362, 'rock', -0.6], [440, 'rock', -0.6], [645, 'rock', 0.6], [768, 'rock', -0.6], [968, 'rock', 0.6], [1290, 'rock', -0.6], [1420, 'elk', 0], [1675, 'rock', 0.6], [1770, 'rock', -0.6], [2136, 'rock', 0.6], [2325, 'rock', 0.6], [2460, 'rock', -0.6], [2555, 'rock', 0.6], [2622, 'elk', 0], [2760, 'rock', -0.6], [2945, 'rock', 0.6], [3030, 'rock', -0.6], [3140, 'rock', 0.6]]
+    things: [[110, 'rock', 0.6], [180, 'rock', -0.6], [362, 'rock', -0.6], [440, 'rock', -0.6], [645, 'rock', 0.6], [768, 'rock', -0.6], [968, 'rock', 0.6], [1290, 'rock', -0.6], [1420, 'elk', 0], [1675, 'rock', 0.6], [1770, 'rock', -0.6], [2150, 'rock', 0.6], [2325, 'rock', 0.6], [2460, 'rock', -0.6], [2555, 'rock', 0.6], [2622, 'elk', 0], [2760, 'rock', -0.6], [2945, 'rock', 0.6], [3030, 'rock', -0.6], [3140, 'rock', 0.6]]
   },
   {
     id: 'dusy', name: 'Lantern Oil Trail', about: 'All of it again, as far as your headlights go.', look: 'night', sharp: 2, crumble: 14.5,
@@ -127,7 +127,7 @@ window.HOT_STAGES = (function () {
     S(140,4,{wide:6}), B(80,50,-4), S(60,-10), R(46,1,2), S(60,12), B(40,-80,6), S(100,8), B(60,60,-6), S(80,-16), R(44,-1,-2.4), S(70,14), B(35,90,8,{drop:-1}), S(90,16,{drop:0}), B(35,-95,-4,{drop:1}), S(90,-24,{drop:0}), R(44,1,2.6), S(50,4),
     B(70,-50,2), S(110,6), B(45,85,-6), S(80,-14), R(50,-1,-2.6), S(70,16), B(50,-75,6), S(90,12), S(80,-22), B(90,40,-2), S(40,-4), R(50,1,3), S(60,10), B(60,-60,2), S(130,0)
   ]);
-  more('medano', 'Quickbottom Wash', 'Half beach, half river, and nobody knows which half.', 'creek', { on: 'sand', calm: 0.92, bare: [2280, 1160, 2168, 577], crumble: 13.5, litter: ['log', 'rock'], fallen: 4, sharp: 3 }, [
+  more('medano', 'Quickbottom Wash', 'Half beach, half river, and nobody knows which half.', 'creek', { on: 'sand', calm: 0.9, bare: [2280, 1160, 2168, 577], crumble: 13.5, litter: ['log', 'rock'], fallen: 4, sharp: 3 }, [
     S(130,2,{wide:7}), B(110,45,0), S(70,12), S(70,-13), R(60,-1,-2), S(60,2), B(32,-85,2), S(60,11), S(60,-12), R(50,1,2.4), S(30,0), R(50,-1,-2.4), S(60,6), B(80,70,2,{on:'gravel'}), S(90,20,{on:'gravel'}), S(80,-20), B(50,-90,0,{on:'gravel'}),
     S(70,3), R(70,1,2), S(70,10), B(100,60,4), S(70,14), S(70,-18), R(50,-1,-3), S(20,0), R(50,1,3), S(70,8), B(30,-90,4), S(80,16), S(90,-20), B(90,60,0), S(130,0)
   ]);
@@ -159,7 +159,7 @@ window.HOT_STAGES = (function () {
     S(130,-4,{wide:6}), B(60,-60,-6), S(90,-20), B(50,70,-4), S(60,-4), S(110,0,{on:'ice',wide:9}), B(120,50,0,{on:'ice'}), S(60,2,{on:'ice'}), ...JUMP(10, 0.14, 1.5), S(60,0,{on:'ice'}), B(120,-65,0,{on:'ice'}), S(90,0,{on:'ice'}), R(48,1,1.6), S(50,3,{wide:6}), B(45,85,8), S(110,24),
     B(36,-95,6,{drop:1}), S(90,20,{drop:0}), S(60,2,{on:'powder',half:1}), B(45,-60,-4), S(110,-28), B(50,85,-6), S(70,-6), S(80,0,{on:'ice',wide:9}), R(46,-1,-1.8), B(110,-60,0,{on:'ice'}), S(60,2,{on:'ice'}), ...JUMP(12, 0.15, 1.5), S(70,0,{on:'ice'}), S(60,8,{wide:6}), B(80,45,2), S(130,0)
   ]);
-  more('hagerman', 'Cold Coffee Pass', 'After dark, in a blizzard, over the top. Whose idea was this?', 'blizzard', { on: 'snow', calm: 0.92, bare: [1408, 1868, 2060, 2130], crumble: 12.5, litter: ['rock', 'log'], fallen: 5, elk: 1 }, [
+  more('hagerman', 'Cold Coffee Pass', 'After dark, in a blizzard, over the top. Whose idea was this?', 'blizzard', { on: 'snow', calm: 0.89, bare: [1408, 1868, 2060, 2130], crumble: 12.5, litter: ['rock', 'log'], fallen: 5, elk: 1 }, [
     S(130,10,{wide:5.5}), B(55,65,8), S(100,24), B(34,-100,8,{drop:1}), S(80,18,{drop:0}), S(96,4,{on:'gravel',wall:2,drop:-1}), S(50,2,{wall:0,drop:0}), B(36,105,8,{drop:-1}), S(100,26,{drop:0}), B(60,-60,4), S(60,2,{on:'ice'}), S(72,0,{bridge:true}), S(60,2), B(50,-70,-2),
     S(100,-20,{on:'powder',half:1}), B(36,100,-8,{drop:-1}), S(110,-28,{drop:0}), S(104,-6,{on:'gravel',wall:2,drop:1}), S(50,-2,{wall:0,drop:0}), B(38,-100,-8,{drop:1}), S(100,-24,{drop:0}), B(60,60,-4), S(60,-6,{on:'ice'}), S(60,14), S(80,-20), B(70,-55,-4), S(130,0)
   ]);
@@ -238,20 +238,20 @@ window.HOT_STAGES = (function () {
     B(90,-26,-5.1,{on:'mud'}), B(27,148,-16.4,{drop:0,on:'mud'}), B(93,33,-12.3,{drop:-1,on:'mud'}), S(26,-4.2,{on:'mud'}), B(55,-53,-12.9,{drop:0,on:'mud'}), B(27,-140,-16.7), B(27,148,-18), B(63,36,-6.5), S(23,-3.9), R(44,-1,-2.4), S(22,-3.8), B(82,28,-3.4), B(130,18,-2.8), S(145,-11.1,{drop:-1}),
     B(65,-35,-2.9), B(47,47,-2.9), S(49,-4.8), R(44,1,2.4), S(48,-4.7), S(97,-17.7), S(97,-17.6,{drop:0}), S(70,0)
   ]);
-  more('medano-trail', 'Medano Creek', 'Round the back of the dunes, in and out of the creek.', 'creek', { on: 'sand', calm: 0.92, crumble: 13.5, litter: ['log', 'rock'], fallen: 4 }, [
+  more('medano-trail', 'Medano Creek', 'Round the back of the dunes, in and out of the creek.', 'creek', { on: 'sand', calm: 0.95, crumble: 13.5, litter: ['log', 'rock'], fallen: 4 }, [
     S(110,3.5,{wide:6.5}), B(126,-26,0.8), S(31,-0.4), R(44,-1,-2), S(30,-0.4), B(130,-13,0.3), S(30,1.1), B(27,78,0.8), B(27,-167,6.8), B(125,25,9.9), S(26,3.6), B(68,64,13.7), B(39,-84,10.1), B(41,68,9.6),
     S(16,2.2), B(59,63,5.7), B(102,-23,0.7), S(37,2.1), B(130,10,3.3), S(33,3.1), R(46,1,2.2), S(32,3.1), B(130,-13,4.8), S(24,2.2), B(79,39,1.3,{on:'gravel'}), S(58,-4.6,{on:'gravel'}), B(130,17,-4.3,{on:'gravel'}), B(71,-53,-1.9,{on:'gravel'}),
     B(92,25,1.2,{on:'gravel'}), S(56,0.3), B(130,11,-2.1), S(22,-1.5), R(46,-1,-2.4), S(22,-1.5), B(130,12,-3.2), S(14,-1.2), B(126,-19,-3.3), B(130,16,-2.7), S(57,-4.4), B(45,-34,-3.1), B(65,24,-3.8), S(17,-1.9),
     B(130,-16,-5.3), S(109,-14.5), B(130,-30,-4.3), S(23,0), R(46,1,2.4), S(23,0), B(47,47,-2), B(71,32,-4.2), S(45,-7.3), B(96,-24,-4.2), B(88,-44,-3.3), S(74,-1.4), B(39,39,-0.4), S(60,-1.9),
     S(70,0)
   ]);
-  more('redcone-trail', 'Red Cone', 'Down off the red summit, through the trees, in deep snow.', 'powder', { on: 'snow', calm: 0.88, crumble: 12, litter: ['rock', 'log'], fallen: 4, elk: 1 }, [
+  more('redcone-trail', 'Red Cone', 'Down off the red summit, through the trees, in deep snow.', 'powder', { on: 'snow', calm: 0.93, bare: [378], crumble: 12, litter: ['rock', 'log'], fallen: 4, elk: 1 }, [
     S(110,-5.8,{wide:6}), B(43,-35,-3.2), B(42,36,-3.7), B(27,-164,-16.4), B(73,69,-15.9), B(27,149,-10), B(33,-81,-2.3), B(30,50,-0.8), B(27,-179,-9), B(125,25,-9.7), B(54,54,-11.5), S(56,-13.7), B(130,-18,-8.5), S(76,-17,{on:'powder',half:1}),
     B(122,-25,-13.3), S(27,-3.1,{on:'powder',half:1}), B(130,-10,-4.4), S(44,-4.4,{on:'powder',half:1}), B(130,13,-5), S(27,-3.7,{on:'powder',half:1}), B(130,-22,-8.4), S(86,-3.9), B(130,13,-4.4), S(16,-2.4), B(130,-15,-8.4), S(100,-24), B(130,11,-8.5), S(36,-8.3),
     B(79,29,-8), B(130,15,-7.1), S(158,-23.7,{on:'powder',half:-1}), B(130,-13,-5.6), S(122,-17.7,{on:'powder',half:-1}), B(79,-20,-5.3), B(80,20,-5.5), S(27,-4.1), B(130,-23,-12), S(82,-13.3), B(130,-15,-6.4), S(73,-11), B(130,16,-5.5), S(18,-2.6),
     B(82,19,-5.8), B(48,-32,-5.4), S(43,-5.6), B(103,-15,-5.9), B(54,29,-6.1), S(14,-2.2), B(66,-35,-6), S(113,-18.3), B(27,95,-14.8), S(60,-20.4), S(70,0)
   ]);
-  more('hagerman-trail', 'Hagerman Pass', 'Off the pass on the old railroad grade, in a blizzard.', 'blizzard', { on: 'snow', calm: 0.9, crumble: 12.5, litter: ['rock', 'log'], fallen: 4, elk: 1 }, [
+  more('hagerman-trail', 'Hagerman Pass', 'Off the pass on the old railroad grade, in a blizzard.', 'blizzard', { on: 'snow', calm: 0.9, bare: [558], crumble: 12.5, litter: ['rock', 'log'], fallen: 4, elk: 1 }, [
     S(110,-9.9,{wide:6}), B(94,33,-10.6), S(16,-1.8), B(130,-18,-5.8), B(27,-96,-11.1), B(130,-20,-13), S(76,-8.2), B(130,34,7.1), S(41,4.8), B(50,90,5.8), B(89,-42,-6), B(125,-31,-6,{on:'ice'}), S(160,-14.1,{drop:1,on:'ice'}), B(130,9,-4.4,{drop:0}),
     S(61,-9.4), B(130,16,-6.2), S(18,-2.7,{drop:1}), B(92,-34,-11.3), S(29,-3.9,{drop:0}), B(130,22,-8.8), S(67,-7.3), B(81,19,-6.2), B(31,-86,-10.3,{drop:1}), S(54,-10.5,{drop:0,on:'powder',half:1}), B(76,30,-6.6), B(114,-21,-6.4), B(130,16,-7.2,{drop:1}), S(41,-7.3,{on:'powder',half:1}),
     B(130,-23,-12.6), S(20,-3.3,{drop:0,on:'powder',half:1}), B(32,188,-21.1), S(32,-8.3), B(130,-14,-6.4), S(132,-17.2,{drop:-1}), B(130,17,-6.3), S(94,-19.2), S(94,-14.1,{drop:0}), B(103,-37,-8), B(54,66,-13.5,{drop:-1}), S(26,-4.7), B(98,24,-6.5,{drop:0}), B(39,-71,-9.2),
