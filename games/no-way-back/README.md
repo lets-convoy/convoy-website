@@ -31,6 +31,23 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - Mud and sand sometimes cover half the road. The other half is quicker
 - Rivals ease off a little when they're ahead of you, and try a little harder when they're behind
 
+## Weather
+
+It only falls on mountain stages.
+
+| Weather | Stages | What it does |
+| --- | --- | --- |
+| Morning fog | Rubicon Springs, Slate River | The road fades out about 100 to 120 m ahead, all stage long |
+| Cloud on the summit | Engineer Pass | A third of the way up, the mountains go first and then the road, down to about 100 m. It lifts near the end |
+| Night | Ophir Pass, Devils Garden, and as before Hagerman Pass, Crater Rim and Dusy Ershim | Headlights reach about 80 m |
+| Snow | Black Bear Pass, Red Cone, Mirror Lake, Hagerman Pass | Falling snow and haze, to about 135 to 180 m, or 100 m in Hagerman's blizzard |
+
+- Snow on the road, wherever it is, takes about a third off the tires' grip and 7% off the top speed
+- Foggy stages, the new night stages and the snow stages have reflective posts along both edges, pale on the left and amber on the right
+- The co-driver's notes on the dash are as early as ever, however little you can see
+- Computer drivers aren't bothered by what they can't see. Only the snow slows them
+- `air` in a look in `../../assets/3d/land.js` says how far you can see
+
 Every stage has its own high score table, for the fastest time home. A stage without a table on the server just has no High scores button. Points would only tie, because a race has 40 at most. The game asks for your initials once, before the first race or in the lobby, and then your time goes in by itself after each stage. The Initials button on the start screen changes them, or turns that off. The shared picture and text lead with your time for the whole circuit and your overall place, and list each stage. The start screen shows your best time for the circuit. Every time comes from `minutes()`, to the hundredth, so it is the same everywhere. Two players on one keyboard aren't on the tables, and a truck that goes down with the road has no time.
 
 There is no chance in the rules. The same driving always gives the same race.

@@ -51,7 +51,7 @@ window.HOT_STAGES = (function () {
     ]
   },
   {
-    id: 'rubicon', name: 'Rubicon Springs', about: 'Cold fords, deep mud, and elk with nowhere to be.', look: 'forest', crumble: 15.5,
+    id: 'rubicon', name: 'Rubicon Springs', about: 'Cold fords, deep mud, and elk somewhere in the fog.', look: 'forestfog', crumble: 15.5,
     falls: [[480, 1], [1048, -1], [1560, 1], [2130, -1], [2780, 1]],
     road: [
       S(150,6.4,{wide:5}), B(60,60,6.4), S(70,-8), S(16,0,{on:'water'}), S(70,11.2), B(32,-95,8), S(100,4.8), B(44,70,0), B(44,-55,-4.8), S(80,-9.6),
@@ -113,17 +113,17 @@ window.HOT_STAGES = (function () {
     S(140,10,{wide:5.5}), B(70,55,8), S(90,24), B(30,-95,10,{drop:1}), S(120,38,{drop:0}), S(40,2), B(26,125,12,{drop:-1}), S(110,34,{drop:0,on:'scree'}), B(28,-120,12,{drop:1}), S(100,31,{on:'scree'}), B(60,40,6,{drop:0}),
     S(90,30), S(60,2,{drop:2}), B(90,-50,-4), S(110,-34,{drop:0}), B(30,100,-10,{drop:-1}), S(120,-36,{on:'scree',drop:0}), B(26,-125,-12,{drop:1}), S(110,-30,{drop:0}), S(24,0,{on:'water'}), S(70,20), B(40,80,4), S(130,-32), B(55,-70,-8,{drop:1}), S(110,-22,{drop:0}), B(90,50,-4), S(130,0)
   ]);
-  more('engineer', 'Engineer Pass', 'The road along the top. Some of it is missing.', 'summit', { calm: 0.89, bare: [867], crumble: 15.5, litter: ['rock'], fallen: 5 }, [
+  more('engineer', 'Engineer Pass', 'The road along the top. Some of it is missing, and some is in cloud.', 'summitcloud', { calm: 0.89, bare: [867], crumble: 15.5, litter: ['rock'], fallen: 5 }, [
     S(130,20,{wide:5.5}), B(50,-70,10,{drop:1}), S(100,24,{drop:0,on:'scree'}), B(45,75,8), S(90,4,{drop:2,wide:6}), ...JUMP(14, 0.2, 3), S(110,-6,{drop:0}), B(100,-45,-3), S(70,-18), S(80,24), B(80,60,4), S(100,6), B(46,-90,-6,{drop:1}),
     S(90,-28,{on:'scree',drop:0}), S(100,30), B(60,60,4,{drop:2}), S(70,2), ...JUMP(16, 0.22, 3), S(120,-10,{drop:0}), S(60,-2), B(90,-70,-6), S(110,-34), B(30,105,-9,{drop:-1}), S(120,-34,{on:'scree',drop:0}), B(50,-60,-6), S(140,-6)
   ]);
-  more('ophir', 'Ophir Pass', 'All the way down on loose rock. The brakes will have opinions.', 'talus', { on: 'scree', calm: 0.88, bare: [1110, 1860], crumble: 14.5, litter: ['rock'], fallen: 5 }, [
+  more('ophir', 'Ophir Pass', 'All the way down on loose rock, after dark. The brakes will have opinions.', 'talusnight', { on: 'scree', calm: 0.88, bare: [1110, 1860], crumble: 14.5, litter: ['rock'], fallen: 5 }, [
     S(120,14,{wide:5.5}), B(60,50,4), S(80,-22), B(32,-110,-10,{drop:1}), S(120,-40,{drop:0}), B(34,130,-12,{drop:-1}), S(100,-32,{drop:0}), B(26,-135,-12,{drop:1}), S(120,-40,{drop:0}), B(50,70,-6), S(90,18,{on:'gravel'}), S(60,-16), S(50,-6),
     B(36,-90,-10,{drop:1}), S(130,-44,{drop:0}), B(28,120,-12,{drop:-1}), S(110,-36,{drop:0}), B(28,-125,-12,{drop:1}), S(70,-10,{drop:0}), ...JUMP(12, 0.18, 4), S(60,-16), B(60,80,-8), S(130,-38), B(70,-60,-8), S(80,-10,{on:'gravel'}), B(90,40,-2,{on:'gravel'}), S(120,0,{on:'gravel'})
   ]);
 
   // ---------- High Water: rivers that take you with them ----------
-  more('slate', 'Slate River', 'The road crosses it five times. Keep to the pale water.', 'aspens', { calm: 0.9, bare: [1987], crumble: 14, litter: ['log', 'rock'], fallen: 4, elk: 1 }, [
+  more('slate', 'Slate River', 'Five crossings in the morning fog. Keep to the pale water.', 'aspenfog', { calm: 0.9, bare: [1987], crumble: 14, litter: ['log', 'rock'], fallen: 4, elk: 1 }, [
     S(140,4,{wide:6}), B(80,50,-4), S(60,-10), R(46,1,2), S(60,12), B(40,-80,6), S(100,8), B(60,60,-6), S(80,-16), R(44,-1,-2.4), S(70,14), B(35,90,8,{drop:-1}), S(90,16,{drop:0}), B(35,-95,-4,{drop:1}), S(90,-24,{drop:0}), R(44,1,2.6), S(50,4),
     B(70,-50,2), S(110,6), B(45,85,-6), S(80,-14), R(50,-1,-2.6), S(70,16), B(50,-75,6), S(90,12), S(80,-22), B(90,40,-2), S(40,-4), R(50,1,3), S(60,10), B(60,-60,2), S(130,0)
   ]);
@@ -169,7 +169,7 @@ window.HOT_STAGES = (function () {
     S(130,4,{wide:6.5}), B(90,55,4), S(60,16), S(60,-16), S(60,18), S(70,-20), B(50,-85,0), S(90,28), B(45,75,6,{drop:-1}), S(80,24,{drop:0}), S(60,0,{on:'sand'}), B(70,-70,2,{drop:2}), S(90,2), ...JUMP(14, 0.2, 4), S(80,-24,{drop:0}),
     B(36,100,-8), S(100,-30), B(70,-60,-2), S(60,18), S(60,-18), S(90,2,{on:'sand',half:1}), B(36,-100,4), S(100,30), B(60,75,2), S(60,-12), S(100,-30), B(80,45,-2), S(130,0)
   ]);
-  more('devils', 'Devils Garden', 'The road ran through here until Tuesday.', 'lava', { on: 'rock', calm: 0.82, crumble: 15, litter: ['rock'], fallen: 4 }, [
+  more('devils', 'Devils Garden', 'The road ran through here until Tuesday. Nobody’s looked since dark.', 'lavanight', { on: 'rock', calm: 0.82, crumble: 15, litter: ['rock'], fallen: 4 }, [
     S(130,4,{wide:5.5}), B(50,-65,4), S(70,6), ...JUMP(12, 0.18, 2), S(60,4), B(40,90,4), S(80,8,{wall:1}), B(40,-80,2), S(70,2), B(45,70,2), S(60,2,{wall:0}), S(72,0,{bridge:true}), S(70,14), B(30,-110,8,{drop:1}), S(90,28,{drop:0,on:'scree'}), S(50,2),
     ...JUMP(18, 0.22, 4), S(70,-14), B(45,85,-6), S(110,-32,{on:'scree'}), B(36,-95,-6,{drop:1}), S(60,-4,{drop:0}), S(72,0,{bridge:true}), S(60,4), B(70,65,2), S(90,16), ...JUMP(16, 0.2, 3), S(80,-14), B(70,-45,-2), S(130,0)
   ]);

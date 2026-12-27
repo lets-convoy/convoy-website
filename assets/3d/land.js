@@ -6,6 +6,7 @@ window.CONVOY_LAND = (function () {
 
   // The colors come from Convoy's own landscapes (levels/themes.js). far, mid and near are the mountains, a, b and c the ground, steep what's too steep for grass.
   // hill: how lumpy. trees: [what, how many out of a hundred spots], low: small things near the road
+  // air: weather you can't see far through, made by air() below. marks: reflective posts along both edges of the road
   var LOOKS = {
     hills: { sky: '#F3E6CB', sun: '#FBF6EA', far: '#8FA3AB', mid: '#3C5361', near: '#22333F', haze: '#C9CDB9', a: '#C9A85A', b: '#BC9F4E', c: '#A98F48', steep: '#A9672F', edge: '#A9672F', road: '#E0A23A', rut: '#EDBE68', line: '#FBF6EA', dust: '#F3E6CB', ridge: 'peak', hill: 7, trees: [['oak', 5], ['aspen', 4], ['hay', 1]], low: [['bush', 7], ['grass', 12]], wall: 0.35 },
     mesa: { sky: '#F4D29C', sun: '#FBF6EA', far: '#DC9C6B', mid: '#B8623A', near: '#7E3B27', haze: '#E9B583', a: '#C9774B', b: '#BD6A40', c: '#C4803F', steep: '#8F452C', edge: '#7E3B27', road: '#E8B874', rut: '#F4D29C', line: '#FBF6EA', dust: '#F4D29C', ridge: 'mesa', hill: 9, trees: [['cactus', 5], ['boulder', 3], ['butte', 0.35]], low: [['bush', 8], ['grass', 5]], wall: 1.1 },
@@ -34,11 +35,24 @@ window.CONVOY_LAND = (function () {
   LOOKS.cinder = like('mesa', { sky: '#F0DCBC', far: '#B79A86', mid: '#7B5648', near: '#40343A', haze: '#D5BC9F', a: '#514F52', b: '#48464A', c: '#7B4636', steep: '#6E3A2E', edge: '#6E3A2E', road: '#C79F78', rut: '#D7B490', dust: '#8D8078', ridge: 'peak', cone: 1, peak: '#8C6250', hill: 11, trees: [['pine', 2], ['boulder', 2]], low: [['bush', 5], ['grass', 3]], on: { sand: ['#6A6468', '#5B565B'] }, wall: 0.7 });
   LOOKS.lava = like('cinder', { sky: '#E6B593', far: '#9E6F66', haze: '#C08F78', a: '#454347', b: '#3B3A3F', c: '#524C4D', steep: '#2E2C31', edge: '#2E2C31', road: '#BFA08A', rut: '#CFB39E', water: LAVA, vein: LAVA[0], bands: ['#2E2C31', '#4A4649', '#3A383D', '#5A4A48', '#444145'], trees: [['boulder', 3]], low: [['bush', 2]] });
   LOOKS.eruption = like('lava', { night: true, sky: '#2B1B26', sun: '#F0A03C', far: '#4A2A32', mid: '#331F29', near: '#1A141C', haze: '#331E27', a: '#6B5E5C', b: '#5E5352', c: '#785F56', steep: '#7A4636', edge: '#7A4636', road: '#D0AC8C', rut: '#DFC0A2', dust: '#A08878', weather: 'ash', cone: 2, peak: '#6E3F40', smoke: '#533340', trees: [['boulder', 3], ['pine', 2]] });
+  // Fog and falling snow. color: what everything fades into. Things are clear up to `from` metres and fade in flat steps over the next `over`.
+  // hide: how much of the far mountains it takes away. bank: [from, to] as shares of the stage, for weather that rolls in and lifts again
+  function air(color, from, over, o) { var a = { color: color, from: from, over: over, steps: 5, hide: 1 }; Object.keys(o || {}).forEach(function (k) { a[k] = o[k]; }); return a; }
+  function foggy(name, color, from, over, o) { return like(name, { sky: color, haze: color, sun: '#FBF6EA', air: air(color, from, over, o), marks: true }); }
+  function snowy(name, from, over, o) { return like(name, { weather: 'snow', air: air(LOOKS[name].haze, from, over, { hide: 0.65 }), marks: true }); }
+  LOOKS.snow = snowy('snow', 30, 150); LOOKS.powder = snowy('powder', 30, 150); LOOKS.frozen = snowy('frozen', 35, 160); LOOKS.blizzard = snowy('blizzard', 25, 120);
+  LOOKS.forestfog = foggy('forest', '#D3D6BF', 28, 105);
+  LOOKS.aspenfog = foggy('aspens', '#DDDDCD', 22, 90);
+  // Clear to begin with: the cloud is met on the way
+  LOOKS.summitcloud = like('summit', { air: air('#CDD5D2', 20, 85, { bank: [0.34, 0.8] }), marks: true });
+  function dark(name, o) { var l = like(name, { night: true, sun: '#F3E6CB', far: '#34495A', mid: '#22333F', near: '#111B22', marks: true }); return Object.keys(o).forEach(function (k) { l[k] = o[k]; }), l; }
+  LOOKS.talusnight = dark('talus', { sky: '#182530', haze: '#182530' });
+  LOOKS.lavanight = dark('lava', { sky: '#241A28', sun: '#F0A03C', far: '#4A2A32', mid: '#331F29', near: '#1A141C', haze: '#241A28' });
   // Pale water is shallow and dark water is deep, everywhere
   var WATER = ['#5F8FA6', '#6F9DB3'], SHALLOW = ['#A3C8D2', '#B8D6DD'], ON = { river: ['#2F6178', '#3A6E86'], powder: ['#BCD0DE', '#CDDDE7'], scree: ['#B9AE9C', '#A2988B'], gravel: ['#D9B87C', '#E4C894'], wood: ['#8A6238', '#9C7347'], mud: ['#6B4632', '#5A3A29'], water: ['#5F8FA6', '#6F9DB3'], ice: ['#BFD9E4', '#D8E8EE'], sand: ['#EBD09A', '#DDB27C'], snow: ['#F4F1E8', '#C6D5DC'], rock: ['#C9B79A', '#B9A587'] };
   var PIT = '#1B2A35';
   // Colors that shine by themselves in the dark: lamps, tail lights and flags
-  var GLOW = { '#A3352A': 1, '#FBF6EA': 0, '#E8622C': 1, '#F0A03C': 1 };
+  var GLOW = { '#A3352A': 1, '#FFF4C4': 1, '#E8622C': 1, '#F0A03C': 1 };
 
   function dice(seed) { return function () { seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function hash(x, y) { var h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); }
@@ -110,6 +124,12 @@ window.CONVOY_LAND = (function () {
       var thick = list === L.trees ? Math.max(0, noise(jx / 45 + 50, jz / 45) * 2.4 - 0.45) : 1;
       for (j = 0; j < list.length; j++) { sum += list[j][1] * thick; if (roll < sum) { var big = list[j][0] === 'butte' || list[j][0] === 'boulder'; if (big && d < (list[j][0] === 'butte' ? 45 : 10)) break; var y = Math.min(P.h, Q.h, R.h, S.h); t[/grass|bush/.test(list[j][0]) ? 'small' : 'put'].push({ mesh: thing(list[j][0]), at: M.pose(jx, y - (big ? 0.5 : 0.1), jz, turn, 0, 0, size) }); break; } }
     }
+    // Reflective posts: pale on the left, amber on the right. They show which way the road goes when little else does
+    if (L.marks) { var reflectors = [marker('#FFF4C4'), marker('#F0A03C')], poles = (stage.things || []).filter(function (t) { return t[1] === 'post'; }); for (i = Math.ceil(road.start / road.ds); i < road.n - 1; i += 8) {
+      if (road.gap[i] || road.gap[i + 1] || road.bridge[i] || road.wall[i] || road.on[i] === 'river') continue;
+      for (j = 0; j < 2; j++) { var side = j ? 1 : -1; if (poles.some(function (p) { return p[2] * side > 0 && Math.abs(road.start + p[0] - i * road.ds) < 8; })) continue; // A snow pole already stands there
+        var off = side * (road.w[i] * 1.1 + 0.2), mx = road.x[i] + Math.cos(road.th[i]) * off, mz = road.z[i] + Math.sin(road.th[i]) * off; tile(mx, mz).put.push({ mesh: reflectors[j], at: M.pose(mx, road.y[i] - 0.15, mz, road.th[i], 0, 0) }); }
+    } }
     Object.keys(tiles).forEach(function (k) {
       var t = tiles[k]; if (!t.c.length) return;
       items.push({ x: t.x, z: t.z, r: TILE * 0.75, mesh: shine({ v: t.v, c: t.c, plain: true }), line: false });
@@ -201,24 +221,51 @@ window.CONVOY_LAND = (function () {
     function put(i, x, y) { return [road.x[i] + Math.cos(road.th[i]) * x, road.y[i] + y, road.z[i] + Math.sin(road.th[i]) * x]; }
     function quad(a, b, cc, d, color) { v.push(a[0], a[1], a[2], b[0], b[1], b[2], cc[0], cc[1], cc[2], a[0], a[1], a[2], cc[0], cc[1], cc[2], d[0], d[1], d[2]); c.push(color, color); }
 
-    return { look: L, items: items, foam: foam, gorges: gorges, deep: DEEP, slab: slab, slabs: slabs, sky: sky(L, stage), low: low, glow: GLOW, thing: thing, height: function (x, z) { return height(x, z).h; } };
+    var above = sky(L, stage); if (L.air) above.air = weather(L.air, road);
+    return { look: L, items: items, foam: foam, gorges: gorges, deep: DEEP, slab: slab, slabs: slabs, sky: above, low: low, glow: GLOW, thing: thing, height: function (x, z) { return height(x, z).h; } };
+  }
+
+  // A thin post with a reflector toward drivers
+  function marker(tint) {
+    var v = [], c = [];
+    function box(x, y0, y1, z, color) {
+      var p = [[-x, y0, -z], [x, y0, -z], [x, y1, -z], [-x, y1, -z], [-x, y0, z], [x, y0, z], [x, y1, z], [-x, y1, z]];
+      [[1, 0, 3, 2], [4, 5, 6, 7], [0, 4, 7, 3], [5, 1, 2, 6], [3, 7, 6, 2]].forEach(function (f) { [0, 1, 2, 0, 2, 3].forEach(function (k) { v.push(p[f[k]][0], p[f[k]][1], p[f[k]][2]); }); c.push(color, color); });
+    }
+    box(0.055, 0, 0.82, 0.055, '#22333F'); box(0.09, 0.82, 1.08, 0.075, tint);
+    return { v: v, c: c };
+  }
+
+  // How thick the air is where the eye is. `amount` is for the ground, and `sky` for the mountains behind, which a bank of cloud takes first
+  function weather(a, road) {
+    if (!a.bank) { var still = { amount: 1, sky: 0, color: a.color, from: a.from, over: a.over, steps: a.steps }; return function () { return still; }; }
+    var long = road.finish - road.start, from = road.start + long * a.bank[0], to = road.start + long * a.bank[1];
+    return function (eye) {
+      var best = 1e12, s = 0; for (var i = 0; i < road.n; i += 8) { var dx = road.x[i] - eye[0], dz = road.z[i] - eye[2], d = dx * dx + dz * dz; if (d < best) { best = d; s = i * road.ds; } }
+      return { amount: ease((s - from) / 220) * (1 - ease((s - to) / 220)), sky: ease((s - from + 320) / 320) * (1 - ease((s - to - 100) / 220)), color: a.color, from: a.from, over: a.over, steps: a.steps };
+    };
   }
 
   // Everything too far away to ever reach: a sun, and three rows of mountains, the farthest palest. They turn with you but never come closer.
   function sky(L, stage) {
     var t = [], N = 90, seed = stage.id.length * 3.7 + stage.id.charCodeAt(0);
+    function blend(a, b, k) { a = GL.rgb(a); b = GL.rgb(b); return '#' + [0, 1, 2].map(function (i) { return (256 + Math.round(a[i] + (b[i] - a[i]) * k)).toString(16).slice(1); }).join(''); }
+    // Weather that's there all along greys the mountains out, or takes them altogether
+    var hide = L.air && !L.air.bank ? L.air.hide : 0, sun = hide ? blend(L.sun, L.haze, hide * 0.55) : L.sun;
     function ridge(color, base, tall, rough, up) {
+      if (hide >= 1) return; if (hide) color = blend(color, L.haze, hide);
       var pts = []; for (var i = 0; i <= N; i++) { var a = i / N * Math.PI * 2, w = i % N, n = noise(w / N * rough + seed + up, up * 7.3), s = noise(w / N * rough * 3 + seed, up * 3.1);
         // The two ends have to meet
         var h = L.ridge === 'mesa' ? (n > 0.5 ? 1 : n > 0.42 ? 0.55 : 0.18) + s * 0.06 : L.ridge === 'hill' ? n * 0.7 + 0.1 : n * 0.75 + (i % 2 ? 0.16 : 0) + s * 0.25; if (w === N - 1 || w === 0) h = 0.4; pts.push([Math.sin(a), base + h * tall, -Math.cos(a)]); }
       for (i = 0; i < N; i++) { var p = pts[i], q = pts[i + 1]; if (L.ridge === 'mesa' && Math.abs(p[1] - q[1]) > tall * 0.2) { var m = 0.75; q = [p[0] + (q[0] - p[0]) * m, p[1], p[2] + (q[2] - p[2]) * m]; wall(q, pts[i + 1], color); } wall(p, q, color); }
     }
     function wall(p, q, color) { var a = [p[0], -0.5, p[2], color], b = [q[0], -0.5, q[2], color], c = [q[0], q[1], q[2], color], d = [p[0], p[1], p[2], color]; t.push(a, b, c, a, c, d); }
+    // A cloud that rolls in has to cover the sky too, so the sky is painted
+    var i; if (L.air && L.air.bank) for (i = 0; i < 24; i++) { var c0 = i / 24 * 6.2832, c1 = (i + 1) / 24 * 6.2832; t.push([Math.sin(c0), -0.02, -Math.cos(c0), L.sky], [Math.sin(c1), -0.02, -Math.cos(c1), L.sky], [0, 1, 0, L.sky]); }
     // The sun sits low, a little left of where the stage starts out
-    var yaw = -0.5, up = L.night ? 0.34 : 0.26, r = L.night ? 0.035 : 0.06, cx = Math.sin(yaw), cz = -Math.cos(yaw), i;
-    for (i = 0; i < 28; i++) { var a0 = i / 28 * 6.2832, a1 = (i + 1) / 28 * 6.2832; t.push([cx, up, cz, L.sun], [cx + Math.cos(yaw) * Math.cos(a0) * r, up + Math.sin(a0) * r, cz + Math.sin(yaw) * Math.cos(a0) * r, L.sun], [cx + Math.cos(yaw) * Math.cos(a1) * r, up + Math.sin(a1) * r, cz + Math.sin(yaw) * Math.cos(a1) * r, L.sun]); }
+    var yaw = -0.5, up = L.night ? 0.34 : 0.26, r = L.night ? 0.035 : 0.06, cx = Math.sin(yaw), cz = -Math.cos(yaw);
+    for (i = 0; i < 28; i++) { var a0 = i / 28 * 6.2832, a1 = (i + 1) / 28 * 6.2832; t.push([cx, up, cz, sun], [cx + Math.cos(yaw) * Math.cos(a0) * r, up + Math.sin(a0) * r, cz + Math.sin(yaw) * Math.cos(a0) * r, sun], [cx + Math.cos(yaw) * Math.cos(a1) * r, up + Math.sin(a1) * r, cz + Math.sin(yaw) * Math.cos(a1) * r, sun]); }
     function ridges() { ridge(L.far, 0.03, 0.17, 13, 1); ridge(L.mid, 0.0, 0.12, 17, 2); ridge(L.near, -0.02, 0.07, 23, 3); }
-    function blend(a, b, k) { a = GL.rgb(a); b = GL.rgb(b); return '#' + [0, 1, 2].map(function (i) { return (256 + Math.round(a[i] + (b[i] - a[i]) * k)).toString(16).slice(1); }).join(''); }
     // A volcano, always in the same corner of the sky. Erupting, its rim glows and lava runs down it
     if (L.cone) {
       var cy = 0.7, U = function (x, y) { return [Math.sin(cy + x), y, -Math.cos(cy + x)]; }, tri = function (color, a, b, c) { [a, b, c].forEach(function (p) { t.push([p[0], p[1], p[2], color]); }); }, four = function (color, a, b, c, d) { tri(color, a, b, c); tri(color, a, c, d); };
