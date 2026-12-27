@@ -1,0 +1,13 @@
+--- game.js	2026-12-27 20:44:38.789919107 +0000
++++ game.js	2026-12-27 20:47:49.345627046 +0000
+@@ -125,8 +125,8 @@
+   }
+   function show(title, words, main) {
+     $('title').textContent = title; $('note').textContent = words; $('again').textContent = main;
+-    $('share').hidden = $('more').hidden = $('restart').hidden = $('leave').hidden = $('maps').hidden = true;
+-    $('restart').textContent = 'Start over'; $('restart').sure = false;
++    $('share').hidden = $('more').hidden = $('restart').hidden = $('leave').hidden = $('maps').hidden = $('news').hidden = true;
++    $('restart').textContent = 'Start over'; $('restart').sure = false; panel.classList.remove('brief');
+     $('keys').hidden = state === 'over'; $('banner').hidden = true; bannerFor = 0;
+     panel.hidden = false; panel.scrollTop = 0; $('again').focus({ preventScroll: true });
+   }

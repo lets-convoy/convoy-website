@@ -19,7 +19,7 @@
   ];
   var tool = 'road', picked = null, hover = -1, keys = false, stroke = null, undo = [], lesson = 0, seen = {}, speed = 1;
   var view = { x: 0, y: 0, k: 1, dpr: 1 }, room = null, low = 1, high = 2, glide = null, back = 0, settle = 0;
-  var clock = 0, last = 0, owed = 0, endedAt = 0, bannerFor = 0, note = '', noteFor = 0, savedAt = 0, crossing = -1, crossed = 0, wonAt = 0, unseen = false;
+  var clock = 0, last = 0, owed = 0, endedAt = 0, bannerFor = 0, note = '', noteFor = 0, savedAt = 0, crossing = -1, crossed = 0, wonAt = 0, unseen = false, newsAt = 0, fresh = null;
   var bodies = {}, puffs = [], pops = [], stopped = {}, jams = [], queues = {}, drops = [], infoKey = '', goalKey = '';
 
   // Controllers: the names of the bottom, right, left and top buttons, the shoulders, the triggers and the two in the middle.
@@ -119,7 +119,7 @@
     g.events.length = 0;
     return g;
   }
-  function clean() { bodies = {}; puffs = []; pops = []; stopped = {}; jams = []; queues = {}; drops = []; undo = []; picked = null; stroke = null; hover = -1; aim = null; grip = -1; keys = false; glide = null; owed = 0; note = ''; noteFor = 0; crossing = -1; wonAt = 0; unseen = false; infoKey = goalKey = ''; }
+  function clean() { bodies = {}; puffs = []; pops = []; stopped = {}; jams = []; queues = {}; drops = []; undo = []; picked = null; stroke = null; hover = -1; aim = null; grip = -1; keys = false; glide = null; owed = 0; note = ''; noteFor = 0; crossing = -1; wonAt = 0; unseen = false; newsAt = 0; fresh = null; infoKey = goalKey = ''; }
   function begin(old) {
     stats('end', 'restarted'); clean();
     s = old && SIM.load(old.sim) || new SIM.Sim(region, 1 + Math.floor(Math.random() * 1e9));
@@ -173,7 +173,25 @@
     // Past the first four there is no finish line, so the map can be shared whenever it stops.
     if (s.tile() >= 4) { run = { grown: s.tile(), time: s.time, map: region.name }; offer(); }
   }
+  // Each finished project stops the game for a moment: what was built, what it does now, and what comes next.
+  function milestone() {
+    var was = s.region.tiles[s.tile() - 1], now = job(), g = s.stageNow(), box = $('news'), a, b, loads;
+    state = 'paused'; SOUND.quiet(); picked = stroke = null; hover = -1; noteFor = 0; info(); store();
+    fresh = { at: performance.now() };
+    show(was.won, was.cheer, 'Keep building'); $('keys').hidden = true; $('leave').hidden = false; panel.classList.add('brief');
+    box.textContent = ''; box.hidden = false;
+    a = make('div', '', box); make('small', 'Done, ' + count(), a);
+    var use = was.project === 'bridge' ? 'Trucks can drive over it now.' : purpose(s.sites[s.tile() - 1]);
+    if (was.project === 'bridge' && !seen.own) { seen.own = 1; use += ' New: tap any water to build a bridge of your own.'; }
+    if (use) make('p', use, a);
+    make('p', s.free() === 1 ? '1 truck is free.' : s.free() + ' trucks are free.', a);
+    b = make('div', '', box); b.className = 'next'; make('small', now.part ? 'Next, on the same land' : 'Next, on new land: ' + now.name, b); make('strong', cap(now.thing), b);
+    make('p', now.hello, b);
+    loads = make('div', '', b); loads.className = 'loads'; make('span', g.name + ':', loads);
+    Object.keys(g.needs).forEach(function (n) { var e = make('span', '', loads); picto(n, e); make('b', g.needs[n], e); e.title = GOODS[n].name; });
+  }
   function resume() {
+    if (fresh) { if (performance.now() - fresh.at < 600) return; fresh = null; visit(); } // So a tap meant for the map doesn't skip it.
     state = 'playing'; panel.hidden = true; last = 0; canvas.focus({ preventScroll: true });
     if (unseen) { unseen = false; welcome(); }
   }
@@ -297,7 +315,7 @@
     if (l.trucks) return !s.free() || pairs(l.trucks[0], l.trucks[1]).reduce(function (n, o) { return n + o.trucks; }, 0) >= l.trucks[2];
     return !!l.read;
   }
-  function lessons() { return !wonAt && s.stageNow().lessons || []; }
+  function lessons() { return !wonAt && !newsAt && s.stageNow().lessons || []; }
   function current() { return lessons()[lesson] || null; }
   function teach() {
     var l = current(), was = lesson;
@@ -592,9 +610,9 @@
         if (was.project === 'bridge') { crossing = 0; crossed = s.tile() - 1; }
         if (!job().part) for (var k = 0; k < 40; k++) puff(p[0] + Math.random() * (p[2] - p[0]), p[1] + Math.random() * (p[3] - p[1]), 2);
         // All of the map's own land is built: the end screen comes first, and the new land after it.
-        if (last4) { say(was.won + '!', was.cheer, 4); return; }
-        changed(); welcome(was.won + '!');
-        if (was.project === 'bridge' && !seen.own) { seen.own = 1; tell('New: you can build your own bridges. Draw a road across water, or tap the water.', 12); }
+        say(was.won + '!', was.cheer, 4);
+        if (last4) return;
+        changed(); newsAt = 2.4;
       }
       else if (e.type === 'won') {
         var key = 'best4-' + region.id, best = +read(key);
@@ -640,6 +658,7 @@
     if (noteFor > 0 && (noteFor -= dt) <= 0) info();
     if (clock - savedAt > 5) store();
     if (wonAt > 0 && (wonAt -= dt) <= 0) { wonAt = 0; finish(); }
+    if (newsAt > 0 && (newsAt -= dt) <= 0) { if (stroke || pan) newsAt = 0.2; else { newsAt = 0; milestone(); } }
     hud();
     // Drawing near the edge of a zoomed map moves it along.
     if (stroke && stroke.x !== undefined && stroke.moved) {

@@ -50,7 +50,14 @@ var bot = '(function () { var module = { exports: {} }, require = function (f) {
       await press('#again'); await p.waitForTimeout(500);
       check(/New land/.test(await p.textContent('#banner')), 'the new land was not announced');
       check(await look(function () { return SUPPLY_GAME.state() === 'playing' && !SUPPLY_GAME.sim().locked(SUPPLY_GAME.sim().site); }), 'the game did not go on');
-    } else check(await look(function () { return SUPPLY_GAME.state(); }) === 'playing', 'the game stopped after tile ' + (tile + 1));
+    } else {
+      await p.waitForFunction(function () { return SUPPLY_GAME.state() === 'paused'; }, null, { timeout: 9000 }).catch(function () { check(false, 'nothing said about tile ' + (tile + 1)); });
+      await p.waitForTimeout(700); await snap('milestone');
+      check(await look(function () { var s = SUPPLY_GAME.sim(), t = document.getElementById('news').textContent; return t.indexOf(s.region.tiles[s.tile()].hello) > 0; }), 'it does not say what is next');
+      check(await look(function () { var a = document.getElementById('again').getBoundingClientRect(); return a.bottom <= innerHeight; }), 'Keep building needs scrolling');
+      await press('#again'); await p.waitForTimeout(300);
+      check(await look(function () { return SUPPLY_GAME.state(); }) === 'playing', 'the game stopped after tile ' + (tile + 1));
+    }
   }
   // The box about a building, a pause, and coming back.
   await look(function () { var s = SUPPLY_GAME.sim(); window.keep = s.design(); });
