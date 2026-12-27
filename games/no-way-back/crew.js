@@ -20,11 +20,13 @@ window.HOT_CREW = (function () {
   }
 
   // The start of a stage. first: the stage the circuit began on. who: which trucks have people in them. done: how the stages before this one went, by truck
-  function setup(o) { return { first: o.first, leg: o.leg, kinds: o.kinds, paints: o.paints, people: o.people, who: o.who, done: o.done }; }
+  function setup(o) { return { day: o.day || '', first: o.first, leg: o.leg, kinds: o.kinds, paints: o.paints, people: o.people, who: o.who, done: o.done }; }
+  // A day's race goes by its date, and everyone builds the same roads from it. A day ahead is fine, because clocks differ.
+  function readDay(v) { if (!v) return ''; var DAY = window.HOT_DAILY; if (typeof v !== 'string' || !DAY || !DAY.real(v, Date.now() + 864e5)) throw new Error('no such day'); return v; }
   function readSetup(m, stages, paints, legs) {
     var five = function (v, a, b) { v = list(v, 5); if (v.length !== 5) throw new Error('not five trucks'); return v.map(function (x) { return int(x, a, b); }); };
-    var first = int(m.first, 0, stages - 1), leg = int(m.leg, 0, legs(first) - 1), done = list(m.done, leg); if (done.length !== leg) throw new Error('missing stages');
-    return { first: first, leg: leg, kinds: five(m.kinds, 0, 4), paints: five(m.paints, 0, paints - 1), people: int(m.people, 1, 5), who: five(m.who, 0, 1).map(Boolean), done: done.map(function (d) { return { points: five(d.points, 0, 10), homes: five(d.homes, 0, 1e6) }; }) };
+    var day = readDay(m.day), first = day ? int(m.first, stages, stages + 3) : int(m.first, 0, stages - 1), leg = int(m.leg, 0, (day ? 4 : legs(first)) - 1), done = list(m.done, leg); if (done.length !== leg) throw new Error('missing stages');
+    return { day: day, first: first, leg: leg, kinds: five(m.kinds, 0, 4), paints: five(m.paints, 0, paints - 1), people: int(m.people, 1, 5), who: five(m.who, 0, 1).map(Boolean), done: done.map(function (d) { return { points: five(d.points, 0, 10), homes: five(d.homes, 0, 1e6) }; }) };
   }
 
   // What the host decides during a stage: the road, what's been knocked over, and who is home or gone
@@ -67,5 +69,5 @@ window.HOT_CREW = (function () {
     Object.keys(SHAPE).forEach(function (k) { t[k] = state[k]; }); t.s = Math.min(t.s, s.road.finish + 150);
     t.input = { steer: t.steer, gas: t.gas, push: t.push, brake: t.brake };
   }
-  return { num: num, SHAPE: SHAPE, line: line, setup: setup, readSetup: readSetup, pack: pack, take: take, report: report, heard: heard, put: put };
+  return { num: num, SHAPE: SHAPE, line: line, setup: setup, readSetup: readSetup, readDay: readDay, pack: pack, take: take, report: report, heard: heard, put: put };
 })();

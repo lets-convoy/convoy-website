@@ -3,6 +3,8 @@
 //       time: true     it's a time, not points
 //       saved: true    the run can be put down and picked up another day
 //       again: true    this is one of those, being picked up
+//       with: 'Wagon'  what it's played with, such as a vehicle, shown beside the score. attempt: 2  and which try it was. Only for boards that take them
+//   CONVOY_SCORES.look('convoy')   opens a table to read, without having just played
 //   CONVOY_SCORES.finish(value, { more: true })   it ended. Adds a High scores button beside Share. `more` if the player can still carry on
 //   For games with a table for every level, so nobody types initials each time:
 //       CONVOY_SCORES.ask(then)      asks for initials once, and calls `then` with true (or false for no thanks). Closing the window any other way calls nothing. `ask.wanted()` is true if this browser was never asked
@@ -31,11 +33,11 @@ window.CONVOY_SCORES = (function () {
   function start(o) {
     drop(); made = null; if (button) button.hidden = true;
     if (!SERVER.on) return;
-    var r = run = { board: o.board, read: o.read, time: o.time, saved: o.saved, auto: o.auto, since: Date.now(), id: '', busy: false }, old = o.saved && o.again && read('run-' + o.board);
+    var r = run = { board: o.board, read: o.read, time: o.time, saved: o.saved, auto: o.auto, with: o.with, attempt: o.attempt, since: Date.now(), id: '', busy: false }, old = o.saved && o.again && read('run-' + o.board);
     if (old) { r.id = old.id; r.since = old.since; r.line = Promise.resolve(); beat(r); }
     // A saved game that began without the server stays that way.
     else if (o.again) { save('run-' + o.board, null); r.line = Promise.resolve(); }
-    else r.line = SERVER.ask('POST', '/runs', { board: o.board, player: player() }).then(function (a) { r.id = a.run; }, function (e) { r.none = e.status === 400; }).then(function () { if (r.saved && run === r) save('run-' + r.board, r.id ? { id: r.id, since: r.since } : null); });
+    else r.line = SERVER.ask('POST', '/runs', { board: o.board, player: player(), with: o.with, attempt: o.attempt }).then(function (a) { r.id = a.run; }, function (e) { r.none = e.status === 400; }).then(function () { if (r.saved && run === r) save('run-' + r.board, r.id ? { id: r.id, since: r.since } : null); });
     r.timer = setInterval(function () { beat(r); }, EVERY);
   }
   // One message at a time, so they arrive in order. If one gets lost, the next one makes up for it.
@@ -55,7 +57,7 @@ window.CONVOY_SCORES = (function () {
     var r = run; value = Math.floor(value);
     if (!r || !(value > 0)) return;
     beat(r, value, !(o && o.more));
-    made = { run: r, post: { id: random(), board: r.board, player: player(), name: '', value: value, seconds: Math.max(0, Math.ceil((Date.now() - r.since) / 1000)), at: Date.now() } };
+    made = { run: r, post: { id: random(), board: r.board, player: player(), name: '', value: value, with: r.with, attempt: r.attempt, seconds: Math.max(0, Math.ceil((Date.now() - r.since) / 1000)), at: Date.now() } };
     // The clock in a saved game knows better than ours how long it was played.
     if (r.saved) made.post.seconds = Math.max(made.post.seconds, Math.ceil(value / 100));
     if (!(o && o.more)) { drop(); if (r.saved) save('run-' + r.board, null); }
@@ -141,6 +143,7 @@ window.CONVOY_SCORES = (function () {
     if (!rows.length) { part.appendChild(el('p', 'Nobody yet.')); return part; }
     rows.forEach(function (r, i) {
       var li = el('li'); li.append(el('i', i + 1 + '.'), el('b', r.name), el('span', show(table.kind, r.value)));
+      if (r.with || r.attempt) li.append(el('small', [r.with, r.attempt && 'try ' + r.attempt].filter(Boolean).join(', ')));
       if (mine && mine.value === r.value && mine.name === r.name) { li.className = 'mine'; mine = null; }
       ol.appendChild(li);
     });
@@ -210,10 +213,17 @@ window.CONVOY_SCORES = (function () {
     part('title').textContent = on ? 'Your initials' : 'High scores'; part('value').hidden = box.querySelector('label').hidden = box.querySelector('.scores-end').hidden = on;
     part('no').hidden = !on; part('add').textContent = on ? 'Use these' : 'Add my score';
   }
-  function open() {
-    if (!box) build();
-    var m = made, board = m && m.post.board; if (!m) return; asking = null; dress(false);
+  var shown = ''; // the board in the window
+  function clean(board) {
+    if (!box) build(); asking = null; dress(false); shown = board;
     part('which').textContent = ''; part('said').textContent = ''; part('tables').textContent = ''; part('forget').sure = false; part('forget').textContent = 'Remove my scores';
+  }
+  function look(board) {
+    if (!SERVER.on) return; clean(board); box.querySelector('form').hidden = part('value').hidden = true;
+    if (!box.open) box.showModal(); box.scrollTop = 0; part('close').focus({ preventScroll: true }); fill(board);
+  }
+  function open() {
+    var m = made, board = m && m.post.board; if (!m) return; clean(board);
     box.querySelector('form').hidden = !!m.sent;
     part('value').textContent = show(m.run.time ? 'time' : 'points', m.post.value);
     type(m.post.name || read('name') || '');
@@ -224,9 +234,9 @@ window.CONVOY_SCORES = (function () {
   }
   function close() { if (box && box.open) box.close(); }
   function fill(board) {
-    function put(t) { tables[board] = t; if (!made || made.post.board !== board) return; part('which').textContent = t.game + (t.name ? ': ' + t.name : ''); part('tables').textContent = ''; part('tables').appendChild(lists(t, made.sent, made.post.name)); }
+    function put(t) { tables[board] = t; if (shown !== board) return; var m = made && made.post.board === board ? made : null; part('which').textContent = t.game + (t.name ? ': ' + t.name : ''); part('tables').textContent = ''; part('tables').appendChild(lists(t, m && m.sent, m && m.post.name)); }
     if (tables[board]) put(tables[board]);
-    return SERVER.ask('GET', '/scores?board=' + board, null, { insist: true }).then(put, function () { if (!tables[board]) part('tables').textContent = 'The tables can’t be reached right now.'; });
+    return SERVER.ask('GET', '/scores?board=' + board, null, { insist: true }).then(put, function () { if (!tables[board] && shown === board) part('tables').textContent = 'The tables can’t be reached right now.'; });
   }
   function post() {
     var m = made, name = box.querySelector('input').value, b = part('add');
@@ -250,7 +260,7 @@ window.CONVOY_SCORES = (function () {
     var b = part('forget');
     if (!b.sure) { b.sure = true; b.textContent = 'Remove them from every table?'; return; }
     save('queue', null);
-    SERVER.ask('DELETE', '/scores', { player: player() }, { insist: true }).then(function () { save('name', null); if (read('auto')) save('auto', false); part('said').textContent = 'Your scores are gone.'; if (made) { made.sent = null; fill(made.post.board); } }, function () { part('said').textContent = 'That didn’t work. Try again when you’re online.'; });
+    SERVER.ask('DELETE', '/scores', { player: player() }, { insist: true }).then(function () { save('name', null); if (read('auto')) save('auto', false); part('said').textContent = 'Your scores are gone.'; if (made) made.sent = null; if (shown) fill(shown); }, function () { part('said').textContent = 'That didn’t work. Try again when you’re online.'; });
     b.sure = false; b.textContent = 'Remove my scores';
   }
 
@@ -260,5 +270,5 @@ window.CONVOY_SCORES = (function () {
     if (i === 1) close(); else if (i === 0) { var on = all.indexOf(document.activeElement) < 0 ? all[0] : document.activeElement; on.click(); }
     return true;
   }
-  return { ask: ask, initials: initials, start: start, finish: finish, drop: drop, choices: choices, pad: pad, lists: lists, flush: flush };
+  return { look: look, ask: ask, initials: initials, start: start, finish: finish, drop: drop, choices: choices, pad: pad, lists: lists, flush: flush };
 })();

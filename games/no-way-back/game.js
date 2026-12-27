@@ -1,7 +1,7 @@
 // No Way Back: input, screens and the frame loop. The rules are in sim.js, the pictures in draw.js.
 (function () {
   'use strict';
-  var SIM = window.HOT_SIM, ROAD = window.CONVOY_ROAD, STAGES = window.HOT_STAGES, CIRCUITS = window.HOT_CIRCUITS, LOOKS = window.CONVOY_LAND.LOOKS, SOUND = window.HOT_SOUND, SCORES = window.CONVOY_SCORES, PAD = window.CONVOY_PAD, CREW = window.HOT_CREW, $ = function (id) { return document.getElementById(id); };
+  var SIM = window.HOT_SIM, ROAD = window.CONVOY_ROAD, STAGES = window.HOT_STAGES.slice(), CIRCUITS = window.HOT_CIRCUITS.slice(), DAY = window.HOT_DAILY, LOOKS = window.CONVOY_LAND.LOOKS, SOUND = window.HOT_SOUND, SCORES = window.CONVOY_SCORES, PAD = window.CONVOY_PAD, CREW = window.HOT_CREW, $ = function (id) { return document.getElementById(id); };
   var root = $('game'), canvas = $('view'), touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
   // In Trail Crew's frame the picture has to stay readable after it's drawn, because Trail Crew photographs it.
   var D = window.HOT_DRAW.create(canvas, { keep: /[?&]crew=/.test(location.search) }), END = null, room = null, line = null, roads = {};
@@ -26,7 +26,47 @@
   // A race is one circuit: three or four stages in a row, with one overall place. It can start on any of them, and goes round.
   function number(id) { for (var i = 0; i < STAGES.length; i++) if (STAGES[i].id === id) return i; return 0; }
   function circuit(n, first) { round = n; order = CIRCUITS[n].stages.map(number); var k = Math.max(0, order.indexOf(first)); order = order.slice(k).concat(order.slice(0, k)); }
-  function allBest() { var t = load('circuit-times', {}); return t && t[CIRCUITS[round].id] > 0 ? t[CIRCUITS[round].id] : 0; }
+  function allBest(n) { var c = CIRCUITS[n == null ? round : n], t = load('circuit-times', {}); return c.date ? kept(c.date).best / 100 : t && t[c.id] > 0 ? t[c.id] : 0; }
+
+  // ---------- Today's race ----------
+
+  // A day's circuit goes after all the others, and its four stages after theirs. There's only ever one day here at a time.
+  // tab: which start screen: '' the usual one, 'day' one day's race, or 'past' the list of days. day: the one that's picked. fresh: what today was when the screen was drawn
+  // daily: null, or the day's race being driven: { date, n: which try this is, or 0, counts: whether a time is kept }. seen: the circuit the host has picked, or -1
+  var FIXED = STAGES.length, DAILY = CIRCUITS.length, TRIES = 3, tab = '', day = '', fresh = '', daily = null, seen = -1;
+  function setDay(date) {
+    if (CIRCUITS[DAILY] && CIRCUITS[DAILY].date === date) return; var c = DAY.circuit(date); if (scenery.on >= FIXED) scenery.on = -1;
+    c.stages.forEach(function (st, i) { STAGES[FIXED + i] = st; delete roads[FIXED + i]; }); CIRCUITS[DAILY] = { id: c.id, date: date, name: when(date), stages: c.stages.map(function (st) { return st.id; }) };
+  }
+  // 'Tue, Jan 5', or 'Jan 5' if it's short. The year only shows when it isn't this one, or when asked for
+  function when(date, short) { var o = { timeZone: 'UTC', month: 'short', day: 'numeric' }; if (!short) o.weekday = 'short'; if (short === 'year' || date.slice(0, 4) !== DAY.today().slice(0, 4)) o.year = 'numeric'; return new Date(date + 'T00:00:00Z').toLocaleDateString('en-US', o); }
+  // What this browser remembers of a day. n: tries used. best: in hundredths, and the try and vehicle that did it. done: got to the end of it, which is when friends can join in
+  function kept(date) { var all = load('days', {}), d = all && all[date] || {}; return { n: Math.max(0, Math.min(TRIES, d.n | 0)), best: d.best > 0 ? +d.best : 0, on: d.on | 0, by: d.by | 0, done: d.done === true }; }
+  function keep(date, what) { var all = Object.assign({}, load('days', {})); all[date] = Object.assign(kept(date), what); save('days', all); }
+  function left(date) { return date === DAY.today() ? TRIES - kept(date).n : 0; }
+  function shared(date) { var k = kept(date); return k.done || k.n >= TRIES; } // Racing friends on it is for people who've had their go
+  function tries(n) { return n === 1 ? '1 try left' : (n || 'No') + ' tries left'; }
+  // From the start line of the first stage to now, as the table counts it
+  function elapsed() { var t = s.trucks[0], a = 0; for (var k = 0; k < leg; k++) a += times[k] ? times[k].t : 0; return a + hundredths(t.home || s.time); }
+  // Back to whatever the start screen was on
+  function turn() { if (tab) { setDay(day); circuit(DAILY); } else circuit(Math.max(0, window.HOT_CIRCUITS.map(function (c) { return c.id; }).indexOf(load('circuit', '')))); demo(order[0]); }
+  function toDay(date) { tab = 'day'; day = date; turn(); front(); }
+  // From the start screen. If midnight has passed since it was drawn, the race they were looking at isn't today's any more, so show them the new one.
+  function set() { if (tab === 'day' && day === fresh && fresh !== DAY.today()) toDay(DAY.today()); else begin(order[0]); }
+  function dayFront() {
+    var now = day === fresh, some = left(day); choices();
+    show(now ? 'Today’s race' : 'Past race', now ? 'Four new stages every day, and three tries at them.' : 'Its high scores are closed, but you can still beat your own time.', { again: now && !some ? 'Drive for fun' : 'Race', together: shared(day) && 'Race friends', past: true, best: SCORES && SCORES.look && window.CONVOY_SERVER.on, leave: 'Back' });
+  }
+  function pastFront(from) {
+    var box = $('days'), n = DAY.count(fresh), first = DAY.count(DAY.FIRST), i = from || n, to = Math.max(first, i - 59); if (!from) box.textContent = '';
+    for (; i >= to; i--) (function (date) {
+      var k = kept(date), b = make('button', 'quiet'); b.type = 'button'; [['b', date === fresh ? 'Today' : when(date, 'short')], ['span', k.best ? minutes(k.best / 100, true) + (k.on ? ', try ' + k.on : '') : k.done || k.n ? 'No time yet' : '']].forEach(function (x) { var e = make(x[0]); e.textContent = x[1]; b.appendChild(e); });
+      b.addEventListener('click', function () { toDay(date); }); box.appendChild(b);
+    })(DAY.date(i));
+    if (i >= first) { var more = make('button', 'quiet', 'Earlier'); more.type = 'button'; more.addEventListener('click', function () { var at = box.children.length - 1; more.remove(); pastFront(i); box.children[at].focus(); }); box.appendChild(more); }
+    if (from) return; show('Past days', '', { leave: 'Back' }); $('pick').hidden = $('paint').hidden = $('traits').hidden = $('stages').hidden = $('keys').hidden = true; box.hidden = false; $('panel').classList.add('past'); box.scrollTop = 0; box.firstChild.focus({ preventScroll: true });
+  }
+
   // Everyone's points so far. Every screen that shows a score gets it from here.
   function score(n) { return Object.keys(got).reduce(function (a, k) { return a + got[k][n]; }, 0); }
   function standings() { return kinds.map(function (_, n) { return n; }).sort(function (a, b) { return score(b) - score(a) || a - b; }); }
@@ -34,7 +74,7 @@
   function tenths(t) { t = Math.floor(Math.max(0, t) * 10 + 1e-6); var r = t % 600; return Math.floor(t / 600) + ':' + (r < 100 ? '0' : '') + Math.floor(r / 10) + '.' + r % 10; } // For the clock while driving
   // Each stage has its own high score table, of times. It listens from the start line, and only ever for the stage being driven.
   function hundredths(t) { return Math.max(0, Math.floor(t * 100 + 1e-6)); }
-  function timed(sim) { if (!SCORES) return; if (two || net && net.helped) { SCORES.drop(); return; } SCORES.start({ board: 'no-way-back-' + sim.stage.id, time: true, auto: true, read: function () { return hundredths(sim.trucks[my()].home || sim.time); } }); }
+  function timed(sim) { if (!SCORES || daily) return; if (two || net && net.helped) { SCORES.drop(); return; } SCORES.start({ board: 'no-way-back-' + sim.stage.id, time: true, auto: true, with: SIM.TRUCKS[kinds[my()]].name, read: function () { return hundredths(sim.trucks[my()].home || sim.time); } }); }
   function guest() { return !!net && !room.hosting; }
   function my() { return net ? net.me : 0; } // The truck driven here. With two on one keyboard, the left one's
   function named(n) { return PAINTS[paints[n]][0]; }
@@ -159,11 +199,11 @@
 
   // ---------- Screens ----------
 
-  var ROW = ['again', 'together', 'restart', 'units', 'initials', 'leave', 'games'];
+  var ROW = ['again', 'today', 'together', 'restart', 'past', 'best', 'units', 'initials', 'leave', 'games'], FIXED_WORDS = ['today', 'past', 'best', 'units', 'initials', 'games'];
   // buttons: { again: 'words', ... }. The rest are hidden.
   function show(title, note, buttons, part) {
-    text($('title'), title); text($('note'), note); ROW.forEach(function (id) { $(id).hidden = !buttons[id]; if (buttons[id] && id !== 'games' && id !== 'units' && id !== 'initials') text($(id), buttons[id]); });
-    $('room').hidden = part !== 'choose' && part !== 'lobby'; $('share').hidden = part !== 'over' && part !== 'done'; $('share').classList.toggle('stage', part === 'done'); $('panel').classList.toggle('crew', part === 'lobby'); $('pick').hidden = $('paint').hidden = state !== 'menu' && part !== 'lobby'; $('traits').hidden = state !== 'menu'; $('stages').hidden = state !== 'menu' && !(part === 'lobby' && room.hosting); units(); $('table').hidden = part !== 'done'; $('keys').hidden = state !== 'menu' && state !== 'paused'; $('volume').hidden = state !== 'paused' && !peek;
+    text($('title'), title); text($('note'), note); ROW.forEach(function (id) { $(id).hidden = !buttons[id]; if (buttons[id] && FIXED_WORDS.indexOf(id) < 0) text($(id), buttons[id]); });
+    $('room').hidden = part !== 'choose' && part !== 'lobby'; $('share').hidden = part !== 'over' && part !== 'done'; $('share').classList.toggle('stage', part === 'done'); $('panel').classList.toggle('crew', part === 'lobby'); $('pick').hidden = $('paint').hidden = state !== 'menu' && part !== 'lobby'; $('traits').hidden = state !== 'menu'; $('stages').hidden = state !== 'menu' && !(part === 'lobby' && (room.hosting || seen >= 0)); $('days').hidden = true; $('panel').classList.remove('past'); units(); $('table').hidden = part !== 'done'; $('keys').hidden = (state !== 'menu' || !!tab) && state !== 'paused'; $('volume').hidden = state !== 'paused' && !peek;
     $('panel').hidden = false; $('panel').scrollTop = 0; root.classList.add('busy'); var first = ROW.filter(function (id) { return !$(id).hidden; })[0]; if (first && part !== 'choose') $(first).focus({ preventScroll: true });
   }
   function road(i) { return roads[i] || (roads[i] = ROAD.build(STAGES[i])); }
@@ -186,30 +226,41 @@
   // Picking works in the lobby too, and the host needs to know
   function picked() { if (state === 'menu') { front(); return; } choices(); if (room.guest()) room.send({ t: 'room-look', look: look() }); }
   function choices() {
-    var box = $('stages'), pick = $('pick'); box.textContent = pick.textContent = '';
+    // Guests see what the host picked. A day's race stays put in the lobby, because the host has to have raced it.
+    var box = $('stages'), pick = $('pick'), n = room.guest() && seen >= 0 ? seen : round, c = CIRCUITS[n], names = c.stages.map(function (id) { return STAGES[number(id)].name; }), fixed = room.guest() || c.date && state !== 'menu'; if (n === round) names = order.map(function (n) { return STAGES[n].name; }); box.textContent = pick.textContent = ''; box.classList.toggle('day', !!c.date);
     [-1, 1].forEach(function (way, i) {
-      var b = make('button', '', '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (i ? 'm9 5 7 7-7 7' : 'm15 5-7 7 7 7') + '"/></svg>'); b.type = 'button'; b.setAttribute('aria-label', i ? 'Next circuit' : 'Circuit before');
-      b.addEventListener('click', function (e) { circuit((round + way + CIRCUITS.length) % CIRCUITS.length); save('circuit', CIRCUITS[round].id); demo(order[0]); picked(); refocus(e, box.querySelectorAll('button')[i]); }); box.appendChild(b);
-      if (!i) { var p = make('p', ''); p.setAttribute('aria-live', 'polite'); [['b', CIRCUITS[round].name], ['span', CIRCUITS[round].about], ['small', order.map(function (n) { return STAGES[n].name; }).join(', ') + (CIRCUITS[round].real ? '. Maps: USGS, USFS, NPS, UGRC' : '')]].concat(allBest() ? [['em', 'Your best: ' + minutes(allBest(), true)]] : []).forEach(function (x) { var e = make(x[0], ''); e.textContent = x[1]; p.appendChild(e); }); box.appendChild(p); }
+      var b = make('button', '', '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (i ? 'm9 5 7 7-7 7' : 'm15 5-7 7 7 7') + '"/></svg>'); b.type = 'button'; b.setAttribute('aria-label', c.date ? (i ? 'Next day' : 'Day before') : i ? 'Next circuit' : 'Circuit before'); b.hidden = !!fixed; if (c.date) b.disabled = !DAY.real(DAY.date(DAY.count(c.date) + way));
+      b.addEventListener('click', function (e) { if (tab) { toDay(DAY.date(DAY.count(day) + way)); var again = box.querySelectorAll('button')[i]; if (!e.detail && !again.disabled) again.focus({ preventScroll: true }); return; } circuit((round + way + DAILY) % DAILY); save('circuit', CIRCUITS[round].id); demo(order[0]); picked(); refocus(e, box.querySelectorAll('button')[i]); }); box.appendChild(b);
+      if (!i) { var p = make('p', ''); p.setAttribute('aria-live', 'polite'); (c.date ? [['b', c.name], ['span', names.join(', ')]] : [['b', c.name], ['span', c.about], ['small', names.join(', ') + (c.real ? '. Maps: USGS, USFS, NPS, UGRC' : '')]]).concat(c.date && state === 'menu' && dayWords(c.date) ? [['em', dayWords(c.date)]] : allBest(n) && !fixed ? [['em', 'Your best: ' + minutes(allBest(n), true)]] : []).forEach(function (x) { var e = make(x[0], ''); e.textContent = x[1]; p.appendChild(e); }); box.appendChild(p); }
     });
     SIM.TRUCKS.forEach(function (k, i) { choose(pick, i, i === mine(), icon(k.id, i === mine() ? color() : i), k.name + '. ' + k.good + '. ' + k.bad, function () { save('truck', i); demo(order[0]); }); });
     var tins = $('paint'); tins.textContent = ''; PAINTS.forEach(function (c, i) { choose(tins, i, i === color(), '<i style="background:' + c[1] + '"></i>', c[0], function () { save('paint', i); demo(order[0]); }); });
     var k = SIM.TRUCKS[mine()]; $('traits').innerHTML = '<b>' + k.name + '</b><span class="plus">' + k.good + '</span><span class="minus">' + k.bad + '</span>';
   }
-  function front() { choices(); show('No Way Back', 'Five trucks race home on a road that’s falling apart behind them.', { again: 'Race', together: 'Play together', units: true, initials: !!SCORES && window.CONVOY_SERVER.on, games: true }); }
+  function dayWords(date) { var k = kept(date), best = k.best ? 'Your best: ' + minutes(k.best / 100, true) + (k.on ? ', try ' + k.on : '') : ''; return (date === DAY.today() ? [tries(left(date))] : []).concat(best || (shared(date) ? [] : 'Finish it to race friends')).join('. '); }
+  function front() {
+    fresh = DAY ? DAY.today() : ''; if (tab) return tab === 'day' ? dayFront() : pastFront();
+    var on = !!DAY && DAY.real(fresh), k = on && kept(fresh); if (on) text($('today').lastChild, when(fresh, true) + ', ' + (k.n < TRIES ? tries(TRIES - k.n) : k.best ? 'best ' + minutes(k.best / 100, true) : 'raced'));
+    choices(); show('No Way Back', 'Five trucks race home on a road that’s falling apart behind them.', { again: 'Race', today: on, together: 'Play together', units: true, initials: !!SCORES && window.CONVOY_SERVER.on, games: true });
+  }
   function menu(stay) {
-    if (state === 'playing' || state === 'paused' || state === 'done') stats('end', 'left'); END.drop(); room.leave(); line.stop(); state = 'menu'; two = false; net = null; peek = false; SOUND.quiet(); circuit(round); demo(order[0]); front();
+    if (state === 'playing' || state === 'paused' || state === 'done') stats('end', 'left'); END.drop(); room.leave(); line.stop(); state = 'menu'; two = false; net = null; peek = false; daily = null; seen = -1; hosted(''); SOUND.quiet(); turn(); front();
   }
   // Racing begins, from stage i, on the circuit it belongs to. o: { players, kinds, paints }, and for someone joining online { leg, done, who, late }
   function begin(i, o) {
     o = o || {}; for (var n = 0; n < CIRCUITS.length; n++) if (CIRCUITS[n].stages.indexOf(STAGES[i].id) >= 0) circuit(n, i); got = {}; homes = {}; times = {}; past(o.done || []); begin.players = o.players || 1; kinds = o.kinds || lineup(begin.players); paints = o.paints || lineup.paints; told = {}; moment = null;
-    END.start({}); stats('start', { level: order[o.leg || 0] + 1, players: begin.players }); if (net) stats('event', 'played-online', { players: begin.players }); enter(o.leg || 0, o);
+    // A day's race is one long run for one table, and starting it is what uses up a try. Friends, and anything after the last try, are only for fun.
+    daily = CIRCUITS[round].date ? { date: CIRCUITS[round].date, n: 0, counts: false } : null;
+    if (daily && !net && begin.players === 1) { if (left(daily.date)) { daily.n = TRIES + 1 - left(daily.date); keep(daily.date, { n: daily.n }); } daily.counts = !!daily.n || daily.date !== DAY.today(); }
+    END.start(daily && daily.n ? { board: 'no-way-back-daily-' + daily.date, time: true, auto: true, with: SIM.TRUCKS[kinds[0]].name, attempt: daily.n, read: elapsed } : {});
+    stats('start', Object.assign(level(o.leg || 0), { players: begin.players }), daily ? function () { return { map: 'daily' }; } : undefined); if (net) stats('event', 'played-online', { players: begin.players }); enter(o.leg || 0, o);
   }
+  function level(k) { return daily ? { map: 'daily', level: k + 1 } : { level: order[k] + 1 }; } // For the counts
   // How the stages before this one went, for someone who wasn't there or missed the end of one
   function past(done) { done.forEach(function (d, k) { got[k] = d.points; homes[k] = d.homes; if (!times[k]) times[k] = { name: STAGES[order[k]].name, t: d.homes[my()], best: false }; }); }
   // Leg n of the rally
   function enter(n, o) {
-    o = o || {}; var i = order[n], fresh = state !== 'done' && state !== 'playing', box = document.querySelector('dialog.scores'); leg = n; at = i; delete got[n]; delete homes[n]; delete times[n]; if (n && !(net && fresh)) stats('reach', { level: i + 1 }); scenery(i); if (net && box && box.open) box.close();
+    o = o || {}; var i = order[n], fresh = state !== 'done' && state !== 'playing', box = document.querySelector('dialog.scores'); leg = n; at = i; delete got[n]; delete homes[n]; delete times[n]; if (n && !(net && fresh)) stats('reach', level(n)); scenery(i); if (net && box && box.open) box.close();
     // helped: the computer drove some of it, so it's nobody's best time. old: what happened before we came isn't news
     if (net) { net.helped = !!o.late || room.hosting && !line.person(0); net.ever = net.ever || net.helped; net.old = !!o.late; net.hold = false; }
     s = new SIM.Sim(STAGES[i], { road: road(i), players: begin.players, kinds: kinds, paints: paints.map(coat), who: net ? o.who || line.people() : null, guest: guest() }); notes = takeNotes(s); timed(s); $('huds').textContent = ''; views = net ? [{ player: net.me, truck: net.me, fly: 1 }] : s.players.map(function (p, n) { return { player: n, truck: p.truck, fly: 1 }; }); if (net && room.hosting) line.part(n);
@@ -220,31 +271,35 @@
   function pause() {
     if (state !== 'playing' || s.over || peek) return; letGo();
     if (net) { peek = true; show('Still driving', 'The rally goes on while this is open.', { again: 'Back to it', units: true, leave: 'Leave game' }); return; }
-    state = 'paused'; SOUND.quiet(); show('Paused', 'Stage ' + (leg + 1) + ' of ' + order.length + ', ' + s.stage.name + '. You’re ' + NTH[s.place(0)] + ' of 5.', { again: 'Keep driving', restart: 'Start stage over', units: true, leave: 'Menu' });
+    state = 'paused'; SOUND.quiet(); show('Paused', 'Stage ' + (leg + 1) + ' of ' + order.length + ', ' + s.stage.name + '. You’re ' + NTH[s.place(0)] + ' of 5.' + (daily && daily.n ? '\nLeaving or starting over ends this try. ' + tries(left(daily.date)) + ' after it.' : ''), { again: 'Keep driving', restart: daily ? 'Start over' : 'Start stage over', units: true, leave: 'Menu' });
   }
   // A stage has ended, one way or the other.
   function finish() {
-    var st = s.stage, own = my(), me = s.trucks[own], place = s.place(own), was = best(st.id), record = !!me.home && !(net && net.helped) && (!was || me.home < was); got[leg] = s.trucks.map(function (_, n) { return s.points(n); }); homes[leg] = s.trucks.map(function (t) { return hundredths(t.home || 0); }); times[leg] = { name: st.name, t: hundredths(me.home || 0), best: record && !two }; SOUND.quiet(); endedAt = performance.now(); peek = false; letGo(); if (net && room.hosting) homeHere += s.trucks.filter(function (t, n) { return t.home && line.person(n); }).length; else if (me.home) homeHere++; if (SCORES && (!me.home || net && net.helped)) SCORES.drop();
+    var st = s.stage, own = my(), me = s.trucks[own], place = s.place(own), was = daily ? 0 : best(st.id), record = !!me.home && !daily && !(net && net.helped) && (!was || me.home < was); got[leg] = s.trucks.map(function (_, n) { return s.points(n); }); homes[leg] = s.trucks.map(function (t) { return hundredths(t.home || 0); }); times[leg] = { name: st.name, t: hundredths(me.home || 0), best: record && !two }; SOUND.quiet(); endedAt = performance.now(); peek = false; letGo(); if (net && room.hosting) homeHere += s.trucks.filter(function (t, n) { return t.home && line.person(n); }).length; else if (me.home) homeHere++; if (SCORES && (!me.home || net && net.helped)) SCORES.drop();
     if (record) { var t = Object.assign({}, load('race-times', {})); t[st.id] = hundredths(me.home) / 100; save('race-times', t); }
     var box = $('table'), done = leg + 1 >= order.length, table = standings(); box.textContent = '';
     table.forEach(function (n, i) { var here = net ? n === own : n < begin.players, tr = make('tr', here ? 'mine' : ''), k = SIM.TRUCKS[kinds[n]]; [NTH[i + 1], '', '+' + got[leg][n], score(n)].forEach(function (c, j) { var td = make('td'); if (j === 1) { td.innerHTML = icon(k.id, paints[n]); td.appendChild(document.createTextNode(here ? (two ? (n ? 'Right' : 'Left') : 'You') : named(n) + (net && line.person(n) ? ' (friend)' : ''))); } else td.textContent = c; tr.appendChild(td); }); box.appendChild(tr); });
     var how = me.out ? 'The road went, and you went with it. No points here.' : 'You came ' + NTH[place] + ' in ' + minutes(me.home, true) + '.' + (record && was ? ' That’s your best time here.' : was && !record ? ' Your best is ' + minutes(was, true) + '.' : '');
-    if (!done) { state = 'done'; if (SCORES && me.home && !(net && net.helped)) SCORES.finish(hundredths(me.home)); var n = STAGES[order[leg + 1]]; show(two ? 'Stage done' : me.out ? 'Road’s gone' : place === 1 ? 'First home!' : NTH[place] + ' place', (two ? '' : how + '\n') + 'Next is ' + n.name + '. ' + n.about, net ? { again: room.hosting && 'Next stage', leave: 'Leave game' } : { again: 'Next stage', restart: 'Race it again', leave: 'Menu' }, 'done'); if (net) { net.note = $('note').textContent; net.next = NEXT; } return; }
-    state = 'over'; if (net) room.over(); var won = net ? table[0] === own : table[0] < begin.players, total = score(own), run = { value: hundredths(me.home || 0), score: total, places: Object.keys(got).map(function (k) { return got[k][own]; }), times: Object.keys(times).map(function (k) { return times[k]; }), overall: table.indexOf(own) + 1, circuit: CIRCUITS[round].name }, all = whole(run), before = allBest();
-    if (all && !two && !(net && net.ever) && (!before || all / 100 < before)) { var c = Object.assign({}, load('circuit-times', {})); c[CIRCUITS[round].id] = all / 100; save('circuit-times', c); }
+    if (!done) { state = 'done'; if (SCORES && me.home && !daily && !(net && net.helped)) SCORES.finish(hundredths(me.home)); var n = STAGES[order[leg + 1]]; show(two ? 'Stage done' : me.out ? 'Road’s gone' : place === 1 ? 'First home!' : NTH[place] + ' place', (two ? '' : how + (me.out && daily && daily.counts ? ' No time for this race either, but you can finish it.' : '') + '\n') + 'Next is ' + n.name + '. ' + n.about, net ? { again: room.hosting && 'Next stage', leave: 'Leave game' } : { again: 'Next stage', restart: daily ? 'Start over' : 'Race it again', leave: 'Menu' }, 'done'); if (net) { net.note = $('note').textContent; net.next = NEXT; } return; }
+    state = 'over'; if (net) room.over(); var won = net ? table[0] === own : table[0] < begin.players, total = score(own), run = { value: hundredths(me.home || 0), score: total, places: Object.keys(got).map(function (k) { return got[k][own]; }), times: Object.keys(times).map(function (k) { return times[k]; }), overall: table.indexOf(own) + 1, circuit: daily ? when(daily.date, true) : CIRCUITS[round].name, daily: daily, by: SIM.TRUCKS[kinds[own]].name }, all = whole(run), before = allBest(), better = all && (!before || all / 100 < before);
+    if (daily) { run.value = daily.n ? all : 0; if (!net && !two) keep(daily.date, Object.assign({ done: true }, better && daily.counts ? { best: all, on: daily.n, by: kinds[own] } : {})); }
+    else if (better && !two && !(net && net.ever)) { var c = Object.assign({}, load('circuit-times', {})); c[CIRCUITS[round].id] = all / 100; save('circuit-times', c); }
     stats('end', won ? 'won' : 'lost'); END.show(run);
-    show(two ? (table[0] > 1 ? named(table[0]) + ' wins it' : table[0] ? 'Right wins it!' : 'Left wins it!') : won ? 'You won it!' : NTH[table.indexOf(own) + 1] + ' overall', two ? 'That’s every stage.' : how + (all ? '\n' + run.circuit + ' in ' + minutes(all / 100, true) + '.' + (before && all / 100 < before ? ' Your best yet!' : before ? ' Your best is ' + minutes(before, true) + '.' : '') : ''), net ? { again: 'Back to the crew', leave: 'Leave game' } : { again: 'Race again', restart: 'Redo this stage', leave: 'Menu' }, 'over'); $('table').hidden = false; if (won) SOUND.won();
+    show(two ? (table[0] > 1 ? named(table[0]) + ' wins it' : table[0] ? 'Right wins it!' : 'Left wins it!') : won ? 'You won it!' : NTH[table.indexOf(own) + 1] + ' overall', two ? 'That’s every stage.' : how + (daily && !net ? dayEnd(all, before) : all ? '\n' + run.circuit + ' in ' + minutes(all / 100, true) + '.' + (before && all / 100 < before ? ' Your best yet!' : before ? ' Your best is ' + minutes(before, true) + '.' : '') : ''), net ? { again: 'Back to the crew', leave: 'Leave game' } : daily ? { again: left(daily.date) ? 'Try again' : daily.date === DAY.today() ? 'Drive for fun' : 'Race again', together: !two && 'Race friends', leave: 'Menu' } : { again: 'Race again', restart: 'Redo this stage', leave: 'Menu' }, 'over'); $('table').hidden = false; if (won) SOUND.won();
+  }
+  function dayEnd(all, before) {
+    return '\n' + (all ? 'All four stages in ' + minutes(all / 100, true) + '.' : 'The road took a stage, so there’s no time.') + (!daily.counts ? ' Just for fun, so it isn’t kept.' : !all ? '' : before && all / 100 < before ? ' Your best yet!' : before ? ' Your best is ' + minutes(before, true) + '.' : '') + (daily.n ? ' ' + tries(left(daily.date)) + '.' : '');
   }
   // Phones get the whole screen. A mouse needs no such thing.
   function fullScreen() { if (touch.matches && root.requestFullscreen && !document.fullscreenElement) try { root.requestFullscreen().catch(function () {}); } catch (e) {} }
   function go() {
-    SOUND.wake(); if (state === 'menu' && SCORES && SCORES.ask.wanted()) { SCORES.ask(function () { fullScreen(); begin(order[0]); }); return; } // Full screen would cover the question
+    SOUND.wake(); if (state === 'menu' && SCORES && SCORES.ask.wanted()) { SCORES.ask(function () { fullScreen(); set(); }); return; } // Full screen would cover the question
     fullScreen(); if (state === 'paused' || peek) return resume(); if ((state === 'over' || state === 'done') && performance.now() - endedAt < 700) return;
     if (state === 'lobby') { if (room.on === 'lobby' && room.hosting && room.ready()) startCrew(); return; }
     if (state === 'done') { if (!guest()) enter(leg + 1); return; }
     if (state === 'over' && net) { line.stop(true); if (room.hosting) room.lobby(); else room.again(); return; }
     if (state === 'over') { begin(order[0], { players: begin.players, kinds: kinds, paints: paints }); return; }
-    if (state === 'menu') begin(order[0]);
+    if (state === 'menu') set();
   }
   // ---------- One line of radio at a time, the first time it matters ----------
 
@@ -305,10 +360,13 @@
   function mute() { SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
   if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({ game: 'no-way-back', muted: SOUND.muted, mute: mute, pause: pause, level: function () { return state === 'playing' ? (peek ? 0.5 : 1) : state === 'done' || state === 'over' ? 0.5 : 0; }, pace: function () { return state === 'playing' && !s.over && s.trucks[my()].s - s.front < 85 && s.time > 8 ? 1.08 : 1; } });
   $('mute').setAttribute('aria-pressed', SOUND.muted()); ['mute', 'pause'].forEach(function (id) { $(id).addEventListener('mousedown', function (e) { e.preventDefault(); }); });
-  $('mute').addEventListener('click', mute); $('pause').addEventListener('click', pause); $('again').addEventListener('click', go); $('together').addEventListener('click', function () { SOUND.wake(); if (state === 'over' && performance.now() - endedAt < 700) return; if (state === 'menu') room.choose(); });
+  $('mute').addEventListener('click', mute); $('pause').addEventListener('click', pause); $('again').addEventListener('click', go); $('together').addEventListener('click', function () { SOUND.wake(); if (state === 'over' && performance.now() - endedAt < 700) return; if (state === 'menu' || state === 'over' && !net) room.choose(); });
+  $('today').addEventListener('click', function () { SOUND.wake(); toDay(DAY.today()); }); $('past').addEventListener('click', function () { tab = 'past'; front(); });
+  $('best').addEventListener('click', function () { SCORES.look('no-way-back-daily-' + day); });
   $('units').addEventListener('click', function () { save('units', miles() ? 'kmh' : 'mph'); units(); dials(); });
   $('initials').addEventListener('click', function () { SCORES.ask(function () { units(); $('again').focus({ preventScroll: true }); }); });
-  $('restart').addEventListener('click', function () { SOUND.wake(); fullScreen(); enter(leg); }); $('leave').addEventListener('click', function () { SOUND.wake(); if ((state === 'over' || state === 'done') && performance.now() - endedAt < 700) return; menu(); });
+  $('restart').addEventListener('click', function () { SOUND.wake(); fullScreen(); if (daily) begin(order[0], { players: begin.players, kinds: kinds, paints: paints }); else enter(leg); });
+  $('leave').addEventListener('click', function () { SOUND.wake(); if (state === 'menu') { tab = tab === 'past' ? 'day' : ''; if (!tab) turn(); front(); return; } if ((state === 'over' || state === 'done') && performance.now() - endedAt < 700) return; menu(); });
   $('room').addEventListener('click', function (e) { if (e.target.closest('#host, #join button')) fullScreen(); }); canvas.addEventListener('pointerup', function () { if (state === 'playing') fullScreen(); });
   document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement) pause(); }); root.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   document.addEventListener('touchmove', function (e) { if (e.cancelable && state === 'playing' && !peek) e.preventDefault(); }, { passive: false });
@@ -344,11 +402,12 @@
   function whole(run) { return run.times.every(function (t) { return t.t; }) ? run.times.reduce(function (a, t) { return a + t.t; }, 0) : 0; }
   END = window.CONVOY_END.create({
     name: 'No Way Back', folder: 'no-way-back', icon: '🏁', box: $('share'),
-    lines: function (run) { return [run.circuit + ': ' + NTH[run.overall] + ' overall' + (whole(run) ? '' : ', ' + run.times.filter(function (t) { return t.t; }).length + ' of ' + run.times.length + ' home')].concat(run.times.map(function (t, i) { return SQUARE[run.places[i]] + ' ' + t.name + (t.t ? ' ' + minutes(t.t / 100, true) : ''); })); },
+    link: function (run) { return run.daily ? '?day=' + run.daily.date : ''; },
+    lines: function (run) { return [(run.daily ? when(run.daily.date, 'year') + ', ' + run.by + (run.daily.n ? ', try ' + run.daily.n : '') : run.circuit) + ': ' + NTH[run.overall] + ' overall' + (whole(run) ? '' : ', ' + run.times.filter(function (t) { return t.t; }).length + ' of ' + run.times.length + ' home')].concat(run.times.map(function (t, i) { return SQUARE[run.places[i]] + ' ' + t.name + (t.t ? ' ' + minutes(t.t / 100, true) : ''); })); },
     // The time for the whole rally, or the place if the road took a stage
     head: function (run) {
       var all = whole(run), home = run.times.filter(function (t) { return t.t; }).length, place = NTH[run.overall];
-      return { big: all ? minutes(all / 100, true) : place, small: all ? place + ' overall, ' + run.circuit : 'overall, ' + home + ' of ' + run.times.length + ' home', rows: run.times.map(function (t, i) { return t.t ? [t.name, minutes(t.t / 100, true), NTH[5 - run.places[i] / 2 + 1] + (t.best ? ', my best yet' : '')] : [t.name, '', 'Fell with the road']; }) };
+      return { big: all ? minutes(all / 100, true) : place, small: all ? place + ' overall, ' + run.circuit + (run.daily ? ', ' + run.by + (run.daily.n ? ', try ' + run.daily.n : '') : '') : 'overall, ' + home + ' of ' + run.times.length + ' home', rows: run.times.map(function (t, i) { return t.t ? [t.name, minutes(t.t / 100, true), NTH[5 - run.places[i] / 2 + 1] + (t.best ? ', my best yet' : '')] : [t.name, '', 'Fell with the road']; }) };
     }, scene: photo
   });
   // The picture is of the moment the trucks were closest together, or somebody was flying.
@@ -377,9 +436,10 @@
       s.hand(n, person); if (n === net.me) { if (!person) { net.helped = net.ever = true; if (SCORES) SCORES.drop(); } else if (!first) letGo(); return; }
       if (!first) say(named(n) + (person ? ' has a friend at the wheel' : '’s driver is away. The computer has the wheel'));
     },
-    setup: function () { return CREW.setup({ first: order[0], leg: leg, kinds: kinds, paints: paints, people: begin.players, who: line.people(), done: Object.keys(got).filter(function (k) { return k < leg; }).map(function (k) { return { points: got[k], homes: homes[k] }; }) }); },
+    setup: function () { return CREW.setup({ day: daily ? daily.date : '', first: order[0], leg: leg, kinds: kinds, paints: paints, people: begin.players, who: line.people(), done: Object.keys(got).filter(function (k) { return k < leg; }).map(function (k) { return { points: got[k], homes: homes[k] }; }) }); },
     begin: function (m, o) {
       var r = CREW.readSetup(m, STAGES.length, PAINTS.length, function (first) { return CIRCUITS.filter(function (c) { return c.stages.indexOf(STAGES[first].id) >= 0; })[0].stages.length; }), late = o.late > 3;
+      if (r.day) setDay(r.day);
       if (o.again) { if (state === 'playing' && s.over && endIn > 0) finish(); past(r.done); enter(r.leg, { who: r.who, late: late }); return; }
       net = { me: o.you, next: NEXT }; two = false; begin(r.first, { players: r.people, kinds: r.kinds, paints: r.paints, done: r.done, leg: r.leg, who: r.who, late: late });
     },
@@ -390,8 +450,11 @@
   // At the start line until everyone's device is ready
   function holding() { return !!net && s.time < -2.99 && (room.hosting ? line.waiting() : net.hold); }
   var asked = false; // For initials, once
+  // A host whose page reloads comes back to the same day's race
+  function hosted(date) { try { if (date) sessionStorage.setItem('hot-seat-day', date); else sessionStorage.removeItem('hot-seat-day'); } catch (e) {} }
   function lobby(v) {
-    SOUND.wake(); if (state === 'playing' || state === 'paused' || state === 'done') stats('end', 'left'); END.drop(); line.stop(); net = null; two = false; peek = false; SOUND.quiet();
+    if (room.hosting) hosted(CIRCUITS[round].date || '');
+    SOUND.wake(); if (state === 'playing' || state === 'paused' || state === 'done') stats('end', 'left'); END.drop(); line.stop(); net = daily = null; two = false; peek = false; SOUND.quiet();
     if (state !== 'lobby') { state = 'lobby'; circuit(round); demo(order[0]); } if (v.part === 'lobby') choices(); if (v.part === 'lobby' && SCORES && !asked && SCORES.ask.wanted()) { asked = true; SCORES.ask(function () {}); }
     show(v.title, v.note, { again: v.start && 'Start', leave: v.back }, v.part || 'room');
   }
@@ -401,8 +464,12 @@
     net = { me: 0, next: NEXT }; two = false; line.start(players.map(function (p) { return !!p && !p.away; })); begin(order[0], { players: people, kinds: all.kinds, paints: all.paints });
   }
   room = window.CONVOY_ROOM({
-    game: 'no-way-back', name: 'No Way Back', version: 5, most: 5, box: $('room'), go: $('again'), colors: ['#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB'], place: 'truck', here: function () { SOUND.wake(); here(); },
-    show: lobby, look: look, joined: function () { SOUND.call(); },
+    game: 'no-way-back', name: 'No Way Back', version: 6, most: 5, box: $('room'), go: $('again'), colors: ['#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB'], place: 'truck', here: function () { SOUND.wake(); here(); },
+    show: lobby, look: look,
+    // Everyone in the lobby sees the circuit the host has picked
+    about: function () { return { n: round, day: CIRCUITS[round].date || '' }; },
+    told: function (v) { var d = CREW.readDay(v && v.day), n = d ? DAILY : CREW.num(v && v.n, 0, DAILY - 1); if (d) setDay(d); if (seen === n && $('stages').querySelector('b') && $('stages').querySelector('b').textContent === CIRCUITS[n].name) return; seen = Math.floor(n); choices(); $('stages').hidden = false; },
+    joined: function () { SOUND.call(); },
     took: function (n) { line.hand(n, true); }, left: function (n) { line.hand(n, false); }, away: function (n, is) { line.hand(n, !is); },
     hostAway: function () { say('The host has stepped away. The race goes on'); },
     background: function (dt) { if (state === 'playing') advance(dt); else if (state === 'done') wait(dt); line.wire(dt, state !== 'playing'); },
@@ -445,9 +512,14 @@
   function measure(dt) { if (!dt || dt > 0.09 || document.hidden) return; fps += (1 / dt - fps) * 0.03; if (fps < 44 && state === 'playing') { if ((slow += dt) > 2.5 && sharp > 1) { sharp = Math.max(1, sharp - 0.35); slow = 0; fps = 60; layout(); } } else slow = 0; }
 
   var byHand = drive;
-  window.HOT_GAME = { end: END, sim: function () { return s; }, state: function () { return state; }, room: room, net: function () { return net; }, views: function () { return views; }, stage: function () { return at; }, leg: function () { return leg; }, order: function () { return order; }, circuit: function () { return CIRCUITS[round]; }, notes: function () { return notes; }, total: function () { return score(my()); }, my: my, line: function () { return line; }, homes: function () { return homes; }, fps: function () { return fps; }, draw: D, begin: begin, enter: enter, drive: function (how) { drive = how ? function () { views.forEach(function (v) { var t = s.trucks[v.truck]; if (!t.home && !t.out) t.input = s.mate(t, how); }); } : byHand; }, advance: function (sec) { for (var i = 0; i < sec * 60 && state === 'playing'; i++) advance(1 / 60); } };
+  window.HOT_GAME = { end: END, sim: function () { return s; }, state: function () { return state; }, room: room, net: function () { return net; }, views: function () { return views; }, stage: function () { return at; }, leg: function () { return leg; }, order: function () { return order; }, circuit: function () { return CIRCUITS[round]; }, day: function () { return daily; }, tab: function () { return tab; }, notes: function () { return notes; }, total: function () { return score(my()); }, my: my, line: function () { return line; }, homes: function () { return homes; }, fps: function () { return fps; }, draw: D, begin: begin, enter: enter, drive: function (how) { drive = how ? function () { views.forEach(function (v) { var t = s.trucks[v.truck]; if (!t.home && !t.out) t.input = s.mate(t, how); }); } : byHand; }, advance: function (sec) { for (var i = 0; i < sec * 60 && state === 'playing'; i++) advance(1 / 60); } };
   if (!D) { // Very old devices, and browsers with graphics turned off
     state = 'none'; show('No Way Back', 'This game draws in 3D, and this browser can’t right now. Turning on graphics acceleration in its settings may help. The other games don’t need it.', { games: true }); $('keys').hidden = true; root.classList.add('menu'); return;
   }
-  round = Math.max(0, CIRCUITS.map(function (c) { return c.id; }).indexOf(load('circuit', ''))); menu(); room.enter(); requestAnimationFrame(frame);
+  // A link to a day opens that day. One that hasn't come yet, or never will, opens today's.
+  (function () {
+    if (!DAY || !DAY.real(DAY.today())) return; var asked = new URLSearchParams(location.search).get('day'); if (!asked) try { asked = sessionStorage.getItem('hot-seat-day'); } catch (e) {}
+    if (asked) { tab = 'day'; day = DAY.real(asked) ? asked : DAY.today(); }
+  })();
+  menu(); room.enter(); requestAnimationFrame(frame);
 })();
