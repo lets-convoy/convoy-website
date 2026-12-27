@@ -19,7 +19,7 @@ window.HOT_DRAW = (function () {
     function build(st, rd) {
       if (land) { land.items.concat(land.foam).forEach(function (i) { R.free(i.mesh); }); Object.keys(land.slabs).forEach(function (k) { R.free(land.slabs[k].mesh); R.free(land.slabs[k].pit); }); Object.keys(land.shards).forEach(function (k) { land.shards[k].forEach(function (p) { R.free(p.mesh); }); }); Object.keys(land.holes).forEach(function (k) { R.free(land.holes[k].lid); R.free(land.holes[k].walls); }); } // Six stages of hills would fill a phone
       stage = st; road = rd; land = LAND.build(st, rd, MODELS); puffs = []; looks = []; R.night(!!land.look.night);
-      faces = faces || { heat: solid(MODELS.gauge()), mph: solid(MODELS.gauge(10)), kmh: solid(MODELS.gauge(8)) };
+      faces = faces || { heat: solid(MODELS.gauge()), mph: solid(MODELS.gauge(10)), kmh: solid(MODELS.gauge(8)), gps: solid(MODELS.gps()) };
       arch = solid(MODELS.arch()); needle = needle || { v: [-0.09, -1, 0, 0.09, -1, 0, 0, 1, 0], c: ['#22333F'], plain: true };
       extra = [place(arch, rd.finish, 0, 0)]; [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), rd.start, side * (rd.get('w', rd.start) + 0.7), 0); f.s = rd.start; extra.push(f); });
       [[-14, 'tent'], [-11.5, 'campfire'], [15, 'tent'], [-19, 'cabin']].forEach(function (c, i) { extra.push(place(solid(MODELS.thing(c[1])), rd.finish + 30 + i * 12, c[0], c[0] < 0 ? 1.2 : -1.2)); });
@@ -234,11 +234,17 @@ window.HOT_DRAW = (function () {
       // Where its number goes on the page, since the drawing can't write
       var p = M.mul(c.see, M.mul(a, M.pose(g.at[0] - apart, high, g.at[2]))), n = p[15];
       v.dial = { x: (p[12] / n + 1) / 2 * v.w, y: (1 - p[13] / n) / 2 * v.h, r: g.r * big / (m.eye[2] - g.at[2]) / Math.tan(fov / 2) * v.h / 2 };
+      // The GPS stands on the dash, over the wheel and between the gauges. Its words need about 100 pixels, even if that hides a gauge's edge.
+      var z = g.at[2] + 0.05, near = m.eye[2] - z, dot = Math.tan(fov / 2) * near * 2 / v.h, wide = Math.max(97 * dot, Math.min(2 * (apart - g.r * big) - 0.01, Math.max(0.19, 112 * dot))), high2 = wide * 0.62, rim = 0.008, y = m.eye[1] - near * 0.435 + high2 / 2;
+      items.push({ mesh: faces.gps, at: M.mul(a, M.mul(M.pose(g.at[0], y, z), scale(wide, high2, 1))) });
+      function spot(x) { var q = M.mul(c.see, M.mul(a, M.pose(x, y, z))); return { x: (q[12] / q[15] + 1) / 2 * v.w, y: (1 - q[13] / q[15]) / 2 * v.h }; }
+      var from = spot(g.at[0] - wide / 2 + rim), to = spot(g.at[0] + wide / 2 - rim), long = Math.hypot(to.x - from.x, to.y - from.y);
+      v.gps = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, w: long, h: long * (high2 - rim * 2) / (wide - rim * 2), turn: Math.atan2(to.y - from.y, to.x - from.x) };
       R.solid(items, c); R.night(!!L.night);
     }
     // How much is in view, top to bottom, before speed widens it
     function angle(w, h) { return (h > w ? 78 : w / h > 2.4 ? 58 : 62) * Math.PI / 180; }
-    function scale(k) { var m = M.make(); m[0] = m[5] = m[10] = k; return m; }
+    function scale(x, y, z) { var m = M.make(); m[0] = x; m[5] = y || x; m[10] = z || x; return m; }
 
     function draw(s, views, o) {
       if (!land || R.lost) return; R.draws = R.triangles = 0;

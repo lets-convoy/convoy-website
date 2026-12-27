@@ -61,6 +61,7 @@
     return '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' + (way < 0 ? ' style="transform:scaleX(-1)"' : '') + '><path d="' + d + '"/><path d="' + h + '"/></svg>';
   }
   var SIGNS = {
+    flag: '<path d="M9 5V36M9 7H33L27 14 33 21H9" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
     fall: '<path d="M12 4 5 36M28 4 35 36M21 5l-5 9 7 6-6 8 5 8" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
     rock: '<path d="M6 32 11 16 22 8 33 17 35 32Z" fill="currentColor"/>', log: '<path d="M5 17H31a5 5 0 0 1 0 12H5Z" fill="currentColor"/>', elk: '<path d="M8 6v8l8 5h12l5 5v11M12 19v16M32 24H14M20 6v8" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
     wood: '<path d="M3 15H37M3 24H37M9 9V34M20 9V24M31 9V34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>', sand: '<path d="M3 31Q13 29 19 13 23 28 37 31Z" fill="currentColor"/>',
@@ -86,10 +87,12 @@
 
   var STUCK = { words: touch.matches ? 'Stuck! Slide left and right' : 'Stuck! Swing left and right', icon: sign('stuck'), hard: true };
 
+  var AHEAD = { words: 'To the finish', icon: sign('flag') }; // Nothing coming up
+
   // One set of dials for each driver on this screen
   function hud(v) {
     var h = v.hud = make('div', 'hud'), q = function (c, html, in_) { var e = make('div', c, html); (in_ || h).appendChild(e); return e; };
-    v.clock = q('clock plate', '<b></b><time></time><span></span>'); v.mirrorBox = q('mirror'); v.call = q('call plate', '<i></i><span></span><small></small>'); v.big = q('big'); v.speed = q('speed', '<b></b><span></span>'); v.list = q('track'); v.call.hidden = true;
+    v.clock = q('clock plate', '<b></b><time></time><span></span>'); v.mirrorBox = q('mirror'); v.call = q('call', '<i></i><small></small><span></span>'); v.big = q('big'); v.speed = q('speed', '<b></b><span></span>'); v.list = q('track');
     // The whole stage as a line: who's where, and how much of the road is gone
     v.gone = make('i', 'gone'); v.list.appendChild(v.gone);
     v.rows = s.trucks.map(function (t, i) { var e = make('b', i === v.truck ? 'mine' : ''); e.style.background = PAINTS[paints[i]][1]; v.list.appendChild(e); return e; });
@@ -107,8 +110,8 @@
       // Between the clock and the buttons if there's room, or else under the row of trucks
       var tall = v.h > v.w, mw = Math.round(Math.min(330, v.w * (tall ? 0.6 : 0.27))), mh = Math.round(mw * 0.25), box = v.clock.getBoundingClientRect(), top = tall ? v.list.getBoundingClientRect().bottom - v.y + 12 : Math.max(9, box.top - v.y + 3), room2 = v.w - 2 * (box.width + 26);
       if (!tall && room2 < mw) mw = Math.max(110, room2), mh = Math.round(mw * 0.25);
-      var mx = Math.round((v.w - mw) / 2); v.mirror = { x: v.x + mx, y: v.y + top, w: mw, h: mh }; v.mirrorBox.style.cssText = 'left:' + mx + 'px;top:' + top + 'px;width:' + mw + 'px;height:' + mh + 'px'; v.call.style.top = top + mh + 12 + 'px';
-      if (!i) root.style.setProperty('--tip', v.y + top + mh + (v.h < 520 ? 58 : 82) + 'px');
+      var mx = Math.round((v.w - mw) / 2); v.mirror = { x: v.x + mx, y: v.y + top, w: mw, h: mh }; v.mirrorBox.style.cssText = 'left:' + mx + 'px;top:' + top + 'px;width:' + mw + 'px;height:' + mh + 'px';
+      if (!i) root.style.setProperty('--tip', v.y + Math.max(top + mh + 14, v.list.getBoundingClientRect().bottom - v.y + 12) + 'px');
     });
   }
   // The number sits in the open bottom of the speed gauge, and shakes with the dash
@@ -116,6 +119,12 @@
     if (!v.speed) return; v.speed.hidden = !v.inside; if (!v.inside || !v.dial) return; var d = v.dial, size = Math.round(d.r * 0.5);
     if (v.dialSize !== size) { v.dialSize = size; v.speed.style.fontSize = size + 'px'; v.speed.lastChild.hidden = size < 17; }
     v.speed.style.transform = 'translate(' + d.x.toFixed(1) + 'px,' + (d.y + d.r * 0.2).toFixed(1) + 'px) translateX(-50%)';
+  }
+  // The GPS's screen, laid over the case the drawing made. Its words are as big as fit.
+  function gps(v) {
+    if (!v.call) return; v.call.hidden = !v.inside; if (!v.inside || !v.gps) return; var g = v.gps, w = Math.round(g.w), h = Math.round(g.h);
+    if (v.gpsSize !== w + 'x' + h) { v.gpsSize = w + 'x' + h; v.call.style.cssText = 'width:' + w + 'px;height:' + h + 'px;font-size:' + Math.min(w / 6.8, h / 4.1).toFixed(1) + 'px'; }
+    v.call.style.transform = 'translate(' + g.x.toFixed(1) + 'px,' + g.y.toFixed(1) + 'px) rotate(' + g.turn.toFixed(4) + 'rad) translate(-50%,-50%)';
   }
   function dials() {
     if (!s) return;
@@ -132,9 +141,9 @@
       var n = null, hazard = null, reach = Math.max(70, t.v * 4.2); for (var i = 0; i < notes.length; i++) { var o = notes[i]; if (o.to < t.s || o.thing && o.thing.gone) continue; if (o.fall || o.thing) { if (o.fall ? t.saw[o.i] !== undefined && !(hazard && hazard.fall) : !hazard && o.s - t.s < s.reach(t)) hazard = o; } else if (!n && o.s - t.s < reach) n = o; }
       if (hazard && (!n || hazard.fall || n.s <= t.s || hazard.s < n.s)) n = hazard;
       if (t.stuck > 0) n = STUCK;
-      if (t.home || t.out || s.over || t.down > 0 || s.time < 0) n = null;
-      if (v.note !== n) { v.note = n; v.call.hidden = !n; if (n) { v.call.children[0].innerHTML = n.icon; text(v.call.children[1], n.words); v.call.classList.toggle('hard', !!n.hard); } }
-      if (n) text(v.call.lastChild, n !== STUCK && n.s > t.s + 8 ? short(n.s - t.s, 10) : '');
+      if (!n || t.home || t.out || s.over || t.down > 0 || s.time < 0) n = AHEAD;
+      if (v.note !== n) { v.note = n; v.call.children[0].innerHTML = n.icon; text(v.call.children[2], n.words); v.call.classList.toggle('brief', n.words.length < 13); v.call.classList.toggle('hard', !!n.hard); }
+      text(v.call.children[1], n === AHEAD ? long(toGo) : n !== STUCK && n.s > t.s + 8 ? short(n.s - t.s, 10) : '');
       v.bigFor = Math.max(0, (v.bigFor || 0) - 1 / 60); if (!v.bigFor) text(v.big, '');
     });
   }
@@ -400,7 +409,7 @@
     requestAnimationFrame(frame); var dt = last ? Math.min(net ? 0.5 : 0.1, (now - last) / 1000) : 0; last = now; clock += dt;
     room.beat(dt); if (state === 'playing') advance(dt); else if (state === 'done') wait(dt); else if (state === 'menu' || state === 'lobby') play(dt);
     line.wire(dt, state !== 'playing'); views.forEach(function (v) { if (s.players[v.player]) v.truck = s.players[v.player].truck; });
-    if (state !== 'paused' || layout.stale) between(owed / SIM.STEP, function () { line.smooth(function () { D.draw(s, views, { calm: still.matches, time: s.time, dt: dt, kmh: !miles() }); }); views.forEach(function (v) { if (v.mirrorBox && v.mirrorBox.hidden === !!v.inside) v.mirrorBox.hidden = !v.inside; dial(v); }); }); measure(dt);
+    if (state !== 'paused' || layout.stale) between(owed / SIM.STEP, function () { line.smooth(function () { D.draw(s, views, { calm: still.matches, time: s.time, dt: dt, kmh: !miles() }); }); views.forEach(function (v) { if (v.mirrorBox && v.mirrorBox.hidden === !!v.inside) v.mirrorBox.hidden = !v.inside; dial(v); gps(v); }); }); measure(dt);
   }
   // Steps and frames don't line up, so what's drawn is part of the way from the last step to this one. Otherwise the road judders.
   var LERP = ['s', 'x', 'y', 'head'];

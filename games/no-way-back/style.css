@@ -35,10 +35,13 @@ kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--night); color
 .track .friend { box-shadow: 0 0 0 2px var(--pale), 0 0 0 4px var(--night); }
 .hot > i { background: var(--red) !important; }
 .mirror { position: absolute; box-shadow: 0 0 0 4px var(--night); border-radius: 8px; outline: 8px solid transparent; }
-.call { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 0.6rem; padding: 0.25rem 0.9rem 0.3rem 0.6rem; white-space: nowrap; font-weight: 700; font-size: 1.25rem; }
-.call svg { width: 38px; height: 38px; }
-.call small { font-size: 1rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.call { position: absolute; left: 0; top: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; align-content: center; column-gap: 0.35em; overflow: hidden; border-radius: 0.3em; background: var(--pale); font-weight: 700; line-height: 1; text-align: center; will-change: transform; }
+.call i, .call svg { display: block; width: 1.8em; height: 1.8em; }
+.call small { font-size: 1em; font-variant-numeric: tabular-nums; } .call small:empty { display: none; }
+.call span { flex: 0 0 100%; text-wrap: balance; }
+.call.brief small, .call.brief span { font-size: 1.2em; }
 .call.hard { background: var(--red); color: var(--pale); }
+.dark .call { background: var(--night); color: var(--cream); }
 .big { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font-size: clamp(3rem, 14vmin, 7rem); font-weight: 800; line-height: 1; color: var(--night); -webkit-text-stroke: 10px var(--pale); paint-order: stroke fill; }
 .speed { position: absolute; left: 0; top: 0; line-height: 0.8; text-align: center; will-change: transform; }
 .speed b { display: block; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -94,7 +97,7 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 /* Between stages there's nothing to share yet, only a time for the tables */
 #share.stage > :not(#scores-open) { display: none; }
 #panel #scores-open { background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); }
-.menu #huds, .menu .buttons, .busy #tip, .busy #touch, .menu #touch, .busy .call, .busy .big { visibility: hidden; }
+.menu #huds, .menu .buttons, .busy #tip, .busy #touch, .menu #touch, .busy .big { visibility: hidden; }
 @media (min-width: 1000px) { .menu #panel { margin-left: 6vw; } }
 @media (hover: none) and (pointer: coarse) { kbd, #keys { display: none !important; } }
 
@@ -106,7 +109,6 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 
 /* Two drivers on one screen: everything a bit smaller */
 .half .clock b, .half .clock time { font-size: 1.5rem; } .half .track { top: calc(var(--top) + 4.4rem); width: 9rem; }
-.half .call { font-size: 1.0625rem; } .half .call svg { width: 30px; height: 30px; }
 
 @media (max-width: 700px) and (orientation: portrait) {
   .clock b, .clock time { font-size: 1.625rem; } .clock span { font-size: 0.9375rem; }
@@ -116,7 +118,6 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 @media (max-height: 520px) and (orientation: landscape) {
   .clock { padding: 0.15rem 0.6rem 0.2rem; } .clock b, .clock time { font-size: 1.375rem; } .clock span { font-size: 0.875rem; }
   .track { top: calc(var(--top) + 3.7rem); width: 9rem; height: 10px; }
-  .call { font-size: 1.0625rem; padding-block: 0.1rem 0.15rem; } .call svg { width: 28px; height: 28px; }
   #tip { font-size: 1rem; padding: 0.2rem 0.8rem 0.25rem; }
   #steer { height: 62px; width: 180px; } #steer i { width: 50px; height: 50px; top: 6px; margin-left: -25px; }
   #t-boost { width: 88px; height: 88px; } #t-brake { right: calc(var(--right) + 98px); width: 70px; height: 70px; } #t-honk { right: calc(var(--right) + 106px); bottom: calc(var(--bottom) + 80px); width: 54px; height: 54px; }
