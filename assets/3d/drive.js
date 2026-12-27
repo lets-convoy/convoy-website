@@ -29,7 +29,7 @@ window.CONVOY_DRIVE = (function () {
   // speed: how much of a truck's speed is left on it (`soft` trucks keep more). grip: of the truck's own. cool: heat lost a second.
   var GROUNDS = {
     gravel: { speed: 1, grip: 1 }, rock: { speed: 1, grip: 1.05 }, mud: { speed: 0.55, grip: 0.7 }, sand: { speed: 0.86, grip: 0.78 },
-    snow: { speed: 0.97, grip: 0.68 }, ice: { speed: 1, grip: 0.42 }, wood: { speed: 1, grip: 0.92 }, water: { speed: 0.6, grip: 0.8, cool: 0.3 }, rough: { speed: 0.5, grip: 0.75 },
+    snow: { speed: 0.93, grip: 0.64 }, ice: { speed: 1, grip: 0.42 }, wood: { speed: 1, grip: 0.92 }, water: { speed: 0.6, grip: 0.8, cool: 0.3 }, rough: { speed: 0.5, grip: 0.75 },
     scree: { speed: 0.92, grip: 0.74 }, powder: { speed: 0.66, grip: 0.62 }, deep: { speed: 0.6, grip: 0.62, cool: 0.4 }
   };
 

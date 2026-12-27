@@ -1,6 +1,7 @@
 // A small WebGL renderer for the poster look: one flat color a triangle, darker in steps by which way it faces, haze in steps,
 // and the same thin pale outline around every solid object. It knows nothing about trucks. No library, so the game stays plain files.
 //   CONVOY_GL.create(canvas)    a renderer, or null where there's no WebGL
+//   sky.air = function (eye)    on the mesh given to flat(): fog and falling snow. It says how thick the air is at the eye. See air() in land.js
 //   CONVOY_GL.bake([{ mesh, at: matrix, tint }])   many meshes into one, for things that never move
 window.CONVOY_GL = (function () {
   'use strict';
@@ -91,13 +92,13 @@ window.CONVOY_GL = (function () {
     'void main() { vec3 w = aAt.xyz + (uRight * aCorner.x + uUp * aCorner.y) * aAt.w; vWorld = w; vCorner = aCorner; vColor = aColor; gl_Position = uSee * vec4(w, 1.0); }',
     'precision mediump float; varying vec4 vColor; varying vec2 vCorner; varying highp vec3 vWorld;' + LIGHT.replace(/vec3 uEye/, 'highp vec3 uEye').replace('vec3 w,', 'highp vec3 w,').replace('vec3 uLamp', 'highp vec3 uLamp') + 'void main() { if (dot(vCorner, vCorner) > 1.0) discard; gl_FragColor = vec4(light(vColor.rgb, vWorld, 0.0), vColor.a); }'];
   // The sky and the far mountains: flat shapes with nothing done to them
-  var FLAT = ['attribute vec3 aAt; attribute vec3 aColor; uniform mat4 uSee; varying vec3 vColor; void main() { vColor = aColor; vec4 p = uSee * vec4(aAt, 1.0); gl_Position = vec4(p.xy, p.w * 0.9999, p.w); }', 'precision mediump float; varying vec3 vColor; void main() { gl_FragColor = vec4(vColor, 1.0); }'];
+  var FLAT = ['attribute vec3 aAt; attribute vec3 aColor; uniform mat4 uSee; uniform vec4 uMist; varying vec3 vColor; void main() { vColor = mix(aColor, uMist.rgb, uMist.a); vec4 p = uSee * vec4(aAt, 1.0); gl_Position = vec4(p.xy, p.w * 0.9999, p.w); }', 'precision mediump float; varying vec3 vColor; void main() { gl_FragColor = vec4(vColor, 1.0); }'];
 
   function create(canvas, keep) {
     var gl = null, how = { alpha: false, antialias: true, preserveDrawingBuffer: !!keep, powerPreference: 'high-performance' };
     try { gl = canvas.getContext('webgl', how) || canvas.getContext('experimental-webgl', how); } catch (e) {}
     if (!gl) return null;
-    var life = 1, solid, puff, flat, puffs, quads = 0, R = { gl: gl, draws: 0, triangles: 0, lost: false }, W = 1, H = 1, px = 1, night = 0;
+    var life = 1, solid, puff, flat, puffs, quads = 0, sky = null, air = null, R = { gl: gl, draws: 0, triangles: 0, lost: false }, W = 1, H = 1, px = 1, night = 0;
     function program(src) {
       var p = gl.createProgram(); [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].forEach(function (type, i) { var s = gl.createShader(type); gl.shaderSource(s, src[i]); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); });
       gl.linkProgram(p); var o = { p: p, u: {}, a: {} }, i, n, info;
@@ -118,7 +119,9 @@ window.CONVOY_GL = (function () {
       var r = prepare(mesh); mesh.buffer = gl.createBuffer(); mesh.life = life; gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer); gl.bufferData(gl.ARRAY_BUFFER, r.data, gl.STATIC_DRAW);
     }
     function world(p, v) {
-      gl.uniformMatrix4fv(p.u.uSee, false, v.see); gl.uniform4f(p.u.uHaze, v.haze[0] / 255, v.haze[1] / 255, v.haze[2] / 255, v.thick); gl.uniform4f(p.u.uFar, v.from, v.over, v.steps || 6, 0); gl.uniform1f(p.u.uNight, night); gl.uniform3fv(p.u.uEye, v.eye);
+      var haze = v.haze, thick = v.thick, from = v.from, over = v.over, steps = v.steps || 6, w = air && from >= 0 ? air(v.eye) : null; // The inside of a truck (from below 0) has no weather
+      if (w && w.amount > 0) { var k = w.amount, c = rgb(w.color); haze = [0, 1, 2].map(function (i) { return haze[i] + (c[i] - haze[i]) * k; }); thick += (1 - thick) * k; from *= Math.pow(w.from / from, k); over *= Math.pow(w.over / over, k); if (k > 0.5) steps = w.steps; }
+      gl.uniformMatrix4fv(p.u.uSee, false, v.see); gl.uniform4f(p.u.uHaze, haze[0] / 255, haze[1] / 255, haze[2] / 255, thick); gl.uniform4f(p.u.uFar, from, over, steps, 0); gl.uniform1f(p.u.uNight, night); gl.uniform3fv(p.u.uEye, v.eye);
       if (night) { gl.uniform3fv(p.u.uLamp, v.lamps); gl.uniform3fv(p.u.uBeam, v.beams); }
     }
 
@@ -127,13 +130,17 @@ window.CONVOY_GL = (function () {
     R.window = function (x, y, w, h, color) { W = w; H = h; gl.viewport(x, canvas.height - y - h, w, h); gl.scissor(x, canvas.height - y - h, w, h); gl.enable(gl.SCISSOR_TEST); var c = rgb(color); gl.clearColor(c[0] / 255, c[1] / 255, c[2] / 255, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); };
     R.nearer = function () { gl.clear(gl.DEPTH_BUFFER_BIT); }; // What comes next is in front of everything
     R.night = function (is) { night = is ? 1 : 0; };
-    R.flat = function (mesh, see) {
-      use(flat, 2); if (mesh.life !== life) { mesh.buffer = gl.createBuffer(); mesh.life = life; gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer); gl.bufferData(gl.ARRAY_BUFFER, mesh.data, gl.STATIC_DRAW); } else gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
+    // The sky waits for the first solid things, which say where the eye is, and so how much cloud is in front of it
+    R.flat = function (mesh, see) { sky = { mesh: mesh, see: see }; air = mesh.air || null; };
+    function backdrop(eye) {
+      var mesh = sky.mesh, see = sky.see, w = air && air(eye), c = rgb(w ? w.color : '#000000'); sky = null;
+      use(flat, 2); gl.uniform4f(flat.u.uMist, c[0] / 255, c[1] / 255, c[2] / 255, w ? w.sky : 0); if (mesh.life !== life) { mesh.buffer = gl.createBuffer(); mesh.life = life; gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer); gl.bufferData(gl.ARRAY_BUFFER, mesh.data, gl.STATIC_DRAW); } else gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
       gl.uniformMatrix4fv(flat.u.uSee, false, see); gl.vertexAttribPointer(flat.a.aAt, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(flat.a.aColor, 3, gl.FLOAT, false, 24, 12);
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLES, 0, mesh.count); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); R.draws++;
     };
     // items: [{ mesh, at, line: false for ground and water }]. v: what camera() in draw.js makes.
     R.solid = function (items, v) {
+      if (sky) backdrop(v.eye);
       if (!items.length) return;
       use(solid, 4); world(solid, v); var u = solid.u, a = solid.a, last = null; gl.uniform2f(u.uPixel, 2 * px / W, 2 * px / H); gl.uniform3fv(u.uSun, v.sun);
       function one(o) {
