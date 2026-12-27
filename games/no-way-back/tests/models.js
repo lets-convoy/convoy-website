@@ -120,6 +120,7 @@ things.forEach(function (name) {
 var log = bounds(M.thing('log'));
 ok(Math.abs(log.hi[0] - log.lo[0] - 4) < 0.15, 'log: 4 m along x');
 
+check('flame', M.flame(), 200);
 var arch = M.arch('Finish'), a = bounds(arch);
 check('arch', arch);
 ok(Math.abs(a.hi[1] - 6) < 0.05 && Math.abs(a.lo[1]) < 0.01, 'arch: 6 m tall');

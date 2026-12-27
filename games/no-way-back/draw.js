@@ -140,6 +140,14 @@ window.HOT_DRAW = (function () {
     // The bend sign points right. For left bends it's turned inside out, not round, or its back would face the driver.
     var left = null;
     function lefty() { if (left) return left; var m = MODELS.thing('chevron'), v = []; for (var i = 0; i < m.v.length; i += 9) [0, 6, 3].forEach(function (j) { v.push(-m.v[i + j], m.v[i + j + 1], m.v[i + j + 2]); }); return (left = { v: v, c: m.c }); }
+    function longer(k) { return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, k, 0, 0, 0, 0, 1]; }
+    // Boosting: fire out of the back, so you can see who's at it. Drawn after the dust, which would hide it.
+    function flames(s, c, mine, o) {
+      return s.trucks.filter(function (t) { return t.i !== mine && t.push && !t.home && !t.out && t.down <= 0; }).map(function (t) {
+        var p = pose(t, o.calm), time = o.time || 0, k = o.calm ? 1 : 1 + 0.3 * Math.sin(time * 47 + t.i * 2) * Math.sin(time * 31);
+        return { x: p.x, y: p.y, z: p.z, mesh: solid(MODELS.flame()), line: false, at: M.mul(M.pose(p.x, p.y, p.z, p.yaw, p.pitch, p.roll), M.mul(M.pose(0, 0, model(t).pipe, 0, 0, 0), longer(k))) };
+      }).filter(function (f) { return shows(c, f.x, f.y, f.z, 5); });
+    }
     // Everything that moves, or can be knocked over
     function moving(s, c, mine, o) {
       var list = [], time = o.time || 0;
@@ -201,6 +209,7 @@ window.HOT_DRAW = (function () {
       R.under(holes.map(function (h) { return { mesh: h.lid, line: false }; }), holes.map(function (h) { return { mesh: h.walls, line: false }; }).concat(under.inside), c);
       // One right in front of the eye would cover the whole windscreen
       R.puffs(puffs.filter(function (p) { return shows(c, p.x, p.y, p.z, p.r) && Math.hypot(p.x - c.eye[0], p.y - c.eye[1], p.z - c.eye[2]) > (o.small ? 16 : 2.2 + p.r * 2); }), c); // Your own dust would fill the mirror
+      var fire = flames(s, c, mine, o); if (fire.length) R.solid(fire, c);
     }
     // Cracks shoot across just before the pieces start to move
     function cracking(s, at, who) { return s.falls.some(function (f) { var a = f.s === at ? age(s, f, who) : -1; return a >= 0 && a < 0.3; }); }

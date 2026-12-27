@@ -10,6 +10,7 @@
 //   `more` makes a stage whose rocks, logs, elk and falls are laid out for it, clear of bends, crests, rivers and jumps:
 //     fallen: how many falls. litter: what lies on the road. elk: how many. sharp: see road.js. bare: places in metres to keep clear
 //   crumble: metres a second the road breaks up at, behind everyone. A stage without falls isn't ready to race yet, so it's left out
+//   keen: 1 where drivers boost out of bends and up hills too, for trails with few straights
 window.HOT_STAGES = (function () {
   'use strict';
   var S = window.CONVOY_ROAD.S, B = window.CONVOY_ROAD.B, JUMP = window.CONVOY_ROAD.JUMP;
@@ -183,87 +184,87 @@ window.HOT_STAGES = (function () {
   // hairpins are opened up to 27 metres so a truck gets round, and the gentler trails have their hills made up to twice as tall.
   // `drop` is where the real hillside falls away. Rivers, jumps and what lies on the road are ours.
   // GPS BEGIN
-  more('elephant-trail', 'Elephant Hill', 'The real one, turn for turn. Mind the steps.', 'mesa', { on: 'rock', calm: 0.9, crumble: 15, litter: ['rock'], fallen: 4 }, [
+  more('elephant-trail', 'Elephant Hill', 'The real one, turn for turn. Mind the steps.', 'mesa', { on: 'rock', calm: 0.9, crumble: 15, litter: ['rock'], fallen: 4, keen: 1 }, [
     S(110,6.4,{wide:5.5}), S(86,5.9), B(130,-19,3), S(19,3.4), B(27,83,17.7), B(27,61,12.9), B(27,-52,11.2), B(27,37,7.8), B(27,-65,13.9), S(29,8.4), B(79,-49,7.3), B(52,44,3.8), S(70,9.1), B(130,-15,4.4),
     S(159,7.6), B(30,50,-2.7), B(27,-116,-10.9), B(27,76,-14.4), B(27,-98,-21.1), B(27,114,-24.5,{on:'sand'}), B(27,-100,-14.9,{on:'sand'}), B(98,16,-5,{on:'sand'}), S(67,-4.6,{on:'sand'}), B(130,-10,-0.9,{on:'sand'}), S(148,-3.3,{on:'sand'}), B(130,11,-2.4), S(16,-1), B(99,-24,-2.2),
     S(111,-4.1), B(130,27,-3.1), S(52,-2.5), B(130,18,-1.4), S(63,-3.3), B(130,20,-5.8), S(31,-1), B(27,-107,0.4), B(27,99,2.1), S(96,-2.3), S(96,3.7), B(54,66,-1.5), B(27,-161,-7.3), B(72,22,-0.8),
     S(60,0.7), S(70,0)
   ]);
-  more('longcanyon-trail', 'Long Canyon', 'Off the mesa and down 1,200 feet to the river.', 'badlands', { calm: 0.9, crumble: 15.5, litter: ['rock'], fallen: 5 }, [
+  more('longcanyon-trail', 'Long Canyon', 'Off the mesa and down 1,200 feet to the river.', 'badlands', { calm: 0.9, crumble: 15.5, litter: ['rock'], fallen: 5, keen: 1 }, [
     S(110,-4,{wide:5.5}), B(57,-38,-4.6), S(44,-7.5,{drop:1}), B(27,160,-13.6,{drop:0}), S(75,-14.3), B(130,-23,-14.3,{drop:-1}), S(101,-20.6), B(130,29,-20.1), S(89,-18), S(89,-23.5), B(130,-12,-5.5), S(106,-15.2), B(130,-11,-4.7,{drop:0,on:'scree'}), S(50,-8.6,{on:'scree'}),
     B(130,22,-9.2,{drop:-1,on:'scree'}), S(50,-6.3,{on:'scree'}), B(122,26,-7.2,{on:'scree'}), S(20,-1.8,{on:'scree'}), B(130,-15,-4,{on:'scree'}), S(33,-2.8,{drop:0,on:'scree'}), B(130,-16,-4.2), S(149,-12.2), B(70,33,-4.4), B(76,31,-4.3), S(16,-2.6), B(29,-177,-22.8,{drop:1}), S(116,-20.6), B(85,-27,-7.8),
     B(27,160,-11.2,{drop:0}), B(27,39,-2.8), S(32,-3.4), S(26,0,{on:'water'}), S(32,-3.4), B(130,-15,-5.3), S(51,-5.3), B(94,-40,-9.3), S(18,-2.2), B(130,23,-12.3,{on:'sand'}), S(122,-21.4,{on:'sand'}), B(130,-14,-7.8,{drop:-1,on:'sand'}), S(37,-6.4,{on:'sand'}), B(130,-14,-7.2,{on:'sand'}),
     S(66,-13), B(130,22,-13.2), B(130,36,-22.5), S(41,-7.7), B(130,15,-7.6), B(27,-130,-9,{drop:0}), S(30,-2.8), S(26,0,{on:'water'}), S(30,-2.8), S(100,0)
   ]);
-  more('fins-trail', 'Fins and Things', 'Sand Flats, as surveyed. We added the gaps.', 'slickrock', { on: 'rock', calm: 0.88, crumble: 15, litter: ['rock'], fallen: 4 }, [
+  more('fins-trail', 'Fins and Things', 'Sand Flats, as surveyed. We added the gaps.', 'slickrock', { on: 'rock', calm: 0.88, bare: [2017], crumble: 15, litter: ['rock'], fallen: 4, keen: 1 }, [
     S(110,-10.3,{wide:5.5}), B(27,-67,-4.3), B(32,47,-3.4), S(48,-1.6), B(27,87,6.7), B(32,-47,6.6), S(14,2.4), B(72,-32,4.2), S(14,0.5), B(45,-34,0.7), B(35,43,0.7), S(54,4), B(82,28,3.1), B(87,27,3.9),
     S(16,2.1), B(31,84,10.9), S(94,10.1), S(66,1.3,{drop:1}), ...JUMP(12, 0.2, 2), S(28,0.5), B(130,-23,2.8,{drop:0}), S(42,-2), B(130,14,-4.3,{on:'sand'}), S(125,-8.4,{on:'sand'}), B(27,-99,-1.2,{on:'sand'}), B(27,104,-0.1), S(48,-1.4), B(130,-10,-6.1),
     S(85,-18.8), S(85,-12.9,{drop:1}), B(130,9,-0.7,{drop:0}), S(52,1.3,{drop:-1}), ...JUMP(12, 0.2, 2), S(22,0.6), ...JUMP(14, 0.2, 2), S(31,0.8), S(105,-29,{drop:1}), B(58,51,-11.4,{drop:0}), S(32,1.2), B(27,33,2.2), B(27,-95,3.3), B(27,98,4.4),
     B(35,-92,12.1), B(27,-153,-7.6), B(27,123,-14.4), B(27,-160,3.4), B(130,21,-1.3), B(27,123,-9.8), B(27,-108,-3.7), S(81,11.5), S(70,0)
   ]);
-  more('poison-trail', 'Poison Spider Mesa', 'Out along the mesa at sundown. We added the jumps.', 'dusk', { on: 'rock', calm: 0.88, crumble: 14.5, litter: ['rock'], fallen: 4 }, [
+  more('poison-trail', 'Poison Spider Mesa', 'Out along the mesa at sundown. We added the jumps.', 'dusk', { on: 'rock', calm: 0.88, crumble: 14.5, litter: ['rock'], fallen: 4, keen: 1 }, [
     S(110,3.7,{wide:5.5}), B(54,-54,12.8), S(16,3), B(50,45,4.4), B(34,62,-2.5), S(25,-4.9), B(81,-29,-9.1), S(14,-3.3), B(34,45,-9.3), B(43,-35,-8.4), S(14,-2.5,{on:'sand'}), B(28,74,-3.3,{on:'sand'}), B(27,-86,-1.8,{on:'sand'}), B(27,70,-1,{on:'sand'}),
     B(41,-54,-0.2,{on:'sand'}), S(52,0.7,{on:'sand'}), ...JUMP(12, 0.2, 2), S(22,0.3,{on:'sand'}), B(60,-51,2.2,{on:'sand'}), B(66,47,2.1), S(74,-10.6), B(46,49,-5.1), B(65,-35,-1.3), S(17,0.4), B(27,-89,4.2), B(36,63,4.8), B(27,-54,6.1), B(39,39,5.9),
     S(23,2.7), B(27,93,8.6), B(27,-108,11.4), S(30,3.3,{drop:-1}), B(27,118,-1.5,{drop:0}), B(36,-90,-14.6), S(138,-9.6,{on:'sand'}), B(130,10,-5.8,{on:'sand'}), S(18,-3.5,{on:'sand'}), B(51,-58,1.5,{on:'sand'}), B(57,40,2.5), S(23,-3.1), B(27,125,-16.5), B(110,-21,-2.6),
     S(67,-1.7), ...JUMP(18, 0.24, 4), S(29,-0.8), B(85,36,-4.1), S(16,-2.6), B(130,18,-4.1), S(16,-0.1), B(36,-75,-9.4), B(89,51,-21.9), B(75,-40,-4.2), S(25,-1), B(37,76,-3.9), B(27,-143,0.9), S(60,2.7),
     S(70,0)
   ]);
-  more('imogene-trail', 'Imogene Pass', 'From the top, at 13,100 feet. It’s all down from here.', 'alpine', { on: 'scree', calm: 0.88, crumble: 14.5, litter: ['rock'], fallen: 5 }, [
+  more('imogene-trail', 'Imogene Pass', 'From the top, at 13,100 feet. It’s all down from here.', 'alpine', { on: 'scree', calm: 0.88, crumble: 14.5, litter: ['rock'], fallen: 5, keen: 1 }, [
     S(110,-11.3,{wide:5.5,on:'snow'}), B(130,15,-6.4,{drop:1,on:'snow'}), S(52,-9.7,{on:'snow'}), B(130,29,-15.1,{on:'snow'}), S(29,-5.7,{on:'snow'}), B(130,-17,-6.2,{on:'snow'}), B(27,147,-14,{drop:0}), B(130,14,-6.6), S(35,-6.9), B(130,-16,-6.7,{drop:-1}), S(58,-10.1,{drop:0}), B(32,-67,-9.2), B(68,23,-7.2), S(25,-5.1),
     B(130,24,-17.1), S(65,-14.4), B(50,-31,-10.2), B(101,16,-10.4), S(25,-6.1), B(34,-92,-16.3), B(27,127,-14.2), B(85,19,-8.7,{drop:-1}), B(36,-77,-14.6,{drop:0}), S(23,-4.7), B(130,-12,-8.5), S(24,-5.8), B(107,29,-19), S(16,-3.5),
     B(108,22,-7), B(40,-55,-6.8), S(36,-8.2,{drop:1}), B(94,33,-13.8,{drop:0,on:'gravel'}), B(98,-32,-10.1,{on:'gravel'}), S(17,-2.2,{on:'gravel'}), B(64,57,-8.4,{on:'gravel'}), S(35,-4.5,{on:'gravel'}), B(130,-25,-12.3,{on:'gravel'}), S(47,-9.6,{on:'gravel'}), S(22,0,{on:'water'}), S(46,-9.3,{on:'gravel'}), B(36,-77,-9.9,{on:'gravel'}), B(27,128,-16.3,{on:'gravel'}),
     B(27,-106,-12,{on:'gravel'}), B(27,97,-13), S(20,-4.1), B(130,12,-7.6), S(163,-18.4), B(100,-16,-3.1), S(60,-6.2), S(70,0)
   ]);
-  more('engineer-trail', 'Engineer Pass', 'Out of the cloud and down to the highway.', 'summitcloud', { calm: 0.88, crumble: 14, litter: ['rock'], fallen: 5 }, [
+  more('engineer-trail', 'Engineer Pass', 'Out of the cloud and down to the highway.', 'summitcloud', { calm: 0.88, crumble: 14, litter: ['rock'], fallen: 5, keen: 1 }, [
     S(110,-7.7,{wide:5.5}), B(130,-23,-7.5), S(83,-8.7,{drop:-1}), B(130,14,-7.1), S(33,-7.7), B(113,47,-21.1), S(68,-13.1), B(130,-17,-6.4), S(18,-3.1), B(121,-26,-15,{drop:0}), S(145,-18.9,{drop:-1}), B(72,-22,-4.6,{drop:0}), B(60,26,-4.8), S(43,-4.9,{drop:-1}),
     B(58,-27,-4.7,{drop:0}), B(83,19,-4.6), S(63,-6.9), B(102,-15,-4.4,{drop:-1}), B(109,14,-4), S(101,-8), S(51,-3.6), S(24,0,{on:'water'}), S(50,-3.6), B(130,-13,-2.1), S(96,-10.9), B(130,-16,-5.2), S(48,-6.2), B(59,63,-8),
     B(82,28,-1.6), S(25,-0.4,{on:'scree'}), B(130,-18,-0.2,{on:'scree'}), B(88,26,-1.3,{on:'scree'}), S(14,-1.2,{on:'scree'}), B(33,-45,-4.7,{drop:0,on:'scree'}), B(91,17,-7.5,{on:'scree'}), S(119,-24.9,{on:'scree'}), B(130,-15,-7.7,{drop:-1,on:'scree'}), B(115,20,-8.1,{on:'scree'}), B(27,-150,-21.6,{drop:0,on:'scree'}), B(27,142,-22,{on:'scree'}), S(33,-4.7,{drop:-1,on:'scree'}), B(94,-33,-17.4,{on:'scree'}),
     S(25,-5.5), B(47,33,-9.3), B(96,-16,-9.6), S(63,-13.1), B(46,-34,-8.1,{drop:0}), B(88,18,-8), B(27,-149,-20.7), B(27,150,-22.2), S(62,-12.5), B(92,-25,-6.1), S(60,-6.8), S(70,0)
   ]);
-  more('ophir-trail', 'Ophir Pass', 'Over the top after dark, and down the rockslide.', 'talusnight', { on: 'scree', calm: 0.88, crumble: 13.5, litter: ['rock'], fallen: 5 }, [
+  more('ophir-trail', 'Ophir Pass', 'Over the top after dark, and down the rockslide.', 'talusnight', { on: 'scree', calm: 0.88, crumble: 13.5, litter: ['rock'], fallen: 5, keen: 1 }, [
     S(110,3.2,{wide:5.5,on:'gravel'}), B(130,15,2.5,{drop:-1,on:'gravel'}), S(95,11.5,{on:'gravel'}), B(130,14,6,{on:'gravel'}), S(30,7.1,{drop:0,on:'gravel'}), B(90,26,8.3,{on:'gravel'}), B(27,137,16.1,{on:'gravel'}), B(130,-11,5,{drop:1,on:'gravel'}), S(113,14.7,{on:'gravel'}), B(27,-175,21.1,{drop:0}), B(96,41,12.3,{drop:-1}), S(114,16.8), S(114,16.2), S(114,17.6),
     S(114,18.5,{drop:0}), B(87,-18,5.9), B(109,14,6.2), S(36,5.4), B(48,-82,4.9), S(46,1.5,{drop:-1}), B(79,29,2.5), B(100,23,4.8,{drop:0}), S(16,2.2), B(78,39,9.5), S(56,8), B(90,-26,6.2), B(61,-38,4.6), S(116,16.8),
     B(130,-11,6.7), S(36,6.2), B(130,18,3.8), S(46,-2.3), B(130,17,-5.5), S(16,-2.6), B(130,-11,-6.2), S(52,-5.4), B(130,-20,-12.4), S(71,-11.2,{drop:1}), B(130,12,-8.4), S(26,-5.7), B(130,23,-16.5), S(85,-15.7),
     B(130,12,-7.8), S(81,-17.7), B(27,138,-18.3,{drop:0}), S(21,-3.8), B(33,-82,-14.2), S(60,-19.4), S(70,0)
   ]);
-  more('blackbear-trail', 'Black Bear Pass', 'Down the Steps in the first snow of the year. There are a lot of steps.', 'snow', { on: 'scree', calm: 0.86, crumble: 12.5, litter: ['rock'], fallen: 4 }, [
+  more('blackbear-trail', 'Black Bear Pass', 'Down the Steps in the first snow of the year. There are a lot of steps.', 'snow', { on: 'scree', calm: 0.86, crumble: 12.5, litter: ['rock'], fallen: 4, keen: 1 }, [
     S(110,0.9,{wide:5.5,on:'snow'}), B(81,19,0.7,{on:'snow'}), B(27,-126,-4.1,{on:'snow'}), S(28,-4.4,{on:'snow'}), B(130,-14,-7.5,{on:'snow'}), S(43,-8.5,{on:'snow'}), B(130,11,-9.7,{on:'snow'}), S(32,-5.2,{on:'snow'}), B(130,21,-19.7,{on:'snow'}), S(22,-4.8,{on:'snow'}), B(67,55,-13.5,{on:'snow'}), S(39,-6.5,{on:'snow'}), B(130,-23,-13,{on:'snow'}), S(17,-2.9,{on:'snow'}),
     B(126,19,-6.5,{on:'snow'}), B(130,-15,-6.5,{on:'snow'}), S(61,-10.8,{drop:-1,on:'snow'}), B(27,-91,-12.6,{drop:0,on:'snow'}), B(27,103,-13.9,{on:'snow'}), B(27,-127,-14.4,{on:'snow'}), B(27,132,-15.3,{on:'snow'}), S(44,-4.4,{drop:-1,on:'snow'}), B(130,-16,-4.2,{drop:0,on:'snow'}), B(130,-17,-4.8,{on:'snow'}), B(75,31,-6.2,{on:'snow'}), S(72,-13.5), B(130,-13,-7.3,{drop:-1}), S(72,-17.2),
     B(114,-20,-9.4,{drop:0}), S(14,-3.5), B(53,29,-9.8), B(90,-17,-10.4), S(14,-3.9), B(46,48,-11.1), B(27,-127,-18.7), B(62,25,-6.5), B(49,-32,-4.7,{drop:1}), S(14,-1.6), B(54,42,-4.3), B(130,-15,-4.9), S(42,-5.8), B(130,-10,-6.8,{on:'snow'}),
     S(34,-3.8,{on:'snow'}), B(27,160,-23.1,{drop:0,on:'snow'}), B(27,-156,-22,{on:'snow'}), B(130,11,-8.8,{drop:1,on:'snow'}), S(33,-3.9,{on:'snow'}), B(27,153,-21.2,{drop:0,on:'snow'}), B(27,-150,-20.2), S(98,-17.5,{drop:1}), B(130,14,-6.9), B(27,157,-18.6,{drop:-1}), B(78,-20,-4.7), S(60,-8.4,{drop:0}), S(70,0)
   ]);
-  more('slate-trail', 'Slate River', 'Down from Paradise Divide to the water.', 'aspens', { calm: 0.9, crumble: 14.5, litter: ['log', 'rock'], fallen: 4, elk: 1 }, [
+  more('slate-trail', 'Slate River', 'Down from Paradise Divide to the water.', 'aspens', { calm: 0.9, crumble: 14.5, litter: ['log', 'rock'], fallen: 4, elk: 1, keen: 1 }, [
     S(120,-17.8,{wide:5.5}), B(130,-13,-7.7,{drop:1}), S(87,-16.4), S(87,-16.9), B(72,-32,-6.1), B(70,33,-5.2,{drop:0}), S(54,-7.6,{drop:1}), B(130,-12,-5.1), S(43,-5.7,{drop:0}), B(63,-25,-6.6), B(47,33,-7.7), S(43,-8.2), B(37,61,-10.9), B(27,-55,-7.3),
     S(25,-5.2), B(27,123,-12.6), B(31,-123,-11.8), B(103,30,-12.4), B(123,-25,-12.5,{drop:1}), B(120,-26,-14.4), S(22,-3.3), R(46,1,2.5), S(22,-3.3), B(130,-13,-5.8), S(144,-20.7), B(115,27,-12.4), S(16,-2.4), B(64,-36,-4.9),
     B(90,-26,-5.1,{on:'mud'}), B(27,148,-16.4,{drop:0,on:'mud'}), B(93,33,-12.3,{drop:-1,on:'mud'}), S(26,-4.2,{on:'mud'}), B(55,-53,-12.9,{drop:0,on:'mud'}), B(27,-140,-16.7), B(27,148,-18), B(63,36,-6.5), S(23,-3.9), R(44,-1,-2.4), S(22,-3.8), B(82,28,-3.4), B(130,18,-2.8), S(145,-11.1,{drop:-1}),
     B(65,-35,-2.9), B(47,47,-2.9), S(49,-4.8), R(44,1,2.4), S(48,-4.7), S(97,-17.7), S(97,-17.6,{drop:0}), S(70,0)
   ]);
-  more('medano-trail', 'Medano Creek', 'Round the back of the dunes, in and out of the creek.', 'creek', { on: 'sand', calm: 0.95, crumble: 13.5, litter: ['log', 'rock'], fallen: 4 }, [
+  more('medano-trail', 'Medano Creek', 'Round the back of the dunes, in and out of the creek.', 'creek', { on: 'sand', calm: 0.95, crumble: 13.5, litter: ['log', 'rock'], fallen: 4, keen: 1 }, [
     S(110,3.5,{wide:6.5}), B(126,-26,0.8), S(31,-0.4), R(44,-1,-2), S(30,-0.4), B(130,-13,0.3), S(30,1.1), B(27,78,0.8), B(27,-167,6.8), B(125,25,9.9), S(26,3.6), B(68,64,13.7), B(39,-84,10.1), B(41,68,9.6),
     S(16,2.2), B(59,63,5.7), B(102,-23,0.7), S(37,2.1), B(130,10,3.3), S(33,3.1), R(46,1,2.2), S(32,3.1), B(130,-13,4.8), S(24,2.2), B(79,39,1.3,{on:'gravel'}), S(58,-4.6,{on:'gravel'}), B(130,17,-4.3,{on:'gravel'}), B(71,-53,-1.9,{on:'gravel'}),
     B(92,25,1.2,{on:'gravel'}), S(56,0.3), B(130,11,-2.1), S(22,-1.5), R(46,-1,-2.4), S(22,-1.5), B(130,12,-3.2), S(14,-1.2), B(126,-19,-3.3), B(130,16,-2.7), S(57,-4.4), B(45,-34,-3.1), B(65,24,-3.8), S(17,-1.9),
     B(130,-16,-5.3), S(109,-14.5), B(130,-30,-4.3), S(23,0), R(46,1,2.4), S(23,0), B(47,47,-2), B(71,32,-4.2), S(45,-7.3), B(96,-24,-4.2), B(88,-44,-3.3), S(74,-1.4), B(39,39,-0.4), S(60,-1.9),
     S(70,0)
   ]);
-  more('redcone-trail', 'Red Cone', 'Down off the red summit, through the trees, in deep snow.', 'powder', { on: 'snow', calm: 0.93, bare: [378], crumble: 12, litter: ['rock', 'log'], fallen: 4, elk: 1 }, [
+  more('redcone-trail', 'Red Cone', 'Down off the red summit, through the trees, in deep snow.', 'powder', { on: 'snow', calm: 0.93, bare: [378], crumble: 12, litter: ['rock', 'log'], fallen: 4, elk: 1, keen: 1 }, [
     S(110,-5.8,{wide:6}), B(43,-35,-3.2), B(42,36,-3.7), B(27,-164,-16.4), B(73,69,-15.9), B(27,149,-10), B(33,-81,-2.3), B(30,50,-0.8), B(27,-179,-9), B(125,25,-9.7), B(54,54,-11.5), S(56,-13.7), B(130,-18,-8.5), S(76,-17,{on:'powder',half:1}),
     B(122,-25,-13.3), S(27,-3.1,{on:'powder',half:1}), B(130,-10,-4.4), S(44,-4.4,{on:'powder',half:1}), B(130,13,-5), S(27,-3.7,{on:'powder',half:1}), B(130,-22,-8.4), S(86,-3.9), B(130,13,-4.4), S(16,-2.4), B(130,-15,-8.4), S(100,-24), B(130,11,-8.5), S(36,-8.3),
     B(79,29,-8), B(130,15,-7.1), S(158,-23.7,{on:'powder',half:-1}), B(130,-13,-5.6), S(122,-17.7,{on:'powder',half:-1}), B(79,-20,-5.3), B(80,20,-5.5), S(27,-4.1), B(130,-23,-12), S(82,-13.3), B(130,-15,-6.4), S(73,-11), B(130,16,-5.5), S(18,-2.6),
     B(82,19,-5.8), B(48,-32,-5.4), S(43,-5.6), B(103,-15,-5.9), B(54,29,-6.1), S(14,-2.2), B(66,-35,-6), S(113,-18.3), B(27,95,-14.8), S(60,-20.4), S(70,0)
   ]);
-  more('hagerman-trail', 'Hagerman Pass', 'Off the pass on the old railroad grade, in a blizzard.', 'blizzard', { on: 'snow', calm: 0.9, bare: [558], crumble: 12.5, litter: ['rock', 'log'], fallen: 4, elk: 1 }, [
+  more('hagerman-trail', 'Hagerman Pass', 'Off the pass on the old railroad grade, in a blizzard.', 'blizzard', { on: 'snow', calm: 0.9, bare: [558], crumble: 12.5, litter: ['rock', 'log'], fallen: 4, elk: 1, keen: 1 }, [
     S(110,-9.9,{wide:6}), B(94,33,-10.6), S(16,-1.8), B(130,-18,-5.8), B(27,-96,-11.1), B(130,-20,-13), S(76,-8.2), B(130,34,7.1), S(41,4.8), B(50,90,5.8), B(89,-42,-6), B(125,-31,-6,{on:'ice'}), S(160,-14.1,{drop:1,on:'ice'}), B(130,9,-4.4,{drop:0}),
     S(61,-9.4), B(130,16,-6.2), S(18,-2.7,{drop:1}), B(92,-34,-11.3), S(29,-3.9,{drop:0}), B(130,22,-8.8), S(67,-7.3), B(81,19,-6.2), B(31,-86,-10.3,{drop:1}), S(54,-10.5,{drop:0,on:'powder',half:1}), B(76,30,-6.6), B(114,-21,-6.4), B(130,16,-7.2,{drop:1}), S(41,-7.3,{on:'powder',half:1}),
     B(130,-23,-12.6), S(20,-3.3,{drop:0,on:'powder',half:1}), B(32,188,-21.1), S(32,-8.3), B(130,-14,-6.4), S(132,-17.2,{drop:-1}), B(130,17,-6.3), S(94,-19.2), S(94,-14.1,{drop:0}), B(103,-37,-8), B(54,66,-13.5,{drop:-1}), S(26,-4.7), B(98,24,-6.5,{drop:0}), B(39,-71,-9.2),
     S(52,-9.9), B(27,-139,-14), S(60,0), S(70,0)
   ]);
-  more('rubicon-trail', 'Rubicon Springs', 'From the springs, up Cadillac Hill, in the fog.', 'forestfog', { on: 'rock', calm: 0.86, crumble: 13, litter: ['rock', 'log'], fallen: 4, elk: 1 }, [
+  more('rubicon-trail', 'Rubicon Springs', 'From the springs, up Cadillac Hill, in the fog.', 'forestfog', { on: 'rock', calm: 0.86, crumble: 13, litter: ['rock', 'log'], fallen: 4, elk: 1, keen: 1 }, [
     S(110,19.1,{wide:5.5}), B(47,48,9.1), B(31,-67,6.7), B(86,-27,8.5), B(27,134,20.9), B(130,14,10.7,{drop:1}), S(51,17.3,{on:'mud',half:1}), B(31,-67,16.7,{drop:0}), B(72,-52,29.9), S(34,11.6,{on:'mud',half:1}), B(41,-37,8.6), B(33,46,6.1), S(32,3.9), S(24,0,{on:'water'}),
     S(31,3.8), B(66,-24,5.8), B(40,38,6.2), S(23,3.9), B(37,-75,10.7), B(36,42,5.1), S(14,2), B(85,-28,6), S(36,5.5), B(61,49,2.8), S(15,-0.1), B(130,-18,1.1), S(42,3.6), B(130,19,1.6),
     S(33,0.6), B(130,-11,-1.3), S(26,-1.7), B(95,48,2.9), B(71,-43,17), B(50,58,10.2), B(27,105,4.2,{on:'gravel'}), S(15,0.6,{on:'gravel'}), B(54,-42,1.4,{on:'gravel'}), B(27,-114,1.6,{on:'gravel'}), B(27,152,-3.1,{on:'gravel'}), S(31,-0.4), B(28,-53,0.1), B(53,29,1.5),
     S(14,0.8), B(75,31,3.9), B(69,-33,3), B(65,35,-0.6), S(57,-0.7), S(22,0,{on:'water'}), S(57,-0.7), B(89,18,-0.4), B(44,-35,0), B(61,25,0.9), B(32,-47,1.5), S(82,3), S(70,0)
   ]);
-  more('dusy-trail', 'Dusy Ershim', 'Granite, trees, and as far as your headlights go.', 'night', { calm: 0.88, crumble: 14, litter: ['rock', 'log'], fallen: 5, elk: 1 }, [
+  more('dusy-trail', 'Dusy Ershim', 'Granite, trees, and as far as your headlights go.', 'night', { calm: 0.88, crumble: 14, litter: ['rock', 'log'], fallen: 5, elk: 1, keen: 1 }, [
     S(110,-4.7,{wide:5.5}), B(43,-49,-3.6), S(36,-3), B(30,49,-2.6), B(58,-27,-3.5), S(45,-4), B(35,102,-5), B(49,-71,0.6), S(46,1.1), S(24,0,{on:'water'}), S(46,1.1), B(130,-21,5), S(21,1.4), B(66,35,1.3),
     B(50,-45,0.5), S(15,0.1), B(27,116,1.9), B(130,-17,0.6,{on:'rock'}), S(37,-0.9,{on:'rock'}), B(85,-36,-5.3,{on:'rock'}), B(93,49,-5.7,{on:'rock'}), S(51,1.9,{on:'rock'}), B(130,-33,4.8,{on:'rock'}), S(111,-5.4,{on:'rock'}), B(65,46,-5.6), S(24,-2.5), B(130,-13,-6.8), S(65,-12.3),
     B(130,-23,-15.3), S(23,-2.8), S(24,0,{on:'water'}), S(23,-2.8), B(28,-75,-4.4), B(27,86,-7.4), B(27,-36,-7.4), B(27,58,-12.2), S(61,-20.7), B(130,-13,-13.3), S(39,-13.3), B(130,-14,-13), S(56,-14.4), B(130,-15,-6.8),

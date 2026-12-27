@@ -229,8 +229,8 @@ window.HOT_SIM = (function () {
       else if (gap < 12 + v * 1.6 && Math.abs(o.x - x) < need) { var left = o.x - need, right = o.x + need; x = left < -w + 0.8 ? right : right > w - 0.8 ? left : Math.abs(left - t.x) < Math.abs(right - t.x) ? left : right; if (gap < 30 && Math.abs(o.x - t.x) < need) top = Math.min(top, 9 + gap * 0.3); }
     }
     if (honk && !this.told['h' + t.i]) { this.honk(t.i, true); }
-    // Boost in one go down a straight, not in dribbles
-    if (t.burn && (t.heat > 0.9 || lim < t.v + 2) || t.boil) t.burn = false; else if (!t.burn && t.heat < 0.12 && lim > K.boost + 6 && this.time > 1.5) t.burn = true;
+    // Boost in one go down a straight, not in dribbles. Real trails have few straights, so there (keen) it's out of bends and up hills too.
+    if (t.burn && (t.heat > 0.9 || lim < t.v + 2) || t.boil) t.burn = false; else if (!t.burn && this.time > 1.5 && (t.heat < 0.12 && lim > K.boost + 6 || this.stage.keen && t.heat < 0.5 && lim > t.v + 6)) t.burn = true;
     var held = top < K.top * t.pace - 0.1 && top < lim - 0.1;
     return { steer: this.aim(t, x, look), brake: t.v > (t.burn && !held ? lim : Math.max(top, Math.min(lim, t.v - 0.8))) + 1.2, gas: t.v < top + 0.4 || t.burn && !held, push: !!t.burn && !held && !how.steady && Math.abs(t.slip) < 0.2 };
   };

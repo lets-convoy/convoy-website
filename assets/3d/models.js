@@ -442,8 +442,16 @@
     return (cache[key] = {
       body: body, cab: seat.cab, eye: seat.eye, wheel: w, wheels: wheels,
       steer: { mesh: steering(name === 'slate' ? LOW : name === 'ochre' ? SLATE : DARK), at: [EYE_X, seat.eye[1] - 0.41, seat.eye[2] - 0.48], tilt: -0.45 },
-      gauge: seat.gauge, size: size(all)
+      gauge: seat.gauge, size: size(all), pipe: back(body)
     });
+  }
+  // How far back the bodywork goes, for fire out of the exhausts
+  function back(m) { var z = 0; for (var i = 2; i < m.v.length; i += 3) z = Math.max(z, m.v[i]); return z; }
+  // Fire out of both exhausts, pointing back from z = 0. The pale middle sticks out furthest, since it's mostly seen from behind.
+  function flame() {
+    if (cache.flame) return cache.flame;
+    function tongue(r, l, col) { return turnX(lathe([[-0.05, r * 0.6], [l * 0.25, r], [l, 0]], 6, col), Math.PI / 2); }
+    return (cache.flame = both(move(merge(tongue(0.36, 1.3, '#E8622C'), tongue(0.25, 1.6, '#F0A03C'), tongue(0.14, 1.9, '#FFF4C4')), 0.55, 0.62, 0)));
   }
 
   // ---- Scenery ----
@@ -633,5 +641,5 @@
     return (cache.arch = out);
   }
 
-  window.CONVOY_MODELS = { truck: truck, thing: thing, arch: finish };
+  window.CONVOY_MODELS = { truck: truck, flame: flame, thing: thing, arch: finish };
 })();
