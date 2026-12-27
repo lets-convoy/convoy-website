@@ -46,7 +46,15 @@ async function until(p, test, words, ms) {
   await until(host, () => document.querySelectorAll('#crew li').length === 3, 'both join');
   await host.locator('#maps button').nth(2).click();
   await a.evaluate(() => { window.FLAKY = 3; });
-  await host.click('#again');
+  // Guests say they're ready, then the host can start
+  const ready = async g => { await until(g, () => !!document.getElementById('ready') && document.getElementById('ready').offsetWidth > 0 && document.getElementById('ready').textContent === 'Ready', 'a guest can say they’re ready'); await g.click('#ready'); };
+  const go = async () => { await until(host, () => !document.getElementById('again').disabled, 'the host can start once everyone’s ready'); await host.click('#again'); };
+  check(await host.evaluate(() => document.getElementById('again').disabled), 'the guests hold up the start');
+  for (const g of [a, b]) await ready(g);
+  await a.setViewportSize({ width: 320, height: 568 }); await host.setViewportSize({ width: 568, height: 320 }); await wait(300);
+  for (const [g, n] of [[a, 'a guest’s small phone'], [host, 'the host’s small phone sideways']]) { check(await g.evaluate(() => document.documentElement.scrollWidth <= innerWidth), n + ': the lobby fits'); if (process.argv[2]) await g.screenshot({ path: process.argv[2] + '/lobby-' + g.viewportSize().width + '.png' }); }
+  check(await host.evaluate(() => document.getElementById('again').getBoundingClientRect().bottom <= innerHeight), 'Start needs no scrolling');
+  await go();
   for (const [g, n] of [[host, 'host'], [a, 'A'], [b, 'B']]) await until(g, () => ROCKFALL_GAME.state === 'playing' && ROCKFALL_GAME.sim.map === 'ophir', n + ' starts on the host’s mountain');
   for (const g of [host, a, b]) await g.evaluate(() => ROCKFALL_GAME.act());
   await until(a, () => { const n = ROCKFALL_GAME.net; return Object.keys(n.all).length === 3 && Object.values(n.all).every(p => p.y > -900); }, 'a guest sees all three boulders');
@@ -64,7 +72,7 @@ async function until(p, test, words, ms) {
   check(await scores(host) === await scores(a), 'they agree on the scores: ' + await scores(host));
   await wait(1100); await host.click('#again');
   await until(host, () => document.querySelectorAll('#crew li').length === 2, 'back to the crew');
-  await host.click('#again');
+  await a.click('#again'); await ready(a); await go();
   for (const [g, n] of [[host, 'host'], [a, 'A']]) await until(g, () => ROCKFALL_GAME.state === 'playing' && ROCKFALL_GAME.sim.wrecked === 0 && ROCKFALL_GAME.sim.phase === 'aim', n + ' starts a second round');
   await host.close();
   await until(a, () => ROCKFALL_GAME.state === 'lobby', 'the guest is told the host has gone', 40000);

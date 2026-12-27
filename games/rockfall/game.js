@@ -66,8 +66,8 @@
   }
   function start() {
     SOUND.wake(); fullScreen();
-    if (state === 'lobby') { if (room.on === 'lobby' && room.hosting) startCrew(); return; }
-    if (state === 'over' && net) { net = null; room.lobby(); return; }
+    if (state === 'lobby') { if (room.on === 'lobby' && room.hosting && room.ready()) startCrew(); return; }
+    if (state === 'over' && net) { net = null; if (room.hosting) room.lobby(); else room.again(); return; }
     if (state === 'handover') { begin(map); return; }
     if (state === 'paused') { resume(); return; }
     turn = 0; results = []; begin(map);
@@ -115,7 +115,7 @@
       if (END) END.show({ score: net.mine.score, wrecked: net.mine.wrecked, total: net.mine.total, map: map, record: net.record });
     }
     var title = waiting ? money(net.mine.score) : rows.length > 1 && rows[0].score === rows[1].score ? 'A tie' : rows[0].n === net.me ? 'You win' : rows[0].name + ' wins';
-    panel(title, waiting ? 'Waiting for the others.' : room.hosting ? '' : 'The host picks the next mountain.', { results: true, again: !waiting && room.hosting ? 'Back to the crew' : '', leave: 'Leave game', share: !waiting && !!END });
+    panel(title, waiting ? 'Waiting for the others.' : room.hosting ? '' : 'The host picks the next mountain.', { results: true, again: waiting ? '' : 'Back to the crew', leave: 'Leave game', share: !waiting && !!END });
     list(rows);
   }
   function startCrew() {
@@ -304,7 +304,7 @@
   });
   map = SIM.MAPS.hasOwnProperty(load('map')) ? load('map') : 'imogene';
   if (window.CONVOY_ROOM) room = window.CONVOY_ROOM({
-    game: 'rockfall', name: 'Rockfall', version: 1, most: 4, box: $('room'), colors: COLORS, place: 'boulder',
+    game: 'rockfall', name: 'Rockfall', version: 1, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
     show: function (v) { if (v.part === 'lobby' || v.part === 'choose' || v.title) { if (state === 'playing' || state === 'paused') stats('end', 'left'); if (!room.hosting || v.part === 'lobby') net = null; lobby(v); } },
     message: hear, took: function (n) { if (net && net.all[n]) { net.all[n].done = false; net.heard[n] = 0; } }, left: gone, away: function () {},
     hostAway: function () { say('The host’s page is in the background', 4); },
