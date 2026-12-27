@@ -2,7 +2,7 @@
 //   var D = HOT_DRAW.create(canvas, { keep })    or null without WebGL
 //   D.stage(stage, road)       builds the country, which takes a moment
 //   D.tick(sim, dt)            dust, bouncing and falling
-//   D.draw(sim, views, o)      views: [{ player, truck, x, y, w, h }] in CSS pixels. o: { calm, time, mirror }
+//   D.draw(sim, views, o)      views: [{ player, truck, x, y, w, h }] in CSS pixels. o: { calm, time, mirror, kmh }. Leaves v.dial: where to write the speed
 window.HOT_DRAW = (function () {
   'use strict';
   var GL = window.CONVOY_GL, M = GL.M, SIM = window.HOT_SIM, LAND = window.CONVOY_LAND, MODELS = window.CONVOY_MODELS, FLY = 0.5;
@@ -11,7 +11,7 @@ window.HOT_DRAW = (function () {
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   function create(canvas, how) {
-    var R = GL.create(canvas, how && how.keep), land = null, road = null, stage = null, W = 1, H = 1, ratio = 1, puffs = [], looks = [], at = {}, models = {}, needle = null, arch = null, extra = [];
+    var R = GL.create(canvas, how && how.keep), land = null, road = null, stage = null, W = 1, H = 1, ratio = 1, puffs = [], looks = [], at = {}, models = {}, needle = null, faces = null, arch = null, extra = [];
     if (!R) return null;
         function model(t) { var k = t.kind.id + (t.paint || ''); return models[k] || (models[k] = MODELS.truck(t.kind.id, t.paint)); }
     function solid(mesh) { GL.prepare(mesh, LAND.GLOW); return mesh; }
@@ -19,6 +19,7 @@ window.HOT_DRAW = (function () {
     function build(st, rd) {
       if (land) { land.items.concat(land.foam).forEach(function (i) { R.free(i.mesh); }); Object.keys(land.slabs).forEach(function (k) { R.free(land.slabs[k].mesh); R.free(land.slabs[k].pit); }); Object.keys(land.shards).forEach(function (k) { land.shards[k].forEach(function (p) { R.free(p.mesh); }); }); Object.keys(land.holes).forEach(function (k) { R.free(land.holes[k].lid); R.free(land.holes[k].walls); }); } // Six stages of hills would fill a phone
       stage = st; road = rd; land = LAND.build(st, rd, MODELS); puffs = []; looks = []; R.night(!!land.look.night);
+      faces = faces || { heat: solid(MODELS.gauge()), mph: solid(MODELS.gauge(10)), kmh: solid(MODELS.gauge(8)) };
       arch = solid(MODELS.arch()); needle = needle || { v: [-0.09, -1, 0, 0.09, -1, 0, 0, 1, 0], c: ['#22333F'], plain: true };
       extra = [place(arch, rd.finish, 0, 0)]; [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), rd.start, side * (rd.get('w', rd.start) + 0.7), 0); f.s = rd.start; extra.push(f); });
       [[-14, 'tent'], [-11.5, 'campfire'], [15, 'tent'], [-19, 'cabin']].forEach(function (c, i) { extra.push(place(solid(MODELS.thing(c[1])), rd.finish + 30 + i * 12, c[0], c[0] < 0 ? 1.2 : -1.2)); });
@@ -221,8 +222,17 @@ window.HOT_DRAW = (function () {
       var c = camera({ x: m.eye[0], y: m.eye[1], z: m.eye[2], yaw: yaw, pitch: -0.03, roll: 0, near: 0.06 }, w, h, fov, 20); c.from = -1; c.over = 0.01; c.haze = GL.rgb('#111B22'); c.thick = L.night ? 0.42 : 0; c.line = '#FBF6EA'; if (L.line === '#7390A0') c.line = L.line; c.wide = 1.5;
       R.night(false); solid(m.cab); solid(m.steer.mesh); items.push({ mesh: m.cab, at: a });
       items.push({ mesh: m.steer.mesh, at: M.mul(a, M.mul(M.pose(m.steer.at[0], m.steer.at[1], m.steer.at[2], 0, m.steer.tilt, 0), M.pose(0, 0, 0, 0, 0, t.steer * 1.9))) });
-      var hot = t.boil ? 1 + Math.sin(o.time * 40) * 0.03 : t.heat, turn = mix(-2.356, 2.356, hot);
-      items.push({ mesh: needle, line: false, at: M.mul(a, M.mul(M.pose(m.gauge.at[0], m.gauge.at[1], m.gauge.at[2] + 0.012, 0, 0, turn), M.mul(scale(m.gauge.r * 0.45), M.pose(0, 0.75, 0)))) });
+      // Speed on the left, heat on the right. An upright phone sees less of the dash, so there they're smaller and closer.
+      var g = m.gauge, sees = Math.tan((h > w ? 78 : 62) * Math.PI / 360) * w / h * (m.eye[2] - g.at[2]), big = Math.min(1.12, sees * 0.27 / g.r), apart = Math.min(v.snug ? 0.162 : g.apart, sees - g.r * 1.2 * big), high = g.at[1] + (h > w ? 0.018 : 0); // Clear of the wheel
+      function gauge(face, x, full) {
+        items.push({ mesh: face, at: M.mul(a, M.mul(M.pose(x, high, g.at[2]), scale(big))) });
+        items.push({ mesh: needle, line: false, at: M.mul(a, M.mul(M.pose(x, high, g.at[2] + 0.012, 0, 0, mix(-2.356, 2.356, full)), M.mul(scale(g.r * big * 0.45), M.pose(0, 0.75, 0)))) });
+      }
+      gauge(faces.heat, g.at[0] + apart, t.boil ? 1 + Math.sin(o.time * 40) * 0.03 : t.heat);
+      gauge(o.kmh ? faces.kmh : faces.mph, g.at[0] - apart, clamp(t.v / 44.704, 0, 1.03)); // 100 mph, and as good as 160 km/h
+      // Where its number goes on the page, since the drawing can't write
+      var p = M.mul(c.see, M.mul(a, M.pose(g.at[0] - apart, high, g.at[2]))), n = p[15];
+      v.dial = { x: (p[12] / n + 1) / 2 * v.w, y: (1 - p[13] / n) / 2 * v.h, r: g.r * big / (m.eye[2] - g.at[2]) / Math.tan(fov / 2) * v.h / 2 };
       R.solid(items, c); R.night(!!L.night);
     }
     function scale(k) { var m = M.make(); m[0] = m[5] = m[10] = k; return m; }

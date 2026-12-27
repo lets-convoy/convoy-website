@@ -107,6 +107,8 @@ Play together, then Host a game, gives a join code and an invite link. Everyone 
 
 The plate in the corner shows your place, the time since the start line to a tenth, and how far is left. When you're home, it stops at your time.
 
+The dash has two gauges: speed on the left, with the number inside, and engine heat on the right. `draw.js` draws both and leaves `v.dial`, where `game.js` writes the number. The speed gauge ends at 100 mph or 160 km/h, which are nearly the same, so one needle suits both.
+
 Speeds are in mph, and distances in feet and miles. The Units button on the start and pause screens changes them to km/h, meters and kilometers. It's remembered. The rules only use meters and seconds.
 
 ## Controls

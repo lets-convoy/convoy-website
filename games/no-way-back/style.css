@@ -33,19 +33,16 @@ kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--night); color
 .track b { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; box-shadow: 0 0 0 2px var(--pale); }
 .track .mine { z-index: 1; width: 22px; height: 22px; margin: -11px 0 0 -11px; box-shadow: 0 0 0 3px var(--pale), 0 0 0 6px var(--night); }
 .track .friend { box-shadow: 0 0 0 2px var(--pale), 0 0 0 4px var(--night); }
-.heat { height: 9px; margin-top: 3px; border-radius: 5px; background: #D9CDB2; overflow: hidden; }
-.heat i { display: block; height: 100%; width: 0; background: var(--ochre); }
-.hot .heat i, .hot > i { background: var(--red) !important; }
-.speed .heat { width: 5.5rem; height: 12px; margin-top: 5px; }
+.hot > i { background: var(--red) !important; }
 .mirror { position: absolute; box-shadow: 0 0 0 4px var(--night); border-radius: 8px; outline: 8px solid transparent; }
 .call { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 0.6rem; padding: 0.25rem 0.9rem 0.3rem 0.6rem; white-space: nowrap; font-weight: 700; font-size: 1.25rem; }
 .call svg { width: 38px; height: 38px; }
 .call small { font-size: 1rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .call.hard { background: var(--red); color: var(--pale); }
 .big { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font-size: clamp(3rem, 14vmin, 7rem); font-weight: 800; line-height: 1; color: var(--night); -webkit-text-stroke: 10px var(--pale); paint-order: stroke fill; }
-.speed { position: absolute; right: var(--right); bottom: var(--bottom); padding: 0.2rem 0.75rem 0.3rem; line-height: 1; text-align: center; }
-.speed b { display: block; font-size: 1.75rem; font-weight: 800; min-width: 2.2ch; font-variant-numeric: tabular-nums; }
-.speed span { font-size: 0.9375rem; }
+.speed { position: absolute; left: 0; top: 0; line-height: 0.8; text-align: center; will-change: transform; }
+.speed b { display: block; font-weight: 800; font-variant-numeric: tabular-nums; }
+.speed span { display: block; margin-top: 0.15em; font-size: 0.5em; font-weight: 700; white-space: nowrap; }
 .buttons { position: absolute; top: var(--top); right: var(--right); display: flex; gap: 0.5rem; }
 .buttons button { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; background: var(--pale); color: var(--night); box-shadow: 0 0 0 3px var(--night); }
 #mute .off, #mute[aria-pressed="true"] .on { display: none; }
@@ -100,9 +97,6 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 .menu #huds, .menu .buttons, .busy #tip, .busy #touch, .menu #touch, .busy .call, .busy .big { visibility: hidden; }
 @media (min-width: 1000px) { .menu #panel { margin-left: 6vw; } }
 @media (hover: none) and (pointer: coarse) { kbd, #keys { display: none !important; } }
-/* On a phone the speed sits under the buttons at the top, clear of both thumbs, and Boost shows the heat */
-@media (hover: none) and (pointer: coarse) { .speed { bottom: auto; top: calc(var(--top) + 3.9rem); padding: 0.2rem 0.4rem 0.25rem; } .speed b { font-size: 1.375rem; min-width: 2.1ch; } .speed span { font-size: 0.8125rem; } .speed .heat { display: none; } }
-@media (hover: none) and (pointer: coarse) and (orientation: portrait) { .speed { top: calc(var(--top) + 6.2rem); } }
 
 /* Night: dark plates with cream edges */
 .dark .hud .plate, .dark .buttons button { background: var(--night); color: var(--cream); box-shadow: 0 0 0 3px var(--cream); }

@@ -89,7 +89,7 @@
   // One set of dials for each driver on this screen
   function hud(v) {
     var h = v.hud = make('div', 'hud'), q = function (c, html, in_) { var e = make('div', c, html); (in_ || h).appendChild(e); return e; };
-    v.clock = q('clock plate', '<b></b><time></time><span></span>'); v.mirrorBox = q('mirror'); v.call = q('call plate', '<i></i><span></span><small></small>'); v.big = q('big'); v.speed = q('speed plate', '<b></b><span></span><div class="heat"><i></i></div>'); v.list = q('track'); v.call.hidden = true;
+    v.clock = q('clock plate', '<b></b><time></time><span></span>'); v.mirrorBox = q('mirror'); v.call = q('call plate', '<i></i><span></span><small></small>'); v.big = q('big'); v.speed = q('speed', '<b></b><span></span>'); v.list = q('track'); v.call.hidden = true;
     // The whole stage as a line: who's where, and how much of the road is gone
     v.gone = make('i', 'gone'); v.list.appendChild(v.gone);
     v.rows = s.trucks.map(function (t, i) { var e = make('b', i === v.truck ? 'mine' : ''); e.style.background = PAINTS[paints[i]][1]; v.list.appendChild(e); return e; });
@@ -101,6 +101,7 @@
     D.size(w, h, Math.min(sharp, window.devicePixelRatio || 1)); var n = views.length, wide = w > h;
     views.forEach(function (v, i) {
       v.x = n > 1 && wide ? Math.round(i * w / 2) + (i ? 2 : 0) : 0; v.y = n > 1 && !wide ? Math.round(i * h / 2) + (i ? 2 : 0) : 0; v.w = n > 1 && wide ? Math.floor(w / 2) - 2 : w; v.h = n > 1 && !wide ? Math.floor(h / 2) - 2 : h;
+      v.snug = touch.matches && w > h && h < 370; // Between the thumbs on a small phone
       if (!v.hud) return;
       v.hud.style.cssText = 'left:' + v.x + 'px;top:' + v.y + 'px;width:' + v.w + 'px;height:' + v.h + 'px'; v.hud.classList.toggle('half', n > 1);
       // Between the clock and the buttons if there's room, or else under the row of trucks
@@ -110,6 +111,12 @@
       if (!i) root.style.setProperty('--tip', v.y + top + mh + (v.h < 520 ? 58 : 82) + 'px');
     });
   }
+  // The number sits in the open bottom of the speed gauge, and shakes with the dash
+  function dial(v) {
+    if (!v.speed) return; v.speed.hidden = !v.inside; if (!v.inside || !v.dial) return; var d = v.dial, size = Math.round(d.r * 0.5);
+    if (v.dialSize !== size) { v.dialSize = size; v.speed.style.fontSize = size + 'px'; v.speed.lastChild.hidden = size < 17; }
+    v.speed.style.transform = 'translate(' + d.x.toFixed(1) + 'px,' + (d.y + d.r * 0.2).toFixed(1) + 'px) translateX(-50%)';
+  }
   function dials() {
     if (!s) return;
     views.forEach(function (v) {
@@ -117,7 +124,7 @@
       v.hud.classList.toggle('hurry', close); text(v.clock.firstChild, t.out ? 'Out' : NTH[place]);
       v.clock.children[1].hidden = !!t.out; text(v.clock.children[1], tenths(t.home || s.time));
       text(v.clock.lastChild, t.home ? 'home in ' + minutes(t.home, true) : t.out ? 'fell with the road' : close ? 'road gone ' + short(Math.max(0, gone), 5) + ' back' : 'of 5, ' + long(toGo) + ' to go');
-      text(v.speed.firstChild, speed(t.v)); text(v.speed.children[1], miles() ? 'mph' : 'km/h'); v.speed.querySelector('i').style.width = Math.round(t.heat * 100) + '%'; v.speed.classList.toggle('hot', !!t.boil);
+      text(v.speed.firstChild, speed(t.v)); text(v.speed.children[1], miles() ? 'mph' : 'km/h');
       if (v === views[0]) { $('t-boost').style.setProperty('--heat', Math.round(t.heat * 100) + '%'); $('t-boost').classList.toggle('hot', !!t.boil); }
       v.gone.style.width = part(s.front) + '%'; v.rows.forEach(function (e, i) { e.style.left = part(s.trucks[i].s) + '%'; e.hidden = !!s.trucks[i].out; e.classList.toggle('friend', !!net && i !== v.truck && line.person(i)); });
       // The next thing on the road, a few seconds ahead. What's in the way is called late, and a fall only once it starts to go.
@@ -393,7 +400,7 @@
     requestAnimationFrame(frame); var dt = last ? Math.min(net ? 0.5 : 0.1, (now - last) / 1000) : 0; last = now; clock += dt;
     room.beat(dt); if (state === 'playing') advance(dt); else if (state === 'done') wait(dt); else if (state === 'menu' || state === 'lobby') play(dt);
     line.wire(dt, state !== 'playing'); views.forEach(function (v) { if (s.players[v.player]) v.truck = s.players[v.player].truck; });
-    if (state !== 'paused' || layout.stale) between(owed / SIM.STEP, function () { line.smooth(function () { D.draw(s, views, { calm: still.matches, time: s.time, dt: dt }); }); views.forEach(function (v) { if (v.mirrorBox && v.mirrorBox.hidden === !!v.inside) v.mirrorBox.hidden = !v.inside; }); }); measure(dt);
+    if (state !== 'paused' || layout.stale) between(owed / SIM.STEP, function () { line.smooth(function () { D.draw(s, views, { calm: still.matches, time: s.time, dt: dt, kmh: !miles() }); }); views.forEach(function (v) { if (v.mirrorBox && v.mirrorBox.hidden === !!v.inside) v.mirrorBox.hidden = !v.inside; dial(v); }); }); measure(dt);
   }
   // Steps and frames don't line up, so what's drawn is part of the way from the last step to this one. Otherwise the road judders.
   var LERP = ['s', 'x', 'y', 'head'];
