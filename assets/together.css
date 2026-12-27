@@ -16,7 +16,8 @@
 .room #crew svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 /* As tall as a finger needs, without making the row any taller */
 .room .room-remove { min-width: 44px; margin: -0.5rem -0.9rem -0.5rem -0.3rem; padding: 0; display: flex; align-items: center; justify-content: center; background: none; color: inherit; }
-.room .room-remove.sure { margin-right: -0.4rem; padding: 0 0.5rem; color: #FBF6EA; background: #A3352A; }
+.room .room-remove.sure { margin: -0.5rem -0.9rem -0.5rem 0.2rem; padding: 0 0.5rem; color: #FBF6EA; background: #A3352A; }
 .room .room-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .room #crew-ready { margin: 0 0 0.6rem; }
 .room-go:disabled { opacity: 0.4; cursor: default; }
+@media (max-height: 520px) and (orientation: landscape) { .room #crew-ready { margin: 0 0 0.3rem; } }

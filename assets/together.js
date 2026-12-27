@@ -302,7 +302,7 @@ window.CONVOY_ROOM = function (o) {
   function mine(n) { var one = room.players[n || 0], list = []; if (one) room.players.forEach(function (s, i) { if (s && !s.gone && s.id === one.id) list.push(i); }); return list; }
   function toLobby() {
     room.on = 'lobby'; wait = 0; room.players = []; room.computers = Math.min(room.computers, o.most - room.seats.length);
-    show({ part: 'lobby', title: 'Invite friends', start: true, back: 'Leave game', note: 'Send them the link, or tell them the code. Friends can’t join while you’re in another app, so come back here after.' });
+    show({ part: 'lobby', title: 'Invite friends', start: true, back: 'Leave game', note: room.seats.some(function (s) { return s.id !== null; }) ? '' : 'Send them the link, or tell them the code. Friends can’t join while you’re in another app, so come back here after.' }); // Once one has made it, the rest fits a phone on its side
     var full = room.seats.length + room.computers >= o.most; invite.hidden = false; theCode.textContent = room.code; copy.hidden = !NET.link(); set.hidden = true; crew();
     computer.hidden = !o.computers || full && !room.computers; computer.textContent = full ? 'No ' + o.computers + 's' : 'Add a ' + o.computers;
   }
@@ -314,7 +314,7 @@ window.CONVOY_ROOM = function (o) {
   function crew() {
     wait = 0; var words = names(kinds(), owners(), 0), slow = notReady(), friends = room.seats.some(function (s) { return s.id !== null; });
     crewList(words, said(), room.seats); status.hidden = !friends;
-    status.textContent = slow.length ? 'You can start once ' + and(slow.map(function (s) { return words[room.seats.indexOf(s)]; })) + (slow.length > 1 ? ' are' : ' is') + ' ready.' : 'Everyone’s ready.';
+    status.textContent = slow.length ? 'Waiting for ' + and(slow.map(function (s) { return words[room.seats.indexOf(s)]; })) + '.' : 'Everyone’s ready.';
     if (o.go) o.go.disabled = slow.length > 0;
   }
   // The first press asks, because on a phone it's easy to press by mistake. A second one just after is the same slip.

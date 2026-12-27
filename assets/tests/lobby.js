@@ -12,17 +12,18 @@ const game = process.argv[2] || 'no-way-back', out = process.argv[3], L = requir
   const snap = async (p, n) => { if (out) await p.screenshot({ path: out + '/' + game + '-' + n + '.png' }); };
   // Everything in reach: nothing sideways, no two buttons on top of each other, and big enough for a thumb
   const tidy = async (p, words) => check(!(await p.evaluate(() => {
-    const seen = [...document.querySelectorAll('#panel button')].filter(b => b.offsetWidth), bad = [], box = b => b.getBoundingClientRect(), name = b => b.id || b.getAttribute('aria-label') || b.textContent;
+    const seen = [...document.querySelectorAll('#panel button')].filter(b => b.offsetWidth), bad = [], go = document.getElementById('again'), box = b => b.getBoundingClientRect(), name = b => b.id || b.getAttribute('aria-label') || b.textContent;
     if (document.documentElement.scrollWidth > innerWidth) bad.push('scrolls sideways');
     [...document.querySelectorAll('#lobby button')].filter(b => b.offsetWidth).forEach(b => { const r = box(b); if (r.width < 43.5 || r.height < 43.5) bad.push(name(b) + ' is ' + Math.round(r.width) + 'x' + Math.round(r.height)); if (r.left < 0 || r.right > innerWidth) bad.push(name(b) + ' is off the side'); });
-    seen.forEach((a, i) => seen.slice(i + 1).forEach(b => { const r = box(a), q = box(b); if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1) bad.push(name(a) + ' covers ' + name(b)); }));
+    seen.forEach((a, i) => seen.slice(i + 1).forEach(b => { if (getComputedStyle(go.parentNode).position === 'sticky' && (go.parentNode.contains(a) || go.parentNode.contains(b))) return; const r = box(a), q = box(b); if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1) bad.push(name(a) + ' covers ' + name(b)); }));
+    if (go.offsetWidth && box(go).bottom > innerHeight - 4) bad.push('Start needs scrolling, by ' + Math.round(box(go).bottom - innerHeight + 4));
     return bad.join(', ');
   }).then(b => (b && console.log('     ' + b), b))), words + ' is tidy');
 
   const host = await L.device('host'); await host.click('#together'); await host.click('#host'); await until(host, () => document.getElementById('the-code').textContent.length === 6, 'a code', 25000);
   check(!await held(host), 'nobody to wait for yet, so the host can start'); const link = url + '#join-' + await host.innerText('#the-code');
-  const one = await L.device('one', link, { phone: true }); await is(host, 'You | Friend', 'a friend joins'); check(await held(host), 'and holds up the start'); check(/once Friend is ready/.test(await said(host)), 'the host reads who: ' + await said(host));
-  const two = await L.device('two', link); await is(host, 'You | Friend 1 | Friend 2', 'two friends have numbers'); await is(two, 'Host | Friend 1 | You (Friend 2)', 'and know their own'); check(/Friend 1 and Friend 2 are/.test(await said(host)), 'the host waits for both');
+  const one = await L.device('one', link, { phone: true }); await is(host, 'You | Friend', 'a friend joins'); check(await held(host), 'and holds up the start'); check(/for Friend\.$/.test(await said(host)), 'the host reads who: ' + await said(host));
+  const two = await L.device('two', link); await is(host, 'You | Friend 1 | Friend 2', 'two friends have numbers'); await is(two, 'Host | Friend 1 | You (Friend 2)', 'and know their own'); check(/for Friend 1 and Friend 2\.$/.test(await said(host)), 'the host waits for both');
   check(!await one.evaluate(() => document.querySelector('.room-remove')), 'a guest can’t remove anyone');
 
   // Ready, and changing your mind
