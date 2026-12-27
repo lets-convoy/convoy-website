@@ -332,8 +332,8 @@
   // The two gauges on the dash, around the origin: how hot the engine is, and the speed with a mark at each step.
   // The renderer places them and draws their needles, at 225° - 270° * how full (counter-clockwise from +x).
   var GAUGE = 0.064;
-  // The GPS unit's case, one across and one high, so the drawing can stretch it to fit. The page writes its screen.
-  function gps() { return box(-0.5, 0.5, -0.5, 0.5, -0.03, 0, DARK); }
+  // The housing of a warning light on the dash, one from middle to edge, so the drawing can size it. The page lights it.
+  function lamp() { return cylZ(1, 0.03, 20, DARK); }
   function gauge(steps) {
     var at = [0, 0, 0], r = GAUGE, out = move(cylZ(r * 1.16, 0.02, 12, DARK), at[0], at[1], at[2] - 0.018);
     function ring(r0, r1, from, to, steps, col, z) {
@@ -648,5 +648,5 @@
     return (cache.arch = out);
   }
 
-  window.CONVOY_MODELS = { truck: truck, flame: flame, thing: thing, arch: finish, gauge: gauge, gps: gps };
+  window.CONVOY_MODELS = { truck: truck, flame: flame, thing: thing, arch: finish, gauge: gauge, lamp: lamp };
 })();

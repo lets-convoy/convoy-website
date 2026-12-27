@@ -35,13 +35,10 @@ kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--night); color
 .track .friend { box-shadow: 0 0 0 2px var(--pale), 0 0 0 4px var(--night); }
 .hot > i { background: var(--red) !important; }
 .mirror { position: absolute; box-shadow: 0 0 0 4px var(--night); border-radius: 8px; outline: 8px solid transparent; }
-.call { position: absolute; left: 0; top: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; align-content: center; column-gap: 0.35em; overflow: hidden; border-radius: 0.3em; background: var(--pale); font-weight: 700; line-height: 1; text-align: center; will-change: transform; }
-.call i, .call svg { display: block; width: 1.8em; height: 1.8em; }
-.call small { font-size: 1em; font-variant-numeric: tabular-nums; } .call small:empty { display: none; }
-.call span { flex: 0 0 100%; text-wrap: balance; }
-.call.brief small, .call.brief span { font-size: 1.2em; }
-.call.hard { background: var(--red); color: var(--pale); }
-.dark .call { background: var(--night); color: var(--cream); }
+.lights { position: absolute; left: 0; top: 0; display: flex; justify-content: space-between; will-change: transform; }
+.lights i { display: grid; place-items: center; width: 0.86em; height: 0.86em; margin: 0.07em; border-radius: 50%; background: #1B2933; color: #34454F; }
+.lights svg { display: block; width: 0.56em; height: 0.56em; }
+.lights .on { box-shadow: 0 0 0.16em currentColor; } .lights .hazard.on { background: #3E1512; color: #FF5B45; } .lights .way.on { background: #3C5361; color: #FFFFFF; }
 .big { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font-size: clamp(3rem, 14vmin, 7rem); font-weight: 800; line-height: 1; color: var(--night); -webkit-text-stroke: 10px var(--pale); paint-order: stroke fill; }
 .speed { position: absolute; left: 0; top: 0; line-height: 0.8; text-align: center; will-change: transform; }
 .speed b { display: block; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -103,7 +100,7 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 
 /* Night: dark plates with cream edges */
 .dark .hud .plate, .dark .buttons button { background: var(--night); color: var(--cream); box-shadow: 0 0 0 3px var(--cream); }
-.dark .mirror { box-shadow: 0 0 0 4px var(--cream); } .dark .call.hard, .dark .hud.hurry .clock { background: var(--red); }
+.dark .mirror { box-shadow: 0 0 0 4px var(--cream); } .dark .hud.hurry .clock { background: var(--red); }
 .dark .big { color: var(--cream); -webkit-text-stroke-color: var(--night); }
 .dark #tip { background: var(--cream); color: var(--night); }
 

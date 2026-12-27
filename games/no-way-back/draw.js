@@ -19,7 +19,7 @@ window.HOT_DRAW = (function () {
     function build(st, rd) {
       if (land) { land.items.concat(land.foam).forEach(function (i) { R.free(i.mesh); }); Object.keys(land.slabs).forEach(function (k) { R.free(land.slabs[k].mesh); R.free(land.slabs[k].pit); }); Object.keys(land.shards).forEach(function (k) { land.shards[k].forEach(function (p) { R.free(p.mesh); }); }); Object.keys(land.holes).forEach(function (k) { R.free(land.holes[k].lid); R.free(land.holes[k].walls); }); } // Six stages of hills would fill a phone
       stage = st; road = rd; land = LAND.build(st, rd, MODELS); puffs = []; looks = []; R.night(!!land.look.night);
-      faces = faces || { heat: solid(MODELS.gauge()), mph: solid(MODELS.gauge(10)), kmh: solid(MODELS.gauge(8)), gps: solid(MODELS.gps()) };
+      faces = faces || { heat: solid(MODELS.gauge()), mph: solid(MODELS.gauge(10)), kmh: solid(MODELS.gauge(8)), lamp: solid(MODELS.lamp()) };
       arch = solid(MODELS.arch()); needle = needle || { v: [-0.09, -1, 0, 0.09, -1, 0, 0, 1, 0], c: ['#22333F'], plain: true };
       extra = [place(arch, rd.finish, 0, 0)]; [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), rd.start, side * (rd.get('w', rd.start) + 0.7), 0); f.s = rd.start; extra.push(f); });
       [[-14, 'tent'], [-11.5, 'campfire'], [15, 'tent'], [-19, 'cabin']].forEach(function (c, i) { extra.push(place(solid(MODELS.thing(c[1])), rd.finish + 30 + i * 12, c[0], c[0] < 0 ? 1.2 : -1.2)); });
@@ -159,11 +159,12 @@ window.HOT_DRAW = (function () {
       });
       s.things.forEach(function (g) {
         var out = g.gone ? 4 - (g.gone - s.time) : 0; if (out > 4 || out < 0) return; if (g.s < road.start - 10 || g.s < s.front + 3) return;
-        road.at(g.s, at); var x = at.x + Math.cos(at.th) * g.x, z = at.z + Math.sin(at.th) * g.x; if (!shows(c, x, at.y, z, 4)) return;
-        var kind = SIM.THINGS[g.what], y = at.y - (Math.abs(g.x) > at.w + 0.6 ? 0.3 : 0), yaw = at.th + (g.turn || 0), pitch = 0, roll = 0;
+        // Between canyon walls there's only room for small bend signs, right at the edge
+        road.at(g.s, at); var narrow = g.what === 'chevron' && road.walled(g.s) === 1, side = narrow ? Math.sign(g.x) * (at.w + 0.15) : g.x, x = at.x + Math.cos(at.th) * side, z = at.z + Math.sin(at.th) * side; if (!shows(c, x, at.y, z, 4)) return;
+        var kind = SIM.THINGS[g.what], y = at.y - (Math.abs(side) > at.w + 0.6 ? 0.3 : 0), yaw = at.th + (g.turn || 0), pitch = 0, roll = 0;
         if (kind.alive) { yaw = at.th + (g.way > 0 ? 0 : Math.PI); if (g.gone) y += Math.abs(Math.sin(time * 11)) * 0.25; }
         else if (out) { x += Math.sin(at.th) * out * 9 + Math.cos(at.th) * g.way * out * 5; z += -Math.cos(at.th) * out * 9 + Math.sin(at.th) * g.way * out * 5; y += Math.max(-0.2, out * 6 - out * out * 7); roll = -g.way * out * 5; pitch = -out * 3; }
-        list.push({ mesh: solid(g.left ? lefty() : MODELS.thing(g.what)), at: M.pose(x, y, z, yaw, pitch, roll) });
+        list.push({ mesh: solid(g.left ? lefty() : MODELS.thing(g.what)), at: narrow ? M.mul(M.pose(x, y, z, yaw, pitch, roll), scale(0.6)) : M.pose(x, y, z, yaw, pitch, roll) });
       });
       land.foam.forEach(function (f) { if (f.from > s.front && shows(c, f.x, 0, f.z, f.r)) { var o = ((time * f.flow) % 6 + 6) % 6; list.push({ mesh: f.mesh, line: false, at: M.pose(f.c * o, 0, f.s * o, 0, 0, 0) }); } });
       extra.forEach(function (e) { if ((e.s == null || e.s > s.front) && shows(c, e.x, 0, e.z, e.r + 6)) list.push(e); });
@@ -225,8 +226,8 @@ window.HOT_DRAW = (function () {
       var c = camera({ x: m.eye[0], y: m.eye[1], z: m.eye[2], yaw: yaw, pitch: -0.03, roll: 0, near: 0.06 }, w, h, fov, 20); c.from = -1; c.over = 0.01; c.haze = GL.rgb('#111B22'); c.thick = L.night ? 0.42 : 0; c.line = '#FBF6EA'; if (L.line === '#7390A0') c.line = L.line; c.wide = 1.5;
       R.night(false); solid(m.cab); solid(m.steer.mesh); items.push({ mesh: m.cab, at: a });
       // Each kind of screen has room for the dials in a different place. Down is measured as a slope from the driver's eye.
-      var fit = h > w ? { wheel: 0.85, hub: 0.27, gps: 0.25, down: 0.4 } : v.snug ? { wheel: 1, hub: 0.309, gps: 0.335, down: 0.452 } : { wheel: 1, hub: 0.325, gps: 0.31, down: 0.482 };
-      // It turns far enough to see, but not so far that a spoke hides the GPS
+      var fit = h > w ? { wheel: 0.85, hub: 0.27, lamps: 0.25, down: 0.4 } : v.snug ? { wheel: 1, hub: 0.309, lamps: 0.335, down: 0.452 } : { wheel: 1, hub: 0.325, lamps: 0.31, down: 0.482 };
+      // It turns far enough to see, but not so far that a spoke hides the warning lights
       var wheel = M.mul(a, M.mul(M.mul(M.pose(m.steer.at[0], m.eye[1] - fit.hub, m.steer.at[2], 0, m.steer.tilt, 0), scale(fit.wheel)), M.pose(0, 0, 0, 0, 0, t.steer * (v.snug ? 0.4 : 0.6))));
       items.push({ mesh: m.steer.mesh, at: wheel });
       // Speed on the left, heat on the right, as big as the part of the dash in view allows
@@ -241,16 +242,16 @@ window.HOT_DRAW = (function () {
       // Where its number goes on the page, since the drawing can't write
       var p = M.mul(c.see, M.mul(a, M.pose(g.at[0] - apart, high, g.at[2]))), n = p[15];
       v.dial = { x: (p[12] / n + 1) / 2 * v.w, y: (1 - p[13] / n) / 2 * v.h, r: g.r * big / (m.eye[2] - g.at[2]) / Math.tan(fov / 2) * v.h / 2 };
-      // The GPS is on the dash, seen through the top of the wheel. Its words need about 95 pixels.
-      var z = g.at[2] + 0.004, near = m.eye[2] - z, wide = Math.max(fit.gps, 98 * Math.tan(fov / 2) * 2 / v.h) * near, tallness = wide * 0.62, rim = 0.006, y = m.eye[1] - near * fit.down;
-      items.push({ mesh: faces.gps, at: M.mul(a, M.mul(M.pose(g.at[0], y, z), scale(wide, tallness, 1))) });
+      // Two warning lights on the dash, seen through the top of the wheel: what's in the way, and the next bend. They need about 95 pixels.
+      var z = g.at[2] + 0.004, near = m.eye[2] - z, wide = Math.max(fit.lamps, 98 * Math.tan(fov / 2) * 2 / v.h) * near, tallness = wide * 0.47, y = m.eye[1] - near * fit.down;
+      [-1, 1].forEach(function (side) { items.push({ mesh: faces.lamp, at: M.mul(a, M.mul(M.pose(g.at[0] + side * (wide - tallness) / 2, y, z - 0.012), scale(tallness / 2, tallness / 2, 1))) }); });
       function spot(x, up, deep, on) { var q = M.mul(c.see, M.mul(on || a, M.pose(x, on ? up : y, on ? deep : z))); return { x: (q[12] / q[15] + 1) / 2 * v.w, y: (1 - q[13] / q[15]) / 2 * v.h }; }
-      var from = spot(g.at[0] - wide / 2 + rim), to = spot(g.at[0] + wide / 2 - rim), long = Math.hypot(to.x - from.x, to.y - from.y);
-      v.gps = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, w: long, h: long * (tallness - rim * 2) / (wide - rim * 2), turn: Math.atan2(to.y - from.y, to.x - from.x) };
-      // The page always lies over the drawing, so its screen is cut to what shows inside the rim, less the spokes and hub
+      var from = spot(g.at[0] - wide / 2), to = spot(g.at[0] + wide / 2), long = Math.hypot(to.x - from.x, to.y - from.y);
+      v.lamps = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, w: long, h: long * tallness / wide, turn: Math.atan2(to.y - from.y, to.x - from.x) };
+      // The page always lies over the drawing, so the lights are cut to what shows inside the rim, less the spokes and hub
       var hub = spot(0, 0, 0, wheel), far = function (q) { return Math.hypot(q.x - hub.x, q.y - hub.y); };
-      v.gps.inside = CLOCK.map(function (q) { var front = spot(q[0], q[1], 0.022, wheel), back = spot(q[0], q[1], -0.022, wheel); return far(front) < far(back) ? front : back; });
-      v.gps.spokes = SPOKES.map(function (q) { return spot(q[0], q[1], 0.012, wheel); });
+      v.lamps.inside = CLOCK.map(function (q) { var front = spot(q[0], q[1], 0.022, wheel), back = spot(q[0], q[1], -0.022, wheel); return far(front) < far(back) ? front : back; });
+      v.lamps.spokes = SPOKES.map(function (q) { return spot(q[0], q[1], 0.012, wheel); });
       R.solid(items, c); R.night(!!L.night);
     }
     // How much is in view, top to bottom, before speed widens it
