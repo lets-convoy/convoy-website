@@ -60,7 +60,7 @@ days(DAY.FIRST, 1095).forEach(function (date, n) {
   });
 });
 // What some days are made of. If this fails, people's times would be for a road that's gone. A new version has to start on a later day
-var KNOWN = {/* KNOWN */};
+var KNOWN = { '2027-01-01': '436ffc814e', '2027-01-07': 'a8bdc3c333', '2027-01-30': 'cd1ddf1733', '2027-03-04': '8bb34dbf63', '2027-07-04': '5c43b9860b', '2027-11-07': 'a784e4cc0a', '2028-02-29': '4594aa3c43', '2028-12-30': 'e42ed4c0c0' };
 Object.keys(KNOWN).forEach(function (d) { check(print(d) === KNOWN[d], 'the roads of ' + d + ' have changed: ' + print(d)); });
 var months = (DAY.count(DAY.CHECKED) - DAY.count(DAY.today())) / 30; console.log('Days are checked until ' + DAY.CHECKED); if (months < 6) console.log('  WARNING: that is ' + Math.max(0, months).toFixed(1) + ' months away. Make more with MAKE=');
 if (process.env.PRINT) process.env.PRINT.split(',').forEach(function (d) { console.log("'" + d + "': '" + print(d) + "'"); });
