@@ -16,21 +16,23 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 ## The rules
 
 - Each pass has one packed crossing, in a bowl of ground that keeps the boulder coming back to it. The side by sides stream through it and do donuts
-- First lean left or right to choose where the boulder waits, then let go. After 20 seconds it goes by itself
+- The boulder waits at the top of a winding canyon chute. Lean to choose its spot, then let go. After 20 seconds it goes by itself. The traffic doesn't start until it does
+- It gathers speed the whole way down, and the bends throw it at the banks. Lean to hold it in. Go over the red edge and that boulder is gone: you have three, and lose all three and the run ends with nothing
+- The sides of the chute and the bowl are ours, not the mountain's. Once it's through, the bowl turns the boulder back toward the crossing
 - A side by side it hits is wrecked and thrown. A flying wreck takes out whatever it hits hard, bumps into the rest, and anything that drives into a fresh wreck piles up too
 - Loose boulders get knocked rolling, fuel drums go off when anything touches them, and haulers explode a moment after they're wrecked
 - Each wreck is damage in dollars: $12,000 for a two-seater, $18,000 for a four-seater and $25,000 for a hauler. Drums are $30,000. Wrecks less than 2.5 seconds apart count for more, up to four times
 - Hitting side by sides covers the boulder in oil and gas, and so do chain wrecks, a little. When the meter is full, **ignite** it: it wrecks everything close by, leaps for the thickest traffic and slams down. Leaning moves where it lands. Each ignite needs more than the last
-- A boulder that has slowed, left the crossing or hit nothing for a few seconds can **hop** back into the thick of it
+- Once a run, a boulder that has slowed, left the crossing or hit nothing for a few seconds can **hop** back into the thick of it
 - The run ends when the last of the traffic has wrecked or driven its route. It doesn't wait for the last two or three if nothing is happening
 
 There is no chance in the rules. The same rolling always gives the same run, so there is a best line on each mountain to find.
 
 | Mountain | Side by sides | What's different |
 | --- | --- | --- |
-| Imogene Pass | 81 | Spokes and two rings of donuts |
-| Black Bear Pass | 82 | Snow, and loops that cross each other |
-| Ophir Pass | 77 | A rocky bowl |
+| Imogene Pass | 81 | A wider chute. Spokes and two rings of donuts |
+| Black Bear Pass | 82 | Sharper bends. Snow, and loops that cross each other |
+| Ophir Pass | 77 | The narrowest chute, with the most bends. A rocky bowl |
 
 ## Controls
 
@@ -52,7 +54,7 @@ Each mountain has its own high score table, for the most damage.
 
 ## Tests
 
-- `node tests/bot.js`: scripted players in plain Node, for tuning. Holding nothing should wreck about a third, never igniting not much more, and a good player most of them
+- `node tests/bot.js`: scripted players in plain Node, for tuning. Holding nothing should go over the edge three times, a slower player should lose more boulders, and a good one should wreck about half or more
 - `node tools/starts.js`: searches for when each stream of traffic sets off, so they cross without piling into each other on their own. Run it after changing a route, and copy its answer into `STARTS` in `sim.js`
 - `node tests/play.js [folder for screenshots]`: the real page at seven sizes, with keys, touch and a controller
 - `node tests/online.js`: three browsers. Needs `peer`, or `PLAY=` the address of our server

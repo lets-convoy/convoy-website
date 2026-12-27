@@ -39,10 +39,12 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     else { await p.keyboard.down('KeyD'); await p.waitForTimeout(500); await p.keyboard.up('KeyD'); await p.keyboard.press('Space'); }
     await p.waitForTimeout(600);
     check(await p.evaluate(x0 => ROCKFALL_GAME.sim.ball.x > x0 + 3 && ROCKFALL_GAME.sim.phase === 'roll', x0), name + ': leaning moves it, and it lets go');
-    // Fill the meter and blow up
-    await p.evaluate(() => { const s = ROCKFALL_GAME.sim; s.meter = s.need; }); await p.waitForTimeout(100);
+    // Lean the whole way one way and it goes over the edge, and there's another at the top with the traffic waiting
+    check(await p.evaluate(() => { const s = ROCKFALL_GAME.sim; s.ball.vx = 40; for (let i = 0; i < 600 && s.phase !== 'aim'; i++) ROCKFALL_GAME.step(1); return s.phase === 'aim' && s.tries === ROCKFALL.CHUTE.tries - 1 && s.cars.every(c => c.state === 'wait'); }), name + ': over the edge, and another boulder');
+    // Down at the crossing, fill the meter and ignite it
+    await p.evaluate(() => { const s = ROCKFALL_GAME.sim; s.phase = 'roll'; s.ball.chute = false; s.ball.x = s.g.x; s.ball.z = s.g.z + 60; s.ball.y = ROCKFALL.height(s.g, s.ball.x, s.ball.z) + ROCKFALL.BALL.r; s.ball.vz = -30; s.meter = s.need; }); await p.waitForTimeout(100);
     if (touch) await p.locator('#t-go').dispatchEvent('pointerdown', { pointerId: 9 }); else await p.keyboard.press('Space');
-    await p.waitForTimeout(250); check(await p.evaluate(() => ROCKFALL_GAME.sim.booms === 1), name + ': it blows up'); await shot('boom');
+    await p.waitForTimeout(250); check(await p.evaluate(() => ROCKFALL_GAME.sim.booms === 1), name + ': it ignites'); await shot('boom');
     await tap('pause'); await p.waitForTimeout(150); const t0 = await p.evaluate(() => ROCKFALL_GAME.sim.t); await p.waitForTimeout(400);
     check(await p.evaluate(t0 => ROCKFALL_GAME.state === 'paused' && ROCKFALL_GAME.sim.t === t0, t0), name + ': pause stops it');
     await fits('the pause screen', ['again', 'leave']); await tap('again');

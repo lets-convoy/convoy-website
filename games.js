@@ -77,7 +77,7 @@ window.CONVOY_GAMES = [
   {
     folder: 'rockfall',
     name: 'Rockfall',
-    about: 'You are the boulder. Side by sides have left the trail and are tearing up three real passes. Start a chain reaction, get covered in oil and gas, then ignite it. For 1 to 4 people, taking turns or online.',
+    about: 'You are the boulder. Run a canyon chute down to the side by sides tearing up three passes, get covered in their oil and gas, then ignite it. For 1 to 4 people, taking turns or online.',
     best: ['rockfall-best-imogene', 'rockfall-best-blackbear', 'rockfall-best-ophir']
   }
 ];
