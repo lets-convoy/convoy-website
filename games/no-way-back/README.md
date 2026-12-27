@@ -19,7 +19,12 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 
 - Five race, and places are worth 10, 8, 6, 4 and 2 points. A race is one circuit: three or four stages in a row. Most points wins
 - The road breaks up from the start line on, at the stage's `crumble` speed. It speeds up if it drops too far behind the last truck, so somebody always has it in their mirror. If it catches you, you score nothing for that stage, but you're still in the race
-- Cones and cracks mark places where half the road drops away just before the leader gets there. The other half always holds
+- In places, half the road drops away right in front of you: it cracks about 1.9 seconds before you'd get there, then falls in pieces. Nothing marks it beforehand. The other half always holds
+  - It goes when the first person reaches it, so rivals in front get over it. Anyone coming up behind sees it go again, the same distance ahead
+  - Just past a crest, it goes before you take off, since nobody can steer in the air
+  - A truck that's less than 10 m short of it when it goes is already past the break
+  - Online, a guest's own device opens it for them, so a slow connection doesn't shorten the warning
+- The co-driver calls bends, hills, jumps and rivers well ahead. Rocks, logs, elk and a falling road are called late
 - Boost is fast and heats the engine. Overheat it and there's no boost for 6 seconds, but the truck drives as fast as ever
 - Close behind another truck you go 7% faster, and cool faster
 - Hitting a rock, falling in a hole or going over the edge costs about 3 seconds, and the road behind doesn't wait
