@@ -131,7 +131,7 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 @media (max-height: 360px) and (orientation: landscape) { #panel { padding-block: 0.4rem; width: calc(100% - 1rem); } #share.stage { margin-top: 0.3rem; } #note { white-space: normal; } .actions, #share, #table { margin-top: 0.4rem; } }
 @media (max-width: 375px) and (orientation: portrait) {
   #panel { padding: 1.1rem 0.9rem; font-size: 1.125rem; } #tip { font-size: 1rem; padding-inline: 0.6rem; } 
-  #steer { width: 120px; } #t-boost { width: 84px; height: 84px; } #t-brake { right: calc(var(--right) + 92px); width: 64px; height: 64px; } #t-honk { right: calc(var(--right) + 98px); bottom: calc(var(--bottom) + 74px); width: 52px; height: 52px; }
+  #steer { width: 120px; } #t-boost { width: 84px; height: 84px; } #t-brake { right: calc(var(--right) + 92px); width: 64px; height: 64px; } #t-honk { right: calc(var(--right) + 98px); bottom: calc(var(--bottom) + 70px); width: 52px; height: 52px; }
 }
 
 /* The lobby: friends on one side, your truck on the other when there's room */

@@ -105,6 +105,7 @@
     views.forEach(function (v, i) {
       v.x = n > 1 && wide ? Math.round(i * w / 2) + (i ? 2 : 0) : 0; v.y = n > 1 && !wide ? Math.round(i * h / 2) + (i ? 2 : 0) : 0; v.w = n > 1 && wide ? Math.floor(w / 2) - 2 : w; v.h = n > 1 && !wide ? Math.floor(h / 2) - 2 : h;
       v.snug = touch.matches && w > h && h < 370; // Between the thumbs on a small phone
+      v.square = touch.matches && w > h && w / h < 1.6; // A tablet, where the buttons reach the dash
       if (!v.hud) return;
       v.hud.style.cssText = 'left:' + v.x + 'px;top:' + v.y + 'px;width:' + v.w + 'px;height:' + v.h + 'px'; v.hud.classList.toggle('half', n > 1);
       // Between the clock and the buttons if there's room, or else under the row of trucks
@@ -125,6 +126,9 @@
     if (!v.call) return; v.call.hidden = !v.inside; if (!v.inside || !v.gps) return; var g = v.gps, w = Math.round(g.w), h = Math.round(g.h);
     if (v.gpsSize !== w + 'x' + h) { v.gpsSize = w + 'x' + h; v.call.style.cssText = 'width:' + w + 'px;height:' + h + 'px;font-size:' + Math.min(w / 6.8, h / 4.1).toFixed(1) + 'px'; }
     v.call.style.transform = 'translate(' + g.x.toFixed(1) + 'px,' + g.y.toFixed(1) + 'px) rotate(' + g.turn.toFixed(4) + 'rad) translate(-50%,-50%)';
+    // Only what shows through the steering wheel
+    var cos = Math.cos(g.turn), sin = Math.sin(g.turn), shape = [g.inside, g.spokes].map(function (list) { return 'M' + list.map(function (q) { var x = q.x - g.x, y = q.y - g.y; return (x * cos + y * sin + w / 2).toFixed(1) + ' ' + (y * cos - x * sin + h / 2).toFixed(1); }).join('L') + 'Z'; }).join('');
+    v.call.style.clipPath = 'path(evenodd,"' + shape + '")';
   }
   function dials() {
     if (!s) return;

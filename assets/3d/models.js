@@ -379,11 +379,11 @@
       box(-0.78, 0.78, t.belt - 0.06, t.belt + 0.005, zf - 0.04, zf + 0.03, DARK));
 
     // Where the gauges go: this far to each side of the eye, on a wide screen
-    var spot = { at: [EYE_X, ey - 0.3, near + 0.028], r: GAUGE, apart: 0.19 };
+    var spot = { at: [EYE_X, ey - 0.3, near + 0.028], r: GAUGE, apart: 0.275 };
     var face = near;
     // A strip of trim along the dash, split so it never runs behind the gauges.
     function trim(col, y0, y1) {
-      return merge(backPatch(-0.77, EYE_X - 0.29, y0, y1, face, col), backPatch(EYE_X - 0.09, EYE_X + 0.09, y0, y1, face, col), backPatch(EYE_X + 0.29, 0.77, y0, y1, face, col));
+      return merge(backPatch(-0.77, EYE_X - 0.365, y0, y1, face, col), backPatch(EYE_X - 0.15, EYE_X + 0.15, y0, y1, face, col), backPatch(EYE_X + 0.365, 0.77, y0, y1, face, col));
     }
     if (name === 'rust') {
       // Painted steel, a grab bar, two round vents and a red fire extinguisher.
@@ -391,15 +391,15 @@
         beam([0.14, ey - 0.33, face + 0.05], [0.5, ey - 0.33, face + 0.05], 0.028, MIST),
         box(0.14, 0.17, ey - 0.345, ey - 0.315, face - 0.01, face + 0.06, MIST),
         box(0.47, 0.5, ey - 0.345, ey - 0.315, face - 0.01, face + 0.06, MIST),
-        move(cylZ(0.036, 0.03, 8, MIST), 0.65, ey - 0.33, face), move(cylZ(0.036, 0.03, 8, MIST), -0.6, ey - 0.33, face),
+        move(cylZ(0.036, 0.03, 8, MIST), 0.65, ey - 0.33, face), move(cylZ(0.036, 0.03, 8, MIST), -0.7, ey - 0.33, face),
         move(cyl(0.035, 0.14, 7, RED), 0.57, ey - 0.45, face + 0.04));
     } else if (name === 'slate') {
       // A long wooden strip and the road book: the tidy one.
       out = merge(out, trim(LOW, ey - 0.34, ey - 0.27),
         box(0.14, 0.44, topNear - 0.05, topNear + 0.004, near - 0.17, near - 0.04, CREAM),
         box(0.28, 0.3, topNear - 0.045, topNear + 0.008, near - 0.171, near - 0.039, RUST),
-        move(cylZ(0.022, 0.02, 7, PALE), -0.65, ey - 0.305, face + 0.005),
-        move(cylZ(0.022, 0.02, 7, PALE), -0.57, ey - 0.305, face + 0.005));
+        move(cylZ(0.022, 0.02, 7, PALE), -0.74, ey - 0.305, face + 0.005),
+        move(cylZ(0.022, 0.02, 7, PALE), -0.67, ey - 0.305, face + 0.005));
     } else if (name === 'ochre') {
       // Ochre stripe, a two-way radio and its mike.
       out = merge(out, trim(OCHRE, ey - 0.27, ey - 0.248),
