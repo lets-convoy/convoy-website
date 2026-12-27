@@ -146,12 +146,16 @@ window.BAD_ROAD_DRAW = (function () {
   }
 
   // An eagle with its back at y, facing right. `flap` runs from -1 to 1. Its wings stay low, so whoever rides it can be seen.
+  // Its back is as long as the one trucks land on: the body and wing stretch, and the head and tail keep their shape.
   function eagle(x, y, face, flap) {
+    var more = PIECES.KINDS.eagle.back * C / 2 - 40; // Past the 80 the shapes below are drawn for, at each end.
     ctx.save(); ctx.translate(x, y); ctx.scale(face, 1);
-    shape('#FBF6EA', [-26, 6, -47, 2, -42, 10, -47, 17, -26, 18]);
-    shape('#5A3A26', [-32, 5, -16, 0, 20, 0, 34, 6, 32, 18, 14, 26, -12, 26, -32, 16]);
-    shape('#FBF6EA', [20, 0, 28, -7, 38, -6, 42, 1, 38, 11, 28, 14]); shape('#E0A23A', [40, -3, 51, 2, 47, 9, 39, 6]); disc('#111B22', 35, -1, 2);
-    shape('#7E5636', [16, 5, 12, 14, -4, 17 + flap * 15, -34, 20 + flap * 22, -26, 13 + flap * 13, -36, 11 + flap * 13, -18, 4]);
+    function part(color, pts, by) { shape(color, pts.map(function (v, i) { return i % 2 ? v : v + by; })); }
+    part('#FBF6EA', [-26, 6, -47, 2, -42, 10, -47, 17, -26, 18], -more);
+    shape('#5A3A26', [-32 - more, 5, -16 - more, 0, 20 + more, 0, 34 + more, 6, 32 + more, 18, 14 + more, 26, -12 - more, 26, -32 - more, 16]);
+    part('#FBF6EA', [20, 0, 28, -7, 38, -6, 42, 1, 38, 11, 28, 14], more); part('#E0A23A', [40, -3, 51, 2, 47, 9, 39, 6], more); disc('#111B22', 35 + more, -1, 2);
+    var w = 1 + more / 40;
+    shape('#7E5636', [16 * w, 5, 12 * w, 14, -4 * w, 17 + flap * 15, -34 * w, 20 + flap * 22, -26 * w, 13 + flap * 13, -36 * w, 11 + flap * 13, -18 * w, 4]);
     ctx.restore();
   }
   function birds(world, t) {
@@ -532,7 +536,8 @@ window.BAD_ROAD_DRAW = (function () {
   function pieceIcon(canvas, kind) {
     var s = PIECES.size(kind, 0), w = s.w * C, h = s.h * C, extra = kind === 'lift' ? 34 : kind === 'slide' ? 40 : kind === 'elk' ? 14 : 0, low = kind === 'slide' ? 34 : 0;
     onto(canvas, 120, 84, function () {
-      var k = kind === 'bomb' ? 0.62 : Math.min(100 / w, 70 / (h + extra + low), 1); // The bomb's space is its blast, far bigger than its picture.
+      var wide = kind === 'eagle' ? PIECES.KINDS.eagle.back * C + 24 : w; // The eagle is longer than its nest.
+      var k = kind === 'bomb' ? 0.62 : Math.min(100 / wide, 70 / (h + extra + low), 1); // The bomb's space is its blast, far bigger than its picture.
       ctx.translate(60 - w * k / 2, 42 - (h - extra + low) * k / 2); ctx.scale(k, k);
       piece({ kind: kind, x: 0, y: 0, turn: 0, id: 0 }, kind === 'lift' ? 1 : 0.35);
       if (kind === 'weed') outlined(function () { SHOTS[kit.weed](w + 4, h / 2, 16, 0); });
