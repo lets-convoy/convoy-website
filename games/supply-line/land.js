@@ -1,5 +1,6 @@
 // New land for Supply Line, once the four tiles in regions.js are built. It never runs out: every tile is made from the
-// game's own seed, with something new to build, and now and then goods nobody has made here before.
+// game's own seed, with something new to build, and now and then goods nobody has made here before. Some have a river to
+// bridge, some a town with several projects.
 (function (root) {
   'use strict';
   var DATA = root.SUPPLY_DATA || (typeof require !== 'undefined' && require('./regions.js'));
@@ -70,68 +71,159 @@
     return Object.keys(out);
   }
 
-  // One more tile for a region. tiles are the ones it has.
+  // The kinds of land take turns. A river has a bridge to build and something else on the far side, a town has three
+  // projects, and a big job has four stages.
+  var KINDS = ['river', 'town', 'big', 'plain'];
+  var GROUND = { name: 'Groundwork', want: ['stone', 'plank', 'brick'] }, GRAND = { name: 'Grand opening', want: ['steel', 'glass', 'engine', 'lamp', 'bread', 'plank'] };
+  var BRIDGE = { project: 'bridge', a: 'a bridge', done: 'bridge open', won: 'The bridge is open', cheer: 'Here they come.', names: ['Piers', 'Span'], want: [['stone', 'plank'], ['steel', 'plank']] };
+  function thing(P) { return P.a.replace(/^an? /, ''); }
+  function list(words) { return words.length < 2 ? words.join('') : words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1]; }
+
+  // One more tile for a region. tiles are the ones it has. Later projects on the same land come as tiles too, marked part.
   function make(region, tiles, seed) {
-    var i = tiles.length, extra = i - 4, rnd = random((seed * 7919 + i * 104729) | 0), W = region.tileW, H = region.tileH;
+    var before = tiles[tiles.length - 1];
+    if (before.parts && before.parts.length) return Object.assign({}, before.parts[0], { parts: before.parts.slice(1) });
+    var lands = tiles.filter(function (t) { return !t.part; }), i = lands.length, extra = i - 4, rnd = random((seed * 7919 + i * 104729) | 0), W = region.tileW, H = region.tileH;
     var had = {};
     tiles.forEach(function (t) { t.stages.forEach(function (g) { g.unlock.forEach(function (u) { if (DATA.BUILDINGS[u]) had[DATA.BUILDINGS[u].makes] = 1; }); }); });
     var fresh = FRESH_ON.indexOf(extra) >= 0 && FRESH.filter(function (f) { return !had[f.good]; })[0] || null;
     if (fresh) had[fresh.good] = 1;
+    var kind = KINDS[lands.filter(function (t) { return t.kind; }).length % KINDS.length];
 
     // Whatever has been built least here, and longest ago.
     var last = {}, times = {};
     tiles.forEach(function (t, n) { last[t.project] = n + 1; times[t.project] = (times[t.project] || 0) + 1; });
-    var P = PROJECTS.slice().sort(function (a, b) {
+    var turns = PROJECTS.slice().sort(function (a, b) {
       return (times[a.project] || 0) - (times[b.project] || 0) || (last[a.project] || 0) - (last[b.project] || 0) || PROJECTS.indexOf(a) - PROJECTS.indexOf(b);
-    })[0];
+    });
+    var jobs = kind === 'river' ? [BRIDGE, turns[0]] : kind === 'town' ? turns.slice(0, 3) : [turns[0]], main = kind === 'river' ? 1 : 0;
 
-    var size = Math.min(2, 1 + extra * 0.06), trucks = tiles.reduce(function (n, t) { return n + t.stages.reduce(function (m, g) { return m + g.trucks; }, 0); }, 0);
-    var stages = P.names.map(function (name, k) {
-      var want = (fresh ? [fresh.good] : []).concat(P.want[k], ['plank', 'stone', 'steel']).filter(function (g, n, all) { return had[g] && all.indexOf(g) === n; }).slice(0, k + 2), needs = {}, par = 0;
-      want.forEach(function (g, n) {
-        var deep = chain([g]).length;
-        needs[g] = Math.round((k ? 46 : 38) * size * (deep > 4 ? 0.55 : deep > 2 ? 0.75 : 1) * (n ? 0.8 : 1) / 2) * 2;
-        par += needs[g] * 2.4 + deep * 14;
+    var size = Math.min(2, 1 + extra * 0.06) * (kind === 'town' ? 0.65 : 1), trucks = tiles.reduce(function (n, t) { return n + t.stages.reduce(function (m, g) { return m + g.trucks; }, 0); }, 0), used = {};
+    var orders = jobs.map(function (P, j) {
+      var steps = P.names.map(function (name, k) { return { name: name, want: P.want[k], k: k, big: 1 }; });
+      if (kind === 'big') steps = [{ name: GROUND.name, want: GROUND.want, k: 0, big: 1 }, { name: steps[0].name, want: steps[0].want, k: 1, big: 1.1 }, { name: steps[1].name, want: steps[1].want, k: 1, big: 1.25 }, { name: GRAND.name, want: GRAND.want, k: 1, big: 1.4 }];
+      return steps.map(function (step, k) {
+        var base = P === BRIDGE, want = (fresh && j === main ? [fresh.good] : []).concat(step.want, ['plank', 'stone', 'steel']).filter(function (g, n, all) { return had[g] && !(base && fresh && g === fresh.good) && all.indexOf(g) === n; }).slice(0, base ? 2 : step.k + 2), needs = {}, par = 0;
+        want.forEach(function (g, n) {
+          var deep = chain([g]).length;
+          needs[g] = Math.round((step.k ? 46 : 38) * size * step.big * (deep > 4 ? 0.55 : deep > 2 ? 0.75 : 1) * (n ? 0.8 : 1) / 2) * 2;
+          par += needs[g] * 3 + deep * 17; used[g] = 1;
+        });
+        var more = Math.max(0, Math.min(kind === 'town' ? 2 : kind === 'big' ? 3 : 4, LIMIT - trucks));
+        trucks += more;
+        return { name: step.name, needs: needs, trucks: more, par: Math.round(par / 10) * 10, unlock: k || !fresh || j !== main ? [] : fresh.unlock.slice(), lessons: [], tile: i };
       });
-      var more = Math.max(0, Math.min(4, LIMIT - trucks));
-      trucks += more;
-      return { name: name, needs: needs, trucks: more, par: Math.round(par / 10) * 10, unlock: k || !fresh ? [] : fresh.unlock.slice(), lessons: [], tile: i };
     });
 
-    // Every raw good it takes is found here, except that sometimes one has to come from older land.
-    var all = chain(Object.keys(stages[0].needs).concat(Object.keys(stages[1].needs))), raws = all.filter(function (g) { return MARK[g]; }), away = '';
-    if (extra > 1 && extra % 2 === 0) {
-      var could = raws.filter(function (g) { return !fresh || chain([fresh.good]).indexOf(g) < 0; });
-      if (could.length) away = could[rnd() * could.length | 0];
-    }
-    var marks = raws.filter(function (g) { return g !== away; }).map(function (g) { return MARK[g]; });
-    if (away !== 'timber') marks.push('F');
-    for (var n = Math.max(3, Math.min(5, all.length - raws.length + 1)); n > 0; n--) marks.push('P');
+    // Land is good for one thing, and there may be some of a second. Everything else comes from older land.
+    var all = chain(Object.keys(used)), raws = all.filter(function (g) { return MARK[g]; }), dug = fresh && fresh.dig ? DATA.BUILDINGS[fresh.unlock[0]].makes : '';
+    var could = raws.filter(function (g) { return g !== dug; }), rich = dug || could.splice(rnd() * could.length | 0, 1)[0], second = could.length ? could[rnd() * could.length | 0] : '';
+    var near = [MARK[rich], MARK[rich], 'P', 'P'], far = kind === 'river' ? ['b', 'P'] : [];
+    if (second) near.push(MARK[second]);
+    if (kind === 'town') near.push('b', 'b');
+    if (kind !== 'river') near.push('P');
 
-    var at = spot(i), map = null;
-    for (n = 0; n < 200 && !map; n++) map = draw(rnd, W, H, marks, n < 160 ? n % 4 : 0, n < 160 ? 1 : 0.4, sides(tiles, at, W, H));
+    var at = spot(i), map = null, side = sides(tiles, at, W, H), n;
+    for (n = 0; n < 400 && !map; n++) map = kind === 'river' ? river(rnd, W, H, n < 200 ? near : near.slice(1), far, side) : draw(rnd, W, H, near, n < 160 ? n % 4 : 0, n < 160 ? 1 : 0.4, side);
+    if (!map) { kind = 'plain'; jobs = [jobs[main]]; orders = [orders[main]]; main = 0; for (n = 0; n < 400 && !map; n++) map = draw(rnd, W, H, [MARK[rich], 'P', 'P'], 0, 0.4, side); }
+    var down = kind === 'river' && map.down;
+    map = puddles(rnd, W, H, map);
 
-    var names = PLACES[region.id], round = extra / names.length | 0;
-    var t = {
-      name: (round ? ['Upper ', 'Far ', 'Old ', 'New '][(round - 1) % 4] : '') + names[(extra + seed) % names.length], at: at, project: P.project, thing: P.a.replace(/^an? /, ''), done: P.done, won: P.won, cheer: P.cheer,
-      hello: 'Build ' + P.a + '. ' + (fresh ? fresh.hello : away ? 'There is no ' + DATA.GOODS[away].name.toLowerCase() + ' here, so bring it from older land.' : ['The roads you have can help.', 'Everything it takes is close by.', 'The convoys are ready.'][extra % 3]),
-      map: map, stages: stages
-    };
-    function find(mark) { for (var y = 0; y < H; y++) { var x = map[y].indexOf(mark); if (x >= 0) return [x + at[0] * W, y + at[1] * H]; } return null; }
-    if (fresh) {
-      if (fresh.dig) stages[0].lessons.push({ say: fresh.dig, built: fresh.unlock[0], at: find(MARK[DATA.BUILDINGS[fresh.unlock[0]].makes]) });
-      stages[0].lessons.push({ say: fresh.make, built: fresh.unlock[fresh.unlock.length - 1], at: find('P') });
+    function find(mark, skip) { for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) if (map[y][x] === mark && !(skip-- > 0)) return [x, y]; return null; }
+    function there(p) { return [p[0] + at[0] * W, p[1] + at[1] * H]; }
+    var names = PLACES[region.id], round = extra / names.length | 0, name = (round ? ['Upper ', 'Far ', 'Old ', 'New '][(round - 1) % 4] : '') + names[(extra + seed) % names.length];
+    var parts = jobs.map(function (P, j) {
+      var stages = orders[j], hello;
+      if (kind === 'river') hello = j ? 'Now over the bridge: build ' + P.a + ' on the far side.' : 'A river cuts this land in two, so build a bridge.';
+      else if (kind === 'town') hello = j ? 'Next for the town: ' + P.a + '.' : 'Build a town: ' + list(jobs.map(function (p) { return p.a; })) + '.';
+      else hello = (kind === 'big' ? 'A big one, in four stages: build ' : 'Build ') + P.a + '.';
+      if (fresh && j === main) {
+        if (kind !== 'town' || !fresh.dig) hello += ' ' + fresh.hello;
+        if (fresh.dig) stages[0].lessons.push({ say: fresh.dig, built: fresh.unlock[0], at: there(find(MARK[dug], 0)) });
+        stages[0].lessons.push({ say: fresh.make, built: fresh.unlock[fresh.unlock.length - 1], at: there(find('P', 0)) });
+      }
+      if (!j) hello += ' Good land for ' + DATA.GOODS[rich].name.toLowerCase() + ', and the rest comes from older land.';
+      var t = { name: name, at: at, project: P.project, thing: thing(P), done: P.done, won: P.won, cheer: P.cheer, hello: hello, stages: stages, par: stages.reduce(function (n, g) { return n + g.par; }, 0) };
+      if (P === BRIDGE) t.down = down;
+      if (j) { t.part = true; t.spot = find('b', j - 1); } else { t.map = map; t.kind = kind; t.rich = rich; }
+      return t;
+    });
+    parts[0].parts = parts.slice(1);
+    return parts[0];
+  }
+
+  // Mud, in a patch or two. It never blocks anything: trucks just go slower.
+  function puddles(rnd, W, H, map) {
+    var g = map.join('').split(''), rows = [];
+    for (var n = 1 + (rnd() * 2 | 0); n > 0; n--) {
+      var c = rnd() * g.length | 0, size = 5 + rnd() * 4 | 0, tries = 0;
+      while (g[c] !== '.' && tries++ < 60) c = rnd() * g.length | 0;
+      for (tries = 0; size > 0 && tries < 60; tries++) {
+        if (g[c] === '.') { g[c] = 'm'; size--; }
+        var d = rnd() * 4 | 0, x = c % W + [1, 0, -1, 0][d], y = (c / W | 0) + [0, 1, 0, -1][d];
+        if (x >= 0 && y >= 0 && x < W && y < H && (g[y * W + x] === '.' || g[y * W + x] === 'm')) c = y * W + x;
+      }
     }
-    t.par = stages[0].par + stages[1].par;
-    return t;
+    for (n = 0; n < H; n++) rows.push(g.slice(n * W, n * W + W).join(''));
+    return rows;
+  }
+
+  // Land cut in two by a river. It is drawn with the far side in the lower right corner, then turned so that the far side
+  // is away from the land that is open already. Null if it didn't work out.
+  function river(rnd, W, H, near, far, side) {
+    var g = [], x, y, n, spots = [], flipX = !!side[0] && !side[2], flipY = !!side[1] && !side[3];
+    function pick(n) { return rnd() * n | 0; }
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) g.push(y >= 5 && x >= 3 && (y < 7 || x < 5) ? '~' : '.');
+    function get(x, y) { return x < 0 || y < 0 || x >= W || y >= H ? '' : g[y * W + x]; }
+    function put(mark, x0, y0, x1, y1) {
+      for (var n = 0; n < 60; n++) {
+        x = x0 + pick(x1 - x0 + 1); y = y0 + pick(y1 - y0 + 1);
+        if (get(x, y) !== '.' || spots.some(function (s) { return Math.max(Math.abs(s[0] - x), Math.abs(s[1] - y)) < 2 || Math.abs(s[0] - x) + Math.abs(s[1] - y) < 3; })) continue;
+        g[y * W + x] = mark; spots.push([x, y]); return true;
+      }
+      return false;
+    }
+    var bx = 6 + pick(W - 8);
+    g[4 * W + bx] = 'B'; spots.push([bx, 4], [bx, 7]); // The far end of the bridge has to stay clear.
+    if (!far.every(function (m) { return put(m, 6, m === 'b' ? 9 : 8, W - 2, H - 2); })) return null;
+    if (!near.every(function (m, i) { return i % 3 === 2 ? put(m, 1, 5, 1, H - 2) || put(m, 1, 1, W - 2, 3) : put(m, 1, 1, W - 2, 3); })) return null;
+    for (n = 8; n > 0; n--) {
+      x = pick(W); y = pick(H);
+      if (get(x, y) === '.' && !spots.some(function (s) { return Math.abs(s[0] - x) + Math.abs(s[1] - y) < 2; }) && Math.max(Math.abs(bx - x), Math.abs(4 - y)) > 1) g[y * W + x] = pick(2) ? 't' : '^';
+    }
+    // Everything on each side can be reached, and so can the land next door.
+    var seen = {}, todo = [];
+    function go(x, y) { if (get(x, y) === '.' && !seen[y * W + x]) { seen[y * W + x] = 1; todo.push([x, y]); } }
+    function flood(x, y) { go(x, y); while (todo.length) { var o = todo.pop(); go(o[0] + 1, o[1]); go(o[0] - 1, o[1]); go(o[0], o[1] + 1); go(o[0], o[1] - 1); } }
+    flood(bx, 3); if (seen[7 * W + bx]) return null;
+    var top = 0, left = 0;
+    for (n = 0; n < W; n++) if (seen[n]) top++;
+    for (n = 0; n < H; n++) if (seen[n * W]) left++;
+    if (top < 7 || left < 6) return null;
+    flood(bx, 7);
+    if (!spots.every(function (s) { return g[s[1] * W + s[0]] === '.' || [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(function (d) { return get(s[0] + d[0], s[1] + d[1]) === '.' && seen[(s[1] + d[1]) * W + s[0] + d[0]]; }).length >= 3; })) return null;
+    var rows = [];
+    for (y = 0; y < H; y++) { var row = g.slice(y * W, y * W + W); if (flipX) row.reverse(); rows.push(row.join('')); }
+    if (flipY) rows.reverse();
+    rows.down = !flipY;
+    // Next door may have a peak or a pond just where this land is open.
+    var W1 = W - 1, H1 = H - 1, ok = true;
+    side.forEach(function (edge, d) {
+      if (!edge) return;
+      var could = 0, can = 0;
+      for (var n = 0; n < edge.length; n++) if (edge[n] === '.') { could++; var a = d === 0 ? W1 : d === 2 ? 0 : n, b = d === 1 ? H1 : d === 3 ? 0 : n; if (seen[(flipY ? H1 - b : b) * W + (flipX ? W1 - a : a)]) can++; }
+      if (can < Math.min(4, could)) ok = false;
+    });
+    return ok ? rows : null;
   }
 
   // The land next door, by heading: the row of cells along each shared edge.
   function sides(tiles, at, W, H) {
-    function by(dx, dy) { return tiles.filter(function (t) { return t.at[0] === at[0] + dx && t.at[1] === at[1] + dy; })[0]; }
-    function column(t, x) { return t && t.map.map(function (row) { return row[x]; }).join(''); }
+    function by(dx, dy) { return tiles.filter(function (t) { return t.map && t.at[0] === at[0] + dx && t.at[1] === at[1] + dy; })[0]; }
+    function column(t, x) { return t && dry(t.map.map(function (row) { return row[x]; }).join('')); }
+    function dry(row) { return row && row.replace(/m/g, '.'); }
     var up = by(0, -1), down = by(0, 1);
-    return [column(by(1, 0), 0), down && down.map[0], column(by(-1, 0), W - 1), up && up.map[H - 1]];
+    return [column(by(1, 0), 0), down && dry(down.map[0]), column(by(-1, 0), W - 1), up && dry(up.map[H - 1])];
   }
 
   // Tries one map. style is 0 open, 1 a lake, 2 a ridge with passes, 3 groves. Null if a truck couldn't get everywhere.

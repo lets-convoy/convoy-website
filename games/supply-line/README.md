@@ -2,7 +2,9 @@
 
 A road-building game. You open camps, draw roads on an isometric map and send trucks along them to build something big: a bridge, an observatory, a lighthouse. As the orders grow the trucks get in each other's way, and untangling them is the game.
 
-There are three maps: Ochre Gorge, Frostpine Pass and Lantern Bay. Each opens four pieces of land, one project at a time. Finishing the fourth gives you a time and flags to share. After that the map keeps growing for as long as you like, and every new piece brings a project and more forests, rock and ore, or goods the map hasn't had: glass, bricks, bread, engines and lamps.
+There are three maps: Ochre Gorge, Frostpine Pass and Lantern Bay. Each opens four pieces of land, one project at a time. Finishing the fourth gives you a time and flags to share. After that the map keeps growing for as long as you like. New land takes turns: a river to bridge with something else on the far side, a town with three projects, a big job in four stages, and a plain one. Some bring goods the map hasn't had: glass, bricks, bread, engines and lamps.
+
+Each piece of land is good for one thing and lacks others, so older land and long hauls stay in use. That is the point: when every piece had everything, players left their old buildings behind and never needed one-way roads.
 
 Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browser. It loads the font, logo and recordings from `../../assets/`.
 
@@ -21,16 +23,19 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - Each road into a building serves one truck at a time. Trucks with nothing to do park off the road.
 - Trucks pick the quickest way, counting the queues they have met.
 - If trucks end up in a ring, each waiting for the next, the game finds the ring and they squeeze past slowly. That costs time, but it can't lock up for good.
-- A one-way road uses both lanes in the same direction. An overpass carries one road over another with no waiting.
+- A one-way road uses both lanes in the same direction, and trucks go a third faster on it. An overpass carries one road over another with no waiting. A finished bridge always runs both ways, because it can be the only way across.
+- Trucks go at half speed through mud, until its road has gravel. Each muddy piece of land brings four loads, and they can be picked up again.
+- Finished projects stay useful (`PERKS` in `regions.js`): some speed up trucks, buildings or junctions on their land, and others take orders that earn more trucks.
 
 ## Adding to it
 
 - A material: a line in `GOODS`, and an icon in `draw.js` under the same name.
 - A building: a line in `BUILDINGS` saying what it makes, from what and how fast, and a drawing in `draw.js`.
 - A map: an entry in `REGIONS` with its look, four pieces of land and their stages. A new look needs colors in `LOOKS` in `draw.js`, and a new project needs a drawing there.
+- Changing one of the first four pieces of land: put the new version under `anew`, so games that have it open keep what they had. `kept` and `old` in a saved game say how many pieces that is.
 - Something for later land: a line in the tables at the top of `land.js`. Goods open up in the order they are listed, and projects take turns.
 
-Each game has its own copy of its map (`sim.region`), because the map grows as it is played. Growing to the west or north gives every tile a new number, so don't keep tile numbers across a `tile` event.
+Each game has its own copy of its map (`sim.region`), because the map grows as it is played. Growing to the west or north gives every tile a new number, so don't keep tile numbers across a `tile` event. A second project on the same land is a tile of its own in `sim.region.tiles`, marked `part`, with a `spot` and no map.
 
 ## Controls
 
@@ -47,7 +52,7 @@ Each game has its own copy of its map (`sim.region`), because the map grows as i
 | Move the map, zoom | Right-drag, scroll | Right stick, LT and RT |
 | Pause | P or Escape | Menu |
 
-With a mouse or a finger, press and drag. Two fingers move and zoom. Names and hints follow whatever was used last, with PlayStation and Nintendo names on those controllers. Unplugging a controller pauses the game.
+With a mouse or a finger, press and drag. Two fingers move and zoom, and so does the joystick on the screen, which moves the map with any tool and never draws. Remove only takes roads: a building goes from its own box, because on a phone it was too easy to hit the one beside the road. Names and hints follow whatever was used last, with PlayStation and Nintendo names on those controllers. Unplugging a controller pauses the game.
 
 ## Tests
 

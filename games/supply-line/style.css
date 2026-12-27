@@ -14,7 +14,17 @@ body { background: var(--sky); color: var(--night); font: 500 1.125rem/1.25 "Rok
 }
 #view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 #view:focus { outline: none; }
-#stage { pointer-events: none; }
+#stage { position: relative; pointer-events: none; }
+/* Moves the map without drawing on it */
+#stick {
+  position: absolute; right: 0; bottom: 0.5rem; display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%;
+  background: rgba(243, 230, 203, 0.82); box-shadow: inset 0 0 0 3px var(--night); pointer-events: auto; touch-action: none; cursor: grab;
+}
+#stick::before { content: ""; position: absolute; inset: 9px; background: conic-gradient(var(--night) 0 0) 50% 0 / 3px 8px, conic-gradient(var(--night) 0 0) 50% 100% / 3px 8px, conic-gradient(var(--night) 0 0) 0 50% / 8px 3px, conic-gradient(var(--night) 0 0) 100% 50% / 8px 3px; background-repeat: no-repeat; opacity: 0.6; }
+#stick i { position: relative; width: 42px; height: 42px; border-radius: 50%; background: var(--night); }
+#stick:active { cursor: grabbing; }
+#stick:active i { background: var(--rust); }
+.menu #stick, .pad #stick { display: none; }
 header, footer { position: relative; }
 
 button, a.quiet {

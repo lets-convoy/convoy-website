@@ -44,6 +44,8 @@
   // A region is four tiles of land, in two rows of two. at says where each one goes: column, then row. They open one by one,
   // each when what is being built on the one before is done. Every tile has its own map, its own thing to build and its own stages.
   // When all four are done the land goes on growing: land.js makes the rest.
+  // lacks: spots on its map that stay bare, so those goods have to come from older land. It keeps the old land in use.
+  // rich: what is dug faster there. anew: what the tile is in new games. Games that had it open already keep what it was.
   // The first tile's lessons and the demo count from its own corner. The code at the end puts it all together.
   //
   // The map, back row first. . open ground  ^ peak  t pines  ~ water  - far bank
@@ -112,8 +114,8 @@
           ]
         },
         {
-          name: 'North Bank', at: [0, 0], project: 'watertower',
-          thing: 'water tower', done: 'water tower full', won: 'The water tower is full', cheer: 'Nobody goes thirsty.', hello: 'Your bridge is a road now. Drive over it and build a water tower.',
+          name: 'North Bank', at: [0, 0], project: 'watertower', lacks: 'RO', rich: 'timber',
+          thing: 'water tower', done: 'water tower full', won: 'The water tower is full', cheer: 'Nobody goes thirsty.', hello: 'Your bridge is a road now. Build a water tower. There is only timber here, so stone and steel come from Home Valley.',
           map: [
             '.^...t...^.',
             '...F.....R.',
@@ -130,14 +132,17 @@
           ],
           stages: [
             { name: 'Legs', needs: { plank: 30, stone: 30 }, trucks: 4, par: 200, unlock: [], lessons: [
-              { say: '4 more trucks, and the ones that built the bridge are free. This side has its own forests, rock and ore.', ok: true }
+              { say: '4 more trucks, and the ones that built the bridge are free. Your quarry, mine and smelter back home have work again.', ok: true },
+              { say: 'It’s a long way. Trucks go faster on one-way roads, so try a loop on each side of the bridge: one road out, another back. The bridge stays two-way.', ok: true }
             ] },
-            { name: 'Tank', needs: { steel: 34, plank: 20 }, trucks: 4, par: 210, unlock: [], lessons: [] }
+            { name: 'Tank', needs: { steel: 34, plank: 20 }, trucks: 4, par: 210, unlock: [], lessons: [
+              { say: 'Everything comes over one bridge. Where busy roads cross on either side of it, an overpass saves the wait.', ok: true }
+            ] }
           ]
         },
         {
-          name: 'Dune Flats', at: [1, 0], project: 'station',
-          thing: 'station', done: 'station open', won: 'The station is open', cheer: 'All aboard.', hello: 'There is sand here, and the station wants windows.',
+          name: 'Dune Flats', at: [1, 0], project: 'station', lacks: 'F', rich: 'sand',
+          thing: 'station', done: 'station open', won: 'The station is open', cheer: 'All aboard.', hello: 'There is sand for the windows, but no timber and no ore. Bring those from older land.',
           map: [
             '..^....t...',
             '.....S....^',
@@ -160,7 +165,7 @@
           ]
         },
         {
-          name: 'East Bend', at: [1, 1], project: 'townhall',
+          name: 'East Bend', at: [1, 1], project: 'townhall', lacks: 'O', rich: 'stone',
           thing: 'town hall', done: 'town hall open', won: 'The town hall is open', cheer: 'The gorge has a town.', hello: 'Back over the river. Finish the town with a hall.',
           map: [
             '-----------',
@@ -178,7 +183,7 @@
           ],
           stages: [
             { name: 'Walls', needs: { stone: 50, plank: 40 }, trucks: 4, par: 270, unlock: [], lessons: [
-              { say: 'This land joins the valley where you started. Glass will have to come over the bridge.', ok: true }
+              { say: 'This land joins the valley where you started, so steel can come from there. Glass will have to come over the bridge.', ok: true }
             ] },
             { name: 'Dome', needs: { steel: 40, glass: 24, stone: 30 }, trucks: 5, par: 320, unlock: [], lessons: [] }
           ]
@@ -232,8 +237,34 @@
           ]
         },
         {
-          name: 'Timberline', at: [1, 0], project: 'lodge',
-          thing: 'ski lodge', done: 'ski lodge open', won: 'The ski lodge is open', cheer: 'The fire is lit.', hello: 'New slopes to the east. Build a ski lodge.',
+          name: 'Timberline', at: [1, 0], project: 'lodge', lacks: 'RO', rich: 'timber',
+          anew: {
+            project: 'bridge', down: true, thing: 'bridge', done: 'bridge open', won: 'The bridge is open', cheer: 'Over the ice we go.',
+            hello: 'A cold river cuts off the ridge, so build a bridge. There is only timber here: stone and steel come from Lakeside.',
+            map: [
+              '..t....^....',
+              '.....P....F.',
+              '.^..........',
+              '......t...^.',
+              '.F..........',
+              '........mm..',
+              '..P....mmm..',
+              '......B..m..',
+              '~~~~~~~~~~~~',
+              '~~~~~~~~~~~~',
+              '~.........t.',
+              '~..t.....^..'
+            ],
+            stages: [
+              { name: 'Piers', needs: { stone: 40, plank: 30 }, trucks: 4, par: 210, unlock: [], lessons: [
+                { say: '4 more trucks, and the ones that built the observatory are free again. Lakeside’s quarries have work to do.', ok: true },
+                { say: 'It’s a long way. Trucks go faster on one-way roads, so try a loop: one road out and another back.', ok: true },
+                { say: 'Mud! Trucks crawl through it at half speed. Go around it, or tap a road in the mud to lay gravel.', ok: true }
+              ] },
+              { name: 'Span', needs: { steel: 30, plank: 30 }, trucks: 4, par: 230, unlock: [], lessons: [] }
+            ]
+          },
+          thing: 'ski lodge', done: 'ski lodge open', won: 'The ski lodge is open', cheer: 'The fire is lit.', hello: 'Build a ski lodge. There is only timber here, so stone and steel come from Lakeside.',
           map: [
             '..t....^....',
             '.....P....F.',
@@ -250,14 +281,15 @@
           ],
           stages: [
             { name: 'Frame', needs: { plank: 40, stone: 30 }, trucks: 4, par: 210, unlock: [], lessons: [
-              { say: '4 more trucks, and the ones that built the observatory are free again.', ok: true }
+              { say: '4 more trucks, and the ones that built the observatory are free again. Lakeside’s quarries have work to do.', ok: true },
+              { say: 'It’s a long way. Trucks go faster on one-way roads, so try a loop: one road out and another back.', ok: true }
             ] },
             { name: 'Roof', needs: { plank: 40, steel: 24 }, trucks: 4, par: 230, unlock: [], lessons: [] }
           ]
         },
         {
-          name: 'Signal Ridge', at: [1, 1], project: 'mast',
-          thing: 'radio mast', done: 'radio mast on air', won: 'The radio mast is on air', cheer: 'Loud and clear.', hello: 'Put a radio mast on the ridge.',
+          name: 'Signal Ridge', at: [1, 1], project: 'mast', lacks: 'F', rich: 'ore',
+          thing: 'radio mast', done: 'radio mast on air', won: 'The radio mast is on air', cheer: 'Loud and clear.', hello: 'Put a radio mast on the ridge. Nothing grows up here, so timber comes from older land.',
           map: [
             '...t.....^..',
             '.O.......F..',
@@ -280,8 +312,8 @@
           ]
         },
         {
-          name: 'Cable Hollow', at: [0, 1], project: 'cableway',
-          thing: 'cable car', done: 'cable car running', won: 'The cable car is running', cheer: 'Mind the doors.', hello: 'The summit is calling. Build a cable car.',
+          name: 'Cable Hollow', at: [0, 1], project: 'cableway', lacks: 'RO', rich: 'timber',
+          thing: 'cable car', done: 'cable car running', won: 'The cable car is running', cheer: 'Mind the doors.', hello: 'Build a cable car. There is timber, but no rock or ore: bring stone and steel from older land.',
           map: [
             '......t.....',
             '.F......^...',
@@ -350,8 +382,34 @@
           ]
         },
         {
-          name: 'Harbor Field', at: [0, 1], project: 'market',
-          thing: 'market', done: 'market open', won: 'The market is open', cheer: 'Fresh today.', hello: 'Inland now. Build a market for the bay.',
+          name: 'Harbor Field', at: [0, 1], project: 'market', lacks: 'RS', rich: 'timber',
+          anew: {
+            project: 'bridge', down: true, thing: 'bridge', done: 'bridge open', won: 'The bridge is open', cheer: 'Mind the ducks.',
+            hello: 'A river cuts off the hills, so build a bridge. There is only timber here: stone and steel come from the headland.',
+            map: [
+              '.....^....~~',
+              '.F........~~',
+              '.......P..~~',
+              '..mt......~~',
+              '.mmm.B....~~',
+              '~~~~~~~~~~~~',
+              '~~~~~~~~~~~~',
+              '..P.....t...',
+              '......^....F',
+              '.t..........',
+              '........P...',
+              '^......t....'
+            ],
+            stages: [
+              { name: 'Piers', needs: { stone: 40, plank: 34 }, trucks: 4, par: 210, unlock: [], lessons: [
+                { say: '4 more trucks, and the ones that built the lighthouse are free again. The headland has work for them.', ok: true },
+                { say: 'It’s a long way. Trucks go faster on one-way roads, so try a loop: one road out and another back.', ok: true },
+                { say: 'Mud! Trucks crawl through it at half speed. Go around it, or tap a road in the mud to lay gravel.', ok: true }
+              ] },
+              { name: 'Span', needs: { steel: 30, plank: 30 }, trucks: 4, par: 240, unlock: [], lessons: [] }
+            ]
+          },
+          thing: 'market', done: 'market open', won: 'The market is open', cheer: 'Fresh today.', hello: 'Build a market for the bay. There is only timber here, so stone and glass come from the headland.',
           map: [
             '.....^....t.',
             '.F..........',
@@ -368,14 +426,15 @@
           ],
           stages: [
             { name: 'Stalls', needs: { plank: 44, stone: 24 }, trucks: 4, par: 210, unlock: [], lessons: [
-              { say: '4 more trucks, and the ones that built the lighthouse are free again.', ok: true }
+              { say: '4 more trucks, and the ones that built the lighthouse are free again. The headland has work for them.', ok: true },
+              { say: 'It’s a long way. Trucks go faster on one-way roads, so try a loop: one road out and another back.', ok: true }
             ] },
             { name: 'Glass roof', needs: { glass: 30, plank: 24 }, trucks: 4, par: 240, unlock: [], lessons: [] }
           ]
         },
         {
-          name: 'Windy Hill', at: [1, 1], project: 'windmill',
-          thing: 'windmill', done: 'windmill turning', won: 'The windmill is turning', cheer: 'Bread for everyone.', hello: 'Catch the wind with a windmill.',
+          name: 'Windy Hill', at: [1, 1], project: 'windmill', lacks: 'F', rich: 'stone',
+          thing: 'windmill', done: 'windmill turning', won: 'The windmill is turning', cheer: 'Bread for everyone.', hello: 'Catch the wind with a windmill. No trees grow here, so timber comes from older land.',
           map: [
             '..t......^..',
             '......F.....',
@@ -396,8 +455,8 @@
           ]
         },
         {
-          name: 'The Pier', at: [1, 0], project: 'wheel',
-          thing: 'big wheel', done: 'big wheel spinning', won: 'The big wheel is spinning', cheer: 'What a view.', hello: 'Out on the water’s edge. Build a big wheel.',
+          name: 'The Pier', at: [1, 0], project: 'wheel', lacks: 'O', rich: 'sand',
+          thing: 'big wheel', done: 'big wheel spinning', won: 'The big wheel is spinning', cheer: 'What a view.', hello: 'Build a big wheel by the water. There is no rock or ore, so stone and steel come from older land.',
           map: [
             '~~~~~~~~~~~~',
             '~~~~~~~~~~~~',
@@ -443,6 +502,14 @@
     r.demo.trucks.forEach(function (t) { t[0] += ox; t[1] += oy; t[2] += ox; t[3] += oy; });
   });
 
-  root.SUPPLY_DATA = { GOODS: GOODS, BUILDINGS: BUILDINGS, SPOTS: SPOTS, REGIONS: REGIONS };
+  // What a finished project does for the land it stands on. speed: trucks. work: buildings. cross: junctions.
+  // The others take an order: enough of the first good on their list that can be made, for more trucks.
+  var PERKS = {
+    station: { speed: 1.2 }, cableway: { speed: 1.2 }, windmill: { work: 1.25 }, watertower: { work: 1.25 }, clocktower: { work: 1.25 },
+    observatory: { cross: 1.45 }, lighthouse: { cross: 1.45 }, mast: { cross: 1.45 },
+    market: { order: ['bread', 'plank'] }, lodge: { order: ['plank'] }, townhall: { order: ['brick', 'stone'] }, greenhouse: { order: ['glass', 'plank'] }, monument: { order: ['stone'] }, wheel: { order: ['steel'] }
+  };
+
+  root.SUPPLY_DATA = { PERKS: PERKS, GOODS: GOODS, BUILDINGS: BUILDINGS, SPOTS: SPOTS, REGIONS: REGIONS };
   if (typeof module !== 'undefined') module.exports = root.SUPPLY_DATA;
 })(typeof window === 'undefined' ? globalThis : window);
