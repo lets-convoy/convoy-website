@@ -38,7 +38,7 @@
     map = id; save('map', id); chosen();
     if (state === 'menu' || state === 'lobby') { show(id); if (state === 'menu') text($('note'), intro()); }
   }
-  function intro() { return SIM.MAPS[map].about + ' Side by sides have left the trail. You’re the boulder.'; }
+  function intro() { return SIM.MAPS[map].about + ' Smash side by sides to get oil and gas on your boulder, then ignite it.'; }
   // The mountain behind the menu, with the traffic going about
   function show(id) { if (!D) return; D.map(id); s = SIM.create(id); D.reset(); view = null; }
   function menu() {
@@ -161,11 +161,12 @@
   function release() { keys = {}; held.left = held.right = false; $('t-left').classList.remove('on'); $('t-right').classList.remove('on'); }
   function act() {
     if (state !== 'playing' || !s) return;
-    if (s.phase === 'aim') pressed.go = true; else if (s.meter >= s.need) pressed.boom = true; else SOUND.no();
+    if (s.phase === 'aim') pressed.go = true; else if (SIM.can(s)) pressed.boom = true; else SOUND.no();
   }
+  function igniteTip() { return touch.matches ? 'Covered in oil and gas! Tap Ignite' : 'Covered in oil and gas! Press Space to ignite'; }
   function say(words, time) { var t = $('tip'); t.textContent = words; t.hidden = false; tipFor = time; }
-  function once(key, words) { if (!told[key]) { told[key] = 1; say(words, 4.5); } }
-  function float(x, y, z, words, big) { if (floats.length > 14) { floats.shift().e.remove(); } var e = document.createElement('span'); e.textContent = words; if (big) e.className = 'big'; $('floats').appendChild(e); floats.push({ e: e, x: x, y: y + 4, z: z, age: 0 }); }
+  function once(key, words) { if (!told[key] && SIM.can(s) !== 'ignite') { told[key] = 1; say(words, 4.5); } }
+  function float(x, y, z, words, big) { if (floats.length > 2) { floats.shift().e.remove(); } var e = document.createElement('span'); e.textContent = words; if (big) e.className = 'big'; $('floats').appendChild(e); floats.push({ e: e, x: x, y: y + 4, z: z, age: 0 }); }
 
   function step() {
     var input = { steer: steer(), go: pressed.go, boom: pressed.boom }; pressed.go = pressed.boom = false;
@@ -173,12 +174,17 @@
     s.events.forEach(function (e) {
       D.event(s, e);
       if (e.type === 'wreck') { SOUND.wreck(); float(e.x, e.y, e.z, '+' + money(e.worth) + (e.combo > 2 ? ' ×' + SIM.multiplier(e.combo).toFixed(1).replace('.0', '') : ''), e.combo > 4); if (e.by === 'pileup') once('pileup', 'Pile-up! They’re driving into the wrecks'); if (!moment || e.combo >= moment.combo) moment = { combo: e.combo, shot: true }; }
-      else if (e.type === 'full') { SOUND.full(); say(touch.matches ? 'Meter full! Tap Blow up' : 'Meter full! Press Space to blow up', 5); }
-      else if (e.type === 'boom') { SOUND.boom(); moment = { combo: 99, shot: true }; once('after', 'Lean hard. Steer into more of them'); }
+      else if (e.type === 'full') { SOUND.full(); say(igniteTip(), 0.2); }
+      else if (e.type === 'hop') SOUND.go();
+      else if (e.type === 'boom') { SOUND.boom(); moment = { combo: 99, shot: true }; say('Lean to move where you’ll land', 2.5); }
+      else if (e.type === 'slam') { if (e.small) SOUND.thud(22); else { SOUND.boom(); moment = { combo: 99, shot: true }; } }
+      else if (e.type === 'blast') { SOUND.thud(20); if (e.big) { SOUND.boom(); float(e.x, e.y, e.z, '+' + money(SIM.TANK.worth), true); once('tank', 'Fuel drums! They go up if anything touches them'); } }
+      else if (e.type === 'loose') once('loose', 'You knocked a boulder loose');
+      else if (e.type === 'clack') SOUND.clack(e.hard);
       else if (e.type === 'thud') SOUND.thud(e.hard);
-      else if (e.type === 'go') { SOUND.go(); say(touch.matches ? 'Lean with the arrows' : 'Lean with A and D', 4); }
-      else if (e.type === 'fine') { SOUND.fine(); float(e.x, e.y, e.z, 'They were on the trail!', true); say('That truck was staying the trail. Your meter’s empty.', 4); }
-      else if (e.type === 'stop' && s.meter < s.need) say('You’ve stopped. They can still pile into you.', 4);
+      else if (e.type === 'go') { SOUND.go(); say('Hit them to get oil and gas on your boulder, then ignite it', 6); }
+      else if (e.type === 'fine') { SOUND.fine(); float(e.x, e.y, e.z, 'They were on the trail!', true); say('That truck was staying on the trail. Your meter’s empty.', 4); }
+      else if (e.type === 'stop' && s.meter < s.need) say(touch.matches ? 'Stopped? Tap Hop to jump back in' : 'Stopped? Press Space to hop back in', 4);
     });
   }
 
@@ -186,20 +192,21 @@
 
   function hud() {
     if (!s) return;
+    if (state === 'playing' && s.dry > SIM.HOP.dry && SIM.can(s) === 'hop') once('dry', touch.matches ? 'Gone quiet? Tap Hop to jump back into them' : 'Gone quiet? Press Space to hop back into them');
     text($('score'), money(s.score)); text($('count'), s.wrecked + ' of ' + s.total + ' wrecked');
-    var full = s.meter >= s.need && s.phase === 'roll', part = Math.min(1, s.meter / s.need);
-    $('meter').classList.toggle('full', full); $('meter').firstElementChild.style.width = part * 100 + '%'; text($('meter').lastElementChild, full ? touch.matches ? 'Blow up!' : 'Space to blow up!' : 'Blow up: ' + s.meter + ' of ' + s.need);
-    var go = $('t-go'); text(go.lastElementChild, s.phase === 'aim' ? 'Let go' : full ? 'Blow up!' : s.meter + ' of ' + s.need); go.classList.toggle('full', full); go.classList.toggle('off', s.phase !== 'aim' && !full); go.firstElementChild.style.height = (s.phase === 'aim' ? 0 : part * 100) + '%';
+    var may = SIM.can(s), full = may === 'ignite', part = Math.min(1, s.meter / s.need), fuel = Math.floor(part * 100) + '%';
+    $('meter').classList.toggle('full', full); $('meter').firstElementChild.style.width = part * 100 + '%'; text($('meter').lastElementChild, full ? touch.matches ? 'Tap Ignite!' : 'Space to ignite!' : may === 'hop' && !touch.matches ? 'Oil and gas: ' + fuel + '. Space hops' : 'Oil and gas: ' + fuel);
+    var go = $('t-go'); text(go.lastElementChild, s.phase === 'aim' ? 'Let go' : full ? 'Ignite!' : may ? 'Hop' : 'Oil ' + fuel); go.classList.toggle('full', full); go.classList.toggle('off', s.phase !== 'aim' && !may); go.firstElementChild.style.height = (s.phase === 'aim' ? 0 : part * 100) + '%';
     var others = $('others'); others.hidden = !net || state !== 'playing';
     if (net && !others.hidden) { var rows = everyone().filter(function (r) { return r.n !== net.me; }); while (others.children.length > rows.length) others.lastChild.remove(); rows.forEach(function (r, i) { var li = others.children[i]; if (!li) { li = others.appendChild(document.createElement('li')); li.appendChild(document.createElement('i')); li.appendChild(document.createTextNode('')); } li.firstChild.style.background = COLORS[r.n]; text(li.lastChild, r.name + ' ' + money(r.score)); }); }
   }
   // The whole playground from above, uphill at the bottom
-  var SPAN = { x: 350, from: -400, to: 380 }, backing = {};
+  var SPAN = { x: 130 }, backing = {};
   function chart(id) {
     if (backing[id]) return backing[id];
-    var c = document.createElement('canvas'), x = c.getContext('2d'), g = SIM.ground(id), W = 140, H = 156, look = window.ROCKFALL_DRAW.LOOKS[SIM.MAPS[id].look], i, j; c.width = W; c.height = H;
-    for (i = 0; i < W; i += 2) for (j = 0; j < H; j += 2) { var wx = (i / W) * 2 * SPAN.x - SPAN.x, wz = SPAN.from + j / H * (SPAN.to - SPAN.from), dx = SIM.height(g, wx + 6, wz) - SIM.height(g, wx - 6, wz), dz = SIM.height(g, wx, wz + 6) - SIM.height(g, wx, wz - 6); x.fillStyle = look.a; x.fillRect(i, j, 2, 2); var shade = (dx + dz) / 24; x.fillStyle = shade > 0 ? 'rgba(34,51,63,' + Math.min(0.5, shade) + ')' : 'rgba(251,246,234,' + Math.min(0.5, -shade) + ')'; x.fillRect(i, j, 2, 2); }
-    function line(pts, color, wide) { x.strokeStyle = color; x.lineWidth = wide; x.beginPath(); pts.forEach(function (p, n) { x[n ? 'lineTo' : 'moveTo']((p[0] + SPAN.x) / (2 * SPAN.x) * W, (p[1] - SPAN.from) / (SPAN.to - SPAN.from) * H); }); x.stroke(); }
+    var c = document.createElement('canvas'), x = c.getContext('2d'), g = SIM.ground(id), W = 140, H = 140, look = window.ROCKFALL_DRAW.LOOKS[SIM.MAPS[id].look], i, j; c.width = W; c.height = H;
+    for (i = 0; i < W; i += 2) for (j = 0; j < H; j += 2) { var wx = g.x + (i / W) * 2 * SPAN.x - SPAN.x, wz = g.z + (j / H) * 2 * SPAN.x - SPAN.x, dx = SIM.height(g, wx + 6, wz) - SIM.height(g, wx - 6, wz), dz = SIM.height(g, wx, wz + 6) - SIM.height(g, wx, wz - 6); x.fillStyle = look.a; x.fillRect(i, j, 2, 2); var shade = (dx + dz) / 24; x.fillStyle = shade > 0 ? 'rgba(34,51,63,' + Math.min(0.5, shade) + ')' : 'rgba(251,246,234,' + Math.min(0.5, -shade) + ')'; x.fillRect(i, j, 2, 2); }
+    function line(pts, color, wide) { x.strokeStyle = color; x.lineWidth = wide; x.beginPath(); pts.forEach(function (p, n) { x[n ? 'lineTo' : 'moveTo']((p[0] - g.x + SPAN.x) / (2 * SPAN.x) * W, (p[1] - g.z + SPAN.x) / (2 * SPAN.x) * H); }); x.stroke(); }
     SIM.routes(id).forEach(function (r) { line(r.pts, look.scar, 1); }); line(g.trail.pts, look.road, 3);
     return (backing[id] = c);
   }
@@ -207,12 +214,14 @@
     if (!s || $('hud').hidden) return;
     var x = mini.getContext('2d'), base = chart(s.map), W = base.width * 2, H = base.height * 2; if (mini.width !== W) { mini.width = W; mini.height = H; }
     x.drawImage(base, 0, 0, W, H);
-    function px(v) { return (v + SPAN.x) / (2 * SPAN.x) * W; } function pz(v) { return (v - SPAN.from) / (SPAN.to - SPAN.from) * H; }
+    var g = s.g; function px(v) { return Math.max(4, Math.min(W - 4, (v - g.x + SPAN.x) / (2 * SPAN.x) * W)); } function pz(v) { return Math.max(4, Math.min(H - 4, (v - g.z + SPAN.x) / (2 * SPAN.x) * H)); }
     function dot(v, r, color, edge) { x.beginPath(); x.arc(px(v.x), pz(v.z), r, 0, 7); x.fillStyle = color; x.fill(); if (edge) { x.lineWidth = 2; x.strokeStyle = edge; x.stroke(); } }
-    s.cars.forEach(function (c) { if (c.state === 'drive') dot(c, 5, '#A3352A', '#FBF6EA'); else if (c.state === 'rest' || c.state === 'fly') dot(c, 3.5, '#22333F'); });
+    s.cars.forEach(function (c) { if (c.state === 'drive') dot(c, 4, '#E0A23A'); else if (c.state === 'rest' || c.state === 'fly') dot(c, 3.5, '#22333F'); });
+    s.props.forEach(function (p) { if (p.state !== 'gone') dot(p, p.type === 'rock' ? 5 : 4, p.type === 'rock' ? '#7D868A' : '#A3352A', '#22333F'); });
     s.crew.forEach(function (c) { dot(c, 3.5, window.ROCKFALL_DRAW.CREW[c.name]); });
     if (net) Object.keys(net.all).forEach(function (n) { if (+n !== net.me && net.all[n].y > -900) dot(net.all[n], 7, COLORS[n], '#FBF6EA'); });
-    if (s.meter >= s.need && s.phase === 'roll') { x.beginPath(); x.arc(px(s.ball.x), pz(s.ball.z), SIM.BOOM.reach / (2 * SPAN.x) * W, 0, 7); x.strokeStyle = '#A3352A'; x.lineWidth = 3; x.stroke(); }
+    if (s.leap) { x.beginPath(); x.arc(px(s.leap.x), pz(s.leap.z), SIM.BOOM.slam / (2 * SPAN.x) * W, 0, 7); x.strokeStyle = '#A3352A'; x.lineWidth = 3; x.stroke(); }
+    else if (s.meter >= s.need && s.phase === 'roll') { x.beginPath(); x.arc(px(s.ball.x), pz(s.ball.z), SIM.BOOM.reach / (2 * SPAN.x) * W, 0, 7); x.strokeStyle = '#A3352A'; x.lineWidth = 3; x.stroke(); }
     dot(s.ball, 9, '#22333F', '#FBF6EA');
   }
 
@@ -227,8 +236,8 @@
     if (!D || !s) return;
     var scale = 1;
     if (state === 'playing') {
-      // Slow while it's flying free after a bang, quick while there's nothing left to do but watch
-      scale = s.after > 0 ? 0.5 : s.ball.resting && s.meter < s.need ? 2.5 : 1;
+      // Slow while it's flying free after a bang, quick while nothing's happening but the stragglers leaving
+      scale = s.after > 0 ? 0.85 : s.wrecked > 10 && s.dry > 5 && SIM.can(s) !== 'ignite' && !s.leap ? 2.5 : 1;
       for (owed += dt * scale; owed >= SIM.DT && !s.over; owed -= SIM.DT) step();
       if (s.over) finish();
     } else if (state === 'menu' || state === 'lobby') {
@@ -240,9 +249,9 @@
     if (moving) D.tick(s, dt * scale, still.matches);
     var w = root.clientWidth, h = root.clientHeight; if (!w || !h) return;
     // Draw fewer pixels if a device can't keep up
-    fps += (1 / Math.max(0.001, dt) - fps) * 0.02; if (++frames > 180 && fps < 40 && sharp > 1) { sharp = Math.max(1, sharp - 0.5); frames = 0; }
+    fps += (1 / Math.max(0.001, dt) - fps) * 0.05; if (++frames > 60 && fps < 45 && sharp > 0.75) { sharp = Math.max(0.75, Math.min(sharp, window.devicePixelRatio || 1) - 0.35); frames = 0; }
     var ghosts = net ? Object.keys(net.all).filter(function (n) { return +n !== net.me && net.all[n].y > -900; }).map(function (n) { return { x: net.all[n].x, y: net.all[n].y, z: net.all[n].z, color: COLORS[n] }; }) : [];
-    view = D.draw(s, { w: w, h: h, ratio: Math.min(sharp, window.devicePixelRatio || 1), dt: moving ? dt : 0.0001, ghosts: ghosts });
+    view = D.draw(s, { watch: state === 'menu' || state === 'lobby', w: w, h: h, ratio: Math.min(sharp, window.devicePixelRatio || 1), dt: moving ? dt : 0.0001, ghosts: ghosts });
     // The picture to share is the busiest moment, taken just after it happens, while the canvas still has it
     if (moment && moment.shot && state === 'playing') { moment.wait = (moment.wait || 0) + dt; if (moment.wait > 0.25) { moment.shot = false; moment.picture = snap(); } }
     floats = floats.filter(function (f) {
@@ -251,6 +260,8 @@
       f.e.hidden = !p; if (p) f.e.style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px) translate(-50%,-50%)'; return true;
     });
     if (state === 'playing' && tipFor > 0 && (tipFor -= dt) <= 0) $('tip').hidden = true;
+    // Nothing else talks over this one: it stays up for as long as the boulder can be lit
+    if (state === 'playing' && SIM.can(s) === 'ignite') say(igniteTip(), 0.2);
     var rolling = state === 'playing' && s.phase === 'roll' && !s.ball.resting;
     if (state === 'playing') SOUND.frame(rolling && !s.ball.air ? Math.hypot(s.ball.vx, s.ball.vz) : 0, rolling && s.ball.air);
     if (!$('hud').hidden) { hud(); if ((miniIn -= dt) <= 0) { miniIn = 0.1; drawMini(); } }

@@ -74,6 +74,7 @@ window.ROCKFALL_SOUND = (function () {
     frame: function (speed, air) { if (!ctx) return; set('road', Math.min(0.55, speed / 40), 0.45 + speed / 90); set('wind', air ? 0.3 : 0.07 + speed / 200); },
     wreck: function () { play('metal1', 0.5, 0.85, 0.05); play('wood1', 0.4, 0.8, 0.08); play('metal2', 0.4, 0.7, 0.12); play('thud1', 0.5, 0.8, 0.1); },
     thud: function (hard) { play('thud2', Math.min(0.8, hard / 20), 0.6, 0.15); play('rock1', Math.min(0.6, hard / 26), 0.6, 0.15); },
+    clack: function (hard) { play(Math.random() < 0.5 ? 'metal1' : 'metal2', Math.min(0.55, hard / 24), 0.9, 0.06); },
     boom: function () { bang(); play('rock2', 0.9, 0.5); play('rock1', 0.8, 0.45); play('thud1', 0.9, 0.45); },
     full: function () { horn([466], 0, 0.09, 0.05); horn([622], 0.1, 0.2, 0.05); },
     go: function () { play('rock2', 0.6, 0.7); },

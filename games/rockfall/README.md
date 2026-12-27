@@ -15,25 +15,26 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 
 ## The rules
 
-- A run has two parts. First lean left or right to choose where the boulder waits, then let go. After 20 seconds it goes by itself
-- Leaning turns the boulder, but doesn't speed it up. Only the slope does that
-- A side by side it hits is wrecked and thrown. A flying wreck takes out whatever it hits, and anything that drives into a wreck piles up too
-- Each wreck is damage in dollars: $12,000 for a two-seater, $18,000 for a four-seater and $25,000 for a hauler. Wrecks less than 3.5 seconds apart count for more, up to four times
-- Wrecks also fill the meter: 5 the first time, then 7, 9, and so on. When it's full, blow up. That wrecks everything close by, throws the boulder back into the air and lets you steer it hard for a few seconds. It works even after the boulder has stopped
-- A boulder that stops stays where it is. Side by sides still drive into it
-- The run ends when the last of the traffic has wrecked or driven its route
+- Each pass has one packed crossing, in a bowl of ground that keeps the boulder coming back to it. The side by sides stream through it and do donuts
+- First lean left or right to choose where the boulder waits, then let go. After 20 seconds it goes by itself
+- A side by side it hits is wrecked and thrown. A flying wreck takes out whatever it hits hard, bumps into the rest, and anything that drives into a fresh wreck piles up too
+- Loose boulders get knocked rolling, fuel drums go off when anything touches them, and haulers explode a moment after they're wrecked
+- Each wreck is damage in dollars: $12,000 for a two-seater, $18,000 for a four-seater and $25,000 for a hauler. Drums are $30,000. Wrecks less than 2.5 seconds apart count for more, up to four times
+- Hitting side by sides covers the boulder in oil and gas, and so do chain wrecks, a little. When the meter is full, **ignite** it: it wrecks everything close by, leaps for the thickest traffic and slams down. Leaning moves where it lands. Each ignite needs more than the last
+- A boulder that has slowed, left the crossing or hit nothing for a few seconds can **hop** back into the thick of it
+- The run ends when the last of the traffic has wrecked or driven its route. It doesn't wait for the last two or three if nothing is happening
 
 There is no chance in the rules. The same rolling always gives the same run, so there is a best line on each mountain to find.
 
 | Mountain | Side by sides | What's different |
 | --- | --- | --- |
-| Imogene Pass | 56 | A wide valley |
-| Black Bear Pass | 54 | Snow, and hills half again as steep |
-| Ophir Pass | 54 | A rocky bowl |
+| Imogene Pass | 81 | Spokes and two rings of donuts |
+| Black Bear Pass | 82 | Snow, and loops that cross each other |
+| Ophir Pass | 77 | A rocky bowl |
 
 ## Controls
 
-| | Lean | Let go, or blow up | Pause |
+| | Lean | Let go, ignite or hop | Pause |
 | --- | --- | --- | --- |
 | Keyboard | A and D, or the arrows | Space | P or Escape |
 | Touch | The two arrows | The round button | The button at the top |
@@ -51,6 +52,7 @@ Each mountain has its own high score table, for the most damage.
 
 ## Tests
 
-- `node tests/bot.js`: scripted players in plain Node, for tuning. Holding nothing should wreck next to nothing, and a good player should get about half
+- `node tests/bot.js`: scripted players in plain Node, for tuning. Holding nothing should wreck about a third, never igniting not much more, and a good player most of them
+- `node tools/starts.js`: searches for when each stream of traffic sets off, so they cross without piling into each other on their own. Run it after changing a route, and copy its answer into `STARTS` in `sim.js`
 - `node tests/play.js [folder for screenshots]`: the real page at seven sizes, with keys, touch and a controller
 - `node tests/online.js`: three browsers. Needs `peer`, or `PLAY=` the address of our server

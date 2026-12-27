@@ -10,89 +10,116 @@ window.ROCKFALL = (function () {
 
   var DT = 1 / 60, G = 9.8;
   var BALL = {
-    r: 3.2, push: 7, top: 30,  // radius, the shove it starts with, and the fastest it goes
-    roll: 0.7, drag: 0.0026,   // what slows it: the ground, and the air
-    steer: 9, air: 3,          // how hard it can be leaned sideways, m/s², on the ground and in the air
-    hit: 0.955,                // the share of its speed it keeps after going through a side by side
+    r: 3.8, push: 16, top: 32, // radius, the shove it starts with, and the fastest it goes
+    roll: 0.7, drag: 0.0022,   // what slows it: the ground, and the air
+    steer: 11,                 // how hard it can be leaned sideways, m/s²
+    hit: 0.965,                // the share of its speed it keeps after going through a side by side
     bounce: 0.22, rest: 1.3    // and it's at rest below this speed
   };
   var BOOM = {
-    need: [5, 7, 9, 11, 13, 15], // wrecks it takes to fill the meter, each time
-    reach: 24, up: 13, speed: 22,
-    after: 4.5, push: 22, steer: 26 // seconds of steering it freely afterwards, and how hard
+    need: [8, 13, 18, 24],     // how much oil and gas it takes to be worth lighting, each time
+    splash: 0.4,               // what a wreck it didn't hit itself splashes on it, next to 1 for one it did
+    reach: 30, speed: 19,      // how far the bang at take off reaches, and how hard it throws
+    fly: 1.8, steer: 22,       // seconds in the air, and how hard the landing spot can be moved
+    slam: 22, after: 1.0               // how far the landing reaches, and the slow moment after it
   };
-  var AIM = { z: 330, wide: 230, rate: 95, wait: 20 };
-  var HEAD = 10; // seconds the traffic has been going when the run begins, so there's something to aim at // where the boulder waits, how far it slides, and how long before it goes by itself
-  // What's out there. value: what wrecking one does in damage
+  // Before the boulder is covered enough to light, it can still hop back into the thick of it, once it has slowed
+  var HOP = { dry: 3, slow: 12, fly: 1.3, slam: 11, speed: 14, wait: 4 };
+  var AIM = { back: 190, wide: 90, rate: 60, wait: 20 }; // the boulder waits this far uphill of the crossing
+  var HEAD = 9; // seconds the traffic has been going when the run begins, so there's something to aim at
+  // What's out there. value: what wrecking one does in damage. A hauler carries fuel, and goes up a moment later
   var KINDS = {
     two: { value: 12000, length: 3.0 },
     four: { value: 18000, length: 3.9 },
     hauler: { value: 25000, length: 4.4 }
   };
-  var COMBO = { time: 3.5, step: 0.25, most: 4 };
+  var FUEL = { fuse: 0.7, reach: 13, speed: 17 };
+  // Things lying about the crossing that add to it. A loose boulder rolls through whatever's there once something sets it
+  // going. A stack of fuel drums goes up when anything touches it
+  var ROCK = { r: 2.4, wake: 5, give: 1.15, grip: 2.2, hurt: 6 }; // wake: how hard a knock starts it. hurt: how fast it has to go to wreck
+  var TANK = { r: 2.2, reach: 20, speed: 21, worth: 30000 };
+  // How side by sides knock about. wide: how near two have to be to touch. springy: how much of a knock comes back
+  var CRASH = { wide: 4.2, springy: 0.75, grip: 7, hard: 7, fresh: 1.0 }; // hard: the speed a wreck needs to wreck another. fresh: seconds a stopped one still causes a pile-up
+  var COMBO = { time: 2.5, step: 0.2, most: 4 };
+  // The ground around each crossing is shaped into a shallow bowl, so everything knocked about stays in play
+  var BOWL = { flat: 85, full: 125, edge: 200, tilt: 0.04, rim: 13, lip: 105 }; // rim: how high the sides are at `flat`. Flat in the middle, steep at the edge, so what rolls out rolls back
+  // And the way down to it is shaped into a steady run, wide enough to pick a line
+  var RUN = { wide: 110, edge: 165, top: 215, end: 290, steep: 0.2 };
   var BOUNDS = { x: 350, low: -415, high: 380 };
 
   // ---------- The traffic ----------
-  // A pack is [kind of route, start second, how many, speed m/s, gap seconds, points]. 'go' runs its points once.
-  // 'ring' circles [x, z, radius, turns] doing donuts.
+  // Every stream goes through the one crossing. Places are in meters from its middle: right, then toward the boulder.
+  // ['go', start second, how many, speed m/s, gap seconds, points] drives its points once.
+  // ['ring', start, how many, speed, gap, [x, z, radius, turns]] circles, doing donuts.
   var MAPS = {
     imogene: {
-      name: 'Imogene Pass', about: 'A wide valley. Plenty of room, plenty of them.', look: 'alpine',
+      name: 'Imogene Pass', about: 'Six trails’ worth of traffic, one meadow.', look: 'alpine', at: [85, 40],
+      rocks: [[-27, -2], [28, 3], [-2, -46], [44, -40]], tanks: [[0, -24], [-44, 40], [46, 36]],
       packs: [
-        ['go', 0, 5, 9, 1.3, [[-260, 190], [-150, 170], [-70, 185], [40, 160], [130, 175], [230, 150]]],
-        ['ring', 0, 5, 9, 1.4, [-55, 40, 26, 3]],
-        ['go', 3, 4, 8, 1.2, [[210, -30], [120, 20], [30, 40], [-60, 110], [-150, 120], [-220, 70]]],
-        ['go', 8, 6, 10, 1.1, [[-250, 30], [-160, -20], [-90, -10], [-20, -60], [60, -55], [140, -110], [220, -120]]],
-        ['ring', 10, 6, 8, 1.3, [-20, -215, 30, 2]],
-        ['go', 14, 4, 7, 1.4, [[-30, -330], [-60, -250], [-40, -170], [-95, -80], [-130, 20], [-170, 90]]],
-        ['go', 20, 5, 11, 1.0, [[240, -230], [150, -200], [90, -150], [10, -140], [-90, -170], [-200, -150]]],
-        ['go', 27, 6, 10, 1.0, [[-230, 140], [-130, 90], [-75, 30], [-10, 0], [50, -90], [40, -190], [80, -300], [60, -380]]],
-        ['go', 36, 5, 11, 1.0, [[230, 80], [140, 40], [70, -20], [-40, -40], [-150, -90], [-240, -80]]],
-        ['ring', 40, 4, 10, 1.1, [20, 110, 24, 2]],
-        ['go', 46, 6, 12, 0.9, [[-240, -250], [-140, -260], [-60, -290], [30, -270], [150, -300], [240, -280]]]
+        ['go', 0, 12, 10, 2.4, [[-170, -18], [-60, -16], [60, -12], [170, -14]]],
+        ['go', 0, 12, 10, 2.4, [[170, 18], [60, 16], [-60, 12], [-170, 14]]],
+        ['go', 0, 12, 10, 2.4, [[-18, -170], [-16, -60], [-12, 60], [-14, 160]]],
+        ['go', 0, 12, 10, 2.4, [[18, 160], [16, 60], [12, -60], [14, -170]]],
+        ['go', 0, 11, 10, 2.6, [[-125, -125], [-35, -30], [35, 30], [125, 125]]],
+        ['go', 0, 11, 10, 2.6, [[125, -125], [30, -35], [-30, 35], [-125, 125]]],
+        ['ring', 0, 8, 9, 0.8, [0, 0, 33, 1.8]],
+        ['ring', 0, 3, 7, 1.2, [0, 0, 8, 5.8]]
       ]
     },
     blackbear: {
-      name: 'Black Bear Pass', about: 'First snow. They are cutting every switchback.', look: 'snow', steep: 1.5, push: 13,
+      name: 'Black Bear Pass', about: 'First snow, and two rings of donuts.', look: 'snow', at: [90, 40],
+      rocks: [[0, 34], [0, -34], [-52, -6], [52, 6]], tanks: [[-24, -8], [24, 12], [-4, -58]],
       packs: [
-        ['go', 0, 5, 9, 1.2, [[40, 210], [-20, 120], [-60, 40], [-30, -60], [-60, -140], [-90, -240], [-120, -330]]],
-        ['ring', 0, 6, 9, 1.3, [80, 40, 30, 3]],
-        ['go', 4, 5, 10, 1.1, [[-240, 170], [-150, 120], [-50, 100], [40, 130], [140, 100], [220, 120]]],
-        ['go', 9, 4, 7, 1.4, [[-150, -330], [-110, -220], [-30, -130], [-50, -20], [-20, 60], [60, 150], [130, 200]]],
-        ['go', 14, 6, 11, 1.0, [[220, -40], [130, -30], [50, -80], [-40, -100], [-130, -70], [-240, -60]]],
-        ['ring', 17, 5, 8, 1.3, [20, -215, 28, 2]],
-        ['go', 24, 6, 10, 1.0, [[-230, -200], [-160, -150], [-90, -170], [-20, -130], [60, -160], [130, -250], [200, -280]]],
-        ['go', 30, 5, 11, 1.0, [[180, 190], [90, 110], [30, 30], [-60, -10], [-120, -90], [-200, -130]]],
-        ['ring', 36, 5, 10, 1.1, [-130, 40, 28, 2]],
-        ['go', 46, 7, 12, 0.9, [[-220, -300], [-130, -280], [-60, -310], [20, -290], [110, -330], [200, -320]]]
+        ['go', 0, 12, 10, 2.4, [[-170, -40], [-80, -28], [0, 0], [80, 28], [170, 40]]],
+        ['go', 0, 12, 10, 2.4, [[170, -40], [80, -28], [0, 0], [-80, 28], [-170, 40]]],
+        ['go', 0, 12, 11, 2.2, [[-170, 6], [-90, -22], [-30, 14], [30, -14], [90, 22], [170, -6]]],
+        ['go', 0, 12, 10, 2.4, [[-6, 165], [20, 80], [-20, 20], [20, -40], [-6, -170]]],
+        ['go', 0, 11, 9, 2.6, [[60, -160], [34, -60], [28, 20], [44, 80], [90, 145]]],
+        ['go', 0, 11, 9, 2.6, [[-90, 145], [-44, 80], [-28, 20], [-34, -60], [-60, -160]]],
+        ['ring', 0, 6, 9, 0.9, [-24, -8, 21, 2.9]],
+        ['ring', 0, 6, 9, 0.9, [24, 12, 21, 2.9]]
       ]
     },
     ophir: {
-      name: 'Ophir Pass', about: 'A steep rocky bowl. Fast, and hard to stop.', look: 'talus',
+      name: 'Ophir Pass', about: 'A rocky bowl where five tracks meet.', look: 'talus', at: [-90, 0],
+      rocks: [[-29, -10], [29, 10], [-10, 29], [10, -29], [-48, 20]], tanks: [[0, -52], [48, -20], [-30, 44]],
       packs: [
-        ['go', 0, 5, 9, 1.2, [[-220, 150], [-140, 140], [-50, 160], [50, 130], [150, 140], [220, 110]]],
-        ['ring', 0, 5, 9, 1.4, [40, 70, 28, 3]],
-        ['go', 4, 5, 10, 1.1, [[220, 60], [120, 40], [50, -20], [-40, 0], [-130, -40], [-230, -20]]],
-        ['go', 9, 4, 7, 1.4, [[60, -340], [50, -240], [100, -140], [60, -50], [90, 30], [130, 110], [180, 190]]],
-        ['ring', 12, 6, 9, 1.2, [-70, -90, 32, 2]],
-        ['go', 18, 6, 11, 1.0, [[-240, 60], [-150, 80], [-70, 40], [10, -60], [30, -140], [110, -200], [190, -190]]],
-        ['go', 26, 6, 11, 1.0, [[180, -110], [90, -90], [0, -160], [-90, -170], [-160, -240], [-250, -250]]],
-        ['ring', 32, 5, 10, 1.1, [20, -250, 30, 2]],
-        ['go', 38, 6, 12, 0.9, [[-200, 170], [-100, 100], [-60, 10], [-90, -60], [-40, -150], [-60, -260], [-30, -370]]],
-        ['go', 46, 6, 12, 0.9, [[240, -300], [150, -280], [70, -310], [-20, -290], [-110, -320], [-200, -300]]]
+        ['go', 0, 12, 11, 2.2, [[-170, 0], [-60, 0], [60, 0], [170, 0]]],
+        ['go', 0, 12, 11, 2.2, [[-52, -162], [-19, -58], [19, 58], [50, 155]]],
+        ['go', 0, 12, 11, 2.2, [[138, -100], [49, -35], [-49, 35], [-138, 100]]],
+        ['go', 0, 12, 11, 2.2, [[138, 100], [49, 35], [-49, -35], [-138, -100]]],
+        ['go', 0, 12, 11, 2.2, [[-50, 155], [-19, 58], [19, -58], [52, -162]]],
+        ['ring', 0, 9, 9, 0.8, [0, 0, 38, 1.6]],
+        ['ring', 0, 6, 8, 0.9, [0, 0, 20, 2.7]],
+        ['ring', 0, 2, 7, 1.6, [0, 0, 7, 6.7]]
       ]
     }
   };
   var ORDER = ['imogene', 'blackbear', 'ophir'];
+  // Set by a search (tools/starts.js) so the streams weave through each other without touching
+  var STARTS = {
+    imogene: [0.5, 0, 1.4, 2.1, 0.4, 1.5, 2.5, 0],
+    blackbear: [1.1, 2.3, 1.8, 2.3, 0, 1.5, 0.1, 0.1],
+    ophir: [0.5, 1.1, 1.5, 0.1, 0, 0.2, 0.3, 3.8]
+  };
 
   // ---------- The ground ----------
 
+  // 1 up to `full`, easing to 0 at `none`
+  function fade(v, full, none) { var k = Math.max(0, Math.min(1, (none - v) / (none - full))); return k * k * (3 - 2 * k); }
   var grounds = {};
   function ground(id) {
     if (grounds[id]) return grounds[id];
-    var L = window.ROCKFALL_LAND[id], raw = atob(L.h), n = Math.round(2 * L.half / L.cell) + 1, h = new Float32Array(n * n);
-    for (var i = 0; i < n * n; i++) h[i] = (raw.charCodeAt(i * 2) + raw.charCodeAt(i * 2 + 1) * 256) / 10 * (MAPS[id].steep || 1);
-    return (grounds[id] = { n: n, h: h, cell: L.cell, half: L.half, trail: path(L.trail) });
+    var L = window.ROCKFALL_LAND[id], raw = atob(L.h), n = Math.round(2 * L.half / L.cell) + 1, h = new Float32Array(n * n), at = MAPS[id].at;
+    for (var i = 0; i < n * n; i++) h[i] = (raw.charCodeAt(i * 2) + raw.charCodeAt(i * 2 + 1) * 256) / 10;
+    var g = { n: n, h: h, cell: L.cell, half: L.half, trail: path(L.trail), x: at[0], z: at[1] }, middle = height(g, at[0], at[1]);
+    for (var j = 0; j < n; j++) for (var k = 0; k < n; k++) {
+      var dx = k * L.cell - L.half - at[0], dz = j * L.cell - L.half - at[1], r = Math.hypot(dx, dz);
+      var bowl = middle + BOWL.tilt * dz + BOWL.rim * Math.min(1, r * r / (BOWL.flat * BOWL.flat)) + Math.max(0, dz - BOWL.flat * 0.8) * RUN.steep * fade(Math.abs(dx), RUN.wide, RUN.edge);
+      var w = Math.max(fade(r, BOWL.full, BOWL.edge), dz > 0 ? fade(Math.abs(dx), RUN.wide, RUN.edge) * fade(dz, RUN.top, RUN.end) : 0);
+      h[j * n + k] += (bowl - h[j * n + k]) * w;
+    }
+    return (grounds[id] = g);
   }
   // The same two triangles for each square that are drawn, so nothing floats or sinks
   function height(g, x, z) {
@@ -125,27 +152,49 @@ window.ROCKFALL = (function () {
 
   var routeCache = {};
   function routes(id) {
-    return routeCache[id] || (routeCache[id] = MAPS[id].packs.map(function (p) { var q = p[5]; return path(p[0] === 'ring' ? ring(q[0], q[1], q[2], q[3]) : curve(q)); }));
+    var at = MAPS[id].at;
+    return routeCache[id] || (routeCache[id] = MAPS[id].packs.map(function (p) {
+      var q = p[5]; return path(p[0] === 'ring' ? ring(at[0] + q[0], at[1] + q[1], q[2], q[3]) : curve(q.map(function (v) { return [at[0] + v[0], at[1] + v[1]]; })));
+    }));
   }
 
   // ---------- A run ----------
 
+  // Props stand beside the tracks, not on them, or the traffic would set everything off by itself
+  function beside(lines, x, z) {
+    var pts = [];
+    lines.forEach(function (l) { for (var d = 0; d < l.len; d += 3) { var q = along(l, d, {}); if (Math.hypot(q.x - x, q.z - z) < 24) pts.push([q.x, q.z]); } });
+    for (var r = 0; r <= 12; r += 1) for (var k = 0; k < 16; k++) {
+      var px = x + Math.cos(k / 16 * Math.PI * 2) * r, pz = z + Math.sin(k / 16 * Math.PI * 2) * r;
+      if (pts.every(function (p) { return Math.hypot(p[0] - px, p[1] - pz) > 4.4; })) return [px, pz];
+    }
+    return [x, z];
+  }
+  function props(g, map, lines) {
+    var out = [];
+    [['rock', map.rocks], ['tank', map.tanks]].forEach(function (k) {
+      k[1].forEach(function (v) { var p = beside(lines, g.x + v[0], g.z + v[1]); out.push({ type: k[0], x: p[0], z: p[1], y: height(g, p[0], p[1]), vx: 0, vy: 0, vz: 0, state: 'sit' }); });
+    });
+    return out;
+  }
+
   function create(id) {
-    var g = ground(id), lines = routes(id), cars = [];
+    var g = ground(id), lines = routes(id), cars = [], starts = STARTS[id] || [];
     MAPS[id].packs.forEach(function (p, n) {
       for (var k = 0; k < p[2]; k++) {
-        var i = cars.length, kind = k === 0 && n % 3 === 1 ? 'hauler' : (i * 7) % 5 < 2 ? 'four' : 'two';
-        cars.push({ i: i, pack: n, line: lines[n], start: p[1] + k * p[4], speed: p[3], kind: kind, state: 'wait', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, head: 0, roll: 0, pitch: 0, spin: 0, chain: 0, was: {} });
+        var i = cars.length, kind = (i * 5) % 11 === 3 ? 'hauler' : (i * 7) % 5 < 2 ? 'four' : 'two';
+        cars.push({ i: i, pack: n, line: lines[n], start: (starts[n] !== undefined ? starts[n] : p[1]) + k * p[4], speed: p[3], kind: kind, state: 'wait', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, head: 0, roll: 0, pitch: 0, spin: 0, chain: 0, age: 0, still: 0, was: {} });
       }
     });
-    // The three that stayed on the trail, crawling along it
-    var crew = ['rust', 'slate', 'ochre'].map(function (name, k) { return { name: name, d: g.trail.len * 0.22 + (2 - k) * 11, state: 'drive', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, head: 0, roll: 0, pitch: 0, spin: 0, was: {} }; });
+    // The three that stayed on the trail, crawling along the part nearest the crossing
+    var near = 0, least = Infinity; for (var d = 0; d < g.trail.len; d += 8) { var q = along(g.trail, d, {}), far = Math.hypot(q.x - g.x, q.z - g.z); if (far < least) { least = far; near = d; } }
+    var crew = ['rust', 'slate', 'ochre'].map(function (name, k) { return { name: name, d: Math.max(0, near - 80) + (2 - k) * 11, state: 'drive', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, head: 0, roll: 0, pitch: 0, spin: 0, age: 0, still: 0, was: {} }; });
     var s = {
       map: id, g: g, t: 0, phase: 'aim', over: false, cars: cars, crew: crew,
-      ball: { x: 0, y: 0, z: AIM.z, vx: 0, vy: 0, vz: 0, air: false, resting: false, went: 0, aim: 0 },
-      score: 0, wrecked: 0, escaped: 0, fines: 0, total: cars.length, meter: 0, need: BOOM.need[0], booms: 0, after: 0, combo: 0, comboT: 0, best: 0, quiet: 0, events: []
+      ball: { x: g.x, y: 0, z: g.z + AIM.back, vx: 0, vy: 0, vz: 0, air: false, resting: false, went: 0, aim: 0 },
+      props: props(g, MAPS[id], lines), score: 0, wrecked: 0, escaped: 0, fines: 0, total: cars.length, meter: 0, need: BOOM.need[0], booms: 0, after: 0, hopIn: 2, dry: 0, left: 0, leap: null, fuses: [], combo: 0, comboT: 0, best: 0, quiet: 0, events: []
     };
-    s.ball.y = height(g, 0, AIM.z) + BALL.r;
+    s.ball.y = height(g, s.ball.x, s.ball.z) + BALL.r;
     crew.forEach(function (c) { drive(s, c, c.d, g.trail); });
     return s;
   }
@@ -157,47 +206,150 @@ window.ROCKFALL = (function () {
 
   // A side by side is done for. vx, vy, vz: how it's sent flying. chain: how many wrecks deep this is from the boulder
   function wreck(s, c, vx, vy, vz, chain, by) {
-    if (c.state !== 'drive' && c.state !== 'rest') return;
-    var fresh = c.state === 'drive';
-    c.state = 'fly'; c.age = 0; c.vx = vx; c.vy = vy; c.vz = vz; c.spin = 3 + (c.i === undefined ? 1 : (c.i * 13) % 7) * 0.7; c.air = 0; c.y += 0.4;
-    if (!fresh) return;
+    if (c.state !== 'drive') return shove(c, vx, vy, vz);
+    s.dry = 0;
+    c.state = 'fly'; c.age = 0; c.air = 0; c.vx = vx; c.vy = vy; c.vz = vz; c.spin = 3 + (c.i === undefined ? 1 : (c.i * 13) % 7) * 0.7; c.y += 0.4;
     if (c.name) { // One of the good ones
       s.fines++; s.meter = 0; s.combo = 0; s.events.push({ type: 'fine', x: c.x, y: c.y, z: c.z, name: c.name }); return;
     }
     c.chain = chain; s.wrecked++; s.combo = s.comboT > 0 ? s.combo + 1 : 1; s.comboT = COMBO.time; s.best = Math.max(s.best, s.combo);
     var worth = Math.round(KINDS[c.kind].value * multiplier(s.combo) / 100) * 100; s.score += worth;
-    if (s.meter < s.need) { s.meter++; if (s.meter === s.need) s.events.push({ type: 'full' }); }
+    // What it hits smears oil and gas on the boulder
+    if (s.meter < s.need) { s.meter = Math.min(s.need, s.meter + (by === 'boulder' || by === 'wall' ? 1 : BOOM.splash)); if (s.meter > s.need - 0.01) { s.meter = s.need; s.events.push({ type: 'full' }); } }
+    if (c.kind === 'hauler') s.fuses.push({ t: FUEL.fuse, car: c });
     s.events.push({ type: 'wreck', x: c.x, y: c.y, z: c.z, worth: worth, combo: s.combo, by: by, kind: c.kind });
   }
+  // A wreck that's hit again slides off again
+  function shove(c, vx, vy, vz) {
+    if (c.state === 'rest') { c.state = 'fly'; c.age = 0; c.air = 0; c.y += 0.1; }
+    c.vx = vx; c.vy = Math.max(c.vy, vy * 0.5); c.vz = vz; c.spin = Math.max(c.spin, Math.min(6, Math.hypot(vx, vz) * 0.25));
+  }
 
-  function boom(s, steer) {
-    var b = s.ball, sp = Math.hypot(b.vx, b.vz), dir = b.resting || sp < 3 ? b.aim : Math.atan2(b.vx, -b.vz) + steer * 0.7;
-    s.events.push({ type: 'boom', x: b.x, y: b.y, z: b.z });
-    s.booms++; s.meter = 0; s.need = BOOM.need[Math.min(s.booms, BOOM.need.length - 1)]; s.after = BOOM.after;
-    s.cars.concat(s.crew).forEach(function (c) {
-      if (c.state !== 'drive' && c.state !== 'rest') return;
-      var dx = c.x - b.x, dz = c.z - b.z, d = Math.hypot(dx, dz); if (d > BOOM.reach) return;
-      var k = 18 * (1 - d / BOOM.reach * 0.5) / (d || 1); wreck(s, c, dx * k, 9, dz * k, 1, 'boom');
+  function roll(s, p, vx, vz) {
+    if (p.state === 'sit') s.events.push({ type: 'loose', x: p.x, y: p.y, z: p.z });
+    p.state = 'roll'; p.vx = vx; p.vz = vz; var sp = Math.hypot(vx, vz); if (sp > 30) { p.vx *= 30 / sp; p.vz *= 30 / sp; }
+  }
+  function ignite(s, p) {
+    if (p.state !== 'sit') return;
+    p.state = 'gone'; s.score += TANK.worth; s.fuses.push({ t: 0.15, tank: p });
+  }
+  // A rolling boulder, and whatever's in its way
+  function rollRocks(s) {
+    var g = s.g, moving = 0, all = s.cars.concat(s.crew);
+    s.props.forEach(function (p) {
+      if (p.state !== 'roll') return;
+      slope(g, p.x, p.z, tilt); p.vx -= tilt.x * G * 0.72 * DT; p.vz -= tilt.z * G * 0.72 * DT;
+      var sp = Math.hypot(p.vx, p.vz), slow = ROCK.grip * DT, k = sp > slow ? (sp - slow) / sp : 0; p.vx *= k; p.vz *= k; sp *= k;
+      p.x += p.vx * DT; p.z += p.vz * DT; p.y = height(g, p.x, p.z);
+      if (Math.hypot(p.x - g.x, p.z - g.z) > BOWL.flat) { var d = Math.hypot(p.x - g.x, p.z - g.z), nx = (p.x - g.x) / d, nz = (p.z - g.z) / d, out = p.vx * nx + p.vz * nz; if (out > 0) { p.vx -= nx * out * 1.6; p.vz -= nz * out * 1.6; } }
+      if (sp < 1) { p.state = 'sit'; p.vx = p.vz = 0; return; }
+      moving++;
+      all.forEach(function (c) {
+        if (c.state === 'wait' || c.state === 'gone') return;
+        var dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz); if (d > ROCK.r + 2 || Math.abs(c.y - p.y) > 3) return;
+        var nx = dx / (d || 1), nz = dz / (d || 1), into = p.vx * nx + p.vz * nz;
+        if (sp > ROCK.hurt && (c.state === 'drive' || into > 4)) { wreck(s, c, p.vx * 0.8 + nx * 9, 4, p.vz * 0.8 + nz * 9, 1, 'rock'); p.vx *= 0.93; p.vz *= 0.93; }
+        else if (c.state === 'drive') wreck(s, c, nx * 7, 3, nz * 7, 2, 'pileup');
+      });
+      s.props.forEach(function (q) {
+        if (q === p || q.state === 'gone') return;
+        var dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz), near = ROCK.r + (q.type === 'rock' ? ROCK.r : TANK.r); if (d > near) return;
+        if (q.type === 'tank') return ignite(s, q);
+        var nx = dx / (d || 1), nz = dz / (d || 1), into = (p.vx - q.vx) * nx + (p.vz - q.vz) * nz; if (into <= 0.5) return;
+        roll(s, q, q.vx + nx * into * 0.9, q.vz + nz * into * 0.9); p.vx -= nx * into * 0.9; p.vz -= nz * into * 0.9;
+      });
     });
-    var go = Math.max(BOOM.speed, sp);
-    b.vx = Math.sin(dir) * go; b.vz = -Math.cos(dir) * go; b.vy = BOOM.up; b.air = true; b.resting = false; b.y += 0.5;
+    // Wrecks and the boulder set them off
+    var b = s.ball, bs = Math.hypot(b.vx, b.vz);
+    s.props.forEach(function (p) {
+      if (p.state === 'gone') return;
+      var reach = p.type === 'rock' ? ROCK.r : TANK.r, dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz) || 1;
+      if (s.phase === 'roll' && d < reach + BALL.r && Math.abs(p.y + reach - b.y) < BALL.r + 3 && bs > 3) {
+        if (p.type === 'tank') ignite(s, p);
+        else if (b.vx * dx + b.vz * dz > 0) { roll(s, p, b.vx * ROCK.give + dx / d * 8, b.vz * ROCK.give + dz / d * 8); b.vx *= 0.88; b.vz *= 0.88; s.events.push({ type: 'thud', x: p.x, y: p.y, z: p.z, hard: 16 }); }
+      }
+      all.forEach(function (c) {
+        if (c.state !== 'fly') return;
+        var cx = p.x - c.x, cz = p.z - c.z, cd = Math.hypot(cx, cz); if (cd > reach + 2 || Math.abs(c.y - p.y) > 3.5) return;
+        var sp = Math.hypot(c.vx, c.vz), nx = cx / (cd || 1), nz = cz / (cd || 1);
+        if (p.type === 'tank') { if (sp > 2) ignite(s, p); return; }
+        if (c.vx * nx + c.vz * nz <= 0) return;
+        if (sp > ROCK.wake && p.state === 'sit') { roll(s, p, c.vx * 0.75 + nx * 4, c.vz * 0.75 + nz * 4); shove(c, c.vx * 0.3 - nx * 5, 2, c.vz * 0.3 - nz * 5); }
+        else shove(c, c.vx - nx * (c.vx * nx + c.vz * nz) * 1.6, 1, c.vz - nz * (c.vx * nx + c.vz * nz) * 1.6); // Bounces off
+      });
+    });
+    return moving;
+  }
+
+  // Everything within reach of (x, z) is thrown outward
+  function blast(s, x, z, reach, speed, by, but) {
+    s.props.forEach(function (p) {
+      if (p.state === 'gone') return;
+      var dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d > reach) return;
+      if (p.type === 'tank') ignite(s, p); else roll(s, p, dx / (d || 1) * speed, dz / (d || 1) * speed);
+    });
+    s.cars.concat(s.crew).forEach(function (c) {
+      if (c === but || c.state === 'wait' || c.state === 'gone') return;
+      var dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz); if (d > reach) return;
+      var k = speed * (1 - d / reach * 0.45) / (d || 1); wreck(s, c, dx * k, 7, dz * k, 1, by);
+    });
+  }
+
+  // Where they're thickest, a moment from now
+  function crowd(s) {
+    var best = 1, x = s.g.x, z = s.g.z, live = s.cars.filter(function (c) { return c.state === 'drive' && Math.hypot(c.x - s.g.x, c.z - s.g.z) < 110; });
+    live.forEach(function (a) {
+      var n = 0; live.forEach(function (c) { if (Math.hypot(a.x - c.x, a.z - c.z) < 18) n++; });
+      if (n > best) { best = n; x = a.x + Math.sin(a.head) * a.speed * BOOM.fly * 0.5; z = a.z - Math.cos(a.head) * a.speed * BOOM.fly * 0.5; }
+    });
+    return { x: x, z: z };
+  }
+
+  // The boulder blows up, and leaps for the thick of it
+  function boom(s) {
+    var b = s.ball;
+    s.events.push({ type: 'boom', x: b.x, y: b.y, z: b.z });
+    s.booms++; s.meter = 0; s.need = BOOM.need[Math.min(s.booms, BOOM.need.length - 1)];
+    blast(s, b.x, b.z, BOOM.reach, BOOM.speed, 'boom');
+    leap(s, BOOM.fly, false); s.after = BOOM.fly + BOOM.after;
+  }
+  function leap(s, T, small) {
+    var b = s.ball, to = crowd(s);
+    b.vx = (to.x - b.x) / T; b.vz = (to.z - b.z) / T; b.vy = (height(s.g, to.x, to.z) + BALL.r - b.y + 0.5 * G * 2.4 * T * T) / T;
+    b.air = true; b.resting = false; b.y += 0.5; s.leap = { t: 0, x: to.x, z: to.z, fly: T, small: small }; s.hopIn = HOP.wait;
+  }
+  // Whether pressing the button would do anything now: 'ignite', 'hop' or ''
+  function can(s) {
+    var b = s.ball;
+    if (s.phase !== 'roll' || s.leap) return '';
+    if (s.meter >= s.need) return 'ignite';
+    return s.hopIn <= 0 && s.left > 3 && b.went > AIM.back - 40 && (s.dry > HOP.dry || b.resting || Math.hypot(b.vx, b.vz) < HOP.slow || Math.hypot(b.x - s.g.x, b.z - s.g.z) > BOWL.flat) ? 'hop' : '';
   }
 
   var tilt = { x: 0, z: 0 };
   function rollBall(s, input) {
-    var b = s.ball, g = s.g, steer = Math.max(-1, Math.min(1, input.steer || 0)), free = s.after > 0;
-    if (free) s.after = Math.max(0, s.after - DT);
-    if (b.resting) {
-      // Turning it where it sits, ready for the next bang
-      b.aim += steer * 2.2 * DT;
+    var b = s.ball, g = s.g, steer = Math.max(-1, Math.min(1, input.steer || 0));
+    if (s.after > 0) s.after = Math.max(0, s.after - DT);
+    if (b.resting) return;
+    if (s.leap) {
+      // In the air after a bang: leaning moves where it comes down
+      s.leap.t += DT; b.vx += steer * BOOM.steer * DT; s.leap.x = b.x + b.vx * Math.max(0, s.leap.fly - s.leap.t); s.leap.z = b.z + b.vz * Math.max(0, s.leap.fly - s.leap.t);
+      b.vy -= G * 2.4 * DT; b.x += b.vx * DT; b.y += b.vy * DT; b.z += b.vz * DT;
+      var down = height(g, b.x, b.z) + BALL.r;
+      if (b.y <= down && b.vy < 0) {
+        var small = s.leap.small; b.y = down; b.air = false; b.vy = 0; b.vx *= 0.5; b.vz *= 0.5; s.leap = null; s.after = small ? 0 : BOOM.after;
+        s.events.push({ type: 'slam', x: b.x, y: b.y, z: b.z, small: small });
+        blast(s, b.x, b.z, small ? HOP.slam : BOOM.slam, small ? HOP.speed : BOOM.speed * 1.15, 'slam');
+      }
       return;
     }
     var sp = Math.hypot(b.vx, b.vz);
     if (sp > 0.5) {
-      var rx = -b.vz / sp, rz = b.vx / sp, a = free ? BOOM.steer : b.air ? BALL.air : BALL.steer;
-      b.vx += rx * steer * a * DT; b.vz += rz * steer * a * DT;
-      // Leaning turns it. It doesn't make it faster, except in the moments after a bang
-      if (!free) { var now = Math.hypot(b.vx, b.vz); b.vx *= sp / now; b.vz *= sp / now; } else if (sp < BALL.top) { b.vx += b.vx / sp * BOOM.push * 0.35 * DT; b.vz += b.vz / sp * BOOM.push * 0.35 * DT; }
+      var rx = -b.vz / sp, rz = b.vx / sp;
+      // Leaning turns it. It doesn't make it faster
+      var side = steer * (b.vz > 0 ? -1 : 1) * BALL.steer * (b.air ? 0.3 : 1);
+      b.vx += rx * side * DT; b.vz += rz * side * DT;
+      var now = Math.hypot(b.vx, b.vz); b.vx *= sp / now; b.vz *= sp / now;
     }
     slope(g, b.x, b.z, tilt);
     if (!b.air) {
@@ -223,79 +375,117 @@ window.ROCKFALL = (function () {
       var fall = b.vy - G * 1.3 * DT;
       if (b.y + fall * DT > floor + 0.08) { b.air = true; b.vy = fall; b.y += fall * DT; } else { b.vy = (floor - b.y) / DT; b.y = floor; }
     }
-    if (b.z < BOUNDS.low || (!b.air && s.after <= 0 && Math.hypot(b.vx, b.vz) < BALL.rest)) {
-      b.z = Math.max(b.z, BOUNDS.low); b.resting = true; b.air = false; b.y = height(g, b.x, b.z) + BALL.r; b.aim = Math.atan2(b.vx, -b.vz) || 0; b.vx = b.vy = b.vz = 0; s.events.push({ type: 'stop' });
+    if (b.z < BOUNDS.low || (!b.air && Math.hypot(b.vx, b.vz) < BALL.rest)) {
+      b.z = Math.max(b.z, BOUNDS.low); b.resting = true; b.air = false; b.y = height(g, b.x, b.z) + BALL.r; b.vx = b.vy = b.vz = 0; s.events.push({ type: 'stop' });
     }
-  }
-
-  // Knocks c away from something at (x, z) moving at (vx, vz)
-  function knock(s, c, x, z, vx, vz, give, up, chain, by) {
-    var dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz) || 1, sp = Math.hypot(vx, vz);
-    wreck(s, c, vx * give + dx / d * (3 + sp * 0.15), up + sp * 0.12, vz * give + dz / d * (3 + sp * 0.15), chain, by);
   }
 
   function flyWreck(s, c) {
-    c.age += DT; if (c.age > 9) { c.state = 'rest'; c.y = height(s.g, c.x, c.z); c.vx = c.vy = c.vz = c.spin = 0; return; }
-    c.vy -= G * 1.4 * DT; c.x += c.vx * DT; c.y += c.vy * DT; c.z += c.vz * DT;
-    var g = s.g, floor = height(g, c.x, c.z);
+    c.age += DT; c.still = 0;
+    var g = s.g;
+    c.vy -= G * 1.6 * DT; c.x += c.vx * DT; c.y += c.vy * DT; c.z += c.vz * DT;
+    var floor = height(g, c.x, c.z);
     if (c.y <= floor) {
-      slope(g, c.x, c.z, tilt); c.y = floor; var into = tilt.x * c.vx + tilt.z * c.vz - c.vy; c.vy = tilt.x * c.vx + tilt.z * c.vz + (into > 6 ? into * 0.3 : 0);
+      slope(g, c.x, c.z, tilt); c.y = floor; var into = tilt.x * c.vx + tilt.z * c.vz - c.vy; c.vy = tilt.x * c.vx + tilt.z * c.vz + (into > 7 ? into * 0.3 : 0);
       c.vx -= tilt.x * G * 0.5 * DT; c.vz -= tilt.z * G * 0.5 * DT;
-      var sp = Math.hypot(c.vx, c.vz), slow = 11 * DT, k = sp > slow ? (sp - slow) / sp : 0; c.vx *= k; c.vz *= k; c.spin *= 0.95; c.air += DT;
-      if (sp < 1 || c.air > 5 || c.age > 7) { c.state = 'rest'; c.vx = c.vy = c.vz = c.spin = 0; c.roll = Math.round(c.roll / (Math.PI / 2)) * (Math.PI / 2); c.pitch = 0; }
+      var sp = Math.hypot(c.vx, c.vz), slow = CRASH.grip * DT, k = sp > slow ? (sp - slow) / sp : 0; c.vx *= k; c.vz *= k; c.spin *= 0.96; c.air += DT;
+      if (sp < 0.8 || c.age > 9) { c.state = 'rest'; c.vx = c.vy = c.vz = c.spin = 0; c.roll = Math.round(c.roll / (Math.PI / 2)) * (Math.PI / 2); c.pitch = 0; return; }
     }
     c.roll += c.spin * DT; c.pitch += c.spin * 0.45 * DT;
+  }
+
+  // o is a wreck, and c is whatever it has run into, or what has run into it
+  function collide(s, o, c, nx, nz, d) {
+    var driving = c.state === 'drive', cvx = driving ? Math.sin(c.head) * c.speed : c.vx, cvz = driving ? -Math.cos(c.head) * c.speed : c.vz;
+    var closing = (o.vx - cvx) * nx + (o.vz - cvz) * nz;
+    if (driving) {
+      var sp = Math.hypot(o.vx, o.vz), hard = sp > CRASH.hard, chain = (o.chain || 1) + 1;
+      if (hard || o.state === 'rest' && o.still < CRASH.fresh && !o.name) {
+        // Most of what the wreck had goes into the next one, which is how a good hit carries on down the line
+        var give = hard ? sp * 0.45 : 6;
+        wreck(s, c, o.vx * 0.5 + cvx * 0.3 + nx * give, 2 + sp * 0.1, o.vz * 0.5 + cvz * 0.3 + nz * give, chain, hard ? 'wreck' : 'pileup');
+        shove(o, o.vx * 0.55 - nx * give * 0.4, 1.5, o.vz * 0.55 - nz * give * 0.4);
+        s.events.push({ type: 'clack', x: c.x, y: c.y, z: c.z, hard: sp });
+      } else if (o.state === 'rest') { // An old wreck in the way gets nudged aside, and they carry on
+        o.x -= nx * (CRASH.wide - d); o.z -= nz * (CRASH.wide - d);
+      }
+      return;
+    }
+    // Two wrecks: whatever one gives, the other takes
+    var push = (CRASH.wide - d) / 2;
+    o.x -= nx * push; o.z -= nz * push; c.x += nx * push; c.z += nz * push;
+    if (closing <= 0.5) return;
+    var j = closing * (1 + CRASH.springy) / 2;
+    shove(o, o.vx - nx * j, j * 0.15, o.vz - nz * j); shove(c, c.vx + nx * j, j * 0.15, c.vz + nz * j);
+    if (j > 4) s.events.push({ type: 'clack', x: c.x, y: c.y, z: c.z, hard: j });
   }
 
   function step(s, input) {
     input = input || {}; s.events.length = 0;
     if (s.over) return s;
     s.t += DT;
-    var b = s.ball;
+    var b = s.ball, g = s.g;
     if (s.phase === 'aim') {
-      b.x = Math.max(-AIM.wide, Math.min(AIM.wide, b.x + (input.steer || 0) * AIM.rate * DT)); b.y = height(s.g, b.x, b.z) + BALL.r;
-      if (input.go || s.t >= AIM.wait) { s.phase = 'roll'; b.vz = -(MAPS[s.map].push || BALL.push); s.events.push({ type: 'go' }); }
+      b.x = Math.max(g.x - AIM.wide, Math.min(g.x + AIM.wide, b.x + (input.steer || 0) * AIM.rate * DT)); b.y = height(g, b.x, b.z) + BALL.r;
+      if (input.go || s.t >= AIM.wait) { s.phase = 'roll'; b.vz = -BALL.push; s.events.push({ type: 'go' }); }
     } else {
-      if (input.boom && s.meter >= s.need) boom(s, input.steer || 0);
+      s.hopIn = Math.max(0, s.hopIn - DT); s.dry += DT;
+      var may = input.boom ? can(s) : '';
+      if (may === 'ignite') boom(s); else if (may === 'hop') { s.events.push({ type: 'hop', x: b.x, y: b.y, z: b.z }); leap(s, HOP.fly, true); }
       rollBall(s, input);
     }
     if (s.comboT > 0) { s.comboT -= DT; if (s.comboT <= 0) s.combo = 0; }
 
-    var cars = s.cars, all = cars.concat(s.crew), i, j, c, o, dx, dz, left = 0, moving = 0;
-    s.crew.forEach(function (c) { if (c.state === 'drive') { c.d = Math.min(s.g.trail.len - 1, c.d + 2.6 * DT); drive(s, c, c.d, s.g.trail); } });
+    var cars = s.cars, all = cars.concat(s.crew), i, j, c, o, dx, dz, d, left = 0, moving = 0;
+    s.crew.forEach(function (c) { if (c.state === 'drive') { c.d = Math.min(g.trail.len - 1, c.d + 2.6 * DT); drive(s, c, c.d, g.trail); } });
     for (i = 0; i < cars.length; i++) {
       c = cars[i]; if (c.state !== 'wait' && c.state !== 'drive') continue;
-      var d = (s.t + HEAD - c.start) * c.speed; if (d < 0) { left++; continue; }
-      if (d >= c.line.len) { c.state = 'gone'; s.escaped++; continue; }
-      c.state = 'drive'; drive(s, c, d, c.line); left++;
+      var far = (s.t + HEAD - c.start) * c.speed; if (far < 0) { left++; continue; }
+      if (far >= c.line.len) { c.state = 'gone'; s.escaped++; continue; }
+      c.state = 'drive'; drive(s, c, far, c.line); left++;
+    }
+    s.left = left;
+    for (i = s.fuses.length - 1; i >= 0; i--) {
+      var f = s.fuses[i]; if ((f.t -= DT) > 0) continue;
+      s.fuses.splice(i, 1); var o = f.car || f.tank; s.events.push({ type: 'blast', x: o.x, y: o.y, z: o.z, big: !!f.tank });
+      if (f.tank) blast(s, o.x, o.z, TANK.reach, TANK.speed, 'blast');
+      else { shove(o, o.vx, 10, o.vz); blast(s, o.x, o.z, FUEL.reach, FUEL.speed, 'blast', o); }
     }
     // The boulder goes through whatever's in the way
     var bs = Math.hypot(b.vx, b.vz);
     if (s.phase === 'roll') all.forEach(function (c) {
-      if (c.state !== 'drive' && c.state !== 'rest') return;
-      var dx = c.x - b.x, dz = c.z - b.z; if (dx * dx + dz * dz > (BALL.r + 1.7) * (BALL.r + 1.7) || Math.abs(c.y + 1 - b.y) > BALL.r + 2) return;
-      if (c.state === 'rest' && bs < 6) return;
-      var fresh = c.state === 'drive';
-      if (bs < 2 && fresh) knock(s, c, b.x, b.z, c.x - b.x, c.z - b.z, 1.2, 4, 1, 'wall'); // It drove into a boulder that's sitting there
-      else { knock(s, c, b.x, b.z, b.vx, b.vz, fresh ? 0.75 : 0.5, 5, 1, 'boulder'); if (fresh) { b.vx *= BALL.hit; b.vz *= BALL.hit; } }
+      if (c.state === 'wait' || c.state === 'gone') return;
+      var dx = c.x - b.x, dz = c.z - b.z, reach = BALL.r + 2; if (dx * dx + dz * dz > reach * reach || Math.abs(c.y + 1 - b.y) > BALL.r + 2) return;
+      var d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d, fresh = c.state === 'drive';
+      if (bs < 4) {
+        if (fresh) wreck(s, c, nx * 8, 3, nz * 8, 1, 'wall'); // It drove into a boulder that's sitting there
+        else { c.x = b.x + nx * reach; c.z = b.z + nz * reach; if (c.state === 'fly') { c.vx = nx * 5; c.vz = nz * 5; } }
+      } else if (fresh || b.vx * nx + b.vz * nz > 4) {
+        wreck(s, c, b.vx * 0.85 + nx * 9, 4 + bs * 0.08, b.vz * 0.85 + nz * 9, 1, 'boulder');
+        if (fresh) { b.vx *= BALL.hit; b.vz *= BALL.hit; }
+      }
     });
-    // And the wrecks go through each other's friends
+    moving += rollRocks(s);
+    // And the wrecks knock the rest about
+    for (i = 0; i < all.length; i++) {
+      o = all[i]; if (o.state === 'rest') o.still += DT; if (o.state !== 'fly') continue;
+      flyWreck(s, o); moving++;
+    }
     for (i = 0; i < all.length; i++) {
       o = all[i]; if (o.state !== 'fly' && o.state !== 'rest') continue;
-      if (o.state === 'fly') { flyWreck(s, o); moving++; }
-      var flying = o.state === 'fly', sp = flying ? Math.hypot(o.vx, o.vz) : 0, reach = flying ? 3.6 : 3.3;
       for (j = 0; j < all.length; j++) {
-        c = all[j]; if (c === o || c.state !== 'drive') continue;
-        dx = c.x - o.x; dz = c.z - o.z; if (dx * dx + dz * dz > reach * reach || Math.abs(c.y - o.y) > 3) continue;
-        if (flying && sp > 3) { knock(s, c, o.x, o.z, o.vx, o.vz, 0.6, 3.5, (o.chain || 1) + 1, 'wreck'); o.vx *= 0.7; o.vz *= 0.7; }
-        else { var h = c.was.head; knock(s, c, o.x, o.z, Math.sin(h) * c.speed, -Math.cos(h) * c.speed, 0.35, 2.5, (o.chain || 1) + 1, 'pileup'); }
+        c = all[j]; if (c === o || c.state === 'wait' || c.state === 'gone') continue;
+        if (c.state !== 'drive' && (j < i || o.state === 'rest' && c.state === 'rest')) continue; // Each pair once
+        dx = c.x - o.x; dz = c.z - o.z; if (dx * dx + dz * dz > CRASH.wide * CRASH.wide || Math.abs(c.y - o.y) > 2.5) continue;
+        d = Math.hypot(dx, dz) || 0.01; collide(s, o, c, dx / d, dz / d, d);
       }
     }
-    // It's over when the last of them has gone through, one way or the other
-    if (!left && !moving && !(s.after > 0)) s.quiet += DT; else s.quiet = 0;
-    if (s.quiet > 1.6) { s.over = true; s.phase = 'over'; s.events.push({ type: 'over' }); }
+    // It's over when the last of them has gone through, one way or the other. A full meter gets a few seconds more
+    // Don't hang about for the last stragglers, or for a rock that's still rolling around after them
+    if (left <= 3 && (!moving || s.dry > HOP.dry) && !s.leap && !s.fuses.length) s.quiet += DT; else s.quiet = 0;
+    if (s.quiet > (s.meter >= s.need && s.phase === 'roll' ? 6 : 1.6)) { s.over = true; s.phase = 'over'; s.events.push({ type: 'over' }); }
     return s;
   }
 
-  return { DT: DT, BALL: BALL, BOOM: BOOM, AIM: AIM, KINDS: KINDS, MAPS: MAPS, ORDER: ORDER, create: create, step: step, ground: ground, height: height, routes: routes, multiplier: multiplier };
+  return { DT: DT, can: can, HOP: HOP, ROCK: ROCK, TANK: TANK, HEAD: HEAD, STARTS: STARTS, CRASH: CRASH, FUEL: FUEL, BALL: BALL, BOOM: BOOM, AIM: AIM, KINDS: KINDS, MAPS: MAPS, ORDER: ORDER, create: create, step: step, ground: ground, height: height, routes: routes, multiplier: multiplier };
 })();
