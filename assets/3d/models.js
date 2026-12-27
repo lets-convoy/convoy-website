@@ -623,12 +623,12 @@
     var out = merge(
       both(box(6.3, 6.8, 0, 5.9, -0.25, 0.25, RUST)),
       both(box(6.1, 7.0, 0, 0.3, -0.45, 0.45, NIGHT)),
-      box(-6.95, 6.95, 4.6, 6.0, -0.2, 0.2, NIGHT));
+      box(-6.95, 6.95, 4.6, 4.7, -0.2, 0.2, NIGHT), box(-6.95, 6.95, 5.9, 6.0, -0.2, 0.2, NIGHT), both(box(6, 6.95, 4.7, 5.9, -0.2, 0.2, NIGHT)));
+    // Each square is a block of its own. Pale squares laid on a dark board flicker from far away, where the two look equally near
     var cell = 0.6, cols = 20;
     for (var i = 0; i < cols; i++) for (var j = 0; j < 2; j++) {
-      if ((i + j) % 2) continue;
       var x = -cell * cols / 2 + i * cell, y = 4.7 + j * cell;
-      out = merge(out, backPatch(x, x + cell, y, y + cell, 0.2, PALE), frontPatch(x, x + cell, y, y + cell, -0.2, PALE));
+      out = merge(out, box(x, x + cell, y, y + cell, -0.2, 0.2, (i + j) % 2 ? NIGHT : PALE));
     }
     return (cache.arch = out);
   }

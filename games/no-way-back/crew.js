@@ -1,0 +1,71 @@
+// What No Way Back sends when it's played online, and how it checks what arrives. assets/drivers.js does the trucks and the timing.
+window.HOT_CREW = (function () {
+  'use strict';
+  var L = window.CONVOY_DRIVERS, int = L.int, num = L.num, list = L.list;
+
+  // Everything about a truck that another device needs to draw it and drive it on for a moment, with limits
+  var SHAPE = {
+    s: [-200, 9999], x: [-80, 80], y: [-3000, 9000], v: [0, 80], vy: [-150, 150], head: [-1.6, 1.6], course: [-1.6, 1.6], steer: [-1, 1], slip: [-3.2, 3.2],
+    heat: [0, 1], boil: [0, 10], air: [0, 30], down: [0, 6], safe: [0, 6], stuck: [0, 9], wade: [0, 20], honks: [0, 1e6], gas: true, push: true, brake: true
+  };
+
+  // Everyone's vehicle and color. looks: what each of the five places asked for, { kind, paint }, or null for a rival.
+  // Two friends can drive the same vehicle, but never in the same color: whoever comes first in the lobby gets it.
+  function line(looks, paints) {
+    var used = [], kinds = [], colors = [], free = function (c) { return used.indexOf(c) < 0; };
+    function give(n, kind, want) { var c = [want, kind].filter(free)[0]; if (c === undefined) for (c = 0; !free(c); c++); kinds[n] = kind; colors[n] = c; used.push(c); }
+    looks.forEach(function (l, n) { if (l) give(n, int(l.kind, 0, 4), int(l.paint, 0, paints - 1)); });
+    var spare = [0, 1, 2, 3, 4].filter(function (k) { return kinds.indexOf(k) < 0; }); looks.forEach(function (l, n) { if (!l) { var k = spare.shift(); give(n, k, k); } });
+    return { kinds: kinds, paints: colors };
+  }
+
+  // The start of a stage. first: the stage the circuit began on. who: which trucks have people in them. done: how the stages before this one went, by truck
+  function setup(o) { return { first: o.first, leg: o.leg, kinds: o.kinds, paints: o.paints, people: o.people, who: o.who, done: o.done }; }
+  function readSetup(m, stages, paints, legs) {
+    var five = function (v, a, b) { v = list(v, 5); if (v.length !== 5) throw new Error('not five trucks'); return v.map(function (x) { return int(x, a, b); }); };
+    var first = int(m.first, 0, stages - 1), leg = int(m.leg, 0, legs(first) - 1), done = list(m.done, leg); if (done.length !== leg) throw new Error('missing stages');
+    return { first: first, leg: leg, kinds: five(m.kinds, 0, 4), paints: five(m.paints, 0, paints - 1), people: int(m.people, 1, 5), who: five(m.who, 0, 1).map(Boolean), done: done.map(function (d) { return { points: five(d.points, 0, 10), homes: five(d.homes, 0, 1e6) }; }) };
+  }
+
+  // What the host decides during a stage: the road, what's been knocked over, and who is home or gone
+  function pack(s) {
+    return {
+      front: Math.round(s.front * 100) / 100, rush: Math.round(s.rush * 100) / 100, falls: s.falls.map(function (f) { return Math.round(f.open * 100) / 100; }),
+      gone: s.things.filter(function (o) { return o.gone; }).map(function (o) { return (o.i + 1) * (o.way < 0 ? -1 : 1); }), racers: s.trucks.map(function (t) { return [t.home, t.out]; }), order: s.over ? s.order : null
+    };
+  }
+  function gone(s, v, old) {
+    list(v, 400).forEach(function (n) { var o = s.things[Math.abs(int(n, -1e4, 1e4)) - 1]; if (!o || o.gone) return; o.way = n < 0 ? -1 : 1; o.gone = old ? 0.01 : s.time + 4; if (!old && o.what === 'elk') s.tell('elk', { thing: o.i }); });
+  }
+  // A guest hears it. old: just arrived, so it isn't news
+  function take(s, m, age, old) {
+    var front = num(m.front, -500, s.road.finish), rush = num(m.rush, 0, 60), falls = list(m.falls, 100), racers = list(m.racers, 5), order = Array.isArray(m.order) ? m.order.slice(0, 5) : null; list(m.gone, 400);
+    if (falls.length !== s.falls.length || racers.length !== 5 || !racers.every(Array.isArray) || order && [0, 1, 2, 3, 4].some(function (n) { return order.indexOf(n) < 0; })) throw new Error('not this stage');
+    s.front = Math.min(s.road.finish - 14, front + rush * age); s.rush = rush;
+    s.falls.forEach(function (f, i) { var open = num(falls[i], 0, 1e5); if (open && !f.open && !old) s.tell('fall', { fall: i }); f.open = open; });
+    gone(s, m.gone, old); var said = [];
+    s.trucks.forEach(function (t, i) {
+      var home = num(racers[i][0], 0, 1e5), out = num(racers[i][1], 0, 1e5);
+      if (home && !t.sure) { t.sure = true; t.home = home; said.push(t); } // Crossing the line only counts once the host has said so
+      if (out && !t.out && !t.sure) { t.out = out; t.down = 0; t.push = false; if (!old) s.tell('out', { truck: i }); }
+    });
+    if (!old) said.forEach(function (t) { s.tell('home', { truck: t.i, n: s.places().indexOf(t.i) + 1, time: t.home, sure: true }); });
+    if (order && !s.over) { s.over = 'done'; s.order = order; s.tell('over'); }
+  }
+
+  // What a guest says about itself, on top of where its truck is
+  function report(s, n) { var t = s.trucks[n]; return { home: t.home, out: t.out ? 1 : 0, gone: pack(s).gone }; }
+  function heard(s, n, m) {
+    var t = s.trucks[n]; if (s.over) return; gone(s, m.gone || [], false); if (t.home || t.out) return;
+    var home = num(m.home, 0, 1e5); if (home && s.time > 0 && t.s > s.road.finish - 5) { t.home = Math.max(s.time - 10, Math.min(s.time + 0.5, home)); s.homes++; s.tell('home', { truck: n, n: s.places().indexOf(n) + 1, time: t.home }); }
+    else if (m.out === 1 && t.s < s.front + 60) { t.out = s.time; t.down = 0; t.push = false; s.tell('out', { truck: n }); }
+  }
+
+  // Where a truck on another device is now, and what that sounds like
+  function put(s, t, state) {
+    if (state.honks > t.honks && t.honks >= 0) s.tell('honk', { truck: t.i }); if (state.down > 0 && t.down <= 0) s.tell('roll', { truck: t.i }); if (state.stuck > 0 && !t.stuck) s.tell('stuck', { truck: t.i });
+    Object.keys(SHAPE).forEach(function (k) { t[k] = state[k]; }); t.s = Math.min(t.s, s.road.finish + 150);
+    t.input = { steer: t.steer, gas: t.gas, push: t.push, brake: t.brake };
+  }
+  return { num: num, SHAPE: SHAPE, line: line, setup: setup, readSetup: readSetup, pack: pack, take: take, report: report, heard: heard, put: put };
+})();

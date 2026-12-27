@@ -32,39 +32,47 @@ window.HOT_SIM = (function () {
 
   // ---------- A stage ----------
 
-  // o: { players: how many people, kinds: [which of TRUCKS each truck is, people first], paints: [their colors, only for drawing], road: one built earlier }
+  // o: { players: how many people, kinds: [which of TRUCKS each truck is, people first], paints: [their colors, only for drawing], road: one built earlier,
+  //   who: which trucks have people in them, if it isn't the first ones, guest: somebody else's device decides what the road does }
+  // Online, a truck marked `far` is driven on another device: it's moved along here, but only what that device says can wreck it, catch it or bring it home.
   function Sim(stage, o) {
     o = o || {}; var self = this;
-    this.stage = stage; this.road = o.road || window.CONVOY_ROAD.build(stage); this.time = -3; this.over = ''; this.events = []; this.told = {}; this.homes = 0; this.score = 0;
-    var n = TRUCKS.length, start = this.road.start, people = o.players == null ? 1 : o.players, kinds = o.kinds || [0, 1, 2, 3, 4];
+    this.stage = stage; this.road = o.road || window.CONVOY_ROAD.build(stage); this.time = -3; this.over = ''; this.events = []; this.told = {}; this.homes = 0; this.score = 0; this.guest = !!o.guest;
+    var n = TRUCKS.length, start = this.road.start, people = o.players == null ? 1 : o.players, kinds = o.kinds || [0, 1, 2, 3, 4], who = o.who || kinds.map(function (_, i) { return i < people; }); people = who.filter(Boolean).length;
     // Rivals start in front, so there's somebody to catch
-    this.trucks = []; for (var i = 0; i < n; i++) { var row = i < people ? n - people + i : i - people; this.trucks.push(DRIVE.truck(TRUCKS[kinds[i]], { i: i, paint: (o.paints || [])[i], s: start - 2 - row * 8, x: row % 2 ? 2 : -2, out: 0, driver: i < people ? i : -1, how: i < people ? null : RIVALS[(i - people) % RIVALS.length], wait: 0, rolls: 0 })); }
+    this.trucks = []; for (var i = 0; i < n; i++) { var is = who[i], before = who.slice(0, i).filter(function (w) { return w === is; }).length, row = is ? n - people + before : before; this.trucks.push(DRIVE.truck(TRUCKS[kinds[i]], { i: i, paint: (o.paints || [])[i], s: start - 2 - row * 8, x: row % 2 ? 2 : -2, out: 0, driver: is ? i : -1, how: is ? null : RIVALS[before % RIVALS.length], wait: 0, rolls: 0, honks: 0 })); }
     this.front = start - FRONT.back; this.rush = 0;
     this.falls = (stage.falls || []).map(function (f, i) { var s = Math.round((start + f[0]) / FALL.piece) * FALL.piece; return { i: i, s: s, to: s + FALL.long, side: f[1], open: 0 }; });
     this.things = (stage.things || []).map(function (t, i) { var s = start + t[0]; return { i: i, s: s, what: t[1], x: t[2] * self.road.get('w', s), x0: t[2] * self.road.get('w', s), gone: 0, way: 1 }; }).concat(signs(this.road), this.barriers()).sort(function (a, b) { return a.s - b.s; });
     this.things.forEach(function (t, i) { t.i = i; });
     this.trucks.forEach(function (t) { t.y = self.road.get('y', t.s); });
-    this.players = []; for (i = 0; i < people; i++) this.players.push({ truck: i, honk: 0 });
+    this.players = []; who.forEach(function (is, i) { if (is) self.players[i] = { truck: i, honk: 0 }; }); // By truck, so there can be holes in it online
   }
   var P = Sim.prototype;
   // Cones in front of the places where the road is about to go
   P.barriers = function () {
     var road = this.road, list = []; this.falls.forEach(function (f) { [0.35, 0.62, 0.9].forEach(function (k, n) { var s = f.s - 7 + n * 2.2, x = f.side * k * road.get('w', s); list.push({ s: s, what: 'cone', x: x, x0: x, gone: 0, way: 1 }); }); }); return list;
   };
+  // A person takes over a truck from the computer, or the other way round
+  P.hand = function (n, person) { var t = this.trucks[n]; t.driver = person ? n : -1; if (person) { this.players[n] = this.players[n] || { truck: n, honk: 0 }; t.pace = 1; t.burn = false; } t.input = { steer: 0, gas: false, push: false, brake: false }; };
   P.tell = function (type, o) { o = o || {}; o.type = type; this.events.push(o); };
 
   P.step = function () {
-    var self = this, was = this.time; if (this.over) { this.after(); return; }
+    var self = this; if (this.over) { this.after(); return; }
     this.time += STEP;
-    if (Math.ceil(-was) !== Math.ceil(-this.time) || was === -3) { if (this.time <= STEP) this.tell('count', { n: Math.max(0, was === -3 ? 3 : Math.ceil(-this.time)) }); }
+    // Online the clock can skip a little, so it counts by what was last said
+    var count = Math.max(0, Math.ceil(-this.time)); if (this.time <= STEP && count !== this.counted) { this.counted = count; this.tell('count', { n: count }); }
     this.players.forEach(function (p) { p.honk = Math.max(0, p.honk - STEP); });
     this.animals(); this.crumble();
-    this.trucks.forEach(function (t) { if (t.out) { t.v *= 0.95; return; } self.drive(t, t.home || t.driver < 0 ? self.mate(t, t.how || RIVALS[1]) : t.input); });
+    this.trucks.forEach(function (t) { if (t.out) { t.v *= 0.95; return; } self.drive(t, self.input(t)); });
     this.touch(); this.caught();
     // It's over a moment after the last person is home or gone. Whoever is still out there keeps their place.
-    var busy = this.trucks.some(function (t) { return !t.home && !t.out && (t.driver >= 0 || !self.players.length); });
-    if (busy) this.wait = 0; else if ((this.wait = (this.wait || 0) + STEP) > 1.6) this.end();
+    var some = this.trucks.some(function (t) { return t.driver >= 0; }), busy = this.trucks.some(function (t) { return !t.home && !t.out && (t.driver >= 0 || !some); });
+    if (busy || this.guest) this.wait = 0; else if ((this.wait = (this.wait || 0) + STEP) > 1.6) this.end();
   };
+  P.input = function (t) { if (t.home || t.driver < 0 || t.quiet) return this.mate(t, t.how || RIVALS[1]); t.pace = 1; return t.input; };
+  // One truck, a few steps on by itself: news from another device is always a moment old
+  P.ahead = function (t, steps) { var n = this.events.length; while (steps-- > 0 && !t.out) this.drive(t, this.input(t)); this.events.length = n; };
   // Once it's over, everyone rolls to a stop.
   P.after = function () { var self = this; this.time += STEP; this.trucks.forEach(function (t) { if (!t.out) self.drive(t, self.mate(t, t.how || RIVALS[1])); }); };
   P.end = function () { if (this.over) return; this.over = 'done'; this.order = this.places(); this.tell('over'); };
@@ -78,12 +86,12 @@ window.HOT_SIM = (function () {
     var last = Math.min.apply(null, live.map(function (t) { return t.s; }).concat(this.road.finish + 200)), lead = Math.max.apply(null, this.trucks.map(function (t) { return t.s; }));
     var gap = last - this.front, want = gap > FRONT.far ? FRONT.hurry : this.stage.crumble; this.rush += clamp(want - this.rush, -20 * STEP, 12 * STEP);
     this.front = Math.min(this.road.finish - 14, this.front + this.rush * STEP); // The finish is on solid ground
-    this.falls.forEach(function (f) { if (!f.open && f.s - lead < FALL.near) { f.open = self.time + FALL.drop; self.tell('fall', { fall: f.i }); } });
+    if (!this.guest) this.falls.forEach(function (f) { if (!f.open && f.s - lead < FALL.near) { f.open = self.time + FALL.drop; self.tell('fall', { fall: f.i }); } });
   };
   // The part of the road that has fallen away at s, if any: which side it's on
   P.hole = function (s, soon) { for (var i = 0; i < this.falls.length; i++) { var f = this.falls[i]; if (s > f.s && s < f.to && (soon || f.open && this.time >= f.open)) return f; } return null; };
   P.caught = function () {
-    var self = this; this.trucks.forEach(function (t) { if (t.home || t.out || t.s > self.front) return; t.out = self.time; t.down = 0; t.push = false; t.input = { steer: 0, gas: false, push: false, brake: false }; self.tell('out', { truck: t.i }); });
+    var self = this; this.trucks.forEach(function (t) { if (t.home || t.out || t.far || t.s > self.front) return; t.out = self.time; t.down = 0; t.push = false; t.input = { steer: 0, gas: false, push: false, brake: false }; self.tell('out', { truck: t.i }); });
   };
 
   P.drive = function (t, input) {
@@ -92,14 +100,14 @@ window.HOT_SIM = (function () {
     var out = Math.abs(t.x) - r.get('w', t.s), side = r.edge(t.s), over = side === 2 || side && side === Math.sign(t.x);
     var hole = t.air <= 0 && t.down <= 0 && this.hole(t.s); if (hole && t.x * hole.side > FALL.from && !t.home) { this.roll(t, 'hole'); return; }
     if (out > (r.over(t.s) ? RAIL : over ? DROP : OFF)) this.roll(t, over ? 'drop' : 'bushes');
-    if (!t.home && t.s >= r.finish && this.time >= 0) {
+    if (!t.home && !t.far && t.s >= r.finish && this.time >= 0) {
       t.home = this.time; t.x = clamp(t.x, -4, 4); this.homes++; this.tell('home', { truck: t.i, n: this.homes, time: t.home });
     }
   };
   // It tumbles, the driver swears, and it's back on the road a moment later. Never the end of it.
   P.roll = function (t, why) {
-    if (t.down > 0 || t.home) return;
-    t.down = ROLL; t.lost = why; t.rolls++; t.air = 0; t.push = false; t.stuck = 0; this.tell('roll', { truck: t.i, why: why });
+    if (t.down > 0 || t.home || t.far && !t.quiet) return;
+    t.down = ROLL; t.lost = why; t.air = 0; t.push = false; t.stuck = 0; t.rolls++; this.tell('roll', { truck: t.i, why: why });
   };
   P.right = function (t) {
     t.down = 0; t.safe = SAFE; t.x = 0; t.head = t.course = t.steer = t.slip = 0; t.v = 5; t.air = 0; t.vy = 0; if (t.lost === 'gap' && t.gap) t.s = t.gap.to + 5; t.lost = ''; t.wade = 0; t.y = this.road.get('y', t.s);
@@ -127,7 +135,7 @@ window.HOT_SIM = (function () {
   P.touch = function () {
     var self = this, T = this.trucks, road = this.road, i, j;
     T.forEach(function (t) {
-      if (t.down > 0 || t.air > 0.12 || t.out) return;
+      if (t.down > 0 || t.air > 0.12 || t.out || t.far) return;
       for (var n = 0; n < self.things.length; n++) {
         var o = self.things[n], A = THINGS[o.what]; if (o.s < t.s - 6) continue; if (o.s > t.s + 6) break;
         if (o.gone) continue;
@@ -155,7 +163,7 @@ window.HOT_SIM = (function () {
   // ---------- What players do ----------
 
   P.honk = function (n, always) {
-    var t = this.trucks[n], self = this, p = this.players[t.driver]; if (p && !always) { if (p.honk > 0) return false; p.honk = 0.5; }
+    var t = this.trucks[n], self = this, p = this.players[t.driver]; if (t.far) return false; if (p && !always) { if (p.honk > 0) return false; p.honk = 0.5; } t.honks++;
     this.tell('honk', { truck: n });
     this.things.forEach(function (o) { if (THINGS[o.what].alive && !o.gone && o.s > t.s - 5 && o.s < t.s + HONK) self.scare(o); });
     return true;

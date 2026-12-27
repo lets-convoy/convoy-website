@@ -22,9 +22,9 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `games/camp-kitchen/`: Camp Kitchen, a cooking rush over one campfire, for 1 to 4 people online, with a controller each on one screen, or two on one keyboard
 - `games/trail-badges/`: Trail Badges, a deck building game for 1 to 4 people, on one device or online, with computer players
 - `games/hot-seat/`: the old address of No Way Back, which sends people to the new one
-- `games/no-way-back/`: No Way Back, a first-person 3D race for five trucks over seven mountain circuits, on a road that falls apart, for one person, or two on one keyboard
+- `games/no-way-back/`: No Way Back, a first-person 3D race for five trucks over seven mountain circuits, on a road that falls apart, for 1 to 5 people online, or two on one keyboard
 - `docs/`: how the shared files and the Trail Crew hooks work
-- `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), driving in 3D (`3d/`), the logo, the Rokkitt font (license alongside), game controllers (`pad.js`), visitor counts (`stats.js`), our server (`server.js`), high scores (`scores.js`), playing online (`together.js`), the end screen (`end.js`), playing offline (`offline.js`), the moves between pages (`travel.js`), background music and the volume window (`music.js`, with the songs in `music/`) and the sound recordings. Music and sounds are all public domain, with sources in `music-credits.md` and `sounds-credits.md`
+- `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), driving in 3D (`3d/`), the logo, the Rokkitt font (license alongside), game controllers (`pad.js`), visitor counts (`stats.js`), our server (`server.js`), high scores (`scores.js`), playing online (`together.js`, and `drivers.js` for races), the end screen (`end.js`), playing offline (`offline.js`), the moves between pages (`travel.js`), background music and the volume window (`music.js`, with the songs in `music/`) and the sound recordings. Music and sounds are all public domain, with sources in `music-credits.md` and `sounds-credits.md`
 
 ## Adding a game
 
@@ -93,7 +93,7 @@ The top of `scores.js` explains timed games and saved ones. `node assets/tests/s
 
 ## Playing online and the end screen
 
-Two shared files save each game from writing these again: `assets/together.js` for hosting, joining and the lobby, and `assets/end.js` for the recap, sharing and high scores. [docs/shared-files.md](docs/shared-files.md) explains both, and which games use them.
+Shared files save each game from writing these again: `assets/together.js` for hosting, joining and the lobby, and `assets/end.js` for the recap, sharing and high scores. A third, `assets/drivers.js`, is for games where everyone drives at once. [docs/shared-files.md](docs/shared-files.md) explains them, and which games use them.
 
 ## Playing offline
 

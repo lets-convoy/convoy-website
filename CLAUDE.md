@@ -58,9 +58,10 @@ Copy the structure of `games/hold-the-pass/`. Most later games did. Don't copy C
 `docs/shared-files.md` explains what's in `assets/` and how to use it. **Read it before adding online play, an end screen, sharing or high scores to a game, and before changing anything in `assets/`.**
 
 - `assets/together.js`: hosting, join codes, invite links, the lobby, and people leaving and coming back. It also lets Trail Crew bring its whole crew into the game.
+- `assets/drivers.js`: on top of `together.js`, for games where everyone drives their own truck at once. It keeps the trucks and clocks together, and lets the computer drive for whoever leaves.
 - `assets/end.js`: the recap, Share, the picture and the high score tables.
 
-New games use both. Copy from Camp Kitchen, the first to use them. The older games still have their own `net.js` and `share.js`, and move over one at a time, Trail Crew last. Don't copy those files into anything new.
+New games use both. Copy from Camp Kitchen, the first to use them, or from No Way Back if everyone drives at once. The older games still have their own `net.js` and `share.js`, and move over one at a time, Trail Crew last. Don't copy those files into anything new.
 
 A change to a shared file reaches every game that uses it, so run each of those games' tests.
 
@@ -96,6 +97,7 @@ Build the rules and a script that plays them before drawing anything. The first 
 - Design for phones as their own game, not as a keyboard with buttons on top. Thumbs shouldn't cover the action, and each should have its own job.
 - Detect touch with `matchMedia('(hover: none) and (pointer: coarse)')`, and change the words too: "Tap", not "Press Space".
 - Touch targets are at least 44px. Allow for notches, and lay out upright and sideways phones separately.
+- Speeds are in mph and distances in feet and miles, with a button for km/h that's remembered. See `units` in No Way Back's `game.js`.
 - Keyboard: WASD and arrows both work, M mutes, V opens the volume window, P pauses. **Escape only pauses or leaves full screen.** It must never throw away a game or the end screen.
 - Ignore the last frantic key presses when a run ends, so nobody skips their score. When a new truck takes over, freeze everything for about a second, or a key still held down sends it over too.
 - On-screen buttons act on `pointerdown`. Phones send no click for a second finger while the first is steering. Use `click` only for the keyboard (`e.detail` is 0).
@@ -191,13 +193,13 @@ The long version of Trail Crew opens and levels up its campsites by having peopl
 
 ## Playing online
 
-**Most games should work both ways: together on one device, and online with each person on their own.** Plan for it from the first version, and don't call a multiplayer game finished without it. Supply Line is the likely exception. Powder Day went live with only turns on one device, because online play was left for later and nobody checked. If a game ships without it, say so plainly to the owner first.
+**Most games should work both ways: together on one device, and online with each person on their own.** Every new game has join codes and invite links from its first version, made with the shared files, and isn't finished without them. Supply Line is the likely exception. Powder Day and No Way Back both went live without online play, and the owner had to ask for it. If a game ships without it, say so plainly to the owner first.
 
 Camp Kitchen is the example to copy. Devices connect directly through PeerJS. Our server (the [convoy-scores](https://github.com/lets-convoy/convoy-scores) repository) introduces them and relays the game when they can't connect. If it's down, PeerJS's public service takes over: `assets/server.js` picks, and the join code's first letter tells guests which one the host used. The server takes any game, so a new one needs no change there.
 
 To add it to a game:
 
-1. Use `assets/together.js`, as `docs/shared-files.md` explains. It does the connecting, the lobby and coming back. You write what the game sends.
+1. Use `assets/together.js`, as `docs/shared-files.md` explains. It does the connecting, the lobby and coming back. You write what the game sends. If everyone drives at once, `assets/drivers.js` does most of that too: No Way Back is the example.
 2. Never write a server address, a relay or its password into a game. The password is made fresh for each visitor.
 3. Offer it on the start screen, next to playing on one device.
 4. Send `played-online` from every player ([Counting visits](README.md#counting-visits)). Update the game's README, its line in the main one and its card.
@@ -237,7 +239,7 @@ Both are explained in `README.md`, and the server in the README of [convoy-score
 1. Run the game's own checks (in its `tests/` or `tools/` folder, listed in its README).
 2. Play the real page in a browser at computer size, on a tablet, on an upright and a sideways phone, and on a small phone both ways (320 × 568 and 568 × 320). Repeat with the longest names, six-digit scores and saved bests. Look for page errors, missing files, sideways scrolling and covered buttons.
 3. Look at screenshots, including with buttons held down. Tests don't notice ugly: one passed on 480 screens with the top bar at the bottom.
-4. Changed something in `assets/`? Check every game, and the front page. For `together.js` and `end.js`, run `tests/online.js` and `tests/scores.js` in each game that uses them.
+4. Changed something in `assets/`? Check every game, and the front page. For `together.js` and `end.js`, run `tests/online.js` and `tests/scores.js` in each game that uses them. For `drivers.js`, run No Way Back's `tests/online.js`.
 5. New game? Add it to `games.js`, the lists in `README.md`, `GAMES` in `assets/music.js`, and `GAMES` in `assets/tests/stats-games.js` and `offline.js`. Its card needs a 4:3 picture of real play with no buttons or scores in it. Space on the front page must still open Convoy.
 6. New game, or changed how one starts, pauses or ends? Run `node assets/tests/stats-games.js <folder>` and `node assets/tests/music.js <folder>`.
 7. After pushing, check the live site. It takes a minute or so to update.

@@ -2,7 +2,7 @@
 
 A first-person rally race. Five trucks race home on a road that's falling apart: it breaks up behind everyone, and half of it drops away in places ahead. You see it all from the driver's seat, and what's behind you in the mirror.
 
-Not in it yet: playing online.
+One person can race alone, two can share a keyboard, and up to five can race online, each on their own device. Rivals fill the empty seats.
 
 **What being a convoy means here:** a line of trucks is faster than one alone. Tuck in behind the others, then pick your moment to pull out.
 
@@ -11,6 +11,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - `sim.js`: the rules, with no drawing in them. Rivals and the crumbling road are the tables at the top
 - `stages.js`: the stages, and the circuits they make up
 - `draw.js`: the view from the seat, the mirror, falling slabs, dust, snow and ash
+- `crew.js`: what's sent when people race online, and how what arrives is checked
 - `game.js`: input, screens and the frame loop. `sound.js`: engines, horns and the rest
 - The road, driving, trucks, scenery and renderer are shared, in `../../assets/3d/`. [Shared files](../../docs/shared-files.md#driving-in-3d) explains them
 
@@ -62,6 +63,21 @@ Pick any vehicle in any of eight colors. Rivals drive the others, and never shar
 
 `drive.js` checks that none is more than 4.5% quicker than another over a stage, or 5.5% where hills are steep.
 
+## Racing online
+
+Play together, then Host a game, gives a join code and an invite link. Everyone picks a truck and color in the lobby, and the host picks the circuit. Two friends can drive the same vehicle, but never in the same color: whoever is first on the list gets it.
+
+- `../../assets/together.js` gets everyone into the game, and `../../assets/drivers.js` keeps the trucks and clocks together. [Shared files](../../docs/shared-files.md#everyone-drives-at-once-driversjs) explains both
+- Everyone drives their own truck on their own device, so steering never waits for the network. The host decides the rest: the breaking road, the rivals, what's been knocked over, who is home, and points
+- Pausing doesn't stop the race for anyone else. If someone leaves, or the host's page is hidden, the computer drives for them until they're back
+- Friends can join a race that's already going, by taking over a rival. A time the computer helped with isn't a best time, and can't go on the high score tables
+- Between stages, the host presses Next stage, or it starts by itself after 20 seconds
+- Raise `version` in `game.js` if the messages change
+
+## Units
+
+Speeds are in mph, and distances in feet and miles. The Units button on the start and pause screens changes them to km/h, meters and kilometers. It's remembered. The rules only use meters and seconds.
+
 ## Controls
 
 | | Keyboard | Two on one keyboard | Touch | Controller |
@@ -81,6 +97,7 @@ Pick any vehicle in any of eight colors. Rivals drive the others, and never shar
 - `drive.js`: checks every road, then races it with good, average, clumsy and lazy players. Run it after any change to `sim.js`, `stages.js` or `assets/3d/`. `STAGE=elephant` runs one stage, which is much quicker. `STAGE=mountains` checks only the rivers, jumps and hills: that everyone can cross them, and that they matter
 - `same.js`: prints one line for each stage from a scripted race. If a line changes, so has the stage, and its high scores are no longer fair
 - `play.js`: plays a circuit on the real page at seven sizes, with keys and touches, and then every circuit from start to finish
+- `online.js`: four devices race a whole circuit over real connections, with a slow phone, lost messages, nonsense, and people leaving, coming back and joining late. Add `DELAY=150` for a slow network. `online-lib.js` is what it runs on
 - `pad.js`: the same page with a pretend controller
 - `scores.js`: races that end on the high score tables, and the tables' limits. A new or changed stage needs its line in `boards.json` in convoy-scores, with a `least` about 12% under the fastest scripted time
 - `models.js`, `sound.js`: every model is solid and faces the right way, and every sound plays and stops

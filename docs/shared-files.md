@@ -15,6 +15,7 @@ What every game can use from `assets/`, so nobody writes it twice. This page cov
 | `music.js`, `music.css` | Background music, and the Volume window. See "Music and volume" in the README |
 | `travel.css`, `travel.js` | The moves between pages. Every page loads both in its `<head>`. See "Moving between pages" in the README |
 | `base.css`, `scene.js`, `rokkitt.woff2`, `convoy-logo.svg` | The look: base styles, the original truck art, the font and the logo |
+| `drivers.js` | Keeping trucks and clocks together when everyone drives at once online. See [below](#everyone-drives-at-once-driversjs) |
 | `3d/` | Driving a truck in 3D: roads, vehicles, scenery and the renderer. See [below](#driving-in-3d) |
 | `peerjs.min.js` | The library under `together.js`, which loads it when it's needed |
 
@@ -25,7 +26,8 @@ Who uses what:
 | | `together.js` | `end.js` |
 | --- | --- | --- |
 | Camp Kitchen | Yes | Yes |
-| No Way Back | Only for Trail Crew's hook. Not played online yet | Yes |
+| Trail Badges | Yes | Yes |
+| No Way Back | Yes, with `drivers.js` | Yes |
 | Mind the Gap, Winch Out, Last Light, Powder Day, both Trail Crews | Not yet: their own `net.js` | Not yet: their own `share.js` |
 | Convoy, Hold the Pass, Switchback, Trail Boss, Supply Line | Not played online | Not yet: their own `share.js` |
 
@@ -93,6 +95,28 @@ Call `room.beat(dt)` every frame, and `room.enter()` once when the page is ready
 
 `room.blocked` is true where these connections can't work, such as in Claude's previews. The choices say so by themselves.
 
+### Everyone drives at once: `drivers.js`
+
+Use it with `together.js` in any game where each person drives their own truck on their own device. No Way Back is the example. Load it after `together.js`.
+
+```js
+var line = window.CONVOY_DRIVERS({ room: room, step: 1 / 60, shape: { s: [0, 9000], x: [-60, 60], push: true }, /* the rest is at the top of the file */ });
+```
+
+| It does | Your game does |
+| --- | --- |
+| Sends each person's truck to the host, and every truck to everyone, 12 times a second | Says what to send about a truck, with limits (`shape`) |
+| Starts the race on every device, and hands over the right truck, whatever was lost on the way | Starts a race from the host's `setup` (`begin`) |
+| Keeps the clocks together, and drives late news forward to now | Drives one truck on for a few steps (`ahead`) |
+| Eases corrections in, so nothing jumps (`smooth`) | Draws |
+| Notices who has gone quiet, and who has a truck back | Lets the computer drive (`hand`) |
+| Carries what only the host decides | Fills it in and applies it (`shared`, `take`), and hears a guest's claims (`report`, `heard`) |
+
+- Your rules must run in fixed steps with no chance in them, or devices disagree about trucks between messages.
+- A truck marked `far` belongs to another device. Don't wreck it, bring it home or let it knock things over: wait to be told.
+- Check a guest's claims. No Way Back's host only believes someone is home if their truck was near the finish.
+- Pass `took`, `left` and `away` from the room to `line.hand`, and call `line.hand(0, false)` while the host's page is hidden.
+
 ### Trail Crew
 
 ```js
@@ -153,6 +177,7 @@ One game at a time, on its own branch. Trail Crew goes last: it's the oldest cop
 ## Testing
 
 - `games/camp-kitchen/tests/online.js`: four devices over real connections, with lost messages, people leaving and coming back, nonsense messages, and the Trail Crew hook. `DELAY=150` slows it down.
+- `games/no-way-back/tests/online.js`: the same for `drivers.js`, in a race.
 - `games/camp-kitchen/tests/scores.js`: real evenings ending on the tables, a server without the table, no server at all, and the picture. It uses a stand-in for the server, or the real one with `PLAY=http://localhost:8099`.
 - `node assets/tests/stats-games.js` and `node assets/tests/offline.js` check every game.
 
