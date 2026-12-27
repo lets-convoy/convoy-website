@@ -19,7 +19,7 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `games/supply-line/`: Supply Line, a factory game where trucks on roads are the conveyor belts
 - `games/trail-crew/`: Trail Crew, clearing old trails and upgrading a truck and camp, for 1 to 4 people
 - `games/powder-day/`: Powder Day, building ski runs and racing down them, for 1 to 5 people taking turns or online
-- `games/camp-kitchen/`: Camp Kitchen, a cooking rush over one campfire, for 1 to 4 people online, or two on one keyboard
+- `games/camp-kitchen/`: Camp Kitchen, a cooking rush over one campfire, for 1 to 4 people online, with a controller each on one screen, or two on one keyboard
 - `games/trail-badges/`: Trail Badges, a deck building game for 1 to 4 people, on one device or online, with computer players
 - `games/hot-seat/`: the old address of No Way Back, which sends people to the new one
 - `games/no-way-back/`: No Way Back, a first-person 3D race for five trucks over seven mountain circuits, on a road that falls apart, for one person, or two on one keyboard

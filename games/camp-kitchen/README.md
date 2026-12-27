@@ -7,11 +7,15 @@ Trucks roll into camp hungry, and each has its own patience. You're the cook: ru
 - **Trash and the bear:** food nobody wants goes in the trash can. Four things in it bring a bear: eyes first, then it tips the can, eats everything on the grill and swats any cook in its way flat. Emptying the can before it gets there sends it off.
 - **Raw food:** food comes off the grill as it is. Lift it early and it cools down. Serve it raw and the driver spits it out and loses patience.
 - **Trouble:** the fire burns down, wind moves the heat along the grill, rain makes the fire burn down faster, and raccoons steal cooked food. Sparks that set stations on fire and a tarp against the rain are written but switched off at the top of `sim.js`.
-- **Crew:** 1 to 4 cooks, and trucks are less patient with more of them. Cook alone, with a computer helper, with two on one keyboard, or online.
+- **Crew:** 1 to 4 cooks, and trucks are less patient with more of them. Cook alone, with a computer helper, with a controller each on one screen, with two on one keyboard, or online.
+
+## Controllers
+
+The stick or arrow pad runs, A does the job you're next to, Menu pauses and B carries on. A press on a second controller adds a cook, up to four, and that first press only lets them in. With a computer helper, someone joining halfway takes the helper over. Otherwise they're in from the next start. The keyboard, mouse and touch always run the first cook.
 
 ## Playing online
 
-One person hosts, and friends join by link or code. The host's device runs the real game and sends the whole camp out about 12 times a second. A guest's own cook moves at once on their screen, and is corrected when the host's answer arrives (`Ahead` in `crew.js`). The first camp a guest hears about starts their game, and orders are repeated until the host has followed them, so no single message matters. When someone leaves or switches apps, the computer cooks for them, and they get the same cook back. New friends can take over a computer's cook. If the host goes, the game ends. If anyone's screen is upright, everyone gets the upright camp.
+One person hosts, and friends join by link or code. The host's device runs the real game and sends the whole camp out about 12 times a second. A guest's own cook moves at once on their screen, and is corrected when the host's answer arrives (`Ahead` in `crew.js`). The first camp a guest hears about starts their game, and orders are repeated until the host has followed them, so no single message matters. When someone leaves or switches apps, the computer cooks for them, and they get the same cook back. New friends can take over a computer's cook. A device with several controllers gets a cook for each, so two people on a couch can cook with friends elsewhere. If the host goes, the game ends. If anyone's screen is upright, everyone gets the upright camp.
 
 ## High scores
 
@@ -27,5 +31,6 @@ Files:
 - `tests/online.js`, `tests/scores.js`: four devices playing together, and real evenings ending on the high score tables
 - `tests/bots.js`: scripted cooks that check the difficulty for 1 to 4 cooks: `node games/camp-kitchen/tests/bots.js`
 - `tests/play.js`: plays the real page at seven sizes (needs Playwright)
+- `tests/pad.js`: couch co-op with pretend controllers, on one screen and online (needs Playwright and `peer`)
 
-Not done yet: controllers, and a Trail Crew campsite (the hook is there).
+Not done yet: a Trail Crew campsite (the hook is there).

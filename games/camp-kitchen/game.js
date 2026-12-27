@@ -4,6 +4,7 @@
   var CREW = window.KITCHEN_CREW, END = null, room = null; // The end screen and playing online come from assets/end.js and together.js.
   var SIM = window.KITCHEN_SIM, BOT = window.KITCHEN_BOT, D = window.KITCHEN_DRAW, SOUND = window.KITCHEN_SOUND, $ = function (id) { return document.getElementById(id); };
   var root = $('game'), view = $('view'), touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var PAD = window.CONVOY_PAD;
   var HELPER = { think: 0.9, ahead: false }; // The helper is an average cook, so you still have to work
   var s = null, state = 'menu', crew = 1, last = 0, owed = 0, endedAt = 0, endIn = 0, tipFor = 0, tips = [], told = {}, held = {}, helperIn = [], stepIn = 0, nagIn = 0;
   var ui = { time: 0, mine: [0], names: {}, pops: [], puffs: [], tarp: 0, shake: 0, calm: false, playing: false, hints: [] };
@@ -12,6 +13,14 @@
   // the host has { ev, tick, send, heard, since }, and a guest has { ahead, resend }.
   var auto = [], net = null, two = false, peek = false, confirmed = 0, marks = [], fedHere = 0, moment = null, lookIn = 0, NAMES = ['Rust', 'Slate', 'Ochre', 'Mist'], COLORS = ['#A9672F', '#3C5361', '#E0A23A', '#8FA3AB'];
   function me() { return ui.mine[0]; }
+  // Couch co-op. pads[k] is the index of the controller that runs ui.mine[k], or null while it's unplugged.
+  // The keyboard, mouse and touch always run the first cook.
+  var pads = [], sticks = [], helping = 0, joinWait = 0;
+  function couch() { return Math.max(1, pads.filter(function (p) { return p !== null; }).length); }
+  function tidy() { pads = pads.filter(function (p) { return p !== null; }); sticks = []; }
+  // Your own cooks say "You", or go by their color when there are several of you here
+  function label(crew) { var names = {}; ui.mine.forEach(function (n) { if (ui.mine.length > 1) names[n] = NAMES[n]; else if (crew > 1) names[n] = 'You'; }); ui.names = names; }
+  function and(list) { return list.length > 1 ? list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1] : list[0]; }
   function guest() { return !!net && !room.hosting; }
   // A guest's own guesses can run ahead, so the score only counts once the host has said it. It never goes down.
   function score() { return guest() ? confirmed : s.score; }
@@ -41,19 +50,28 @@
     ROW.forEach(function (id) { $(id).hidden = !buttons[id]; if (buttons[id] && id !== 'games') text(id, buttons[id]); });
     $('room').hidden = part !== 'choose' && part !== 'lobby'; $('share').hidden = part !== 'over'; $('keys').hidden = !!part;
     $('volume').hidden = state !== 'paused' && !peek; $('panel').hidden = false; $('panel').scrollTop = 0; root.classList.add('busy');
+    crewLine();
     var first = ROW.filter(function (id) { return !$(id).hidden; })[0]; if (first && part !== 'choose') $(first).focus({ preventScroll: true });
+  }
+  // Who's in with a controller, and what the start buttons will do about it
+  function crewLine() {
+    var n = couch();
+    // Online, your colors depend on who else is there
+    text('couch', n > 1 ? n + ' controllers are in' + (state === 'menu' || state === 'paused' ? ': ' + and(NAMES.slice(0, n)) : '') + '.' : 'A second player? Press a button on their controller.');
+    $('couch').hidden = state === 'over' || n >= 4;
+    if (state === 'menu' || state === 'over' && !net && !two) { text('again', n > 1 ? 'Cook together' : 'Cook alone'); $('helper').hidden = n >= 4; }
   }
   function idle() { s = new SIM.Sim(5, { map: shapeOf() }); auto = []; ui.mine = [0]; ui.names = {}; ui.hints = []; ui.pops = []; ui.puffs = []; ui.tarp = ui.shake = 0; $('tip').hidden = true; tipFor = 0; tips = []; peek = false; SOUND.quiet(); root.classList.add('menu'); resize(); }
   function menu() {
     if (state !== 'menu') stats('end', 'left');
-    END.drop(); state = 'menu'; two = false; net = null; idle();
+    END.drop(); state = 'menu'; two = false; net = null; tidy(); idle();
     show('Camp Kitchen', 'Hungry trucks are rolling into camp, and jeeps won’t wait long. Run, cook, carry and wash up. Never serve it raw.', { again: 'Cook alone', helper: 'With a helper', together: 'Play together', games: true });
   }
   // cooks: how many. o: { map, mine, auto, names, late } for playing together
   function begin(cooks, o) {
     o = o || {}; crew = cooks; two = !!o.two;
     s = new SIM.Sim(Math.floor(Math.random() * 4294967296), { cooks: crew, map: o.map || shapeOf() }); s.follow = guest();
-    auto = o.auto || s.cooks.map(function (_, i) { return i > 0; }); ui.mine = o.mine || [0]; ui.names = o.names || (crew > 1 ? { 0: 'You' } : {});
+    auto = o.auto || s.cooks.map(function (_, i) { return i > 0; }); ui.mine = o.mine || [0]; label(crew); sticks = []; joinWait = 0;
     told = {}; tips = []; endIn = 0; held = {}; confirmed = 0; marks = []; moment = null; lookIn = 0; helperIn = [1, 0.5, 1, 1.5]; ui.pops = []; ui.puffs = []; ui.tarp = ui.shake = 0; $('tip').hidden = true; tipFor = 0; root.classList.remove('menu');
     var box = document.querySelector('dialog.scores'); if (box && box.open) box.close();
     resume(); last = owed = 0; resize(); hud(); tip('start');
@@ -88,7 +106,13 @@
     if (state === 'lobby') { if (room.on === 'lobby' && room.hosting) startCrew(); return; }
     if (state === 'over' && net) { net = null; room.lobby(); return; }
     if (state === 'over' && two) { here(); return; }
-    if (state !== 'playing') begin(cooks);
+    if (state !== 'playing') solo(cooks - 1);
+  }
+  // On this device, without going online: everyone with a controller, and maybe a computer helper
+  function solo(helper) {
+    tidy(); helping = helper;
+    var own = couch(), n = Math.min(4, own + helper), mine = []; for (var i = 0; i < own; i++) mine.push(i);
+    two = false; begin(n, { mine: mine, auto: Array.from({ length: n }, function (_, i) { return i >= own; }) });
   }
 
   // One line at a time, the first time it matters. Short, so each fits on one row.
@@ -101,9 +125,11 @@
   var PAIR = 'Rust: WASD and Space. Slate: arrows and Enter';
   var KEYED = { start: 'Click the sausages, then a burner. Or run with WASD and press Space', raccoon: 'A raccoon! Click it, or run at it and press Space' };
   function tip(name) { if (told[name]) return; told[name] = true; tips.push(name); if (tips.length > 3) tips.splice(1, 1); }
+  var PADDED = { start: 'Run with the stick. {A} does the job you’re next to', ready: 'It’s cooked! Press {A} by it, then by the truck', trout: 'For trout, press {A} at the creek and catch one', burnt: 'Burnt. Press {A} by it to scrape it off', raccoon: 'A raccoon! Run at it and press {A}', bear: 'A bear! Press {A} at the trash to empty it' };
+  function padded(n) { return PAD.using() && PADDED[n] && PADDED[n].replace('{A}', PAD.name(0)); }
   function tell(dt) {
     if (tipFor > 0 && (tipFor -= dt) <= 0) $('tip').hidden = true;
-    if (tipFor <= 0 && tips.length) { var n = tips.shift(); text('tip', n === 'start' && two ? PAIR : (!touch.matches && KEYED[n]) || (TIPS[n] || n).replace(/Tap|tap/g, function (w) { return touch.matches ? w : w === 'Tap' ? 'Click' : 'click'; })); $('tip').hidden = false; tipFor = 4.5; }
+    if (tipFor <= 0 && tips.length) { var n = tips.shift(); text('tip', n === 'start' && two && !PAD.using() ? PAIR : padded(n) || (!touch.matches && KEYED[n]) || (TIPS[n] || n).replace(/Tap|tap/g, function (w) { return touch.matches ? w : w === 'Tap' ? 'Click' : 'click'; })); $('tip').hidden = false; tipFor = 4.5; }
   }
 
   // ---------- What just happened, shown and heard ----------
@@ -183,7 +209,7 @@
   });
   $('mute').setAttribute('aria-pressed', SOUND.muted()); ['mute', 'pause'].forEach(function (id) { $(id).addEventListener('mousedown', function (e) { e.preventDefault(); }); });
   $('mute').addEventListener('click', mute); $('pause').addEventListener('click', pause); $('again').addEventListener('click', function () { go(1); }); $('helper').addEventListener('click', function () { go(2); });
-  $('restart').addEventListener('click', function () { SOUND.wake(); fullScreen(); if (two) here(); else begin(crew); }); $('together').addEventListener('click', function () { SOUND.wake(); if (state === 'over' && performance.now() - endedAt < 700) return; room.choose(); });
+  $('restart').addEventListener('click', function () { SOUND.wake(); fullScreen(); if (two) here(); else solo(helping); }); $('together').addEventListener('click', function () { SOUND.wake(); if (state === 'over' && performance.now() - endedAt < 700) return; room.choose(); });
   $('leave').addEventListener('click', function () { SOUND.wake(); if (state === 'over' && performance.now() - endedAt < 700) return; room.leave(); menu(); });
   view.addEventListener('pointerdown', function (e) { if (e.button || !can()) return; e.preventDefault(); SOUND.wake(); send(me(), D.hit(s, e.clientX, e.clientY)); });
   // Someone who came by an invite link hasn't tapped anything when the game starts, so their first tap in it asks.
@@ -201,7 +227,7 @@
     var x = 0, y = 0, any = false; Object.keys(held).forEach(function (k) { if (whose(k) !== n) return; x += WAYS[k][0]; y += WAYS[k][1]; any = true; });
     if (any || s.cooks[n].drive) order(n, { go: [x, y] });
   }
-  function letGo() { held = {}; if (state === 'playing') ui.mine.forEach(function (n) { if (s.cooks[n] && s.cooks[n].drive) steer(n); }); }
+  function letGo() { held = {}; sticks = []; if (state === 'playing') ui.mine.forEach(function (n) { if (s.cooks[n] && s.cooks[n].drive) steer(n); }); }
   // Space does the job at the nearest thing within reach
   function use(n) {
     var c = s.cooks[n], m = SIM.MAPS[s.map], best = null, least = 1.5, all = Object.keys(m.places).map(function (n) { return { type: n }; });
@@ -213,6 +239,58 @@
     });
     if (best) send(n, best, true);
   }
+  // A stick only gives an order when it moves, so it doesn't undo what the keyboard or a tap asked for.
+  function push() {
+    pads.forEach(function (p, k) {
+      var n = ui.mine[k], at = PAD.sticks[p]; if (n == null || !at || !s.cooks[n]) return;
+      var x = Math.round(at.x * 4) / 4, y = Math.round(at.y * 4) / 4, now = x + ',' + y;
+      if (now === (sticks[k] || '0,0')) return; sticks[k] = now; order(n, { go: [x, y] });
+    });
+  }
+  // The first press from a controller puts it in the game. Answers its place in pads, or -1 if there's no room.
+  function enter(p) {
+    var k = pads.indexOf(p); if (k >= 0) return k;
+    k = pads.indexOf(null); if (k < 0) k = pads.length; if (k >= 4) return -1;
+    pads[k] = p; return k;
+  }
+  // Someone else picked up a controller. During a game on this screen, they take over from the helper.
+  function joined(k) {
+    SOUND.ready(); crewLine();
+    if (state !== 'playing' && state !== 'paused') return;
+    joinWait = 1.5;
+    if (net) return; // The room finds them a cook
+    var n = -1; auto.forEach(function (a, i) { if (a && n < 0) n = i; });
+    if (ui.mine[k] != null || n < 0) return;
+    auto[n] = false; s.cooks[n].plan = []; s.steer(n, 0, 0); ui.mine.push(n); label(crew); say(NAMES[n] + ' has joined');
+  }
+  function press(i, p) {
+    SOUND.wake();
+    var fresh = pads.indexOf(p) < 0, k = enter(p); if (k < 0) return true;
+    // A newcomer's first press only lets them in, so it can't start the game under someone else's thumb
+    if (fresh && couch() > 1) { joined(k); return true; }
+    if (fresh) crewLine();
+    if (i === 9) { if (state === 'playing' && !peek) pause(); else if (state === 'paused' || peek) resume(); return true; }
+    if (i === 8) { mute(); return true; }
+    if (i === 1 && (state === 'paused' || peek)) { resume(); return true; }
+    if (state !== 'playing' || peek) return false;
+    if (i === 0 && can() && ui.mine[k] != null) use(ui.mine[k]);
+    return true;
+  }
+  function panelChoices() { return [].filter.call($('panel').querySelectorAll('button, a'), function (b) { return !b.disabled && b.getClientRects().length; }); }
+  PAD.start({
+    choices: function () { return state === 'playing' && !peek ? null : panelChoices(); },
+    first: function () { var h = $('host'); return h && h.getClientRects().length ? h : panelChoices()[0]; },
+    press: press, change: crewLine
+  });
+  window.addEventListener('gamepaddisconnected', function (e) {
+    var k = pads.indexOf(e.gamepad ? e.gamepad.index : -1); if (k < 0) return;
+    var mid = state === 'playing' || state === 'paused';
+    if (mid && ui.mine[k] != null) order(ui.mine[k], { go: [0, 0] });
+    // On this screen their cook waits for them. Online, the room gives it to the computer.
+    if (mid && !net) pads[k] = null; else pads.splice(k, 1);
+    sticks = []; crewLine(); pause();
+  });
+
   window.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     var k = e.key.toLowerCase();
@@ -228,7 +306,7 @@
   window.addEventListener('blur', letGo);
   document.addEventListener('visibilitychange', function () { if (document.hidden) { if (!net) pause(); letGo(); SOUND.quiet(); }
     // The computer cooks for a host who's in another app.
-    if (net && room.hosting && state === 'playing') { auto[0] = document.hidden; if (!document.hidden) { s.cooks[0].plan = []; last = 0; } } });
+    if (net && room.hosting && state === 'playing') { ui.mine.forEach(function (n) { auto[n] = document.hidden; if (!document.hidden) s.cooks[n].plan = []; }); if (!document.hidden) last = 0; } });
   window.addEventListener('resize', resize); if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
 
   // ---------- The end screen, and playing together ----------
@@ -257,18 +335,21 @@
     return D.photo(p, { time: moment ? moment.time : 0, calm: true, mine: [], names: {}, pops: [], puffs: [], hints: [], tarp: p.tarp ? 1 : 0, shake: 0, playing: false }, 1200, 490);
   }
   function say(words) { tips.unshift(words); if (tipFor > 0.2) tipFor = 0.2; }
-  function here() { begin(2, { two: true, mine: [0, 1], auto: [false, false], names: { 0: 'Rust', 1: 'Slate' } }); }
+  // "On this screen": a cook for each controller, or else two on one keyboard
+  function here() { if (couch() > 1) solo(0); else { tidy(); begin(2, { two: true, mine: [0, 1], auto: [false, false] }); } }
+  // Who's run from this device, after someone here or elsewhere came or went
+  function places() { var mine = room.mine(); if (mine.length && String(mine) !== String(ui.mine)) { ui.mine = mine; label(crew); sticks = []; } }
 
   room = window.CONVOY_ROOM({
-    game: 'camp-kitchen', name: 'Camp Kitchen', version: 3, most: 4, box: $('room'), colors: COLORS, computers: 'computer cook', place: 'cook', here: function () { SOUND.wake(); here(); },
+    game: 'camp-kitchen', name: 'Camp Kitchen', version: 4, most: 4, box: $('room'), colors: COLORS, computers: 'computer cook', place: 'cook', here: function () { SOUND.wake(); here(); }, couch: couch,
     show: function (v) {
       SOUND.wake(); if (state === 'playing' || state === 'paused') stats('end', 'left'); END.drop(); net = null; two = false;
       if (state !== 'lobby') idle(); state = 'lobby'; show(v.title, v.note, { again: v.start && 'Start', leave: v.back }, v.part || 'room');
     },
     look: function () { return { wide: shapeOf() === 'wide' }; },
     joined: function () { SOUND.ready(); },
-    took: function (n, back) { auto[n] = false; net.heard[n] = 0; net.since[n] = net.tick; s.steer(n, 0, 0); say(NAMES[n] + (back ? ' is back' : ' has joined')); net.send = 0; },
-    left: function (n) { auto[n] = true; s.steer(n, 0, 0); say(NAMES[n] + ' left. A computer takes over'); },
+    took: function (n, back, extra) { auto[n] = false; if (!extra) { net.heard[n] = 0; net.since[n] = net.tick; } s.steer(n, 0, 0); places(); say(NAMES[n] + (back ? ' is back' : ' has joined')); net.send = 0; },
+    left: function (n) { auto[n] = true; s.steer(n, 0, 0); places(); say(NAMES[n] + ' left. A computer takes over'); },
     away: function (n, is) { auto[n] = is; if (is) s.steer(n, 0, 0); else s.cooks[n].plan = []; },
     hostAway: function () { say('The host has stepped away'); },
     background: function (dt) { if (state === 'playing') advance(dt); wire(dt); },
@@ -280,21 +361,24 @@
   function startCrew() {
     var players = room.start(), n = players.length; net = { ev: [], tick: 0, send: 0, heard: players.map(function () { return 0; }), since: players.map(function () { return 0; }) };
     // The upright camp fits every screen well enough. The wide one doesn't.
-    var wide = shapeOf() === 'wide' && players.every(function (p, i) { return !i || !p || p.look && p.look.wide === true; });
-    begin(n, { map: wide ? 'wide' : 'tall', mine: [0], people: room.seats.length, auto: players.map(function (p) { return !p || p.away; }) });
+    var wide = shapeOf() === 'wide' && players.every(function (p) { var d = p && (p.of || p); return !d || d.id === null || !!d.look && d.look.wide === true; });
+    begin(n, { map: wide ? 'wide' : 'tall', mine: room.mine(), people: room.seats.length, auto: players.map(function (p) { return !p || p.away; }) });
   }
   function fromGuest(n, m) {
     if (m.t !== 'do' || m.run !== room.run || !net || state !== 'playing' || !Array.isArray(m.o)) return;
-    m.o.slice(0, 12).forEach(function (o) { if (!o || !(o.n > net.heard[n]) || o.n > net.heard[n] + 1000) return; net.heard[n] = Math.floor(o.n); net.since[n] = net.tick; CREW.apply(s, n, o); });
+    var theirs = room.mine(n);
+    m.o.slice(0, 40).forEach(function (o) { if (!o || !(o.n > net.heard[n]) || o.n > net.heard[n] + 1000) return; net.heard[n] = Math.floor(o.n); net.since[n] = net.tick; if (theirs.indexOf(o.c) >= 0) CREW.apply(s, o.c, o); });
   }
+  function yours(list, cooks) { return Array.isArray(list) ? list.slice(0, 4).map(function (n) { return CREW.int(n, 0, 3); }).filter(function (n, i, all) { return n < cooks && all.indexOf(n) === i; }) : []; }
   function fromHost(m) {
     if (m.run !== room.run) { // The first news of a game starts it, so there's no one message to miss.
-      var cooks = Array.isArray(m.c) ? m.c.length : 0, i = CREW.int(m.you, 0, 3); if (cooks < 2 || cooks > 4 || i >= cooks || m.n && m.n[0]) return;
-      room.run = m.run; room.playing(i); net = { ahead: new CREW.Ahead(), resend: 0 }; var names = {}; names[i] = 'You';
-      begin(cooks, { map: m.map === 'wide' ? 'wide' : 'tall', mine: [i], auto: [], names: names, people: CREW.int(m.people, 1, 4), late: m.w && m.w[0] > 15 }); order(i, {}); // An empty order measures how far away the host is.
+      var cooks = Array.isArray(m.c) ? m.c.length : 0, own = yours(m.mine, cooks); if (cooks < 2 || cooks > 4 || !own.length || m.n && m.n[0]) return;
+      room.run = m.run; room.playing(own[0]); net = { ahead: new CREW.Ahead(), resend: 0 };
+      begin(cooks, { map: m.map === 'wide' ? 'wide' : 'tall', mine: own, auto: [], people: CREW.int(m.people, 1, 4), late: m.w && m.w[0] > 15 }); order(own[0], {}); // An empty order measures how far away the host is.
     }
     if (state !== 'playing' || !net) return;
-    net.ahead.take(s, room.me, m, CREW.int(m.heard, 0, 1e9), CREW.int(m.since, 0, 1e6)); confirmed = Math.max(confirmed, s.score);
+    var now = yours(m.mine, s.cooks.length); if (now.length && String(now) !== String(ui.mine)) { ui.mine = now; label(crew); sticks = []; }
+    net.ahead.take(s, ui.mine, m, CREW.int(m.heard, 0, 1e9), CREW.int(m.since, 0, 1e6)); confirmed = Math.max(confirmed, s.score);
     s.events = CREW.events(m.e); react();
     if (s.state !== 'playing' && !endIn) endIn = 1.4;
   }
@@ -305,7 +389,8 @@
     if ((net.send -= dt) > 0) return;
     // After the end, the result goes out a little longer, in case it was missed.
     net.send = state === 'over' ? 1 : 0.08; var all = CREW.pack(s); all.t = 's'; all.run = room.run; all.map = s.map; all.people = room.seats.length; all.e = net.ev.splice(0);
-    s.cooks.forEach(function (_, n) { if (n) { all.you = n; all.heard = net.heard[n]; all.since = net.tick - net.since[n]; room.tell(n, all); } });
+    // Once to each device, told which cooks are its own
+    s.cooks.forEach(function (_, n) { var theirs = room.mine(n); if (n && theirs[0] === n) { all.mine = theirs; all.heard = net.heard[n]; all.since = net.tick - net.since[n]; room.tell(n, all); } });
   }
 
   // ---------- Frames ----------
@@ -313,6 +398,7 @@
   function frame(now) {
     requestAnimationFrame(frame);
     var dt = last ? Math.min(net ? 0.5 : 0.1, (now - last) / 1000) : 0; last = now;
+    if (can()) push();
     if (state === 'playing') advance(dt); else ui.time += dt;
     room.beat(dt); wire(dt);
     ui.calm = still.matches; ui.playing = state === 'playing';
@@ -327,6 +413,7 @@
       for (var n = 0; n < crew; n++) if (auto[n] && !s.cooks[n].plan.length && (helperIn[n] -= SIM.STEP) <= 0) { var t = BOT.next(s, n, HELPER); if (t) { s.send(n, t); helperIn[n] = HELPER.think * (0.6 + Math.random() * 0.8); } }
     }
     if (net && room.hosting) net.ev = net.ev.concat(s.events).slice(-40);
+    if (joinWait > 0 && (joinWait -= dt) <= 0 && couch() > ui.mine.length) say(net ? 'No free cook. They join next evening' : 'Start over to bring them in');
     react(); tell(dt); watch(dt);
     ui.tarp += Math.max(-dt * 5, Math.min(dt * 5, (s.tarp ? 1 : 0) - ui.tarp)); ui.shake = still.matches ? 0 : Math.max(0, ui.shake - dt * 2);
     var c = s.cooks[me()], L = D.where(); if (c.moving && (stepIn -= dt) <= 0) { stepIn = 0.17; SOUND.step(); puff(D.point(s, { type: 'walk', x: c.x, y: c.y }), 1, '#9A6E38'); }

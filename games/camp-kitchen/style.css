@@ -65,6 +65,9 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 .menu .hud, .busy #tip { visibility: hidden; }
 @media (min-width: 1000px) { .menu #panel { margin-left: 6vw; } }
 @media (hover: none) and (pointer: coarse) { kbd, #keys { display: none; } }
+.pad { display: none; margin-top: 1rem; font-size: 1.0625rem; line-height: 1.7; }
+.using-pad .pad { display: block; } .using-pad #keys { display: none; } .using-pad .pad kbd { display: inline; }
+.using-pad :is(button, a):focus { outline: 3px solid var(--ochre); outline-offset: 3px; }
 
 @media (max-width: 900px) and (orientation: portrait), (max-width: 620px) {
   .hud { flex-wrap: wrap; gap: 0.4rem 0.75rem; font-size: 1rem; justify-content: space-between; }
@@ -83,7 +86,7 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   #hungry { padding-top: 1.1rem; gap: 4px; } #hungry i { width: 18px; height: 18px; }
   .buttons { order: 9; margin-left: auto; } .buttons button { width: 44px; height: 44px; }
   #panel { width: min(40rem, calc(100% - 2rem)); padding: 0.9rem 1.2rem; font-size: 1.125rem; }
-  h1 { font-size: 1.75rem; } .actions, #keys, #share { margin-top: 0.6rem; } #recap { font-size: 1rem; }
+  h1 { font-size: 1.75rem; } .actions, #keys, .pad, #share { margin-top: 0.6rem; } #recap { font-size: 1rem; }
   #tip { font-size: 1rem; padding: 0.2rem 0.8rem 0.25rem; }
 }
 @media (max-width: 375px) and (orientation: portrait) {
