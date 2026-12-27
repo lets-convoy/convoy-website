@@ -94,7 +94,7 @@ Pick any vehicle in any of eight colors. Rivals drive the others, and never shar
 
 ## Racing online
 
-Play together, then Host a game, gives a join code and an invite link. Everyone picks a truck and color in the lobby, and the host picks the circuit. Two friends can drive the same vehicle, but never in the same color: whoever is first on the list gets it.
+Play together, then Host a game, gives a join code and an invite link. Everyone picks a truck and color in the lobby, and the host picks the circuit. Friends press Ready in the lobby, and the host can start once they all have. The host can also remove someone there. Two friends can drive the same vehicle, but never in the same color: whoever is first on the list gets it.
 
 - `../../assets/together.js` gets everyone into the game, and `../../assets/drivers.js` keeps the trucks and clocks together. [Shared files](../../docs/shared-files.md#everyone-drives-at-once-driversjs) explains both
 - Everyone drives their own truck on their own device, so steering never waits for the network. The host decides the rest: the breaking road, the rivals, what's been knocked over, who is home, and points

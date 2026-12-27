@@ -46,8 +46,10 @@ window.CONVOY_NET = (function () {
     if (c.gone) return;
     c.gone = true; conns = conns.filter(function (o) { return o !== c; });
     try { c.close(); } catch (e) {}
-    if (hosting) { if (c.welcome) call('left', c.peer); } else if (!joined && !why && c.retry) c.retry(); else call('lost', joined ? 'gone' : why || 'unreachable');
+    if (hosting) { if (c.welcome) call('left', c.peer); } else if (!joined && !why && c.retry) c.retry(); else call('lost', why || (joined ? 'gone' : 'unreachable'));
   }
+  // Says why first, then hangs up, so the other end doesn't take it for a bad connection and try again.
+  function refuse(c, why) { put(c, { t: 'no', why: why }); c.gone = true; conns = conns.filter(function (o) { return o !== c; }); setTimeout(function () { c.close(); }, 1000); }
   function put(c, m) { if (!c.gone && c.open) try { c.send(m); } catch (e) {} }
 
   // Both ends check on each other, because a closed page doesn't always say goodbye.
@@ -71,9 +73,9 @@ window.CONVOY_NET = (function () {
       if (hosting && !c.welcome) {
         var who = String(m.key || c.peer).slice(0, 60);
         if (m.t === 'hello' && m.v === VERSION) conns.slice().forEach(function (o) { if (o !== c && o.welcome && o.key === who) lose(o); }); // Their old line.
-        var no = m.t !== 'hello' ? 'unreachable' : m.v !== VERSION ? 'version' : conns.filter(function (o) { return o.welcome; }).length >= MAX ? 'full' : on.allow && !on.allow(who) ? 'busy' : '';
+        var may = on.allow ? on.allow(who) : true, no = m.t !== 'hello' ? 'unreachable' : m.v !== VERSION ? 'version' : conns.filter(function (o) { return o.welcome; }).length >= MAX ? 'full' : typeof may === 'string' ? may : may ? '' : 'busy';
         if (no === 'version') call('stale');
-        if (no) { put(c, { t: 'no', why: no }); c.gone = true; conns = conns.filter(function (o) { return o !== c; }); setTimeout(function () { c.close(); }, 1000); return; }
+        if (no) { refuse(c, no); return; }
         c.welcome = true; c.key = who; call('joined', c.peer, who); return;
       }
       if (!hosting && m.t === 'no' && m.why === 'version' && c.outdated) { c.outdated(); return; }
@@ -86,7 +88,7 @@ window.CONVOY_NET = (function () {
     c.on('iceStateChanged', function (s) { if (s === 'failed') lose(c); });
   }
 
-  // handlers: ready(code), joined(id, key), left(id), lost(why), missing(), stale(), message(id, m), aside(id, away), allow(key), idle(), broke(type, error)
+  // handlers: ready(code), joined(id, key), left(id), lost(why), missing(), stale(), message(id, m), aside(id, away), allow(key): yes, no, or a word for why not, idle(), broke(type, error)
   // `to` is the join code, if there is one already. It says which service to use.
   function begin(handlers, to, start) {
     close(); on = handlers; var mine = live;
@@ -163,6 +165,7 @@ window.CONVOY_NET = (function () {
     // Host to everyone (or everyone but one), or guest to the host.
     send: function (m, but) { conns.forEach(function (c) { if ((!hosting || c.welcome) && c.peer !== but) put(c, m); }); },
     tell: function (id, m) { conns.forEach(function (c) { if (c.peer === id) put(c, m); }); },
+    remove: function (id, why) { conns.slice().forEach(function (c) { if (c.peer === id) refuse(c, why); }); },
     ticket: function () { return { code: code, token: token, at: Date.now() }; },
     link: function () { return /^https?:$/.test(location.protocol) && !/claude/.test(location.hostname) ? location.origin + location.pathname + '#join-' + code : ''; }
   };
@@ -174,6 +177,7 @@ window.CONVOY_NET = (function () {
 // CONVOY_ROOM({
 //   game: 'camp-kitchen', name: 'Camp Kitchen', version: 1, most: 4,   // most: players, host included
 //   box: element,            // where the choices and the lobby go
+//   go: element,             // the game's Start button. It's switched off until every guest has said they're ready
 //   colors: ['#A9672F'],     // one for each place
 //   computers: 'computer cook',   // what an empty place can be filled with. Leave out for none
 //   place: 'cook',           // what someone gets back when they return
@@ -187,18 +191,19 @@ window.CONVOY_NET = (function () {
 //   background: function (dt) {}  // the host's page is hidden, and the game has to go on
 // })
 // mine(n) is every place played on the same device as place n, the host's if n is left out.
+// Guests press Ready in the lobby, and the host can remove someone there. ready() says if everyone is, so check it before start().
 // Then: choose(note), host(), join(code), leave(), start() (the host's Start: answers who has each place, null for a computer), playing() (a guest's
-// game has begun), over(), lobby(), send(m), tell(n, m), beat(dt) every frame, enter() once at the start, and hook() for Trail Crew.
+// game has begun), over(), lobby() (the host's way back after a game), again() (a guest's), send(m), tell(n, m), beat(dt) every frame, enter() once at the start, and hook() for Trail Crew.
 window.CONVOY_ROOM = function (o) {
   'use strict';
   var NET = window.CONVOY_NET({ game: o.game, name: o.name, version: o.version, most: o.most - 1, prefix: o.prefix }), touch = window.matchMedia('(hover: none) and (pointer: coarse)');
-  var HOST_KEY = o.game + '-hosting', place = o.place || 'place', worker = null, wait = 0;
+  var HOST_KEY = o.game + '-hosting', place = o.place || 'place', worker = null, wait = 0, ready = false, barred = Object.create(null), asking = null, askedAt = 0;
   // Claude's previews and other sites' frames block these connections.
   var blocked = /claude/.test(location.hostname) || window.top !== window && !/^(localhost|127\.|letsconvoy)/.test(location.hostname);
   var WHY = {
     service: 'Couldn’t reach the service that connects players. Check your connection and try again.', nobody: 'No game has that code. Check it with whoever is hosting.',
     unreachable: 'Couldn’t connect to that game. Some mobile, work and school networks block direct connections, so try another network.', full: 'That game is full.', busy: 'That game is full.',
-    version: 'You have different versions of the game. Both of you: reload the page.', gone: 'The connection to the host was lost. If they’re still playing, press Join to get your ' + place + ' back.'
+    removed: 'The host took you out of that game.', version: 'You have different versions of the game. Both of you: reload the page.', gone: 'The connection to the host was lost. If they’re still playing, press Join to get your ' + place + ' back.'
   };
   // on: 'off', 'choose', 'joining', 'lobby', 'playing' or 'over'. seats: who's here, the host first. players: who has each place in the game.
   var room = { on: 'off', hosting: false, code: '', me: 0, seats: [], computers: 0, players: [], run: 0, blocked: blocked };
@@ -211,16 +216,39 @@ window.CONVOY_ROOM = function (o) {
   var join = make('form', { id: 'join', className: 'room-row' }, [make('label', { 'for': 'code', textContent: 'Got a code?' }), code, make('button', { type: 'submit', textContent: 'Join' })]);
   var small = make('p', { className: 'room-small', textContent: 'Online, your devices connect directly, so the people you play with could see your internet address. Only play with people you know.' });
   var theCode = make('strong', { id: 'the-code' }), copy = button('copy', touch.matches ? 'Send link' : 'Copy link'), invite = make('div', { id: 'invite', className: 'room-row' }, [theCode, copy]), list = make('ul', { id: 'crew', 'aria-label': 'Who’s playing' }), computer = button('computer', '', true);
-  var choices = make('div', { id: 'choose', hidden: true }, [make('div', { className: 'room-row' }, [host, here]), join, small]), lobbyBox = make('div', { id: 'lobby', hidden: true }, [invite, list, computer]);
+  var status = make('p', { id: 'crew-ready', className: 'room-small', role: 'status' }), set = button('ready', 'Ready');
+  var choices = make('div', { id: 'choose', hidden: true }, [make('div', { className: 'room-row' }, [host, here]), join, small]), lobbyBox = make('div', { id: 'lobby', hidden: true }, [invite, list, status, set, computer]);
+  if (o.go) o.go.classList.add('room-go');
   o.box.classList.add('room'); o.box.appendChild(choices); o.box.appendChild(lobbyBox);
   function show(view) { choices.hidden = view.part !== 'choose'; lobbyBox.hidden = view.part !== 'lobby'; o.show(view); }
-  function crewList(names) { list.textContent = ''; names.forEach(function (w, i) { var dot = make('i'); dot.style.background = o.colors[i]; list.appendChild(make('li', {}, [dot, document.createTextNode(w)])); }); }
+  function icon(d) { var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 20 20'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.appendChild(p); return s; }
+  // kinds: 0 the host, 1 a friend, 2 a computer. of: whose device a place is on, if it isn't its first, or else -1. Friends get a number once there are two.
+  function names(kinds, of, you) {
+    var many = kinds.filter(function (k, i) { return k === 1 && !(of[i] >= 0); }).length > 1, n = 0, count = {}, plain = [];
+    return kinds.map(function (k, i) {
+      if (of[i] >= 0 && of[i] < i) { count[of[i]] = (count[of[i]] || 1) + 1; return plain[i] = plain[of[i]] + ', controller ' + count[of[i]]; }
+      var name = k === 2 ? 'Computer' : k ? 'Friend' + (many ? ' ' + ++n : '') : 'Host'; plain[i] = i === you ? 'You' : name; return i === you && k && many ? 'You (' + name + ')' : plain[i];
+    });
+  }
+  function crewList(words, isReady, seats) {
+    var had = list.contains(document.activeElement) && document.activeElement.getAttribute('data-n'); list.textContent = '';
+    words.forEach(function (w, i) {
+      var dot = make('i'), seat = seats && seats[i], li = make('li', {}, [dot, document.createTextNode(w)]); dot.style.background = o.colors[i];
+      if (isReady[i]) { li.className = 'ready'; li.appendChild(icon('M4 11l4 4 8-10')); li.appendChild(make('span', { className: 'room-said', textContent: ', ready' })); }
+      if (seat && seat.id !== null && !seat.of) {
+        var sure = asking === seat, b = make('button', { type: 'button', className: sure ? 'room-remove sure' : 'room-remove', 'data-n': i, 'aria-label': (sure ? 'Yes, remove ' : 'Remove ') + w }, [sure ? document.createTextNode('Remove?') : icon('M5 5l10 10M15 5L5 15')]);
+        b.addEventListener('click', function () { remove(seat); }); li.appendChild(b); if (had === String(i)) setTimeout(function () { b.focus({ preventScroll: true }); }, 0);
+      }
+      list.appendChild(li);
+    });
+  }
 
   function ticket(v) { try { if (v) sessionStorage.setItem(HOST_KEY, JSON.stringify(v)); else sessionStorage.removeItem(HOST_KEY); } catch (e) {} }
   function address(hash) { try { history.replaceState(null, '', location.pathname + location.search + hash); } catch (e) {} }
 
   function leave() {
     if (room.on !== 'off' && room.on !== 'choose') { NET.close(); ticket(null); if (/^#join-/.test(location.hash)) address(''); }
+    ready = false; asking = null; if (o.go) o.go.disabled = false;
     room.on = 'off'; room.hosting = false; room.code = ''; room.me = 0; room.seats = []; room.players = []; room.computers = 0; room.run = 0; hidden();
   }
   function choose(note, was) {
@@ -238,21 +266,21 @@ window.CONVOY_ROOM = function (o) {
   // A place this person could take: their own if they had one, or else one the computer has for nobody in particular.
   function spare(key) { var own = -1, any = -1; room.players.forEach(function (s, n) { if (s && s.gone && s.key === key) own = n; if (n && (!s || s.gone) && any < 0) any = n; }); return own >= 0 ? own : any; }
   function hostGame(was) {
-    leave(); room.hosting = true; room.on = 'joining'; room.seats = [{ id: null, key: '', look: null, away: false }];
+    leave(); barred = Object.create(null); room.hosting = true; room.on = 'joining'; room.seats = [{ id: null, key: '', look: null, away: false, ready: true }];
     waiting('One moment', 'Setting up your game.');
     NET.host({
       ready: function (c) { room.code = c; ticket(NET.ticket()); if (room.on === 'joining') toLobby(); }, lost: function (why) { choose(WHY[why] || WHY.service); }, stale: function () {}, broke: function () {},
       // Mid-game, a friend can take over from the computer, and whoever dropped out gets their own place back.
-      allow: function (key) { return room.on === 'playing' ? spare(key) >= 0 : room.seats.length < o.most; },
+      allow: function (key) { return barred[key] ? 'removed' : room.on === 'playing' ? spare(key) >= 0 : room.seats.length < o.most; },
       joined: function (id, key) {
-        var seat = { id: id, key: key, look: null, away: false }; room.seats.push(seat); if (o.joined) o.joined();
+        var seat = { id: id, key: key, look: null, away: false, ready: false }; room.seats.push(seat); if (o.joined) o.joined();
         if (room.on === 'playing') { var n = spare(key); if (n >= 0) { var old = room.players[n]; room.players[n] = seat; o.took(n, !!old && old.key === key); } } else if (room.on === 'lobby') toLobby();
       },
       left: function (id) {
         var theirs = seatsOf(id); if (!theirs.length) return; theirs.forEach(drop); if (room.on === 'lobby') toLobby();
       },
       aside: function (id, is) { seatsOf(id).forEach(function (seat) { var n = room.players.indexOf(seat); seat.away = is; if (n >= 0 && room.on === 'playing') o.away(n, is); }); },
-      message: function (id, m) { var seat = seatOf(id); if (!seat) return; if (m.t === 'room-look') { seat.look = m.look; return; } if (m.t === 'room-couch') { couch(seat, m.n); return; } var n = room.players.indexOf(seat); if (n >= 0 && room.on === 'playing') o.message(n, m); }
+      message: function (id, m) { var seat = seatOf(id); if (!seat) return; if (m.t === 'room-look') { seat.look = m.look; return; } if (m.t === 'room-ready') { if (room.on === 'lobby' && seat.ready !== (m.is === true)) { seat.ready = m.is === true; crew(); } return; } if (m.t === 'room-couch') { couch(seat, m.n); return; } var n = room.players.indexOf(seat); if (n >= 0 && room.on === 'playing') o.message(n, m); }
     }, was);
   }
   function seatsOf(id) { return room.seats.filter(function (s) { return s.id === id; }); }
@@ -275,22 +303,40 @@ window.CONVOY_ROOM = function (o) {
   function toLobby() {
     room.on = 'lobby'; wait = 0; room.players = []; room.computers = Math.min(room.computers, o.most - room.seats.length);
     show({ part: 'lobby', title: 'Invite friends', start: true, back: 'Leave game', note: 'Send them the link, or tell them the code. Friends can’t join while you’re in another app, so come back here after.' });
-    var full = room.seats.length + room.computers >= o.most; invite.hidden = false; theCode.textContent = room.code; copy.hidden = !NET.link(); var own = 0; crewList(kinds().map(function (k, i) { return k ? ['', 'Friend', 'Computer'][k] : ++own > 1 ? 'You, controller ' + own : 'You'; }));
+    var full = room.seats.length + room.computers >= o.most; invite.hidden = false; theCode.textContent = room.code; copy.hidden = !NET.link(); set.hidden = true; crew();
     computer.hidden = !o.computers || full && !room.computers; computer.textContent = full ? 'No ' + o.computers + 's' : 'Add a ' + o.computers;
+  }
+  // Who's here and who's ready. The host's Start is their own way of saying so.
+  function notReady() { return room.seats.filter(function (s) { return s.id !== null && !s.of && !s.ready; }); }
+  function owners() { return room.seats.map(function (s) { return s.of ? room.seats.indexOf(s.of) : -1; }); }
+  function said() { return room.seats.map(function (s) { return s.id !== null && !!(s.of || s).ready; }); }
+  function and(all) { return all.length < 2 ? all.join('') : all.slice(0, -1).join(', ') + ' and ' + all[all.length - 1]; }
+  function crew() {
+    wait = 0; var words = names(kinds(), owners(), 0), slow = notReady(), friends = room.seats.some(function (s) { return s.id !== null; });
+    crewList(words, said(), room.seats); status.hidden = !friends;
+    status.textContent = slow.length ? 'You can start once ' + and(slow.map(function (s) { return words[room.seats.indexOf(s)]; })) + (slow.length > 1 ? ' are' : ' is') + ' ready.' : 'Everyone’s ready.';
+    if (o.go) o.go.disabled = slow.length > 0;
+  }
+  // The first press asks, because on a phone it's easy to press by mistake. A second one just after is the same slip.
+  function remove(seat) {
+    if (!room.hosting || room.on !== 'lobby' || room.seats.indexOf(seat) < 0) return; var now = performance.now();
+    if (asking !== seat) { asking = seat; askedAt = now; crew(); setTimeout(function () { if (asking === seat && askedAt === now) { asking = null; if (room.on === 'lobby') crew(); } }, 4000); return; }
+    if (now - askedAt < 350) return;
+    asking = null; barred[seat.key] = true; NET.remove(seat.id, 'removed'); seatsOf(seat.id).forEach(drop); toLobby();
   }
   // 0 the host, 1 a friend, 2 a computer
   function kinds() { return room.seats.map(function (s) { return s.id === null ? 0 : 1; }).concat(Array(room.computers).fill(2)); }
-  function start() { room.run++; room.on = 'playing'; room.players = room.seats.slice(); for (var i = 0; i < room.computers; i++) room.players.push(null); return room.players; }
+  function start() { if (o.go) o.go.disabled = false; asking = null; room.seats.forEach(function (s) { s.ready = s.id === null; }); room.run++; room.on = 'playing'; room.players = room.seats.slice(); for (var i = 0; i < room.computers; i++) room.players.push(null); return room.players; }
 
   // ---------- Joining ----------
 
-  function joinGame(text) {
+  function joinGame(text, still) {
     var c = NET.clean(text); if (c.length < 6) { show({ part: 'choose', title: 'Play together', note: 'The code is six letters.', back: 'Back' }); code.focus(); return; }
     if (blocked) { choose(); return; }
-    leave(); room.on = 'joining'; room.me = -1; room.run = -1; room.code = c; code.value = c; address('#join-' + c); waiting('Joining ' + c, 'Looking for the game.');
+    leave(); ready = !!still; room.on = 'joining'; room.me = -1; room.run = -1; room.code = c; code.value = c; address('#join-' + c); waiting('Joining ' + c, 'Looking for the game.');
     NET.join(c, {
       // Losing the host outside a game usually means their page is reloading, so wait for them.
-      lost: function (why) { var mid = room.on === 'playing'; if (why === 'gone' && !mid) joinGame(c); else { if (o.lost) o.lost(); choose(WHY[why] || WHY.unreachable, c); } },
+      lost: function (why) { var mid = room.on === 'playing'; if (why === 'gone' && !mid) joinGame(c, ready); else { if (o.lost) o.lost(); choose(WHY[why] || WHY.unreachable, why === 'removed' ? '' : c); } },
       stale: function () { waiting('Different versions', 'You and the host have different versions of the game. Both of you: reload the page.'); },
       missing: function () { waiting('Waiting for the host', 'They may have switched apps to send the link. You’ll join as soon as they’re back, so keep this open. The code is ' + c + '.'); },
       idle: function () { return room.on !== 'playing'; }, broke: function () {}, aside: function (id, is) { if (is && room.on === 'playing' && o.hostAway) o.hostAway(); },
@@ -300,9 +346,16 @@ window.CONVOY_ROOM = function (o) {
   function inLobby(m) {
     if (room.on === 'over') return; // They can keep looking at the last result until the next game starts.
     var you = Math.floor(+m.you); if (!(you > 0 && you < o.most) || !Array.isArray(m.crew)) return;
-    if (room.on !== 'lobby') { show({ part: 'lobby', title: 'You’re in', note: 'Waiting for the host to start.', back: 'Leave game' }); NET.send({ t: 'room-look', look: o.look ? o.look() : null }); }
-    room.on = 'lobby'; room.me = you; invite.hidden = computer.hidden = true; var also = Array.isArray(m.also) ? m.also : [], hosts = 0; crewList(m.crew.slice(0, o.most).map(function (k, i) { var more = also.indexOf(i); return i === you ? 'You' : more >= 0 ? 'You, controller ' + (more + 2) : k === 0 && ++hosts > 1 ? 'Host, controller ' + hosts : ['Host', 'Friend', 'Computer'][k] || 'Friend'; }));
+    var first = room.on !== 'lobby'; room.on = 'lobby'; room.me = you;
+    if (first) { show({ part: 'lobby', title: 'You’re in', note: 'The host starts once everyone’s ready.', back: 'Leave game' }); NET.send({ t: 'room-look', look: o.look ? o.look() : null }); }
+    invite.hidden = computer.hidden = status.hidden = true; set.hidden = false; tellReady();
+    var many = m.crew.slice(0, o.most).map(function (k) { return k === 0 || k === 2 ? k : 1; }), of = Array.isArray(m.of) ? m.of : [], done = Array.isArray(m.ready) ? m.ready : [];
+    crewList(names(many, many.map(function (_, i) { return Number.isInteger(of[i]) ? of[i] : -1; }), you), many.map(function (_, i) { return i === you ? ready : done[i] === true; }));
+    if (first) set.focus({ preventScroll: true }); // The game's own first button here is the one that leaves.
   }
+  function tellReady() { var words = ready ? 'Not ready' : 'Ready'; if (set.textContent !== words) set.textContent = words; set.className = ready ? 'quiet' : 'main'; NET.send({ t: 'room-ready', is: ready }); }
+  // From the result back to the lobby. The host's next word fills it in.
+  function again() { ready = false; room.on = 'joining'; show({ part: '', title: 'You’re in', note: 'Waiting for the host.', back: 'Leave game' }); }
 
   // ---------- Keeping it going ----------
 
@@ -310,7 +363,7 @@ window.CONVOY_ROOM = function (o) {
   function beat(dt) {
     if (o.couch) share(dt);
     if (!room.hosting || room.on !== 'lobby' || (wait -= dt) > 0) return; wait = 1;
-    room.seats.forEach(function (s, i) { if (s.id !== null && !s.of) NET.tell(s.id, { t: 'room', you: i, crew: kinds(), also: room.seats.reduce(function (a, x, n) { if (x.of === s) a.push(n); return a; }, []) }); });
+    room.seats.forEach(function (s, i) { if (s.id !== null && !s.of) NET.tell(s.id, { t: 'room', you: i, crew: kinds(), of: owners(), ready: said() }); });
   }
   // Controllers come and go. The host counts its own, and a guest keeps saying how many it has, so no message matters much.
   var told = 0;
@@ -335,6 +388,7 @@ window.CONVOY_ROOM = function (o) {
 
   host.addEventListener('click', function () { hostGame(); }); here.addEventListener('click', function () { leave(); o.here(); });
   join.addEventListener('submit', function (e) { e.preventDefault(); code.blur(); joinGame(code.value); });
+  set.addEventListener('click', function () { if (room.hosting || room.on !== 'lobby') return; ready = !ready; tellReady(); });
   computer.addEventListener('click', function () { room.computers = room.seats.length + room.computers >= o.most ? 0 : room.computers + 1; toLobby(); computer.focus({ preventScroll: true }); });
   copy.addEventListener('click', function () { window.CONVOY_END.send(copy, { title: o.name, text: 'Join my game of ' + o.name, url: NET.link() }, NET.link()); });
   window.addEventListener('hashchange', invited);
@@ -344,7 +398,8 @@ window.CONVOY_ROOM = function (o) {
     // To place n. Computers and people who have gone hear nothing.
     tell: function (n, m) { var s = room.players[n]; if (s && s.id !== null && !s.gone && !s.of) NET.tell(s.id, m); },
     mine: mine,
-    playing: function (n) { room.on = 'playing'; room.me = n; }, over: function () { room.on = 'over'; hidden(); },
+    ready: function () { return !notReady().length; }, again: again,
+    playing: function (n) { ready = false; room.on = 'playing'; room.me = n; }, over: function () { room.on = 'over'; hidden(); },
     guest: function () { return !room.hosting && (room.on === 'joining' || room.on === 'lobby' || room.on === 'playing' || room.on === 'over'); },
     online: function () { return room.on !== 'off' && room.on !== 'choose'; },
     // Lets Trail Crew take its whole crew into the game. more: { view, begin, progress }, as in docs/trail-crew-hooks.md.

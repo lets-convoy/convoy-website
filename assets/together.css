@@ -12,3 +12,11 @@
 .room #crew li { display: flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.9rem 0.35rem 0.5rem; border-radius: 12px; box-shadow: inset 0 0 0 2px var(--ink); font-weight: 600; }
 .room #crew i { width: 22px; height: 22px; border: 2px solid #FBF6EA; border-radius: 50%; }
 @media (max-height: 520px) and (orientation: landscape) { .room-row { margin-top: 0.5rem; } .room #crew { margin: 0.6rem 0 0.5rem; } .room .room-small { margin-top: 0.5rem; font-size: 1rem; } }
+.room #crew li.ready { background: var(--ink); color: var(--back); }
+.room #crew svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+/* As tall as a finger needs, without making the row any taller */
+.room .room-remove { min-width: 44px; margin: -0.5rem -0.9rem -0.5rem -0.3rem; padding: 0; display: flex; align-items: center; justify-content: center; background: none; color: inherit; }
+.room .room-remove.sure { margin-right: -0.4rem; padding: 0 0.5rem; color: #FBF6EA; background: #A3352A; }
+.room .room-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.room #crew-ready { margin: 0 0 0.6rem; }
+.room-go:disabled { opacity: 0.4; cursor: default; }

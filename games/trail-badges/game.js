@@ -165,7 +165,6 @@
     var me = passing() ? -1 : seat, won = v.winners.indexOf(me) >= 0 || (visit > 0 && v.winners.length > 0);
     var title = visit ? (won ? 'Every badge is home' : 'Out of daylight') : v.winners.length > 1 ? 'A shared trail' : won ? 'You win!' : names[v.winners[0]] + (me >= 0 ? ' wins on points' : ' wins!');
     var note = visit ? v.collected.length + ' of 4 badges in ' + v.round + (v.round > 1 ? ' rounds' : ' round') : order.map(function (i) { return names[i] + ': ' + pointsWord(v.players[i].points) + ', ' + v.players[i].cards + ' cards'; }).join('\n');
-    if (net && !room.hosting) note += '\nThe host can start another.';
     if (net) room.over();
     // With one device passed around, what's shared is the winner's game.
     var who = me >= 0 ? me : v.winners[0] || 0, p = v.players[who], mine = v.winners.indexOf(who) >= 0, alone = !net && humans() === 1;
@@ -173,7 +172,7 @@
     if (alone && !visit && run.score > END.best('best')) { run.record = true; END.keep('best', run.score); }
     if (!visit) note += '\nScore: ' + run.score.toLocaleString() + (run.record ? ', a new best!' : '');
     if (visit && won) celebrate();
-    hideTip(); caption(''); render(); show(title, note, net ? { again: room.hosting && 'Play again', leave: 'Leave game' } : { again: 'Play again', leave: 'Menu' }, 'over');
+    hideTip(); caption(''); render(); show(title, note, net ? { again: 'Back to the crew', leave: 'Leave game' } : { again: 'Play again', leave: 'Menu' }, 'over');
     END.show(run);
     if (running) { stats('end', me < 0 || won ? 'won' : 'lost'); running = null; }
     if (me >= 0) (won ? SOUND.won : SOUND.lost)(); else SOUND.won();
@@ -587,10 +586,10 @@
   $('mute').setAttribute('aria-pressed', SOUND.muted());
   press($('mute'), mute); press($('pause'), pause); press($('end'), endTurn);
   press($('again'), function () {
-    if (state === 'lobby') return online();
+    if (state === 'lobby') { if (room.on === 'lobby' && room.hosting && room.ready()) online(); return; }
     if (state === 'paused') return resume();
     if (state === 'pass') return takeSeat();
-    if (state === 'over') { if (performance.now() - endedAt < 700) return; if (net) { net = null; return room.lobby(); } return begin(humans()); }
+    if (state === 'over') { if (performance.now() - endedAt < 700) return; if (net) { net = null; return room.hosting ? room.lobby() : room.again(); } return begin(humans()); }
     begin(1);
   });
   press($('helper'), passMenu); press($('two'), function () { begin(2); }); press($('three'), function () { begin(3); }); press($('four'), function () { begin(4); });
@@ -628,7 +627,7 @@
   if (document.fonts) document.fonts.ready.then(function () { if (v && state !== 'menu') render(); });
 
   room = window.CONVOY_ROOM({
-    game: 'trail-badges', name: 'Trail Badges', version: 2, most: 4, box: $('room'), colors: COLORS, computers: 'computer player', place: 'seat',
+    game: 'trail-badges', name: 'Trail Badges', version: 3, most: 4, box: $('room'), go: $('again'), colors: COLORS, computers: 'computer player', place: 'seat',
     here: function () { SOUND.wake(); room.leave(); passMenu(); },
     show: function (view) {
       SOUND.wake(); quit('left'); net = null; g = null; v = null; seats = []; hideTip(); root.className = 'menu'; state = 'lobby';
