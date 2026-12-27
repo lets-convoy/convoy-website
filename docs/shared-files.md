@@ -162,6 +162,8 @@ The tables live on the server, in `boards.json` in the [convoy-scores](https://g
 
 `most` is a score nobody can beat. `rate` is points a second over a whole game, and `burst` is how many can come at once. Measure both with the fastest scripted player, and leave room. Until the server knows the table, the High scores button stays hidden and everything else works.
 
+If a game has a table for every level, ask for initials once instead of after each one: `CONVOY_SCORES.ask(then)` before the first game (`ask.wanted()` says if they've never been asked), and `auto: true` in `start`. No Way Back does this. Keep a button for changing them, showing `CONVOY_SCORES.initials()`.
+
 A score must never go down during a run. Online, a guest should only report what the host has confirmed.
 
 ## Moving an older game over

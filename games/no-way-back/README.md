@@ -31,7 +31,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - Mud and sand sometimes cover half the road. The other half is quicker
 - Rivals ease off a little when they're ahead of you, and try a little harder when they're behind
 
-Every stage has its own high score table, for the fastest time home. A stage without a table on the server just has no High scores button. Points would only tie, because a race has 40 at most. Your time can go in after each stage. The shared picture and text lead with your time for the whole circuit and your overall place, and list each stage. The start screen shows your best time for the circuit. Every time comes from `minutes()`, to the hundredth, so it is the same everywhere. Two players on one keyboard aren't on the tables, and a truck that goes down with the road has no time.
+Every stage has its own high score table, for the fastest time home. A stage without a table on the server just has no High scores button. Points would only tie, because a race has 40 at most. The game asks for your initials once, before the first race or in the lobby, and then your time goes in by itself after each stage. The Initials button on the start screen changes them, or turns that off. The shared picture and text lead with your time for the whole circuit and your overall place, and list each stage. The start screen shows your best time for the circuit. Every time comes from `minutes()`, to the hundredth, so it is the same everywhere. Two players on one keyboard aren't on the tables, and a truck that goes down with the road has no time.
 
 There is no chance in the rules. The same driving always gives the same race.
 
@@ -74,7 +74,9 @@ Play together, then Host a game, gives a join code and an invite link. Everyone 
 - Between stages, the host presses Next stage, or it starts by itself after 20 seconds
 - Raise `version` in `game.js` if the messages change
 
-## Units
+## Clock and units
+
+The plate in the corner shows your place, the time since the start line to a tenth, and how far is left. When you're home, it stops at your time.
 
 Speeds are in mph, and distances in feet and miles. The Units button on the start and pause screens changes them to km/h, meters and kilometers. It's remembered. The rules only use meters and seconds.
 
@@ -99,7 +101,7 @@ Speeds are in mph, and distances in feet and miles. The Units button on the star
 - `play.js`: plays a circuit on the real page at seven sizes, with keys and touches, and then every circuit from start to finish
 - `online.js`: four devices race a whole circuit over real connections, with a slow phone, lost messages, nonsense, and people leaving, coming back and joining late. Add `DELAY=150` for a slow network. `online-lib.js` is what it runs on
 - `pad.js`: the same page with a pretend controller
-- `scores.js`: races that end on the high score tables, and the tables' limits. A new or changed stage needs its line in `boards.json` in convoy-scores, with a `least` about 12% under the fastest scripted time
+- `scores.js`: being asked for initials once, races that end on the high score tables, and the tables' limits. A new or changed stage needs its line in `boards.json` in convoy-scores, with a `least` about 12% under the fastest scripted time
 - `models.js`, `sound.js`: every model is solid and faces the right way, and every sound plays and stops
 - `picture.js`: makes the front page's `picture.png` from real play
 
