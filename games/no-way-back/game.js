@@ -31,9 +31,10 @@
   function score(n) { return Object.keys(got).reduce(function (a, k) { return a + got[k][n]; }, 0); }
   function standings() { return kinds.map(function (_, n) { return n; }).sort(function (a, b) { return score(b) - score(a) || a - b; }); }
   function minutes(t, fine) { t = Math.max(0, t); if (fine) t = hundredths(t) / 100; var m = Math.floor(t / 60), r = t - m * 60; return m + ':' + (r < 10 ? '0' : '') + (fine ? r.toFixed(2) : Math.floor(r)); } // Fine is to the hundredth, as on the high score tables
+  function tenths(t) { t = Math.floor(Math.max(0, t) * 10 + 1e-6); var r = t % 600; return Math.floor(t / 600) + ':' + (r < 100 ? '0' : '') + Math.floor(r / 10) + '.' + r % 10; } // For the clock while driving
   // Each stage has its own high score table, of times. It listens from the start line, and only ever for the stage being driven.
   function hundredths(t) { return Math.max(0, Math.floor(t * 100 + 1e-6)); }
-  function timed(sim) { if (!SCORES) return; if (two || net && net.helped) { SCORES.drop(); return; } SCORES.start({ board: 'no-way-back-' + sim.stage.id, time: true, read: function () { return hundredths(sim.trucks[my()].home || sim.time); } }); }
+  function timed(sim) { if (!SCORES) return; if (two || net && net.helped) { SCORES.drop(); return; } SCORES.start({ board: 'no-way-back-' + sim.stage.id, time: true, auto: true, read: function () { return hundredths(sim.trucks[my()].home || sim.time); } }); }
   function guest() { return !!net && !room.hosting; }
   function my() { return net ? net.me : 0; } // The truck driven here. With two on one keyboard, the left one's
   function named(n) { return PAINTS[paints[n]][0]; }
@@ -43,7 +44,7 @@
   function speed(v) { return Math.round(v * (miles() ? 2.23694 : 3.6)); }
   function short(m, to) { return miles() ? Math.round(m * 3.28084 / (to * 4)) * to * 4 + ' ft' : Math.round(m / to) * to + ' m'; }
   function long(m) { return m >= (miles() ? 320 : 1000) ? (m / (miles() ? 1609.34 : 1000)).toFixed(1) + (miles() ? ' mi' : ' km') : short(m, 10); }
-  function units() { text($('units'), miles() ? 'Units: mph' : 'Units: km/h'); }
+  function units() { text($('units'), miles() ? 'Units: mph' : 'Units: km/h'); text($('initials'), 'Initials: ' + (SCORES && SCORES.initials() || 'off')); }
 
   // ---------- The screen ----------
 
@@ -88,7 +89,7 @@
   // One set of dials for each driver on this screen
   function hud(v) {
     var h = v.hud = make('div', 'hud'), q = function (c, html, in_) { var e = make('div', c, html); (in_ || h).appendChild(e); return e; };
-    v.clock = q('clock plate', '<b></b><span></span>'); v.mirrorBox = q('mirror'); v.call = q('call plate', '<i></i><span></span><small></small>'); v.big = q('big'); v.speed = q('speed plate', '<b></b><span></span><div class="heat"><i></i></div>'); v.list = q('track'); v.call.hidden = true;
+    v.clock = q('clock plate', '<b></b><time></time><span></span>'); v.mirrorBox = q('mirror'); v.call = q('call plate', '<i></i><span></span><small></small>'); v.big = q('big'); v.speed = q('speed plate', '<b></b><span></span><div class="heat"><i></i></div>'); v.list = q('track'); v.call.hidden = true;
     // The whole stage as a line: who's where, and how much of the road is gone
     v.gone = make('i', 'gone'); v.list.appendChild(v.gone);
     v.rows = s.trucks.map(function (t, i) { var e = make('b', i === v.truck ? 'mine' : ''); e.style.background = PAINTS[paints[i]][1]; v.list.appendChild(e); return e; });
@@ -114,7 +115,8 @@
     views.forEach(function (v) {
       if (!v.hud) return; var t = s.trucks[v.truck], place = s.place(v.truck), gone = t.s - s.front, close = !t.home && !t.out && s.time > SIM.FRONT.wait && gone < 85, toGo = Math.max(0, s.road.finish - t.s);
       v.hud.classList.toggle('hurry', close); text(v.clock.firstChild, t.out ? 'Out' : NTH[place]);
-      text(v.clock.lastChild, t.home ? minutes(t.home, true) : t.out ? 'fell with the road' : close ? 'road gone ' + short(Math.max(0, gone), 5) + ' back' : 'of 5, ' + long(toGo) + ' to go');
+      v.clock.children[1].hidden = !!t.out; text(v.clock.children[1], tenths(t.home || s.time));
+      text(v.clock.lastChild, t.home ? 'home in ' + minutes(t.home, true) : t.out ? 'fell with the road' : close ? 'road gone ' + short(Math.max(0, gone), 5) + ' back' : 'of 5, ' + long(toGo) + ' to go');
       text(v.speed.firstChild, speed(t.v)); text(v.speed.children[1], miles() ? 'mph' : 'km/h'); v.speed.querySelector('i').style.width = Math.round(t.heat * 100) + '%'; v.speed.classList.toggle('hot', !!t.boil);
       if (v === views[0]) { $('t-boost').style.setProperty('--heat', Math.round(t.heat * 100) + '%'); $('t-boost').classList.toggle('hot', !!t.boil); }
       v.gone.style.width = part(s.front) + '%'; v.rows.forEach(function (e, i) { e.style.left = part(s.trucks[i].s) + '%'; e.hidden = !!s.trucks[i].out; e.classList.toggle('friend', !!net && i !== v.truck && line.person(i)); });
@@ -125,7 +127,7 @@
       if (t.stuck > 0) n = STUCK;
       if (t.home || t.out || s.over || t.down > 0 || s.time < 0) n = null;
       if (v.note !== n) { v.note = n; v.call.hidden = !n; if (n) { v.call.children[0].innerHTML = n.icon; text(v.call.children[1], n.words); v.call.classList.toggle('hard', !!n.hard); } }
-      if (n) text(v.call.lastChild, n !== STUCK && n.s > t.s + 4 ? short(n.s - t.s, 10) : '');
+      if (n) text(v.call.lastChild, n !== STUCK && n.s > t.s + 8 ? short(n.s - t.s, 10) : '');
       v.bigFor = Math.max(0, (v.bigFor || 0) - 1 / 60); if (!v.bigFor) text(v.big, '');
     });
   }
@@ -133,10 +135,10 @@
 
   // ---------- Screens ----------
 
-  var ROW = ['again', 'together', 'restart', 'units', 'leave', 'games'];
+  var ROW = ['again', 'together', 'restart', 'units', 'initials', 'leave', 'games'];
   // buttons: { again: 'words', ... }. The rest are hidden.
   function show(title, note, buttons, part) {
-    text($('title'), title); text($('note'), note); ROW.forEach(function (id) { $(id).hidden = !buttons[id]; if (buttons[id] && id !== 'games' && id !== 'units') text($(id), buttons[id]); });
+    text($('title'), title); text($('note'), note); ROW.forEach(function (id) { $(id).hidden = !buttons[id]; if (buttons[id] && id !== 'games' && id !== 'units' && id !== 'initials') text($(id), buttons[id]); });
     $('room').hidden = part !== 'choose' && part !== 'lobby'; $('share').hidden = part !== 'over' && part !== 'done'; $('share').classList.toggle('stage', part === 'done'); $('panel').classList.toggle('crew', part === 'lobby'); $('pick').hidden = $('paint').hidden = state !== 'menu' && part !== 'lobby'; $('traits').hidden = state !== 'menu'; $('stages').hidden = state !== 'menu' && !(part === 'lobby' && room.hosting); units(); $('table').hidden = part !== 'done'; $('keys').hidden = state !== 'menu' && state !== 'paused'; $('volume').hidden = state !== 'paused' && !peek;
     $('panel').hidden = false; $('panel').scrollTop = 0; root.classList.add('busy'); var first = ROW.filter(function (id) { return !$(id).hidden; })[0]; if (first && part !== 'choose') $(first).focus({ preventScroll: true });
   }
@@ -170,7 +172,7 @@
     var tins = $('paint'); tins.textContent = ''; PAINTS.forEach(function (c, i) { choose(tins, i, i === color(), '<i style="background:' + c[1] + '"></i>', c[0], function () { save('paint', i); demo(order[0]); }); });
     var k = SIM.TRUCKS[mine()]; $('traits').innerHTML = '<b>' + k.name + '</b><span class="plus">' + k.good + '</span><span class="minus">' + k.bad + '</span>';
   }
-  function front() { choices(); show('No Way Back', 'Five trucks race home on a road that’s falling apart behind them.', { again: 'Race', together: 'Play together', units: true, games: true }); }
+  function front() { choices(); show('No Way Back', 'Five trucks race home on a road that’s falling apart behind them.', { again: 'Race', together: 'Play together', units: true, initials: !!SCORES && window.CONVOY_SERVER.on, games: true }); }
   function menu(stay) {
     if (state === 'playing' || state === 'paused' || state === 'done') stats('end', 'left'); END.drop(); room.leave(); line.stop(); state = 'menu'; two = false; net = null; peek = false; SOUND.quiet(); circuit(round); demo(order[0]); front();
   }
@@ -212,7 +214,8 @@
   // Phones get the whole screen. A mouse needs no such thing.
   function fullScreen() { if (touch.matches && root.requestFullscreen && !document.fullscreenElement) try { root.requestFullscreen().catch(function () {}); } catch (e) {} }
   function go() {
-    SOUND.wake(); fullScreen(); if (state === 'paused' || peek) return resume(); if ((state === 'over' || state === 'done') && performance.now() - endedAt < 700) return;
+    SOUND.wake(); if (state === 'menu' && SCORES && SCORES.ask.wanted()) { SCORES.ask(function () { fullScreen(); begin(order[0]); }); return; } // Full screen would cover the question
+    fullScreen(); if (state === 'paused' || peek) return resume(); if ((state === 'over' || state === 'done') && performance.now() - endedAt < 700) return;
     if (state === 'lobby') { if (room.on === 'lobby' && room.hosting) startCrew(); return; }
     if (state === 'done') { if (!guest()) enter(leg + 1); return; }
     if (state === 'over' && net) { line.stop(true); if (room.hosting) room.lobby(); else { room.on = 'joining'; lobby({ title: 'You’re in', note: 'Waiting for the host.', back: 'Leave game' }); } return; }
@@ -280,6 +283,7 @@
   $('mute').setAttribute('aria-pressed', SOUND.muted()); ['mute', 'pause'].forEach(function (id) { $(id).addEventListener('mousedown', function (e) { e.preventDefault(); }); });
   $('mute').addEventListener('click', mute); $('pause').addEventListener('click', pause); $('again').addEventListener('click', go); $('together').addEventListener('click', function () { SOUND.wake(); if (state === 'over' && performance.now() - endedAt < 700) return; if (state === 'menu') room.choose(); });
   $('units').addEventListener('click', function () { save('units', miles() ? 'kmh' : 'mph'); units(); dials(); });
+  $('initials').addEventListener('click', function () { SCORES.ask(function () { units(); $('again').focus({ preventScroll: true }); }); });
   $('restart').addEventListener('click', function () { SOUND.wake(); fullScreen(); enter(leg); }); $('leave').addEventListener('click', function () { SOUND.wake(); if ((state === 'over' || state === 'done') && performance.now() - endedAt < 700) return; menu(); });
   $('room').addEventListener('click', function (e) { if (e.target.closest('#host, #join button')) fullScreen(); }); canvas.addEventListener('pointerup', function () { if (state === 'playing') fullScreen(); });
   document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement) pause(); }); root.addEventListener('contextmenu', function (e) { e.preventDefault(); });
@@ -361,9 +365,10 @@
   });
   // At the start line until everyone's device is ready
   function holding() { return !!net && s.time < -2.99 && (room.hosting ? line.waiting() : net.hold); }
+  var asked = false; // For initials, once
   function lobby(v) {
     SOUND.wake(); if (state === 'playing' || state === 'paused' || state === 'done') stats('end', 'left'); END.drop(); line.stop(); net = null; two = false; peek = false; SOUND.quiet();
-    if (state !== 'lobby') { state = 'lobby'; circuit(round); demo(order[0]); } if (v.part === 'lobby') choices();
+    if (state !== 'lobby') { state = 'lobby'; circuit(round); demo(order[0]); } if (v.part === 'lobby') choices(); if (v.part === 'lobby' && SCORES && !asked && SCORES.ask.wanted()) { asked = true; SCORES.ask(function () {}); }
     show(v.title, v.note, { again: v.start && 'Start', leave: v.back }, v.part || 'room');
   }
   function startCrew() {

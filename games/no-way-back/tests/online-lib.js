@@ -28,6 +28,7 @@ async function device(name, at, how) {
   p.on('pageerror', e => check(false, name + ' error: ' + e.stack));
   p.on('console', m => { if (/skipped/.test(m.text()) && !p.expected) check(false, name + ': ' + m.text()); });
   if (process.env.PLAY) await p.addInitScript(a => {
+    try { localStorage.setItem('high-scores-auto', 'false'); } catch (e) {} // Nobody is asked for initials here. tests/scores.js does that
     window.CONVOY_PLAY_SERVER = a[0];
     const RTC = window.RTCPeerConnection;
     if (a[1]) window.RTCPeerConnection = function (cfg) { return new RTC(Object.assign({}, cfg, { iceTransportPolicy: 'relay' })); };

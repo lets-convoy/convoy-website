@@ -12,7 +12,7 @@ const check = (ok, w, more) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FA
 // The limits: a perfect driver with an empty road can't get near one
 HOT_STAGES.forEach(st => {
   const road = CONVOY_ROAD.build(st); let best = 1e9;
-  for (let k = 0; k < 5; k++) for (const bend of [0.9, 1, 1.1]) { const s = new HOT_SIM.Sim(st, { road, kinds: [k], players: 1 }), t = s.trucks[0]; s.trucks.length = 1; while (!s.over && s.time < 300) { t.input = s.mate(t, { pace: 1.3, bend, alone: true }); s.step(); } if (t.home) best = Math.min(best, t.home); }
+  for (let k = 0; k < 5; k++) for (const bend of [0.9, 1, 1.1]) { const s = new HOT_SIM.Sim(st, { road, kinds: [k], players: 1 }), t = s.trucks[0]; s.trucks.length = 1; s.hand(0, false); t.how = { pace: 1.3, bend, alone: true }; while (!s.over && s.time < 300) s.step(); if (t.home) best = Math.min(best, t.home); }
   const room = 1 - LEAST[st.id] / best / 100; check(room > 0.08 && room < 0.2, st.name + ': the fastest script takes ' + best.toFixed(1) + ' s, and the limit is ' + Math.round(room * 100) + '% under it');
 });
 BOARDS.forEach(b => { tables[b.id] = { game: b.game, name: b.name, kind: b.kind, watched: [], offline: [] }; });
@@ -31,7 +31,7 @@ const server = http.createServer((q, w) => {
 (async () => {
   const web = http.createServer((q, r) => { const f = path.join(root, q.url.split('?')[0]); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); });
   await new Promise(g => web.listen(process.env.PLAY ? 8123 : 0, g)); await new Promise(g => server.listen(0, g)); const play = process.env.PLAY || 'http://localhost:' + server.address().port, home = 'http://localhost:' + web.address().port + '/games/no-way-back/index.html', b = await chromium.launch();
-  const open = async (words, viewport, address) => { const p = await (await b.newContext({ viewport })).newPage(); p.on('pageerror', e => check(false, words + ' error: ' + e.stack)); await p.addInitScript(a => { window.CONVOY_PLAY_SERVER = a; }, address || play); await p.goto(home); await wait(400); return p; };
+  const open = async (words, viewport, address, fresh) => { const p = await (await b.newContext({ viewport })).newPage(); p.on('pageerror', e => check(false, words + ' error: ' + e.stack)); await p.addInitScript(a => { window.CONVOY_PLAY_SERVER = a[0]; if (!a[1]) localStorage.setItem('high-scores-auto', 'false'); }, [address || play, fresh]); await p.goto(home); await wait(400); return p; };
   const over = (p, state) => p.waitForFunction(s => HOT_GAME.state() === s, state, { timeout: 200000, polling: 100 }), time = p => p.evaluate(() => Math.floor(HOT_GAME.sim().trucks[0].home * 100 + 1e-6)), drive = p => p.evaluate(() => HOT_GAME.drive({ pace: 1, bend: 0.8, alone: true }));
   const add = async (p, board, name, words) => {
     const value = await time(p); check(await p.isVisible('#scores-open'), words + ': home in ' + value / 100 + ' s, with a High scores button');
@@ -42,6 +42,17 @@ const server = http.createServer((q, w) => {
     const was = await p.evaluate(() => HOT_GAME.state()); await p.keyboard.press('Escape'); await wait(200); check(await p.evaluate(w => HOT_GAME.state() === w && !document.querySelector('.scores').open, was), words + ': Escape closes only the table');
   };
   await Promise.all([
+    // Asked for initials once, and every time goes in by itself. Escape at the question starts nothing.
+    (async () => {
+      const p = await open('initials', { width: 390, height: 760 }, null, true), state = () => p.evaluate(() => HOT_GAME.state()), shown = () => p.evaluate(() => document.querySelector('.scores').open);
+      await p.keyboard.press('Space'); await wait(200); check(await shown() && await state() === 'menu', 'the first race waits for initials'); await p.keyboard.press('Escape'); await wait(200); check(!await shown() && await state() === 'menu', 'Escape at the question starts nothing');
+      await p.keyboard.press('Space'); await wait(200); await p.keyboard.type('kit'); await p.keyboard.press('Enter'); await wait(200); check(await state() === 'playing', 'then it starts'); await drive(p); await over(p, 'done');
+      const value = await time(p); await p.waitForFunction(() => /1st|2nd|3rd|th/.test((document.querySelector('#scores-open') || {}).textContent), null, { timeout: 15000 }).catch(() => check(false, 'the button says the place'));
+      const t = await (await fetch(play + '/scores?board=no-way-back-cottonwood')).json(); check(t.watched.some(r => r.name === 'KIT' && r.value === value), 'the time went in by itself', t);
+      await p.click('#scores-open'); await wait(300); check(/live table/.test(await p.innerText('.scores-said')) && !await p.isVisible('.scores-add'), 'with nothing left to add'); await p.click('.scores-close');
+      await wait(800); await p.click('#leave'); await wait(200); check(/KIT/.test(await p.innerText('#initials')), 'the start screen says who'); await p.click('#initials'); await p.click('.scores-no'); check(/off/.test(await p.innerText('#initials')), 'and it can be turned off');
+      await p.click('#again'); await wait(200); check(await state() === 'playing' && !await shown(), 'without being asked again');
+    })(),
     // A stage in real time, with a pause in it
     (async () => {
       const p = await open('a phone', { width: 320, height: 568 }); await p.click('#again'); await drive(p); await wait(12000); await p.keyboard.press('Escape'); await wait(9000); await p.keyboard.press('p'); await over(p, 'done'); await wait(1000);
@@ -54,7 +65,7 @@ const server = http.createServer((q, w) => {
       const p = await open('no time', { width: 844, height: 390 }); await p.evaluate(() => localStorage.setItem('high-scores-server', '1')); await p.click('#again'); await wait(800); await p.evaluate(() => { HOT_GAME.drive({ pace: 0.01, bend: 0.01, steady: true }); HOT_GAME.advance(90); }); await wait(600);
       check(await p.evaluate(() => HOT_GAME.state() === 'done' && !!HOT_GAME.sim().trucks[0].out) && !await p.isVisible('#scores-open'), 'no button for a truck that went down with the road');
       await p.evaluate(() => { HOT_GAME.enter(1); HOT_GAME.enter(2); HOT_GAME.advance(90); }); await wait(600); check(await p.evaluate(() => HOT_GAME.state()) === 'over' && !await p.isVisible('#scores-open'), 'nor on the end screen');
-      await wait(400); await p.click('#leave'); await wait(300); await p.click('#together'); await drive(p); await p.evaluate(() => HOT_GAME.advance(300)); await wait(800); check(await p.evaluate(() => HOT_GAME.state()) === 'done' && !await p.isVisible('#scores-open'), 'none for two on one keyboard');
+      await wait(400); await p.click('#leave'); await wait(300); await p.click('#together'); await p.click('#here'); await drive(p); await p.evaluate(() => HOT_GAME.advance(300)); await wait(800); check(await p.evaluate(() => HOT_GAME.state()) === 'done' && !await p.isVisible('#scores-open'), 'none for two on one keyboard');
       // A made-up clock is caught
       const q = await open('fast', { width: 1000, height: 700 }); await q.click('#again'); await drive(q); await wait(500); await q.evaluate(() => HOT_GAME.advance(300)); await wait(1000); await q.click('#scores-open'); await q.focus('#scores-name'); await q.keyboard.type('FST'); await q.keyboard.press('Enter'); await q.waitForFunction(() => document.querySelector('.scores-said').textContent, null, { timeout: 15000 }); check(!/number . in the live/.test(await q.innerText('.scores-said')), 'a clock that ran too fast never goes live');
       if (!process.env.PLAY) { const u = await open('no table', { width: 1000, height: 700 }); await u.evaluate(() => localStorage.setItem('high-scores-server', '1')); const i = BOARDS.findIndex(b => b.id === 'no-way-back-dusy'), gone = BOARDS.splice(i, 1)[0]; await u.evaluate(() => HOT_GAME.begin(HOT_STAGES.findIndex(s => s.id === 'dusy'))); await drive(u); await wait(800); await u.evaluate(() => HOT_GAME.advance(300)); await wait(800); check(await u.evaluate(() => HOT_GAME.state()) === 'done' && !await u.isVisible('#scores-open'), 'no button for a table the server doesn’t have'); BOARDS.push(gone); }

@@ -47,6 +47,7 @@ module.exports = async function (script) {
     p.how = how; p.sent = []; p.asked = 0; var number = pages.push(p) - 1; p.errors = []; p.words = [];
     p.on('pageerror', function (e) { p.errors.push(e.message); });
     p.on('console', function (m) { if (!/Failed to load resource/.test(m.text())) p.words.push(m.text()); }); // The browser's own words, not ours.
+    await c.addInitScript(function () { try { localStorage.setItem('high-scores-auto', 'false'); } catch (e) {} }); // Nobody is asked for initials before a game
     if (how.init) await c.addInitScript(how.init);
     await c.route(function (u) { return /^https?:$/.test(u.protocol); }, function (r) {
       var u = new URL(r.request().url());
