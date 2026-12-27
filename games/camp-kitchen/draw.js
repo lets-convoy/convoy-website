@@ -132,11 +132,11 @@ window.KITCHEN_DRAW = (function () {
     },
     wash: function () { path('#8A5A30', 'M-40 -14H40L33 34H-33Z'); line(DARK, 5, 'M-37 6H37'); disc('#5E3D24', 0, -14, 40, 12); disc('#5F8FA6', 0, -13, 33, 8.5); disc(PALE, -10, -15, 8, 4); disc(PALE, 4, -13, 6, 3); disc(PALE, 14, -16, 5, 2.6); },
     trash: function () { path(SLATE, 'M-34 -22H34L28 36H-28Z'); line(MIST, 4, 'M-17 -12L-14 27M0 -12V27M17 -12L14 27'); box(MIST, -40, -30, 80, 11, 5); at(38, 14, 1, 1.25, function () { box(MIST, -26, -5, 52, 11, 5); box(SLATE, -8, -12, 16, 8, 3); }); },
-    tarp: function () { box('#5E3D24', -5, -70, 10, 106, 3); at(0, -36, 1, -0.12, function () { box(SLATE, -36, -11, 72, 22, 11); disc(MIST, 34, 0, 7, 10); box(OCHRE, -18, -12, 6, 24); box(OCHRE, 10, -12, 6, 24); }); },
+
     creek: function () { line('#8A5A30', 5, 'M-46 30L22 -44'); line(PALE, 1.6, 'M22 -44L30 2'); disc(RED, 30, 4, 5); }
   };
   function crate(name) { box('#5E3D24', -46, -20, 92, 16, 3); at(0, -26, 0.74, 0, function () { food(name, 0, 0, true); }); box('#8A5A30', -48, -8, 96, 44, 4); box('#6E4524', -48, 10, 96, 5); box('#5E3D24', -48, -8, 9, 44, 2); box('#5E3D24', 39, -8, 9, 44, 2); }
-  var NAMES = { trash: 'Trash', board: 'Shuck', wood: 'Chop wood', wash: 'Wash', tarp: 'Tarp', creek: 'Catch trout', sausage: 'Sausages', beans: 'Beans', corn: 'Corn' };
+  var NAMES = { trash: 'Trash', board: 'Shuck', wood: 'Chop wood', wash: 'Wash', creek: 'Catch trout', sausage: 'Sausages', beans: 'Beans', corn: 'Corn' };
 
   function backdrop(s) {
     var m = SIM.MAPS[s.map], menu = s.menu(), keep = ctx; back = back || document.createElement('canvas'); back.width = W * ratio; back.height = H * ratio; ctx = back.getContext('2d'); ctx.scale(ratio, ratio);
@@ -242,19 +242,6 @@ window.KITCHEN_DRAW = (function () {
     ctx.restore();
   }
 
-  function tarp(s, up, t) {
-    if (up <= 0.02) return;
-    var u = L.spot, y = L.grate - u * 1.0 - up * u * 0.12, w = u * 2.5, sway = Math.sin(t * 2.4) * u * 0.03 + s.wind * u * 0.12;
-    ctx.save(); ctx.globalAlpha = Math.min(1, up * 1.6);
-    outlined(function () {
-      [-1, 1].forEach(function (d) { line('#5E3D24', u * 0.06, 'M' + (L.x + d * w * 0.95) + ' ' + L.ground + 'L' + (L.x + d * w * 0.92) + ' ' + y); });
-      shape(mix(SLATE, RED, s.scorch), [L.x - w, y + u * 0.1, L.x + sway, y - u * 0.3, L.x + w, y + u * 0.1, L.x + w * 0.96, y + u * 0.24, L.x + sway, y - u * 0.1, L.x - w * 0.96, y + u * 0.24]);
-      shape(mix('#8FA3AB', RED, s.scorch), [L.x + sway - u * 0.25, y - u * 0.265, L.x + sway + u * 0.25, y - u * 0.265, L.x + sway + u * 0.3, y - u * 0.07, L.x + sway - u * 0.3, y - u * 0.07]);
-    });
-    ctx.restore();
-  }
-
-
   // A cook, about 100 tall, with feet at 0,0
   function cook(c, n, t, calm) {
     var x = X(c.x), y = Y(c.y), step = c.moving ? Math.sin(t * 19 + n) : 0, busy = c.need > 0.05 && !c.moving, bob = calm ? 0 : c.moving ? -Math.abs(step) * 5 : busy ? Math.sin(t * 24) * 2.5 : Math.sin(t * 2.6 + n) * 1.2, h = c.hand;
@@ -316,14 +303,13 @@ window.KITCHEN_DRAW = (function () {
     if (t.type === 'walk') return { x: X(t.x), y: Y(t.y) }; var p = SIM.MAPS[s.map].places[t.type].at; return { x: X(p[0]), y: Y(p[1]) };
   }
 
-  // ui: { time, calm, mine: which cooks are played here, names: { cook: label }, pops, puffs, tarp, shake, hints, playing }
+  // ui: { time, calm, mine: which cooks are played here, names: { cook: label }, pops, puffs, shake, hints, playing }
   function draw(s, ui) {
     var t = ui.time, i, key = s.map + s.menu().join(); if (key !== backKey) { backdrop(s); backKey = key; }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.drawImage(back, 0, 0, W, H);
     ctx.save(); if (ui.shake) ctx.translate(Math.sin(t * 60) * ui.shake * 5, 0);
     var glow = Math.max(0.05, s.fire / 100) * (ui.calm ? 1 : 0.95 + Math.sin(t * 9) * 0.05), lx = L.x + s.wind * u * 0.8, reach = u * (3.2 + s.fire / 22), light = ctx.createRadialGradient(lx, L.grate, u * 0.3, lx, L.grate, reach);
     light.addColorStop(0, 'rgba(240,160,58,' + 0.55 * glow + ')'); light.addColorStop(0.5, 'rgba(224,140,48,' + 0.22 * glow + ')'); light.addColorStop(1, 'rgba(224,140,48,0)'); ctx.fillStyle = light; ctx.fillRect(0, 0, W, H);
-    if (s.wet > 0) { ctx.fillStyle = 'rgba(17,27,34,' + 0.15 * s.wet + ')'; ctx.fillRect(0, 0, W, H); }
 
     // Moving trucks pass behind parked ones
     s.slots.forEach(function (x, n) { if (x.truck && x.truck.state === 'leaving') parked(s, n, t, ui.calm); }); s.slots.forEach(function (x, n) { if (!x.truck || x.truck.state !== 'leaving') parked(s, n, t, ui.calm); });
@@ -341,18 +327,12 @@ window.KITCHEN_DRAW = (function () {
     if (s.bear) things.push({ y: s.bear.y, paint: function () { bear(s.bear, t, ui.calm); } });
     things.push({ y: SIM.MAPS[s.map].fire.y + 0.9, paint: function () { hearth(s, t, ui); } });
     things.sort(function (a, b) { return a.y - b.y; }).forEach(function (o) { o.paint(); });
-    tarp(s, ui.tarp, t);
 
     // Where the thing in your hands can go
     ui.hints.forEach(function (g) { var p = point(s, g); if (!p) return; var y = p.y - u * (g.type === 'truck' ? 0.55 : 0.95) - (ui.calm ? 0 : Math.abs(Math.sin(t * 5)) * 7), z = u * 0.24; outlined(function () { shape(OCHRE, [p.x - z, y - z, p.x + z, y - z, p.x, y + z * 0.6]); }); });
     // Which cook is yours, once there are several
     Object.keys(ui.names).forEach(function (n) { var c = s.cooks[n]; if (!c || (c.need > 0.05 && !c.moving)) return; var z = 15, x = X(c.x), y = Y(c.y) - u * 1.92; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = DARK; ctx.font = '800 ' + z + 'px Rokkitt, Rockwell, serif'; ctx.textAlign = 'center'; ctx.strokeText(ui.names[n], x, y); words(ui.names[n], x, y, z, '#FFE3A0', 800); });
     ui.puffs.forEach(function (p) { ctx.globalAlpha = 0.5 * (1 - p.age / p.life); disc(p.color, p.x, p.y, p.r * (1 + p.age)); }); ctx.globalAlpha = 1;
-    if (s.wet > 0) {
-      ctx.strokeStyle = 'rgba(179,197,206,' + 0.55 * s.wet + ')'; ctx.lineWidth = 1.6; ctx.beginPath(); var n = Math.round(W / 8), slant = 5 + s.wind * 9;
-      for (i = 0; i < n; i++) { var rx = hash(i) * (W + 40) - 20, ry = ((hash(i + 300) + t * (ui.calm ? 0.35 : 1.25)) % 1) * H; if (ui.tarp > 0.5 && ry > L.grate - L.spot && ry < L.ground && Math.abs(rx - L.x) < L.spot * 2.3) continue; ctx.moveTo(rx, ry); ctx.lineTo(rx + slant, ry + 15); }
-      ctx.stroke();
-    }
     // The next trucks and what they'll want
     if (ui.playing && s.queue.length) {
       var q = L.wide ? Math.min(12, u * 0.33) : 12, nx = L.wide ? 14 : 60, ny = L.top + q + 2; if (!L.wide) words('Next', 16, ny + 6, 17, CREAM, 700, 'left');
@@ -376,7 +356,8 @@ window.KITCHEN_DRAW = (function () {
   function hearth(s, t, ui) {
     var z = L.spot, i; flames(s, t, ui.calm);
     outlined(function () { [-1, 1].forEach(function (d) { line('#5B6F7B', z * 0.06, 'M' + (L.x + d * z * 2.08) + ' ' + L.ground + 'L' + (L.x + d * z * 2.08) + ' ' + L.grate); }); box('#5B6F7B', L.x - z * 2.16, L.grate - z * 0.03, z * 4.32, z * 0.1, z * 0.05); });
-    for (i = 0; i < SIM.SPOTS; i++) { var hot = s.heat(i); box(hot > 1.35 ? RED : mix(DARK, OCHRE, Math.min(1, hot / 1.3)), L.sx(i) - z * 0.46, L.grate - z * 0.015, z * 0.92, z * 0.07, z * 0.03); }
+    // The grate glows with the fire
+    for (i = 0; i < SIM.SPOTS; i++) box(mix(DARK, OCHRE, Math.min(1, s.heat(i) / 1.3)), L.sx(i) - z * 0.46, L.grate - z * 0.015, z * 0.92, z * 0.07, z * 0.03);
     // A burner for each spot. With food for the grill in your hands, the free ones light up and show it.
     var hand = ui.playing && ui.mine.map(function (n) { return s.cooks[n] && s.cooks[n].hand; }).find(function (h) { return h && h.kind === 'food' && h.prepped && !h.plated; });
     s.grill.forEach(function (item, n) {
@@ -386,6 +367,12 @@ window.KITCHEN_DRAW = (function () {
       at(x, y, z / 158, 0, function () { food(item.food, item.done, stage === 'burnt' ? 1 : 0); });
       if (stage === 'burnt') { ctx.lineCap = 'round'; line(RED, z * 0.07, 'M' + (x + z * 0.2) + ' ' + (y - z * 0.4) + 'L' + (x + z * 0.38) + ' ' + (y - z * 0.22) + 'M' + (x + z * 0.38) + ' ' + (y - z * 0.4) + 'L' + (x + z * 0.2) + ' ' + (y - z * 0.22)); ctx.lineCap = 'butt'; }
     });
+    // A spot the wind is helping gets a gold bar, bigger where it helps more, with sparks rising past it
+    for (i = 0; i < SIM.SPOTS; i++) {
+      var more = s.fire < 6 ? 0 : s.boost(i), x = L.sx(i); if (more < 0.05) continue;
+      outlined(function () { box('#FFE3A0', x - z * (0.2 + more * 0.5), L.grate + z * 0.09, z * (0.4 + more), z * (0.05 + more * 0.1), z * 0.04); });
+      for (var j = -1; j <= 1; j++) { var up = ui.calm ? 0.5 : (t * 1.4 + j * 0.37 + i * 0.21 + 2) % 1; disc('#FFE3A0', x + j * z * 0.24 + s.wind * up * z * 0.15, L.grate + z * (0.55 - up * 0.3), z * (0.025 + more * 0.06) * (1 - up * 0.5)); }
+    }
   }
 
   // The whole camp on a canvas of its own, for the picture people share

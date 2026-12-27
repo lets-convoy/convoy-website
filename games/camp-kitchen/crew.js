@@ -32,7 +32,7 @@ window.KITCHEN_CREW = (function () {
 
   function pack(s) {
     return {
-      w: [r(s.time), r(s.fire), r(s.burning), r(s.wind), r(s.blow), r(s.rain), r(s.wet), s.tarp ? 1 : 0, r(s.scorch), r(s.mending), s.plates], n: [STATES.indexOf(s.state), s.score, s.fed, s.hungry, s.perfect, s.convoy, s.trash],
+      w: [r(s.time), r(s.fire), r(s.burning), r(s.wind), r(s.blow), s.plates], n: [STATES.indexOf(s.state), s.score, s.fed, s.hungry, s.perfect, s.convoy, s.trash],
       b: s.bear ? [BEAR.indexOf(s.bear.state), r(s.bear.t), r(s.bear.x), r(s.bear.y), s.bear.hit] : 0,
       g: s.grill.map(function (g) { return g ? [FOOD.indexOf(g.food), r(g.done)] : 0; }), f: s.sparks.map(function (x) { return [PLACES.indexOf(x.at), r(x.t)]; }),
       a: s.raccoons.map(function (x) { return [x.id, COON.indexOf(x.state), r(x.t), x.side, r(x.x), r(x.y), x.food ? FOOD.indexOf(x.food) : -1]; }),
@@ -43,8 +43,8 @@ window.KITCHEN_CREW = (function () {
   }
   // Everything is read before anything is changed, so a bad message leaves the camp as it was.
   function unpack(s, m) {
-    var w = arr(m.w, 11), n = arr(m.n, 7), map = SIM.MAPS[s.map], o = {};
-    o.time = num(w[0], 0, 1e5); o.fire = num(w[1], 0, 105); o.burning = num(w[2], 0, 500); o.wind = num(w[3], -1, 1); o.blow = num(w[4], -1, 1); o.rain = num(w[5], 0, 60); o.wet = num(w[6], 0, 1); o.tarp = !!w[7]; o.scorch = num(w[8], 0, 1); o.mending = num(w[9], -1, 60); o.plates = int(w[10], 0, 20);
+    var w = arr(m.w, 6), n = arr(m.n, 7), map = SIM.MAPS[s.map], o = {};
+    o.time = num(w[0], 0, 1e5); o.fire = num(w[1], 0, 105); o.burning = num(w[2], 0, 500); o.wind = num(w[3], -1, 1); o.blow = num(w[4], -1, 1); o.plates = int(w[5], 0, 20);
     o.state = of(STATES, n[0]); o.score = int(n[1], 0, 1e6); o.fed = int(n[2], 0, 99); o.hungry = int(n[3], 0, SIM.STRIKES); o.perfect = int(n[4], 0, 999); o.convoy = int(n[5], -1, COLS - 1); o.trash = int(n[6], 0, SIM.TRASH);
     o.bear = m.b ? { state: of(BEAR, m.b[0]), t: num(m.b[1], 0, 99), x: num(m.b[2], 0, map.w + 3), y: num(m.b[3], 0, map.h), hit: int(m.b[4], 0, 15) } : null;
     o.grill = [0, 1, 2, 3].map(function (i) { var g = arr(m.g, 4)[i]; if (!g) return null; g = { food: of(FOOD, g[0]), done: num(g[1], 0, 9), was: '' }; g.was = s.stage(g); return g; });
@@ -64,7 +64,7 @@ window.KITCHEN_CREW = (function () {
   }
 
   // Things that happened, for the sounds and words on a guest's screen
-  var EVENTS = 'call parked arrive honk put grab drop cleared took early spat caught washed chopped prepped no ready burnt scraped toss serve fed convoy hungry stoke low tarp scorched rain wind dry eyes spark stamped shoo stolen end emptied bear tipped raid swat'.split(' ');
+  var EVENTS = 'call parked arrive honk put grab drop cleared took early spat caught washed chopped prepped no ready burnt scraped toss serve fed convoy hungry stoke low wind eyes spark stamped shoo stolen end emptied bear tipped raid swat'.split(' ');
   function events(list) {
     return arr(list || [], 40).filter(function (e) { return e && EVENTS.indexOf(e.type) >= 0; }).map(function (e) {
       var o = { type: e.type };

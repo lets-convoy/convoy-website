@@ -35,7 +35,6 @@ window.KITCHEN_BOT = (function () {
       if (found >= 0) return { type: 'grill', i: found };
     }
     if (skill.wood !== false && s.fire + s.burning < 45 && !taken('wood') && !others.some(function (o) { return o.hand && o.hand.kind === 'log'; })) return { type: 'wood' };
-    if (skill.tarp !== false && SIM.MAPS[s.map].places.tarp && s.mending <= 0 && !taken('tarp') && s.tarp !== s.rain > 2) return { type: 'tarp' };
     if (s.plates < 2 && skill.wash !== false) { var d = s.slots.findIndex(function (x, i) { return x.dirty && !taken('truck', i); }); if (d >= 0) return { type: 'truck', i: d }; }
     var burnt = s.grill.findIndex(function (g, i) { return g && s.stage(g) === 'burnt' && !taken('grill', i); }); if (burnt >= 0) return { type: 'grill', i: burnt };
     if (s.sparks.length && skill.stamp !== false) { var fire = s.sparks.find(function (x) { return !taken(x.at); }); if (fire) return { type: fire.at }; }
