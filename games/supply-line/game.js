@@ -13,13 +13,13 @@
   var TOOLS = [
     { id: 'look', name: 'Look', tip: 'Drag to move the map. Tap anything to see what it’s doing.' },
     { id: 'road', name: 'Road', tip: 'Drag to draw a road. Slide back along it to shorten it.' },
-    { id: 'oneway', name: 'One-way', short: '1-way', tip: 'Tap a road to turn it one-way, tap again for the other way. Or drag along it.' },
+    { id: 'oneway', name: 'One-way', short: '1-way', tip: 'Tap a road to turn it one-way, tap again for the other way. Or drag along it. Trucks go faster on it.' },
     { id: 'overpass', name: 'Overpass', short: 'Over', tip: 'Draw across a road to go over it, or tap a crossroads.' },
-    { id: 'remove', name: 'Remove', tip: 'Tap or drag over what you want to clear. Undo brings it back.' }
+    { id: 'remove', name: 'Remove', tip: 'Tap or drag over what you want to clear. It only takes roads. To remove a building, tap it and choose Remove.' }
   ];
   var tool = 'road', picked = null, hover = -1, keys = false, stroke = null, undo = [], lesson = 0, seen = {}, speed = 1;
   var view = { x: 0, y: 0, k: 1, dpr: 1 }, room = null, low = 1, high = 2, glide = null, back = 0, settle = 0;
-  var clock = 0, last = 0, owed = 0, endedAt = 0, bannerFor = 0, note = '', noteFor = 0, savedAt = 0, crossing = -1, wonAt = 0, unseen = false;
+  var clock = 0, last = 0, owed = 0, endedAt = 0, bannerFor = 0, note = '', noteFor = 0, savedAt = 0, crossing = -1, crossed = 0, wonAt = 0, unseen = false;
   var bodies = {}, puffs = [], pops = [], stopped = {}, jams = [], queues = {}, drops = [], infoKey = '', goalKey = '';
 
   // Controllers: the names of the bottom, right, left and top buttons, the shoulders, the triggers and the two in the middle.
@@ -36,7 +36,7 @@
   function toScreen(u, v, h) { var p = D.project(u, v, h); return [view.x + p[0] * view.k, view.y + p[1] * view.k]; }
   function cap(words) { return words.charAt(0).toUpperCase() + words.slice(1); }
   function job() { return s.region.tiles[s.tile()]; } // What is being built now.
-  function nameOf(c) { return s.buildings[c] && s.buildings[c].kind === 'site' ? cap(s.region.tiles[s.zone[c]].thing) : s.buildings[c] ? KINDS[s.buildings[c].kind].name : 'building'; }
+  function nameOf(c) { return s.buildings[c] && s.buildings[c].kind === 'site' ? cap(s.region.tiles[s.siteOf(c)].thing) : s.buildings[c] ? KINDS[s.buildings[c].kind].name : 'building'; }
   function the(c) { return 'the ' + nameOf(c).toLowerCase(); }
   function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
 
@@ -64,7 +64,9 @@
   function closeUp() { return Math.max(low, touch.matches ? Math.min(0.92, root.clientWidth / 420) : 0.62); }
   function horizon() { return view.y + (back - 9) * view.k; }
   // The middle of the tile of land being built on.
-  function home() { var p = D.plot(s, s.tile()); center((p[0] + p[2]) / 2, p[1] + (p[3] - p[1]) * 0.55); view.y += peaks() / 2; }
+  function home() {
+    var j = job(), m = middle(s.site); if (j.part || j.parts && j.parts.length) { center(m[0], m[1]); view.y += peaks() / 4; return; }
+    var p = D.plot(s, s.tile()); center((p[0] + p[2]) / 2, p[1] + (p[3] - p[1]) * 0.55); view.y += peaks() / 2; }
   // More land: the map can now be seen from further out. The view keeps its size and moves over there.
   function visit() {
     var was = [view.x, view.y];
@@ -81,6 +83,8 @@
     if (spare >= 0) { slack /= 2; top += spare * 0.5; view.y = slack ? clamp(view.y, top - slack, top + spare * 0.2) : top; if (!slack) return; }
     else view.y = clamp(view.y, bottom - slack - 16, top);
   }
+  // Nothing to move when all of the map is in sight, and then the joystick goes.
+  function roomy() { var b = D.bounds(s); return !touch.matches && (b.x1 - b.x0) * view.k <= room.width && room.bottom - 8 - b.y1 * view.k >= room.top + peaks() + 4 - (b.back - 9) * view.k; }
   function zoom(k, x, y) {
     k = clamp(k, low, high);
     view.x = x - (x - view.x) * k / view.k; view.y = y - (y - view.y) * k / view.k; view.k = k;
@@ -174,7 +178,7 @@
     if (unseen) { unseen = false; welcome(); }
   }
   // The land that opened with the last project.
-  function welcome(done) { say(done || job().name, done ? 'New land: ' + job().name + '. ' + job().hello : 'New land. ' + job().hello, 8); visit(); }
+  function welcome(done) { say(done || job().name, job().part ? job().hello : done ? 'New land: ' + job().name + '. ' + job().hello : 'New land. ' + job().hello, 8); visit(); }
   function store() { if (s && (state === 'playing' || state === 'paused' || state === 'over')) write(saveKey(), JSON.stringify({ sim: s.save(), lesson: lesson, seen: seen, drops: drops.slice(-60) })); savedAt = clock; }
 
   var run = null, photo = null, before = 0; // before: the best time until this one.
@@ -330,6 +334,7 @@
   function progress() {
     var g = s.stageNow().needs, site = s.buildings[s.site], left = 0, none = '';
     Object.keys(g).forEach(function (n) { var need = g[n] - site.stock[n], r = rate(n); if (need <= 0) return; if (!r) none = none || GOODS[n].name; else left = Math.max(left, need / r); });
+    if (!s.ways(s.site)) return 'No road to the ' + job().thing + ' yet. Draw one to the arrow.';
     if (none) return 'No ' + none.toLowerCase() + ' reaching the ' + job().thing + ' yet.';
     var m = Math.max(1, Math.round(left));
     return Object.keys(g).map(function (n) { return GOODS[n].name + ' ' + (Math.round(rate(n)) || 'under 1') + ' a minute'; }).join(', ') + '. About ' + plural(m, 'minute') + ' to go.';
@@ -341,16 +346,41 @@
     if (j.why === 'road') return 'A truck here has no road to where it’s going.';
     return plural(j.count, 'truck') + ' held up at this junction. Only trucks whose paths don’t cross can go at once. ' + advice();
   }
+  // What a finished project is good for.
+  function purpose(c) {
+    var p = DATA.PERKS[s.region.tiles[s.siteOf(c)].project] || {}, w = s.wants(s.buildings[c]);
+    if (p.speed) return 'Trucks go faster on all of this land.';
+    if (p.work) return 'Everything on this land works faster.';
+    if (p.cross) return 'It directs the traffic, so trucks get through junctions on this land faster.';
+    return w ? 'It has an order: ' + w.need + ' ' + GOODS[w.good].name.toLowerCase() + ' for ' + w.trucks + ' more trucks. ' + w.have + ' so far.' : p.order ? 'All its orders are done. Thank you!' : '';
+  }
+  // Trucks to and from a building, or along a road: the ways they take, worked out once a second.
+  var ways = { key: '', list: [] };
+  function routes() {
+    var c = picked && picked.cell;
+    if (!(c >= 0) || state !== 'playing') return [];
+    var key = c + '/' + s.rev + '/' + s.trucks.length + '/' + (s.time | 0);
+    if (key !== ways.key) {
+      ways.key = key; ways.list = [];
+      if (s.buildings[c] || s.isRoad(c)) s.hauls.forEach(function (h) {
+        if (!s.count(h) || s.buildings[c] && h.from !== c && h.to !== c) return;
+        var there = s.route(h.from, h.to), back = s.route(h.to, h.from);
+        if (s.buildings[c] || there.indexOf(c) >= 0 || back.indexOf(c) >= 0) ways.list.push({ good: h.good, there: there, back: back });
+      });
+    }
+    return ways.list;
+  }
+  function carries() { var g = {}; routes().forEach(function (w) { g[w.good] = 1; }); g = Object.keys(g).map(function (k) { return GOODS[k].name.toLowerCase(); }); return g.length ? ' Carries ' + (g.length > 1 ? g.slice(0, -1).join(', ') + ' and ' : '') + g[g.length - 1] + '.' : ''; }
   // Full because it isn't needed, not because of the roads.
   function enough(c) { return s.trucks.some(function (t) { return t.from === c && t.why === 'room'; }); }
   function status(c) {
     var b = s.buildings[c], K = KINDS[b.kind], st = s.status(b), stock = K.makes ? b.stock[K.makes] : 0;
-    if (K.site) return c === s.site ? progress() : s.region.tiles[s.zone[c]].won + '.';
+    if (K.site) return c === s.site ? progress() : s.region.tiles[s.siteOf(c)].won + '. ' + purpose(c);
     var has = Object.keys(K.from || {}).map(function (g) { return b.stock[g] + ' ' + GOODS[g].name.toLowerCase(); }), out = stock + ' ' + GOODS[K.makes].name.toLowerCase() + ' ready.';
     if (st.state === 'empty') return 'Idle: no ' + GOODS[st.good].name.toLowerCase() + '. ' + out;
     if (st.state === 'full' && enough(c)) return 'Resting: there is enough ' + GOODS[K.makes].name.toLowerCase() + ' for now.';
     if (st.state === 'full') return 'Stopped: full of ' + GOODS[K.makes].name.toLowerCase() + '. Send more trucks, or clear their way.';
-    return 'Working. ' + (has.length ? 'Has ' + has.join(' and ') + ', ' : '') + out;
+    return 'Working' + (s.rich(c) === K.makes ? ' fast: this is good land for it' : '') + '. ' + (has.length ? 'Has ' + has.join(' and ') + ', ' : '') + out;
   }
   function truckNews(t) {
     var words = t.cargo ? 'Taking ' + GOODS[t.cargo].name.toLowerCase() + ' to ' + the(t.dest) + '. ' : 'Empty, heading back to ' + the(t.dest) + '. ';
@@ -360,10 +390,11 @@
     return words + ahead + ({ gate: 'waiting to get into ' + the(f.spot) + '.', road: 'no road to follow.', junction: 'waiting for a gap at the junction.', exit: 'the road past the junction is full.', ahead: 'waiting for the truck in front.' }[f.why] || 'moving up.');
   }
 
+  function later(c) { var i = s.siteOf(c), t = s.region.tiles[i], all = job().parts || []; if (!t) t = all.filter(function (p) { return p.spot[0] + p.at[0] * s.region.tileW === c % s.W && p.spot[1] + p.at[1] * s.region.tileH === (c / s.W | 0); })[0]; return t ? 'The ' + t.thing + ' goes here, once the ' + job().thing + ' is done.' : 'Something goes here later.'; }
   function row(parent, o) {
     var e = make('div', '', parent); e.className = 'row';
-    picto(o.good, e); make('span', nameOf(o.to), e);
-    if (!o.road) { var w = make('em', o.trucks ? 'Road cut' : 'No road', e); if (!o.trucks) return; w.className = 'cut'; }
+    picto(o.good, e); make('span', nameOf(o.to) + (s.buildings[o.to].order && o.to !== s.site ? ' order' : ''), e);
+    if (!o.road) { var w = make('em', o.there ? 'No way back' : o.back ? 'No way there' : o.trucks ? 'Road cut' : 'No road', e); if (!o.trucks) return; w.className = 'cut'; }
     var less = make('button', '−', e), n = make('b', o.trucks, e), more = make('button', '+', e);
     less.type = more.type = 'button'; less.setAttribute('aria-label', 'Fewer trucks to ' + the(o.to)); more.setAttribute('aria-label', 'More trucks to ' + the(o.to));
     less.disabled = !o.trucks; more.disabled = !s.free() || !o.road;
@@ -374,24 +405,25 @@
   function addTruck(o) { if (s.addTruck(o.from, o.to, o.good)) { SOUND.truck(); changed(); } else { SOUND.no(); tell(s.free() ? 'It needs a road first.' : 'No free trucks. Take one off another haul.'); } }
   function info() {
     if (state === 'menu') return;
-    var l = current(), title = '', words = '', c = picked && picked.cell, rows = [], builds = [], key;
+    var l = current(), title = '', words = '', c = picked && picked.cell, rows = [], builds = [], key, pave = '', send = '';
     if (picked && picked.truck) {
       var t = s.trucks.filter(function (t) { return t.id === picked.truck; })[0];
       if (!t) { picked = null; } else { title = 'Truck'; words = truckNews(t); }
     }
     if (picked && !picked.truck) {
       var j = jams.filter(function (j) { return j.cell === c; })[0] || s.jams().filter(function (j) { return j.cell === c; })[0];
-      if (s.buildings[c]) { title = nameOf(c); words = j && j.why === 'gate' && j.count > 2 ? reason(j) : status(c); rows = s.options(c); if (!rows.length && KINDS[s.buildings[c].kind].makes) words += ' Nothing takes ' + GOODS[KINDS[s.buildings[c].kind].makes].name.toLowerCase() + ' yet.'; }
-      else if (s.spot(c)) { title = SPOTS[s.spot(c)].name; builds = s.choices(c); words = builds.length ? 'Build here:' : { rock: 'Stone, once the ' + job().thing + ' needs it.', seam: 'Ore, once something needs steel.', dune: 'Sand, once something needs glass.', clay: 'Clay, once something needs brick.', field: 'Wheat, once something needs bread.' }[s.spot(c)] || ''; }
-      else if (s.isRoad(c)) { title = s.over[c] ? 'Overpass' : s.junction(c) ? 'Junction' : 'Road'; words = j ? reason(j) : s.over[c] ? 'Two roads, no turning, no waiting.' : s.junction(c) ? 'Trucks slow down and take turns here.' : 'Clear road.'; }
+      if (s.buildings[c]) { title = nameOf(c); words = j && j.why === 'gate' && j.count > 2 ? reason(j) : status(c); rows = s.options(c).filter(function (o) { return !s.buildings[o.to].order || o.trucks || o.road; }).sort(function (a, b) { return (b.to === s.site) - (a.to === s.site); }); if (!rows.length && KINDS[s.buildings[c].kind].makes) words += ' Nothing takes ' + GOODS[KINDS[s.buildings[c].kind].makes].name.toLowerCase() + ' yet.'; }
+      else if (s.spot(c)) { title = SPOTS[s.spot(c)].name; builds = s.choices(c); words = s.spot(c) === 'site' ? later(c) : builds.length ? (s.rich(c) && KINDS[builds[0]].makes === s.rich(c) ? 'Good land for it, so it works faster here:' : 'Build here:') : { rock: 'Stone, once the ' + job().thing + ' needs it.', seam: 'Ore, once something needs steel.', dune: 'Sand, once something needs glass.', clay: 'Clay, once something needs brick.', field: 'Wheat, once something needs bread.' }[s.spot(c)] || ''; }
+      else if (s.isRoad(c)) { title = s.over[c] ? 'Overpass' : s.junction(c) ? 'Junction' : s.ground[c] === 'm' && !s.over[c] ? s.gravel[c] ? 'Gravel road' : 'Muddy road' : s.fast(c) ? 'One-way road' : 'Road'; words = j ? reason(j) : s.over[c] ? 'Two roads, no turning, no waiting.' : s.junction(c) ? 'Trucks slow down and take turns here.' : s.mud(c) ? 'Trucks crawl through mud at half speed. Go around it, or lay gravel.' : s.gravel[c] && !s.over[c] ? 'No mud here now, so trucks keep their speed.' : s.fast(c) ? 'Both lanes run the same way, and trucks go faster.' : 'Clear road.'; words += carries(); if (s.ground[c] === 'm' && !s.over[c] && (s.gravel[c] || s.loads() > 0)) pave = s.gravel[c] ? 'Take up the gravel' : 'Lay gravel (' + s.loads() + ' left)'; else if (s.mud(c)) words += ' All your gravel is in use.'; }
       else picked = null;
     }
     var inside = $('info').contains(document.activeElement);
     if (!picked) { words = noteFor > 0 ? note : l ? l.say : progress(); }
     else if (noteFor > 0) words = note;
     var ok = !picked && l && l.ok && noteFor <= 0;
+    if (!picked && noteFor <= 0 && (send = s.moveOn()).n) send = 'Send ' + plural(send.n, 'truck') + (send.goods.length < 2 ? ' for ' + GOODS[send.goods[0]].name.toLowerCase() : ' to the ' + job().thing); else send = '';
     words = wording(words);
-    key = [pad, title, words, ok, builds.join(), c, rows.map(function (o) { return o.to + ' ' + o.trucks + o.road; }).join(), s.free() > 0].join('|');
+    key = [pad, title, words, ok, pave, send, builds.join(), c, rows.map(function (o) { return o.to + ' ' + o.trucks + o.there + o.back; }).join(), s.free() > 0].join('|');
     if (key === infoKey) return;
     infoKey = key;
     // Rebuilding the buttons would lose the keyboard's place.
@@ -403,6 +435,9 @@
       var b = make('button', '', box); b.type = 'button'; b.className = 'build'; picto(KINDS[k].makes, b); make('span', KINDS[k].name, b);
       b.addEventListener('click', function () { build(k, c); });
     });
+    function act(label, f) { var b = make('button', label, box); b.type = 'button'; b.className = 'build'; b.addEventListener('click', f); }
+    if (pave) act(pave, function () { if (did(s.pave(c))) { SOUND.road(4); buzz(); changed(); } });
+    if (send) act(send, function () { var was = s.design(); if (s.moveOn(true).n) { did(was); SOUND.truck(); buzz(); changed(); } });
     if (ok) { var b = make('button', 'Got it', box); if (pad) make('kbd', PADS[pad][1], b); b.type = 'button'; b.className = 'build'; b.addEventListener('click', function () { l.read = true; teach(); infoKey = ''; info(); }); }
     $('scrap').hidden = !picked || !s.buildings[c] || s.buildings[c].kind === 'site';
     if (at >= 0) { var list = box.querySelectorAll('button'), next = list[Math.min(at, list.length - 1)]; if (next && next.disabled && pad) next = next.parentElement.querySelector('button:not(:disabled)') || $('close'); if (next && !next.disabled) next.focus(); else canvas.focus({ preventScroll: true }); }
@@ -445,6 +480,7 @@
     if (c >= 0 && s.locked(c)) { picked = null; tell(s.zone[c] === s.tile() + 1 ? 'This land opens when the ' + job().thing + ' is done.' : 'This land opens later.', 4); return; }
     if (c < 0) { picked = null; noteFor = 0; info(); return; }
     if (tool === 'oneway' && s.isRoad(c)) {
+      if (s.onSpan(c)) { tell('The bridge stays two-way. It’s the only way over the river.'); SOUND.no(); return; }
       if (s.junction(c)) { tell('That’s a junction. Tap the road between two of them.'); SOUND.no(); return; }
       if (did(s.turn(c))) { SOUND.tool(); buzz(); picked = null; noteFor = 0; changed(); cutOff(); }
       return;
@@ -453,8 +489,10 @@
       if (did(s.overpass(c))) { SOUND.build(); buzz(); noteFor = 0; changed(); cutOff(); } else { tell(s.canOver(c) ? 'All ' + s.overs() + ' overpasses are in use.' : 'An overpass needs two roads crossing straight over each other.'); SOUND.no(); }
       return;
     }
-    if (tool === 'remove' && (s.isRoad(c) || s.buildings[c])) { clear([c]); return; }
+    // Only roads go at a tap. A building opens its box, which has its own Remove button.
+    if (tool === 'remove' && s.isRoad(c)) { clear([c]); return; }
     noteFor = 0;
+    if (s.ground[c] === 'm' && !s.isRoad(c)) { picked = null; tell('Mud. A road here is slow until it has gravel.', 4); return; }
     if (x !== undefined && !s.spot(c)) {
       var best = touch.matches ? 24 : 16, hit = 0;
       s.trucks.forEach(function (t) { var b = bodies[t.id]; if (!b || !t.cur || t.gate) return; var p = toScreen(b.u, b.v, 0.15), d = Math.hypot(p[0] - x, p[1] - y); if (d < best) { best = d; hit = t.id; } });
@@ -510,6 +548,7 @@
       if (e.type === 'drop' && e.cell === s.site) { drops.push({ good: e.good, time: s.time }); if (drops.length > 400) drops.shift(); SOUND.drop(e.good); }
       else if (e.type === 'tow') { SOUND.tow(); for (var i = 0; i < 4; i++) puff(e.x, e.y, 1.4); if (state === 'playing' && !picked) tell('A truck lost its road and was towed home.'); }
       else if (e.type === 'gridlock' && !seen.gridlock && !picked && state === 'playing') { seen.gridlock = 1; tell('Gridlock! Trucks in a ring, each waiting for the next. They will squeeze past, slowly. ' + advice(), 9); }
+      else if (e.type === 'order') { var om = middle(e.cell); SOUND.stage(); pops.push({ u: om[0], v: om[1], text: '+' + e.trucks + ' trucks', age: 0 }); if (state === 'playing') say(nameOf(e.cell) + ' order done', '+' + e.trucks + ' trucks. Thank you!', 4); changed(); }
       else if (e.type === 'stage') {
         lesson = 0; lessons().forEach(function (l) { l.read = false; }); tools(); choose(tool, true); picked = null; stroke = null; noteFor = 0; SOUND.stage();
         say(s.region.stages[s.stage - 1].name + ' done', (s.stageNow().trucks ? '+' + s.stageNow().trucks + ' trucks. ' : '') + 'Next: ' + s.stageNow().name.toLowerCase() + '.', 4); changed();
@@ -519,8 +558,8 @@
         // The map may be wider now, so tiles have new numbers.
         hover = -1; aim = null; grip = -1; queues = {}; stopped = {}; jams = []; undo = []; drops = [];
         lesson = 0; picked = stroke = null; noteFor = 0; s.stageNow().lessons.forEach(function (l) { l.read = false; }); tools(); choose(tool, true); SOUND.won();
-        if (was.project === 'bridge' && s.tile() === 1) crossing = 0;
-        for (var k = 0; k < 40; k++) puff(p[0] + Math.random() * (p[2] - p[0]), p[1] + Math.random() * (p[3] - p[1]), 2);
+        if (was.project === 'bridge') { crossing = 0; crossed = s.tile() - 1; }
+        if (!job().part) for (var k = 0; k < 40; k++) puff(p[0] + Math.random() * (p[2] - p[0]), p[1] + Math.random() * (p[3] - p[1]), 2);
         // All of the map's own land is built: the end screen comes first, and the new land after it.
         if (last4) { say(was.won + '!', was.cheer, 4); return; }
         changed(); welcome(was.won + '!');
@@ -581,14 +620,18 @@
 
   function rounded(c, cells) { c.beginPath(); cells.forEach(function (n) { var p = middle(n); c.lineTo(p[0], p[1]); }); if (cells.length === 1) { var p = middle(cells[0]); c.lineTo(p[0] + 0.01, p[1]); } }
   function paint(target, plain) {
-    var list = [], from = s.sites[0], bx = from % s.W, by = (from / s.W) | 0, site = s.buildings[s.site], g = s.stageNow().needs, part = 0, n;
+    var list = [], from = s.sites[crossed] || s.sites[0], down = (s.region.tiles[crossed] || {}).down, bx = from % s.W, by = (from / s.W) | 0, site = s.buildings[s.site], g = s.stageNow().needs, part = 0, n;
     s.trucks.forEach(function (t) { var b = bodies[t.id]; if (b && t.cur && !t.gate) list.push({ t: t, u: b.u, v: b.v, angle: b.a, moving: t.q.length && !still.matches, fade: b.f }); });
     if (crossing >= 0) for (n = 0; n < 3; n++) { // Three trucks over the finished bridge.
-      var v = by + 0.3 - (crossing - n * 0.8), end = by - 2.9; if (v < by + 0.3 && v > end) list.push({ t: { id: n, cargo: '', good: '' }, u: bx + 0.72, v: v, angle: -Math.PI / 2, moving: true, fade: Math.min(1, (v - end) * 3), h: 0.02, d: bx + by - 0.4 + n * 0.01 });
+      var v = by + 0.3 - (crossing - n * 0.8), end = by - 2.9;
+      if (down && v < by + 0.3 && v > end) list.push({ t: { id: n, cargo: '', good: '' }, u: bx + 0.28, v: 2 * by + 1 - v, angle: Math.PI / 2, moving: true, fade: Math.min(1, (v - end) * 3), h: 0.02, d: bx + by + 1.2 + n * 0.01 });
+      else if (v < by + 0.3 && v > end) list.push({ t: { id: n, cargo: '', good: '' }, u: bx + 0.72, v: v, angle: -Math.PI / 2, moving: true, fade: Math.min(1, (v - end) * 3), h: 0.02, d: bx + by - 0.4 + n * 0.01 });
     }
     Object.keys(g).forEach(function (k) { part += Math.min(1, site.stock[k] / g[k]) / Object.keys(g).length; });
-    var past = 0, parts = s.region.tiles.map(function (t, i) { var all = t.stages.length, n = state === 'menu' || i < s.tile() ? all : s.stage - past + part; past += all; return n; });
+    var past = 0, parts = s.region.tiles.map(function (t, i) { var all = t.stages.length, n = state === 'menu' || i < s.tile() ? all : s.stage - past + part; past += all; return n / all * D.parts(t.project); });
     var l = state === 'playing' && !plain && !stroke && !picked ? current() : null, at = l && points(l);
+    // Nothing can get to what is being built until a road does, so show where it is.
+    if (!at && state === 'playing' && !plain && !stroke && !s.ways(s.site)) at = [middle(s.site)];
     D.frame(target, s, {
       view: view, clock: clock, still: still.matches, trucks: list, puffs: plain ? [] : puffs, pops: pops, picked: picked, built: parts, lock: !plain, horizon: horizon(), high: plain ? 108 : peaks(),
       jams: plain || state === 'menu' ? [] : jams,
@@ -596,6 +639,18 @@
       under: plain ? null : function (c) {
         c.lineCap = c.lineJoin = 'round';
         if (picked && picked.cell >= 0) { var p = middle(picked.cell); c.strokeStyle = INK; c.lineWidth = 0.08; c.strokeRect(p[0] - 0.47, p[1] - 0.47, 0.94, 0.94); }
+        routes().forEach(function (w) {
+          [[INK, 0.3], [GOODS[w.good].color, 0.2]].forEach(function (l) {
+            c.strokeStyle = l[0]; c.lineWidth = l[1]; c.globalAlpha = 0.85;
+            [w.there, w.back].forEach(function (way) {
+              if (way.length < 2) return;
+              c.beginPath(); // On the side of the road the trucks use.
+              way.forEach(function (n, i) { var p = middle(n), a = middle(way[Math.max(0, i - 1)]), b = middle(way[Math.min(way.length - 1, i + 1)]), dx = Math.sign(b[0] - a[0]), dy = Math.sign(b[1] - a[1]); c.lineTo(p[0] - dy * 0.22, p[1] + dx * 0.22); });
+              c.stroke();
+            });
+          });
+          c.globalAlpha = 1;
+        });
         if (stroke && stroke.cells.length && stroke.tool !== 'remove') {
           rounded(c, stroke.cells); c.strokeStyle = INK; c.lineWidth = 0.7; c.stroke();
           rounded(c, stroke.cells); c.strokeStyle = stroke.tool === 'road' ? CREAM : '#E0A23A'; c.lineWidth = 0.54; c.stroke();
@@ -667,7 +722,7 @@
     if (settle > 0 && (settle -= dt) <= 0) D.sharpen(view.k * view.dpr);
     // When land opens further back, the mountains move off to make room.
     var to = D.bounds(s).back; back = Math.abs(to - back) < 1 || still.matches ? to : back + (to - back) * Math.min(1, dt * 2.5);
-    readPads(dt); paint(ctx); lens();
+    readPads(dt); drift(dt); paint(ctx); lens();
     requestAnimationFrame(tick);
   }
 
@@ -677,7 +732,8 @@
   function cellAt(x, y) {
     var p = mapAt(x, y), u = Math.floor(p[0]), v = Math.floor(p[1]);
     // A finger near a building means the building. Taps land on what is drawn, which stands above its tile.
-    if (touch.matches) for (var c = 0; c < s.size; c++) if (s.spot(c)) { var m = middle(c); if (Math.hypot(m[0] - p[0], m[1] - p[1]) < 0.8) return c; }
+    // Not when clearing roads: the one beside a building is the one that is meant.
+    if (touch.matches && tool !== 'remove') for (var c = 0; c < s.size; c++) if (s.spot(c)) { var m = middle(c); if (Math.hypot(m[0] - p[0], m[1] - p[1]) < 0.8) return c; }
     if (u < 0 || v < 0 || u >= s.W || v >= s.H) return -1;
     c = cell(u, v);
     // While drawing, the edge of a tile doesn't count, so a diagonal doesn't wobble.
@@ -690,6 +746,32 @@
     var under = cellAt(x, y + 16 * view.k);
     return under >= 0 && s.buildings[under] && !(c >= 0 && s.isRoad(c)) ? under : c;
   }
+
+  // The joystick on the screen moves the map, whatever the tool, and never draws. The further it is pushed, the faster.
+  var stick = $('stick'), knob = stick.firstChild, nudge = null;
+  function steer(e) {
+    var r = stick.getBoundingClientRect(), far = r.width / 2 - 14, x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, l = Math.hypot(x, y), k = l > far ? far / l : 1;
+    nudge = { id: e.pointerId, x: x * k / far, y: y * k / far };
+    knob.style.transform = 'translate(' + x * k + 'px,' + y * k + 'px)';
+  }
+  function unsteer() { nudge = null; knob.style.transform = ''; }
+  stick.addEventListener('pointerdown', function (e) { if (state !== 'playing' || nudge || e.button) return; e.preventDefault(); try { stick.setPointerCapture(e.pointerId); } catch (err) {} steer(e); });
+  stick.addEventListener('pointermove', function (e) { if (nudge && nudge.id === e.pointerId) steer(e); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { stick.addEventListener(n, function (e) { if (nudge && nudge.id === e.pointerId) unsteer(); }); });
+  stick.addEventListener('touchend', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  function drift(dt) {
+    if (state !== 'playing') { if (nudge) unsteer(); return; }
+    var hide = roomy() && !nudge; if (stick.hidden !== hide) stick.hidden = hide;
+    var l = nudge && Math.hypot(nudge.x, nudge.y); if (!l || l < 0.12) return;
+    view.x -= nudge.x * l * 620 * dt; view.y -= nudge.y * l * 620 * dt; glide = null; keep();
+    if (stroke && stroke.moved && stroke.x !== undefined) extend(cellAt(stroke.x, stroke.y));
+  }
+  // The box can grow up over it, so it moves out of the way.
+  function raise() {
+    var a = $('stage').getBoundingClientRect(), b = $('info').getBoundingClientRect();
+    stick.style.bottom = b.width && b.right > a.right - 110 && b.top < a.bottom ? Math.min(a.bottom - b.top + 10, Math.max(8, a.height - 100)) + 'px' : '';
+  }
+  if (window.ResizeObserver) { var rises = new ResizeObserver(raise); rises.observe($('info')); rises.observe($('stage')); }
 
   var fingers = {}, pan = null, pinch = null;
   function twoFingers() { var p = Object.keys(fingers).map(function (k) { return fingers[k]; }); return { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, d: Math.max(20, Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y)) }; }

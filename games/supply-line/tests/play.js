@@ -54,9 +54,10 @@ var PLANS = {
   async function spot(t, area) { // The map can be anywhere no button covers it.
     await p.waitForFunction(function () { return SUPPLY_GAME.still(); }, null, { timeout: 5000 }); // It glides to each new lesson.
     for (var i = 0; i < 8; i++) {
-      var q = await look(function (t) { var s = SUPPLY_GAME.sim(), a = SUPPLY_GAME.at(t[1] * s.W + t[0]), r = document.getElementById('stage').getBoundingClientRect(), i = document.getElementById('info').getBoundingClientRect(); return { x: a[0], y: a[1], l: r.left + 20, r: r.right - 20, t: r.top + 10, b: Math.min(r.bottom, i.width > r.width * 0.8 ? i.top : 1e4) - 14, clear: a[0] > 30 && a[1] > r.top + 10 && a[0] < innerWidth - 30 && a[1] < innerHeight - 30 && document.elementFromPoint(a[0], a[1]) === document.getElementById('view') }; }, t);
+      var q = await look(function (t) { var s = SUPPLY_GAME.sim(), a = SUPPLY_GAME.at(t[1] * s.W + t[0]), r = document.getElementById('stage').getBoundingClientRect(), i = document.getElementById('info').getBoundingClientRect(); return { x: a[0], y: a[1], l: r.left + 20, r: r.right - 20, t: r.top + 10, b: Math.min(r.bottom, i.width > r.width * 0.8 ? i.top : 1e4) - 14, clear: a[0] > 30 && a[1] > r.top + 10 && a[0] < innerWidth - 30 && a[1] < innerHeight - 30 && document.elementFromPoint(a[0], a[1]) === document.getElementById('view'), stick: !!(document.elementFromPoint(a[0], a[1]) || document.body).closest('#stick') }; }, t);
       var dx = q.x < q.l ? q.l - q.x + 40 : q.x > q.r ? q.r - q.x - 40 : 0, dy = q.y < q.t ? q.t - q.y + 30 : q.y > q.b ? q.b - q.y - 30 : 0;
       if (q.clear || area) return q;
+      if (q.stick) { dx = -40; dy = -90; } // Out from under the joystick.
       if (!dx && !dy) dy = 40;
       dx = Math.max(-(q.r - q.l) / 2, Math.min((q.r - q.l) / 2, dx)); dy = Math.max(-(q.b - q.t) / 2, Math.min((q.b - q.t) / 2, dy));
       await press('#tool-look'); await drag([[(q.l + q.r) / 2, (q.t + q.b) / 2], [(q.l + q.r) / 2 + dx, (q.t + q.b) / 2 + dy]]);
