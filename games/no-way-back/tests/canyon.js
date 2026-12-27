@@ -2,7 +2,8 @@
 // node games/no-way-back/tests/canyon.js [days] [first day, as 2027-01-01]
 global.window = global;
 var A = '../../../assets/3d/';
-[A + 'road', A + 'drive', '../sim', '../stages', '../daily', A + 'models', A + 'gl', A + 'land'].forEach(function (f) { require(f + '.js'); });
+[A + 'road', A + 'drive', '../sim', '../stages', A + 'models', A + 'gl', A + 'land'].forEach(function (f) { require(f + '.js'); });
+if (require('fs').existsSync(__dirname + '/../daily.js')) require('../daily.js'); // The daily roads, once there are any
 var ROAD = window.CONVOY_ROAD, LAND = window.CONVOY_LAND, DAILY = window.HOT_DAILY, failed = 0, seen = 0;
 function ok(pass, what) { if (!pass) { failed++; console.log('FAIL ' + what); } }
 
@@ -28,7 +29,7 @@ function check(stage, name) {
 }
 
 window.HOT_STAGES.forEach(function (s) { check(s, s.id); }); var usual = seen;
-var first = process.argv[3] || DAILY.FIRST, days = +process.argv[2] || 365;
+var first = process.argv[3] || DAILY && DAILY.FIRST, days = DAILY ? +process.argv[2] || 365 : 0;
 for (var d = 0; d < days; d++) { var date = new Date(Date.parse(first + 'T12:00:00Z') + d * 864e5).toISOString().slice(0, 10); DAILY.circuit(date).stages.forEach(function (s, n) { check(s, date + ' stage ' + (n + 1)); }); }
-ok(usual >= 5 && seen > usual, 'too few canyons were checked');
+ok(usual >= 5 && (!DAILY || seen > usual), 'too few canyons were checked');
 console.log(failed ? failed + ' problems' : 'All good', '(' + usual + ' stages and ' + (seen - usual) + ' daily ones with a canyon)'); process.exit(failed ? 1 : 0);
