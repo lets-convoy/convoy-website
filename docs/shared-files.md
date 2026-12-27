@@ -81,6 +81,8 @@ var room = window.CONVOY_ROOM({
 5. When a guest hears that a game has begun, it calls `room.playing(n)` with its own place.
 6. Both call `room.over()` at the end. The host goes back with `room.lobby()`, and guests with `room.again()`. Give both a button for it: a guest who stays on the result isn't ready, so nobody can start.
 
+To show guests in the lobby what the host has picked, such as a map, give `about: function () {}`, which returns something small to send, and `told: function (about) {}`, which guests get about once a second. Check it like any message. No Way Back does this with its circuits.
+
 Call `room.beat(dt)` every frame, and `room.enter()` once when the page is ready: it follows invite links, and reopens a host's game after a reload.
 
 **Ready, and removing people.** `together.js` does all of it: the buttons, who's being waited for, and hearing about it when messages get lost. You pass your Start button as `go`, and check `room.ready()` before starting, because a key press can start a game too. Being ready lasts for one game. People on the same device are ready together, and computers always are. Someone removed can't come back in to that game from the same tab, but can from a new one, in case it was a mistake.
@@ -165,6 +167,12 @@ The tables live on the server, in `boards.json` in the [convoy-scores](https://g
 ```
 
 `most` is a score nobody can beat. `rate` is points a second over a whole game, and `burst` is how many can come at once. Measure both with the fastest scripted player, and leave room. Until the server knows the table, the High scores button stays hidden and everything else works.
+
+`with` in `start` says what it was played with, such as `'Wagon'`, and `attempt` which try it was. Both show under the score. The server must take them for that table first: it refuses a run with anything it doesn't know, and then the button stays hidden.
+
+`CONVOY_SCORES.look('convoy')` opens a table to read, without a game having just been played.
+
+To share a link to more than the game's page, such as one day's race, give `END.create` a `link: function (run) { return '?day=' + run.day; }`. It's added to the game's address.
 
 If a game has a table for every level, ask for initials once instead of after each one: `CONVOY_SCORES.ask(then)` before the first game (`ask.wanted()` says if they've never been asked), and `auto: true` in `start`. No Way Back does this. Keep a button for changing them, showing `CONVOY_SCORES.initials()`.
 

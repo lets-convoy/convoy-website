@@ -438,7 +438,7 @@
     },
     setup: function () { return CREW.setup({ day: daily ? daily.date : '', first: order[0], leg: leg, kinds: kinds, paints: paints, people: begin.players, who: line.people(), done: Object.keys(got).filter(function (k) { return k < leg; }).map(function (k) { return { points: got[k], homes: homes[k] }; }) }); },
     begin: function (m, o) {
-      var r = CREW.readSetup(m, STAGES.length, PAINTS.length, function (first) { return CIRCUITS.filter(function (c) { return c.stages.indexOf(STAGES[first].id) >= 0; })[0].stages.length; }), late = o.late > 3;
+      var r = CREW.readSetup(m, FIXED, PAINTS.length, function (first) { return CIRCUITS.filter(function (c) { return c.stages.indexOf(STAGES[first].id) >= 0; })[0].stages.length; }), late = o.late > 3;
       if (r.day) setDay(r.day);
       if (o.again) { if (state === 'playing' && s.over && endIn > 0) finish(); past(r.done); enter(r.leg, { who: r.who, late: late }); return; }
       net = { me: o.you, next: NEXT }; two = false; begin(r.first, { players: r.people, kinds: r.kinds, paints: r.paints, done: r.done, leg: r.leg, who: r.who, late: late });

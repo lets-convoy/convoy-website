@@ -10,6 +10,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 
 - `sim.js`: the rules, with no drawing in them. Rivals and the crumbling road are the tables at the top
 - `stages.js`: the stages, and the circuits they make up
+- `daily.js`: makes Today's race from the date
 - `draw.js`: the view from the seat, the mirror, falling slabs, dust, snow and ash
 - `crew.js`: what's sent when people race online, and how what arrives is checked
 - `game.js`: input, screens and the frame loop. `sound.js`: engines, horns and the rest
@@ -78,6 +79,20 @@ The last four circuits follow the real trails, bend for bend, from public survey
 
 A stage is a list of straights `S` and bends `B` in `stages.js`. `assets/3d/road.js` explains what a piece can have: its ground, width, bridge, gap, walls or drops. Its `look` is one of the landscapes in `assets/3d/land.js`. Saved bests and score tables go by a stage's `id`, so never change one, or the road of a stage that's live. `sharp: 2` makes crests that trucks fly off.
 
+## Today's race
+
+Four new stages for every date, the same for everyone. The day changes at midnight in New York, and a race that began before then keeps its date.
+
+- Three tries. One is used when the first stage starts, and leaving or starting over ends it. After three, it can be driven for fun
+- The score is the time for all four stages. If the road catches you on any of them, there's no time
+- The vehicle is picked before each try and kept for all four stages
+- Each date has a table of its own, `no-way-back-daily-2027-01-15`, which shows the vehicle and which try it was
+- Past days, back to the first, can be raced as often as you like and keep your own best. `?day=2027-01-15` opens one, and it's in the shared link. A date that isn't there opens today
+- Friends, online or on one keyboard, can race a day once the host has reached its results or used all three tries. Those races use no tries and go on no table. Guests don't need to have raced it
+- Online, only the date is sent, and everyone builds the roads from it
+
+**Past days must never change,** because people have times on them. To make better days, start a new version from a later date. Every date is raced ahead of time by `tests/daily.js`, which makes unfair stages again and saves that in `ROLLS`. It complains when fewer than six months are left.
+
 ## The vehicles
 
 Pick any vehicle in any of eight colors. Rivals drive the others, and never share your color.
@@ -131,6 +146,9 @@ Speeds are in mph, and distances in feet and miles. The Units button on the star
 - `same.js`: prints one line for each stage from a scripted race. If a line changes, so has the stage, and its high scores are no longer fair
 - `play.js`: plays a circuit on the real page at seven sizes, with keys and touches, and then every circuit from start to finish
 - `online.js`: four devices race a whole circuit over real connections, with a slow phone, lost messages, nonsense, and people leaving, coming back and joining late. Add `DELAY=150` for a slow network. `online-lib.js` is what it runs on
+- `today.js`: Today's race on the real page with a pretend clock: tries, midnight, past days, bad links, blocked storage and every size
+- `today-online.js`: friends on a day's race, with a late joiner and reloads
+- `daily.js`: the dates, and that no past day has changed. The top of the file says how to race days ahead
 - `pad.js`: the same page with a pretend controller
 - `scores.js`: being asked for initials once, races that end on the high score tables, and the tables' limits. A new or changed stage needs its line in `boards.json` in convoy-scores, with a `least` about 12% under the fastest scripted time
 - `canyon.js [days]`: canyon walls face the road and nothing shows through them, on every stage and a year of daily ones (20 seconds)

@@ -134,7 +134,7 @@ What a level is, and what else `run-ended` says:
 | Powder Day | A round | |
 | Camp Kitchen | A convoy of three trucks | |
 | Trail Badges | A round | |
-| No Way Back | A stage, numbered as in `stages.js` | |
+| No Way Back | A stage, numbered as in `stages.js`. In Today's race, 1 to 4 | `map`: `daily` in Today's race. `game-started` and `level-reached` have it too |
 
 How hard is level 12? Compare runs that ended there with runs that got there: `level-reached` 12 plus `game-started` 12. A run can end without `run-ended`, if a phone closes the page in the background, so the two never match exactly.
 
