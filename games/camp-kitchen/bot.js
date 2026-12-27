@@ -19,12 +19,14 @@ window.KITCHEN_BOT = (function () {
       if (h.kind === 'dirty') return { type: 'wash' };
       if (h.plated) {
         var to = trucks.find(function (i) { return s.wants(i, h.food) && !others.some(function (o) { return o.hand && o.hand.plated && o.hand.food === h.food && o.plan.some(function (t) { return t.type === 'truck' && t.i === i; }); }); });
-        return to != null ? { type: 'truck', i: to } : spot() || { type: 'fire' };
+        return to != null ? { type: 'truck', i: to } : spot() || { type: 'trash' };
       }
       if (skill.raw && !h.plated && h.done) { var r = trucks.find(function (i) { return s.wants(i, h.food); }); if (r != null) return { type: 'truck', i: r }; }
       if (!h.prepped) return { type: 'board' };
       return spot();
     }
+    // Don't let the trash bring a bear, and if it has, get there first
+    if (skill.haul !== false && (s.trash >= SIM.TRASH - 1 || s.bear && s.trash) && !taken('trash')) return { type: 'trash' };
     var coon = s.raccoons.find(function (r) { return r.state === 'creeping' && !taken('raccoon', r.id); });
     if (coon && skill.shoo !== false && s.grill.some(Boolean)) return { type: 'raccoon', id: coon.id };
     if (skill.raw) { var any = s.grill.findIndex(function (g) { return g && trucks.some(function (i) { return s.wants(i, g.food); }); }); if (any >= 0) return { type: 'grill', i: any }; }

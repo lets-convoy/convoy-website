@@ -3,6 +3,8 @@
 Trucks roll into camp hungry, and each has its own patience. You're the cook: run between the crates, the board, the creek, the grill and the wash tub, carry one thing at a time, and do each job by hand. Five trucks left hungry ends the evening. Twenty-four trucks, in eight convoys, finish it.
 
 - **Trucks:** jeeps are in a hurry, pickups are in between, and wagons wait longest but order two dishes.
+- **Burners:** with food in your hands, the free burners light up. A tap on the flames puts it on the burner above, so food never goes in the fire.
+- **Trash and the bear:** food nobody wants goes in the trash can. Four things in it bring a bear: eyes first, then it tips the can, eats everything on the grill and swats any cook in its way flat. Emptying the can before it gets there sends it off.
 - **Raw food:** food comes off the grill as it is. Lift it early and it cools down. Serve it raw and the driver spits it out and loses patience.
 - **Trouble:** the fire burns down, wind moves the heat along the grill, rain makes the fire burn down faster, and raccoons steal cooked food. Sparks that set stations on fire and a tarp against the rain are written but switched off at the top of `sim.js`.
 - **Crew:** 1 to 4 cooks, and trucks are less patient with more of them. Cook alone, with a computer helper, with two on one keyboard, or online.

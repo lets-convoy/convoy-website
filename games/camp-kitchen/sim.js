@@ -15,7 +15,7 @@ window.KITCHEN_SIM = (function () {
   // Parts of the camp that are switched off for now, because it was too much at once. Set to true to bring them back.
   var SPARKS = false, TARP = false;
   // Seconds of standing there and working
-  var WORK = { board: 1.3, creek: 1.8, wood: 1.1, wash: 0.8, tarp: 0.7, stamp: 0.8, scrape: 0.6 };
+  var WORK = { board: 1.3, creek: 1.8, wood: 1.1, wash: 0.8, haul: 2.5, tarp: 0.7, stamp: 0.8, scrape: 0.6 };
   // Each kind of truck has its own temper: seconds it waits, and how many dishes it orders.
   var TRUCKS = [
     { name: 'Jeep', wait: 27, dishes: 1, mood: 'In a hurry!' },
@@ -28,6 +28,8 @@ window.KITCHEN_SIM = (function () {
   var SMOKE = 0.18;
   // Food pulled off early cools down to this share of its cooking. A raw dish costs its truck this share of its patience.
   var COOLS = 0.5, SPIT = 0.35;
+  // This much in the trash can brings a bear. wait: seconds of eyes in the dark before it sets off. down: how long a swatted cook lies there.
+  var TRASH = 4, BEAR = { wait: 5, speed: 2.6, reach: 1.3, down: 3 };
 
   // One evening. Every convoy is one of each truck. gap: seconds before a free place fills. patience: how long they wait, compared with the table above.
   // first happens soon after it arrives. every: seconds between more trouble after that.
@@ -46,10 +48,10 @@ window.KITCHEN_SIM = (function () {
   // Where everything is, for upright and sideways screens. at: the thing. stand: where a cook works at it. Only the fire is in the way.
   var MAPS = {
     tall: { w: 10, h: 12, road: 3, fire: { x: 5, y: 6, wide: 1.52 }, slots: { 3: [1.7, 5, 8.3], 4: [1.3, 3.77, 6.23, 8.7] }, serve: 3.75, places: {
-      board: { at: [0.95, 7.0], stand: [1.05, 7.75] }, tarp: { at: [9.1, 6.6], stand: [9.0, 7.35] }, wood: { at: [1.2, 9.5], stand: [2.4, 9.5] }, wash: { at: [8.8, 9.3], stand: [7.6, 9.4] },
+      board: { at: [0.95, 7.0], stand: [1.05, 7.75] }, trash: { at: [9.05, 6.9], stand: [8.95, 7.75] }, tarp: { at: [9.1, 6.6], stand: [9.0, 7.35] }, wood: { at: [1.2, 9.5], stand: [2.4, 9.5] }, wash: { at: [8.8, 9.3], stand: [7.6, 9.4] },
       sausage: { at: [1.2, 11.5], stand: [1.4, 10.7] }, beans: { at: [3.5, 11.5], stand: [3.5, 10.6] }, corn: { at: [5.8, 11.5], stand: [5.8, 10.6] }, creek: { at: [8.6, 11.5], stand: [7.9, 10.7] } } },
     wide: { w: 17, h: 8, road: 2.75, fire: { x: 8.5, y: 5, wide: 1.52 }, slots: { 3: [4.7, 8.5, 12.3], 4: [3.4, 6.8, 10.2, 13.6] }, serve: 3.5, places: {
-      board: { at: [3.2, 5.2], stand: [4.2, 5.4] }, tarp: { at: [12.7, 4.9], stand: [12.4, 5.6] }, wood: { at: [1.6, 6.9], stand: [2.8, 6.9] }, wash: { at: [15.2, 5.0], stand: [14.1, 5.2] },
+      board: { at: [3.2, 5.2], stand: [4.2, 5.4] }, trash: { at: [12.8, 4.9], stand: [12.6, 5.7] }, tarp: { at: [12.7, 4.9], stand: [12.4, 5.6] }, wood: { at: [1.6, 6.9], stand: [2.8, 6.9] }, wash: { at: [15.2, 5.0], stand: [14.1, 5.2] },
       sausage: { at: [5.0, 7.5], stand: [5.1, 6.75] }, beans: { at: [7.4, 7.5], stand: [7.4, 6.75] }, corn: { at: [9.8, 7.5], stand: [9.8, 6.75] }, creek: { at: [14.2, 7.3], stand: [13.1, 6.9] } } }
   };
   if (!TARP) Object.keys(MAPS).forEach(function (m) { delete MAPS[m].places.tarp; });
@@ -63,12 +65,12 @@ window.KITCHEN_SIM = (function () {
     this.seed = seed >>> 0 || 1; this.time = 0; this.state = 'playing'; this.events = [];
     this.crew = clamp(options.cooks || 1, 1, 4); this.map = MAPS[options.map] ? options.map : 'tall';
     this.fire = 70; this.burning = 0; this.wind = 0; this.blow = 0; this.rain = 0; this.wet = 0; this.tarp = false; this.scorch = 0; this.mending = 0;
-    this.grill = [null, null, null, null]; this.sparks = []; this.sparkIn = 5; this.raccoons = []; this.ids = 1;
+    this.grill = [null, null, null, null]; this.trash = 0; this.bear = null; this.sparks = []; this.sparkIn = 5; this.raccoons = []; this.ids = 1;
     this.plates = PLATES + (this.crew > 2 ? 2 : 0);
     this.score = 0; this.fed = 0; this.hungry = 0; this.perfect = 0; this.convoy = -1; this.due = []; this.trouble = 0;
     this.queue = this.plan(); this.total = this.queue.length; this.left = EVENING.map(function () { return 3; }); this.missed = EVENING.map(function () { return 0; });
     var n = this.crew > 1 ? 4 : 3; this.slots = []; while (this.slots.length < n) this.slots.push({ truck: null, dirty: 0, wait: 0.5 + this.slots.length * 2.2 });
-    this.cooks = []; for (var i = 0; i < this.crew; i++) this.cooks.push({ x: 0, y: 0, hand: null, plan: [], work: 0, need: 0, face: 1, moving: false, drive: null, just: null, justAt: -9 });
+    this.cooks = []; for (var i = 0; i < this.crew; i++) this.cooks.push({ x: 0, y: 0, hand: null, plan: [], work: 0, need: 0, down: 0, face: 1, moving: false, drive: null, just: null, justAt: -9 });
     this.follow = false; // A guest's copy of the host's game. It guesses what happens next, but starts nothing new by itself.
     this.place();
   }
@@ -76,7 +78,9 @@ window.KITCHEN_SIM = (function () {
   P.random = function () { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; return this.seed / 4294967296; };
   P.pick = function (list) { return list[Math.floor(this.random() * list.length)]; };
   P.say = function (type, more) { more = more || {}; more.type = type; this.events.push(more); };
-  P.place = function () { var m = MAPS[this.map], n = this.crew; this.cooks.forEach(function (c, i) { c.x = m.fire.x + (i - (n - 1) / 2) * 1.4; c.y = m.fire.y + 2.4 > m.h - 1 ? m.h - 1.3 : m.fire.y + 2.4; c.plan = []; c.work = 0; }); };
+  P.place = function () { var m = MAPS[this.map], n = this.crew; this.cooks.forEach(function (c, i) { c.x = m.fire.x + (i - (n - 1) / 2) * 1.4; c.y = m.fire.y + 2.4 > m.h - 1 ? m.h - 1.3 : m.fire.y + 2.4; c.plan = []; c.work = 0; }); if (this.bear) { var b = this.prowl(); this.bear.x = b.x; this.bear.y = b.y; } };
+  // Where a bear shows up: at the edge of camp, on the trash can's side
+  P.prowl = function () { var m = MAPS[this.map]; return { x: m.w - 0.6, y: m.places.trash.stand[1] + 0.55 }; };
   // The phone was turned
   P.turn = function (map) { if (map !== this.map) { this.map = map; this.place(); } };
 
@@ -136,7 +140,7 @@ window.KITCHEN_SIM = (function () {
     if (t.type === 'walk') { var x = clamp(t.x, 0.3, m.w - 0.3), y = clamp(t.y, m.serve, m.h - 0.5); if (x > k.l && x < k.r && y > k.t && y < k.b) y = y - k.t < k.b - y ? k.t : k.b; return { x: x, y: y }; }
     if (t.type === 'truck') return { x: this.slotX(t.i), y: m.serve };
     if (t.type === 'raccoon') { var r = this.raccoons.find(function (r) { return r.id === t.id; }); return r ? this.stand({ type: 'walk', x: r.x, y: r.y }) : { x: c.x, y: c.y }; }
-    if (t.type === 'grill' || t.type === 'fire') { var sx = t.type === 'grill' ? this.spot(t.i).x : clamp(c.x, k.l + 1, k.r - 1), a = { x: sx, y: k.t }, b = { x: sx, y: k.b }; return self.route(c, a).far < self.route(c, b).far ? a : b; }
+    if (t.type === 'grill' || t.type === 'fire') { var sx = t.i != null ? this.spot(t.i).x : clamp(c.x, k.l + 1, k.r - 1), a = { x: sx, y: k.t }, b = { x: sx, y: k.b }; return self.route(c, a).far < self.route(c, b).far ? a : b; }
     var p = m.places[t.type].stand; return { x: p[0], y: p[1] };
   };
 
@@ -175,10 +179,28 @@ window.KITCHEN_SIM = (function () {
       if (!h || h.kind !== 'dirty') return no('Bring dirty plates here');
       return { time: WORK.wash * h.n, run: function () { self.plates += h.n; c.hand = null; self.say('washed', { n: h.n }); } };
     }
+    // Food can't go in the fire at all: tap the flames with some and it goes on a burner. Unwanted food goes in the trash.
+    if (t.type === 'fire' && h && h.kind === 'food') {
+      var spot = t.i != null ? t.i : clamp(Math.round((c.x - MAPS[this.map].fire.x) / MAPS[this.map].fire.wide + 1.5), 0, SPOTS - 1);
+      return this.job(c, { type: 'grill', i: spot });
+    }
+    if (t.type === 'trash') {
+      if (h) {
+        if (h.kind !== 'food') return no(h.kind === 'log' ? 'Put that on the fire' : 'Wash those');
+        return { time: 0, run: function () {
+          if (h.plated) self.plates++; c.hand = null; self.trash = Math.min(TRASH, self.trash + 1); self.say('toss');
+          if (self.trash >= TRASH && !self.bear) { var at = self.prowl(); self.bear = { state: 'eyes', t: 0, x: at.x, y: at.y, hit: 0 }; self.say('bear'); }
+        } };
+      }
+      if (!this.trash) return no('');
+      return { time: WORK.haul, run: function () {
+        self.trash = 0; self.say('emptied');
+        if (self.bear && self.bear.state === 'eyes') self.bear = null; else if (self.bear && self.bear.state === 'coming') { self.bear.state = 'leaving'; self.bear.hit = 15; } // Nothing there, so it wanders off
+      } };
+    }
     if (t.type === 'fire' || (t.type === 'grill' && h && h.kind === 'log')) {
       if (!h) return no('Bring a log'); if (h.kind === 'dirty') return no('Wash those');
-      if (h.kind === 'log') return { time: 0, run: function () { c.hand = null; self.burning += 34; self.say('stoke'); } };
-      return { time: 0, run: function () { if (h.plated) self.plates++; c.hand = null; self.say('toss'); } };
+      return { time: 0, run: function () { c.hand = null; self.burning += 34; self.say('stoke'); } };
     }
     if (t.type === 'grill') {
       var item = this.grill[t.i];
@@ -236,6 +258,7 @@ window.KITCHEN_SIM = (function () {
 
   P.act = function (c, n) {
     var m = MAPS[this.map], k = this.block(), dt = STEP; c.moving = false; c.need = 0;
+    if (c.down > 0) { c.down = Math.max(0, c.down - dt); return; }
     if (c.drive) {
       var x = clamp(c.x + c.drive.x * SPEED * dt, 0.3, m.w - 0.3), y = clamp(c.y + c.drive.y * SPEED * dt, m.serve, m.h - 0.5);
       if (x > k.l && x < k.r && y > k.t && y < k.b) { if (c.x <= k.l || c.x >= k.r) x = c.x; else y = c.y; }
@@ -319,6 +342,8 @@ window.KITCHEN_SIM = (function () {
       if (now !== g.was) { g.was = now; if (now === 'ready' || now === 'burnt') self.say(now, { spot: i, food: g.food }); }
     });
 
+    if (this.bear) this.maul(dt);
+
     // Raccoons: eyes in the dark, then a walk to the most cooked food on the grill
     this.raccoons = this.raccoons.filter(function (r) {
       r.t += dt;
@@ -332,10 +357,27 @@ window.KITCHEN_SIM = (function () {
       return true;
     });
   };
+  // A full trash can: eyes in the dark, then the can, then everything on the grill. Cooks in its way get swatted flat.
+  P.maul = function (dt) {
+    var b = this.bear, m = MAPS[this.map], self = this; b.t += dt;
+    if (b.state === 'eyes') { if (b.t >= BEAR.wait) { b.state = 'coming'; b.t = 0; } return; }
+    var can = m.places.trash.stand, to = b.state === 'coming' ? { x: can[0], y: can[1] } : b.state === 'raiding' ? { x: m.fire.x, y: m.fire.y + 1.4 } : { x: m.w + 2, y: m.fire.y + 2.2 };
+    var d = far(b, to), go = Math.min(d, BEAR.speed * dt);
+    if (d > 0.05) { b.x += (to.x - b.x) / d * go; b.y += (to.y - b.y) / d * go; }
+    else if (b.state === 'coming') { b.state = 'raiding'; this.trash = 0; this.say('tipped'); }
+    else if (b.state === 'raiding') { b.state = 'leaving'; var n = this.grill.filter(Boolean).length; this.grill = [null, null, null, null]; this.say('raid', { n: n }); }
+    else { this.bear = null; return; }
+    this.cooks.forEach(function (c, i) {
+      if (b.hit >> i & 1 || far(b, c) > BEAR.reach) return;
+      b.hit |= 1 << i; c.down = BEAR.down; c.plan = []; c.work = 0;
+      if (c.hand && c.hand.kind === 'food') { if (c.hand.plated) self.plates++; c.hand = null; }
+      self.say('swat', { cook: i });
+    });
+  };
   P.light = function () {
     var self = this, free = BURNS.filter(function (b) { return !self.spark(b); });
     if (this.sparks.length < 2 + (this.crew > 1) && free.length) { var at = this.pick(free); this.sparks.push({ at: at, t: 0 }); this.say('spark', { at: at }); }
   };
 
-  return { Sim: Sim, STEP: STEP, SPOTS: SPOTS, STRIKES: STRIKES, FOODS: FOODS, CRATES: CRATES, WORK: WORK, TRUCKS: TRUCKS, EVENING: EVENING, MAPS: MAPS };
+  return { Sim: Sim, STEP: STEP, SPOTS: SPOTS, STRIKES: STRIKES, TRASH: TRASH, BEAR: BEAR, FOODS: FOODS, CRATES: CRATES, WORK: WORK, TRUCKS: TRUCKS, EVENING: EVENING, MAPS: MAPS };
 })();
