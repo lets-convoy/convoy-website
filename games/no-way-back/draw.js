@@ -222,8 +222,9 @@ window.HOT_DRAW = (function () {
       var c = camera({ x: m.eye[0], y: m.eye[1], z: m.eye[2], yaw: yaw, pitch: -0.03, roll: 0, near: 0.06 }, w, h, fov, 20); c.from = -1; c.over = 0.01; c.haze = GL.rgb('#111B22'); c.thick = L.night ? 0.42 : 0; c.line = '#FBF6EA'; if (L.line === '#7390A0') c.line = L.line; c.wide = 1.5;
       R.night(false); solid(m.cab); solid(m.steer.mesh); items.push({ mesh: m.cab, at: a });
       items.push({ mesh: m.steer.mesh, at: M.mul(a, M.mul(M.pose(m.steer.at[0], m.steer.at[1], m.steer.at[2], 0, m.steer.tilt, 0), M.pose(0, 0, 0, 0, 0, t.steer * 1.9))) });
-      // Speed on the left, heat on the right. An upright phone sees less of the dash, so there they're smaller and closer.
-      var g = m.gauge, sees = Math.tan((h > w ? 78 : 62) * Math.PI / 360) * w / h * (m.eye[2] - g.at[2]), big = Math.min(1.12, sees * 0.27 / g.r), apart = Math.min(v.snug ? 0.162 : g.apart, sees - g.r * 1.2 * big), high = g.at[1] + (h > w ? 0.018 : 0); // Clear of the wheel
+      // Speed on the left, heat on the right, as big as the part of the dash in view allows
+      var g = m.gauge, away = m.eye[2] - g.at[2], half = angle(w, h) / 2, sees = Math.tan(half) * w / h * away, top = -0.21, low = -Math.tan(half + 0.03) * away + 0.008;
+      var big = Math.min(1.12, sees * 0.27 / g.r, (top - low) / 2.32 / g.r), apart = Math.min(v.snug ? 0.162 : g.apart, sees - g.r * 1.2 * big), high = m.eye[1] + (h > w ? -0.282 : Math.min(top - g.r * 1.16 * big, Math.max(-0.3, low + g.r * 1.16 * big)));
       function gauge(face, x, full) {
         items.push({ mesh: face, at: M.mul(a, M.mul(M.pose(x, high, g.at[2]), scale(big))) });
         items.push({ mesh: needle, line: false, at: M.mul(a, M.mul(M.pose(x, high, g.at[2] + 0.012, 0, 0, mix(-2.356, 2.356, full)), M.mul(scale(g.r * big * 0.45), M.pose(0, 0.75, 0)))) });
@@ -235,15 +236,17 @@ window.HOT_DRAW = (function () {
       v.dial = { x: (p[12] / n + 1) / 2 * v.w, y: (1 - p[13] / n) / 2 * v.h, r: g.r * big / (m.eye[2] - g.at[2]) / Math.tan(fov / 2) * v.h / 2 };
       R.solid(items, c); R.night(!!L.night);
     }
+    // How much is in view, top to bottom, before speed widens it
+    function angle(w, h) { return (h > w ? 78 : w / h > 2.4 ? 58 : 62) * Math.PI / 180; }
     function scale(k) { var m = M.make(); m[0] = m[5] = m[10] = k; return m; }
 
     function draw(s, views, o) {
       if (!land || R.lost) return; R.draws = R.triangles = 0;
       views.forEach(function (v) {
-        var x = Math.round(v.x * ratio), y = Math.round(v.y * ratio), w = Math.max(2, Math.round(v.w * ratio)), h = Math.max(2, Math.round(v.h * ratio)), t = s.trucks[v.truck], tall = h > w;
+        var x = Math.round(v.x * ratio), y = Math.round(v.y * ratio), w = Math.max(2, Math.round(v.w * ratio)), h = Math.max(2, Math.round(v.h * ratio)), t = s.trucks[v.truck];
         if (v.fly == null) v.fly = 1; if (v.fly < 1) v.fly = Math.min(1, v.fly + o.dt / FLY);
         var rush = o.calm ? 0 : clamp((t.v - 23) / 12, 0, 1); v.rush = (v.rush || 0) + (rush - (v.rush || 0)) * Math.min(1, o.dt * 3);
-        var fov = (tall ? 78 : w / h > 2.4 ? 54 : 62) * Math.PI / 180 * (1 + v.rush * 0.1), e = eye(s, v, o), c;
+        var fov = angle(w, h) * (1 + v.rush * 0.1), e = eye(s, v, o), c;
         lamps(s, v.truck); c = camera(e, w, h, fov, o.far || 520); R.window(x, y, w, h, land.look.sky); scene(s, c, e.inside ? v.truck : -1, o, v.truck); if (e.inside) cab(e, v, o, w, h, fov);
         v.inside = e.inside;
         // The mirror shows who's behind. It's the only place to see them.
