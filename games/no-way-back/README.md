@@ -24,7 +24,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
   - Just past a crest, it goes before you take off, since nobody can steer in the air
   - A truck that's less than 10 m short of it when it goes is already past the break
   - Online, a guest's own device opens it for them, so a slow connection doesn't shorten the warning
-- The co-driver calls bends, hills, jumps and rivers well ahead. Rocks, logs, elk and a falling road are called late
+- Two lights on the dash warn you: white for bends, red for everything else. Bends, hills, jumps and rivers light well ahead. Rocks, logs, elk and a falling road light late
 - Boost is fast and heats the engine. Overheat it and there's no boost for 6 seconds, but the truck drives as fast as ever
 - Close behind another truck you go 7% faster, and cool faster
 - Hitting a rock, falling in a hole or going over the edge costs about 3 seconds, and the road behind doesn't wait
@@ -50,7 +50,7 @@ It only falls on mountain stages.
 
 - Snow on the road, wherever it is, takes about a third off the tires' grip and 7% off the top speed
 - Foggy stages, the new night stages and the snow stages have reflective posts along both edges, pale on the left and amber on the right
-- The co-driver calls bends, hills, jumps and rivers just as early as in clear weather, however little you can see
+- The dash lights show bends, hills, jumps and rivers just as early as in clear weather, however little you can see
 - Computer drivers aren't bothered by what they can't see. Only the snow slows them
 - `air` in a look in `../../assets/3d/land.js` says how far you can see
 
@@ -107,7 +107,7 @@ Play together, then Host a game, gives a join code and an invite link. Everyone 
 
 The plate in the corner shows your place, the time since the start line to a tenth, and how far is left. When you're home, it stops at your time.
 
-The dash has two gauges: speed on the left, with the number inside, and engine heat on the right. `draw.js` draws both and leaves `v.dial`, where `game.js` writes the number. The co-driver's notes are on a GPS on the dash, seen through the top of the steering wheel: `draw.js` draws the case and leaves `v.gps`, and `game.js` lays the screen over it, tilting with the dash and cut to what shows inside the rim. The wheel only turns about 35 degrees, so its spokes stay mostly clear of the words. It shows the finish when nothing is coming up. Upright phones, small sideways ones and everything else each have their own sizes (`fit` in `cab()`), so that the wheel hides no gauge, no button covers the GPS, and its words are at least 12px. `play.js` checks that the wheel hides none of them when it's straight. At full lock it may cover a few. The speed gauge ends at 100 mph or 160 km/h, which are nearly the same, so one needle suits both.
+The dash has two gauges: speed on the left, with the number inside, and engine heat on the right. `draw.js` draws both and leaves `v.dial`, where `game.js` writes the number. Two warning lights sit between them, seen through the top of the steering wheel, like the ones on an old dash. The left one lights red with a picture of what's in the way or underfoot: a rock, a log, an elk, a jump, a river, ice, a steep hill, the road giving way, or being stuck. The right one lights white with the bend you're in or coming to, and with a flag for the last 200 metres or so. Off, each shows a faint picture. There are no words or distances, so a new kind of note needs an icon that reads on its own. `draw.js` draws the housings and leaves `v.lamps`, and `game.js` lays the lights over them, cut to what shows inside the wheel's rim. The wheel only turns about 35 degrees, so its spokes stay mostly clear of them. Upright phones, small sideways ones and everything else each have their own sizes (`fit` in `cab()`). `play.js` checks that the wheel hides neither light when it's straight, and that every note lights the right one. The speed gauge ends at 100 mph or 160 km/h, which are nearly the same, so one needle suits both.
 
 Speeds are in mph, and distances in feet and miles. The Units button on the start and pause screens changes them to km/h, meters and kilometers. It's remembered. The rules only use meters and seconds.
 
@@ -133,6 +133,7 @@ Speeds are in mph, and distances in feet and miles. The Units button on the star
 - `online.js`: four devices race a whole circuit over real connections, with a slow phone, lost messages, nonsense, and people leaving, coming back and joining late. Add `DELAY=150` for a slow network. `online-lib.js` is what it runs on
 - `pad.js`: the same page with a pretend controller
 - `scores.js`: being asked for initials once, races that end on the high score tables, and the tables' limits. A new or changed stage needs its line in `boards.json` in convoy-scores, with a `least` about 12% under the fastest scripted time
+- `canyon.js [days]`: canyon walls face the road and nothing shows through them, on every stage and a year of daily ones (20 seconds)
 - `models.js`, `sound.js`: every model is solid and faces the right way, and every sound plays and stops
 - `picture.js`: makes the front page's `picture.png` from real play
 
