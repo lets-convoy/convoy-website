@@ -93,13 +93,13 @@
 
   // One line at a time, the first time it matters. Short, so each fits on one row.
   var TIPS = {
-    start: 'Tap the sausages, then the grill', ready: 'It’s cooked! Tap it, then the truck', jeep: 'Jeeps are in a hurry. Feed them first', wagon: 'Wagons wait longer, but order two dishes',
+    start: 'Tap the sausages, then a burner', ready: 'It’s cooked! Tap it, then the truck', jeep: 'Jeeps are in a hurry. Feed them first', wagon: 'Wagons wait longer, but order two dishes',
     wood: 'The fire’s low. Chop wood, then feed it', corn: 'Corn needs shucking before the grill', trout: 'For trout, tap the creek and catch one', plates: 'Dirty plates! Pick them up and wash them',
     raccoon: 'A raccoon! Tap it to chase it off', wind: 'Wind moves the heat along the grill', rain: 'Rain! The fire needs more wood',
-    burnt: 'Burnt. Tap it to scrape it off', early: 'That’s still raw! It cools when you lift it', spat: 'Never serve it raw. They lose patience', noplates: 'No clean plates. Wash some at the tub', upright: 'Turn your phone upright for this one', sideways: 'Turn your phone sideways for this one'
+    burnt: 'Burnt. Tap it to scrape it off', bin: 'A full trash can brings a bear', bear: 'A bear! Tap the trash to empty it', early: 'That’s still raw! It cools when you lift it', spat: 'Never serve it raw. They lose patience', noplates: 'No clean plates. Wash some at the tub', upright: 'Turn your phone upright for this one', sideways: 'Turn your phone sideways for this one'
   };
   var PAIR = 'Rust: WASD and Space. Slate: arrows and Enter';
-  var KEYED = { start: 'Click the sausages, then the grill. Or run with WASD and press Space', raccoon: 'A raccoon! Click it, or run at it and press Space' };
+  var KEYED = { start: 'Click the sausages, then a burner. Or run with WASD and press Space', raccoon: 'A raccoon! Click it, or run at it and press Space' };
   function tip(name) { if (told[name]) return; told[name] = true; tips.push(name); if (tips.length > 3) tips.splice(1, 1); }
   function tell(dt) {
     if (tipFor > 0 && (tipFor -= dt) <= 0) $('tip').hidden = true;
@@ -129,7 +129,12 @@
       else if (t === 'ready') { SOUND.ready(); tip('ready'); }
       else if (t === 'burnt') { SOUND.toss(); puff(spot, 8, '#3C5361'); tip('burnt'); }
       else if (t === 'scraped') { SOUND.toss(); puff(spot, 4, '#3C5361'); }
-      else if (t === 'toss') { SOUND.toss(); puff(fire, 5, '#3C5361'); }
+      else if (t === 'toss') { SOUND.toss(); var can = D.point(s, { type: 'trash' }); puff(can, 4, '#3C5361'); tip('bin'); }
+      else if (t === 'emptied') { SOUND.splash(); pop('Emptied!', D.point(s, { type: 'trash' }), PLAIN); }
+      else if (t === 'bear') { SOUND.growl(); tips = tips.filter(function (n) { return n !== 'bin'; }); tipFor = Math.min(tipFor, 0.2); tip('bear'); }
+      else if (t === 'tipped') { SOUND.bang(); ui.shake = 1; puff(D.point(s, { type: 'trash' }), 14, '#8FA3AB'); }
+      else if (t === 'raid') { SOUND.growl(); ui.shake = 1; puff(D.point(s, { type: 'fire' }), 12, '#3C5361'); if (e.n) pop('The bear ate it all!', { x: L.x, y: L.grate - L.spot }, BAD); }
+      else if (t === 'swat') { SOUND.bang(); ui.shake = 1; var hit = s.cooks[e.cook]; pop('Oof!', D.point(s, { type: 'walk', x: hit.x, y: hit.y }), BAD); }
       else if (t === 'serve') { SOUND.serve(e.stage === 'ready'); pop((e.stage === 'ready' ? 'Just right +' : 'Crispy +') + e.points, truck); }
       else if (t === 'fed') { fedHere++; var k = s.slots[e.slot].truck; marks.push(k && k.orders.every(function (o) { return o.done !== 'crisp'; }) ? 2 : 1); SOUND.fed(); if (s.fed === 2) tip('plates'); }
       else if (t === 'convoy') pop('Whole convoy fed! +150', { x: L.x, y: L.grate - L.spot });
@@ -156,7 +161,10 @@
       var h = s.cooks[n] && s.cooks[n].hand; if (!h || state !== 'playing') return;
       if (h.kind === 'log') to.push({ type: 'fire' }); else if (h.kind === 'dirty') to.push({ type: 'wash' }); else if (!h.prepped) to.push({ type: 'board' });
       else if (h.plated) s.slots.forEach(function (_, i) { if (s.wants(i, h.food)) to.push({ type: 'truck', i: i }); }); else s.grill.forEach(function (g, i) { if (!g) to.push({ type: 'grill', i: i }); });
+      // Cooked food that nobody wants, and nowhere to put it down
+      if (h.kind === 'food' && h.prepped && !to.length) to.push({ type: 'trash' });
     });
+    if (s.bear && s.bear.state !== 'leaving' && s.trash && state === 'playing') to.push({ type: 'trash' });
     ui.hints = to;
   }
 
@@ -252,7 +260,7 @@
   function here() { begin(2, { two: true, mine: [0, 1], auto: [false, false], names: { 0: 'Rust', 1: 'Slate' } }); }
 
   room = window.CONVOY_ROOM({
-    game: 'camp-kitchen', name: 'Camp Kitchen', version: 2, most: 4, box: $('room'), colors: COLORS, computers: 'computer cook', place: 'cook', here: function () { SOUND.wake(); here(); },
+    game: 'camp-kitchen', name: 'Camp Kitchen', version: 3, most: 4, box: $('room'), colors: COLORS, computers: 'computer cook', place: 'cook', here: function () { SOUND.wake(); here(); },
     show: function (v) {
       SOUND.wake(); if (state === 'playing' || state === 'paused') stats('end', 'left'); END.drop(); net = null; two = false;
       if (state !== 'lobby') idle(); state = 'lobby'; show(v.title, v.note, { again: v.start && 'Start', leave: v.back }, v.part || 'room');

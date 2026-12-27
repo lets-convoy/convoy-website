@@ -6,6 +6,7 @@ window.BAD_ROAD_SIM = (function () {
   var CELL = 40, STEP = 1 / 120;
   var GRAVITY = 1500, TOP = 400, JUMP = 680, LAUNCH = 1010;
   var BASE = 54, WHEEL = 12.5, REACH = 20, TRAVEL = 12; // wheelbase, wheel radius, how far the wheels hang, how far they compress
+  var CLING = 5000;                                     // how hard a flying eagle's back holds a truck's wheels
   var SPRING = 230, DAMP = 11, TURN = 620;              // suspension, and how hard the body is to turn
   // The body as circles, relative to its middle: tail, cabin, nose.
   var BODY = [[-29, -4, 12], [-8, -13, 14], [29, -1, 11]];
@@ -147,7 +148,10 @@ window.BAD_ROAD_SIM = (function () {
             if (vn < 0) { t.hard = Math.max(t.hard, -vn); push(t, nx, ny, rx, ry, -vn * 0.85 / (1 + arm * arm / TURN)); }
           }
           // Drive along the surface. It acts at the middle of the truck, with a little squat, so nobody loops out.
-          var gx = -ny, gy = nx, speed = (t.vx - lu) * gx + (t.vy - lv) * gy, want = dir * top, most = (dir ? (dir * speed < 0 ? 2600 : 1250) : 1700) * (mudNow ? 0.8 : 1) * (world.grip || 1) * (s.slick || 1) / 2 * dt;
+          // An eagle's back holds on to a truck, on ice too, so holding a direction can't drive off it. Jumping lets go.
+          var riding = s.lift && s.lift.fly && !t.rising;
+          var gx = -ny, gy = nx, speed = (t.vx - lu) * gx + (t.vy - lv) * gy, want = riding ? 0 : dir * top;
+          var most = (riding ? CLING : (dir ? (dir * speed < 0 ? 2600 : 1250) : 1700) * (mudNow ? 0.8 : 1) * (world.grip || 1) * (s.slick || 1)) / 2 * dt;
           var gain = Math.max(-most, Math.min(most, (want - speed) * 0.5));
           t.vx += gx * gain; t.vy += gy * gain;
           t.w -= gain * 0.0028 * (dir || 0.4);

@@ -20,12 +20,27 @@ const SIZES = [['phone', 390, 760, 1], ['chat', 390, 600, 1], ['small', 320, 568
     const small = await E(() => { const s = KITCHEN_GAME.sim(), miss = []; for (const n of Object.keys(KITCHEN_SIM.MAPS[s.map].places)) { const q = KITCHEN_DRAW.point(s, { type: n }); for (const [x, y] of [[0, 0], [20, 0], [-20, 0], [0, -18]]) { const h = KITCHEN_DRAW.hit(s, Math.min(innerWidth - 2, Math.max(2, q.x + x)), q.y + y); if (h.type !== n) miss.push(n); } } return miss; }); if (small.length) say(name + ' hard to tap: ' + small);
     // One dish from crate to truck
     await at({ type: 'sausage' }); if (await kind() !== 'food') say(name + ' should be holding sausages');
+    // The flames are what people aim for. Food tapped there goes on the burner above, not up in smoke.
+    const flames = await E(() => { const L = KITCHEN_DRAW.where(); return { x: L.sx(2), y: L.ground - L.spot * 0.25 }; }); await tap(flames.x, flames.y); await E(() => KITCHEN_GAME.advance(2.5)); if (!await grill(2)) say(name + ' food tapped on the flames should go on the burner');
+    await E(() => { KITCHEN_GAME.sim().grill[2] = null; }); await at({ type: 'sausage' });
     await at({ type: 'grill', i: 1 }); if (!await grill(1)) say(name + ' sausages should be on the grill');
     await E(() => { const s = KITCHEN_GAME.sim(); s.grill[1].done = 0.6; }); await at({ type: 'grill', i: 1 }, 1); let h = await hand(); if (!h || h.plated || h.done > 0.5) say(name + ' lifting it early should leave it raw and cooler');
     await E(() => { while (!KITCHEN_GAME.sim().waiting(0)) KITCHEN_GAME.advance(0.2); }); const before = await E(() => KITCHEN_GAME.sim().slots[0].truck.patience); await at({ type: 'truck', i: 0 }, 2);
     if (await hand() || await E(b => b - KITCHEN_GAME.sim().slots[0].truck.patience, before) < 8) say(name + ' raw food should cost patience'); await E(() => KITCHEN_GAME.advance(0)); await p.screenshot({ path: `${out}/${name}-raw.png` });
     await E(() => { KITCHEN_GAME.sim().grill[2] = { food: 'sausage', done: 1.1, was: 'ready' }; }); await at({ type: 'grill', i: 2 }, 2); await at({ type: 'truck', i: 0 }, 2); if (!await E(() => KITCHEN_GAME.sim().fed)) say(name + ' should have fed a truck');
     await E(() => KITCHEN_GAME.advance(2)); await at({ type: 'truck', i: 0 }); if (await kind() !== 'dirty') say(name + ' should be holding a dirty plate'); await at({ type: 'wash' }, 4); if (await hand()) say(name + ' plate should be washed');
+    // Unwanted food goes in the trash. A full can brings a bear, and emptying it in time sends the bear off.
+    const binned = () => E(() => ({ n: KITCHEN_GAME.sim().trash, bear: KITCHEN_GAME.sim().bear && KITCHEN_GAME.sim().bear.state }));
+    await at({ type: 'sausage' }); await at({ type: 'trash' }, 3); if (await hand() || (await binned()).n !== 1) say(name + ' food should go in the trash');
+    await E(() => { KITCHEN_GAME.sim().trash = 3; }); await at({ type: 'sausage' }); await at({ type: 'trash' }, 2.2); if ((await binned()).bear !== 'eyes') say(name + ' a full can should bring a bear');
+    await E(() => KITCHEN_GAME.advance(0)); await p.screenshot({ path: `${out}/${name}-eyes.png` });
+    await at({ type: 'trash' }, 4.5); let t = await binned(); if (t.n || t.bear) say(name + ' emptying should send the bear off: ' + JSON.stringify(t));
+    // Left alone, it eats what's on the grill and flattens whoever is in the way
+    await E(() => { const s = KITCHEN_GAME.sim(), c = s.cooks[0], p = KITCHEN_SIM.MAPS[s.map].places.trash.stand; c.plan = []; c.x = p[0]; c.y = p[1]; s.grill[0] = { food: 'sausage', done: 0.2, was: 'raw' }; s.trash = 4; s.bear = Object.assign({ state: 'coming', t: 0, hit: 0 }, s.prowl()); KITCHEN_GAME.advance(1.2); });
+    if (!await E(() => KITCHEN_GAME.sim().cooks[0].down > 0)) say(name + ' the bear should swat the cook');
+    await p.screenshot({ path: `${out}/${name}-swat.png` }); await E(() => KITCHEN_GAME.advance(2)); await p.screenshot({ path: `${out}/${name}-bear.png` });
+    await E(() => KITCHEN_GAME.advance(6)); if (await grill(0) || (await binned()).bear) say(name + ' the bear should eat from the grill and leave');
+    await E(() => { KITCHEN_GAME.sim().cooks[0].down = 0; });
     await at({ type: 'wood' }, 4); await at({ type: 'fire' }, 3); if (await hand()) say(name + ' log should be on the fire');
     // The last convoy at its worst
     await E(() => { const s = KITCHEN_GAME.sim(); s.hungry = 1; s.convoy = 7; s.queue = s.queue.slice(-9); s.slots.forEach((x, i) => { x.truck = Object.assign(s.queue.shift(), { state: 'waiting' }); x.truck.patience *= [0.25, 0.8, 0.5][i]; x.dirty = i; }); s.fire = 66; s.wind = s.blow = 0.9; s.grill = [{ food: 'trout', done: 0.7, was: 'raw' }, { food: 'beans', done: 1.1, was: 'ready' }, { food: 'corn', done: 2.1, was: 'burnt' }, null]; s.rain = 6; s.wet = 1; s.raccoons = [{ id: 99, state: 'creeping', t: 1, side: -1, x: 1.4, y: KITCHEN_SIM.MAPS[s.map].fire.y + 1.8, food: null }]; s.cooks[0].hand = { kind: 'food', food: 'corn', prepped: true, done: 0, plated: false }; KITCHEN_GAME.advance(0.6); });
