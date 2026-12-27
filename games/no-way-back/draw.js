@@ -75,20 +75,20 @@ window.HOT_DRAW = (function () {
         // Steam, before it boils and much more after
         if ((t.boil || t.heat > 0.8) && t.down <= 0 && Math.random() < dt * (t.boil ? 26 : 9)) { var q = pose(t); puff(q.x + Math.sin(q.yaw) * 1.35 + (Math.random() - 0.5) * 0.7, q.y + 1.25, q.z - Math.cos(q.yaw) * 1.35 + (Math.random() - 0.5) * 0.7, t.boil ? 0.2 : 0.11, '#FBF6EA', 0.6, Math.sin(q.road) * t.v * 0.86, 1.3, -Math.cos(q.road) * t.v * 0.86, 0.7); }
       });
-      puffs = puffs.filter(function (p) { p.age += dt; var k = p.age / p.life; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r = p.r0 * (1 + k * 2.4); p.a = p.a0 * (1 - k); return k < 1; });
+      puffs = puffs.filter(function (p) { p.age += dt; var k = p.age / p.life; if (p.stone) p.vy -= 16 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (!p.stone) { p.r = p.r0 * (1 + k * 2.4); p.a = p.a0 * (1 - k); } return k < 1; });
     }
     // Dust along the edge where the road is going, and out of the places that drop away
     var smoke = 0;
     function falling(s, dt) {
       function cloud(d, x, r) { road.at(Math.max(1, d), at); puff(at.x + Math.cos(at.th) * x, at.y + 0.2, at.z + Math.sin(at.th) * x, r * (0.7 + Math.random() * 0.8), Math.random() < 0.25 ? land.look.steep : land.look.dust, 0.7, (Math.random() - 0.5) * 3, 2 + Math.random() * 3.5, (Math.random() - 0.5) * 3, 1.1 + Math.random() * 0.5); }
       var w = road.get('w', Math.max(0, s.front)); if (s.front > 0 && s.rush > 1 && s.trucks.some(function (t) { return Math.abs(t.s - s.front) < 230; })) for (smoke += dt * 34; smoke > 1; smoke--) cloud(s.front + (Math.random() - 0.6) * 14, (Math.random() - 0.5) * 2.4 * w, 1.1);
-      // Where a road is giving way: dust spurts from the cracks, then it billows up, and stones fly
+      // Where a road is giving way: dust spurts from the cracks, stones fly, and then it all billows up
       s.falls.forEach(function (f) {
         var a = 9; s.trucks.forEach(function (t) { var seen = t.saw && t.saw[f.i]; if (seen !== undefined && (s.players[t.i] || !s.players.length)) a = Math.min(a, s.time - seen); });
-        if (a > 1.6) return; var wide = road.get('w', f.s);
-        function over() { return f.side * (0.2 + Math.random()) * wide; }
-        for (var n = dt * (a < 0.3 ? 40 : 60 * (1.6 - a)) + Math.random(); n >= 1; n--) cloud(f.s + Math.random() * 24, over(), a < 0.3 ? 0.25 : 0.8);
-        for (n = dt * (a < 0.9 ? 45 : 0) + Math.random(); n >= 1; n--) { road.at(f.s + Math.random() * 24, at); var x = over(); puff(at.x + Math.cos(at.th) * x, at.y + 0.2, at.z + Math.sin(at.th) * x, 0.07 + Math.random() * 0.09, Math.random() < 0.5 ? '#22333F' : land.look.steep, 1, (Math.random() - 0.5) * 7, 4 + Math.random() * 6, (Math.random() - 0.5) * 7, 0.6); }
+        if (a > 1.7) return; var wide = road.get('w', f.s);
+        function over() { return f.side * (0.2 + Math.random() * 0.9) * wide; }
+        for (var n = dt * (a < 0.6 ? 18 : 36 * (1.7 - a)) + Math.random(); n >= 1; n--) cloud(f.s + Math.random() * 24, over(), a < 0.6 ? 0.25 : 0.75);
+        for (n = dt * (a < 0.9 ? 70 : 0) + Math.random(); n >= 1; n--) { road.at(f.s + Math.random() * 20, at); var x = over(), before = puffs.length; puff(at.x + Math.cos(at.th) * x, at.y + 0.3, at.z + Math.sin(at.th) * x, 0.14 + Math.random() * 0.24, Math.random() < 0.4 ? '#22333F' : land.look.steep, 1, (Math.random() - 0.5) * 6, 5 + Math.random() * 7, (Math.random() - 0.5) * 6, 0.9); if (puffs.length > before) puffs[before].stone = true; }
       });
     }
     function event(s, e) {
@@ -167,13 +167,16 @@ window.HOT_DRAW = (function () {
       if (seen !== undefined) return s.time - seen;
       return f.open && (!t || t.driver < 0 || t.s >= f.s) ? s.time - f.open + SIM.FALL.drop : -1; // Already behind them, or nobody's there to watch it go
     }
-    // Pieces of road on their way down. Each shudders and sags, then goes, the near ones first.
-    function pieces(list, a, f, out) {
+    // Pieces of road on their way down, the near ones first. Each buckles up with its far end in the air, which is what shows
+    // from a driver's seat, and then goes.
+    var HEAVE = 0.32;
+    function pieces(list, a, f, th, out) {
       list.forEach(function (p) {
-        var go = 0.12 + Math.max(0, p.i * road.ds - f.s) * 0.017 + p.h * 0.22, d = a - go, at = p.at, sink, pitch, roll;
-        if (d < 0) { var k = ease(a / go); sink = k * (0.04 + p.h * 0.14); pitch = p.j * 0.05 * k; roll = (p.h - 0.5) * 0.07 * k; }
-        else { sink = 0.18 + d * 1.6 + d * d * 11; pitch = p.j * (0.05 + d * 2.6); roll = (p.h - 0.5) * (0.07 + d * 3); }
-        if (sink < 15) out.push({ mesh: p.mesh, line: false, at: M.mul(M.pose(at[0], at[1] - sink, at[2], 0, pitch, roll), M.pose(-at[0], -at[1], -at[2], 0, 0, 0)) });
+        var go = 0.04 + Math.max(0, p.i * road.ds - f.s) * 0.016 + p.h * 0.2, d = a - go, at = p.at, up, pitch, roll, big = 0.5 + p.h;
+        if (d < 0) { var k = ease(a / go); up = -0.12 * p.h * k; pitch = p.j * 0.07 * k; roll = (p.h - 0.5) * 0.1 * k; }
+        else if (d < HEAVE) { var h = Math.sin(d / HEAVE * Math.PI / 2); up = h * big * 1.3; pitch = h * big * 0.75; roll = (p.h - 0.5) * 0.1 + p.j * h * 1.1; }
+        else { var q = d - HEAVE; up = big * 1.3 - q * 2 - q * q * 16; pitch = big * 0.75 + q * (1.5 + p.j * 4); roll = (p.h - 0.5) * 0.1 + p.j * (1.1 + q * 4); }
+        if (up > -15) out.push({ mesh: p.mesh, line: false, at: M.mul(M.pose(at[0], at[1] + up, at[2], th, pitch, roll), M.mul(M.pose(0, 0, 0, -th, 0, 0), M.pose(-at[0], -at[1], -at[2], 0, 0, 0))) });
       });
     }
     // A length of road: whole, or slab by slab once it's coming apart. How far gone each half is depends only on the rules' clock.
@@ -182,7 +185,7 @@ window.HOT_DRAW = (function () {
       for (var n = t.from; n < t.to; n++) [-1, 1].forEach(function (side) {
         var mid = (n + 0.5) * 8, h = Math.sin(n * 7.3 + side * 2.1), p = (s.front - mid + 5 + h * 2.5) / 24, b = land.slab(n, side);
         var f = falls.filter(function (f) { return f.side === side && mid > f.s && mid < f.to; })[0];
-        if (f) { var list = []; pieces(land.shard(n, side), age(s, f, who), f, list); Array.prototype.push.apply(out, list); Array.prototype.push.apply(under.inside, list); if (under.falls.indexOf(f) < 0) under.falls.push(f); return; }
+        if (f) { var list = []; pieces(land.shard(n, side), age(s, f, who), f, road.get('th', mid), list); Array.prototype.push.apply(out, list); Array.prototype.push.apply(under.inside, list); if (under.falls.indexOf(f) < 0) under.falls.push(f); return; }
         if (p <= 0) { out.push({ mesh: b.mesh, line: false }); return; } out.push({ mesh: b.pit, line: false }); if (p >= 1) return;
         var a = b.at; out.push({ mesh: b.mesh, line: false, at: M.mul(M.pose(a[0], a[1] - p * p * 11, a[2], 0, h * p * 0.7, side * p * (0.4 + h * 0.3)), M.pose(-a[0], -a[1], -a[2], 0, 0, 0)) });
       });

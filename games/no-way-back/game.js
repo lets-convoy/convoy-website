@@ -122,7 +122,7 @@
       v.gone.style.width = part(s.front) + '%'; v.rows.forEach(function (e, i) { e.style.left = part(s.trucks[i].s) + '%'; e.hidden = !!s.trucks[i].out; e.classList.toggle('friend', !!net && i !== v.truck && line.person(i)); });
       // The next thing on the road, a few seconds ahead. What's in the way is called late, and a fall only once it starts to go.
       // It takes over from a bend once you're in the bend, or if it comes first.
-      var n = null, hazard = null, reach = Math.max(70, t.v * 4.2); for (var i = 0; i < notes.length; i++) { var o = notes[i]; if (o.to < t.s || o.thing && o.thing.gone) continue; if (o.fall || o.thing) { if (!hazard && (o.fall ? t.saw[o.i] !== undefined : o.s - t.s < s.reach(t))) hazard = o; } else if (!n && o.s - t.s < reach) n = o; }
+      var n = null, hazard = null, reach = Math.max(70, t.v * 4.2); for (var i = 0; i < notes.length; i++) { var o = notes[i]; if (o.to < t.s || o.thing && o.thing.gone) continue; if (o.fall || o.thing) { if (o.fall ? t.saw[o.i] !== undefined && !(hazard && hazard.fall) : !hazard && o.s - t.s < s.reach(t)) hazard = o; } else if (!n && o.s - t.s < reach) n = o; }
       if (hazard && (!n || hazard.fall || n.s <= t.s || hazard.s < n.s)) n = hazard;
       if (t.stuck > 0) n = STUCK;
       if (t.home || t.out || s.over || t.down > 0 || s.time < 0) n = null;

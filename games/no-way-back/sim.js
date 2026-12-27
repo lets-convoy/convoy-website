@@ -19,7 +19,7 @@ window.HOT_SIM = (function () {
   // Half the road falls away in places, right in front of whoever gets there: `warn` seconds ahead of them at the speed they're going,
   // and never nearer than `near` metres. `drop` seconds later it's gone. A truck less than `spare` short of it when it goes is already
   // past the break. The other half always holds.
-  var FALL = { warn: 1.7, near: 28, drop: 0.8, spare: 10, long: 24, piece: 8, from: 0.25, blind: 60 };
+  var FALL = { warn: 1.9, near: 28, drop: 0.8, spare: 10, long: 24, piece: 8, from: 0.25, blind: 60 };
   var POINTS = [10, 8, 6, 4, 2]; // by place. Nothing for a truck that went down with the road
   // The other racers. pace: of top speed, bend: of the grip they dare to use, lapse: how often they get a bend wrong, ease: how much they wait for people who are behind, block: get in the way
   var RIVALS = [
@@ -218,9 +218,8 @@ window.HOT_SIM = (function () {
     // Half the road ahead is mud or sand, so keep to the better half
     for (d = 0; d < 12 + v * 1.6; d += 6) { var bad = r.half[Math.min(r.n - 1, Math.floor((t.s + d) / r.ds))]; if (bad) { x = -bad * clamp(-x * bad, w * 0.22, w - 1.2); break; } }
     // Half the road ahead is going
-    // Rivals know where. Anyone driving for a person only knows once they've seen it go.
-    var knows = t.driver < 0 || t.quiet || t.home;
-    for (i = 0; i < this.falls.length; i++) { o = this.falls[i]; if (o.to > t.s && o.s - t.s < 20 + v * 1.8 && (knows || t.saw[o.i] !== undefined)) { x = -o.side * (knows ? clamp(Math.abs(x) || 9, w * 0.42, w - 1.2) : Math.min(w * 0.42, w - 1.2)); break; } }
+    // Half the road ahead is going. Rivals react where anyone would see it go, so they lose as much swerving as you do.
+    for (i = 0; i < this.falls.length; i++) { o = this.falls[i]; if (o.to > t.s && o.from - t.s < this.reach(t)) { x = -o.side * clamp(-x * o.side, w * 0.42, w - 1.2); break; } }
     if (t.stuck) return { steer: Math.floor(this.time * 2.2 + t.i * 0.3) % 2 ? 1 : -1, gas: true, brake: false, push: false };
     var honk = false;
     for (i = 0; i < this.things.length; i++) {
