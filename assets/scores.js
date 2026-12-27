@@ -245,7 +245,7 @@ window.CONVOY_SCORES = (function () {
     add(name, m).then(function (a) {
       m.busy = false; b.textContent = 'Add my score';
       if (made !== m) return;
-      if (a.error) { part('said').textContent = a.error === 'name' ? 'Please pick different initials.' : 'The server couldn’t accept that score.'; return; }
+      if (a.error) { part('said').textContent = a.error === 'name' ? 'Please pick different initials.' : a.error === 'closed' ? 'This day’s table has closed.' : a.error === 'tries' ? 'That try already has a time on the table.' : 'The server couldn’t accept that score.'; return; }
       m.sent = a.answer || { waiting: true, best: m.post.value };
       box.querySelector('form').hidden = true; part('close').focus({ preventScroll: true });
       part('said').textContent = a.waiting ? WAITING : said(m.sent);
