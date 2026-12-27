@@ -37,10 +37,10 @@ It only falls on mountain stages.
 
 | Weather | Stages | What it does |
 | --- | --- | --- |
-| Morning fog | Rubicon Springs, Slate River | The road fades out about 100 to 120 m ahead, all stage long |
-| Cloud on the summit | Engineer Pass | A third of the way up, the mountains go first and then the road, down to about 100 m. It lifts near the end |
-| Night | Ophir Pass, Devils Garden, and as before Hagerman Pass, Crater Rim and Dusy Ershim | Headlights reach about 80 m |
-| Snow | Black Bear Pass, Red Cone, Mirror Lake, Hagerman Pass | Falling snow and haze, to about 135 to 180 m, or 100 m in Hagerman's blizzard |
+| Morning fog | Wet Sock Fork, Soggy Boot Crossing | The road fades out about 100 to 120 m ahead, all stage long |
+| Cloud on the summit | Surveyor’s Regret | A third of the way up, the mountains go first and then the road, down to about 100 m. It lifts near the end |
+| Night | Hot Brake Grade, Devils Garden, and as before Cold Coffee Pass, Crater Rim and Lantern Oil Trail | Headlights reach about 80 m |
+| Snow | Old Grumbler Pass, Frozen Mustache Hill, Mirror Lake, Cold Coffee Pass | Falling snow and haze, to about 135 to 180 m, or 100 m in Cold Coffee Pass's blizzard |
 
 - Snow on the road, wherever it is, takes about a third off the tires' grip and 7% off the top speed
 - Foggy stages, the new night stages and the snow stages have reflective posts along both edges, pale on the left and amber on the right
@@ -56,13 +56,19 @@ There is no chance in the rules. The same driving always gives the same race.
 
 | | Stages | What's different |
 | --- | --- | --- |
-| Home Roads | Cottonwood Creek, Elephant Hill, Rubicon Springs | Green hills, red rock hairpins, then fords, elk and wooden bridges. The one to learn on |
-| High Country | Imogene Pass, Engineer Pass, Ophir Pass | Steep climbs over bare summits, long drops, and loose rock |
-| High Water | Slate River, Medano Creek, Black Canyon | Rivers to cross, mud, wet sand, and a dark canyon |
-| Big Air | Fins and Things, Potato Salad Hill, Poison Spider Mesa | Bare rock, short steep hills, and gaps to jump |
-| Deep Winter | Red Cone, Mirror Lake, Hagerman Pass | Deep snow, ice, a lake with a crack to jump, and a pass in a blizzard at night |
+| Home Roads | Cottonwood Creek, Grandpa’s Staircase, Wet Sock Fork | Green hills, red rock hairpins, then fords, elk and wooden bridges. The one to learn on |
+| High Country | Nosebleed Notch, Surveyor’s Regret, Hot Brake Grade | Steep climbs over bare summits, long drops, and loose rock |
+| High Water | Soggy Boot Crossing, Quickbottom Wash, Black Canyon | Rivers to cross, mud, wet sand, and a dark canyon |
+| Big Air | Pancake Ridges, Potato Salad Hill, Scorpion’s Porch | Bare rock, short steep hills, and gaps to jump |
+| Deep Winter | Frozen Mustache Hill, Mirror Lake, Cold Coffee Pass | Deep snow, ice, a lake with a crack to jump, and a pass in a blizzard at night |
 | Fire Mountain | Cinder Hills, Devils Garden, Crater Rim | Black cinders, lava on both sides, gaps with lava in them, and falling ash |
-| The Long Haul | Glamis Dunes, Long Canyon, Black Bear Pass, Dusy Ershim | Four longer stages: dunes, canyon walls, a snowy pass, and a bit of everything by headlight |
+| The Long Haul | Glamis Dunes, Echo Gullet, Old Grumbler Pass, Lantern Oil Trail | Four longer stages: dunes, canyon walls, a snowy pass, and a bit of everything by headlight |
+| Canyon Country | Elephant Hill, Long Canyon, Fins and Things, Poison Spider Mesa | Real trails around Moab, Utah: rock steps, a long drop to the river, and jumps we added |
+| The San Juans | Imogene Pass, Engineer Pass, Ophir Pass, Black Bear Pass | Real passes in Colorado, mostly downhill, in sun, cloud, dark and snow |
+| Snow Line | Slate River, Red Cone, Hagerman Pass | Real Colorado roads: aspens and rivers, then deep snow, then a blizzard |
+| Granite and Sand | Medano Creek, Rubicon Springs, Dusy Ershim | Real trails: creek and sand by the dunes, a climb in fog, and the Sierra at night |
+
+The last four circuits follow the real trails, bend for bend, from public survey maps. [`track-credits.md`](../../track-credits.md) says where they come from and what we changed. Their `id`s end in `-trail`. The older stages that used those names were made up, and have new names but the same `id`s and score tables.
 
 A stage is a list of straights `S` and bends `B` in `stages.js`. `assets/3d/road.js` explains what a piece can have: its ground, width, bridge, gap, walls or drops. Its `look` is one of the landscapes in `assets/3d/land.js`. Saved bests and score tables go by a stage's `id`, so never change one, or the road of a stage that's live. `sharp: 2` makes crests that trucks fly off.
 
