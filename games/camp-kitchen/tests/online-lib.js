@@ -1,7 +1,7 @@
 // What the online tests share: a web server for the site, the service that connects devices, and devices to play on.
 const http = require('http'), fs = require('fs'), path = require('path'), chromium = require('playwright').chromium;
 const root = path.join(__dirname, '../../..'), TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
-const real = !!(process.env.PUBLIC || process.env.PLAY), PEER = 9132;
+const real = !!(process.env.PUBLIC || process.env.PLAY), PEER = +process.env.PEER || 9132;
 let browser, url, bad = 0;
 
 function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words); return ok; }
@@ -56,4 +56,8 @@ async function device(name, at, how) {
 
 async function finish() { console.log(bad ? bad + ' problems' : 'all ok'); await browser.close(); process.exit(bad ? 1 : 0); }
 
-module.exports = { start, device, check, until, wait, finish };
+// In the lobby, a guest says they're ready, and then the host can start.
+async function ready(p) { await until(p, () => !!document.getElementById('ready') && document.getElementById('ready').offsetWidth > 0 && document.getElementById('ready').textContent === 'Ready', p.label + ' can say they’re ready', 25000); await p.click('#ready'); }
+async function go(host) { await until(host, () => !document.getElementById('again').disabled, 'the host can start once everyone’s ready'); await host.click('#again'); }
+
+module.exports = { start, device, check, until, wait, ready, go, finish };

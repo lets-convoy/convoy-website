@@ -1,6 +1,6 @@
 // Four devices race over real WebRTC: node games/no-way-back/tests/online.js [folder for pictures]
 // Needs Playwright and `npm install peer`. PLAY, RELAY, PUBLIC and DELAY work as in ../../winch-out/tests/online.js.
-const { device, start, check, until, wait, finish } = require('./online-lib'), delay = +process.env.DELAY || 0, out = process.argv[2];
+const { device, start, check, until, wait, ready, go, finish } = require('./online-lib'), delay = +process.env.DELAY || 0, out = process.argv[2];
 const playing = () => HOT_GAME.state() === 'playing';
 (async function () {
   const { url } = await start(), host = await device('host');
@@ -12,7 +12,7 @@ const playing = () => HOT_GAME.state() === 'playing';
   const three = [host, one, two]; for (const p of three) await until(p, () => document.querySelectorAll('#crew li').length === 3, p.label + ' sees three drivers', 25000);
   // Vehicles and colors are picked in the lobby. Nobody gets the same color as someone else.
   await one.click('#pick button:nth-child(3)'); await one.click('#paint button:nth-child(1)'); await wait(600 + delay * 3); await snap(host, 'lobby'); await snap(two, 'lobby-phone'); await snap(one, 'lobby-guest');
-  await host.click('#again'); for (const p of three) await until(p, () => HOT_GAME.state() === 'playing' && HOT_GAME.sim().trucks.length === 5, p.label + ' starts');
+  for (const p of [one, two]) await ready(p); await go(host); for (const p of three) await until(p, () => HOT_GAME.state() === 'playing' && HOT_GAME.sim().trucks.length === 5, p.label + ' starts');
   const line = await Promise.all(three.map(p => p.evaluate(() => JSON.stringify(HOT_GAME.sim().trucks.map(t => [t.kind.id, t.paint]))))); check(new Set(line).size === 1, 'everyone sees the same trucks', line); check(await host.evaluate(() => HOT_GAME.sim().trucks[1].kind.id) === 'ochre', 'and the vehicle a guest picked in the lobby');
   check((await Promise.all(three.map(p => p.evaluate(() => HOT_GAME.my())))).join() === '0,1,2', 'each drives their own');
   for (const p of three) await until(p, () => HOT_GAME.sim().time > 0.5, p.label + ' is off the line', 20000);
@@ -58,7 +58,7 @@ const playing = () => HOT_GAME.state() === 'playing';
   for (const p of four) await until(p, () => HOT_GAME.state() === 'over', p.label + ' gets to the end', 190000); await wait(500); const table = await Promise.all(four.map(p => p.evaluate(() => JSON.stringify(HOT_GAME.homes())))); check(new Set(table).size === 1, 'with the same times for every stage', table); check(/overall|You won/.test(await one.innerText('#panel')), 'and the result'); await snap(host, 'over'); await snap(two, 'over-phone');
 
   // Back to the lobby for another, then the host goes
-  await wait(800); await host.click('#again'); await until(host, () => !document.getElementById('lobby').hidden && document.querySelectorAll('#crew li').length === 4, 'the host is back with the crew', 20000); await host.click('#again'); await until(two, () => HOT_GAME.state() === 'playing' && HOT_GAME.leg() === 0, 'a second circuit starts for everyone', 20000);
+  await wait(800); await host.click('#again'); await until(host, () => !document.getElementById('lobby').hidden && document.querySelectorAll('#crew li').length === 4, 'the host is back with the crew', 20000); for (const p of [one, two, late]) { await p.click('#again'); await ready(p); } await go(host); await until(two, () => HOT_GAME.state() === 'playing' && HOT_GAME.leg() === 0, 'a second circuit starts for everyone', 20000);
   await host.close(); await until(two, () => /lost/.test(document.getElementById('note').textContent), 'guests hear that the host has gone', 30000); await snap(two, 'lost-phone'); await two.tap('#leave'); check(await two.evaluate(() => HOT_GAME.state()) === 'menu', 'and get back to the menu');
   // Two on one keyboard still works
   const pair = await device('keyboard'); await pair.click('#together'); await pair.click('#here'); await until(pair, () => HOT_GAME.state() === 'playing' && HOT_GAME.views().length === 2, 'two race on one keyboard'); await pair.keyboard.press('Escape'); check(await pair.evaluate(() => HOT_GAME.state()) === 'paused', 'and can pause');

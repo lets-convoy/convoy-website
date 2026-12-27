@@ -1,6 +1,6 @@
 // Four devices cook together over real WebRTC: node games/camp-kitchen/tests/online.js [folder for pictures]
 // Needs Playwright and `npm install peer`. PLAY, RELAY, PUBLIC and DELAY work as in ../../winch-out/tests/online.js.
-const { device, start, check, until, wait, finish } = require('./online-lib'), delay = +process.env.DELAY || 0, out = process.argv[2];
+const { device, start, check, until, wait, ready, go, finish } = require('./online-lib'), delay = +process.env.DELAY || 0, out = process.argv[2];
 const G = () => window.KITCHEN_GAME;
 (async function () {
   const { url } = await start(), host = await device('host');
@@ -11,7 +11,7 @@ const G = () => window.KITCHEN_GAME;
   await two.tap('#together'); await two.fill('#code', code.toLowerCase()); await snap(two, 'choose-phone'); await two.tap('#join button');
   const all = [host, one, two]; for (const p of all) await until(p, () => document.querySelectorAll('#crew li').length === 3, p.label + ' sees three cooks', 25000);
   await host.click('#computer'); await until(one, () => document.querySelectorAll('#crew li').length === 4, 'guests see the computer cook'); await snap(host, 'lobby'); await snap(two, 'lobby-phone');
-  await host.click('#again'); for (const p of all) await until(p, () => KITCHEN_GAME.state() === 'playing' && KITCHEN_GAME.sim().cooks.length === 4, p.label + ' starts');
+  for (const p of [one, two]) await ready(p); await go(host); for (const p of all) await until(p, () => KITCHEN_GAME.state() === 'playing' && KITCHEN_GAME.sim().cooks.length === 4, p.label + ' starts');
   check((await Promise.all(all.map(p => p.evaluate(() => KITCHEN_GAME.sim().map)))).join() === 'tall,tall,tall', 'one upright phone gives everyone the upright camp');
 
   // A guest's own cook moves at once and never jumps
@@ -51,11 +51,11 @@ const G = () => window.KITCHEN_GAME;
   for (const p of four) await until(p, () => KITCHEN_GAME.state() === 'over', p.label + ' gets to the end', 260000); const ends = await sums(); check(new Set(ends).size === 1, 'everyone has the same result: ' + ends[0], ends); check((await Promise.all(four.map(p => p.evaluate(() => DOWN)))).every(n => !n), 'and no score went down on the way'); await wait(200); await snap(host, 'over'); await snap(two, 'over-phone');
 
   // Another round, then the host goes
-  await wait(800); await host.click('#again'); await until(host, () => !document.getElementById('lobby').hidden, 'the host is back with the crew'); await host.click('#again'); await until(two, () => KITCHEN_GAME.state() === 'playing' && KITCHEN_GAME.sim().time < 5, 'a second evening starts for everyone', 15000);
+  await wait(800); await host.click('#again'); await until(host, () => !document.getElementById('lobby').hidden, 'the host is back with the crew'); for (const p of [one, two, late]) { await p.click('#again'); await ready(p); } await go(host); await until(two, () => KITCHEN_GAME.state() === 'playing' && KITCHEN_GAME.sim().time < 5, 'a second evening starts for everyone', 15000);
   await host.close(); await until(two, () => /lost/.test(document.getElementById('note').textContent), 'guests hear that the host has gone', 30000); await snap(two, 'lost-phone'); await two.waitForTimeout(100);
   // Trail Crew opens the game in a frame, hosts through the hook, and a crewmate joins with the code it's given
   const camp = await device('camp'); await camp.evaluate(() => { TRAIL_CREW_HOOK.begin(1); TRAIL_CREW_HOOK.host(); }); await until(camp, () => TRAIL_CREW_HOOK.code().length === 6, 'the Trail Crew hook hosts and gives a code', 25000);
-  const mate = await device('mate', url + '?crew=1#join-' + await camp.evaluate(() => TRAIL_CREW_HOOK.code())); await until(camp, () => document.querySelectorAll('#crew li').length === 2, 'a crewmate joins with it', 25000); await camp.click('#again'); await until(mate, () => KITCHEN_GAME.state() === 'playing', 'and they cook together');
+  const mate = await device('mate', url + '?crew=1#join-' + await camp.evaluate(() => TRAIL_CREW_HOOK.code())); await until(camp, () => document.querySelectorAll('#crew li').length === 2, 'a crewmate joins with it', 25000); await ready(mate); await go(camp); await until(mate, () => KITCHEN_GAME.state() === 'playing', 'and they cook together');
   await camp.evaluate(() => { const s = KITCHEN_GAME.sim(); s.events.push({ type: 'fed', slot: 0, tip: 0 }); KITCHEN_GAME.advance(0.1); }); check(await camp.evaluate(() => TRAIL_CREW_HOOK.progress()) === 1, 'and the hook counts trucks fed'); await camp.close(); await mate.close();
   // Two on one keyboard
   const pair = await device('keyboard'); await pair.click('#together'); await pair.click('#here'); await wait(300); const x = () => pair.evaluate(() => KITCHEN_GAME.sim().cooks.map(c => c.x)); const a = await x(); await pair.keyboard.down('a'); await pair.keyboard.down('ArrowRight'); await wait(300); await pair.keyboard.up('a'); await pair.keyboard.up('ArrowRight'); const b = await x();

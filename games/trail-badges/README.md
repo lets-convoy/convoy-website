@@ -17,6 +17,8 @@ Alone against two computer players, 2 to 4 people passing one device around, or 
 
 ## Playing online
 
+One person hosts, and friends join by link or code. Friends press Ready in the lobby, and the host can start once they all have. The host can also remove someone there.
+
 The host's device runs the game. Guests send only what they want to do, and the host checks it against the rules. Each guest is sent only what they may see: their own hand, never anyone else's or the order of a deck. The host's device holds everything, so someone who inspected it could see it.
 
 A turn has 60 seconds, then it ends by itself. When someone leaves, or is away for more than 20 seconds, the computer plays for them, and they get their seat back when they return. If the host goes, the game ends.

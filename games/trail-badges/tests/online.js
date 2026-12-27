@@ -1,6 +1,6 @@
 // Three devices play a whole game over real WebRTC: node games/trail-badges/tests/online.js [folder for pictures]
 // Needs Playwright and `npm install peer`. PLAY, RELAY, PUBLIC and DELAY work as in ../../camp-kitchen/tests/online.js.
-const { device, start, check, until, wait, finish } = require('./online-lib'), out = process.argv[2];
+const { device, start, check, until, wait, ready, go, finish } = require('./online-lib'), out = process.argv[2];
 (async function () {
   const { url } = await start(), host = await device('host');
   const snap = async (p, n) => { if (out) await p.screenshot({ path: out + '/online-' + n + '.png' }); };
@@ -10,7 +10,7 @@ const { device, start, check, until, wait, finish } = require('./online-lib'), o
   await two.tap('#together'); await two.fill('#code', code.toLowerCase()); await two.tap('#join button');
   const all = [host, one, two]; for (const p of all) await until(p, () => document.querySelectorAll('#crew li').length === 3, p.label + ' sees three players', 25000);
   await host.click('#computer'); await until(one, () => document.querySelectorAll('#crew li').length === 4, 'guests see the computer'); await snap(two, 'lobby-phone');
-  await host.click('#again'); for (const p of all) await until(p, () => BADGES_GAME.state === 'playing' && BADGES_GAME.view.players.length === 4, p.label + ' starts');
+  for (const p of [one, two]) await ready(p); await go(host); for (const p of all) await until(p, () => BADGES_GAME.state === 'playing' && BADGES_GAME.view.players.length === 4, p.label + ' starts');
   await wait(1500); await snap(host, 'play'); await snap(two, 'play-phone');
 
   // Nobody is sent another player's hand, or the order of any deck
@@ -72,7 +72,7 @@ const { device, start, check, until, wait, finish } = require('./online-lib'), o
   for (const p of all) await p.evaluate(() => clearInterval(window.PLAY_ON));
 
   // Another game, then the host goes
-  await wait(800); await host.click('#again'); await until(host, () => !document.getElementById('lobby').hidden, 'the host is back with the others'); await host.click('#again'); await until(two, () => BADGES_GAME.state === 'playing' && BADGES_GAME.view.round === 1, 'a second game starts for everyone', 15000);
+  await wait(800); await host.click('#again'); await until(host, () => !document.getElementById('lobby').hidden, 'the host is back with the others'); for (const p of [one, two]) { await p.click('#again'); await ready(p); } await go(host); await until(two, () => BADGES_GAME.state === 'playing' && BADGES_GAME.view.round === 1, 'a second game starts for everyone', 15000);
   await host.close(); await until(two, () => /lost/.test(document.getElementById('note').textContent), 'guests hear that the host has gone', 30000); await snap(two, 'lost-phone');
   // Pass and play from the choices on a computer
   const pair = await device('keyboard'); await pair.click('#together'); await pair.click('#here'); await pair.click('#two'); await until(pair, () => BADGES_GAME.state === 'pass', 'the choices offer passing one screen around');

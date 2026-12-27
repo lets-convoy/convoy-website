@@ -16,7 +16,7 @@ The stick or arrow pad runs, A does the job you're next to, Menu pauses and B ca
 
 ## Playing online
 
-One person hosts, and friends join by link or code. The host's device runs the real game and sends the whole camp out about 12 times a second. A guest's own cook moves at once on their screen, and is corrected when the host's answer arrives (`Ahead` in `crew.js`). The first camp a guest hears about starts their game, and orders are repeated until the host has followed them, so no single message matters. When someone leaves or switches apps, the computer cooks for them, and they get the same cook back. New friends can take over a computer's cook. A device with several controllers gets a cook for each, so two people on a couch can cook with friends elsewhere. If the host goes, the game ends. If anyone's screen is upright, everyone gets the upright camp.
+One person hosts, and friends join by link or code. Friends press Ready in the lobby, and the host can start once they all have. The host can also remove someone there. The host's device runs the real game and sends the whole camp out about 12 times a second. A guest's own cook moves at once on their screen, and is corrected when the host's answer arrives (`Ahead` in `crew.js`). The first camp a guest hears about starts their game, and orders are repeated until the host has followed them, so no single message matters. When someone leaves or switches apps, the computer cooks for them, and they get the same cook back. New friends can take over a computer's cook. A device with several controllers gets a cook for each, so two people on a couch can cook with friends elsewhere. If the host goes, the game ends. If anyone's screen is upright, everyone gets the upright camp.
 
 ## High scores
 

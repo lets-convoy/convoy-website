@@ -58,6 +58,7 @@ var room = window.CONVOY_ROOM({
   version: 4,                    // raise it when your messages change, so old and new pages don't mix
   most: 4,                       // players, host included
   box: $('room'),                // an empty element in your panel. The choices and the lobby are built in it
+  go: $('again'),                // your Start button, held back until everyone's ready
   colors: COLORS,                // one for each place
   computers: 'computer cook',    // what can fill an empty place. Leave out for none
   place: 'cook',                 // what someone gets back when they return
@@ -75,12 +76,15 @@ var room = window.CONVOY_ROOM({
 **The course of a game:**
 
 1. `room.choose()` opens the choices: host, join, or this screen.
-2. The host presses Start, and your code calls `room.start()`. It answers with who has each place: a seat, or `null` for a computer. Place 0 is the host.
-3. The host sends with `room.tell(n, m)` to one place, or `room.send(m)` to everyone. Guests send to the host with `room.send(m)`.
-4. When a guest hears that a game has begun, it calls `room.playing(n)` with its own place.
-5. Both call `room.over()` at the end. The host goes back with `room.lobby()`.
+2. In the lobby, each guest presses Ready, and the host can remove anyone. Start stays off until every guest is ready.
+3. The host presses Start. If `room.ready()`, your code calls `room.start()`. It answers with who has each place: a seat, or `null` for a computer. Place 0 is the host.
+4. The host sends with `room.tell(n, m)` to one place, or `room.send(m)` to everyone. Guests send to the host with `room.send(m)`.
+5. When a guest hears that a game has begun, it calls `room.playing(n)` with its own place.
+6. Both call `room.over()` at the end. The host goes back with `room.lobby()`, and guests with `room.again()`. Give both a button for it: a guest who stays on the result isn't ready, so nobody can start.
 
 Call `room.beat(dt)` every frame, and `room.enter()` once when the page is ready: it follows invite links, and reopens a host's game after a reload.
+
+**Ready, and removing people.** `together.js` does all of it: the buttons, who's being waited for, and hearing about it when messages get lost. You pass your Start button as `go`, and check `room.ready()` before starting, because a key press can start a game too. Being ready lasts for one game. People on the same device are ready together, and computers always are. Someone removed can't come back in to that game from the same tab, but can from a new one, in case it was a mistake.
 
 **Several on one device.** With `couch`, a device gets a place for each of its controllers. `room.mine(n)` lists every place played where place `n` is, or the host's own if `n` is left out. A message from that device arrives as its first place, and `room.tell` to its other places sends nothing, so tell each device once which places are its own. `took` gets `extra` when the place is a second one on a device that's already there.
 
@@ -182,6 +186,7 @@ One game at a time, on its own branch. Trail Crew goes last: it's the oldest cop
 - `games/camp-kitchen/tests/online.js`: four devices over real connections, with lost messages, people leaving and coming back, nonsense messages, and the Trail Crew hook. `DELAY=150` slows it down.
 - `games/no-way-back/tests/online.js`: the same for `drivers.js`, in a race.
 - `games/camp-kitchen/tests/scores.js`: real evenings ending on the tables, a server without the table, no server at all, and the picture. It uses a stand-in for the server, or the real one with `PLAY=http://localhost:8099`.
+- `node assets/tests/lobby.js <folder>` checks the lobby in any game that uses `together.js`: Ready, and removing people.
 - `node assets/tests/stats-games.js` and `node assets/tests/offline.js` check every game.
 
 ## Driving in 3D

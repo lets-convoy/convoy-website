@@ -329,9 +329,13 @@
       box(-0.018, 0.018, -0.15, 0.0, -0.01, 0.01, col), cylZ(0.035, 0.045, 8, MIST));
   }
 
-  // The renderer draws the needle from `at`, at 225° - 270° * heat (counter-clockwise from +x).
-  function gaugeFace(at, r) {
-    var out = move(cylZ(r * 1.16, 0.02, 12, DARK), at[0], at[1], at[2] - 0.018);
+  // The two gauges on the dash, around the origin: how hot the engine is, and the speed with a mark at each step.
+  // The renderer places them and draws their needles, at 225° - 270° * how full (counter-clockwise from +x).
+  var GAUGE = 0.064;
+  // The GPS unit's case, one across and one high, so the drawing can stretch it to fit. The page writes its screen.
+  function gps() { return box(-0.5, 0.5, -0.5, 0.5, -0.03, 0, DARK); }
+  function gauge(steps) {
+    var at = [0, 0, 0], r = GAUGE, out = move(cylZ(r * 1.16, 0.02, 12, DARK), at[0], at[1], at[2] - 0.018);
     function ring(r0, r1, from, to, steps, col, z) {
       var m = mesh();
       for (var i = 0; i < steps; i++) {
@@ -344,8 +348,12 @@
       return to < from ? map(m, function (x, y, z) { return [x, y, z]; }, true) : m;
     }
     var D = Math.PI / 180;
+    out = merge(out, ring(0, r, 0, Math.PI * 2, 14, PALE, at[2] - 0.006));
+    if (steps) {
+      for (var n = 0; n <= steps; n++) { var a = (225 - 270 * n / steps) * D, big = n % 2 === 0, half = big ? 0.075 : 0.045; out = merge(out, ring(r * (big ? 0.66 : 0.76), r * 0.93, a + half, a - half, 1, NIGHT, at[2] - 0.004)); }
+      return out;
+    }
     return merge(out,
-      ring(0, r, 0, Math.PI * 2, 14, PALE, at[2] - 0.006),
       ring(r * 0.64, r * 0.92, 225 * D, 22.5 * D, 7, OCHRE, at[2] - 0.004),
       ring(r * 0.64, r * 0.92, 22.5 * D, -45 * D, 3, RED, at[2] - 0.004));
   }
@@ -370,13 +378,12 @@
       // A dark strip where the screen's rubber sits, and two resting wipers.
       box(-0.78, 0.78, t.belt - 0.06, t.belt + 0.005, zf - 0.04, zf + 0.03, DARK));
 
-    var gauge = { at: [EYE_X + 0.19, ey - 0.3, near + 0.028], r: 0.064 };
-    out = merge(out, gaugeFace(gauge.at, gauge.r));
-
+    // Where the gauges go: this far to each side of the eye, on a wide screen
+    var spot = { at: [EYE_X, ey - 0.3, near + 0.028], r: GAUGE, apart: 0.275 };
     var face = near;
-    // A strip of trim along the dash, split so it never runs behind the gauge.
+    // A strip of trim along the dash, split so it never runs behind the gauges.
     function trim(col, y0, y1) {
-      return merge(backPatch(-0.77, EYE_X + 0.09, y0, y1, face, col), backPatch(EYE_X + 0.29, 0.77, y0, y1, face, col));
+      return merge(backPatch(-0.77, EYE_X - 0.365, y0, y1, face, col), backPatch(EYE_X - 0.15, EYE_X + 0.15, y0, y1, face, col), backPatch(EYE_X + 0.365, 0.77, y0, y1, face, col));
     }
     if (name === 'rust') {
       // Painted steel, a grab bar, two round vents and a red fire extinguisher.
@@ -384,15 +391,15 @@
         beam([0.14, ey - 0.33, face + 0.05], [0.5, ey - 0.33, face + 0.05], 0.028, MIST),
         box(0.14, 0.17, ey - 0.345, ey - 0.315, face - 0.01, face + 0.06, MIST),
         box(0.47, 0.5, ey - 0.345, ey - 0.315, face - 0.01, face + 0.06, MIST),
-        move(cylZ(0.036, 0.03, 8, MIST), 0.65, ey - 0.33, face), move(cylZ(0.036, 0.03, 8, MIST), -0.55, ey - 0.33, face),
+        move(cylZ(0.036, 0.03, 8, MIST), 0.65, ey - 0.33, face), move(cylZ(0.036, 0.03, 8, MIST), -0.7, ey - 0.33, face),
         move(cyl(0.035, 0.14, 7, RED), 0.57, ey - 0.45, face + 0.04));
     } else if (name === 'slate') {
       // A long wooden strip and the road book: the tidy one.
       out = merge(out, trim(LOW, ey - 0.34, ey - 0.27),
         box(0.14, 0.44, topNear - 0.05, topNear + 0.004, near - 0.17, near - 0.04, CREAM),
         box(0.28, 0.3, topNear - 0.045, topNear + 0.008, near - 0.171, near - 0.039, RUST),
-        move(cylZ(0.022, 0.02, 7, PALE), -0.55, ey - 0.305, face + 0.005),
-        move(cylZ(0.022, 0.02, 7, PALE), -0.47, ey - 0.305, face + 0.005));
+        move(cylZ(0.022, 0.02, 7, PALE), -0.74, ey - 0.305, face + 0.005),
+        move(cylZ(0.022, 0.02, 7, PALE), -0.67, ey - 0.305, face + 0.005));
     } else if (name === 'ochre') {
       // Ochre stripe, a two-way radio and its mike.
       out = merge(out, trim(OCHRE, ey - 0.27, ey - 0.248),
@@ -418,7 +425,7 @@
         move(cyl(0.032, 0.07, 8, PALE), 0.45, topNear - 0.03, near - 0.09),
         box(0.475, 0.505, topNear - 0.012, topNear + 0.025, near - 0.1, near - 0.08, PALE));
     }
-    return { cab: out, eye: eye, gauge: gauge };
+    return { cab: out, eye: eye, gauge: spot };
   }
 
   function size(m) {
@@ -641,5 +648,5 @@
     return (cache.arch = out);
   }
 
-  window.CONVOY_MODELS = { truck: truck, flame: flame, thing: thing, arch: finish };
+  window.CONVOY_MODELS = { truck: truck, flame: flame, thing: thing, arch: finish, gauge: gauge, gps: gps };
 })();

@@ -55,7 +55,7 @@ async function playOut(pages) {
   await L.until(host, () => window.TRAIL_CREW_HOOK.code(), 'the host has a code', 20000);
   const guest = await open('?crew=2#join-' + await host.evaluate(() => window.TRAIL_CREW_HOOK.code()), 'friend');
   await L.until(host, () => BADGES_GAME.room.seats.length === 2, 'a friend joins straight from the address', 20000);
-  await host.click('#again');
+  await L.ready(guest); await L.go(host);
   await L.until(guest, () => BADGES_GAME.view && BADGES_GAME.state === 'playing', 'the friend is playing');
   check(await host.evaluate(() => BADGES_GAME.sim.players.length === 2), 'two people make a table of two');
   const both = await playOut([host, guest]);

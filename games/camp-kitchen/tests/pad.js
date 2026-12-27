@@ -1,6 +1,6 @@
 // Couch co-op with pretend controllers, on one screen and online: node games/camp-kitchen/tests/pad.js [folder for pictures]
 // Needs Playwright and `npm install peer`, like online.js.
-const { device, start, check, until, wait, finish } = require('./online-lib'), out = process.argv[2];
+const { device, start, check, until, wait, ready, go, finish } = require('./online-lib'), out = process.argv[2];
 function pretend() {
   window.PADS = [null, null, null, null];
   navigator.getGamepads = () => window.PADS;
@@ -50,7 +50,7 @@ function pretend() {
   await hit(guest, 0, 1); await hit(guest, 1, 0); await host.bringToFront();
   await until(host, () => document.querySelectorAll('#crew li').length === 4, 'the guest’s second controller gets a place too');
   await until(guest, () => /You, controller 2/.test(document.getElementById('crew').textContent), 'and the guest sees which are theirs'); await snap(guest, 'lobby-guest'); await snap(host, 'lobby-host');
-  await host.click('#again'); for (const d of [host, guest]) await until(d, () => KITCHEN_GAME.state() === 'playing' && KITCHEN_GAME.sim().cooks.length === 4, d.label + ' starts with four cooks', 25000);
+  await ready(guest); await go(host); for (const d of [host, guest]) await until(d, () => KITCHEN_GAME.state() === 'playing' && KITCHEN_GAME.sim().cooks.length === 4, d.label + ' starts with four cooks', 25000);
   check(await auto(host) === 'false,false,false,false', 'none of them a computer'); await wait(500);
   await apart(host, 0, 1, [0, 1], 'the host’s two cooks run their own ways', guest);
   await apart(guest, 0, 1, [2, 3], 'and so do the guest’s, on the host’s screen', host); await snap(guest, 'play-guest');

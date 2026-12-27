@@ -43,7 +43,7 @@ Trail Crew is played by a crew of up to four. If your game plays online, the oth
 ```
 
 - The others open your page at `#join-CODE`, so it must join straight from that address.
-- The starter still starts the game, from your lobby.
+- The starter still starts the game, from your lobby. If it uses `together.js`, everyone else has to press Ready first.
 - `progress` is only read on the starter's device, so count what the whole crew does there. The others are shown that count, and get their picture when the starter finishes.
 - Seat at least four.
 

@@ -94,7 +94,7 @@ Pick any vehicle in any of eight colors. Rivals drive the others, and never shar
 
 ## Racing online
 
-Play together, then Host a game, gives a join code and an invite link. Everyone picks a truck and color in the lobby, and the host picks the circuit. Two friends can drive the same vehicle, but never in the same color: whoever is first on the list gets it.
+Play together, then Host a game, gives a join code and an invite link. Everyone picks a truck and color in the lobby, and the host picks the circuit. Friends press Ready in the lobby, and the host can start once they all have. The host can also remove someone there. Two friends can drive the same vehicle, but never in the same color: whoever is first on the list gets it.
 
 - `../../assets/together.js` gets everyone into the game, and `../../assets/drivers.js` keeps the trucks and clocks together. [Shared files](../../docs/shared-files.md#everyone-drives-at-once-driversjs) explains both
 - Everyone drives their own truck on their own device, so steering never waits for the network. The host decides the rest: the breaking road, the rivals, what's been knocked over, who is home, and points
@@ -106,6 +106,8 @@ Play together, then Host a game, gives a join code and an invite link. Everyone 
 ## Clock and units
 
 The plate in the corner shows your place, the time since the start line to a tenth, and how far is left. When you're home, it stops at your time.
+
+The dash has two gauges: speed on the left, with the number inside, and engine heat on the right. `draw.js` draws both and leaves `v.dial`, where `game.js` writes the number. The co-driver's notes are on a GPS on the dash, seen through the top of the steering wheel: `draw.js` draws the case and leaves `v.gps`, and `game.js` lays the screen over it, tilting with the dash and cut to what shows inside the rim. The wheel only turns about 35 degrees, so its spokes stay mostly clear of the words. It shows the finish when nothing is coming up. Upright phones, small sideways ones and everything else each have their own sizes (`fit` in `cab()`), so that the wheel hides no gauge, no button covers the GPS, and its words are at least 12px. `play.js` checks that the wheel hides none of them when it's straight. At full lock it may cover a few. The speed gauge ends at 100 mph or 160 km/h, which are nearly the same, so one needle suits both.
 
 Speeds are in mph, and distances in feet and miles. The Units button on the start and pause screens changes them to km/h, meters and kilometers. It's remembered. The rules only use meters and seconds.
 
