@@ -5,13 +5,13 @@ window.SUPPLY_DRAW = (function () {
   'use strict';
   var DATA = window.SUPPLY_DATA, SIM = window.SUPPLY_SIM, DX = SIM.DX, DY = SIM.DY;
   var LOOKS = {
-    ophir: { sky: '#F3E6CB', far: '#8FA3AB', mid: '#3C5361', near: '#22333F', land: '#C98529', ground: ['#E0A23A', '#DB9C33'], road: '#F0CF92', edge: '#C98529', mark: '#A9672F', left: '#C98529', right: '#A9672F', band: '#7E4A26', stone: ['#8FA3AB', '#3C5361'], leaf: '#22333F', water: '#4F8597', shine: '#CFE0DF', bank: '#C98529', pale: '#FBF6EA' },
-    frost: { sky: '#DCE6EA', far: '#B3C4CC', mid: '#7F98A5', near: '#4F6976', land: '#C3D2D9', ground: ['#F1F5F6', '#E6EDF0'], road: '#CDBB9E', edge: '#A08B6C', mark: '#7A6447', left: '#B4C5CD', right: '#8DA2AD', band: '#5F7683', stone: ['#8FA3AB', '#3C5361'], leaf: '#2B4F4A', snow: true, water: '#5E93A8', shine: '#E6F2F4', bank: '#A9C3CE', pale: '#FFFFFF' },
-    coast: { sky: '#E3EDE2', far: '#A9C2BC', mid: '#6B958B', near: '#3B6A60', land: '#5FA3B0', ground: ['#A3BF70', '#9AB767'], road: '#EFDDAE', edge: '#7D9A50', mark: '#9C8347', left: '#B5884B', right: '#936A38', band: '#6B4A28', stone: ['#8FA3AB', '#3C5361'], leaf: '#2F5B45', water: '#3F8E9E', shine: '#D5EEEA', bank: '#EAD59A', shore: 0.17, pale: '#FBF6EA' }
+    ophir: { sky: '#F3E6CB', far: '#8FA3AB', mid: '#3C5361', near: '#22333F', land: '#C98529', ground: ['#E0A23A', '#DB9C33'], road: '#F0CF92', edge: '#C98529', mark: '#A9672F', mud: ['#A06A2C', '#87561F'], left: '#C98529', right: '#A9672F', band: '#7E4A26', stone: ['#8FA3AB', '#3C5361'], leaf: '#22333F', water: '#4F8597', shine: '#CFE0DF', bank: '#C98529', pale: '#FBF6EA' },
+    frost: { sky: '#DCE6EA', far: '#B3C4CC', mid: '#7F98A5', near: '#4F6976', land: '#C3D2D9', ground: ['#F1F5F6', '#E6EDF0'], road: '#CDBB9E', edge: '#A08B6C', mark: '#7A6447', mud: ['#A39684', '#8B7D6B'], left: '#B4C5CD', right: '#8DA2AD', band: '#5F7683', stone: ['#8FA3AB', '#3C5361'], leaf: '#2B4F4A', snow: true, water: '#5E93A8', shine: '#E6F2F4', bank: '#A9C3CE', pale: '#FFFFFF' },
+    coast: { sky: '#E3EDE2', far: '#A9C2BC', mid: '#6B958B', near: '#3B6A60', land: '#5FA3B0', ground: ['#A3BF70', '#9AB767'], road: '#EFDDAE', edge: '#7D9A50', mark: '#9C8347', mud: ['#846A41', '#6C5533'], left: '#B5884B', right: '#936A38', band: '#6B4A28', stone: ['#8FA3AB', '#3C5361'], leaf: '#2F5B45', water: '#3F8E9E', shine: '#D5EEEA', bank: '#EAD59A', shore: 0.17, pale: '#FBF6EA' }
   };
   var SKYLINE = [0, 0.35, 150, 1, 215, 0.72, 262, 0.86, 430, 0.1, 520, 0.5, 580, 0.36, 700, 0.8, 760, 0.6];
   var R = 0.56, UP = 36, INK = '#22333F', CREAM = '#FBF6EA', RED = '#A3352A', RUST = '#A9672F', GOLD = '#E0A23A';
-  var ctx, look = LOOKS.ophir, pass = 0, time = 0, sharp = 1, sprites = {}, lands = [], landRev = '';
+  var ctx, look = LOOKS.ophir, pass = 0, time = 0, sharp = 1, sprites = {}, lands = [];
 
   function hash(n) { return Math.abs(Math.sin(n * 12.9898 + 4.1) * 43758.5453) % 1; }
   function shade(hex, k) {
@@ -73,6 +73,7 @@ window.SUPPLY_DRAW = (function () {
     poly(shade(color, 0.78), [at(u1, v0, h0), at(u1, v1, h0), at(u1 - i, v1 - i, h1), at(u1 - i, v0 + i, h1)]);
     poly(shade(color, 1.16), [at(u0 + i, v0 + i, h1), at(u1 - i, v0 + i, h1), at(u1 - i, v1 - i, h1), at(u0 + i, v1 - i, h1)]);
   }
+  var SOLID = box;
   function gable(u0, v0, u1, v1, h0, h1, color, wall) { // The ridge runs along u.
     var m = (v0 + v1) / 2;
     poly(shade(color, 1.16), [at(u0, v0, h0), at(u1, v0, h0), at(u1, m, h1), at(u0, m, h1)]);
@@ -221,19 +222,24 @@ window.SUPPLY_DRAW = (function () {
     }
   };
 
-  // The bridge from the site to the far bank, as far as it has been built. done runs from 0 to the number of stages.
-  function bridge(done) {
+  // The bridge from the site to the far bank, as far as it has been built. done runs from 0 to 5. It goes back from the
+  // site, or toward the player if down is set.
+  function bridge(done, down) {
+    var flip = down ? -1 : 1;
+    function at(u, v, h) { return project(u, v * flip, h); }
+    function box(u0, v0, u1, v1, h0, h1, color) { SOLID(u0, down ? -v1 : v0, u1, down ? -v0 : v1, h0, h1, color); }
+    function order(list) { return down ? list.slice() : list.slice().reverse(); }
     function part(n) { return Math.max(0, Math.min(1, done - n)); }
     var i, W = 0.44, H = 0.18, far = -2.55, near = -0.45;
     var piers = [-0.95, -1.95];
-    piers.slice().reverse().forEach(function (v) {
+    order(piers).forEach(function (v) {
       if (part(0)) box(-0.54, v - 0.16, 0.54, v + 0.16, -0.22, -0.22 + 0.16 * part(0), '#8FA3AB');
       if (part(1)) box(-0.5, v - 0.1, 0.5, v + 0.1, -0.06, -0.06 + (H + 0.02) * part(1), '#C3D0D6');
     });
     var planks = Math.round(14 * part(2)), size = (near - far) / 14;
-    for (i = 13; i >= 14 - planks; i--) box(-W, far + size * (13 - i) , W, far + size * (14 - i) - 0.02, H - 0.05, H, i % 2 ? '#D6962F' : GOLD);
+    for (var k = 0; k < planks; k++) { i = down ? 14 - planks + k : 13 - k; box(-W, far + size * (13 - i) , W, far + size * (14 - i) - 0.02, H - 0.05, H, i % 2 ? '#D6962F' : GOLD); }
     var towers = part(3), high = 1.25 * towers;
-    piers.slice().reverse().forEach(function (v) {
+    order(piers).forEach(function (v) {
       if (!towers) return;
       [-0.52, 0.45].forEach(function (u) { box(u, v - 0.04, u + 0.07, v + 0.04, H, H + high, '#6F8894'); });
       if (towers === 1) box(-0.52, v - 0.03, 0.52, v + 0.03, H + high - 0.12, H + high, '#6F8894');
@@ -255,6 +261,7 @@ window.SUPPLY_DRAW = (function () {
   }
 
   // The other things to build stand on the site itself. While there is work left, so does a crane.
+  function parts(project) { return project === 'bridge' ? 5 : project === 'observatory' || project === 'lighthouse' ? 4 : 2; }
   function crane() {
     box(-0.42, -0.42, 0.42, 0.42, 0, 0.06, '#8FA3AB');
     lines(INK, 3, [[-24, -4, -24, -92], [-24, -84, 12, -92], [-24, -92, -33, -82]]); lines(INK, 1.4, [[-24, -92, 12, -92], [8, -92, 8, -72]]);
@@ -539,6 +546,7 @@ window.SUPPLY_DRAW = (function () {
 
   // Where the sign for the next tile stands: a little way in from the edge it shares with open land.
   function gate(s) {
+    if (s.region.tiles[s.tile() + 1].part) { var q = s.sites[s.tile()]; return project(q % s.W, (q / s.W) | 0); } // Nothing is locked: there is more to do here first.
     var i = s.tile() + 1, p = plot(s, i), at = s.region.tiles[i].at, mid = [(p[0] + p[2]) / 2, (p[1] + p[3]) / 2], by = null;
     s.region.tiles.forEach(function (t, n) { var dx = t.at[0] - at[0], dy = t.at[1] - at[1]; if (n < i && Math.abs(dx) + Math.abs(dy) === 1) by = by && by[0] + by[1] > dx + dy ? by : [dx, dy]; });
     return project(mid[0] + by[0] * (s.region.tileW / 2 - 2), mid[1] + by[1] * (s.region.tileH / 2 - 2), -0.8);
@@ -555,16 +563,16 @@ window.SUPPLY_DRAW = (function () {
   function shape4(s, i) { var p = plot(s, i); return { x0: (p[0] - p[3]) * 32 - 4, x1: (p[2] - p[1]) * 32 + 4, y0: (p[0] + p[1]) * 32 * R - 4, y1: (p[2] + p[3]) * 32 * R + 36 }; }
   // Draws the open tiles that are in sight, back to front, repainting any whose roads or neighbors changed.
   function grounds(s, seen) {
-    var rev = s.region.id + s.rev + '/' + sharp, stale = rev !== landRev, all = [];
-    landRev = rev;
-    s.region.tiles.forEach(function (t, i) { if (i <= s.tile()) all.push(i); });
+    var rev = s.region.id + s.rev + '/' + sharp, all = [];
+    s.region.tiles.forEach(function (t, i) { if (i <= s.tile() && !t.part) all.push(i); });
     all.sort(function (a, b) { var p = s.region.tiles[a].at, q = s.region.tiles[b].at; return p[0] + p[1] - q[0] - q[1]; }).forEach(function (i) {
       var b = shape4(s, i), l = lands[i];
       if (!seen(b.x0, b.y0, b.x1, b.y1)) { if (l && !l.away++) l.left = time; if (l && time - l.left > 20) { l.canvas.width = l.canvas.height = 0; lands[i] = null; } return; }
       if (!l) l = lands[i] = { canvas: document.createElement('canvas'), key: '', away: 0, left: 0 };
       l.away = 0;
-      if (stale || !l.key) {
-        var p = plot(s, i), key = s.region.id + s.tile() + '/' + sharp + '/' + s.W;
+      if (l.rev !== rev || !l.key) { // Kept for each one, as some are out of sight when things change.
+        l.rev = rev;
+        var p = plot(s, i), key = s.region.id + s.tile() + '/' + sharp + '/' + s.W + '/' + Object.keys(s.gravel).join();
         for (var y = p[1] - 1; y <= p[3]; y++) if (y >= 0 && y < s.H) key += s.links.slice((y * s.W + Math.max(0, p[0] - 1)) * 4, (y * s.W + Math.min(s.W, p[2] + 1)) * 4).join('');
         if (key !== l.key) { l.key = key; ground(s, i, l.canvas, b); }
       }
@@ -608,12 +616,24 @@ window.SUPPLY_DRAW = (function () {
         ctx.fillStyle = g === '~' || s.decks[c] ? look.water : look.ground[(x + y) % 2];
         ctx.fillRect(x - 0.01, y - 0.01, right ? 1.01 : 1.02, under ? 1.01 : 1.02);
       }
+      // Mud, in overlapping blots so that a patch has no corners.
+      if (look.mud) [[look.mud[0], 0.62, 1], [look.mud[1], 0.3, 7]].forEach(function (m) {
+        ctx.fillStyle = m[0];
+        for (n = 0; n < cells.length; n++) if ((c = cells[n]) >= 0 && s.ground[c] === 'm' && !s.locked(c)) {
+          ctx.beginPath(); ctx.ellipse(c % N + 0.5 + (hash(c * m[2]) - 0.5) * 0.3, ((c / N) | 0) + 0.5 + (hash(c * m[2] + 3) - 0.5) * 0.3, m[1], m[1] * 0.86, hash(c) * 3, 0, 7); ctx.fill();
+        }
+      });
       // The bank, on every side of the land that meets water.
       var shore = look.shore || 0.09;
       ctx.fillStyle = look.bank;
       for (n = 0; n < cells.length; n++) if ((c = cells[n]) >= 0 && s.ground[c] !== '~' && !s.decks[c] && !s.locked(c)) for (var e = 0; e < 4; e++) {
         var by = s.next(c, e), bx = c % N, bv = (c / N) | 0;
         if (by >= 0 && !s.locked(by) && (s.ground[by] === '~' || s.decks[by])) ctx.fillRect(e ? bx : bx + 1 - shore, e === 1 ? bv + 1 - shore : bv, e % 2 ? 1 : shore, e % 2 ? shore : 1);
+      }
+      // Where something will be built later on this land.
+      for (n = 0; n < cells.length; n++) if ((c = cells[n]) >= 0 && s.spot(c) === 'site' && !s.buildings[c]) {
+        ctx.fillStyle = look.pale; ctx.globalAlpha = 0.55; ctx.fillRect(c % N + 0.06, ((c / N) | 0) + 0.06, 0.88, 0.88); ctx.globalAlpha = 1;
+        ctx.strokeStyle = INK; ctx.lineWidth = 0.05; ctx.setLineDash([0.16, 0.12]); ctx.strokeRect(c % N + 0.1, ((c / N) | 0) + 0.1, 0.8, 0.8); ctx.setLineDash([]);
       }
       // Building plots.
       for (n = 0; n < cells.length; n++) if ((c = cells[n]) >= 0 && s.spot(c) && s.ground[c] === 'P') {
@@ -636,6 +656,13 @@ window.SUPPLY_DRAW = (function () {
           for (d = 0; d < 4; d++) if (s.link(c, d)) ctx.fillRect(x + DX[d] / 2 - (d % 2 ? l[1] / 2 : 0.03), y + DY[d] / 2 - (d % 2 ? 0.03 : l[1] / 2), d % 2 ? l[1] : 0.06, d % 2 ? 0.06 : l[1]);
         }
       });
+      // Mud over the road, with ruts in it, or gravel.
+      for (n = 0; n < cells.length; n++) if ((c = cells[n]) >= 0 && s.ground[c] === 'm' && s.isRoad(c)) {
+        var mx = c % N, my = (c / N) | 0;
+        if (s.gravel[c]) { for (var g1 = 0; g1 < 26; g1++) { ctx.fillStyle = g1 % 2 ? '#8FA3AB' : '#66808C'; ctx.fillRect(mx + 0.12 + hash(c + g1 * 7) * 0.72, my + 0.12 + hash(c * 3 + g1 * 5) * 0.72, 0.06, 0.06); } continue; }
+        ctx.globalAlpha = 0.75; ctx.strokeStyle = look.mud[0]; ctx.lineWidth = 0.8; ctx.beginPath(); lane(s, c, ctx); ctx.stroke(); ctx.globalAlpha = 1;
+        for (var g2 = 0; g2 < 4; g2++) { ctx.fillStyle = look.mud[1]; ctx.beginPath(); ctx.ellipse(mx + 0.2 + hash(c + g2 * 9) * 0.6, my + 0.2 + hash(c * 5 + g2 * 4) * 0.6, 0.13, 0.08, hash(c + g2) * 3, 0, 7); ctx.fill(); }
+      }
       for (n = 0; n < cells.length; n++) if ((c = cells[n]) >= 0 && s.isRoad(c) && !s.decks[c]) {
         var x = c % N + 0.5, y = ((c / N) | 0) + 0.5, one = [0, 1, 2, 3].filter(function (d) { return s.oneway(c, d); });
         ctx.strokeStyle = look.mark;
@@ -683,7 +710,7 @@ window.SUPPLY_DRAW = (function () {
   // o: view { x, y, k, dpr }, clock, tool, plus what is being pointed at or drawn (see game.js).
   // Changing maps changes the colors, so nothing kept from the last one will do.
   function wear(name) { if (look !== LOOKS[name]) { look = LOOKS[name]; fresh(); } }
-  function fresh() { sprites = {}; landRev = ''; lands.forEach(function (l) { if (l) l.key = ''; }); }
+  function fresh() { sprites = {}; lands.forEach(function (l) { if (l) l.key = ''; }); }
   function frame(context, s, o) {
     var v = o.view, S = v.k * v.dpr, items = [], c, N = s.W, sign = Math.max(1, 1 / v.k);
     ctx = context; wear(s.region.look); time = o.clock;
@@ -695,7 +722,8 @@ window.SUPPLY_DRAW = (function () {
     ctx.setTransform(S, 0, 0, S, v.x * v.dpr, v.y * v.dpr);
     // The next tile, where the plain begins and nearer: the rest of it is still behind the mountains.
     var next = s.tile() + 1, sky = (o.horizon - v.y) / v.k;
-    if (o.lock) { ctx.save(); ctx.beginPath(); ctx.rect(left, Math.max(top, sky), right - left, bottom - top); ctx.clip(); outline(s, next); ctx.restore(); }
+    var shut = o.lock && !s.region.tiles[next].part;
+    if (shut) { ctx.save(); ctx.beginPath(); ctx.rect(left, Math.max(top, sky), right - left, bottom - top); ctx.clip(); outline(s, next); ctx.restore(); }
     grounds(s, seen);
 
     // The river moves, and slow roads turn red.
@@ -716,9 +744,9 @@ window.SUPPLY_DRAW = (function () {
 
     function add(d, paint) { items.push({ d: d, paint: paint }); }
     function put(c, name, paint, dx) { var p = project(c % N + 0.5, ((c / N) | 0) + 0.5); ctx.save(); ctx.translate(p[0], p[1]); sprite(name, 40, 82, 26, function () { outlined(paint); }); ctx.restore(); }
-    for (c = 0; c < s.size; c++) if (s.ground[c] !== '.' && !s.locked(c) && near(project(c % N + 0.5, (c / N | 0) + 0.5), 90)) (function (c) {
+    for (c = 0; c < s.size; c++) if (s.ground[c] !== '.' && s.ground[c] !== 'm' && !s.locked(c) && near(project(c % N + 0.5, (c / N | 0) + 0.5), 90)) (function (c) {
       var g = s.ground[c], x = c % N, y = (c / N) | 0, art = g === '^' || g === 't' ? g : g === '-' ? (x % 3 ? 't' : '^') : s.buildings[c] ? s.buildings[c].kind : s.spot(c);
-      if (!ART[art] || art === 'site' && s.region.tiles[s.zone[c]].project !== 'bridge') return;
+      if (!ART[art] || art === 'site' && (!s.buildings[c] || s.region.tiles[s.siteOf(c)].project !== 'bridge')) return;
       add(x + y + 1, function () { put(c, art + (s.buildings[c] ? '' : Math.round(hash(c) * 3)), function () { ART[art](Math.round(hash(c) * 3) / 3); }); });
     })(c);
     // What is being built, and what has been.
@@ -727,10 +755,10 @@ window.SUPPLY_DRAW = (function () {
       if (i > s.tile()) return;
       if (!near(project(s.sites[i] % N, (s.sites[i] / N) | 0), 190)) return;
       var x = s.sites[i] % N, y = (s.sites[i] / N) | 0, mark = Math.round(o.built[i] * 28) / 28, tower = PROJECTS[t.project];
-      add(tower ? x + y + 1 : x + y - 0.5, function () {
+      add(tower ? x + y + 1 : t.down ? x + y + 1.1 : x + y - 0.5, function () {
         var p = project(x + 0.5, y + 0.5); ctx.save(); ctx.translate(p[0], p[1]);
         if (tower) sprite(t.project + mark, 50, 125, 40, function () { outlined(function () { tower(mark); }); });
-        else if (mark) sprite('bridge' + mark, 110, 125, 50, function () { outlined(function () { bridge(mark); }); });
+        else if (mark) sprite('bridge' + mark + !!t.down, 110, 125, 90, function () { outlined(function () { bridge(mark, t.down); }); });
         ctx.restore();
       });
       if (tower === lighthouse && mark === 4) lit = project(x + 0.5, y + 0.5, 2.22);
@@ -739,7 +767,7 @@ window.SUPPLY_DRAW = (function () {
     o.trucks.forEach(function (t) {
       if (!near(project(t.u, t.v), 40)) return;
       var h = t.h || 0, d = t.d || t.u + t.v, c = (t.v | 0) * N + (t.u | 0), top = s.over[c];
-      if (s.decks[c]) { var pier = s.sites[0] % N + ((s.sites[0] / N) | 0); h = 0.18; d = pier - 0.45 + (t.v % N) * 0.001; }
+      if (s.decks[c]) { var on = s.decks[c] - 1, pier = s.sites[on] % N + ((s.sites[on] / N) | 0); h = 0.18; d = pier + (s.region.tiles[on].down ? 1.15 : -0.45) + (t.v % N) * 0.001; }
       if (top) {
         var fu = t.u % 1 - 0.5, fv = t.v % 1 - 0.5, alongX = Math.abs(Math.cos(t.angle)) > 0.7, mid = c % N + ((c / N) | 0) + 1;
         if (alongX === (top === 1)) { h = hump(alongX ? fu : fv); d = mid + 0.05 + (fu + fv) * 0.1; }
@@ -774,7 +802,7 @@ window.SUPPLY_DRAW = (function () {
     if (o.above) o.above(ctx, s);
 
     // The next tile, still locked. The sign is on the part nearest the land that is open.
-    if (o.lock) {
+    if (shut) {
       var m = gate(s);
       ctx.save(); ctx.translate(m[0], m[1]); ctx.scale(sign * 1.5, sign * 1.5);
       disc(INK, 0, 0, 17); lines(CREAM, 2.6, [[-4.5, -1, -4.5, -6, -2.500, -9, 2.500, -9, 4.5, -6, 4.5, -1]]); shape(CREAM, [-7.5, -2, 7.5, -2, 7.5, 9, -7.5, 9]); disc(INK, 0, 3, 1.9);
@@ -806,7 +834,7 @@ window.SUPPLY_DRAW = (function () {
   }
 
   return {
-    LOOKS: LOOKS, RATIO: R, project: project, frame: frame, wear: wear, backdrop: backdrop, icon: icon, bounds: bounds, plot: plot, gate: gate, hash: hash, bubble: bubble,
+    LOOKS: LOOKS, RATIO: R, parts: parts, project: project, frame: frame, wear: wear, backdrop: backdrop, icon: icon, bounds: bounds, plot: plot, gate: gate, hash: hash, bubble: bubble,
     tile: function (c, N) { var x = c % N, y = (c / N) | 0; return [project(x, y), project(x + 1, y), project(x + 1, y + 1), project(x, y + 1)]; },
     // How finely to draw what is kept: call once a zoom has settled.
     sharpen: function (n) { n = Math.min(3.2, Math.max(0.5, n)); if (Math.abs(n - sharp) < 0.01) return; sharp = n; sprites = {}; },

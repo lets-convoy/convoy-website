@@ -72,4 +72,25 @@ var moved = {}; Object.keys(old.buildings).forEach(function (c) { moved[thin(c)]
 s = SIM.load(JSON.stringify(old)); ok(s && s.tile() === 3 && s.region.tiles.length === 5 && s.made.clay === 0, 'a game saved halfway before the land grew still opens');
 old.stage = DATA.REGIONS[1].stages.length; old.won = 900; s = SIM.load(JSON.stringify(old));
 ok(s && s.tile() === 4 && s.won === 900 && s.buildings[s.site], 'and a finished one gets new land');
+
+// Mud, gravel, bridges, orders and trucks moving on.
+function time(s, from, to, good) { s.addTruck(from, to, good); var n = s.tick; while (!s.events.some(function (e) { return e.type === 'drop' && e.cell === to; }) && s.tick - n < 9000) s.step(); return s.tick - n; }
+function haul(change) { var s = world(); s.build('quarry', at(s, 9, 10)); var line = B.road(s, '9,10 9,9 8,9 8,6 9,6 9,3 5,3'); if (change) change(s, line); s.site = s.sites[0]; return time(s, line[0], s.site, 'stone'); }
+function mire(s, line) { s.ground = s.ground.split('').map(function (g, c) { return g === '.' && line.indexOf(c) >= 0 ? 'm' : g; }).join(''); s.fields = {}; }
+var dry = haul(), wet = haul(mire), laid = haul(function (s, line) { mire(s, line); s.loads = function () { return 99; }; s.pave(line[2]); });
+ok(wet > dry * 1.5, 'mud slows trucks down (' + wet + ' steps, against ' + dry + ')'); ok(laid === dry, 'and gravel puts that right');
+DATA.REGIONS.forEach(function (r) {
+  s = new SIM.Sim(r, begin + 7); while (!s.spans.length || s.tile() < 7) finish(s);
+  s.spans.forEach(function (p) { s.direct(p.cells); s.turn(p.cells[1]); });
+  ok(s.spans.every(function (p) { return p.cells.every(function (c, i) { return !i || s.link(p.cells[i - 1], p.d) === 1 && s.link(c, (p.d + 2) % 4) === 1; }); }), r.name + ': ' + s.spans.length + ' bridges, and they stay two-way');
+  while (s.tile() < 16) finish(s);
+  ok(s.region.tiles.filter(function (t) { return t.kind === 'town'; }).length && s.region.tiles.filter(function (t) { return t.part; }).length > 2, 'and towns with more than one project');
+});
+s = world(0); while (s.tile() < 3) finish(s); finish(s); finish(s); // The town hall takes an order.
+var hall = s.buildings[s.sites[3]], w = s.wants(hall), had = s.fleet(); hall.stock[w.good] += w.need; s.made[w.good] += w.need; s.step();
+ok(s.fleet() === had + w.trucks && s.wants(hall).need > w.need, 'an order gives trucks, and the next one is bigger');
+s = world(1); s.build('quarry', at(s, 9, 10)); B.road(s, '9,10 9,9 8,9 8,6 9,6 9,3 5,3'); for (i = 0; i < 6; i++) s.addTruck(at(s, 9, 10), s.site, 'stone');
+while (!s.tile()) { for (i = 0; i < 6 && s.free(); i++) s.addTruck(at(s, 9, 10), s.site, 'stone'); finish(s); }
+ok(!s.moveOn().n, 'trucks have nowhere to go on to without a road'); s.draw([at(s, 9, 10)].concat(s.trace(at(s, 9, 10), s.site)));
+var offer = s.moveOn(); s.moveOn(true); ok(offer.n > 0 && s.trucks.filter(function (t) { return t.to === s.site; }).length === offer.n && !s.moveOn().n, 'and go on once there is one (' + offer.n + ')');
 console.log(bad ? 'FAIL ' + bad : 'all fine'); process.exitCode = bad ? 1 : 0;

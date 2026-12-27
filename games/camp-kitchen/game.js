@@ -7,7 +7,7 @@
   var PAD = window.CONVOY_PAD;
   var HELPER = { think: 0.9, ahead: false }; // The helper is an average cook, so you still have to work
   var s = null, state = 'menu', crew = 1, last = 0, owed = 0, endedAt = 0, endIn = 0, tipFor = 0, tips = [], told = {}, held = {}, helperIn = [], stepIn = 0, nagIn = 0;
-  var ui = { time: 0, mine: [0], names: {}, pops: [], puffs: [], tarp: 0, shake: 0, calm: false, playing: false, hints: [] };
+  var ui = { time: 0, mine: [0], names: {}, pops: [], puffs: [], shake: 0, calm: false, playing: false, hints: [] };
 
   // Who runs each cook: auto is the computer, by itself or standing in for someone. net is what an online game keeps track of:
   // the host has { ev, tick, send, heard, since }, and a guest has { ahead, resend }.
@@ -61,7 +61,7 @@
     $('couch').hidden = state === 'over' || n >= 4;
     if (state === 'menu' || state === 'over' && !net && !two) { text('again', n > 1 ? 'Cook together' : 'Cook alone'); $('helper').hidden = n >= 4; }
   }
-  function idle() { s = new SIM.Sim(5, { map: shapeOf() }); auto = []; ui.mine = [0]; ui.names = {}; ui.hints = []; ui.pops = []; ui.puffs = []; ui.tarp = ui.shake = 0; $('tip').hidden = true; tipFor = 0; tips = []; peek = false; SOUND.quiet(); root.classList.add('menu'); resize(); }
+  function idle() { s = new SIM.Sim(5, { map: shapeOf() }); auto = []; ui.mine = [0]; ui.names = {}; ui.hints = []; ui.pops = []; ui.puffs = []; ui.shake = 0; $('tip').hidden = true; tipFor = 0; tips = []; peek = false; SOUND.quiet(); root.classList.add('menu'); resize(); }
   function menu() {
     if (state !== 'menu') stats('end', 'left');
     END.drop(); state = 'menu'; two = false; net = null; tidy(); idle();
@@ -72,7 +72,7 @@
     o = o || {}; crew = cooks; two = !!o.two;
     s = new SIM.Sim(Math.floor(Math.random() * 4294967296), { cooks: crew, map: o.map || shapeOf() }); s.follow = guest();
     auto = o.auto || s.cooks.map(function (_, i) { return i > 0; }); ui.mine = o.mine || [0]; label(crew); sticks = []; joinWait = 0;
-    told = {}; tips = []; endIn = 0; held = {}; confirmed = 0; marks = []; moment = null; lookIn = 0; helperIn = [1, 0.5, 1, 1.5]; ui.pops = []; ui.puffs = []; ui.tarp = ui.shake = 0; $('tip').hidden = true; tipFor = 0; root.classList.remove('menu');
+    told = {}; tips = []; endIn = 0; held = {}; confirmed = 0; marks = []; moment = null; lookIn = 0; helperIn = [1, 0.5, 1, 1.5]; ui.pops = []; ui.puffs = []; ui.shake = 0; $('tip').hidden = true; tipFor = 0; root.classList.remove('menu');
     var box = document.querySelector('dialog.scores'); if (box && box.open) box.close();
     resume(); last = owed = 0; resize(); hud(); tip('start');
     // The score server listens from the start, so someone who comes in halfway has no table to be on.
@@ -119,7 +119,7 @@
   var TIPS = {
     start: 'Tap the sausages, then a burner', ready: 'It’s cooked! Tap it, then the truck', jeep: 'Jeeps are in a hurry. Feed them first', wagon: 'Wagons wait longer, but order two dishes',
     wood: 'The fire’s low. Chop wood, then feed it', corn: 'Corn needs shucking before the grill', trout: 'For trout, tap the creek and catch one', plates: 'Dirty plates! Pick them up and wash them',
-    raccoon: 'A raccoon! Tap it to chase it off', wind: 'Wind moves the heat along the grill', rain: 'Rain! The fire needs more wood',
+    raccoon: 'A raccoon! Tap it to chase it off', wind: 'Wind! Raw food cooks faster on the side it blows to',
     burnt: 'Burnt. Tap it to scrape it off', bin: 'A full trash can brings a bear', bear: 'A bear! Tap the trash to empty it', early: 'That’s still raw! It cools when you lift it', spat: 'Never serve it raw. They lose patience', noplates: 'No clean plates. Wash some at the tub', upright: 'Turn your phone upright for this one', sideways: 'Turn your phone sideways for this one'
   };
   var PAIR = 'Rust: WASD and Space. Slate: arrows and Enter';
@@ -167,9 +167,7 @@
       else if (t === 'hungry') { marks.push(0); SOUND.hungry(); ui.shake = 1; pop('Left hungry', truck, BAD); }
       else if (t === 'stoke') { SOUND.log(); puff(fire, 8, '#E0A23A'); }
       else if (t === 'low') tip('wood');
-      else if (t === 'tarp') SOUND.tarp();
-      else if (t === 'scorched') { SOUND.scorch(); ui.shake = 1; puff(fire, 22, '#3C5361'); pop('The tarp caught fire!', { x: L.x, y: L.grate - L.spot }, BAD); }
-      else if (t === 'rain' || t === 'wind') tip(t); else if (t === 'eyes') tip('raccoon');
+      else if (t === 'wind') tip(t); else if (t === 'eyes') tip('raccoon');
       else if (t === 'spark') SOUND.scorch();
       else if (t === 'stamped') { SOUND.toss(); var at = D.point(s, { type: e.at }); puff(at, 7, '#8FA3AB'); pop('+15', at); }
       else if (t === 'shoo') { SOUND.bang(); var p = D.point(s, { type: 'walk', x: e.x, y: e.y }); pop('Shoo! +25', p); puff(p, 5, '#C9A26B'); }
@@ -332,7 +330,7 @@
       var from = spots(p); p.map = 'wide'; var to = spots(p);
       p.cooks.concat(p.raccoons).forEach(function (c) { var n = 0; from.forEach(function (q, i) { if (Math.hypot(q.x - c.x, q.y - c.y) < Math.hypot(from[n].x - c.x, from[n].y - c.y)) n = i; }); c.x = to[n].x + (c.x - from[n].x) * 0.6; c.y = to[n].y + (c.y - from[n].y) * 0.4; });
     }
-    return D.photo(p, { time: moment ? moment.time : 0, calm: true, mine: [], names: {}, pops: [], puffs: [], hints: [], tarp: p.tarp ? 1 : 0, shake: 0, playing: false }, 1200, 490);
+    return D.photo(p, { time: moment ? moment.time : 0, calm: true, mine: [], names: {}, pops: [], puffs: [], hints: [], shake: 0, playing: false }, 1200, 490);
   }
   function say(words) { tips.unshift(words); if (tipFor > 0.2) tipFor = 0.2; }
   // "On this screen": a cook for each controller, or else two on one keyboard
@@ -341,7 +339,7 @@
   function places() { var mine = room.mine(); if (mine.length && String(mine) !== String(ui.mine)) { ui.mine = mine; label(crew); sticks = []; } }
 
   room = window.CONVOY_ROOM({
-    game: 'camp-kitchen', name: 'Camp Kitchen', version: 4, most: 4, box: $('room'), colors: COLORS, computers: 'computer cook', place: 'cook', here: function () { SOUND.wake(); here(); }, couch: couch,
+    game: 'camp-kitchen', name: 'Camp Kitchen', version: 5, most: 4, box: $('room'), colors: COLORS, computers: 'computer cook', place: 'cook', here: function () { SOUND.wake(); here(); }, couch: couch,
     show: function (v) {
       SOUND.wake(); if (state === 'playing' || state === 'paused') stats('end', 'left'); END.drop(); net = null; two = false;
       if (state !== 'lobby') idle(); state = 'lobby'; show(v.title, v.note, { again: v.start && 'Start', leave: v.back }, v.part || 'room');
@@ -415,13 +413,12 @@
     if (net && room.hosting) net.ev = net.ev.concat(s.events).slice(-40);
     if (joinWait > 0 && (joinWait -= dt) <= 0 && couch() > ui.mine.length) say(net ? 'No free cook. They join next evening' : 'Start over to bring them in');
     react(); tell(dt); watch(dt);
-    ui.tarp += Math.max(-dt * 5, Math.min(dt * 5, (s.tarp ? 1 : 0) - ui.tarp)); ui.shake = still.matches ? 0 : Math.max(0, ui.shake - dt * 2);
+    ui.shake = still.matches ? 0 : Math.max(0, ui.shake - dt * 2);
     var c = s.cooks[me()], L = D.where(); if (c.moving && (stepIn -= dt) <= 0) { stepIn = 0.17; SOUND.step(); puff(D.point(s, { type: 'walk', x: c.x, y: c.y }), 1, '#9A6E38'); }
     if (c.need > 0.3 && !c.moving && (stepIn -= dt) <= 0) { stepIn = 0.32; SOUND.chop(); }
     // Anyone about to leave keeps honking
     if ((nagIn -= dt) <= 0) { nagIn = 2.4; s.slots.some(function (x) { var k = x.truck; if (leaving(k)) { SOUND.honk(k.kind); return true; } return false; }); }
     if (Math.random() < dt * (1 + s.fire / 30)) puff({ x: L.x + s.wind * L.spot, y: L.grate - L.spot * 0.2 }, 1);
-    if (s.scorch > 0 && Math.random() < dt * 20) puff({ x: L.x + (Math.random() - 0.5) * L.spot * 3, y: L.grate - L.spot * 1.1 }, 1, '#D9482F');
     s.sparks.forEach(function (f) { if (Math.random() < dt * 5) puff(D.point(s, { type: f.at }), 1, '#5B6F7B'); });
     s.grill.forEach(function (g, i) { var k = g && s.stage(g); if (k && k !== 'raw' && Math.random() < dt * (k === 'ready' ? 1.5 : 6)) puff(D.point(s, { type: 'grill', i: i }), 1, k === 'ready' ? PLAIN : '#3C5361'); });
     ui.puffs = ui.puffs.filter(function (p) { p.x += (p.vx + s.wind * 60) * dt; p.y += p.vy * dt; return (p.age += dt) < p.life; }); ui.pops = ui.pops.filter(function (p) { return (p.age += dt) < p.life; });

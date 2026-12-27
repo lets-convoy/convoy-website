@@ -6,7 +6,8 @@ Trucks roll into camp hungry, and each has its own patience. You're the cook: ru
 - **Burners:** with food in your hands, the free burners light up. A tap on the flames puts it on the burner above, so food never goes in the fire.
 - **Trash and the bear:** food nobody wants goes in the trash can. Four things in it bring a bear: eyes first, then it tips the can, eats everything on the grill and swats any cook in its way flat. Emptying the can before it gets there sends it off.
 - **Raw food:** food comes off the grill as it is. Lift it early and it cools down. Serve it raw and the driver spits it out and loses patience.
-- **Trouble:** the fire burns down, wind moves the heat along the grill, rain makes the fire burn down faster, and raccoons steal cooked food. Sparks that set stations on fire and a tarp against the rain are written but switched off at the top of `sim.js`.
+- **Trouble:** the fire burns down, and raccoons steal cooked food. Sparks that set stations on fire are written but switched off at the top of `sim.js`.
+- **Wind:** a bonus, not trouble. Every spot on the grill cooks alike, and raw food cooks up to half as fast again at the end the wind blows to. It never burns anything sooner.
 - **Crew:** 1 to 4 cooks, and trucks are less patient with more of them. Cook alone, with a computer helper, with a controller each on one screen, with two on one keyboard, or online.
 
 ## Controllers

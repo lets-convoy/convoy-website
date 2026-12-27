@@ -26,15 +26,15 @@ Full size: about 12 materials, 10 buildings and 5 regions of 30 to 60 minutes ea
 
 ## Built so far
 
-Three maps, each with four pieces of land and four projects: Ochre Gorge, Frostpine Pass and Lantern Bay. After the fourth, new land keeps coming, made from the game's seed, with twelve kinds of project and up to five new goods. Thirteen goods in all. Tools: one-way roads, overpasses, and the choice of routes and second camps. The game saves each map separately, and works with keys, mouse, touch and controllers.
+Three maps, each with four pieces of land and four projects: Ochre Gorge, Frostpine Pass and Lantern Bay. After the fourth, new land keeps coming, made from the game's seed, with rivers to bridge, towns, big jobs, twelve kinds of project and up to five new goods. Thirteen goods in all. Tools: one-way roads, overpasses, gravel for mud, and the choice of routes and second camps. Land is good for one thing and lacks others, and finished projects speed things up or take orders for more trucks. The game saves each map separately, and works with keys, mouse, touch and controllers.
 
 ## Left out on purpose
 
-Fuel, hills, mud, weather that changes the driving, passing lanes, longer convoys, and production while away.
+Fuel, hills, weather that changes the driving, passing lanes, longer convoys, and production while away.
 
 ## Next, if the traffic is fun
 
 1. Let people play all three maps, and well past the fourth piece of land, and see where they get stuck or bored.
 2. One new jam tool (longer convoys or passing lanes), first needed on later land.
-3. Hills and mud, so the maps drive differently as well as look different.
+3. More rough ground, after mud: hills, shallow river crossings, or trucks that get stuck and need a tow.
 4. Fuel, then production while away.
