@@ -146,3 +146,8 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   .menu #note, .menu #stages small { display: none; } .menu #pick, .menu #stages, .menu #paint { margin-top: 0.5rem; }
   .menu .actions { gap: 0.4rem; margin-top: 0.6rem; } .menu .actions > * { padding-inline: 0.8rem; min-width: 0; }
 }
+/* The lobby is longer than a small phone, so Start stays in sight and the rest scrolls behind it. */
+@media (max-height: 700px) { #panel.crew .actions { position: sticky; bottom: 0; z-index: 1; padding-top: 0.5rem; background: var(--cream); box-shadow: 0 1.2rem 0 var(--cream); } }
+@media (max-width: 360px), (max-height: 360px) { .crew #room #the-code { font-size: 1.625rem; letter-spacing: 0.06em; } .crew #room #copy { padding-inline: 0.7rem; } .crew #room #crew { gap: 0.35rem; margin: 0.6rem 0 0.5rem; } .crew #room #crew li { padding-inline: 0.6rem; } .crew #room #crew-ready { margin: 0; } }
+@media (max-width: 360px) { .crew #title { font-size: 1.75rem; } #panel.crew { padding-block: 0.7rem; } #panel.crew #pick, .crew #stages, .crew .room-row { margin-top: 0.4rem; } }
+@media (max-height: 360px) and (orientation: landscape) { .menu .crew #title { font-size: 1.25rem; line-height: 1; } .menu #panel.crew:has(#pick:not([hidden])) { row-gap: 0.15rem; padding-block: 0.4rem; } .crew #room #crew { margin: 0.35rem 0 0.25rem; } #panel.crew .actions { padding-top: 0.2rem; } }

@@ -93,9 +93,9 @@
     state = 'over'; peek = false; endedAt = performance.now(); SOUND.quiet(); if (net) room.over();
     var won = s.state === 'won', points = s.score, b = best(), record = points > b; if (record) END.keep('best-' + crew, points);
     confirmed = Math.max(confirmed, points); stats('end', won ? 'won' : 'lost'); END.show({ score: points, record: record, fed: s.fed, total: s.total, crew: crew, marks: marks.slice() });
-    var words = (won ? '' : 'Five trucks left hungry, and the rest drove on by.\n') + s.fed + ' of ' + s.total + ' trucks fed, ' + s.perfect + (s.perfect === 1 ? ' dish' : ' dishes') + ' just right.\nYou scored ' + points.toLocaleString() + '.' + (record ? ' That’s your best yet!' : ' Your best is ' + b.toLocaleString() + '.') + (guest() ? '\nWaiting for the host to start another.' : '');
+    var words = (won ? '' : 'Five trucks left hungry, and the rest drove on by.\n') + s.fed + ' of ' + s.total + ' trucks fed, ' + s.perfect + (s.perfect === 1 ? ' dish' : ' dishes') + ' just right.\nYou scored ' + points.toLocaleString() + '.' + (record ? ' That’s your best yet!' : ' Your best is ' + b.toLocaleString() + '.');
     show(won ? (s.hungry ? 'Kitchen’s closed' : 'Everyone’s fed') : 'Word got around', words,
-      net ? (room.hosting ? { again: 'Back to the crew', leave: 'Leave game' } : { leave: 'Leave game' }) : two ? { again: 'Cook again', leave: 'Menu' } : { again: 'Cook alone', helper: 'With a helper', together: 'Play together', games: true }, 'over');
+      net ? { again: 'Back to the crew', leave: 'Leave game' } : two ? { again: 'Cook again', leave: 'Menu' } : { again: 'Cook alone', helper: 'With a helper', together: 'Play together', games: true }, 'over');
   }
   // Phones get the whole screen. A mouse needs no such thing.
   function fullScreen() { if (touch.matches && root.requestFullscreen && !document.fullscreenElement) try { root.requestFullscreen().catch(function () {}); } catch (e) {} }
@@ -103,8 +103,8 @@
     SOUND.wake(); fullScreen();
     if (state === 'paused' || peek) return resume();
     if (state === 'over' && performance.now() - endedAt < 700) return;
-    if (state === 'lobby') { if (room.on === 'lobby' && room.hosting) startCrew(); return; }
-    if (state === 'over' && net) { net = null; room.lobby(); return; }
+    if (state === 'lobby') { if (room.on === 'lobby' && room.hosting && room.ready()) startCrew(); return; }
+    if (state === 'over' && net) { net = null; if (room.hosting) room.lobby(); else room.again(); return; }
     if (state === 'over' && two) { here(); return; }
     if (state !== 'playing') solo(cooks - 1);
   }
@@ -339,7 +339,7 @@
   function places() { var mine = room.mine(); if (mine.length && String(mine) !== String(ui.mine)) { ui.mine = mine; label(crew); sticks = []; } }
 
   room = window.CONVOY_ROOM({
-    game: 'camp-kitchen', name: 'Camp Kitchen', version: 5, most: 4, box: $('room'), colors: COLORS, computers: 'computer cook', place: 'cook', here: function () { SOUND.wake(); here(); }, couch: couch,
+    game: 'camp-kitchen', name: 'Camp Kitchen', version: 6, most: 4, box: $('room'), go: $('again'), colors: COLORS, computers: 'computer cook', place: 'cook', here: function () { SOUND.wake(); here(); }, couch: couch,
     show: function (v) {
       SOUND.wake(); if (state === 'playing' || state === 'paused') stats('end', 'left'); END.drop(); net = null; two = false;
       if (state !== 'lobby') idle(); state = 'lobby'; show(v.title, v.note, { again: v.start && 'Start', leave: v.back }, v.part || 'room');

@@ -223,9 +223,9 @@
   function go() {
     SOUND.wake(); if (state === 'menu' && SCORES && SCORES.ask.wanted()) { SCORES.ask(function () { fullScreen(); begin(order[0]); }); return; } // Full screen would cover the question
     fullScreen(); if (state === 'paused' || peek) return resume(); if ((state === 'over' || state === 'done') && performance.now() - endedAt < 700) return;
-    if (state === 'lobby') { if (room.on === 'lobby' && room.hosting) startCrew(); return; }
+    if (state === 'lobby') { if (room.on === 'lobby' && room.hosting && room.ready()) startCrew(); return; }
     if (state === 'done') { if (!guest()) enter(leg + 1); return; }
-    if (state === 'over' && net) { line.stop(true); if (room.hosting) room.lobby(); else { room.on = 'joining'; lobby({ title: 'You’re in', note: 'Waiting for the host.', back: 'Leave game' }); } return; }
+    if (state === 'over' && net) { line.stop(true); if (room.hosting) room.lobby(); else room.again(); return; }
     if (state === 'over') { begin(order[0], { players: begin.players, kinds: kinds, paints: paints }); return; }
     if (state === 'menu') begin(order[0]);
   }
@@ -384,7 +384,7 @@
     net = { me: 0, next: NEXT }; two = false; line.start(players.map(function (p) { return !!p && !p.away; })); begin(order[0], { players: people, kinds: all.kinds, paints: all.paints });
   }
   room = window.CONVOY_ROOM({
-    game: 'no-way-back', name: 'No Way Back', version: 4, most: 5, box: $('room'), colors: ['#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB'], place: 'truck', here: function () { SOUND.wake(); here(); },
+    game: 'no-way-back', name: 'No Way Back', version: 5, most: 5, box: $('room'), go: $('again'), colors: ['#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB'], place: 'truck', here: function () { SOUND.wake(); here(); },
     show: lobby, look: look, joined: function () { SOUND.call(); },
     took: function (n) { line.hand(n, true); }, left: function (n) { line.hand(n, false); }, away: function (n, is) { line.hand(n, !is); },
     hostAway: function () { say('The host has stepped away. The race goes on'); },
