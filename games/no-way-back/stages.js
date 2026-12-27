@@ -293,6 +293,7 @@ window.HOT_STAGES = (function () {
     for (var m = 250, n = 0; m < len - 90; m += 10) if (free(m)) { st.things.push([m, st.litter[n % st.litter.length], n % 2 ? -0.62 : 0.62]); n++; m += 70; }
     st.things.sort(function (a, b) { return a[0] - b[0]; }); return st;
   }
+  window.HOT_LAY = { strew: strew, posts: posts }; // for daily.js, which makes stages of its own
   // Each circuit is a race of its own: these stages in this order, with one overall place
   window.HOT_CIRCUITS = [
     { id: 'home-roads', name: 'Home Roads', about: 'Hills, hairpins and fords. The friendly one.', stages: ['cottonwood', 'elephant', 'rubicon'] },
