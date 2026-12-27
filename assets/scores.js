@@ -18,8 +18,9 @@ window.CONVOY_SCORES = (function () {
   var SERVER = window.CONVOY_SERVER, EVERY = 8000, KEY = 'high-scores-', MOST = 40;
   var run = null, made = null, box = null, button = null, sending = null, tables = {};
 
-  function read(name) { try { return JSON.parse(localStorage.getItem(KEY + name)); } catch (e) { return null; } }
-  function save(name, v) { try { if (v === null) localStorage.removeItem(KEY + name); else localStorage.setItem(KEY + name, JSON.stringify(v)); } catch (e) {} }
+  var kept = {}; // What couldn't be saved, because the browser blocks it: remembered until the page closes
+  function read(name) { if (name in kept) return kept[name]; try { return JSON.parse(localStorage.getItem(KEY + name)); } catch (e) { return null; } }
+  function save(name, v) { try { if (v === null) localStorage.removeItem(KEY + name); else localStorage.setItem(KEY + name, JSON.stringify(v)); delete kept[name]; } catch (e) { kept[name] = v; } }
   function random() { return [].map.call(crypto.getRandomValues(new Uint8Array(16)), function (n) { return (n + 256).toString(16).slice(1); }).join(''); }
   // Who we are to the server: a random number nobody else knows, and nothing about the person.
   var secret = '';

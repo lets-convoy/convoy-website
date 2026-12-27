@@ -12,7 +12,7 @@ const check = (ok, w, more) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FA
 // The limits: a perfect driver with an empty road can't get near one
 HOT_STAGES.forEach(st => {
   const road = CONVOY_ROAD.build(st); let best = 1e9;
-  for (let k = 0; k < 5; k++) for (const bend of [0.9, 1, 1.1]) { const s = new HOT_SIM.Sim(st, { road, kinds: [k], players: 1 }), t = s.trucks[0]; s.trucks.length = 1; while (!s.over && s.time < 300) { t.input = s.mate(t, { pace: 1.3, bend, alone: true }); s.step(); } if (t.home) best = Math.min(best, t.home); }
+  for (let k = 0; k < 5; k++) for (const bend of [0.9, 1, 1.1]) { const s = new HOT_SIM.Sim(st, { road, kinds: [k], players: 1 }), t = s.trucks[0]; s.trucks.length = 1; s.hand(0, false); t.how = { pace: 1.3, bend, alone: true }; while (!s.over && s.time < 300) s.step(); if (t.home) best = Math.min(best, t.home); }
   const room = 1 - LEAST[st.id] / best / 100; check(room > 0.08 && room < 0.2, st.name + ': the fastest script takes ' + best.toFixed(1) + ' s, and the limit is ' + Math.round(room * 100) + '% under it');
 });
 BOARDS.forEach(b => { tables[b.id] = { game: b.game, name: b.name, kind: b.kind, watched: [], offline: [] }; });
