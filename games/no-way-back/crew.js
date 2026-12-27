@@ -42,7 +42,7 @@ window.HOT_CREW = (function () {
     var front = num(m.front, -500, s.road.finish), rush = num(m.rush, 0, 60), falls = list(m.falls, 100), racers = list(m.racers, 5), order = Array.isArray(m.order) ? m.order.slice(0, 5) : null; list(m.gone, 400);
     if (falls.length !== s.falls.length || racers.length !== 5 || !racers.every(Array.isArray) || order && [0, 1, 2, 3, 4].some(function (n) { return order.indexOf(n) < 0; })) throw new Error('not this stage');
     s.front = Math.min(s.road.finish - 14, front + rush * age); s.rush = rush;
-    s.falls.forEach(function (f, i) { var open = num(falls[i], 0, 1e5); if (open && !f.open && !old) s.tell('fall', { fall: i }); f.open = open; });
+    s.falls.forEach(function (f, i) { var open = num(falls[i], 0, 1e5); if (open || !f.mine) f.open = open; }); // One we opened ourselves stays open while the host catches up
     gone(s, m.gone, old); var said = [];
     s.trucks.forEach(function (t, i) {
       var home = num(racers[i][0], 0, 1e5), out = num(racers[i][1], 0, 1e5);

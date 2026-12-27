@@ -78,7 +78,7 @@
     r.gaps.forEach(function (g) { list.push({ s: g.s, to: g.to, jump: true, words: 'Jump! Don’t slow down', icon: sign('jump'), hard: true }); });
     // Hills steep enough to change how you drive
     if (r.haul) for (i = Math.round(r.start / r.ds); i * r.ds < r.finish - 60; i++) { var g = r.g[i], way = g > 0.24 ? 1 : g < -0.24 ? -1 : 0, n = i; if (!way) continue; while (r.g[n] * way > 0.2) n++; if (n - i > 22) list.push({ s: i * r.ds, to: i * r.ds + 8, hill: way, words: way > 0 ? 'Steep climb' : 'Steep way down', icon: sign(way > 0 ? 'up' : 'down') }); i = n; }
-    sim.falls.forEach(function (f) { list.push({ s: f.s, to: f.to, fall: true, words: 'Road’s going, keep ' + (f.side > 0 ? 'left' : 'right'), icon: sign('fall'), hard: true }); });
+    sim.falls.forEach(function (f) { list.push({ s: f.s, to: f.to, fall: true, i: f.i, words: 'Road’s going, keep ' + (f.side > 0 ? 'left' : 'right'), icon: sign('fall'), hard: true }); });
     sim.things.forEach(function (o) { if (SIM.THINGS[o.what].stop) list.push({ s: o.s, to: o.s + 2, thing: o, words: { rock: 'Rock', log: 'Log', elk: 'Elk! Honk' }[o.what] + (o.what === 'elk' ? '' : o.x < -0.8 ? ', keep right' : o.x > 0.8 ? ', keep left' : ''), icon: sign(o.what), hard: true }); });
     return list.sort(function (a, b) { return a.s - b.s; });
   }
@@ -90,7 +90,7 @@
     var h = v.hud = make('div', 'hud'), q = function (c, html, in_) { var e = make('div', c, html); (in_ || h).appendChild(e); return e; };
     v.clock = q('clock plate', '<b></b><span></span>'); v.mirrorBox = q('mirror'); v.call = q('call plate', '<i></i><span></span><small></small>'); v.big = q('big'); v.speed = q('speed plate', '<b></b><span></span><div class="heat"><i></i></div>'); v.list = q('track'); v.call.hidden = true;
     // The whole stage as a line: who's where, and how much of the road is gone
-    v.gone = make('i', 'gone'); v.list.appendChild(v.gone); s.falls.forEach(function (f) { var e = make('i', 'fall'); e.style.left = part(f.s) + '%'; v.list.appendChild(e); });
+    v.gone = make('i', 'gone'); v.list.appendChild(v.gone);
     v.rows = s.trucks.map(function (t, i) { var e = make('b', i === v.truck ? 'mine' : ''); e.style.background = PAINTS[paints[i]][1]; v.list.appendChild(e); return e; });
     $('huds').appendChild(h);
   }
@@ -118,10 +118,10 @@
       text(v.speed.firstChild, speed(t.v)); text(v.speed.children[1], miles() ? 'mph' : 'km/h'); v.speed.querySelector('i').style.width = Math.round(t.heat * 100) + '%'; v.speed.classList.toggle('hot', !!t.boil);
       if (v === views[0]) { $('t-boost').style.setProperty('--heat', Math.round(t.heat * 100) + '%'); $('t-boost').classList.toggle('hot', !!t.boil); }
       v.gone.style.width = part(s.front) + '%'; v.rows.forEach(function (e, i) { e.style.left = part(s.trucks[i].s) + '%'; e.hidden = !!s.trucks[i].out; e.classList.toggle('friend', !!net && i !== v.truck && line.person(i)); });
-      // The next thing on the road, a few seconds ahead
-      var n = null, reach = Math.max(70, t.v * 4.2); for (var i = 0; i < notes.length; i++) { var o = notes[i]; if (o.to < t.s || o.thing && o.thing.gone) continue; if (o.s - t.s < reach) n = o; break; }
-      // Half the road going matters more than the bend before it
-      for (i = 0; i < notes.length; i++) if (notes[i].fall && notes[i].to > t.s && notes[i].s - t.s < reach) n = notes[i];
+      // The next thing on the road, a few seconds ahead. What's in the way is called late, and a fall only once it starts to go.
+      // It takes over from a bend once you're in the bend, or if it comes first.
+      var n = null, hazard = null, reach = Math.max(70, t.v * 4.2); for (var i = 0; i < notes.length; i++) { var o = notes[i]; if (o.to < t.s || o.thing && o.thing.gone) continue; if (o.fall || o.thing) { if (!hazard && (o.fall ? t.saw[o.i] !== undefined : o.s - t.s < s.reach(t))) hazard = o; } else if (!n && o.s - t.s < reach) n = o; }
+      if (hazard && (!n || hazard.fall || n.s <= t.s || hazard.s < n.s)) n = hazard;
       if (t.stuck > 0) n = STUCK;
       if (t.home || t.out || s.over || t.down > 0 || s.time < 0) n = null;
       if (v.note !== n) { v.note = n; v.call.hidden = !n; if (n) { v.call.children[0].innerHTML = n.icon; text(v.call.children[1], n.words); v.call.classList.toggle('hard', !!n.hard); } }
@@ -223,7 +223,7 @@
 
   var TIPS = {
     start: ['Hold W to drive. A and D steer', 'Slide your left thumb to steer. The gas is automatic'], boost: ['Straight road! Hold Space to boost', 'Straight road! Hold Boost'], hot: ['Too hot to boost. It’ll cool while you drive'],
-    front: ['The road’s breaking up behind you. Don’t let it catch you'], fall: ['Cones mean half the road is about to go'], tow: ['Tucked in behind someone, you go faster. Then pull out and pass'],
+    front: ['The road’s breaking up behind you. Don’t let it catch you'], fall: ['Cracks mean half the road is going. Get to the other side'], tow: ['Tucked in behind someone, you go faster. Then pull out and pass'],
     elk: ['Elk! Press H to honk', 'Elk! Tap Honk'], water: ['Fords slow you down, but cool your engine'], roll: ['Back on the road. Mind what’s behind you'], river: ['Dark water is deep. Keep to the pale side'], stuck: ['Swing the wheel from side to side to rock free', 'Slide your thumb left and right to rock free'], jump: ['Red flags mean the road stops for a bit. Fly over it'], short: ['Too slow for that one. Boost up the ramp'],
     up: ['Get a run at steep hills, and boost up them'], down: ['It runs away with you downhill. Brake early'], two: ['Left: W A S D, Space to boost. Right: arrows, Enter to boost']
   };
@@ -253,7 +253,7 @@
       else if (t === 'stuck') { if (near(e.truck)) SOUND.splash(); if (own && !told.stuck) { told.stuck = true; say('stuck'); } } else if (t === 'rock') { if (own) SOUND.bump(0.35); } else if (t === 'free') { if (near(e.truck)) SOUND.splash(); if (own) shout('Free!', 0.8, e.truck); }
       else if (t === 'knock') { if (own) SOUND.bump(0.6); } else if (t === 'hot') { if (own) SOUND.hot(); } else if (t === 'boil') { if (own) { SOUND.boil(); tip('hot'); } } else if (t === 'cool') { if (own) SOUND.cool(); }
       else if (t === 'honk') { if (near(e.truck)) SOUND.honk(k.id); } else if (t === 'elk') SOUND.elk();
-      else if (t === 'fall') { var f = s.falls[e.fall], d = Math.min.apply(null, views.map(function (v) { return Math.abs(s.trucks[v.truck].s - f.s); })); SOUND.fall(1 - d / 260); }
+      else if (t === 'fall') { if (!own) return; var f = s.falls[e.fall], d = Math.min.apply(null, views.map(function (v) { return Math.abs(s.trucks[v.truck].s - f.s); })); SOUND.fall(1 - d / 260); }
       else if (t === 'home') { if (own) { SOUND.home(5 - e.n); shout(two ? NTH[e.n] : e.n === 1 ? 'First!' : NTH[e.n], 2.5, e.truck); if (e.n === 1) SOUND.best(); } }
       else if (t === 'out') { if (own) { SOUND.fall(1); SOUND.lost(); shout('Road’s gone!', 2.5, e.truck); tips = []; tipFor = 0; $('tip').hidden = true; } else if (!views.some(function (v) { return s.trucks[v.truck].out; })) say(named(e.truck) + ' went down with the road'); }
       else if (t === 'over') endIn = 0.8;
@@ -372,7 +372,7 @@
     net = { me: 0, next: NEXT }; two = false; line.start(players.map(function (p) { return !!p && !p.away; })); begin(order[0], { players: people, kinds: all.kinds, paints: all.paints });
   }
   room = window.CONVOY_ROOM({
-    game: 'no-way-back', name: 'No Way Back', version: 3, most: 5, box: $('room'), colors: ['#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB'], place: 'truck', here: function () { SOUND.wake(); here(); },
+    game: 'no-way-back', name: 'No Way Back', version: 4, most: 5, box: $('room'), colors: ['#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB'], place: 'truck', here: function () { SOUND.wake(); here(); },
     show: lobby, look: look, joined: function () { SOUND.call(); },
     took: function (n) { line.hand(n, true); }, left: function (n) { line.hand(n, false); }, away: function (n, is) { line.hand(n, !is); },
     hostAway: function () { say('The host has stepped away. The race goes on'); },

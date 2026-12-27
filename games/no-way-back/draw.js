@@ -17,7 +17,7 @@ window.HOT_DRAW = (function () {
     function solid(mesh) { GL.prepare(mesh, LAND.GLOW); return mesh; }
 
     function build(st, rd) {
-      if (land) { land.items.concat(land.foam).forEach(function (i) { R.free(i.mesh); }); Object.keys(land.slabs).forEach(function (k) { R.free(land.slabs[k].mesh); R.free(land.slabs[k].pit); }); } // Six stages of hills would fill a phone
+      if (land) { land.items.concat(land.foam).forEach(function (i) { R.free(i.mesh); }); Object.keys(land.slabs).forEach(function (k) { R.free(land.slabs[k].mesh); R.free(land.slabs[k].pit); }); Object.keys(land.shards).forEach(function (k) { land.shards[k].forEach(function (p) { R.free(p.mesh); }); }); Object.keys(land.holes).forEach(function (k) { R.free(land.holes[k].lid); R.free(land.holes[k].walls); }); } // Six stages of hills would fill a phone
       stage = st; road = rd; land = LAND.build(st, rd, MODELS); puffs = []; looks = []; R.night(!!land.look.night);
       arch = solid(MODELS.arch()); needle = needle || { v: [-0.09, -1, 0, 0.09, -1, 0, 0, 1, 0], c: ['#22333F'], plain: true };
       extra = [place(arch, rd.finish, 0, 0)]; [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), rd.start, side * (rd.get('w', rd.start) + 0.7), 0); f.s = rd.start; extra.push(f); });
@@ -82,7 +82,14 @@ window.HOT_DRAW = (function () {
     function falling(s, dt) {
       function cloud(d, x, r) { road.at(Math.max(1, d), at); puff(at.x + Math.cos(at.th) * x, at.y + 0.2, at.z + Math.sin(at.th) * x, r * (0.7 + Math.random() * 0.8), Math.random() < 0.25 ? land.look.steep : land.look.dust, 0.7, (Math.random() - 0.5) * 3, 2 + Math.random() * 3.5, (Math.random() - 0.5) * 3, 1.1 + Math.random() * 0.5); }
       var w = road.get('w', Math.max(0, s.front)); if (s.front > 0 && s.rush > 1 && s.trucks.some(function (t) { return Math.abs(t.s - s.front) < 230; })) for (smoke += dt * 34; smoke > 1; smoke--) cloud(s.front + (Math.random() - 0.6) * 14, (Math.random() - 0.5) * 2.4 * w, 1.1);
-      s.falls.forEach(function (f) { var age = f.open ? s.time - f.open : -9; if (age > -1 && age < 0.9 && Math.random() < dt * (age < 0 ? 14 : 45)) cloud(f.s + Math.random() * 24, f.side * (0.3 + Math.random() * w), age < 0 ? 0.35 : 0.9); });
+      // Where a road is giving way: dust spurts from the cracks, then it billows up, and stones fly
+      s.falls.forEach(function (f) {
+        var a = 9; s.trucks.forEach(function (t) { var seen = t.saw && t.saw[f.i]; if (seen !== undefined && (s.players[t.i] || !s.players.length)) a = Math.min(a, s.time - seen); });
+        if (a > 1.6) return; var wide = road.get('w', f.s);
+        function over() { return f.side * (0.2 + Math.random()) * wide; }
+        for (var n = dt * (a < 0.3 ? 40 : 60 * (1.6 - a)) + Math.random(); n >= 1; n--) cloud(f.s + Math.random() * 24, over(), a < 0.3 ? 0.25 : 0.8);
+        for (n = dt * (a < 0.9 ? 45 : 0) + Math.random(); n >= 1; n--) { road.at(f.s + Math.random() * 24, at); var x = over(); puff(at.x + Math.cos(at.th) * x, at.y + 0.2, at.z + Math.sin(at.th) * x, 0.07 + Math.random() * 0.09, Math.random() < 0.5 ? '#22333F' : land.look.steep, 1, (Math.random() - 0.5) * 7, 4 + Math.random() * 6, (Math.random() - 0.5) * 7, 0.6); }
+      });
     }
     function event(s, e) {
       var t = e.truck != null ? s.trucks[e.truck] : null; if (!land || !t) return;
@@ -103,6 +110,9 @@ window.HOT_DRAW = (function () {
         var a = M.pose(p.x, p.y, p.z, p.yaw, p.pitch, p.roll), q = M.point(a, m.eye[0], m.eye[1], m.eye[2]), ahead = road.get('th', t.s + 9 + t.v * 0.45) - p.road - t.head;
         // The driver looks into the bend a little, and keeps their head steadier than the truck
         e = { x: q[0], y: q[1], z: q[2], yaw: p.yaw + clamp(ahead * 0.3, -0.16, 0.16), pitch: p.pitch * 0.8 - 0.03, roll: o.calm ? 0 : p.roll * 0.45 };
+        // The ground shakes as the road ahead gives way
+        var jolt = o.calm ? 0 : s.falls.reduce(function (most, f) { var a = age(s, f, v.truck); return a >= 0 && a < 1.2 && f.s > t.s - 8 ? Math.max(most, 1 - a / 1.2) : most; }, 0);
+        if (jolt) { e.y += Math.sin(s.time * 61) * 0.035 * jolt; e.pitch += Math.sin(s.time * 47) * 0.007 * jolt; e.roll += Math.sin(s.time * 39) * 0.012 * jolt; }
       }
       if (v.was !== v.truck) { if (v.was != null && v.eye && !o.calm) { v.from = v.eye; v.fly = 0; } v.was = v.truck; }
       if (v.fly < 1) {
@@ -150,26 +160,47 @@ window.HOT_DRAW = (function () {
       extra.forEach(function (e) { if ((e.s == null || e.s > s.front) && shows(c, e.x, 0, e.z, e.r + 6)) list.push(e); });
       return list;
     }
+    // How long ago truck `who` saw a fall start to go, or -1 while it still looks like road. Someone coming up behind
+    // sees it happen all over again in front of them, at the same distance as whoever was first.
+    function age(s, f, who) {
+      var t = s.trucks[who], seen = t && t.saw && t.saw[f.i];
+      if (seen !== undefined) return s.time - seen;
+      return f.open && (!t || t.driver < 0 || t.s >= f.s) ? s.time - f.open + SIM.FALL.drop : -1; // Already behind them, or nobody's there to watch it go
+    }
+    // Pieces of road on their way down. Each shudders and sags, then goes, the near ones first.
+    function pieces(list, a, f, out) {
+      list.forEach(function (p) {
+        var go = 0.12 + Math.max(0, p.i * road.ds - f.s) * 0.017 + p.h * 0.22, d = a - go, at = p.at, sink, pitch, roll;
+        if (d < 0) { var k = ease(a / go); sink = k * (0.04 + p.h * 0.14); pitch = p.j * 0.05 * k; roll = (p.h - 0.5) * 0.07 * k; }
+        else { sink = 0.18 + d * 1.6 + d * d * 11; pitch = p.j * (0.05 + d * 2.6); roll = (p.h - 0.5) * (0.07 + d * 3); }
+        if (sink < 15) out.push({ mesh: p.mesh, line: false, at: M.mul(M.pose(at[0], at[1] - sink, at[2], 0, pitch, roll), M.pose(-at[0], -at[1], -at[2], 0, 0, 0)) });
+      });
+    }
     // A length of road: whole, or slab by slab once it's coming apart. How far gone each half is depends only on the rules' clock.
-    function pave(s, t, out) {
-      var falls = s.falls.filter(function (f) { return f.open && f.s < t.end && f.to > t.s && s.time > f.open - 0.5; }); if (s.front < t.s - 8 && !falls.length) { out.push(t); return; }
+    function pave(s, t, out, under, who) {
+      var falls = s.falls.filter(function (f) { return f.s < t.end && f.to > t.s && age(s, f, who) >= 0; }); if (s.front < t.s - 8 && !falls.length) { out.push(t); return; }
       for (var n = t.from; n < t.to; n++) [-1, 1].forEach(function (side) {
         var mid = (n + 0.5) * 8, h = Math.sin(n * 7.3 + side * 2.1), p = (s.front - mid + 5 + h * 2.5) / 24, b = land.slab(n, side);
-        falls.forEach(function (f) { if (f.side === side && mid > f.s && mid < f.to) p = Math.max(p, (s.time - f.open + 0.35 + h * 0.15) / 1.3); });
+        var f = falls.filter(function (f) { return f.side === side && mid > f.s && mid < f.to; })[0];
+        if (f) { var list = []; pieces(land.shard(n, side), age(s, f, who), f, list); Array.prototype.push.apply(out, list); Array.prototype.push.apply(under.inside, list); if (under.falls.indexOf(f) < 0) under.falls.push(f); return; }
         if (p <= 0) { out.push({ mesh: b.mesh, line: false }); return; } out.push({ mesh: b.pit, line: false }); if (p >= 1) return;
         var a = b.at; out.push({ mesh: b.mesh, line: false, at: M.mul(M.pose(a[0], a[1] - p * p * 11, a[2], 0, h * p * 0.7, side * p * (0.4 + h * 0.3)), M.pose(-a[0], -a[1], -a[2], 0, 0, 0)) });
       });
     }
-    function scene(s, c, mine, o) {
+    function scene(s, c, mine, o, who) {
       R.flat(land.sky, c.turn);
-      var ground = [], put = [], n = land.items.length;
-      for (var i = 0; i < n; i++) { var t = land.items[i]; if (o.small && t.line && Math.hypot(t.x - c.eye[0], t.z - c.eye[2]) > c.far * 0.5 || t.small && Math.hypot(t.x - c.eye[0], t.z - c.eye[2]) > 150 || !shows(c, t.x, c.eye[1], t.z, t.r)) continue; if (t.road) pave(s, t, ground); else if (t.crack == null || t.crack > s.front && !s.falls.some(function (f) { return f.s === t.crack && f.open && s.time > f.open - 0.3; })) (t.line ? put : ground).push(t); }
+      var ground = [], put = [], under = { falls: [], inside: [] }, n = land.items.length;
+      for (var i = 0; i < n; i++) { var t = land.items[i]; if (o.small && t.line && Math.hypot(t.x - c.eye[0], t.z - c.eye[2]) > c.far * 0.5 || t.small && Math.hypot(t.x - c.eye[0], t.z - c.eye[2]) > 150 || !shows(c, t.x, c.eye[1], t.z, t.r)) continue; if (t.road) pave(s, t, ground, under, who); else if (t.crack == null || t.crack > s.front && cracking(s, t.crack, who)) (t.line ? put : ground).push(t); }
       // Near things first, so far ones hidden behind them cost nothing
       put.sort(function (a, b) { return Math.hypot(a.x - c.eye[0], a.z - c.eye[2]) - Math.hypot(b.x - c.eye[0], b.z - c.eye[2]); });
       R.solid(moving(s, c, mine, o), c); var line = c.line; if (o.small) c.line = ''; R.solid(put, c); R.solid(ground, c); c.line = line;
+      var holes = under.falls.map(function (f) { return land.hole(f); });
+      R.under(holes.map(function (h) { return { mesh: h.lid, line: false }; }), holes.map(function (h) { return { mesh: h.walls, line: false }; }).concat(under.inside), c);
       // One right in front of the eye would cover the whole windscreen
       R.puffs(puffs.filter(function (p) { return shows(c, p.x, p.y, p.z, p.r) && Math.hypot(p.x - c.eye[0], p.y - c.eye[1], p.z - c.eye[2]) > (o.small ? 16 : 2.2 + p.r * 2); }), c); // Your own dust would fill the mirror
     }
+    // Cracks shoot across just before the pieces start to move
+    function cracking(s, at, who) { return s.falls.some(function (f) { var a = f.s === at ? age(s, f, who) : -1; return a >= 0 && a < 0.3; }); }
     // The inside of the truck, over the top of everything
     function cab(e, v, o, w, h, fov) {
       var t = e.truck, m = model(t), l = look(t.i), tilt = o.calm ? 0 : 1, items = [], L = land.look; R.nearer();
@@ -191,14 +222,14 @@ window.HOT_DRAW = (function () {
         if (v.fly == null) v.fly = 1; if (v.fly < 1) v.fly = Math.min(1, v.fly + o.dt / FLY);
         var rush = o.calm ? 0 : clamp((t.v - 23) / 12, 0, 1); v.rush = (v.rush || 0) + (rush - (v.rush || 0)) * Math.min(1, o.dt * 3);
         var fov = (tall ? 78 : w / h > 2.4 ? 54 : 62) * Math.PI / 180 * (1 + v.rush * 0.1), e = eye(s, v, o), c;
-        lamps(s, v.truck); c = camera(e, w, h, fov, o.far || 520); R.window(x, y, w, h, land.look.sky); scene(s, c, e.inside ? v.truck : -1, o); if (e.inside) cab(e, v, o, w, h, fov);
+        lamps(s, v.truck); c = camera(e, w, h, fov, o.far || 520); R.window(x, y, w, h, land.look.sky); scene(s, c, e.inside ? v.truck : -1, o, v.truck); if (e.inside) cab(e, v, o, w, h, fov);
         v.inside = e.inside;
         // The mirror shows who's behind. It's the only place to see them.
         if (v.mirror && e.inside) {
           var q = v.mirror, back = pose(t, true), mw = Math.round(q.w * ratio), mh = Math.round(q.h * ratio);
           R.window(Math.round(q.x * ratio), Math.round(q.y * ratio), mw, mh, land.look.sky);
           var mc = camera({ x: back.x - Math.sin(back.yaw) * 2.3, y: back.y + 1.9, z: back.z + Math.cos(back.yaw) * 2.3, yaw: back.yaw + Math.PI, pitch: -Math.atan(road.get('g', t.s)) * 0.8 - 0.06, roll: 0 }, mw, mh, 0.42, 190, true); mc.wide = 1;
-          scene(s, mc, v.truck, { calm: o.calm, time: o.time, small: true });
+          scene(s, mc, v.truck, { calm: o.calm, time: o.time, small: true }, v.truck);
         }
       });
       R.gl.disable(R.gl.SCISSOR_TEST);
@@ -210,7 +241,7 @@ window.HOT_DRAW = (function () {
       // From whichever side has no other truck standing in front of the camera
       [[2.6, 10], [-2.6, 10], [2.6, 14], [-2.6, 14], [2.6, 7], [-2.6, 7]].forEach(function (c) { var room = Math.min.apply(null, s.trucks.map(function (q) { return q === t || q.out ? 9 : Math.min(9, Math.hypot(q.s - (t.s - c[1]) - 1, (q.x - t.x - c[0]) * 2)); })); if (room > best + 1 && t.s - c[1] >= 4) { best = room; side = c[0]; back = t.s - c[1]; } });
       road.at(back, at); var e = { x: at.x + Math.cos(at.th) * (t.x + side), y: at.y + 3.1, z: at.z + Math.sin(at.th) * (t.x + side) }, p = pose(t, true); e.yaw = Math.atan2(p.x - e.x, -(p.z - e.z)) + 0.046 * side; e.pitch = Math.max(-0.35, Math.min(0.3, Math.atan2(p.y + 1 - e.y, Math.hypot(p.x - e.x, p.z - e.z)) + 0.1)); e.roll = 0;
-      lamps(s, o.truck); cam = camera(e, w, h, 0.72, 520); cam.wide = 2; R.window(0, 0, w, h, land.look.sky); scene(s, cam, -1, { calm: true, time: 0 }); R.gl.disable(R.gl.SCISSOR_TEST); c.getContext('2d').drawImage(canvas, 0, 0); size(was[0], was[1], was[2]); return c;
+      lamps(s, o.truck); cam = camera(e, w, h, 0.72, 520); cam.wide = 2; R.window(0, 0, w, h, land.look.sky); scene(s, cam, -1, { calm: true, time: 0 }, o.truck); R.gl.disable(R.gl.SCISSOR_TEST); c.getContext('2d').drawImage(canvas, 0, 0); size(was[0], was[1], was[2]); return c;
     }
     function size(w, h, r) { W = w; H = h; ratio = r; R.size(w, h, r); }
     return { stage: build, tick: tick, event: event, draw: draw, size: size, photo: photo, land: function () { return land; }, count: function () { return [R.draws, R.triangles]; }, clear: function () { puffs = []; looks = []; }, lost: function () { return R.lost; } };
