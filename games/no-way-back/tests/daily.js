@@ -4,16 +4,18 @@
 'use strict';
 var RACE = require('./race.js'), fs = require('fs'), path = require('path'), crypto = require('crypto'), child = require('child_process'), DAY = window.HOT_DAILY, FILE = path.join(__dirname, '../daily.js'), failed = 0;
 function check(ok, what) { if (!ok) { failed++; console.log('  FAIL ' + what); } }
-function races(st, luck) { RACE.failed.length = 0; RACE.quiet = true; RACE.hasty = !!process.env.PART; try { RACE.mountains(st); RACE.stage(st, luck); } catch (e) { if (typeof e !== 'string') throw e; } return RACE.failed.slice(); }
+function races(st, luck) { RACE.failed.length = 0; RACE.quiet = true; RACE.hasty = !!process.env.PART; try { RACE.mountains(st); RACE.stage(st, luck); } catch (e) { if (e !== RACE) throw e; } return RACE.failed.slice(); }
 function days(from, many) { var n = DAY.count(from), list = []; for (var i = 0; i < many; i++) list.push(DAY.date(n + i)); return list; }
+// The same luck for a day's drivers whichever day the test starts from
+function lucky(date) { return (DAY.count(date) - DAY.count('2027-01-01')) * 4 + 1; }
 function print(date) { return crypto.createHash('sha1').update(JSON.stringify(DAY.circuit(date).stages.map(function (s) { return [s.name, s.look, s.on, s.haul, s.sharp, s.calm, s.crumble, s.road, s.things, s.falls]; }))).digest('hex').slice(0, 10); }
 
 // One worker's share of the days, printed as they're done
 if (process.env.PART) {
   var part = process.env.PART.split('/').map(Number);
   days(process.env.MAKE, +process.env.DAYS).forEach(function (date, k) {
-    if (k % part[1] !== part[0]) return; var rolls = '';
-    for (var i = 0; i < 4; i++) { for (var roll = 0; roll < 36; roll++) { var tag = '0000'.slice(0, i) + roll.toString(36) + '0000'.slice(i + 1); if (!races(DAY.circuit(date, tag).stages[i], k * 4 + i + 1).length) break; } if (roll === 36) { console.log('NONE ' + date + ' ' + i); roll = 0; } rolls += roll.toString(36); }
+    if (k % part[1] !== part[0]) return; var rolls = '', luck = lucky(date);
+    for (var i = 0; i < 4; i++) { for (var roll = 0; roll < 36; roll++) { var tag = '0000'.slice(0, i) + roll.toString(36) + '0000'.slice(i + 1); if (!races(DAY.circuit(date, tag).stages[i], luck + i).length) break; } if (roll === 36) { console.log('NONE ' + date + ' ' + i); roll = 0; } rolls += roll.toString(36); }
     console.log('DAY ' + date + ' ' + rolls);
   });
   process.exit();
@@ -54,7 +56,7 @@ days(DAY.FIRST, 1095).forEach(function (date, n) {
   c.stages.forEach(function (s, i) {
     var len = s.road.reduce(function (a, p) { return a + p[0]; }, 0), what = date + ' stage ' + (i + 1); check(len >= 1940 && len <= 2360, what + ' is ' + len + ' m'); check(s.falls.length >= 3, what + ' hardly falls apart');
     check(s.name.length <= LONGEST + 4, what + ' has a long name: ' + s.name); check(names[s.name] === undefined || n - names[s.name] > 60, s.name + ' comes back too soon'); names[s.name] = n;
-    check(s.road.every(function (p) { return p.slice(0, 3).every(function (v) { return Number.isInteger(v); }); }), what + ' isn’t in whole numbers');
+    check(s.road.every(function (p) { return p[3] && p[3].lip || p.slice(0, 3).every(function (v) { return Number.isInteger(v); }); }), what + ' isn’t in whole numbers');
   });
 });
 // What some days are made of. If this fails, people's times would be for a road that's gone. A new version has to start on a later day
@@ -63,5 +65,5 @@ Object.keys(KNOWN).forEach(function (d) { check(print(d) === KNOWN[d], 'the road
 var months = (DAY.count(DAY.CHECKED) - DAY.count(DAY.today())) / 30; console.log('Days are checked until ' + DAY.CHECKED); if (months < 6) console.log('  WARNING: that is ' + Math.max(0, months).toFixed(1) + ' months away. Make more with MAKE=');
 if (process.env.PRINT) process.env.PRINT.split(',').forEach(function (d) { console.log("'" + d + "': '" + print(d) + "'"); });
 
-if (process.env.FROM) days(process.env.FROM, +process.env.DAYS || 7).forEach(function (date) { DAY.circuit(date).stages.forEach(function (s, i) { var k = DAY.count(date) - DAY.count(DAY.FIRST), bad = races(s, k * 4 + i + 1); console.log(date + ' ' + s.name + (bad.length ? '' : ': good')); bad.forEach(function (b) { check(false, b); }); }); });
+if (process.env.FROM) days(process.env.FROM, +process.env.DAYS || 7).forEach(function (date) { DAY.circuit(date).stages.forEach(function (s, i) { var bad = races(s, lucky(date) + i); console.log(date + ' ' + s.name + (bad.length ? '' : ': good')); bad.forEach(function (b) { check(false, b); }); }); });
 console.log(failed ? '\n' + failed + ' checks failed' : '\nAll good'); process.exitCode = failed ? 1 : 0;

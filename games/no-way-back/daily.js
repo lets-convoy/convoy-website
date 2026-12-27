@@ -12,8 +12,12 @@ window.HOT_DAILY = (function () {
   // How often each stage of a day was made again, for the days that needed it: '0100' is the second stage, once
   var ROLLS = {
     // ROLLS BEGIN
+    '2027-01-01': '1000', '2027-01-02': '1000', '2027-01-03': '0110', '2027-01-04': '3000', '2027-01-06': '0100', '2027-01-08': '0010', '2027-01-09': '0011', '2027-01-10': '2001',
+    '2027-01-11': '2210', '2027-01-12': '0002'
     // ROLLS END
   };
+
+  var CHECKED = '2027-01-14'; // every day up to here has been raced
 
   // ---------- Dates ----------
 
@@ -49,6 +53,8 @@ window.HOT_DAILY = (function () {
     hairpins: function (g) {
       var r = g.r, list = [], n = r.int(2, 3); while (n--) { var a = g.turn(r.int(95, 125)), l = r.int(85, 115), R = r.int(28, 36); list.push(B(R, a, rise(g, 60, 0.08, 0.17), { drop: out(a) }), S(l, rise(g, l, 0.14, 0.3), { drop: 0 })); } return list;
     },
+    // A fast run into a tight corner, twice. Whoever never brakes finds out here
+    corners: function (g) { var r = g.r, a = r.int(80, 105), l = r.int(80, 110); return [S(r.int(90, 120), rise(g, 100, 0, 0.06)), B(r.int(29, 35), g.turn(a), 0), S(l, rise(g, l, 0.03, 0.12)), B(r.int(29, 36), g.turn(r.int(80, 105)), 0), S(50, 0)]; },
     steep: function (g) { var r = g.r, l = r.int(90, 125), a = g.turn(r.int(40, 65)), up = g.up || 1; g = { r: r, up: up, hard: g.hard }; return [S(l, rise(g, l, 0.2, 0.33)), S(45, 2 * up), B(r.int(55, 80), a, rise(g, 70, 0.03, 0.08)), S(60, rise(g, 60, 0.03, 0.1))]; },
     rollers: function (g) { var r = g.r, h = r.int(12, 17), h2 = r.int(11, 16); return [S(60, h), S(30, 0), S(60, -h), S(50, 0), S(60, h2), S(30, 0), S(60, -h2), S(30, 0)]; },
     esses: function (g) { var r = g.r, a = r.int(50, 75); return [B(r.int(42, 55), g.turn(a), rise(g, 60, 0, 0.06)), B(r.int(42, 55), g.turn(-0.9 * a), rise(g, 60, 0, 0.06)), S(r.int(60, 90), rise(g, 70, 0.03, 0.12))]; },
@@ -73,35 +79,35 @@ window.HOT_DAILY = (function () {
 
   // look: from land.js. kin: a day never has two of a kind. must: always there. may: the rest. on: the ground. hard: how steep, 0 to 1. shape: how the stage goes up and down.
   // calm: how much nerve the others have in bends. rough: how much of a stage's average speed the road breaks up at
-  var ANY = ['sweepers', 'esses', 'sweepers', 'hairpins'];
+  var ANY = ['sweepers', 'esses', 'corners', 'hairpins'];
   var LANDS = {
-    hills: { look: 'hills', kin: 'green', wide: 6, must: ['ford', 'sweepers'], may: ANY.concat(['bridge', 'mud', 'rollers', 'ford']), hard: 0.25, litter: ['hay', 'log', 'rock'], elk: 1, nouns: ['Creek', 'Hollow', 'Farm Road', 'Meadow'] },
-    aspens: { look: 'aspens', kin: 'green', wide: 6, must: ['river', 'esses'], may: ANY.concat(['ford', 'mud', 'bridge']), hard: 0.3, litter: ['log', 'rock'], elk: 1, nouns: ['Grove', 'Creek', 'Valley', 'Bend'] },
+    hills: { look: 'hills', kin: 'green', wide: 6, must: ['ford', 'sweepers', 'corners'], may: ANY.concat(['bridge', 'mud', 'rollers', 'ford']), hard: 0.25, litter: ['hay', 'log', 'rock'], elk: 1, nouns: ['Creek', 'Hollow', 'Farm Road', 'Meadow'] },
+    aspens: { look: 'aspens', kin: 'green', wide: 6, must: ['river', 'esses', 'corners'], may: ANY.concat(['ford', 'mud', 'bridge']), hard: 0.3, litter: ['log', 'rock'], elk: 1, nouns: ['Grove', 'Creek', 'Valley', 'Bend'] },
     mesa: { look: 'mesa', kin: 'red', wide: 6, must: ['hairpins', 'shelf'], may: ANY.concat(['sand', 'rollers', 'canyon']), hard: 0.3, litter: ['rock'], nouns: ['Mesa', 'Bluff', 'Bench', 'Point'] },
-    badlands: { look: 'badlands', kin: 'dry', wide: 5.5, must: ['canyon', 'sand'], may: ANY.concat(['ford', 'bridge', 'shelf']), hard: 0.3, litter: ['rock'], nouns: ['Gulch', 'Badlands', 'Draw', 'Narrows'] },
-    creek: { look: 'creek', kin: 'sand', on: 'sand', wide: 7, must: ['braid', 'rollers'], may: ['sweepers', 'esses', 'river', 'rollers', 'ford'], hard: 0.25, litter: ['log', 'rock'], nouns: ['Wash', 'Flats', 'Creek', 'Sandbar'] },
-    dunes: { look: 'dunes', kin: 'sand', on: 'sand', wide: 6.5, must: ['rollers', 'shelf'], may: ['sweepers', 'rollers', 'esses', 'hairpins', 'sweepers'], hard: 0.35, litter: ['rock'], nouns: ['Dunes', 'Sands', 'Hump', 'Bowl'] },
-    forest: { look: 'forest', kin: 'green', wide: 5.5, must: ['mud', 'bridge'], may: ANY.concat(['ford', 'mud', 'river']), hard: 0.35, litter: ['log', 'log', 'rock'], elk: 1, nouns: ['Woods', 'Fork', 'Timber', 'Backwoods'] },
+    badlands: { look: 'badlands', kin: 'dry', wide: 5.5, must: ['canyon', 'sand', 'corners'], may: ANY.concat(['ford', 'bridge', 'shelf']), hard: 0.3, litter: ['rock'], nouns: ['Gulch', 'Badlands', 'Draw', 'Narrows'] },
+    creek: { look: 'creek', kin: 'sand', on: 'sand', wide: 7, must: ['braid', 'rollers', 'corners'], may: ['sweepers', 'esses', 'corners', 'river', 'rollers', 'ford'], hard: 0.25, litter: ['log', 'rock'], nouns: ['Wash', 'Flats', 'Creek', 'Sandbar'] },
+    dunes: { look: 'dunes', kin: 'sand', on: 'sand', wide: 6.5, must: ['rollers', 'shelf', 'corners'], may: ['sweepers', 'rollers', 'esses', 'hairpins', 'corners'], hard: 0.35, litter: ['rock'], nouns: ['Dunes', 'Sands', 'Hump', 'Bowl'] },
+    forest: { look: 'forest', kin: 'green', wide: 5.5, must: ['mud', 'bridge', 'corners'], may: ANY.concat(['ford', 'mud', 'river']), hard: 0.35, litter: ['log', 'log', 'rock'], elk: 1, nouns: ['Woods', 'Fork', 'Timber', 'Backwoods'] },
     alpine: { look: 'alpine', kin: 'high', wide: 5.5, must: ['steep', 'hairpins', 'ford'], may: ANY.concat(['steep', 'shelf', 'scree']), hard: 0.8, litter: ['rock', 'rock', 'log'], elk: 1, nouns: ['Pass', 'Notch', 'Saddle', 'Shoulder'] },
-    summit: { look: 'summit', kin: 'high', wide: 5.5, must: ['jump', 'shelf', 'steep'], may: ANY.concat(['steep', 'scree', 'jump']), hard: 0.8, litter: ['rock'], nouns: ['Summit', 'Ridge', 'Divide', 'Crest'] },
+    summit: { look: 'summit', kin: 'high', wide: 5.5, must: ['jump', 'shelf', 'steep', 'corners'], may: ANY.concat(['steep', 'scree', 'jump']), hard: 0.8, litter: ['rock'], nouns: ['Summit', 'Ridge', 'Divide', 'Crest'] },
     talus: { look: 'talus', kin: 'high', on: 'scree', wide: 5.5, must: ['hairpins', 'steep', 'jump'], may: ANY.concat(['steep', 'shelf']), hard: 0.8, litter: ['rock'], nouns: ['Grade', 'Rockslide', 'Slope', 'Boulders'] },
     storm: { look: 'storm', kin: 'dry', wide: 5.5, must: ['river', 'canyon', 'hairpins'], may: ANY.concat(['mud', 'river', 'bridge']), hard: 0.7, litter: ['rock', 'log'], nouns: ['Canyon', 'Gorge', 'Chasm', 'Gulch'] },
-    slickrock: { look: 'slickrock', kin: 'red', on: 'rock', wide: 6, must: ['jump', 'rollers', 'steep'], may: ANY.concat(['jump', 'sand', 'shelf']), hard: 0.7, litter: ['rock'], nouns: ['Ridges', 'Slabs', 'Domes', 'Ledges'] },
+    slickrock: { look: 'slickrock', kin: 'red', on: 'rock', wide: 6, must: ['jump', 'rollers', 'steep', 'corners'], may: ANY.concat(['jump', 'sand', 'shelf']), hard: 0.7, litter: ['rock'], nouns: ['Ridges', 'Slabs', 'Domes', 'Ledges'] },
     redrock: { look: 'redrock', kin: 'red', on: 'rock', wide: 6, must: ['steep', 'jump', 'hairpins'], may: ANY.concat(['sand', 'steep', 'rollers']), hard: 0.85, litter: ['rock'], nouns: ['Hill', 'Rim', 'Steps', 'Rock'] },
     dusk: { look: 'dusk', kin: 'dry', on: 'rock', wide: 5.5, must: ['hairpins', 'jump', 'canyon'], may: ANY.concat(['sand', 'shelf', 'steep']), hard: 0.75, litter: ['rock'], nouns: ['Lookout', 'Terrace', 'Spur', 'Butte'] },
-    cinder: { look: 'cinder', kin: 'fire', on: 'scree', wide: 6.5, must: ['steep', 'jump', 'rollers'], may: ANY.concat(['shelf', 'sand']), hard: 0.75, litter: ['rock'], nouns: ['Cone', 'Ash Heap', 'Crater', 'Cinders'] },
-    lava: { look: 'lava', kin: 'fire', on: 'rock', wide: 5.5, must: ['jump', 'bridge', 'steep'], may: ANY.concat(['jump', 'canyon', 'bridge']), hard: 0.7, litter: ['rock'], nouns: ['Lava Beds', 'Furnace', 'Flow', 'Vent'] },
+    cinder: { look: 'cinder', kin: 'fire', on: 'scree', wide: 6.5, must: ['steep', 'jump', 'rollers', 'corners'], may: ANY.concat(['shelf', 'sand']), hard: 0.75, litter: ['rock'], nouns: ['Cone', 'Ash Heap', 'Crater', 'Cinders'] },
+    lava: { look: 'lava', kin: 'fire', on: 'rock', wide: 5.5, must: ['jump', 'bridge', 'steep', 'corners'], may: ANY.concat(['jump', 'canyon', 'bridge']), hard: 0.7, litter: ['rock'], nouns: ['Lava Beds', 'Furnace', 'Flow', 'Vent'] },
     forestfog: { look: 'forestfog', kin: 'green', wide: 5.5, must: ['ford', 'mud', 'hairpins'], may: ANY.concat(['bridge', 'river']), hard: 0.5, litter: ['log', 'rock'], elk: 1, nouns: ['Fork', 'Timber', 'Hollow', 'Woods'] },
-    aspenfog: { look: 'aspenfog', kin: 'green', wide: 6, must: ['river', 'braid'], may: ANY.concat(['ford', 'bridge']), hard: 0.45, litter: ['log', 'rock'], elk: 1, nouns: ['Crossing', 'Grove', 'Bottoms', 'Marsh'] },
-    summitcloud: { look: 'summitcloud', kin: 'high', wide: 5.5, must: ['jump', 'steep', 'shelf'], may: ANY.concat(['scree', 'steep']), hard: 0.75, litter: ['rock'], nouns: ['Ridge', 'Divide', 'Summit', 'Overlook'] },
+    aspenfog: { look: 'aspenfog', kin: 'green', wide: 6, must: ['river', 'braid', 'corners'], may: ANY.concat(['ford', 'bridge']), hard: 0.45, litter: ['log', 'rock'], elk: 1, nouns: ['Crossing', 'Grove', 'Bottoms', 'Marsh'] },
+    summitcloud: { look: 'summitcloud', kin: 'high', wide: 5.5, must: ['jump', 'steep', 'shelf', 'corners'], may: ANY.concat(['scree', 'steep']), hard: 0.75, litter: ['rock'], nouns: ['Ridge', 'Divide', 'Summit', 'Overlook'] },
     snow: { look: 'snow', kin: 'snow', on: 'snow', wide: 6, must: ['hairpins', 'shed', 'ice'], may: ANY.concat(['shelf', 'steep']), hard: 0.5, litter: ['rock'], elk: 1, nouns: ['Pass', 'Basin', 'Snowfield', 'Saddle'] },
     powder: { look: 'powder', kin: 'snow', on: 'snow', wide: 6, must: ['drift', 'hairpins', 'steep'], may: ANY.concat(['drift', 'ice']), hard: 0.6, litter: ['rock', 'log'], elk: 1, nouns: ['Hill', 'Bowl', 'Basin', 'Chutes'] },
-    frozen: { look: 'frozen', kin: 'snow', on: 'snow', wide: 6, must: ['lake', 'river', 'steep'], may: ANY.concat(['drift', 'ice']), hard: 0.5, litter: ['log', 'rock'], nouns: ['Lake', 'Pond', 'Shore', 'Bay'] },
-    blizzard: { look: 'blizzard', kin: 'snow', on: 'snow', wide: 6, must: ['shed', 'drift', 'ice'], may: ANY.concat(['bridge', 'steep']), hard: 0.5, litter: ['rock', 'log'], elk: 1, nouns: ['Pass', 'Gap', 'Whiteout', 'Divide'] },
+    frozen: { look: 'frozen', kin: 'snow', on: 'snow', wide: 6, must: ['lake', 'river', 'steep', 'corners'], may: ANY.concat(['drift', 'ice']), hard: 0.5, litter: ['log', 'rock'], nouns: ['Lake', 'Pond', 'Shore', 'Bay'] },
+    blizzard: { look: 'blizzard', kin: 'snow', on: 'snow', wide: 6, must: ['shed', 'drift', 'ice', 'corners'], may: ANY.concat(['bridge', 'steep']), hard: 0.5, litter: ['rock', 'log'], elk: 1, nouns: ['Pass', 'Gap', 'Whiteout', 'Divide'] },
     night: { look: 'night', kin: 'green', wide: 5.5, must: ['ford', 'hairpins', 'bridge'], may: ANY.concat(['mud', 'canyon', 'rollers']), hard: 0.5, litter: ['rock', 'log'], elk: 1, nouns: ['Trail', 'Backroad', 'Shortcut', 'Detour'] },
     talusnight: { look: 'talusnight', kin: 'high', on: 'scree', wide: 5.5, must: ['hairpins', 'jump', 'steep'], may: ANY.concat(['shelf', 'hairpins']), hard: 0.75, litter: ['rock'], nouns: ['Grade', 'Descent', 'Rockslide', 'Slope'] },
-    lavanight: { look: 'lavanight', kin: 'fire', on: 'rock', wide: 5.5, must: ['jump', 'canyon', 'bridge'], may: ANY.concat(['steep', 'jump']), hard: 0.65, litter: ['rock'], nouns: ['Furnace', 'Embers', 'Lava Beds', 'Chimney'] },
-    eruption: { look: 'eruption', kin: 'fire', on: 'scree', wide: 6, must: ['steep', 'jump', 'shelf'], may: ANY.concat(['bridge', 'steep']), hard: 0.8, litter: ['rock'], nouns: ['Crater', 'Rim', 'Caldera', 'Volcano'] }
+    lavanight: { look: 'lavanight', kin: 'fire', on: 'rock', wide: 5.5, must: ['jump', 'canyon', 'bridge', 'corners'], may: ANY.concat(['steep', 'jump']), hard: 0.65, litter: ['rock'], nouns: ['Furnace', 'Embers', 'Lava Beds', 'Chimney'] },
+    eruption: { look: 'eruption', kin: 'fire', on: 'scree', wide: 6, must: ['steep', 'jump', 'shelf', 'corners'], may: ANY.concat(['bridge', 'steep']), hard: 0.8, litter: ['rock'], nouns: ['Crater', 'Rim', 'Caldera', 'Volcano'] }
   };
   // A day starts gentle, goes up into the mountains twice, and ends in bad weather or the dark. Each list is gone through in turn, skipping what's like another stage that day.
   var OPEN = ['hills', 'badlands', 'aspens', 'dunes', 'mesa', 'forest', 'creek'];
@@ -133,7 +139,7 @@ window.HOT_DAILY = (function () {
     lake: ['Across the lake, while it’s still a floor.', 'The lake is frozen. Mostly.'], ice: ['The shiny bits are ice. The rest is snow.', 'Brake early, then earlier than that.'], drift: ['Deep powder on one side. Choose the other.', 'The snowplow gave up about here.'],
     steep: ['Up until it isn’t. Get a run at it.', 'Steep enough to see your own tailgate.'], hairpins: ['Corners that end where they started.', 'Left, right, and do it all again.'], shelf: ['A nice view on the side with no road.', 'Don’t look down until you’ve parked.'],
     rollers: ['Bumps with ambitions.', 'Up, down, and a little sideways.'], ford: ['Wet feet by the halfway point.', 'A splash or two, then the hills.'], mud: ['Half the road is mud. Guess which half.', 'Bring boots.'],
-    sand: ['Soft sand where you least want it.', 'Half road, half beach.'], scree: ['Loose rock, all the way.', 'The hillside is moving. So should you.'], sweepers: ['Wide, friendly bends. To begin with.', 'Settle in and let it flow.'], esses: ['It wriggles.', 'Never straight for long.']
+    sand: ['Soft sand where you least want it.', 'Half road, half beach.'], scree: ['Loose rock, all the way.', 'The hillside is moving. So should you.'], corners: ['Fast, then suddenly not.', 'Two corners you’ll remember.'], sweepers: ['Wide, friendly bends. To begin with.', 'Settle in and let it flow.'], esses: ['It wriggles.', 'Never straight for long.']
   };
 
   // ---------- Putting a stage together ----------
@@ -172,12 +178,15 @@ window.HOT_DAILY = (function () {
     return queue.length || len < LONG[0] - 60 || len > LONG[1] + 60 ? null : { road: road, used: used, len: len };
   }
 
+  // Nobody can dodge something at the bottom of a steep drop, or stop for it
+  function fair(road, m) { var at = 0; return road.every(function (p) { var from = at; at += p[0]; return p[2] / p[0] > -0.17 || m < from - 10 || m > at + 70; }); }
+
   function stage(day, slot, land, name, roll) {
     var L = LANDS[land], r = dice('v1 ' + day + ' ' + slot + ' ' + roll), made, st, i;
     for (i = 0; i < 400; i++) {
       made = layout(L, r, slot); if (!made || !clear(made.road)) continue;
       st = { id: 'day-' + day + '-' + (slot + 1), name: name, look: L.look, on: L.on || 'gravel', haul: slot ? 1.9 : 1.2, sharp: 4, things: [], falls: [], litter: L.litter, fallen: 4 + (slot === 3 ? 1 : 0), elk: L.elk ? 1 : 0, road: made.road, daily: day, used: made.used };
-      LAY.strew(st); var hard = st.things.filter(function (t) { return t[1] !== 'hay'; }).length; if (st.falls.length < 3 || hard < 7) continue;
+      LAY.strew(st); st.things = st.things.filter(function (t) { return t[1] === 'hay' || fair(st.road, t[0]); }); var hard = st.things.filter(function (t) { return t[1] !== 'hay'; }).length; if (st.falls.length < 3 || hard < 7) continue;
       break;
     }
     st.about = r.pick(ABOUT[r.pick(L.must)]); st.calm = L.calm || 0.89; st.crumble = Math.round(pace(st.road, st.on) * (L.rough || 0.58) * 2) / 2;
@@ -191,5 +200,5 @@ window.HOT_DAILY = (function () {
     var stages = list.map(function (land, i) { var k = (from + 7000) * 4 + i, phrase = PHRASES[k * 47 % PHRASES.length], nouns = LANDS[land].nouns; return stage(day, i, land, phrase + ' ' + nouns[(Math.floor(k / 4) + Math.floor(k / PHRASES.length)) % nouns.length], parseInt(how[i], 36)); });
     var c = { id: 'day-' + day, date: day, daily: true, stages: stages }; if (!rolls) kept = {}, kept[day] = c; return c;
   }
-  return { FIRST: FIRST, ROLLS: ROLLS, LANDS: LANDS, SECTIONS: SECTIONS, today: today, count: count, date: date, real: real, circuit: circuit, pace: pace, dice: dice };
+  return { FIRST: FIRST, CHECKED: CHECKED, ROLLS: ROLLS, LANDS: LANDS, SECTIONS: SECTIONS, today: today, count: count, date: date, real: real, circuit: circuit, pace: pace, dice: dice };
 })();
