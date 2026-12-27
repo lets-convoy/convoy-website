@@ -1,0 +1,96 @@
+/* Colors are taken from Convoy's logo */
+@font-face { font-family: "Rokkitt"; src: url("../../assets/rokkitt.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+:root { --cream: #F3E6CB; --pale: #FBF6EA; --night: #22333F; --slate: #3C5361; --mist: #8FA3AB; --rust: #A9672F; --ochre: #E0A23A; --red: #A3352A; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: var(--cream); color: var(--night); font: 500 1.125rem/1.25 "Rokkitt", Rockwell, Georgia, serif; }
+#game { position: fixed; inset: 0; pointer-events: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  --top: max(0.6rem, env(safe-area-inset-top)); --right: max(0.75rem, env(safe-area-inset-right)); --bottom: max(0.75rem, env(safe-area-inset-bottom)); --left: max(0.75rem, env(safe-area-inset-left)); }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; pointer-events: auto; }
+#view:focus { outline: none; }
+button, a.quiet { min-height: 44px; padding: 0.4rem 1.1rem; border: 0; border-radius: 12px; background: var(--night); color: var(--cream); pointer-events: auto; font: inherit; font-size: 1.1875rem; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+:focus-visible, .using-pad :is(button, a):focus { outline: 3px solid var(--rust); outline-offset: 3px; }
+button.quiet, a.quiet { background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); }
+a.quiet { display: inline-grid; place-items: center; text-decoration: none; }
+kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--night); color: var(--cream); font: inherit; font-weight: 700; }
+.pad, .using-pad #keys { display: none; } .using-pad .pad { display: block; }
+
+.plate { background: var(--pale); box-shadow: 0 0 0 3px var(--night); border-radius: 12px; }
+#damage { position: absolute; left: var(--left); top: var(--top); padding: 0.3rem 0.8rem 0.4rem; line-height: 1.05; min-width: 9.5rem; }
+#damage b { display: block; font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+#damage span { display: block; font-size: 1rem; }
+#who:empty { display: none; }
+#meter { position: absolute; left: var(--left); top: calc(var(--top) + 5.3rem); width: 12rem; height: 1.6rem; overflow: hidden; }
+#meter i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--ochre); }
+#meter span { position: relative; display: block; text-align: center; font-weight: 700; font-size: 1rem; line-height: 1.6rem; white-space: nowrap; }
+#meter.full i { background: var(--red); }
+#meter.full span { color: var(--pale); }
+#mini { position: absolute; right: var(--right); top: calc(var(--top) + 3.6rem); width: clamp(112px, 24vmin, 210px); aspect-ratio: 7 / 8; border-radius: 12px; box-shadow: 0 0 0 3px var(--night); background: var(--pale); }
+#others { position: absolute; left: var(--left); top: calc(var(--top) + 7.4rem); list-style: none; font-size: 1rem; font-weight: 600; }
+#others li, #results li { display: flex; align-items: center; gap: 0.45rem; }
+#others li { margin-bottom: 3px; padding: 0.1rem 0.6rem 0.15rem 0.35rem; border-radius: 10px; background: var(--pale); box-shadow: 0 0 0 2px var(--night); width: max-content; }
+#others i, #results i { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+#floats { position: absolute; inset: 0; overflow: hidden; }
+#floats span { position: absolute; left: 0; top: 0; white-space: nowrap; font-weight: 800; font-size: 1.375rem; color: var(--night); -webkit-text-stroke: 5px var(--pale); paint-order: stroke fill; }
+#floats span.big { font-size: 1.75rem; color: var(--red); }
+
+.buttons { position: absolute; top: var(--top); right: var(--right); display: flex; gap: 0.5rem; }
+.buttons button { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; background: var(--pale); color: var(--night); box-shadow: 0 0 0 3px var(--night); }
+#mute .off, #mute[aria-pressed="true"] .on { display: none; }
+#mute[aria-pressed="true"] .off { display: inline; }
+
+#tip { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--bottom) + 0.5rem); width: max-content; max-width: min(30rem, calc(100% - 1rem)); padding: 0.45rem 1rem 0.5rem; border-radius: 14px; background: var(--night); color: var(--cream); text-align: center; text-wrap: balance; font-weight: 600; }
+.touching #tip { bottom: calc(var(--bottom) + 108px); }
+
+/* Left thumb leans, right thumb lets go and blows up */
+#touch { position: absolute; inset: 0; }
+#touch button { position: absolute; bottom: var(--bottom); display: grid; place-items: center; padding: 0; border-radius: 50%; width: 84px; height: 84px; background: var(--pale); color: var(--night); box-shadow: 0 0 0 3px var(--night); touch-action: none; overflow: hidden; }
+#t-left { left: var(--left); }
+#t-right { left: calc(var(--left) + 96px); }
+#touch button.on { background: var(--ochre); }
+#touch #t-go { right: var(--right); width: 96px; height: 96px; font-weight: 800; }
+#t-go i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--ochre); }
+#t-go span { position: relative; }
+#t-go.full i { background: var(--red); }
+#t-go.full { color: var(--pale); }
+#t-go.off { opacity: 0.55; }
+
+#panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(34rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); overflow-y: auto; padding: 1rem 1.25rem 1.1rem; border: 4px solid var(--night); border-radius: 22px; background: var(--cream); text-align: center; pointer-events: auto; }
+h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
+#note { margin-top: 0.3rem; text-wrap: balance; }
+.actions, #maps, #players, #share { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.55rem; margin-top: 0.8rem; }
+#again { font-size: 1.5rem; padding-inline: 2.2rem; background: var(--rust); color: var(--pale); }
+#maps button { flex: 1 1 8rem; background: var(--pale); color: var(--night); box-shadow: inset 0 0 0 2px var(--night); line-height: 1.1; }
+#maps button small { display: block; font-size: 0.9375rem; font-weight: 500; }
+#maps button[aria-checked="true"], #players button[aria-checked="true"] { background: var(--night); color: var(--cream); }
+#players button { min-width: 44px; padding: 0; background: var(--pale); color: var(--night); box-shadow: inset 0 0 0 2px var(--night); }
+#results { list-style: none; margin-top: 0.7rem; display: grid; gap: 0.25rem; justify-content: center; font-weight: 700; font-size: 1.25rem; }
+#share #recap { flex-basis: 100%; white-space: pre-line; }
+#share button { background: var(--night); color: var(--cream); }
+#share button.quiet, #share .quiet { background: none; color: var(--night); }
+#keys, .pad { margin-top: 0.8rem; font-size: 1rem; line-height: 1.7; }
+.touching #keys { display: none; }
+.menu #mini { display: none; }
+
+@media (max-width: 420px) {
+  #damage b { font-size: 1.625rem; } #damage { min-width: 0; }
+  #mini { top: calc(var(--top) + 3.5rem); width: 108px; }
+  h1 { font-size: 2.25rem; }
+  #maps button { flex-basis: 100%; }
+  #maps button small { display: inline; margin-left: 0.4rem; }
+  #players { gap: 0.4rem; } #players span { flex-basis: 100%; text-align: center; margin-bottom: -0.15rem; }
+  #panel { padding: 0.75rem 0.8rem 0.85rem; }
+}
+@media (max-height: 520px) {
+  #panel { width: min(44rem, calc(100% - 1rem)); max-height: calc(100% - 0.5rem); padding: 0.45rem 0.8rem 0.6rem; }
+  h1 { font-size: 1.75rem; }
+  .actions, #maps, #players, #share { margin-top: 0.4rem; }
+  #maps button small, #keys, .pad { display: none; }
+  #damage b { font-size: 1.5rem; }
+  #meter { top: calc(var(--top) + 4.4rem); width: 10rem; }
+  #others { top: calc(var(--top) + 6.4rem); }
+  #mini { width: 96px; top: calc(var(--top) + 3.4rem); }
+  #touch button { width: 68px; height: 68px; } #touch #t-go { width: 80px; height: 80px; } #t-right { left: calc(var(--left) + 80px); }
+  .touching #tip { bottom: calc(var(--bottom) + 0.25rem); max-width: calc(100% - 340px); font-size: 1rem; }
+}
