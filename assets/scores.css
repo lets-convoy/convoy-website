@@ -46,3 +46,6 @@
   .scores label { align-self: end; } .scores .scores-value { align-self: center; margin: 0; } .scores .scores-name { grid-area: 1 / 1 / 4 / 2; margin: 0; }
   .scores .scores-name b { height: 2.75rem; }
 }
+/* What it was played with, under the initials and score */
+.scores-lists li small { grid-column: 2 / -1; margin-top: -0.15rem; color: #3C5361; font-size: 0.95rem; line-height: 1.15; }
+.scores-lists li.mine small { color: inherit; }

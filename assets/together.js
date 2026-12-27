@@ -347,6 +347,7 @@ window.CONVOY_ROOM = function (o) {
     if (room.on === 'over') return; // They can keep looking at the last result until the next game starts.
     var you = Math.floor(+m.you); if (!(you > 0 && you < o.most) || !Array.isArray(m.crew)) return;
     var first = room.on !== 'lobby'; room.on = 'lobby'; room.me = you;
+    if (o.told) try { o.told(m.about); } catch (e) {} // What they sent may be nonsense
     if (first) { show({ part: 'lobby', title: 'You’re in', note: 'The host starts once everyone’s ready.', back: 'Leave game' }); NET.send({ t: 'room-look', look: o.look ? o.look() : null }); }
     invite.hidden = computer.hidden = status.hidden = true; set.hidden = false; tellReady();
     var many = m.crew.slice(0, o.most).map(function (k) { return k === 0 || k === 2 ? k : 1; }), of = Array.isArray(m.of) ? m.of : [], done = Array.isArray(m.ready) ? m.ready : [];
@@ -363,7 +364,7 @@ window.CONVOY_ROOM = function (o) {
   function beat(dt) {
     if (o.couch) share(dt);
     if (!room.hosting || room.on !== 'lobby' || (wait -= dt) > 0) return; wait = 1;
-    room.seats.forEach(function (s, i) { if (s.id !== null && !s.of) NET.tell(s.id, { t: 'room', you: i, crew: kinds(), of: owners(), ready: said() }); });
+    room.seats.forEach(function (s, i) { if (s.id !== null && !s.of) NET.tell(s.id, { t: 'room', you: i, crew: kinds(), of: owners(), ready: said(), about: o.about ? o.about() : undefined }); });
   }
   // Controllers come and go. The host counts its own, and a guest keeps saying how many it has, so no message matters much.
   var told = 0;

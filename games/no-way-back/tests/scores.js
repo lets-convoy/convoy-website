@@ -1,16 +1,22 @@
 // Real races end on the high score tables: node games/no-way-back/tests/scores.js [folder for pictures] (needs Playwright, takes about two minutes)
 // Uses a small stand-in that believes times by the same rules as the real server (hear() in convoy-scores/scores.go). PLAY=http://localhost:8099 uses the real one.
 const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright'), root = path.join(__dirname, '../../..'), out = process.argv[2];
-global.window = global; ['assets/3d/road.js', 'assets/3d/drive.js', 'games/no-way-back/sim.js', 'games/no-way-back/stages.js'].forEach(f => require(path.join(root, f)));
+global.window = global; ['assets/3d/road.js', 'assets/3d/drive.js', 'games/no-way-back/sim.js', 'games/no-way-back/stages.js', 'games/no-way-back/daily.js'].forEach(f => require(path.join(root, f)));
 // These belong in boards.json in the convoy-scores repository. least: hundredths of a second nobody can beat.
 const LEAST = { cottonwood: 5900, elephant: 8300, rubicon: 8900, glamis: 8900, longcanyon: 8700, blackbear: 10300, dusy: 10600,
   imogene: 7600, engineer: 7100, ophir: 8200, slate: 6800, medano: 7600, blackcanyon: 6900, fins: 7700, potato: 7700, poison: 7500, redcone: 7800, mirror: 8700, hagerman: 7500, cinder: 7900, devils: 6900, crater: 8600,
   'elephant-trail': 8700, 'longcanyon-trail': 8700, 'fins-trail': 9500, 'poison-trail': 10200, 'imogene-trail': 9100, 'engineer-trail': 8900, 'ophir-trail': 9500, 'blackbear-trail': 11400,
   'slate-trail': 8800, 'redcone-trail': 10300, 'hagerman-trail': 10000, 'medano-trail': 8900, 'rubicon-trail': 8600, 'dusy-trail': 8100 };
-const BOARDS = HOT_STAGES.map(s => ({ id: 'no-way-back-' + s.id, game: 'No Way Back', name: s.name, kind: 'time', least: LEAST[s.id], most: 60000, speed: 1 }));
-if (process.env.LINES) { BOARDS.forEach(b => console.log('  ' + JSON.stringify(b).replace(/":/g, '": ').replace(/,"/g, ', "') + ',')); process.exit(); }
+const WITH = CONVOY_DRIVE.TRUCKS.map(t => t.name), BOARDS = HOT_STAGES.map(s => ({ id: 'no-way-back-' + s.id, game: 'No Way Back', name: s.name, kind: 'time', least: LEAST[s.id], most: 60000, speed: 1, with: WITH }));
+// One line for every day's race. Days before `first` have no table, so it has to be the same as FIRST in daily.js.
+const DAILY = { id: 'no-way-back-daily', game: 'No Way Back', name: 'Today’s race', kind: 'time', least: 23000, most: 240000, speed: 1, first: HOT_DAILY.FIRST, tries: HOT_DAILY.TRIES || 3, with: WITH };
+if (process.env.LINES) { BOARDS.concat(DAILY).forEach(b => console.log('  ' + JSON.stringify(b).replace(/":/g, '": ').replace(/,"/g, ', "') + ',')); process.exit(); }
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' }, runs = {}, tables = {}; let bad = 0, made = 0;
 const check = (ok, w, more) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + w + (ok ? '' : ' ' + JSON.stringify(more))); }, wait = ms => new Promise(r => setTimeout(r, ms));
+{ // The same for the daily race: all four stages, on days spread over two years
+  let best = 1e9; for (let i = 0; i < 24; i++) { const all = [0, 0, 0, 0, 0]; HOT_DAILY.circuit(HOT_DAILY.date(HOT_DAILY.count(HOT_DAILY.FIRST) + i * 29)).stages.forEach(st => { const road = CONVOY_ROAD.build(st); all.forEach((_, k) => { const s = new HOT_SIM.Sim(st, { road, kinds: [k], players: 1 }), t = s.trucks[0]; s.trucks.length = 1; s.hand(0, false); t.how = { pace: 1.3, bend: 1, alone: true }; while (!s.over && s.time < 300) s.step(); all[k] += t.home || 1e9; }); }); best = Math.min(best, ...all); }
+  check(DAILY.least < best * 92 && DAILY.least > best * 75, 'the daily race’s limit is under the fastest time, ' + best.toFixed(1) + ' s', DAILY.least);
+}
 // The limits: a perfect driver with an empty road can't get near one
 HOT_STAGES.forEach(st => {
   const road = CONVOY_ROAD.build(st); let best = 1e9;

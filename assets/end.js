@@ -5,6 +5,7 @@
 //     lines: function (run) {},          // the recap: [one line of words, then rows of emoji]
 //     scene: function (run) {},          // optional: a canvas to put in the picture. Without it there's only the Share button
 //     marks: function (run) {},          // optional: colors for the picture's row of squares
+//     link: function (run) {},           // optional: what to add to the game's address when sharing, such as '?day=2027-01-15'
 //     head: function (run) {}            // optional, for results that aren't points: { big: '5:04.31', small: '1st overall', rows: [['Elephant Hill', '1:45.20', '2nd']] }. Up to four rows, which take the place of the words and squares
 //   })
 //   END.start({ board, read })           a run begins. The same as CONVOY_SCORES.start. Leave out board for a run that has no table
@@ -60,7 +61,7 @@ window.CONVOY_END = (function () {
     var recap = make('div', 'recap'), words = make('button', 'share-text', 'Share'), picture = make('button', 'share-picture', touch.matches ? 'Share picture' : 'Copy picture');
     recap.setAttribute('aria-hidden', 'true'); picture.className = 'quiet'; o.box.appendChild(recap); o.box.appendChild(words); if (o.scene) o.box.appendChild(picture);
 
-    function text() { return o.name + ' ' + o.icon + ' ' + (o.head ? o.head(run).big : run.score.toLocaleString()) + (run.record ? ' 🏆' : '') + '\n' + o.lines(run).join('\n') + '\n' + link; }
+    function text() { return o.name + ' ' + o.icon + ' ' + (o.head ? o.head(run).big : run.score.toLocaleString()) + (run.record ? ' 🏆' : '') + '\n' + o.lines(run).join('\n') + '\n' + link + (o.link ? o.link(run) : ''); }
     function snap() { return photo || (photo = card(o.scene(run), { name: o.name, score: run.score, record: run.record, words: o.lines(run)[0], marks: o.marks && o.marks(run), head: o.head && o.head(run), focus: o.focus })); }
     words.addEventListener('click', function () { if (run) send(words, { text: text() }, text()); });
     picture.addEventListener('click', function () {

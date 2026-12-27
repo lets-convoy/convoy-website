@@ -27,6 +27,9 @@ async function device(name, at, how) {
   p.label = name;
   p.on('pageerror', e => check(false, name + ' error: ' + e.stack));
   p.on('console', m => { if (/skipped/.test(m.text()) && !p.expected) check(false, name + ': ' + m.text()); });
+  // `now` moves this device's clock, and `days` is what it remembers of Today's race
+  if (how.now) await p.addInitScript(by => { const Real = Date; window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + by); } static now() { return Real.now() + by; } }; }, how.now - Date.now());
+  if (how.days) await p.addInitScript(d => localStorage.setItem('hot-seat-days', JSON.stringify(d)), how.days);
   if (process.env.PLAY) await p.addInitScript(a => {
     try { localStorage.setItem('high-scores-auto', 'false'); } catch (e) {} // Nobody is asked for initials here. tests/scores.js does that
     window.CONVOY_PLAY_SERVER = a[0];

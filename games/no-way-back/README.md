@@ -10,6 +10,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 
 - `sim.js`: the rules, with no drawing in them. Rivals and the crumbling road are the tables at the top
 - `stages.js`: the stages, and the circuits they make up
+- `daily.js`: makes Today's race from the date
 - `draw.js`: the view from the seat, the mirror, falling slabs, dust, snow and ash
 - `crew.js`: what's sent when people race online, and how what arrives is checked
 - `game.js`: input, screens and the frame loop. `sound.js`: engines, horns and the rest
@@ -24,7 +25,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
   - Just past a crest, it goes before you take off, since nobody can steer in the air
   - A truck that's less than 10 m short of it when it goes is already past the break
   - Online, a guest's own device opens it for them, so a slow connection doesn't shorten the warning
-- The co-driver calls bends, hills, jumps and rivers well ahead. Rocks, logs, elk and a falling road are called late
+- Two lights on the dash warn you: white for bends, red for everything else. Bends, hills, jumps and rivers light well ahead. Rocks, logs, elk and a falling road light late
 - Boost is fast and heats the engine. Overheat it and there's no boost for 6 seconds, but the truck drives as fast as ever
 - Close behind another truck you go 7% faster, and cool faster
 - Hitting a rock, falling in a hole or going over the edge costs about 3 seconds, and the road behind doesn't wait
@@ -50,7 +51,7 @@ It only falls on mountain stages.
 
 - Snow on the road, wherever it is, takes about a third off the tires' grip and 7% off the top speed
 - Foggy stages, the new night stages and the snow stages have reflective posts along both edges, pale on the left and amber on the right
-- The co-driver calls bends, hills, jumps and rivers just as early as in clear weather, however little you can see
+- The dash lights show bends, hills, jumps and rivers just as early as in clear weather, however little you can see
 - Computer drivers aren't bothered by what they can't see. Only the snow slows them
 - `air` in a look in `../../assets/3d/land.js` says how far you can see
 
@@ -77,6 +78,20 @@ There is no chance in the rules. The same driving always gives the same race.
 The last four circuits follow the real trails, bend for bend, from public survey maps. [`track-credits.md`](../../track-credits.md) says where they come from and what we changed. Their `id`s end in `-trail`. The older stages that used those names were made up, and have new names but the same `id`s and score tables.
 
 A stage is a list of straights `S` and bends `B` in `stages.js`. `assets/3d/road.js` explains what a piece can have: its ground, width, bridge, gap, walls or drops. Its `look` is one of the landscapes in `assets/3d/land.js`. Saved bests and score tables go by a stage's `id`, so never change one, or the road of a stage that's live. `sharp: 2` makes crests that trucks fly off.
+
+## Today's race
+
+Four new stages for every date, the same for everyone. The day changes at midnight in New York, and a race that began before then keeps its date.
+
+- Three tries. One is used when the first stage starts, and leaving or starting over ends it. After three, it can be driven for fun
+- The score is the time for all four stages. If the road catches you on any of them, there's no time
+- The vehicle is picked before each try and kept for all four stages
+- Each date has a table of its own, `no-way-back-daily-2027-01-15`, which shows the vehicle and which try it was
+- Past days, back to the first, can be raced as often as you like and keep your own best. `?day=2027-01-15` opens one, and it's in the shared link. A date that isn't there opens today
+- Friends, online or on one keyboard, can race a day once the host has reached its results or used all three tries. Those races use no tries and go on no table. Guests don't need to have raced it
+- Online, only the date is sent, and everyone builds the roads from it
+
+**Past days must never change,** because people have times on them. To make better days, start a new version from a later date. Every date is raced ahead of time by `tests/daily.js`, which makes unfair stages again and saves that in `ROLLS`. It complains when fewer than six months are left.
 
 ## The vehicles
 
@@ -107,7 +122,7 @@ Play together, then Host a game, gives a join code and an invite link. Everyone 
 
 The plate in the corner shows your place, the time since the start line to a tenth, and how far is left. When you're home, it stops at your time.
 
-The dash has two gauges: speed on the left, with the number inside, and engine heat on the right. `draw.js` draws both and leaves `v.dial`, where `game.js` writes the number. The co-driver's notes are on a GPS on the dash, seen through the top of the steering wheel: `draw.js` draws the case and leaves `v.gps`, and `game.js` lays the screen over it, tilting with the dash and cut to what shows inside the rim. The wheel only turns about 35 degrees, so its spokes stay mostly clear of the words. It shows the finish when nothing is coming up. Upright phones, small sideways ones and everything else each have their own sizes (`fit` in `cab()`), so that the wheel hides no gauge, no button covers the GPS, and its words are at least 12px. `play.js` checks that the wheel hides none of them when it's straight. At full lock it may cover a few. The speed gauge ends at 100 mph or 160 km/h, which are nearly the same, so one needle suits both.
+The dash has two gauges: speed on the left, with the number inside, and engine heat on the right. `draw.js` draws both and leaves `v.dial`, where `game.js` writes the number. Two warning lights sit between them, seen through the top of the steering wheel, like the ones on an old dash. The left one lights red with a picture of what's in the way or underfoot: a rock, a log, an elk, a jump, a river, ice, a steep hill, the road giving way, or being stuck. The right one lights white with the bend you're in or coming to, and with a flag for the last 200 metres or so. Off, each shows a faint picture. There are no words or distances, so a new kind of note needs an icon that reads on its own. `draw.js` draws the housings and leaves `v.lamps`, and `game.js` lays the lights over them, cut to what shows inside the wheel's rim. The wheel only turns about 35 degrees, so its spokes stay mostly clear of them. Upright phones, small sideways ones and everything else each have their own sizes (`fit` in `cab()`). `play.js` checks that the wheel hides neither light when it's straight, and that every note lights the right one. The speed gauge ends at 100 mph or 160 km/h, which are nearly the same, so one needle suits both.
 
 Speeds are in mph, and distances in feet and miles. The Units button on the start and pause screens changes them to km/h, meters and kilometers. It's remembered. The rules only use meters and seconds.
 
@@ -131,8 +146,12 @@ Speeds are in mph, and distances in feet and miles. The Units button on the star
 - `same.js`: prints one line for each stage from a scripted race. If a line changes, so has the stage, and its high scores are no longer fair
 - `play.js`: plays a circuit on the real page at seven sizes, with keys and touches, and then every circuit from start to finish
 - `online.js`: four devices race a whole circuit over real connections, with a slow phone, lost messages, nonsense, and people leaving, coming back and joining late. Add `DELAY=150` for a slow network. `online-lib.js` is what it runs on
+- `today.js`: Today's race on the real page with a pretend clock: tries, midnight, past days, bad links, blocked storage and every size
+- `today-online.js`: friends on a day's race, with a late joiner and reloads
+- `daily.js`: the dates, and that no past day has changed. The top of the file says how to race days ahead
 - `pad.js`: the same page with a pretend controller
 - `scores.js`: being asked for initials once, races that end on the high score tables, and the tables' limits. A new or changed stage needs its line in `boards.json` in convoy-scores, with a `least` about 12% under the fastest scripted time
+- `canyon.js [days]`: canyon walls face the road and nothing shows through them, on every stage and a year of daily ones (20 seconds)
 - `models.js`, `sound.js`: every model is solid and faces the right way, and every sound plays and stops
 - `picture.js`: makes the front page's `picture.png` from real play
 
