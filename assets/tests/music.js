@@ -33,7 +33,7 @@ function files() {
   if (process.argv[2]) folders = folders.filter(function (f) { return f === process.argv[2]; });
 
   async function game(folder) {
-    var at = SITE + 'games/' + folder + '/index.html', name = folder + ': ', p = await site.open(at, { init: INIT }, { hasTouch: true });
+    var at = SITE + 'games/' + folder + '/index.html', name = folder + ': ', p = await site.open(at, { init: INIT });
     var asked = []; p.on('request', function (r) { if (/\.mp3$/.test(r.url())) asked.push(r.url()); });
     if (!(await p.evaluate(function () { return !!window.CONVOY_MUSIC; }))) return check(false, name + 'its page doesn’t load assets/music.js');
     var v = await now(p); check(!v.playing && !v.wanted, name + 'quiet on the start screen');
@@ -50,7 +50,10 @@ function files() {
     await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft'); v = await now(p); check(v.volume.music === 50, name + 'arrow keys move the slider: ' + v.volume.music);
     // Some games turn taps off outside their buttons, and the window sits inside the game.
     var bar = p.locator('.volume input').first(), wide = await bar.boundingBox(); await bar.click({ position: { x: wide.width * 0.2, y: wide.height / 2 }, timeout: 2000 }).catch(function () {}); v = await now(p); check(v.volume.music < 30, name + 'and so does the mouse: ' + v.volume.music);
-    await p.touchscreen.tap(wide.x + wide.width * 0.8, wide.y + wide.height / 2).catch(function () {}); v = await now(p); check(v.volume.music > 70, name + 'and a finger: ' + v.volume.music);
+// Touch is on for this moment only, because with it a game shows its phone layout.
+    var cdp = await p.context().newCDPSession(p), spot = { x: wide.x + wide.width * 0.8, y: wide.y + wide.height / 2 }; await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [spot] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    v = await now(p); check(v.volume.music > 70, name + 'and a finger: ' + v.volume.music);
     await p.evaluate(function () { var e = document.querySelector('.volume input'); e.value = 50; e.dispatchEvent(new Event('input')); e.focus(); });
     await p.keyboard.press('Tab'); await p.keyboard.press('End'); v = await now(p); check(v.volume.effects === 100, name + 'the effects slider too');
     await p.keyboard.press('KeyM'); check(await until(p, function (v) { return !v.playing; }), name + 'M turns everything off'); await p.keyboard.press('KeyM'); check(await until(p, function (v) { return v.playing; }), name + 'and on');
