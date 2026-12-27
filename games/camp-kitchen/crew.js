@@ -5,7 +5,7 @@
 window.KITCHEN_CREW = (function () {
   'use strict';
   var SIM = window.KITCHEN_SIM, FOOD = Object.keys(SIM.FOODS), PLACES = Object.keys(SIM.MAPS.tall.places), COLS = SIM.EVENING.length;
-  var STATES = ['playing', 'won', 'lost'], TRUCK = ['arriving', 'waiting', 'eating', 'leaving'], COON = ['eyes', 'creeping', 'running'], DONE = ['', 'ready', 'crisp'], OTHER = ['walk', 'grill', 'truck', 'raccoon', 'fire'], KINDS = OTHER.concat(PLACES);
+  var STATES = ['playing', 'won', 'lost'], TRUCK = ['arriving', 'waiting', 'eating', 'leaving'], COON = ['eyes', 'creeping', 'running'], BEAR = ['eyes', 'coming', 'raiding', 'leaving'], DONE = ['', 'ready', 'crisp'], OTHER = ['walk', 'grill', 'truck', 'raccoon', 'fire'], KINDS = OTHER.concat(PLACES);
 
   function r(v) { return Math.round(v * 1000) / 1000; }
   function num(v, a, b) { v = +v; return v >= a ? Math.min(v, b) : a; } // Also catches anything that isn't a number.
@@ -19,7 +19,7 @@ window.KITCHEN_CREW = (function () {
     if (!Array.isArray(a) || !(a[0] >= 0 && a[0] < KINDS.length)) return null;
     var type = of(KINDS, a[0]);
     if (type === 'walk') return { type: type, x: num(a[1], 0, 20), y: num(a[2], 0, 20) };
-    if (type === 'grill' || type === 'truck') return { type: type, i: int(a[1], 0, 3) };
+    if (type === 'grill' || type === 'truck' || type === 'fire') return { type: type, i: int(a[1], 0, 3) };
     if (type === 'raccoon') return { type: type, id: int(a[1], 0, 1e6) };
     return { type: type };
   }
@@ -32,19 +32,21 @@ window.KITCHEN_CREW = (function () {
 
   function pack(s) {
     return {
-      w: [r(s.time), r(s.fire), r(s.burning), r(s.wind), r(s.blow), r(s.rain), r(s.wet), s.tarp ? 1 : 0, r(s.scorch), r(s.mending), s.plates], n: [STATES.indexOf(s.state), s.score, s.fed, s.hungry, s.perfect, s.convoy],
+      w: [r(s.time), r(s.fire), r(s.burning), r(s.wind), r(s.blow), r(s.rain), r(s.wet), s.tarp ? 1 : 0, r(s.scorch), r(s.mending), s.plates], n: [STATES.indexOf(s.state), s.score, s.fed, s.hungry, s.perfect, s.convoy, s.trash],
+      b: s.bear ? [BEAR.indexOf(s.bear.state), r(s.bear.t), r(s.bear.x), r(s.bear.y), s.bear.hit] : 0,
       g: s.grill.map(function (g) { return g ? [FOOD.indexOf(g.food), r(g.done)] : 0; }), f: s.sparks.map(function (x) { return [PLACES.indexOf(x.at), r(x.t)]; }),
       a: s.raccoons.map(function (x) { return [x.id, COON.indexOf(x.state), r(x.t), x.side, r(x.x), r(x.y), x.food ? FOOD.indexOf(x.food) : -1]; }),
       l: s.slots.map(function (x) { var t = x.truck; return [x.dirty, t ? [t.kind, t.convoy, TRUCK.indexOf(t.state), r(t.t), r(t.wait), r(t.patience), t.orders.map(function (o) { return [FOOD.indexOf(o.food), DONE.indexOf(o.done)]; })] : 0]; }),
       q: s.queue.slice(0, 3).map(function (t) { return [t.kind, t.orders.map(function (o) { return FOOD.indexOf(o.food); })]; }),
-      c: s.cooks.map(function (c) { return [r(c.x), r(c.y), handOut(c.hand), c.plan.map(aim), r(c.work), c.face, c.drive ? [r(c.drive.x), r(c.drive.y)] : 0, c.just ? aim(c.just) : 0, r(c.justAt)]; })
+      c: s.cooks.map(function (c) { return [r(c.x), r(c.y), handOut(c.hand), c.plan.map(aim), r(c.work), c.face, c.drive ? [r(c.drive.x), r(c.drive.y)] : 0, c.just ? aim(c.just) : 0, r(c.justAt), r(c.down)]; })
     };
   }
   // Everything is read before anything is changed, so a bad message leaves the camp as it was.
   function unpack(s, m) {
-    var w = arr(m.w, 11), n = arr(m.n, 6), map = SIM.MAPS[s.map], o = {};
+    var w = arr(m.w, 11), n = arr(m.n, 7), map = SIM.MAPS[s.map], o = {};
     o.time = num(w[0], 0, 1e5); o.fire = num(w[1], 0, 105); o.burning = num(w[2], 0, 500); o.wind = num(w[3], -1, 1); o.blow = num(w[4], -1, 1); o.rain = num(w[5], 0, 60); o.wet = num(w[6], 0, 1); o.tarp = !!w[7]; o.scorch = num(w[8], 0, 1); o.mending = num(w[9], -1, 60); o.plates = int(w[10], 0, 20);
-    o.state = of(STATES, n[0]); o.score = int(n[1], 0, 1e6); o.fed = int(n[2], 0, 99); o.hungry = int(n[3], 0, SIM.STRIKES); o.perfect = int(n[4], 0, 999); o.convoy = int(n[5], -1, COLS - 1);
+    o.state = of(STATES, n[0]); o.score = int(n[1], 0, 1e6); o.fed = int(n[2], 0, 99); o.hungry = int(n[3], 0, SIM.STRIKES); o.perfect = int(n[4], 0, 999); o.convoy = int(n[5], -1, COLS - 1); o.trash = int(n[6], 0, SIM.TRASH);
+    o.bear = m.b ? { state: of(BEAR, m.b[0]), t: num(m.b[1], 0, 99), x: num(m.b[2], 0, map.w + 3), y: num(m.b[3], 0, map.h), hit: int(m.b[4], 0, 15) } : null;
     o.grill = [0, 1, 2, 3].map(function (i) { var g = arr(m.g, 4)[i]; if (!g) return null; g = { food: of(FOOD, g[0]), done: num(g[1], 0, 9), was: '' }; g.was = s.stage(g); return g; });
     o.sparks = arr(m.f, 6).map(function (x) { return { at: of(PLACES, x[0]), t: num(x[1], 0, 60) }; });
     o.raccoons = arr(m.a, 5).map(function (x) { return { id: int(x[0], 0, 1e6), state: of(COON, x[1]), t: num(x[2], 0, 99), side: x[3] < 0 ? -1 : 1, x: num(x[4], -3, map.w + 3), y: num(x[5], 0, map.h), food: x[6] >= 0 ? of(FOOD, x[6]) : null }; });
@@ -56,13 +58,13 @@ window.KITCHEN_CREW = (function () {
     o.queue = arr(m.q, 3).map(function (t) { return { kind: int(t[0], 0, 2), orders: arr(t[1], 2).map(function (f) { return { food: of(FOOD, f), done: '' }; }) }; });
     var cooks = arr(m.c, 4); if (cooks.length !== s.cooks.length) throw new Error('wrong cooks');
     o.cooks = cooks.map(function (c) {
-      return { x: num(c[0], 0, map.w), y: num(c[1], 0, map.h), hand: handIn(s, c[2]), plan: arr(c[3], 2).map(target).filter(Boolean), work: num(c[4], 0, 30), need: 0, face: c[5] < 0 ? -1 : 1, moving: false, drive: c[6] ? { x: num(c[6][0], -1, 1), y: num(c[6][1], -1, 1) } : null, just: c[7] ? target(c[7]) : null, justAt: num(c[8], -9, 1e5) };
+      return { x: num(c[0], 0, map.w), y: num(c[1], 0, map.h), hand: handIn(s, c[2]), plan: arr(c[3], 2).map(target).filter(Boolean), work: num(c[4], 0, 30), need: 0, face: c[5] < 0 ? -1 : 1, moving: false, drive: c[6] ? { x: num(c[6][0], -1, 1), y: num(c[6][1], -1, 1) } : null, just: c[7] ? target(c[7]) : null, justAt: num(c[8], -9, 1e5), down: num(c[9], 0, SIM.BEAR.down) };
     });
     Object.keys(o).forEach(function (k) { s[k] = o[k]; });
   }
 
   // Things that happened, for the sounds and words on a guest's screen
-  var EVENTS = 'call parked arrive honk put grab drop cleared took early spat caught washed chopped prepped no ready burnt scraped toss serve fed convoy hungry stoke low tarp scorched rain wind dry eyes spark stamped shoo stolen end'.split(' ');
+  var EVENTS = 'call parked arrive honk put grab drop cleared took early spat caught washed chopped prepped no ready burnt scraped toss serve fed convoy hungry stoke low tarp scorched rain wind dry eyes spark stamped shoo stolen end emptied bear tipped raid swat'.split(' ');
   function events(list) {
     return arr(list || [], 40).filter(function (e) { return e && EVENTS.indexOf(e.type) >= 0; }).map(function (e) {
       var o = { type: e.type };
