@@ -12,3 +12,4 @@ Each surface has two seamless 512 x 512 grayscale pictures. The plain one is lig
 | `ice.png`, `ice-height.png` | 6 m | Large, smooth plates barely a shade apart, with a few long pale cracks that fade in and out |
 | `cinder.png`, `cinder-height.png` | 4 m | Angular clinker in three sizes, the big pieces pitted and lying on top of the small |
 | `planks.png`, `planks-height.png` | 2 m | Eight boards running up the picture, each with its own grain, one joint and its nails |
+| `thinice.png`, `thinice-height.png` | 4 m | Rings of trapped air and a few hairline cracks over soft patches. Color it dark |

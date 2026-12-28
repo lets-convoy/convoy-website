@@ -1,7 +1,7 @@
 // More solids for the 3D games, built in code like models.js, and in the same format: metres, +x right, +y up, -z forward,
 // { v: 9 numbers a triangle, c: one color a triangle }, counter-clockwise from outside, standing on y = 0.
 //   CONVOY_PROPS.names            every prop
-//   CONVOY_PROPS.get(name, look)  its mesh. look swaps colors: { rock, top, jacket, cap, cloth, paint, leaf, shade }
+//   CONVOY_PROPS.get(name, look)  its mesh. look swaps colors: { rock, top, jacket, cap, cloth, paint, leaf, shade, mirror }
 window.CONVOY_PROPS = (function () {
   'use strict';
   var STONE = '#6F7B80', PALE = '#FBF6EA', NIGHT = '#22333F', DARK = '#111B22', SLATE = '#3C5361', MIST = '#8FA3AB',
@@ -413,6 +413,34 @@ window.CONVOY_PROPS = (function () {
     }
   };
 
+  // The mine's tower, and its shed with the spoil heap beside it
+  function winder() {
+    function at(y, sx, sz) { var k = 2.1 - y * 0.075; return [sx * k, y, sz * k]; }
+    var out = mesh(), L = [0, 4.2, 8.4, 12.4];
+    [[1, 1], [1, -1], [-1, -1], [-1, 1]].forEach(function (a, i, all) {
+      var b = all[(i + 1) % 4]; out = merge(out, beam(at(0, a[0], a[1]), at(12.6, a[0], a[1]), 0.36, WOOD));
+      [1, 2].forEach(function (n) { out = merge(out, beam(at(L[n], a[0], a[1]), at(L[n], b[0], b[1]), 0.24, BARK)); });
+      [0, 1, 2].forEach(function (n) { if (n || a[0] !== b[0]) out = merge(out, beam(at(L[n + (i % 2 ? 1 : 0)] + 0.1, a[0], a[1]), at(L[n + (i % 2 ? 0 : 1)] - 0.1 * (n < 2), b[0], b[1]), 0.18, BARK)); });
+    });
+    // The two wheels the cables ran over
+    function wheel(x) {
+      var m = mesh(), n = 10, p = [[1.02, -0.09], [1.3, -0.09], [1.3, 0.09], [1.02, 0.09]];
+      for (var i = 0; i < n; i++) for (var j = 0; j < 4; j++) {
+        var q = function (e, s) { var a = s / n * Math.PI * 2; return [x + e[1], 13.6 + Math.sin(a) * e[0], Math.cos(a) * e[0]]; }, f = p[(j + 1) % 4];
+        quad(m, q(p[j], i), q(f, i), q(f, i + 1), q(p[j], i + 1), NIGHT);
+      }
+      return merge(solid(m), box(x - 0.05, x + 0.05, 12.5, 14.7, -0.06, 0.06, NIGHT), box(x - 0.045, x + 0.045, 13.54, 13.66, -1.1, 1.1, NIGHT));
+    }
+    return merge(grounded(out), box(-1.5, 1.5, 12.4, 12.7, -1.5, 1.5, WOOD), wheel(-0.55), wheel(0.55), box(-0.95, 0.95, 13.5, 13.7, -0.1, 0.1, SLATE), both(beam([0.85, 12.6, 0], [0.85, 13.6, 0], 0.2, WOOD)),
+      grounded(both(beam([2.9, 0, 7.4], [1, 12.5, 1], 0.38, WOOD))), beam([-2.25, 4.3, 5.2], [2.25, 4.3, 5.2], 0.26, BARK), beam([-1.65, 8.2, 3.2], [1.65, 8.2, 3.2], 0.24, BARK),
+      both(beam([0.55, 14.6, 0.9], [0.55, 2.6, 9.6], 0.07, DARK)));
+  }
+  function winderShed() {
+    return merge(box(-2.6, 2.6, 0, 2.7, 6.4, 10.4, RUST), turnY(prism([[-3, 2.55], [3, 2.55], [0, 4.4]], -10.7, -6.1, NIGHT), Math.PI / 2), box(-1, 0.6, 0, 2.1, 10.3, 10.46, DARK), box(2.55, 2.68, 1.1, 2, 7.4, 8.8, OCHRE), box(-2.68, -2.55, 1.1, 2, 7.4, 8.8, OCHRE),
+      // Spoil tipped down one side
+      hull([[2, 0, -2.4], [6.4, 0, -2], [6.6, 0, 2.4], [2.4, 0, 3], [2.2, 1.9, -0.8], [2.6, 1.8, 1.3], [4, 1.1, 0.4]], STONE));
+  }
+
   // ---- Landmarks and the start and finish. Big, still, and made to be seen from far away ----
   var LANDMARKS = {
     // 15.4 x 8.4 x 1.7 m. The start and finish: a timber gate on stone footings, elk antlers on top. The way through is 5.7 m to each side and 3.9 m high. cloth colors the pennants
@@ -426,31 +454,7 @@ window.CONVOY_PROPS = (function () {
         both(merge(beam([0.12, 6.95, 0], [0.95, 7.35, -0.1], 0.13, CREAM), beam([0.9, 7.28, -0.1], [1.35, 8.35, 0], 0.11, CREAM), beam([0.5, 7.1, -0.05], [0.5, 7.85, -0.15], 0.09, CREAM), beam([1.02, 7.6, -0.08], [0.88, 8.2, -0.12], 0.08, CREAM))));
     },
     // 9.7 x 14.8 x 13.1 m. A mine's winding tower, its raking legs to +z, with the shed at its foot. Red rock, high country, desert
-    headframe: function () {
-      function at(y, sx, sz) { var k = 2.1 - y * 0.075; return [sx * k, y, sz * k]; }
-      var out = mesh(), L = [0, 4.2, 8.4, 12.4];
-      [[1, 1], [1, -1], [-1, -1], [-1, 1]].forEach(function (a, i, all) {
-        var b = all[(i + 1) % 4]; out = merge(out, beam(at(0, a[0], a[1]), at(12.6, a[0], a[1]), 0.36, WOOD));
-        [1, 2].forEach(function (n) { out = merge(out, beam(at(L[n], a[0], a[1]), at(L[n], b[0], b[1]), 0.24, BARK)); });
-        [0, 1, 2].forEach(function (n) { if (n || a[0] !== b[0]) out = merge(out, beam(at(L[n + (i % 2 ? 1 : 0)] + 0.1, a[0], a[1]), at(L[n + (i % 2 ? 0 : 1)] - 0.1 * (n < 2), b[0], b[1]), 0.18, BARK)); });
-      });
-      // The two wheels the cables ran over
-      function wheel(x) {
-        var m = mesh(), n = 10, p = [[1.02, -0.09], [1.3, -0.09], [1.3, 0.09], [1.02, 0.09]];
-        for (var i = 0; i < n; i++) for (var j = 0; j < 4; j++) {
-          var q = function (e, s) { var a = s / n * Math.PI * 2; return [x + e[1], 13.6 + Math.sin(a) * e[0], Math.cos(a) * e[0]]; }, f = p[(j + 1) % 4];
-          quad(m, q(p[j], i), q(f, i), q(f, i + 1), q(p[j], i + 1), NIGHT);
-        }
-        return merge(solid(m), box(x - 0.05, x + 0.05, 12.5, 14.7, -0.06, 0.06, NIGHT), box(x - 0.045, x + 0.045, 13.54, 13.66, -1.1, 1.1, NIGHT));
-      }
-      return merge(grounded(out), box(-1.5, 1.5, 12.4, 12.7, -1.5, 1.5, WOOD), wheel(-0.55), wheel(0.55), box(-0.95, 0.95, 13.5, 13.7, -0.1, 0.1, SLATE), both(beam([0.85, 12.6, 0], [0.85, 13.6, 0], 0.2, WOOD)),
-        grounded(both(beam([2.9, 0, 7.4], [1, 12.5, 1], 0.38, WOOD))), beam([-2.25, 4.3, 5.2], [2.25, 4.3, 5.2], 0.26, BARK), beam([-1.65, 8.2, 3.2], [1.65, 8.2, 3.2], 0.24, BARK),
-        both(beam([0.55, 14.6, 0.9], [0.55, 2.6, 9.6], 0.07, DARK)),
-        // The winding shed
-        box(-2.6, 2.6, 0, 2.7, 6.4, 10.4, RUST), turnY(prism([[-3, 2.55], [3, 2.55], [0, 4.4]], -10.7, -6.1, NIGHT), Math.PI / 2), box(-1, 0.6, 0, 2.1, 10.3, 10.46, DARK), box(2.55, 2.68, 1.1, 2, 7.4, 8.8, OCHRE), box(-2.68, -2.55, 1.1, 2, 7.4, 8.8, OCHRE),
-        // Spoil tipped down one side
-        hull([[2, 0, -2.4], [6.4, 0, -2], [6.6, 0, 2.4], [2.4, 0, 3], [2.2, 1.9, -0.8], [2.6, 1.8, 1.3], [4, 1.1, 0.4]], STONE));
-    },
+    headframe: function () { return merge(winder(), winderShed()); },
     // 6.2 x 16.8 x 6.2 m. A fire lookout on legs, its stairs folding up inside. Forest, high country
     lookout: function () {
       function at(y, sx, sz) { var k = 2.7 - y * 0.075; return [sx * k, y, sz * k]; }
@@ -509,14 +513,54 @@ window.CONVOY_PROPS = (function () {
     }
   };
 
+  // ---- Shapes for new ways to race ----
+  // The mine tower at 13 m, turned so it can fall toward +x: the feet on that side stand at x = 0, y = 0, so turn it about the origin
+  function topples(m) { return map(turnY(m, -Math.PI / 2), function (x, y, z) { return [x * 0.876 - 1.98, y * 0.876, z * 0.876]; }); }
+  function plate(pts, h, top, edge) { // A flat slab with a pale, broken edge
+    var m = mesh(), n = pts.length, at = function (k, y) { k %= n; return [pts[k][0], y, pts[k][1]]; };
+    for (var k = 0; k < n; k++) quad(m, at(k, 0), at(k + 1, 0), at(k + 1, h), at(k, h), edge);
+    for (k = 1; k + 1 < n; k++) { tri(m, at(0, h), at(k, h), at(k + 1, h), top); tri(m, at(0, 0), at(k + 1, 0), at(k, 0), edge); }
+    return solid(m);
+  }
+  function floe(pts) { return function (c) { return plate(pts, 0.25, c.leaf || '#4F7485', c.shade || PALE); }; }
+  var RACING = {
+    minetower: function () { return topples(winder()); }, mineshed: function () { return topples(winderShed()); },
+    // 2.6 x 2.4 x 0.8 m. Stands where a road parts, facing +z. The long way is on the left, or on the right with mirror: true. leaf colors the short arrow
+    forksign: function (c) {
+      function arrow(p, col) { p = p.map(function (q) { return [c.mirror ? -q[0] : q[0], q[1]]; }); return turnY(prism(p, -0.2, -0.06, col), Math.PI / 2); }
+      return merge(both(box(0.75, 0.95, 0, 1, -0.1, 0.1, WOOD)), box(-1.3, 1.3, 0.85, 2.4, -0.08, 0.08, NIGHT),
+        both(hull([[0.5, 0, -0.35], [1.2, 0, -0.4], [1.25, 0, 0.3], [0.55, 0, 0.35], [0.65, 0.35, -0.15], [1.05, 0.4, -0.1], [1, 0.32, 0.2]], STONE)),
+        arrow([[-1.18, 1.98], [-0.62, 1.66], [-0.62, 1.84], [1.12, 1.84], [1.12, 2.12], [-0.62, 2.12], [-0.62, 2.3]], PALE), arrow([[1.18, 1.25], [0.62, 1.57], [0.62, 1.39], [0.1, 1.39], [0.1, 1.11], [0.62, 1.11], [0.62, 0.93]], c.leaf || OCHRE));
+    },
+    // 1, 2 and 3.5 m across. Puffs of dust, whole and thick, to hide what's ahead. leaf is the one color: use the ground's
+    puffsmall: function (c) { return clump(0, 0.42, 0, 0.55, 0.42, c.leaf || CREAM, 1); },
+    puff: function (c) { return merge(clump(-0.35, 0.6, 0, 0.75, 0.6, c.leaf || CREAM, 3), clump(0.45, 0.82, 0.1, 0.65, 0.58, c.leaf || CREAM, 5)); },
+    puffbig: function (c) { return merge(clump(-0.6, 1.05, 0, 1.3, 1.05, c.leaf || CREAM, 3), clump(0.8, 1.4, 0.15, 1.15, 1, c.leaf || CREAM, 5)); },
+    // 1 to 2.5 m across, 0.25 m thick. Ice that has given way: tip and scatter them. leaf is the ice, shade its broken edge
+    floe1: floe([[-1.2, -0.5], [-0.3, -0.95], [0.9, -0.7], [1.25, 0.2], [0.5, 0.95], [-0.8, 0.7]]), floe2: floe([[-0.9, -0.6], [0.35, -0.8], [0.9, 0.1], [0.1, 0.8], [-0.75, 0.45]]),
+    floe3: floe([[-0.7, -0.35], [0.5, -0.5], [0.75, 0.3], [-0.2, 0.5]]), floe4: floe([[-0.45, -0.4], [0.5, -0.2], [-0.05, 0.5]]),
+    // 3.9 x 0.03 x 9.9 m. The cracks that run through a 4 x 10 m patch of thin ice as it goes. Lay it on the ice with no outline
+    icecracks: function (c) {
+      var out = mesh();
+      [[[0, 0], [-0.7, -1.3], [-0.3, -2.7], [-1.2, -4.1], [-0.9, -4.95]], [[0, 0], [0.5, 1.2], [0.1, 2.6], [0.9, 3.9], [0.6, 4.95]], [[0, 0], [0.9, -0.5], [1.4, -1.6], [1.95, -2]], [[0, 0], [-0.9, 0.5], [-1.3, 1.5], [-1.95, 1.8]],
+        [[-0.3, -2.7], [0.6, -3.3], [1.1, -4.4]], [[0.1, 2.6], [-0.8, 3.2], [-1.2, 4.4]], [[-0.7, -1.3], [-1.4, -1.6], [-1.95, -1.4]], [[0.5, 1.2], [1.3, 1.5], [1.95, 2.4]]].forEach(function (p, i) {
+        for (var k = 0; k + 1 < p.length; k++) {
+          var a = p[k], b = p[k + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = p.length - 1, w = (i < 4 ? 0.085 : 0.05), u = w * (1 - 0.8 * k / n), v = w * (1 - 0.8 * (k + 1) / n), x = -(b[1] - a[1]) / l, z = (b[0] - a[0]) / l;
+          out = merge(out, plate([[a[0] - x * u, a[1] - z * u], [b[0] - x * v, b[1] - z * v], [b[0] + x * v, b[1] + z * v], [a[0] + x * u, a[1] + z * u]], 0.03, c.leaf || PALE, c.leaf || PALE));
+        }
+      });
+      return out;
+    }
+  };
+
   // Start colors for each part a look can change. `top` follows `rock` unless it is given.
   var ALL = {}, START = { rock: STONE, jacket: OCHRE, cap: CREAM, cloth: RED, paint: SAGE }, cache = {};
-  [ROCKS, ROADSIDE, TREES, LANDMARKS].forEach(function (g) { Object.keys(g).forEach(function (n) { ALL[n] = g[n]; }); });
+  [ROCKS, ROADSIDE, TREES, LANDMARKS, RACING].forEach(function (g) { Object.keys(g).forEach(function (n) { ALL[n] = g[n]; }); });
   function get(name, look) {
     var c = {}; look = look || {};
     if (!ALL[name]) throw new Error('No prop called ' + name);
     Object.keys(START).forEach(function (k) { c[k] = look[k] || START[k]; });
-    c.top = look.top || c.rock; c.leaf = look.leaf; c.shade = look.shade || look.leaf;
+    c.top = look.top || c.rock; c.leaf = look.leaf; c.mirror = look.mirror; c.shade = look.shade || look.leaf;
     var key = name + JSON.stringify(c);
     return cache[key] || (cache[key] = ALL[name](c));
   }
