@@ -66,6 +66,12 @@
     });
     box.hidden = room.blocked;
     leaving.addEventListener('click', function () { room.choose(); });
+    // Laura Radio (assets/music.js) is put on once, here or in any game, and stays on as the group moves about
+    var radio = window.CONVOY_RADIO, dial = document.getElementById('group-radio');
+    if (radio) {
+      dial.addEventListener('click', radio.open);
+      setInterval(function () { dial.hidden = !room.online() && !radio.tuned; var words = radio.words() || 'Laura Radio'; if (dial.textContent !== words) dial.textContent = words; }, 250);
+    }
     var was = performance.now(); setInterval(function () { var now = performance.now(); room.beat((now - was) / 1000); was = now; }, 250);
     if (!room.enter()) room.choose();
   }
