@@ -1,7 +1,7 @@
 // Trail Crew: screens, controls, the frame loop and playing together. The rules are in sim.js and the pictures in draw.js.
 (function () {
   'use strict';
-  var M = window.CREW_MAP, S = window.CREW_SIM, D = window.CREW_DRAW, SOUND = window.CREW_SOUND, SHARE = window.CREW_SHARE, NET = window.CREW_NET;
+  var M = window.CREW_MAP, S = window.CREW_SIM, D = window.CREW_DRAW, SOUND = window.CREW_SOUND, SHARE = window.CREW_SHARE, NET = window.CONVOY_NET({ game: 'trail-crew/long', name: 'Trail Crew', version: 9, most: 3 });
   var $ = function (id) { return document.getElementById(id); };
   var root = $('game'), view = $('view'), ctx = view.getContext('2d'), panel = $('panel');
   var touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -494,7 +494,7 @@
     service: 'Couldn’t reach the service that connects players. Check your connection and try again.',
     nobody: 'No game has that code. Check it with whoever is hosting.',
     unreachable: 'Couldn’t connect to that game. Some mobile, work and school networks block direct connections, so try another network.',
-    full: 'That crew is full.', version: 'You have different versions of the game. Both of you: reload the page.', gone: 'The connection to the host was lost.'
+    full: 'That crew is full.', ended: 'The host ended the game.', version: 'You have different versions of the game. Both of you: reload the page.', gone: 'The connection to the host was lost.'
   };
   function together(note) {
     if (state === 'playing') state = 'paused';
@@ -515,7 +515,7 @@
   }
   function nick(id) { return D.PAINTS[(id - 1) % 4][1]; }
 
-  function hostGame() {
+  function hostGame(was) {
     if (state === 'menu') { play(); state = 'paused'; }
     net = { host: true, ids: {}, sent: {}, out: [], wait: 0, code: '' }; mine().name = nick(1); crew();
     NET.host({
@@ -536,7 +536,7 @@
         else if (m.t === 'visit') { NET.send(m, id); hearVisit(m); }
         else if (m.t === 'do' && typeof m.a === 'string') w.act(n, m.a, typeof m.x === 'string' ? m.x : undefined);
       }
-    });
+    }, was);
   }
   function endNet() { NET.close(); if (net && net.host) w.trucks.slice().forEach(function (t) { if (t.id !== 1) w.leave(t.id); }); net = null; }
 
@@ -764,7 +764,8 @@
   window.addEventListener('hashchange', function () { var m = /^#join-([A-Za-z]{6})$/.exec(location.hash); if (m && web && !(net && net.code === m[1].toUpperCase())) joinGame(m[1]); });
 
   resize(); menu(); var invited = /^#join-([A-Za-z]{6})$/.exec(window.CREW_HASH || '');
-  if (invited && web) joinGame(invited[1]);
+  var group = NET.kept();
+  if (invited && web) joinGame(invited[1]); else if (group && web) hostGame(group); // The group came along from another game.
   requestAnimationFrame(tick);
   window.CREW_GAME = { world: function () { return w; }, me: function () { return me; }, state: function () { return state; }, net: function () { return net; }, set: function (n) { w = n; M.use(w.map); reachKey = ''; cardKey = ''; } }; // For testing.
 })();

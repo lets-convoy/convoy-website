@@ -436,7 +436,7 @@
     $('my-name').addEventListener('keydown', function (e) { if (e.key === 'Enter') e.target.blur(); e.stopPropagation(); });
     $('room').addEventListener('keydown', function (e) { if (e.target.tagName === 'INPUT') e.stopPropagation(); });
     room = window.CONVOY_ROOM({
-      game: 'supply-line', name: 'Supply Line', version: VERSION, most: MOST, box: $('room'), go: $('again'), colors: COLORS, place: 'place', show: view,
+      game: 'supply-line', stays: true, name: 'Supply Line', version: VERSION, most: MOST, box: $('room'), go: $('again'), colors: COLORS, place: 'place', show: view,
       look: function () { return { name: myName() }; }, message: function (n, m) { if (n < 0) toGuest(m); else toHost(n, m); }, took: took, left: left, away: function () {},
       about: function () { return { mode: mode, map: map, names: names() }; },
       told: function (a) { if (!a || on) return; mode = a.mode === 'team' ? 'team' : 'near'; map = whole(a.map, 2) ? a.map : 0; $('told').textContent = (Array.isArray(a.names) && a.names.length ? 'Here: ' + a.names.slice(0, MOST).map(tidy).join(', ') + '. ' : '') + 'You’ll play ' + (mode === 'near' ? 'Neighbors' : 'the Shared map, on ' + DATA.REGIONS[map].name) + '.'; $('about').hidden = false; lobbyWords(); },
@@ -498,7 +498,7 @@
 
   window.addEventListener('pagehide', function () { store(); });
   window.SUPPLY_TEAM = {
-    game: made, menu: menu, go: function () { if (on) resume(); else if (room.hosting && room.on === 'lobby') start(); }, on: function () { return on; }, away: function () { return !!visiting && !!visiting.shown; },
+    game: made, menu: menu, go: function () { if (on) resume(); else if (room.hosting && room.on === 'lobby' && room.ready()) room.count(start); }, on: function () { return on; }, away: function () { return !!visiting && !!visiting.shown; },
     leave: function () { stop(); if (room) room.leave(); }, pause: pause, resume: resume, faster: faster, store: store, run: go, frame: function (dt) { room.beat(dt); talk(); }, did: function (was) { if (mode === 'team' && !was.after) was.after = after; }, tap: tap,
     status: status, actions: actions, lacks: lacks, news: told, under: under, above: above, rail: function (s) { var o = s.region.near && on && all[s.region.near - 1]; return o ? o.part : 0; },
     // For testing.

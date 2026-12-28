@@ -3,7 +3,7 @@
   'use strict';
   // The game works without the high scores.
   var SCORES = window.CONVOY_SCORES || ['start', 'finish', 'drop', 'pad', 'choices'].reduce(function (o, name) { o[name] = function () {}; return o; }, {});
-  var CREW = window.WINCH_CREW, NET = window.WINCH_NET;
+  var CREW = window.WINCH_CREW, NET = window.CONVOY_NET({ game: 'winch-out', name: 'Winch Out', version: 2, most: 2 });
   var SIM = window.WINCH_SIM, TRAILS = window.WINCH_TRAILS, D = window.WINCH_DRAW, SOUND = window.WINCH_SOUND, SHARE = window.WINCH_SHARE, PAD = window.CONVOY_PAD;
   var $ = function (id) { return document.getElementById(id); };
   var root = $('game'), view = $('view'), panel = $('panel'), map = $('map');
@@ -83,6 +83,7 @@
     if (guest()) s.keep = function () {}; // Only the host can rewind.
   }
   function begin() {
+    if (online()) READY.shut(true);
     if (guest()) return;
     stats('end', 'restarted');
     fresh();
@@ -145,7 +146,7 @@
       save('best', TRAILS.reduce(function (sum, t) { return sum + read('best-' + t.id); }, 0));
     }
     $('tip').hidden = true;
-    show('Over the pass!', trail.name + ' in ' + SHARE.clock(r.time) + '. ' + (team ? 'Nobody got up alone.' : record ? 'That’s a new high score!' : 'The high score is ' + best.toLocaleString() + '.'), n < TRAILS.length - 1 ? 'Next trail' : 'Play again');
+    show('Over the pass!', trail.name + ' in ' + SHARE.clock(r.time) + '. ' + (team ? 'Nobody got up alone.' : record ? 'That’s a new high score!' : 'The high score is ' + best.toLocaleString() + '.'), n < TRAILS.length - 1 ? 'Next trail' : online() ? 'Back to the crew' : 'Play again');
     var rows = [['Three trucks over', 3000], ['Time (aim for ' + SHARE.clock(trail.par) + ')', r.quick], [s.rewinds ? s.rewinds + (s.rewinds > 1 ? ' rewinds' : ' rewind') : 'No rewinds', r.clean], ['Score', r.score]];
     $('sums').textContent = '';
     rows.forEach(function (row, i) {
@@ -153,6 +154,7 @@
     });
     $('sums').hidden = false; $('again').hidden = n === TRAILS.length - 1; $('pick').hidden = false; $('share').hidden = false;
     if (team) asGuest('The host picks what’s next.');
+    if (online() && n < TRAILS.length - 1) { var said = $('note').textContent; READY.next(function (k) { $('note').textContent = said + ' ' + (k ? 'The next trail starts in ' + k + '.' : 'Here we go.'); }, !guest() && function () { if (state === 'over') go(); }); }
     var made = run = { score: r.score, time: r.time, rewinds: s.rewinds, trail: trail.name, record: record, marks: medals() };
     $('recap').textContent = SHARE.text(run).split('\n')[2];
     photo = null;
@@ -191,11 +193,12 @@
     if (menuUp) { resume(); return; }
     if (state === 'paused') { resume(); return; }
     if (state === 'join') { if (team.seats.length > 1) { wideScreen(); begin(); } return; }
-    if (state === 'lobby') { if (team && team.kind === 'host' && team.seats.length > 1) { wideScreen(); begin(); } return; }
+    if (state === 'lobby') { if (team && team.kind === 'host' && team.seats.length > 1) { wideScreen(); READY.start(begin); } return; }
     if ((state === 'over' || state === 'rolled') && performance.now() - endedAt < 500) return;
     wideScreen();
     if (state === 'rolled') { if (guest()) NET.send({ t: 'do', what: 'rewind' }); else { resume(); rewind(); } return; }
     if (guest()) return;
+    if (state === 'over' && online() && trail === TRAILS[TRAILS.length - 1]) { toLobby(); return; }
     if (state === 'over') { var n = TRAILS.indexOf(trail); if (n < TRAILS.length - 1) trail = TRAILS[n + 1]; }
     begin();
   }
@@ -423,7 +426,7 @@
   // Seats are kept in one list, which the sim reads as it is.
   function leaveSeat(o) { var at = team.seats.indexOf(o); if (at >= 0) team.seats.splice(at, 1); }
   function disband() {
-    if (online()) { NET.close(); ticket(null); address(''); }
+    if (online()) { NET.close(); address(''); READY.shut(); }
     team = null; menuUp = false; if (worker) { worker.terminate(); worker = null; }
     root.classList.remove('here', 'online');
   }
@@ -575,12 +578,16 @@
     service: 'Couldn’t reach the service that connects players. Check your connection and try again.',
     nobody: 'No game has that code. Check it with whoever is hosting.',
     unreachable: 'Couldn’t connect to that game. Some mobile, work and school networks block direct connections, so try another network.',
-    full: 'That game is full.', busy: 'That game is full.',
+    ended: 'The host ended the game.', full: 'That game is full.', busy: 'That game is full.',
     version: 'You have different versions of the game. Both of you: reload the page.',
     gone: 'The host has left, so the game is over.'
   };
-  var HOST_KEY = 'winch-out-hosting', worker = null;
-  function ticket(v) { try { if (v) sessionStorage.setItem(HOST_KEY, JSON.stringify(v)); else sessionStorage.removeItem(HOST_KEY); } catch (e) {} }
+  var worker = null;
+  var READY = window.CONVOY_READY({
+    net: NET, box: $('lobby-ready'), go: $('main'), seat: function (id) { var o = bySeatId(id); return o ? team.seats.indexOf(o) : -1; }, name: function (i) { return 'Player ' + team.seats[i].n; },
+    can: function () { return !!team && team.seats.length > 1; }, changed: function () { if (team && state === 'lobby') cast(); }
+  });
+  function cast() { roster(function (o) { return (o === mine() ? 'You' : o.n === 1 ? 'Host' : 'Friend') + (READY.is(team.seats.indexOf(o)) ? ', ready' : ''); }); }
   function address(hash) { try { history.replaceState(null, '', location.pathname + location.search + hash); } catch (e) {} }
 
   // Host, join by code, or share this screen. With a note if something went wrong.
@@ -603,7 +610,7 @@
     sit({ id: null });
     waiting('One moment', 'Setting up your game.');
     NET.host({
-      ready: function (code) { team.code = code; ticket(NET.ticket()); if (state === 'lobby') toLobby(); },
+      ready: function (code) { team.code = code; if (state === 'lobby') toLobby(); },
       lost: function (why) { choose(WHY[why] || WHY.service); },
       stale: function () {},
       allow: function () { return true; },
@@ -642,7 +649,7 @@
     team = newTeam('guest'); team.me = -1; team.ahead = new CREW.Ahead(); team.code = code; team.run = 0; team.seen = 0; team.n = 0; root.classList.add('online');
     address('#join-' + code); waiting('Joining ' + code, 'Looking for the game.');
     function again(why) {
-      if (why === 'gone' && state === 'lobby') { joinGame(code); return; } // Their page is probably reloading.
+      if (why === 'gone') { joinGame(code); return; } // Their page is reloading, or on its way to another game.
       choose(WHY[why] || WHY.unreachable, code);
     }
     NET.join(code, {
@@ -663,10 +670,10 @@
     state = 'lobby'; menuUp = false; release(); SOUND.quiet(); root.classList.add('menu'); root.classList.remove('done');
     var host = team.kind === 'host', n = team.seats.length, at = document.activeElement;
     resize();
-    show(host ? 'Play together' : 'You’re in', host ? 'Send friends the link or the code. Friends can’t join while you’re in another app.' : 'The host picks the trail and starts.', host ? n < 2 ? 'Waiting for a friend' : 'Start' : 'Waiting for the host');
+    show(host ? 'Play together' : 'You’re in', host ? 'Send friends the link or the code. Friends can’t join while you’re in another app.' : 'The host picks the trail, and starts once everyone’s ready.', host ? n < 2 ? 'Waiting for a friend' : 'Start' : 'Waiting for the host');
     $('main').disabled = !host || n < 2; $('leave').hidden = false; $('games').hidden = true; $('lobby').hidden = false; $('trails').hidden = false; tiles();
     $('invite').hidden = !host; if (host) { $('the-code').textContent = team.code || ''; $('copy').hidden = !NET.link(); }
-    roster(function (o) { return o === mine() ? 'You' : o.n === 1 ? 'Host' : 'Friend'; });
+    cast(); READY.open(host);
     if (at && at.offsetWidth && !at.disabled && panel.contains(at)) at.focus();
   }
 
@@ -752,6 +759,7 @@
   }
   // A guest's screen, when the host is driving.
   function enter(fromStart) {
+    READY.shut(true);
     state = 'playing'; menuUp = false; root.classList.remove('menu', 'done'); panel.hidden = true; ending = 0;
     if (fromStart) {
       stats('end', 'left'); stats('start', { level: TRAILS.indexOf(trail) + 1, players: team.seats.length }, soFar);
@@ -836,9 +844,7 @@
   }
   // A host whose page reloaded while waiting, often just from switching apps, opens the same game again.
   function rehost() {
-    var was = null;
-    try { was = JSON.parse(sessionStorage.getItem(HOST_KEY)); } catch (e) {}
-    if (was && was.code && Date.now() - was.at < 600000) hostGame(was);
+    var was = NET.kept(); if (was) hostGame(was);
   }
 
   $('together').addEventListener('click', function () { SOUND.wake(); choose(); });
@@ -1000,7 +1006,7 @@
     b.appendChild(c); b.appendChild(document.createTextNode(t.name)); b.appendChild(note);
     posed.starts = t.pose;
     var p = new SIM.Sim(posed), x = t.view;
-    D.scene(c, 1, { x: x, y: p.ground.height(x) + 0.8, k: t.zoom, cy: 135 }, p, { still: true });
+    D.scene(c, 1, { x: x, y: p.ground.height(x) + 0.8, k: t.zoom, cy: t.down || 135 }, p, { still: true, plain: true });
     b.addEventListener('click', function () { if (guest()) return; trail = t; fresh(); resize(); tiles(); if (team && team.kind === 'host') { team.run++; team.send = 0; } });
     $('trails').appendChild(b);
   });

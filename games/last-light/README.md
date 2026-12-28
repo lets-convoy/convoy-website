@@ -9,8 +9,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - `game.js`: input, screens, tips and the frame loop
 - `share.js`, `sound.js`: adapted from Hold the Pass
 - `crew.js`: the rules for two to four trucks, on top of `sim.js`
-- `party.js`: playing together, on one screen or online
-- `net.js`: how devices connect, copied from Mind the Gap
+- `party.js`: playing together, on one screen or online. Hosting and joining are in `../../assets/together.js`
 
 | Clue | What it tells you |
 | --- | --- |
@@ -58,10 +57,10 @@ What's different from playing alone:
 - **Upgrades belong to the crew.** Whoever brings trucks home picks, while everyone else keeps driving. After 15 seconds the first choice is taken.
 - **A bigger crew gets a bigger desert** and burns a bit more fuel (`STRETCH` and `THIRST` in `crew.js`).
 - **The host settles ties**, such as two trucks beside the same stranded one, or the same fuel can.
-- **Nobody's pause stops the others** online. Leaving drops what you were towing where it is, to be found again. A guest who reloads gets their seat and truck back. New people can't join once it has started. If the host goes, the night is over.
+- **Nobody's pause stops the others** online. Leaving drops what you were towing where it is, to be found again. A guest who reloads gets their seat and truck back. New people can't join once it has started. If the host goes, the night is over, and everyone follows them or waits for them. A won night leads to the next by itself after 20 seconds.
 - **No high scores.** The tables are for one person, so games played together send nothing. A table for groups would be a separate one. There's no share picture for them yet either.
 
-One set of rules serves both ways of playing. Online, the host decides everything shared, and messages say how things stand instead of what just happened, so a lost one does no harm. Raise `VERSION` in `net.js` when they change.
+One set of rules serves both ways of playing. Online, the host decides everything shared, and messages say how things stand instead of what just happened, so a lost one does no harm. Raise `version` at the top of `party.js` when they change.
 
 ## Behind the scenes
 

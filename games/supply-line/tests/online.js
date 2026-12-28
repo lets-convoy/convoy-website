@@ -71,7 +71,7 @@ async function team() {
   // Leaving and coming back
   await one.close(); await until(host, () => SUPPLY_GAME.state() === 'paused' && /Waiting for Sam/.test(document.getElementById('title').textContent), 'when Sam goes, everyone waits', 25000); await until(two, () => /Waiting for Sam/.test(document.getElementById('title').textContent), 'and Kit sees why'); await snap(two, 'team-waiting-phone');
   const back = await device('sam again', url + '#join-' + code); await until(back, () => SUPPLY_GAME.state() === 'playing' && SUPPLY_TEAM.look().mine.tile() >= 1, 'Sam comes back to the same map', 25000); await until(host, () => SUPPLY_GAME.state() === 'playing', 'and the game goes on by itself'); await sync([host, back, two], 'and the maps agree');
-  const people = await host.evaluate(() => SUPPLY_TEAM.look().mine.people()); await host.keyboard.press('p'); await host.click('#leave'); await until(two, () => /lost|connection/i.test(document.getElementById('note').textContent), 'when the host leaves, guests are told', 25000);
+  const people = await host.evaluate(() => SUPPLY_TEAM.look().mine.people()); await host.keyboard.press('p'); await host.click('#leave'); await until(two, () => /lost|connection|ended/i.test(document.getElementById('note').textContent), 'when the host leaves, guests are told', 25000);
   await host.click('#host'); await until(host, () => !document.getElementById('old').hidden, 'the host can continue it later', 20000); await host.click('#again'); await until(host, n => SUPPLY_GAME.state() === 'playing' && SUPPLY_TEAM.look().mine.people() === n, 'and it’s as they left it', 9000, people);
   for (const p of [host, two, back]) await p.context().close();
 }

@@ -94,7 +94,9 @@ The top of `scores.js` explains timed games and saved ones. `node assets/tests/s
 
 ## Playing online and the end screen
 
-Shared files save each game from writing these again: `assets/together.js` for hosting, joining and the lobby, and `assets/end.js` for the recap, sharing and high scores. A third, `assets/drivers.js`, is for games where everyone drives at once. [docs/shared-files.md](docs/shared-files.md) explains them, and which games use them.
+The front page has a Play together box: host a group or type a code, then the host picks a game and everyone's page follows, from game to game, with the same code. `node assets/tests/group.js` takes three browsers through all of it (needs Playwright and `peer`).
+
+Shared files save each game from writing these again: `assets/together.js` for hosting, joining, the lobby and the group, and `assets/end.js` for the recap, sharing and high scores. A third, `assets/drivers.js`, is for games where everyone drives at once. [docs/shared-files.md](docs/shared-files.md) explains them, and which games use them.
 
 ## Playing offline
 
