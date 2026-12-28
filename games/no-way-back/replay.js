@@ -14,7 +14,7 @@ window.HOT_REPLAY = (function () {
   ];
   var FLAGS = ['push', 'kick', 'brake', 'gas', 'air', 'boil', 'stuck', 'pants'];
   // Add to the end of these, never in between: they're written as numbers
-  var WHY = ['', 'gap', 'hole', 'drop', 'bushes', 'rock', 'log', 'elk', 'bigtree', 'drivethru', 'ice', 'tower', 'fork'], EVENTS = ['count', 'splash', 'land', 'through', 'kick', 'boil', 'knock', 'free', 'honk', 'stuck', 'rock', 'pants', 'elk', 'fall', 'hot', 'cool', 'trap'], WHAT = ['', 'bigtree', 'drivethru'];
+  var WHY = ['', 'gap', 'hole', 'drop', 'bushes', 'rock', 'log', 'elk', 'bigtree', 'drivethru', 'ice', 'tower', 'fork', 'slide'], EVENTS = ['count', 'splash', 'land', 'through', 'kick', 'boil', 'knock', 'free', 'honk', 'stuck', 'rock', 'pants', 'elk', 'fall', 'hot', 'cool', 'trap'], WHAT = ['', 'bigtree', 'drivethru'];
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function wrong(why, what) { var e = new Error(what || why); e.why = why; return e; }
@@ -201,5 +201,5 @@ window.HOT_REPLAY = (function () {
     at(from);
     return { sim: sim, from: from, end: end, at: at, happened: function (a, b) { return said.filter(function (e) { return e[0] > a && e[0] <= b; }).map(function (e) { return Object.assign({}, e[1]); }); } };
   }
-  return { VERSION: VERSION, EACH: EACH, START: START, recorder: recorder, pack: pack, unpack: unpack, fits: fits, tape: tape, flat: flat, read: read, LINES: LINES };
+  return { VERSION: VERSION, EACH: EACH, START: START, recorder: recorder, pack: pack, unpack: unpack, fits: fits, tape: tape, flat: flat, read: read, LINES: LINES, WHY: WHY };
 })();

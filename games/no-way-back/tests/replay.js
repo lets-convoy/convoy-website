@@ -53,6 +53,8 @@ function compare(name, d, truth) {
 }
 
 (async function () {
+  // A reason missing from the list plays back as no reason at all, and the computer seldom hits every trap
+  Object.keys(SIM.TRAPS).forEach(function (what) { check(R.WHY.indexOf(what) > 0, 'no way to record a truck lost to: ' + what); });
   var good = { pace: 0.98, bend: 0.72, lapse: 0.1 }, poor = { pace: 0.9, bend: 0.95, lapse: 0.6 }, sizes = [], all = { s: 0, x: 0, y: 0, v: 0, head: 0 };
   for (var c of window.HOT_CIRCUITS.map(function (c) { return { name: c.id, stages: c.stages.map(function (id) { return STAGES.filter(function (s) { return s.id === id; })[0]; }) }; }).concat({ name: 'a day', stages: window.HOT_DAILY.circuit(window.HOT_DAILY.FIRST).stages })) {
     var run = race(c.stages, sizes.length % 2 ? poor : good), text = await R.pack(run.data), back = await R.unpack(text), long = run.truth.reduce(function (a, t) { return a + t.rows.length / 60; }, 0), raw = R.flat(run.data).length, one = await R.pack(Object.assign({}, run.data, { legs: run.data.legs.slice(0, 1) }));
