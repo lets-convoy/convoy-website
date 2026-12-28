@@ -13,7 +13,7 @@ window.HOT_STAGES.forEach(s => add('drive ' + s.id, T + 'drive.js', [], RULES, 6
 window.HOT_CAMPAIGN.stages.forEach(s => add('campaign ' + s.id.slice(5), T + 'campaign.js', [s.id.slice(5)], RULES, 8));
 add('daily', T + 'daily.js', [], RULES, 10); add('models', T + 'models.js', [], LAND, 1); add('elk', T + 'elk.js', [], LAND, 6); spread('canyon', 365, 4, 16); spread('edges', 20, 2, 16);
 ['phone', 'side', 'small', 'smallside', 'tablet', 'desk', 'wide', 'circuits'].forEach(s => add('play ' + s, T + 'play.js', ['PICTURES', s], PAGE, 30));
-[['online', 120], ['today-online', 50], ['campaign-screens', 55], ['today', 45], ['feel', 5], ['pad', 13]].forEach(([n, size]) => add(n, T + n + '.js', n === 'feel' || n === 'pad' ? [] : ['PICTURES'], PAGE, size, { needs: /online/.test(n) ? 3 : 1 }));
+[['online', 120], ['online-traps', 45], ['today-online', 50], ['campaign-screens', 55], ['today', 45], ['feel', 5], ['pad', 13]].forEach(([n, size]) => add(n, T + n + '.js', n === 'feel' || n === 'pad' ? [] : ['PICTURES'], PAGE, size, { needs: /online/.test(n) ? 3 : 1 }));
 add('scores races', T + 'scores.js', ['PICTURES'], PAGE, 65, { env: { PART: 'races' } }); [1, 2, 3, 4].forEach(n => add('scores limits ' + n, T + 'scores.js', [], RULES, 60, { env: { PART: 'limits', SHARE: n + '/4' } }));
 add('stats', 'assets/tests/stats-games.js', ['no-way-back'], PAGE, 20); add('music', 'assets/tests/music.js', ['no-way-back'], PAGE, 20, { alone: true }); add('sound', T + 'sound.js', [], PAGE, 90, { alone: true });
 run('no-way-back', list);
