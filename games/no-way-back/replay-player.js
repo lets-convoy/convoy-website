@@ -71,7 +71,7 @@ window.HOT_PLAYER = { create: function (g) {
   // ---------- Opening one ----------
 
   var TROUBLE = {
-    code: 'That replay code doesn’t look right. Check the link you were sent.', none: 'There’s no replay with that code. Check the link you were sent.', off: 'The replay can’t be fetched right now. You can still race.', busy: 'That’s a lot of replays at once. Try again in a minute.',
+    code: 'That replay code doesn’t look right. Check the link you were sent.', none: 'There’s no replay with that code. The link may be wrong, or too old: we remove ones nobody has watched for a year.', off: 'The replay can’t be fetched right now. You can still race.', busy: 'That’s a lot of replays at once. Try again in a minute.',
     bad: 'This replay is damaged, so it won’t play.', fresh: 'This replay was made by a newer version of the game. Reload the page to get it.', old: 'This browser is too old to play replays. You can still race.', road: 'The road has changed since this replay was made, so it won’t play any more.', day: 'This race hasn’t opened where you are yet. Try again tomorrow.'
   };
   function trouble(why) { data = null; g.show('Replay', TROUBLE[why], { again: why === 'off' || why === 'busy' ? 'Try again' : false, leave: 'Menu' }); }

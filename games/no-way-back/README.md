@@ -198,6 +198,7 @@ With less motion set, there are no speed lines, shaking or buzzing.
 - `replay-player.js` (`HOT_PLAYER`) is the player, its bar and the Share replay button. `replay.css` is their look. `game.js` lends it what it needs at the end of the file.
 - **Each stage is recorded by itself,** with its id and a fingerprint of its road. If a road changes, its old replays say so and won't play.
 - **Size:** each number is rounded, kept as the change from the one before, and squeezed with the browser's `CompressionStream`. A stage is about 9 to 14 KB, a circuit of three 28 to 43 KB, and one of four 38 to 56 KB. Browsers without it send 100 to 205 KB, and the server squeezes it.
+- **The server removes a replay** once nobody has watched or shared it for a year.
 - **The format has a version number,** first thing in the file. Raise `VERSION` when the layout changes, and keep reading the old one. Only add to the ends of the lists of events and reasons, because replays store places in them.
 - Replays hold no names, initials or join codes, only vehicles, paints and which trucks had a person in them. Everything read back is checked against limits, and none of it goes in the page as HTML.
 - Watching: Space or P plays and pauses, the left and right arrows skip five seconds, C changes the camera, and 1 to 5 pick a truck.
