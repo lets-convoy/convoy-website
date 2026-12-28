@@ -45,7 +45,7 @@ To change a mountain, edit its `hills`, `nests` (stacks of rocks), `woods`, `cra
 
 A new mountain every day, at midnight in New York, the same for everyone. It takes its look and pieces from one of the five passes, in turn, with its own river, hills, groups and name.
 
-- Your first **three solo rolls** on today's count, and can go on the day's high score table. A try is used when you let go, so watching the flyover costs nothing
+- On today's you pick **Practice** or **Real run**. Practice as often as you like. You get **three real runs**, solo, and those can go on the day's high score table. A real run is used when you let go, so watching the flyover costs nothing. The choice goes back to Practice after each real run
 - After that, and on past days, roll as often as you like for fun. Group games never go on the table
 - The arrows under the mountains go back through past days, and a shared link (`?day=2027-01-15`) opens that day
 
