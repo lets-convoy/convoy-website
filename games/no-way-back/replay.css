@@ -1,0 +1,31 @@
+/* The replay player's bar, and Share replay */
+#replay { position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: auto auto auto auto 1fr auto; align-items: center; gap: 0.3rem 0.5rem; padding: 0.15rem var(--right) max(0.5rem, env(safe-area-inset-bottom)) var(--left); background: var(--cream); box-shadow: 0 -4px 0 var(--night); pointer-events: auto; touch-action: manipulation; }
+#replay button { display: grid; place-items: center; min-width: 46px; height: 46px; padding: 0 0.4rem; } #replay svg { width: 24px; height: 24px; fill: currentColor; } #replay svg.line { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+#r-play, #r-play svg { color: var(--pale); } #replay #r-play { background: var(--rust); min-width: 58px; }
+#replay :is(#r-speed, #r-eye, #r-close) { background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); } #r-speed { font-weight: 700; }
+#r-clock { font-size: 1.1875rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 6.4em; text-align: center; }
+#r-track { position: relative; grid-column: 1 / -1; height: 44px; }
+#r-slide { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; appearance: none; -webkit-appearance: none; background: none; cursor: pointer; touch-action: none; pointer-events: auto; }
+#r-slide::-webkit-slider-runnable-track { height: 12px; border-radius: 6px; border: 3px solid var(--night); background: linear-gradient(var(--rust), var(--rust)) 0 / var(--done, 0%) 100% no-repeat var(--ochre); }
+#r-slide::-moz-range-track { height: 6px; border-radius: 6px; border: 3px solid var(--night); background: linear-gradient(var(--rust), var(--rust)) 0 / var(--done, 0%) 100% no-repeat var(--ochre); }
+#r-slide::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10px; border: 4px solid var(--night); border-radius: 50%; background: var(--pale); }
+#r-slide::-moz-range-thumb { box-sizing: border-box; width: 26px; height: 26px; border: 4px solid var(--night); border-radius: 50%; background: var(--pale); }
+/* Where each stage begins */
+#r-marks { position: absolute; left: 13px; right: 13px; top: 8px; bottom: 8px; } #r-marks i { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--night); }
+#r-trucks { justify-self: end; display: flex; gap: 0.2rem; } #replay #r-trucks button { position: relative; width: 58px; padding: 0; background: none; box-shadow: inset 0 0 0 2px var(--mist); } #replay #r-trucks svg { width: 46px; height: 28px; fill: none; }
+#replay #r-trucks button[aria-checked="true"] { background: var(--pale); box-shadow: inset 0 0 0 4px var(--night); }
+/* A dot for a truck with a person in it */
+#r-trucks .player::after { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--rust); box-shadow: 0 0 0 2px var(--cream); content: ""; }
+.replaying #pause { display: none; }
+@media (max-width: 760px) and (orientation: portrait) {
+  #replay { grid-template-columns: auto 1fr auto auto auto; } #r-trucks { grid-column: 1 / -1; grid-row: 3; justify-self: stretch; } #replay #r-trucks button { flex: 1; width: auto; min-width: 0; }
+}
+@media (max-width: 360px) { #replay { column-gap: 0.25rem; } #r-clock { font-size: 1rem; min-width: 5.8em; } #replay #r-play { min-width: 48px; } }
+@media (max-height: 520px) and (orientation: landscape) { #r-track { height: 34px; } #replay { padding-top: 0; row-gap: 0; } #replay button { height: 44px; } }
+@media (max-width: 640px) and (orientation: landscape) { #replay { column-gap: 0.25rem; } #replay button { min-width: 44px; } #replay #r-play { min-width: 46px; } #replay #r-trucks button { width: 45px; } #replay #r-trucks svg { width: 38px; } #r-clock { font-size: 1rem; min-width: 5.8em; } }
+#share-replay { background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); } #share-note { flex-basis: 100%; }
+/* Four things to press now, so they pair up on a small phone, and share one line on a low one */
+@media (max-width: 480px) and (orientation: portrait) { #share:not(.stage) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem; } #share:not(.stage) button { min-width: 0; padding: 0 0.4rem; font-size: 1rem; } #share-note { grid-column: 1 / -1; } }
+@media (max-height: 420px) and (orientation: landscape) { #share:not(.stage) { gap: 0.4rem; } #share:not(.stage) button { min-width: 0; padding: 0 0.7rem; font-size: 1rem; } }
+/* The start screen hides its note on small phones, but here it's all there is to say */
+.asking.menu #note { display: block; }

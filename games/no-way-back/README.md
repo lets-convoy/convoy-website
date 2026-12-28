@@ -190,9 +190,21 @@ With less motion set, there are no speed lines, shaking or buzzing.
 | Pause | P or Escape | the same | Button | Menu |
 | Mute | M | the same | Button | View |
 
+## Replays
+
+"Share replay" on the end screen sends the race to our score server and gives back a link with a six-letter code: `?replay=CODE`. Anyone who opens it can watch the race from any truck, from its seat or from behind, at any speed. Nothing is sent until the button is pressed. Without our server there's no button, and an old link says the replay can't be fetched.
+
+- `replay.js` (`HOT_REPLAY`) records and packs. It keeps **what happened, not the key presses**: where every truck was ten times a second, the falling road, wrecks, boosts, things that were hit and moments that make a sound. So a replay looks the same in every browser, and still plays after the rules change. It never runs the rules.
+- `replay-player.js` (`HOT_PLAYER`) is the player, its bar and the Share replay button. `replay.css` is their look. `game.js` lends it what it needs at the end of the file.
+- **Each stage is recorded by itself,** with its id and a fingerprint of its road. If a road changes, its old replays say so and won't play.
+- **Size:** each number is rounded, kept as the change from the one before, and squeezed with the browser's `CompressionStream`. A stage is about 9 to 14 KB, a circuit of three 28 to 43 KB, and one of four 38 to 56 KB. Browsers without it send 100 to 205 KB, and the server squeezes it.
+- **The format has a version number,** first thing in the file. Raise `VERSION` when the layout changes, and keep reading the old one. Only add to the ends of the lists of events and reasons, because replays store places in them.
+- Replays hold no names, initials or join codes, only vehicles, paints and which trucks had a person in them. Everything read back is checked against limits, and none of it goes in the page as HTML.
+- Watching: Space or P plays and pauses, the left and right arrows skip five seconds, C changes the camera, and 1 to 5 pick a truck.
+
 ## Tests
 
-`drive.js` and `campaign.js` are plain Node. The rest need Playwright.
+`drive.js`, `campaign.js` and `replay.js` are plain Node. The rest need Playwright.
 
 - `drive.js`: checks every road, then races it with good, average, clumsy and lazy players. Run it after any change to `sim.js`, `stages.js` or `assets/3d/`. `STAGE=elephant` runs one stage, which is much quicker. `STAGE=mountains` checks only the rivers, jumps and hills: that everyone can cross them, and that they matter
 - `campaign.js`: the same checks for the campaign, and that it gets harder from leg to leg. `campaign.js poison` runs one stage and `campaign.js 3` one leg. All of it takes several minutes. `race.js` is what this and `drive.js` run on
@@ -210,6 +222,8 @@ With less motion set, there are no speed lines, shaking or buzzing.
 - `models.js`, `sound.js`: every model is solid and faces the right way, and every sound plays and stops
 - `elk.js`: elk keep their feet on the ground and never walk off a cliff
 - `feel.js`: shadows, tire tracks, speed lines, a shaking controller and a buzzing phone (15 seconds)
+- `replay.js`: records every circuit, packs it, and checks that it plays back as it happened, that damaged ones are refused, and how big they are (10 seconds)
+- `replay-watch.js`: shares a race by code and watches it in another browser, with bad codes, no server and every size (a minute). Its top line says how to use our real server
 - `picture.js`: makes the front page's `picture.png` from real play
 
 Two renderers on one page can't share the trucks, so a test that draws for itself must not load `game.js`.

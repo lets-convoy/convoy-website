@@ -98,6 +98,8 @@ To add it to a game, give it a table in that repository's `boards.json`, load `s
 
 The top of `scores.js` explains timed games and saved ones. `node assets/tests/scores.js` plays games to the end against a real server (needs Playwright).
 
+The same server keeps No Way Back's replays, each under a short code. The game's README explains them.
+
 ## Playing online and the end screen
 
 The front page has a Play together box: host a group or type a code, then the host picks a game and everyone's page follows, from game to game, with the same code. `node assets/tests/group.js` takes three browsers through all of it (needs Playwright and `peer`).

@@ -213,7 +213,7 @@ window.HOT_DRAW = (function () {
       var t = s.trucks[v.truck], p = pose(t, o.calm), m = model(t), inside = true, e;
       if (t.out) { // Watching from solid ground, for now
         inside = false; road.at(Math.min(road.len - 2, t.s + 26), at); e = { x: at.x + Math.cos(at.th) * 1.5, y: at.y + 8, z: at.z + Math.sin(at.th) * 1.5 }; e.yaw = Math.atan2(p.x - e.x, -(p.z - e.z)); e.pitch = -0.28; e.roll = 0;
-      } else if (t.down > 0 || t.home && !o.inside) { // Watching from behind
+      } else if (t.down > 0 || t.home && !o.inside || v.outside) { // Watching from behind
         inside = false; road.at(Math.max(4, t.s - (t.home ? 9 : 10)), at); var hx = clamp(t.x * 0.5, -3, 3), dx, dz; e = { x: at.x + Math.cos(at.th) * hx, y: at.y + (t.lost === 'drop' && !t.home ? 7 : 3.6), z: at.z + Math.sin(at.th) * hx };
         dx = p.x - e.x; dz = p.z - e.z; e.yaw = Math.atan2(dx, -dz); e.pitch = Math.atan2(Math.max(p.y, at.y - 9) + 0.8 - e.y, Math.hypot(dx, dz)); e.roll = 0;
       } else {
