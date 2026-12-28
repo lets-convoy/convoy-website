@@ -32,7 +32,8 @@ Who uses what:
 | Mind the Gap, Winch Out, Last Light, Powder Day | Yes, with [their own lobbies](#a-game-with-its-own-lobby) | Not yet: their own `share.js` |
 | Both Trail Crews | Only the connection, because friends drop into a world that's already going | Not yet: their own `share.js` |
 | The front page | Yes, for a group that hasn't picked a game | |
-| Convoy, Hold the Pass, Switchback, Trail Boss, Supply Line | Not played online | Not yet: their own `share.js` |
+| Convoy, Hold the Pass, Switchback, Trail Boss | Not played online | Not yet: their own `share.js` |
+| Supply Line | Only on its test page, `together.html` | Not yet: its own `share.js` |
 
 ## Loading them
 

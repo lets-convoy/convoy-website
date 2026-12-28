@@ -102,7 +102,8 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   f = await Promise.all([host, two].map(facts)); check(f[0] === f[1], 'round 2 is the same after a guest closed their page'); if (f[0] !== f[1]) console.log(f.join('\n'));
   check(/Plum: (left|Trapped)/.test(await host.innerText('#bars')), 'the scores say who left'); check(await peek(host, function () { return window.BAD_ROAD.peek().game.kinds[1]; }) === 'computer', 'a computer took over');
   await host.close();
-  await until('the guest waits for the host to come back', async function () { return /Waiting for the host/.test(await two.innerText('#online-title')); }, 30000);
-  await snap(two, 'lost-phone'); await two.click('#online-back'); check(await two.locator('#menu').isVisible() || await two.locator('#choose').isVisible(), 'and can leave');
+  // A closed page can't be told from a reloading one, so the guest keeps trying until they give up.
+  await until('the guest tries to get back to a host who has gone', async function () { return (await two.innerText('#online-title')) === 'Reconnecting'; }, 20000);
+  await snap(two, 'lost-phone'); await two.click('#online-back'); check(await two.locator('#choose').isVisible(), 'and can give up and start again');
   await b.close(); process.exit(bad ? 1 : 0);
 })().catch(function (e) { console.log(e); process.exit(1); });

@@ -1,5 +1,5 @@
 // Playing online, for any game. Three parts:
-//   CONVOY_NET(o)    the line between devices. o: { game: its folder in games/, or '' for the front page, name, version, most: guests at most }
+//   CONVOY_NET(o)    the line between devices. o: { game: its folder in games/, or '' for the front page, name, version, most: guests at most, stays: true if the host leaving a game ends the group }
 //   CONVOY_ROOM(o)   everything around a game: hosting, codes, invite links, the lobby, and people leaving and coming back
 //   CONVOY_READY(o)  Ready, the countdown and "Pick another game", for the older games that draw a lobby of their own
 // A group keeps its code from game to game. When the host opens another game, or the front page, everyone else's page follows.
@@ -19,7 +19,7 @@ window.CONVOY_NET = (function () {
   // Raise a game's version when its messages change.
   var PREFIX = 'letsconvoy-group-', HOME = new URL('../', HERE), GAME = o.game || '', VERSION = o.version || 1;
   var LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', SERVER = window.CONVOY_SERVER || { meet: function () { return { letters: LETTERS, options: {} }; } }, place = null, MAX = o.most || 3; // no vowels, so no words
-  var PATIENCE = 600000, QUIET = 15000, ASIDE = 60000, LOBBY = 8000; // how long to wait for a silent device, for one whose page is in the background, and for the host before a game
+  var PATIENCE = 600000, QUIET = 15000, ASIDE = 60000, LOBBY = 8000, FROZE = 8000; // how long to wait for a silent device, for one whose page is in the background, and for the host before a game
   var peer = null, conns = [], on = {}, hosting = false, code = '', beat = 0, live = 0, joined = false, token = '', hid = 0, moving = false, saved = null, api;
   // Trail Crew opens games in a frame, for a visit. The group there is its own, and never goes anywhere.
   var framed = window.top !== window;
@@ -45,7 +45,7 @@ window.CONVOY_NET = (function () {
   function keep(v) { saved = v; try { if (v) sessionStorage.setItem(GROUP, JSON.stringify(v)); else sessionStorage.removeItem(GROUP); } catch (e) {} }
   function kept() { try { var v = JSON.parse(sessionStorage.getItem(GROUP)); return v && /^[A-Z]{6}$/.test(v.code) && Date.now() - v.at < 600000 ? v : null; } catch (e) { return null; } }
   function guests() { return hosting ? conns.filter(function (c) { return c.welcome; }).map(function (c) { return c.peer; }) : []; }
-  function page(game) { return new URL((game ? 'games/' + game + '/' : '') + 'index.html', HOME).href; }
+  function page(game) { return new URL((game ? 'games/' + game + '/' : '') + (game === 'supply-line' ? 'together.html' : 'index.html'), HOME).href; } // Supply Line's online game is still on a page of its own
   // The host takes everyone to another game, or to the front page to pick one.
   function go(game) {
     if (moving || framed || !hosting || !code) return false;
@@ -64,7 +64,7 @@ window.CONVOY_NET = (function () {
   function close() {
     if (moving) return;
     if (!hosting || !peer) { shut(); return; }
-    if (!api.lobby && guests().length && go('')) { on = {}; return; } // The game has already put itself away
+    if (!api.lobby && !o.stays && guests().length && go('')) { on = {}; return; } // The game has already put itself away
     var old = peer; peer = null; keep(null); conns.slice().forEach(function (c) { refuse(c, 'ended'); }); setTimeout(function () { old.destroy(); }, 1200); shut();
   }
   function shut() {
@@ -86,7 +86,11 @@ window.CONVOY_NET = (function () {
   // Both ends check on each other, because a closed page doesn't always say goodbye.
   function watch() {
     clearInterval(beat);
+    var ticked = Date.now();
     beat = setInterval(function () {
+      // If this device was frozen (a debugger, or the computer asleep), the silence was ours. Don't drop everyone for it.
+      var now = Date.now(), froze = now - ticked > FROZE; ticked = now;
+      if (froze) { conns.forEach(function (c) { c.heard = now; }); fresh(); }
       conns.slice().forEach(function (c) {
         if (!c.open) return;
         put(c, { t: 'beat', aside: document.hidden });
@@ -191,9 +195,9 @@ window.CONVOY_NET = (function () {
     conns.forEach(function (c) { put(c, { t: 'beat', aside: document.hidden }); if (!document.hidden) c.heard = Date.now(); });
     if (document.hidden) { hid = Date.now(); return; }
     // After a while away the line can be dead without either end knowing, so start a fresh one. Friends already in stay connected.
-    if (hosting && peer && peer.open && Date.now() - hid > 4000) peer.disconnect();
-    back();
+    if (Date.now() - hid > 4000) fresh(); else back();
   });
+  function fresh() { if (hosting && peer && peer.open) peer.disconnect(); back(); }
   var parked = false;
   window.addEventListener('pagehide', function () { parked = !!peer; if (hosting && saved && peer) keep(Object.assign({}, saved, { at: Date.now() })); shut(); });
   window.addEventListener('pageshow', function (e) { if (e.persisted && (parked || moving)) location.reload(); }); // The Back button can show the page as it was, with its lines cut.
@@ -242,7 +246,7 @@ window.CONVOY_NET = (function () {
 // game has begun), over(), lobby() (the host's way back after a game), again() (a guest's), send(m), tell(n, m), beat(dt) every frame, enter() once at the start, and hook() for Trail Crew.
 window.CONVOY_ROOM = function (o) {
   'use strict';
-  var NET = window.CONVOY_NET({ game: o.game, name: o.name, version: o.version, most: o.most - 1 }), touch = window.matchMedia('(hover: none) and (pointer: coarse)');
+  var NET = window.CONVOY_NET({ game: o.game, name: o.name, version: o.version, most: o.most - 1, stays: o.stays }), touch = window.matchMedia('(hover: none) and (pointer: coarse)');
   var place = o.place || 'place', worker = null, wait = 0, ready = false, soon = 0, then = null, words0 = '', asking = null, askedAt = 0;
   // Claude's previews and other sites' frames block these connections.
   var blocked = /claude/.test(location.hostname) || window.top !== window && !/^(localhost|127\.|letsconvoy)/.test(location.hostname);

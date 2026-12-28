@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var SIM = window.BAD_ROAD_SIM, PIECES = window.BAD_ROAD_PIECES, RULES = window.BAD_ROAD_RULES, BOTS = window.BAD_ROAD_BOTS;
-  var DRAW = window.BAD_ROAD_DRAW, NET = window.CONVOY_NET({ game: 'mind-the-gap', name: 'Mind the Gap', version: 9, most: 3 }), SOUND = window.BAD_ROAD_SOUND, SHARE = window.BAD_ROAD_SHARE, C = SIM.CELL, NAMES = DRAW.NAMES, COLORS = DRAW.COLORS;
+  var DRAW = window.BAD_ROAD_DRAW, NET = window.CONVOY_NET({ game: 'mind-the-gap', name: 'Mind the Gap', version: 11, most: 3 }), SOUND = window.BAD_ROAD_SOUND, SHARE = window.BAD_ROAD_SHARE, C = SIM.CELL, NAMES = DRAW.NAMES, COLORS = DRAW.COLORS;
   var $ = function (id) { return document.getElementById(id); };
   var canvas = $('view'), ctx = canvas.getContext('2d');
   var touch = window.matchMedia('(hover: none) and (pointer: coarse)');
@@ -303,8 +303,9 @@
   $('refresh').innerHTML = '<span>Version ' + BUILD + ' </span>↻'; $('refresh').setAttribute('aria-label', 'Version ' + BUILD + '. Get the latest version.');
   $('refresh').addEventListener('click', function () { location.replace(location.pathname + '?v=' + Date.now() + location.hash); });
 
-  function menu() {
-    countEnd('left');
+  function menu(back) { // `back`: only getting back into the same game, so it isn't counted as leaving.
+    if (back !== true) countEnd('left');
+    clearTimeout(retry);
     if (guest()) stage = home; NET.close(); net = null; READY.shut(); if (/^#join-/.test(location.hash)) address(''); notice(''); fitting = -1; DRAW.dress(trucks);
     state = 'menu'; g = null; hands = []; paused = false; shotAll = true;
     ['pick', 'pass', 'scores', 'paused', 'online', 'garage', 'placing', 'driving', 'banner', 'hud'].forEach(function (id) { show(id, id === 'hud'); });
@@ -474,7 +475,7 @@
     show('scores', false); show('driving', false); show('placing', false);
     g.offers = dealt ? dealt.offers : RULES.offers(g.seats.length, g.round, g.hopeless, Math.random, trail, g.pieces.length);
     g.queue = dealt ? dealt.queue : RULES.order(g.points).map(function (n) { return g.seats[n]; });
-    if (dealt) { g.round = dealt.round; g.points = dealt.points; g.pieces = dealt.pieces; g.world = PIECES.world(trail, g.pieces); }
+    if (dealt) { g.round = dealt.round; g.points = dealt.points; g.pieces = dealt.pieces; g.ids = dealt.ids; g.world = PIECES.world(trail, g.pieces); }
     else if (net) NET.send(dealing());
     g.wait = 0.9; state = 'pick'; shotAll = true;
     $('round').textContent = 'Round ' + g.round; countRound();
@@ -482,8 +483,9 @@
     if (dealt) { notice(''); NET.send({ t: 'here', round: g.round }); }
   }
   function hand(who, kind) { return { who: who, kind: kind, x: 0, y: 0, turn: 0, done: false, wait: 0 }; }
-  // The round so far, for the guests.
-  function dealing() { return { t: 'round', round: g.round, offers: g.offers, queue: g.queue, points: g.points, pieces: g.pieces, left: g.left, hands: g.hands.map(function (h) { return { who: h.who, kind: h.kind }; }) }; }
+  // The round so far, for the guests. `ids` numbers the next piece: dynamite names what it hits by number, and
+  // a guest who came back would otherwise start counting again.
+  function dealing() { return { t: 'round', round: g.round, offers: g.offers, queue: g.queue, points: g.points, pieces: g.pieces, ids: g.ids, left: g.left, hands: g.hands.map(function (h) { return { who: h.who, kind: h.kind }; }) }; }
   // Guests answer each round they're dealt. Whoever hasn't gets it again, from the beginning, for as long as pieces are being picked.
   function chase(dt) {
     var late = Object.keys(g.far).filter(function (w) { return g.far[w] && g.kinds[w] === 'person' && g.here[w] !== g.round; });
@@ -966,12 +968,12 @@
   function address(hash) { try { history.replaceState(null, '', location.pathname + location.search + hash); } catch (e) {} }
 
   // The first online screen, with a note if something went wrong.
-  function online(note, code) {
-    menu(); state = 'lobby'; show('menu', false); show('online', true); show('choose', true); show('lobby', false);
+  function online(note, code, back) {
+    menu(back); state = 'lobby'; show('menu', false); show('online', true); show('choose', true); show('lobby', false);
     $('online-title').textContent = !note ? 'Play online' : code ? 'Couldn’t join' : 'Something went wrong'; $('online-note').className = note ? 'wrong' : ''; if (code) $('code').value = code; $('online-note').textContent = note || 'Everyone plays on their own device. One person hosts and invites up to three friends.';
     if (rings()) $('host').focus();
   }
-  function waiting(title, note) { $('online-title').textContent = title; $('online-note').textContent = note; show('choose', false); show('lobby', true); show('invite', false); show('crew', false); show('online-start', false); }
+  function waiting(title, note) { $('online-title').textContent = title; $('online-note').textContent = note; show('choose', false); show('lobby', true); show('invite', false); show('crew', false); show('online-start', false); document.querySelector('#lobby .stage').hidden = true; }
   function hostGame(was) {
     online(); waiting('One moment', 'Setting up your game.');
     net = { host: true, me: 0, seats: ['person', 'computer', 'computer', 'off'], ids: {}, keys: {}, back: {}, looks: trucks.map(function (l) { return l.slice(); }) }; // keys: whose seat it is, back: seats to give back next round
@@ -994,15 +996,23 @@
       message: function (id, m) { var who = whose(id); if (who >= 0) { if (g) { if (g.far[who]) fromGuest(who, id, m); } else if (m.t === 'look') { relook(who, num(m.car, 0, 3) | 0, num(m.paint, 0, 7) | 0); crew(); } } }
     }, was);
   }
-  function joinGame(code) {
+  // A line to the host that drops is tried again by itself, for as long as we'd wait for a host to begin with.
+  var AGAIN = 600000, retry = 0;
+  function joinGame(code, since) { // `since`: when the line dropped, while getting back in
     code = NET.clean(code);
     if (code.length < 6) { $('online-note').textContent = 'The code is six letters.'; $('code').focus(); return; }
-    online(); address('#join-' + code); waiting('Joining ' + code, 'Looking for the game.'); net = { host: false, me: -1, seats: [], ids: {}, looks: trucks }; home = stage;
+    var words = 'Lost the line to the host. Trying to get you back in, so keep this open. Press Back to stop.';
+    online('', '', !!since); address('#join-' + code); waiting(since ? 'Reconnecting' : 'Joining ' + code, since ? words : 'Looking for the game.'); net = { host: false, me: -1, seats: [], ids: {}, looks: trucks }; home = stage;
     NET.join(code, {
       // Losing the host usually means their page is reloading, or on its way to another game, so wait for them.
-      lost: function (why) { if (why === 'gone') joinGame(code); else online(WHY[why] || WHY.unreachable, code); },
+      lost: function (why) {
+        if (why === 'gone') { joinGame(code, Date.now()); return; }
+        // This device may be the one that's offline for a moment.
+        if (since && (why === 'service' || why === 'unreachable') && Date.now() - since < AGAIN) { retry = setTimeout(joinGame, 3000, code, since); return; }
+        online(WHY[since && why === 'nobody' ? 'gone' : why] || WHY.unreachable, code);
+      },
       stale: function () { waiting('Different versions', 'You and the host have different versions of the game. Both should update in a moment. If not, ask them to reload the page and send a new link.'); freshen(true); },
-      missing: function () { waiting('Waiting for the host', 'They may have switched apps to send the link. You’ll join as soon as they’re back in the game, so keep this open. If they started over, ask for a new link. This code is ' + code + '.'); }, message: function (id, m) { fromHost(m); },
+      missing: function () { if (since) waiting('Reconnecting', words); else waiting('Waiting for the host', 'They may have switched apps to send the link. You’ll join as soon as they’re back in the game, so keep this open. If they started over, ask for a new link. This code is ' + code + '.'); }, message: function (id, m) { fromHost(m); },
       idle: function () { return !g; },
       broke: function (type, e) { notice('Something went wrong on this device (' + type + ': ' + (e && e.message || e) + ')'); },
       aside: function (id, away) { notice(away ? 'Waiting for the host, who has stepped away' : ''); }
@@ -1019,7 +1029,7 @@
     g = null; hands = []; paused = false; fitting = -1; state = 'lobby'; shotAll = true; letGo(); SOUND.quiet(); notice('');
     ['pick', 'scores', 'paused', 'placing', 'driving', 'banner', 'round', 'pause', 'choose', 'menu', 'garage'].forEach(function (id) { show(id, false); });
     $('chips').innerHTML = ''; show('online', true); show('lobby', true); show('crew', true);
-    show('invite', net.host); show('online-start', net.host);
+    show('invite', net.host); show('online-start', net.host); document.querySelector('#lobby .stage').hidden = false;
     $('online-title').textContent = net.host ? 'Invite friends' : 'You’re in';
     $('online-note').textContent = net.host ? 'Send them the link, or tell them the code. Then come back here: friends can’t join while you’re in another app.' : 'The host starts once everyone’s ready.';
     if (net.host) { $('the-code').textContent = net.code; show('copy-link', !!NET.link()); }
