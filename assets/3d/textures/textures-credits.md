@@ -9,3 +9,6 @@ Each surface has two seamless 512 x 512 grayscale pictures. The plain one is lig
 | `strata.png`, `strata-height.png` | 8 m wide, 8 m tall | Twelve uneven beds that swell and pinch, some standing out as ledges, with a few upright cracks |
 | `cracked.png`, `cracked-height.png` | 4 m | Large cell-shaped plates, tilted a little, with finer cracks inside most of them |
 | `water.png`, `water-height.png` | 6 m | A loose net of pale lines over soft patches, with small foam patches. It has no main direction, so it can slide any way |
+| `ice.png`, `ice-height.png` | 6 m | Large, smooth plates barely a shade apart, with a few long pale cracks that fade in and out |
+| `cinder.png`, `cinder-height.png` | 4 m | Angular clinker in three sizes, the big pieces pitted and lying on top of the small |
+| `planks.png`, `planks-height.png` | 2 m | Eight boards running up the picture, each with its own grain, one joint and its nails |
