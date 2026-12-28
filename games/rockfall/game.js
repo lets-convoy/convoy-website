@@ -247,7 +247,7 @@
     s.events.forEach(function (e) {
       D.event(s, e);
       if (e.type === 'wreck') { SOUND.wreck(); float(e.x, e.y, e.z, '+' + money(e.worth) + (e.combo > 2 ? ' ×' + SIM.multiplier(e.combo).toFixed(1).replace('.0', '') : ''), e.combo > 4 || e.by === 'slam'); if (e.by === 'slam') once('direct', 'Landing on them counts triple'); if (e.by === 'pileup') once('pileup', 'Pile-up! They’re driving into the wrecks'); if (!moment || e.combo >= moment.combo) moment = { combo: e.combo, shot: true }; }
-      else if (e.type === 'jump') { SOUND.go(); say(slamTip(), 1.6); }
+      else if (e.type === 'jump') { SOUND.go(); if (s.jumps < 2) say(slamTip(), 4); }
       else if (e.type === 'dive') SOUND.go();
       else if (e.type === 'slide') { SOUND.thud(30); float(e.x, e.y + 4, e.z, 'Rock slide!', true); }
       else if (e.type === 'slam') { if (e.small) SOUND.thud(22); else { SOUND.boom(); moment = { combo: 99, shot: true }; } }
@@ -256,7 +256,7 @@
       else if (e.type === 'clack') SOUND.clack(e.hard);
       else if (e.type === 'thud') SOUND.thud(e.hard);
       else if (e.type === 'go') { SOUND.go(); say(touch.matches ? 'Lean past the trees. Push goes faster, Brake slows' : 'Lean past the trees. W goes faster, S slows', 5); }
-      else if (e.type === 'hit') float(e.x, e.y + 4, e.z, e.n + ' of ' + s.crossings + ' groups', true);
+      else if (e.type === 'hit') float(e.x, e.y + 11, e.z, e.n + ' of ' + s.crossings + ' groups', true);
       else if (e.type === 'sweep') { SOUND.full(); say('Every group! Clean sweep, +' + money(SIM.LINE.sweep), 4); }
       else if (e.type === 'secret') say('You found their hidden camp!', 3);
       else if (e.type === 'crack') { SOUND.thud(16); once('tree', 'Trees knock you off your line'); }

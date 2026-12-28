@@ -46,7 +46,7 @@ window.ROCKFALL = (function () {
   // The mountain is a staircase. ledge: how long each flat shelf is. face: how far the drop below its lip goes, and how steep
   var HILL = { slope: 0.38, flat: 0.04, steep: 1.25, ledge: 34, face: 14 };
   // Trees break, and crags don't. Either one knocks you off your line. side: how hard. keep: the speed you come out with
-  var TREE = { r: 1.7, side: 17, keep: 0.62, every: 6.5 }, CRAG = { r: 4, side: 22, keep: 0.5 };
+  var TREE = { r: 1.7, side: 22, keep: 0.45, every: 6.5 }, CRAG = { r: 4, side: 22, keep: 0.5 };
   var LIPS = [270, 100, -70, -240]; // the edge of each ledge, as z
   var TOP = 420, WIDE = 80, BOTTOM = -372, AIM = { wait: 20 }; // where you start, how far across the mountain goes, and where the run ends
 
@@ -506,8 +506,8 @@ window.ROCKFALL = (function () {
     if (c.y <= floor) {
       slope(g, c.x, c.z, tilt); c.y = floor; var into = tilt.x * c.vx + tilt.z * c.vz - c.vy; c.vy = tilt.x * c.vx + tilt.z * c.vz + (into > 7 ? into * 0.3 : 0);
       c.vx -= tilt.x * G * 0.5 * DT; c.vz -= tilt.z * G * 0.5 * DT;
-      var sp = Math.hypot(c.vx, c.vz), slow = CRASH.grip * DT, k = sp > slow ? (sp - slow) / sp : 0; c.vx *= k; c.vz *= k; c.spin *= 0.96; c.air += DT;
-      if (sp < 0.8 || c.age > 9) { c.state = 'rest'; c.vx = c.vy = c.vz = c.spin = 0; c.roll = Math.round(c.roll / (Math.PI / 2)) * (Math.PI / 2); c.pitch = 0; return; }
+      var sp = Math.hypot(c.vx, c.vz), slow = (CRASH.grip + Math.max(0, c.age - 2) * 8) * DT, k = sp > slow ? (sp - slow) / sp : 0; c.vx *= k; c.vz *= k; c.spin *= 0.96; c.air += DT;
+      if (sp < 0.8 || c.age > 6) { c.state = 'rest'; c.vx = c.vy = c.vz = c.spin = 0; c.roll = Math.round(c.roll / (Math.PI / 2)) * (Math.PI / 2); c.pitch = 0; return; }
     }
     c.roll += c.spin * DT; c.pitch += c.spin * 0.45 * DT;
   }
