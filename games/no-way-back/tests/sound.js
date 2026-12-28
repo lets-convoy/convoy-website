@@ -54,7 +54,7 @@ function helpers() {
     return { rms: n ? Math.sqrt(sum / n) : 0, peak, pitch: sum ? Math.sqrt(change / sum) : 0, n };
   }
   const forget = () => { window.heard.length = 0; };
-  const shots = [['honk', 'rust'], ['honk', 'slate'], ['honk', 'ochre'], ['honk', 'mist'], ['honk', 'sage'], ['hop'], ['bump', 1], ['tumble'], ['land', 1], ['splash'], ['hot'], ['boil'], ['cool'],
+  const shots = [['honk', 'rust'], ['honk', 'slate'], ['honk', 'ochre'], ['honk', 'mist'], ['honk', 'sage'], ['hop'], ['bump', 1], ['tumble'], ['land', 1], ['splash'], ['smash'], ['flap'], ['hot'], ['boil'], ['cool'],
     ['count', 3], ['count', 0], ['home', 3], ['won'], ['lost'], ['best'], ['call'], ['elk']];
   const all = () => shots.forEach(s => HOT_SOUND[s[0]](s[1]));
   async function everything() {

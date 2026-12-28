@@ -79,5 +79,11 @@ const BEST = { pace: 1, bend: 0.8, alone: true };
       if (await p.evaluate(id => !(JSON.parse(localStorage.getItem('hot-seat-circuit-times')) || {})[id], c.id)) say(c.id + ' should have a best time');
     } await p.close();
   }
+  // The Scenic Route keeps its secret until the race: nothing behind the menu, in its words or in the lobby, and all of it once you're off
+  if (!only || only === 'desk') {
+    const p = await b.newPage(); p.on('pageerror', e => say('secret ' + e.message)); await p.goto(page); await p.evaluate(() => localStorage.setItem('hot-seat-circuit', '"scenic-route"')); await p.reload(); await p.waitForTimeout(500);
+    const r = await p.evaluate(() => { const G = HOT_GAME, n = () => G.sim().things.filter(o => HOT_SIM.THINGS[o.what].secret).length, menu = n(), words = document.querySelector('#panel').innerText, name = G.circuit().name; G.begin(G.order()[0]); return { menu, words, name, race: n() }; });
+    if (r.name !== 'The Scenic Route' || r.menu || !r.race || /tree|cabin|under|pants|wash|river|splash/i.test(r.words)) say('the surprise is out: ' + JSON.stringify(r)); await p.close();
+  }
   await b.close(); console.log(bad ? bad + ' problems' : 'OK'); process.exit(bad ? 1 : 0);
 })();

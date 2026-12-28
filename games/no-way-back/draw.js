@@ -22,7 +22,7 @@ window.HOT_DRAW = (function () {
       faces = faces || { heat: solid(MODELS.gauge()), mph: solid(MODELS.gauge(10)), kmh: solid(MODELS.gauge(8)), lamp: solid(MODELS.lamp()) };
       arch = solid(MODELS.arch()); needle = needle || { v: [-0.09, -1, 0, 0.09, -1, 0, 0, 1, 0], c: ['#22333F'], plain: true };
       extra = [place(arch, rd.finish, 0, 0)]; [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), rd.start, side * (rd.get('w', rd.start) + 0.7), 0); f.s = rd.start; extra.push(f); });
-      [[-14, 'tent'], [-11.5, 'campfire'], [15, 'tent'], [-19, 'cabin']].forEach(function (c, i) { extra.push(place(solid(MODELS.thing(c[1])), rd.finish + 30 + i * 12, c[0], c[0] < 0 ? 1.2 : -1.2)); });
+      [[-14, 'tent'], [-11.5, 'campfire'], [15, 'tent'], [-19, 'cabin']].forEach(function (c, i) { extra.push(place(solid(MODELS.thing(c[1])), rd.finish + (st.after ? 117 + i * 5 : 30 + i * 12), c[0], c[0] < 0 ? 1.2 : -1.2)); });
       rd.gaps.forEach(function (g) { [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), g.s - 2, side * (rd.get('w', g.s) + 0.5), 0); f.s = g.s - 2; extra.push(f); }); }); // Flags where the road ends in the air
       built(st, rd);
     }
@@ -38,7 +38,7 @@ window.HOT_DRAW = (function () {
 
     // ---------- Where a truck is, and how it's leaning ----------
 
-    function look(i) { return looks[i] || (looks[i] = { bob: 0, lean: 0, nod: 0, dip: 0, spin: 0, dust: 0, wheel: 0, seen: 0, sunk: 0 }); }
+    function look(i) { return looks[i] || (looks[i] = { bob: 0, lean: 0, nod: 0, dip: 0, spin: 0, dust: 0, wheel: 0, seen: 0, sunk: 0, drift: 0 }); }
     function pose(t, calm) {
       var l = look(t.i), x = t.x, y = t.y, roll = l.lean, pitch, yaw; road.at(t.s, at);
       if (Math.abs(x) > at.w + 0.5) y -= Math.min(0.3, (Math.abs(x) - at.w - 0.5) * 0.3);
@@ -49,16 +49,19 @@ window.HOT_DRAW = (function () {
         x += side * out * 20 * p; y += Math.abs(Math.sin(Math.min(1, p * 1.2) * Math.PI * 2)) * 1.6 * (1 - p) - (t.lost === 'drop' ? p * p * 22 : t.lost === 'hole' || t.lost === 'gap' ? p * p * 11 : 0); roll += side * ease(p * 1.15) * Math.PI * (t.lost === 'drop' ? 6 : t.lost === 'hole' || t.lost === 'gap' ? 0.5 : 4); if (t.lost === 'hole' || t.lost === 'gap') pitch -= p * 1.1; yaw += p * side * 1.2; y += 0.5 * Math.sin(Math.min(1, p) * Math.PI);
         if (Math.abs(x) > at.w + 1) y = Math.max(y, land.height(at.x + Math.cos(at.th) * x, at.z + Math.sin(at.th) * x) + 0.7); // Down the slope, not into it
       }
+      if (t.home && t.ground === 'deep') { y -= Math.min(0.55, (t.s - road.finish - 14) * 0.04) - (calm ? 0 : Math.sin(t.s + t.i + l.drift) * 0.07); roll += calm ? 0 : Math.sin(l.drift * 0.8 + t.i * 2) * 0.05; } // Afloat, more or less
       if (l.sunk) { y -= l.sunk * l.sunk * 7; pitch += l.sunk * 0.55; roll += l.sunk * 0.3 * (t.i % 2 ? 1 : -1); } // Went down with the road
       return { x: at.x + Math.cos(at.th) * x, y: y, z: at.z + Math.sin(at.th) * x, yaw: yaw, pitch: pitch, roll: roll, road: at.th };
     }
 
     function puff(x, y, z, r, color, a, vx, vy, vz, life) { if (puffs.length < 340) puffs.push({ x: x, y: y, z: z, r: r, r0: r, color: color, a0: a, a: a, vx: vx || 0, vy: vy || 0, vz: vz || 0, age: 0, life: life || 1 }); }
     function burst(t, n, color, r, up) { var p = pose(t); for (var i = 0; i < n; i++) puff(p.x + (Math.random() - 0.5) * 2, p.y + 0.3, p.z + (Math.random() - 0.5) * 2, r * (0.6 + Math.random() * 0.7), color, 0.75, (Math.random() - 0.5) * 6, up * (0.4 + Math.random() * 0.6), (Math.random() - 0.5) * 6, 0.7 + Math.random() * 0.5); }
+    // Splinters or leaves, thrown up in front
+    function bits(t, colors) { var p = pose(t); for (var i = 0; i < 26; i++) { var before = puffs.length; puff(p.x + Math.sin(p.yaw) * 3 + (Math.random() - 0.5) * 4, p.y + 0.6 + Math.random() * 2, p.z - Math.cos(p.yaw) * 3 + (Math.random() - 0.5) * 4, 0.08 + Math.random() * 0.16, colors[i % colors.length], 1, (Math.random() - 0.5) * 9 + Math.sin(p.yaw) * t.v, 3 + Math.random() * 6, (Math.random() - 0.5) * 9 - Math.cos(p.yaw) * t.v, 1); if (puffs.length > before) puffs[before].stone = true; } }
     function tick(s, dt, calm) {
       if (!land) return; falling(s, dt);
       s.trucks.forEach(function (t) {
-        var l = look(t.i); if (t.out) l.sunk = Math.min(3, l.sunk + dt); var g = t.ground, rough = g === 'rough' ? 1 : g === 'scree' ? 0.75 : g === 'mud' || g === 'deep' ? 0.6 : g === 'gravel' ? 0.32 : 0.18, k = Math.min(1, t.v / 22); l.wheel += t.v * dt / 0.4;
+        var l = look(t.i); l.drift += dt * 1.7; if (t.out) l.sunk = Math.min(3, l.sunk + dt); var g = t.ground, rough = g === 'rough' ? 1 : g === 'scree' ? 0.75 : g === 'mud' || g === 'deep' ? 0.6 : g === 'gravel' ? 0.32 : 0.18, k = Math.min(1, t.v / 22); l.wheel += t.v * dt / 0.4;
         l.bob = t.air > 0 ? 0 : (Math.sin(t.s * 0.9) * 0.6 + Math.sin(t.s * 2.3 + t.i) * 0.4) * 0.05 * (rough + clamp(1 - (t.s - s.front) / 70, 0, 1) * 0.8) * k; l.dip = Math.max(0, l.dip - dt * 3);
         var lean = clamp(-t.steer * t.v * 0.0022 - t.slip * 0.1, -0.09, 0.09), nod = (t.brake && t.v > 2 ? -0.035 : t.push || t.kick ? 0.018 : 0) - l.dip * 0.05;
         l.lean += (lean - l.lean) * Math.min(1, dt * 7); l.nod += (nod - l.nod) * Math.min(1, dt * 7);
@@ -94,7 +97,7 @@ window.HOT_DRAW = (function () {
     }
     function event(s, e) {
       var t = e.truck != null ? s.trucks[e.truck] : null; if (!land || !t) return;
-      if (e.type === 'splash') burst(t, 22, '#CFE3EA', 0.6, 6); else if (e.type === 'land') { look(t.i).dip = e.hard; burst(t, 8, land.look.dust, 0.6, 2); } else if (e.type === 'roll') burst(t, 20, land.look.dust, 0.9, 4); else if (e.type === 'free') burst(t, 26, '#CFE3EA', 0.7, 6); else if (e.type === 'boil') burst(t, 10, '#FBF6EA', 0.4, 4); else if (e.type === 'out') burst(t, 26, land.look.dust, 1.2, 5); else if (e.type === 'knock') burst(t, 5, land.look.dust, 0.4, 2); else if (e.type === 'kick') burst(t, 16, land.look.dust, 0.8, 4);
+      if (e.type === 'splash') { if (t.home) burst(t, 70, '#CFE3EA', 1.1, 13); else burst(t, 22, '#CFE3EA', 0.6, 6); } else if (e.type === 'through') { burst(t, 14, land.look.dust, 0.5, 4); bits(t, e.what === 'bigtree' ? ['#5F7A3C', '#46583A'] : ['#E0A23A', '#F3E6CB', '#A9672F']); } else if (e.type === 'land') { look(t.i).dip = e.hard; burst(t, 8, land.look.dust, 0.6, 2); } else if (e.type === 'roll') burst(t, 20, land.look.dust, 0.9, 4); else if (e.type === 'free') burst(t, 26, '#CFE3EA', 0.7, 6); else if (e.type === 'boil') burst(t, 10, '#FBF6EA', 0.4, 4); else if (e.type === 'out') burst(t, 26, land.look.dust, 1.2, 5); else if (e.type === 'knock') burst(t, 5, land.look.dust, 0.4, 2); else if (e.type === 'kick') burst(t, 16, land.look.dust, 0.8, 4);
     }
 
     // ---------- The eye ----------
@@ -149,16 +152,28 @@ window.HOT_DRAW = (function () {
         return { x: p.x, y: p.y, z: p.z, mesh: solid(MODELS.flame()), line: false, at: M.mul(M.pose(p.x, p.y, p.z, p.yaw, p.pitch, p.roll), M.mul(M.pose(0, 0, model(t).pipe, 0, 0, 0), longer(k))) };
       }).filter(function (f) { return shows(c, f.x, f.y, f.z, 5); });
     }
+    // The things a road goes through. They go down with it, and the house has doors that fly open for whoever's coming
+    function big(s, c, g, list, time, o) {
+      road.at(g.s, at); var x = at.x + Math.cos(at.th) * g.x, z = at.z + Math.sin(at.th) * g.x; if (!shows(c, x, at.y, z, 16)) return;
+      var gone = clamp((s.front + 18 - g.s) / 15, 0, 1), A = SIM.THINGS[g.what], a = M.pose(x, at.y - gone * gone * 14, z, at.th, Math.atan(at.g) + (A.wash && !o.calm ? Math.sin(time * 1.9) * 0.05 : 0), gone * 0.2);
+      list.push({ mesh: solid(MODELS.thing(A.wash && g.side < 0 ? 'washingleft' : g.what)), at: a }); if (g.what !== 'drivethru') return;
+      [4.83, -4.83].forEach(function (end) {
+        var open = s.trucks.reduce(function (most, t) { var d = t.s - (g.s - end); return t.out ? most : Math.max(most, clamp(d < 0 ? (d + 6) / 3 : (7 - d) / 4, 0, 1)); }, 0) * 1.9;
+        [-1, 1].forEach(function (side) { list.push({ mesh: solid(MODELS.thing('door')), at: M.mul(a, M.pose(side * 2.66, 0, end, side < 0 ? -open : Math.PI + open, 0, 0)) }); });
+      });
+    }
     // Everything that moves, or can be knocked over
     function moving(s, c, mine, o) {
       var list = [], time = o.time || 0;
       s.trucks.forEach(function (t) {
         if (t.i === mine || look(t.i).sunk > 1.7) return; var p = pose(t, o.calm), m = model(t); if (!shows(c, p.x, p.y, p.z, 5)) return;
         var a = M.pose(p.x, p.y, p.z, p.yaw, p.pitch, p.roll); solid(m.body); solid(m.wheel); list.push({ mesh: m.body, at: a });
+        if (t.pants > 0) list.push({ mesh: solid(MODELS.thing('pants')), at: M.mul(a, M.pose(0, m.size.h + 0.72, 0.3, 0, -0.35, o.calm ? 0 : Math.sin(time * 13 + t.i) * 0.12)) }); // Caught on the roof, where everyone can see
         m.wheels.forEach(function (w, n) { list.push({ mesh: m.wheel, at: M.mul(a, M.pose(w[0], w[1] - look(t.i).bob, w[2], n < 2 ? t.steer * 0.4 : 0, -look(t.i).wheel, 0)) }); });
       });
       s.things.forEach(function (g) {
         var out = g.gone ? 4 - (g.gone - s.time) : 0; if (out > 4 || out < 0) return; if (g.s < road.start - 10 || g.s < s.front + 3) return;
+        if (SIM.THINGS[g.what].secret) { big(s, c, g, list, time, o); return; }
         // Between canyon walls there's only room for small bend signs, right at the edge
         road.at(g.s, at); var narrow = g.what === 'chevron' && road.walled(g.s) === 1, side = narrow ? Math.sign(g.x) * (at.w + 0.15) : g.x, x = at.x + Math.cos(at.th) * side, z = at.z + Math.sin(at.th) * side; if (!shows(c, x, at.y, z, 4)) return;
         var kind = SIM.THINGS[g.what], y = at.y - (Math.abs(side) > at.w + 0.6 ? 0.3 : 0), yaw = at.th + (g.turn || 0), pitch = 0, roll = 0;
@@ -231,6 +246,11 @@ window.HOT_DRAW = (function () {
       // It turns far enough to see, but not so far that a spoke hides the warning lights
       var wheel = M.mul(a, M.mul(M.mul(M.pose(m.steer.at[0], m.eye[1] - fit.hub, m.steer.at[2], 0, m.steer.tilt, 0), scale(fit.wheel)), M.pose(0, 0, 0, 0, 0, t.steer * (v.snug ? 0.4 : 0.6))));
       items.push({ mesh: m.steer.mesh, at: wheel });
+      // Somebody's pants, flat against the windscreen until the wind takes them
+      if (t.pants > 0) {
+        var off = ease(1 - t.pants / 0.45), flap = o.calm ? 0 : o.time, wide2 = h > w ? 0.62 : 0.88;
+        items.push({ mesh: solid(MODELS.thing('pants')), at: M.mul(a, M.mul(M.pose(m.eye[0] + 0.06 + off * 0.5, m.eye[1] + 0.3 + off * 0.8 + Math.sin(flap * 21) * 0.008, m.eye[2] - 0.86, Math.sin(flap * 17) * 0.05, -0.25 + Math.sin(flap * 24) * 0.05, 0.13 + off * 1.1 + Math.sin(flap * 9) * 0.03), scale(wide2, wide2 * 0.72, 1))) });
+      }
       // Speed on the left, heat on the right, as big as the part of the dash in view allows
       var g = m.gauge, away = m.eye[2] - g.at[2], half = angle(w, h) / 2, sees = Math.tan(half) * w / h * away, top = -0.21, low = -Math.tan(half + 0.03) * away + 0.008;
       var big = h > w ? sees * 0.205 / g.r : v.snug ? 0.8 : Math.min(v.square ? 0.84 : 1.05, sees * 0.27 / g.r, (top - low) / 2.32 / g.r), apart = Math.min(v.snug ? 0.19 : v.square ? 0.25 : g.apart, sees - g.r * 1.2 * big), high = m.eye[1] + (h > w ? -0.205 : v.snug ? -0.2 : Math.min(top - g.r * 1.16 * big, Math.max(-0.3, low + g.r * 1.16 * big)));
