@@ -1,6 +1,6 @@
 # Rockfall
 
-Side by sides keep leaving the trail and tearing up the mountain. You've got three boulders at the top of the valley. Aim one, let go, steer it down, and watch it set off rocks that set off more rocks and trees, until the whole hillside is coming down on them.
+Side by sides keep leaving the trail and tearing up the mountain. You've got one boulder at the top of the valley. Aim it, let go, steer it down, and watch it set off rocks that set off more rocks and trees, until the whole hillside is coming down on them.
 
 For 1 to 4 people, taking turns on one device or online, each on their own.
 
@@ -19,12 +19,12 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - **Aim, then let go.** After 30 seconds it goes by itself
 - **Steer it** across the hill on the way down. A red marker shows which boulder is yours, and it never slows to a stop before the bottom
 - **The first hit on each group plays in slow motion**, close up. A tap or Space skips it
-- You get **three boulders**. Wrecks stay down, so send each one somewhere new. The go ends early if you've caught everything
+- You get **one boulder**. The go ends when everything has stopped moving
 - The mountain is steep open hillside, with a river down the middle and hills to either side. Rocks run off the hills and settle toward the river
 - **Loose rocks** sit in stacks and scattered about. Hit one hard enough and it starts rolling, and can start more
 - **Trees** break and fall, crushing what's under them. **Crags** don't budge, and send rocks off in a new direction
 - **Fuel drums** go off when anything touches them
-- Six groups drive to and fro across the hill, and one is camped at the bottom. Hit any one of a line and it goes right down it. Catch all seven for a clean sweep, worth $500,000, plus $250,000 for each boulder you didn't need
+- Six groups drive round and round in ovals on the hill, and one is camped at the bottom. Hit any one of a line and it goes right down it. Catch all seven for a clean sweep, worth $500,000
 - One more camp is hidden. The flyover doesn't show it
 - Each wreck is damage in dollars: $8,000 for a dirt bike, $10,000 for a four-wheeler, $12,000 for a two-seat side by side, $18,000 for a four-seater and $25,000 for one hauling gas. Bikes fly furthest. Drums are $30,000. Wrecks close together count for more, up to four times, and one your boulder hits itself counts triple
 
@@ -32,11 +32,13 @@ There is no chance in the rules. The same aim and steering always give the same 
 
 To change a mountain, edit its `hills`, `nests` (stacks of rocks), `woods`, `crags`, `tanks` and `groups` in `sim.js`, then run the bot. Sideways positions are measured from the river.
 
-| Pass | What's different |
+| Pass, easiest first | What's different |
 | --- | --- |
-| Ophir Pass, the easiest | Loose talus, with the most stacks of rocks |
+| Ophir Pass | Loose talus, with the most stacks of rocks |
+| Engineer Pass | Open tundra, with fuel drums all over it |
 | Imogene Pass | Thick pine woods, and a couple of crags |
-| Black Bear Pass, the hardest | Snow, knuckled hills and crags that send rocks off line |
+| Black Bear Pass | Snow and knuckled hills |
+| Poughkeepsie Gulch | Red rock, and a river that won't sit still, so neither will your line |
 
 ## Controls
 
@@ -50,7 +52,7 @@ M mutes and V opens the volume window.
 
 ## Playing online
 
-Guests say they're ready in the lobby, then the host starts. Everyone aims their own boulders down the same mountain at once. Each has their own traffic, so nobody can take another's wrecks. Most damage wins. The host's device only passes scores and boulders around.
+Guests say they're ready in the lobby, then the host starts. Everyone aims their own boulder down the same mountain at once. Each has their own traffic, so nobody can take another's wrecks. Most damage wins. The host's device only passes scores and boulders around.
 
 ## Scores
 
@@ -58,6 +60,6 @@ Each mountain has its own high score table, for the most damage.
 
 ## Tests
 
-- `node tests/bot.js`: scripted players in plain Node, for tuning. One only aims, and one also steers. Steering should catch every group on every mountain, Black Bear should be the hardest, and aiming alone should miss some
+- `node tests/bot.js`: scripted players in plain Node, for tuning. One only aims, and one also steers. Steering should catch every group on every mountain, Poughkeepsie should be the hardest, and aiming alone should miss some
 - `node tests/play.js [folder for screenshots]`: the real page at seven sizes, with keys, touch and a controller
 - `node tests/online.js`: three browsers. Needs `peer`, or `PLAY=` the address of our server

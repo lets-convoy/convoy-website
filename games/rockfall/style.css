@@ -73,8 +73,9 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
   #damage b { font-size: 1.625rem; } #damage { min-width: 0; }
   #mini { top: calc(var(--top) + 3.5rem); width: 108px; }
   h1 { font-size: 2.25rem; }
-  #maps button { flex-basis: 100%; }
-  #maps button small { display: inline; margin-left: 0.4rem; }
+  /* Five mountains, two to a row, so Roll stays in sight */
+  #maps { gap: 0.4rem; } #maps button { flex: 1 1 40%; padding-inline: 0.3rem; font-size: 1.0625rem; }
+  #maps button small { font-size: 0.8125rem; }
   #players { gap: 0.4rem; } #players span { flex-basis: 100%; text-align: center; margin-bottom: -0.15rem; }
   #panel { padding: 0.75rem 0.8rem 0.85rem; }
 }
@@ -83,6 +84,7 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
   h1 { font-size: 1.75rem; }
   .actions, #maps, #players, #share { margin-top: 0.4rem; }
   #maps button small, #keys, .pad { display: none; }
+  #maps { gap: 0.35rem; } #maps button { flex: 1 1 17%; padding: 0.2rem 0.25rem; font-size: 0.9375rem; }
   #damage b { font-size: 1.5rem; }
   #others { top: calc(var(--top) + 6.6rem); }
   #mini { width: 96px; top: calc(var(--top) + 3.4rem); }
@@ -92,3 +94,5 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
 }
 /* The count wraps before it reaches the buttons */
 @media (max-width: 360px) { #damage span { max-width: 8.5rem; } }
+/* The smallest phones go without the bests under each name */
+@media (max-height: 620px) and (max-width: 360px) { #maps button small { display: none; } #panel #note { font-size: 1rem; } }

@@ -9,13 +9,14 @@ window.ROCKFALL = (function () {
   // ---------- Tuning ----------
 
   var DT = 1 / 60, G = 9.8;
-  var THROWS = 3; // boulders to a go
+  // Their ovals: how much wider than a group's swing, and how far up and down the hill
+  var OVAL = { wider: 4, deep: 8 };
   // aim: as far either side of straight down as you can point, in radians. After wait seconds it goes by itself
   var AIM = { most: 0.55, turn: 0.45, wait: 30 };
   var BALL = { r: 3.8, speed: 34 };
   // Once it's rolling you can lean your own boulder across the hill. across: the speed it works up to sideways, and quick: how fast.
-  // least: it never rolls downhill slower than this until it's at the bottom, so there's always something to steer
-  var STEER = { across: 22, quick: 3, least: 18 };
+  // most: nor faster than this, so it can be steered. least: it never rolls downhill slower than this until it's at the bottom, so there's always something to steer
+  var STEER = { across: 24, quick: 5, least: 18, most: 30 };
   // Every rock that's moving, yours too. pull: how much of gravity the slope gives it. flat: what slows one that's run out.
   // wake: how fast a hit has to be to start one, and kick: the least speed it starts with. That's what makes an avalanche
   var ROCK = { pull: 0.75, flat: 14, wake: 6, kick: 19, spring: 0.6, hurt: 6, most: 44, fall: 24, };
@@ -32,8 +33,8 @@ window.ROCKFALL = (function () {
   var FUEL = { fuse: 0.7, reach: 13, speed: 17 };
   var TANK = { r: 2.2, reach: 20, speed: 21, worth: 30000 };
   var CRASH = { wide: 4.2, springy: 0.75, grip: 7, hard: 7, fresh: 1.0, links: 3 };
-  // Side by sides run nose to tail: hit one and it goes right down the line. spare: for each boulder you didn't need
-  var LINE = { gap: 6.8, lane: 2.8, next: 0.09, reach: 10.5, sweep: 500000, spare: 250000 };
+  // Side by sides run nose to tail: hit one and it goes right down the line
+  var LINE = { gap: 6.8, lane: 2.8, next: 0.09, reach: 10.5, sweep: 500000 };
   var FUEL = { fuse: 0.7, reach: 13, speed: 17 };
   var COMBO = { time: 2.5, step: 0.2, most: 4 };
   // A tree goes over when a rock hits it, and takes out what's under it. A crag doesn't move
@@ -49,33 +50,51 @@ window.ROCKFALL = (function () {
   // groups: [x, z, how many, how fast, how far to and fro]. camp: the ones parked at the bottom. secret: some nobody mentions
   var MAPS = {
     ophir: {
-      name: 'Ophir Pass', about: 'Loose talus everywhere. The best one to start on.', look: 'talus', river: [18, 120], side: -1, life: [10, 16], drag: 1.6,
+      name: 'Ophir Pass', seed: 13, about: 'Loose talus everywhere. The best one to start on.', look: 'talus', river: [18, 120], side: -1, life: [10, 16], drag: 1.6,
       hills: [[-55, 250, 26, 8], [58, 90, 30, 9], [-60, -90, 28, 8]],
       nests: [[0, 360, 3], [-28, 290, 3], [30, 270, 3], [0, 190, 3], [-36, 110, 3], [34, 40, 3], [-8, -40, 3], [30, -150, 3], [-30, -200, 3]],
       woods: [[62, 200, 18, 14], [-62, 20, 18, 14], [55, -250, 20, 16]], crags: [], tanks: [[-30, 232], [32, -92]],
       groups: [[-33, 240, 6, 4, 8], [39, 205, 5, 4, 8], [-45, 60, 6, 5, 9], [36, -15, 5, 5, 9], [-39, -130, 6, 5, 9], [42, -215, 5, 5, 9]],
       camp: [-6, -325, 10], secret: [68, 120, 5]
     },
+    engineer: {
+      name: 'Engineer Pass', seed: 14, about: 'Open tundra, and somebody left fuel drums everywhere.', look: 'tundra', river: [22, 140], side: 1, life: [12, 18], drag: 1.5,
+      hills: [[50, 280, 30, 9], [-56, 150, 30, 10], [48, -10, 28, 9], [-50, -190, 30, 10]],
+      nests: [[0, 360, 3], [32, 300, 2], [-30, 190, 3], [0, 110, 3], [32, 60, 2], [-34, -40, 3], [8, -130, 3], [-28, -230, 2]],
+      woods: [[-62, 260, 18, 12], [62, 120, 18, 12], [-60, -100, 18, 14]], crags: [[58, 180], [-54, 40]],
+      tanks: [[-34, 268], [30, 216], [-26, 82], [28, 0], [-30, -110], [34, -240]],
+      groups: [[34, 252, 6, 5, 9], [-42, 165, 6, 5, 9], [38, 92, 5, 6, 10], [-44, -8, 6, 6, 9], [40, -108, 6, 6, 10], [-38, -218, 6, 6, 10]],
+      camp: [6, -325, 10], secret: [-30, -270, 5]
+    },
     imogene: {
-      name: 'Imogene Pass', about: 'Thick pine woods. Every trunk you flatten lands on something.', look: 'alpine', river: [26, 100], side: 1, life: [11, 18], drag: 1.4,
-      hills: [[-35, 300, 24, 9], [48, 150, 28, 11], [-52, 0, 30, 12], [32, -110, 24, 9], [-40, -240, 26, 10]],
+      name: 'Imogene Pass', seed: 11, about: 'Thick pine woods. Every trunk you flatten lands on something.', look: 'alpine', river: [32, 90], side: 1, life: [11, 18], drag: 1.4,
+      hills: [[-62, 300, 24, 9], [62, 150, 28, 11], [-62, 0, 30, 12], [62, -110, 24, 9], [-62, -240, 26, 10]],
       nests: [[0, 350, 3], [-48, 240, 2], [20, 230, 3], [-18, 120, 3], [40, 30, 2], [0, -60, 3], [-46, -160, 2], [22, -200, 2]],
       woods: [[-24, 262, 20, 18], [34, 196, 18, 16], [6, 74, 22, 20], [-38, -34, 20, 18], [30, -176, 22, 18], [-62, 170, 22, 20], [66, -20, 22, 20]],
       crags: [[60, 290], [-66, 100]], tanks: [[38, 100], [-30, -120]],
-      groups: [[-42, 190, 6, 5, 10], [26, 135, 5, 5, 10], [-28, 55, 6, 6, 10], [46, -40, 5, 6, 10], [-36, -110, 6, 6, 10], [18, -255, 6, 6, 10]],
-      camp: [-10, -325, 10], secret: [-72, -200, 6]
+      groups: [[-24, 250, 6, 5, 10], [24, 160, 5, 5, 10], [-24, 70, 6, 6, 10], [24, -25, 5, 6, 10], [-24, -120, 6, 6, 10], [24, -215, 6, 6, 10]],
+      camp: [-10, -325, 10], secret: [-30, -270, 6]
     },
     blackbear: {
-      name: 'Black Bear Pass', about: 'Knuckled hills and solid crags. Nothing rolls straight.', look: 'snow', river: [34, 90], side: -1, life: [18, 26], drag: 1.1,
-      hills: [[20, 330, 22, 10], [-34, 220, 26, 13], [44, 160, 24, 12], [-6, 60, 22, 11], [-52, -20, 28, 13], [42, -80, 26, 12], [-24, -180, 24, 12], [50, -250, 24, 11]],
+      name: 'Black Bear Pass', seed: 12, about: 'Knuckled hills and solid crags. Nothing rolls straight.', look: 'snow', river: [30, 100], side: -1, life: [18, 26], drag: 1.1,
+      hills: [[62, 330, 22, 10], [-62, 220, 26, 13], [62, 160, 24, 12], [-62, 60, 22, 11], [-62, -20, 28, 13], [62, -80, 26, 12], [-62, -180, 24, 12], [62, -250, 24, 11]],
       nests: [[-12, 370, 2], [24, 260, 2], [-44, 150, 2], [12, 110, 2], [46, 20, 2], [-20, -60, 2], [20, -150, 2]],
       woods: [[-58, 290, 18, 12], [58, 230, 18, 14], [28, -10, 16, 12], [-56, -130, 20, 16], [8, -230, 18, 12]],
       crags: [[0, 180], [-30, 290], [34, 80], [-40, 30], [6, -100], [46, -180]], tanks: [[-58, 180], [56, -140]],
-      groups: [[-48, 245, 5, 6, 10], [50, 120, 5, 7, 10], [-46, 40, 5, 7, 10], [22, -45, 5, 7, 11], [-50, -105, 5, 7, 11], [48, -210, 5, 7, 11]],
-      camp: [24, -325, 9], secret: [-70, -270, 5]
+      groups: [[-24, 250, 5, 6, 10], [24, 160, 5, 7, 10], [-24, 70, 5, 7, 10], [24, -25, 5, 7, 11], [-24, -120, 5, 7, 11], [24, -215, 5, 7, 11]],
+      camp: [24, -325, 9], secret: [-30, -270, 5]
+    },
+    poughkeepsie: {
+      name: 'Poughkeepsie Gulch', seed: 15, about: 'Red rock ledges and a river that won’t sit still. The hardest one.', look: 'redrock', river: [42, 72], side: 1, life: [18, 26], drag: 1.1,
+      hills: [[-62, 320, 22, 12], [62, 240, 24, 14], [-62, 120, 24, 13], [62, 40, 22, 12], [-62, -60, 26, 14], [62, -150, 26, 13], [-62, -230, 22, 12]],
+      nests: [[14, 370, 2], [-22, 250, 2], [42, 180, 2], [-8, 90, 2], [-44, -10, 2], [30, -110, 2], [-20, -270, 2]],
+      woods: [[60, 300, 18, 12], [-58, 200, 18, 12], [56, 60, 16, 10], [-60, -150, 18, 12]],
+      crags: [[-58, 280], [58, 195], [-58, 160], [58, 100], [-58, 20], [58, -75], [-58, -120], [58, -185]], tanks: [[56, 150], [-54, -30]],
+      groups: [[24, 250, 5, 7, 9], [-24, 160, 5, 7, 10], [24, 70, 5, 8, 10], [-24, -25, 5, 8, 10], [24, -120, 5, 8, 10], [-24, -215, 5, 8, 10]],
+      camp: [-20, -325, 9], secret: [-30, -270, 5]
     }
   };
-  var ORDER = ['ophir', 'imogene', 'blackbear']; // easiest first, as they are to drive
+  var ORDER = ['ophir', 'engineer', 'imogene', 'blackbear', 'poughkeepsie']; // easiest first, as they are to drive
 
   // ---------- The ground ----------
 
@@ -123,11 +142,14 @@ window.ROCKFALL = (function () {
     out.i = i; out.x = a[0] + (b[0] - a[0]) * k; out.z = a[1] + (b[1] - a[1]) * k; out.head = Math.atan2(b[0] - a[0], -(b[1] - a[1])); return out;
   }
 
-  // A group drives to and fro across the hill
+  // A group drives round and round an oval on the hillside, nose to tail
+  function oval(x, z, amp, way) {
+    var pts = []; for (var i = 0; i <= 48; i++) { var a = i / 48 * Math.PI * 2 * way; pts.push([x + Math.cos(a) * (amp + OVAL.wider), z + Math.sin(a) * OVAL.deep]); }
+    return path(pts);
+  }
   function cross(s, c) {
-    var g = c.patrol, A = g.amp, d = g.v * s.rt - c.off + (g.n % 3) * A, k = ((d + A) % (4 * A) + 4 * A) % (4 * A);
-    var out = k < 2 * A ? k - A : 3 * A - k, way = (k < 2 * A ? 1 : -1) * g.from, x = g.x + g.from * out, z = g.z + way * LINE.lane;
-    c.x = x; c.z = z; c.y = height(s.g, x, z); c.speed = g.v; c.head = way * Math.PI / 2;
+    var g = c.patrol, p = g.loop, d = ((g.v * s.rt + c.off + g.n * 17) % p.len + p.len) % p.len;
+    along(p, d, c.at); c.x = c.at.x; c.z = c.at.z; c.head = c.at.head; c.y = height(s.g, c.x, c.z); c.speed = g.v;
   }
 
   // Everyone where they'd be rt seconds in, for the flyover
@@ -135,7 +157,7 @@ window.ROCKFALL = (function () {
 
   // The tracks they've worn
   function routes(id) {
-    var map = MAPS[id], out = map.groups.map(function (g) { var x = river(id, g[1]) + g[0], w = g[4] + g[2] * LINE.gap / 2; return path([[x - w, g[1]], [x, g[1]], [x + w, g[1]]]); });
+    var map = MAPS[id], out = map.groups.map(function (g, n) { return oval(river(id, g[1]) + g[0], g[1], g[4], n % 2 ? 1 : -1); });
     [map.camp, map.secret].forEach(function (c) { var pts = [], cx = river(id, c[1]) + c[0]; for (var i = 0; i <= 24; i++) { var a = i / 24 * Math.PI * 2; pts.push([cx + Math.cos(a) * ringSize(c[2]), c[1] + Math.sin(a) * ringSize(c[2])]); } out.push(path(pts)); });
     return out;
   }
@@ -147,8 +169,8 @@ window.ROCKFALL = (function () {
   function boulder(s) { var b = rock(s, river(s.map, TOP), TOP, BALL.r); b.ball = true; b.resting = false; return b; }
   function create(id) {
     var g = ground(id), map = MAPS[id];
-    var s = { map: id, g: g, t: 0, rt: 0, phase: 'aim', over: false, aim: 0, turn: 1, throws: THROWS, waited: 0, rolled: 0, cars: [], crew: [], props: [], trees: [], groups: [], ball: null, score: 0, wrecked: 0, hits: 0, found: false, total: 0, spare: 0, fuses: [], combo: 0, comboT: 0, best: 0, quiet: 0, events: [] };
-    var seed = 11 + ORDER.indexOf(id), rand = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    var s = { map: id, g: g, t: 0, rt: 0, phase: 'aim', over: false, aim: 0, waited: 0, rolled: 0, cars: [], crew: [], props: [], trees: [], groups: [], ball: null, score: 0, wrecked: 0, hits: 0, found: false, total: 0, fuses: [], combo: 0, comboT: 0, best: 0, quiet: 0, events: [] };
+    var seed = map.seed, rand = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     s.ball = boulder(s);
     function car(group, x, z, head) {
       var i = s.cars.length, kind = (i * 5) % 11 === 3 ? 'hauler' : MIX[i % MIX.length];
@@ -157,7 +179,8 @@ window.ROCKFALL = (function () {
     }
     map.groups.forEach(function (q, n) {
       var group = { cars: [], x: river(id, q[1]) + q[0], z: q[1], n: n, v: q[3], amp: q[4], from: n % 2 ? 1 : -1, hit: false };
-      for (var k = 0; k < q[2]; k++) { var c = car(group, 0, 0, 0); c.patrol = group; c.off = (k - (q[2] - 1) / 2) * LINE.gap; cross(s, c); }
+      group.loop = oval(group.x, group.z, group.amp, group.from);
+      for (var k = 0; k < q[2]; k++) { var c = car(group, 0, 0, 0); c.patrol = group; c.at = {}; c.off = (k - (q[2] - 1) / 2) * LINE.gap; cross(s, c); }
       s.groups.push(group);
     });
     [['camp', map.camp], ['secret', map.secret]].forEach(function (p) {
@@ -172,7 +195,8 @@ window.ROCKFALL = (function () {
       var cx = river(id, q[1]) + q[0];
       for (var row = 0; row < q[2]; row++) for (var k = 0; k <= row; k++) s.props.push(rock(s, cx + (k - row / 2) * 5.6, q[1] - row * 4.9, 2 + rand() * 0.8));
     });
-    var taken = function (x, z) { return s.cars.some(function (c) { return Math.abs(c.z - z) < 7 && Math.abs(c.x - c.group.x) < 60 && Math.abs(x - c.group.x) < c.group.cars.length * LINE.gap / 2 + 12; }) || s.props.some(function (p) { return Math.hypot(p.x - x, p.z - z) < 6; }); };
+    // Trees keep off their ovals and the rocks
+    var taken = function (x, z) { return s.groups.some(function (q) { var a = (q.ring ? ringSize(q.cars.length) : q.amp + OVAL.wider) + 5, b = (q.ring ? ringSize(q.cars.length) : OVAL.deep) + 5; return (x - q.x) * (x - q.x) / (a * a) + (z - q.z) * (z - q.z) / (b * b) < 1; }) || s.props.some(function (p) { return Math.hypot(p.x - x, p.z - z) < 6; }); };
     map.woods.forEach(function (q) {
       var cx = river(id, q[1]) + q[0];
       for (var k = 0, n = 0; k < q[3] * 3 && n < q[3]; k++) {
@@ -404,15 +428,6 @@ window.ROCKFALL = (function () {
     if (j > 4) s.events.push({ type: 'clack', x: c.x, y: c.y, z: c.z, hard: j });
   }
 
-  // Pick up the next boulder. What's down stays down
-  function next(s) {
-    s.turn++; s.phase = 'aim'; s.waited = 0; s.quiet = 0; s.rolled = 0; s.combo = 0; s.comboT = 0;
-    // What rolled to the bottom is out of the way
-    s.props = s.props.filter(function (p) { return p.state !== 'gone' && !(p.type === 'rock' && p.z < BOTTOM + 10); });
-    s.ball = boulder(s); line(s);
-    s.events.push({ type: 'next', turn: s.turn });
-  }
-
   function step(s, input) {
     input = input || {}; s.events.length = 0;
     if (s.over) return s;
@@ -428,6 +443,7 @@ window.ROCKFALL = (function () {
       if (b.state === 'roll' && !b.air && b.z > BOTTOM) {
         var lean = Math.max(-1, Math.min(1, input.turn || 0));
         if (lean) b.vx += (lean * STEER.across - b.vx) * STEER.quick * DT;
+        if (b.vz < -STEER.most) b.vz += (-STEER.most - b.vz) * 2 * DT;
         if (b.vz > -STEER.least) b.vz += (-STEER.least - b.vz) * 2 * DT;
       }
     }
@@ -462,15 +478,11 @@ window.ROCKFALL = (function () {
         d = Math.hypot(dx, dz) || 0.01; collide(s, o, c, dx / d, dz / d, d);
       }
     }
-    // A boulder is done when nothing's moving. The go is over when there are none left, or nothing left to hit
+    // It's over when nothing's moving
     if (s.phase === 'roll' && !moving && !s.fuses.length) s.quiet += DT; else s.quiet = 0;
-    if (s.quiet > 1 || s.rolled > 48) {
-      var clean = s.hits === s.crossings;
-      if (s.turn < s.throws && !(clean && (s.found || s.wrecked === s.total))) next(s);
-      else { s.spare = s.throws - s.turn; if (clean) s.score += s.spare * LINE.spare; s.over = true; s.phase = 'over'; s.events.push({ type: 'over' }); }
-    }
+    if (s.quiet > 1 || s.rolled > 48) { s.over = true; s.phase = 'over'; s.events.push({ type: 'over' }); }
     return s;
   }
 
-  return { DT: DT, THROWS: THROWS, AIM: AIM, BALL: BALL, STEER: STEER, ROCK: ROCK, TANK: TANK, CRASH: CRASH, FUEL: FUEL, LINE: LINE, KINDS: KINDS, TREE: TREE, CRAG: CRAG, HILL: HILL, TOP: TOP, BOTTOM: BOTTOM, WIDE: WIDE, MAPS: MAPS, ORDER: ORDER, river: river, trail: trail, create: create, step: step, ground: ground, height: height, routes: routes, place: place, multiplier: multiplier };
+  return { DT: DT, OVAL: OVAL, AIM: AIM, BALL: BALL, STEER: STEER, ROCK: ROCK, TANK: TANK, CRASH: CRASH, FUEL: FUEL, LINE: LINE, KINDS: KINDS, TREE: TREE, CRAG: CRAG, HILL: HILL, TOP: TOP, BOTTOM: BOTTOM, WIDE: WIDE, MAPS: MAPS, ORDER: ORDER, river: river, trail: trail, create: create, step: step, ground: ground, height: height, routes: routes, place: place, multiplier: multiplier };
 })();

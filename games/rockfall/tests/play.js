@@ -10,9 +10,12 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
   const web = http.createServer((q, r) => { const f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'application/octet-stream' }); r.end(d); }); });
   await new Promise(done => web.listen(0, done));
   const url = 'http://localhost:' + web.address().port + '/games/rockfall/';
-  const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  // A fresh browser for each size: without a graphics card, one that's drawn several mountains starts missing presses
+  const launch = () => chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  let browser;
 
   for (const [name, w, h, touch] of SIZES) {
+    browser = await launch();
     const c = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: !!touch, isMobile: !!touch }), p = await c.newPage(), errors = [];
     p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     await p.goto(url); await p.waitForTimeout(600);
@@ -68,13 +71,11 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     await tap('pause'); await p.waitForTimeout(150); const t0 = await p.evaluate(() => ROCKFALL_GAME.sim.t); await p.waitForTimeout(400);
     check(await p.evaluate(t0 => ROCKFALL_GAME.state === 'paused' && ROCKFALL_GAME.sim.t === t0, t0), name + ': pause stops it');
     await fits('the pause screen', ['again', 'leave']); await tap('again');
-    await p.evaluate(() => { const g = ROCKFALL_GAME; for (let i = 0; i < 60 * 60 && g.sim.turn === 1 && !g.sim.over; i++) g.step(1); }); await p.waitForTimeout(400);
-    check(await p.evaluate(() => ROCKFALL_GAME.sim.turn > 1 || ROCKFALL_GAME.sim.over), name + ': then the next boulder');
     await p.evaluate(() => { while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } }); await p.waitForTimeout(1200);
-    check(await p.evaluate(() => ROCKFALL_GAME.state === 'over'), name + ': the go ends after the last boulder');
+    check(await p.evaluate(() => ROCKFALL_GAME.state === 'over'), name + ': the go ends with its boulder');
     await fits('the end', ['again', 'share-text']); await shot('end');
     // Six figures and more, saved bests, and the longest words
-    await p.evaluate(() => { for (const id of ['imogene', 'blackbear', 'ophir']) localStorage.setItem('rockfall-best-' + id, '5888800'); });
+    await p.evaluate(() => { for (const id of ['ophir', 'engineer', 'imogene', 'blackbear', 'poughkeepsie']) localStorage.setItem('rockfall-best-' + id, '5888800'); });
     await p.reload(); await p.waitForTimeout(400); await fits('the start with bests', ['again']);
     // Two taking turns
     await p.locator('#players button').nth(1).click(); await tap('again');
@@ -83,10 +84,11 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     await tap('again'); await p.evaluate(() => { ROCKFALL_GAME.step(0); while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } }); await p.waitForTimeout(1100);
     check(await p.evaluate(() => ROCKFALL_GAME.state === 'over' && ROCKFALL_GAME.results.length === 2), name + ': both have a score'); await fits('the winner', ['again', 'share-text']); await shot('turns');
     check(!errors.length, name + ': no errors ' + errors.slice(0, 3).join(' | '));
-    await c.close();
+    await browser.close();
   }
 
   // Every mountain, and a controller
+  browser = await launch();
   const p = await browser.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.addInitScript(() => { window.PRETEND = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), connected: true, index: 0, id: 'Xbox' }; navigator.getGamepads = () => [window.PRETEND]; });
   await p.goto(url); await p.bringToFront(); await p.waitForTimeout(400);
@@ -98,7 +100,7 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
   await press(0); check(await p.evaluate(() => ROCKFALL_GAME.sim.phase === 'roll'), 'controller: A lets go');
   await press(9); check(await p.evaluate(() => ROCKFALL_GAME.state === 'paused'), 'controller: Menu pauses');
   await press(9); check(await p.evaluate(() => ROCKFALL_GAME.state === 'playing'), 'controller: and carries on');
-  for (const [i, id] of ['ophir', 'imogene', 'blackbear'].entries()) {
+  for (const [i, id] of ['ophir', 'engineer', 'imogene', 'blackbear', 'poughkeepsie'].entries()) {
     await p.goto(url); await p.waitForTimeout(300); await p.locator('#maps button').nth(i).click(); await p.click('#again');
     await p.evaluate(() => { ROCKFALL_GAME.step(0); while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } }); await p.waitForTimeout(500);
     check(await p.evaluate(id => ROCKFALL_GAME.state === 'over' && ROCKFALL_GAME.sim.map === id, id), id + ' plays to the end');

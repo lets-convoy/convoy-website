@@ -44,7 +44,7 @@ async function until(p, test, words, ms) {
   const code = await host.textContent('#the-code');
   for (const g of [a, b]) { await g.click('#together'); await g.fill('#code', code); await g.press('#code', 'Enter'); }
   await until(host, () => document.querySelectorAll('#crew li').length === 3, 'both join');
-  await host.locator('#maps button').nth(2).click();
+  await host.locator('#maps button').nth(3).click();
   await a.evaluate(() => { window.FLAKY = 3; });
   // Guests say they're ready, then the host can start
   const ready = async g => { await until(g, () => !!document.getElementById('ready') && document.getElementById('ready').offsetWidth > 0 && document.getElementById('ready').textContent === 'Ready', 'a guest can say they’re ready'); await g.click('#ready'); };

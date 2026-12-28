@@ -42,7 +42,7 @@
     map = id; save('map', id); chosen();
     if (state === 'menu' || state === 'lobby') { show(id); if (state === 'menu') text($('note'), intro()); }
   }
-  function intro() { return SIM.MAPS[map].about + ' Side by sides keep tearing up the mountain. Aim a boulder, let go, then steer it down and start an avalanche that catches every group.'; }
+  function intro() { return SIM.MAPS[map].about + ' Side by sides keep tearing up the mountain. You get one boulder. Aim it, let go, then steer it down and start an avalanche that catches every group.'; }
   // The mountain behind the menu, with the traffic going about
   function show(id) { if (!D) return; D.map(id); s = SIM.create(id); D.reset(); view = null; }
   function menu() {
@@ -125,10 +125,10 @@
 
   // A run is over: the score is in, and whoever's next gets the mountain
   function finish() {
-    var mine = { score: s.score, wrecked: s.wrecked, total: s.total, combo: s.best }, spare = s.hits === s.crossings ? s.spare : 0, hits = s.hits, was = best(map), record = mine.score > was && (many === 1 || !!net);
+    var mine = { score: s.score, wrecked: s.wrecked, total: s.total, combo: s.best }, hits = s.hits, was = best(map), record = mine.score > was && (many === 1 || !!net);
     if (record) save('best-' + map, mine.score);
     stats('end', 'won', { wrecked: Math.min(10, Math.floor(mine.wrecked / s.total * 10)) * 10 }); SOUND.done(); SOUND.quiet(); release(); overAt = performance.now();
-    var note = 'You caught ' + hits + ' of ' + s.crossings + ' groups and wrecked ' + mine.wrecked + ' of ' + mine.total + ' side by sides.' + (s.found ? ' You found their hidden camp.' : '') + (spare ? ' ' + money(spare * SIM.LINE.spare) + ' for boulders to spare.' : '');
+    var note = 'You caught ' + hits + ' of ' + s.crossings + ' groups and wrecked ' + mine.wrecked + ' of ' + mine.total + ' side by sides.' + (s.found ? ' You found their hidden camp.' : '');
     if (net) { net.mine = mine; net.record = record; state = 'over'; table(); }
     else if (many > 1) {
       results[turn] = mine; turn++;
@@ -235,7 +235,6 @@
       else if (e.type === 'clack') SOUND.clack(e.hard);
       else if (e.type === 'thud') SOUND.thud(e.hard);
       else if (e.type === 'go') { SOUND.go(); $('tip').hidden = true; }
-      else if (e.type === 'next') { shot = null; queue = []; cut = true; say('Boulder ' + e.turn + ' of ' + s.throws + '. Aim again', 4); }
       else if (e.type === 'hit') { float(e.x, e.y + 5, e.z, e.n + ' of ' + s.crossings + ' groups', true); watch(e); }
       else if (e.type === 'sweep') { SOUND.full(); say('Every group! Clean sweep, +' + money(SIM.LINE.sweep), 4); }
       else if (e.type === 'secret') { say('You found their hidden camp!', 3); if (e.x !== undefined) watch(e); }
@@ -248,7 +247,7 @@
 
   function hud() {
     if (!s) return;
-    text($('score'), money(s.score)); text($('count'), 'Boulder ' + s.turn + ' of ' + s.throws + ' · ' + s.wrecked + ' of ' + s.total + ' wrecked');
+    text($('score'), money(s.score)); text($('count'), s.wrecked + ' of ' + s.total + ' wrecked');
     root.classList.toggle('rolling', s.phase !== 'aim');
     if (s.phase === 'roll' && !shot && s.ball.state === 'roll') once('steer', touch.matches ? 'Now steer it with the arrows' : 'Now steer it with A and D');
     var others = $('others'); others.hidden = !net || state !== 'playing';
@@ -387,7 +386,7 @@
   });
   map = SIM.MAPS.hasOwnProperty(load('map')) ? load('map') : 'ophir';
   if (window.CONVOY_ROOM) room = window.CONVOY_ROOM({
-    game: 'rockfall', name: 'Rockfall', version: 4, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
+    game: 'rockfall', name: 'Rockfall', version: 5, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
     show: function (v) { if (v.part === 'lobby' || v.part === 'choose' || v.title) { if (state === 'preview' || state === 'playing' || state === 'paused') stats('end', 'left'); if (!room.hosting || v.part === 'lobby') net = null; lobby(v); } },
     message: hear, took: function (n) { if (net && net.all[n]) { net.all[n].done = false; net.heard[n] = 0; } }, left: gone, away: function () {},
     hostAway: function () { say('The host’s page is in the background', 4); },
