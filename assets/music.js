@@ -10,8 +10,88 @@
 //   CONVOY_MUSIC.effects(ctx)   what a game's sound.js connects to instead of ctx.destination, so the Effects slider works
 //   CONVOY_MUSIC.key()          the key of the song that's playing, like 'C', or '' if it isn't known
 //   CONVOY_MUSIC.open()         the volume window. A button with data-volume opens it by itself
+//   CONVOY_RADIO                Laura Radio, further down: a button in the volume window of every game
 //   CONVOY_MUSIC.choices(), pad(i) and move(way)   for controllers. All answer nothing while the window is closed. pad.js already asks
 // Both volumes are shared by every game. If a track can't be loaded, the game just goes without.
+// Laura Radio: everyone in a game hears the host's Spotify at the same time. Spotify doesn't let games play its music,
+// so this only passes on the link to a Spotify Jam. Spotify does the playing, in its own app, and the game's music stops.
+// The button is in the volume window, so every game has it. Online, the line between devices (together.js, or a game's
+// net.js) calls role('host', 'guest' or ''), sends share() to friends, and gives what arrives to hear().
+window.CONVOY_RADIO = (function () {
+  'use strict';
+  // mine: the link pasted here. on: the Jam this device tuned in to. theirs: the host's. seen: the notice has been answered
+  var KEY = 'convoy-radio', box = null, chip = null, mine = '', on = '', theirs = '', role = '', seen = '', radio = {};
+
+  // Only Spotify's own links, so a changed game can't send friends anywhere else
+  function read(text) {
+    var found = /https:\/\/[^\s"'<>]+/.exec(String(text || '').slice(0, 500)); if (!found) return '';
+    try { var u = new URL(found[0]); if (u.username || u.password || u.port || u.href.length > 200) return ''; return u.hostname === 'spotify.link' && u.pathname.length > 1 || u.hostname === 'open.spotify.com' && u.pathname.indexOf('/socialsession/') === 0 ? u.href : ''; } catch (e) { return ''; }
+  }
+  // Kept while the tab is open: going to Spotify and back often reloads the page, and the Jam carries on into other games
+  function load() { try { var v = JSON.parse(sessionStorage.getItem(KEY)) || {}; mine = read(v.mine); on = read(v.on); } catch (e) {} }
+  function save() { try { sessionStorage.setItem(KEY, JSON.stringify({ mine: mine, on: on })); } catch (e) {} }
+  function changed() { save(); draw(); if (radio.changed) radio.changed(); }
+  load();
+  window.addEventListener('storage', function (e) { if (e.key === KEY) { load(); draw(); if (radio.changed) radio.changed(); } });
+
+  function url() { return role === 'guest' ? theirs : mine; }
+  function hear(what) {
+    what = read(what); if (role !== 'guest' || what === theirs && !(on && on !== mine && on !== what)) return;
+    theirs = what; if (on && on !== mine && on !== what) on = ''; // The host stopped, or started a new Jam
+    changed();
+  }
+  function setRole(to) { if (to === role) return; role = to; theirs = ''; seen = ''; changed(); }
+
+  function part(name) { return box.querySelector('.radio-' + name); }
+  // Inside the game, so it shows in full screen, unless the game is put away just now
+  function place(el) { var home = document.getElementById('game'); if (!home || !home.getClientRects().length) home = document.body; if (el.parentNode !== home) home.appendChild(el); }
+  // The game behind mustn't hear any of this
+  function hush(el) { ['keydown', 'keyup', 'pointerdown', 'pointermove', 'pointerup', 'mousedown', 'touchstart', 'touchmove', 'touchend', 'wheel', 'click'].forEach(function (name) { el.addEventListener(name, function (e) { e.stopPropagation(); }, { passive: true }); }); }
+  function build() {
+    box = document.createElement('dialog'); box.className = 'radio'; box.setAttribute('aria-labelledby', 'radio-title');
+    box.innerHTML = '<h2 id="radio-title">Laura Radio</h2><p class="radio-say" role="status"></p>' +
+      '<form class="radio-form"><label for="radio-link">Your Jam link</label><input id="radio-link" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://spotify.link/…"><button type="submit">Go on air</button></form>' +
+      '<a class="radio-tune" target="_blank" rel="noopener noreferrer">Tune in on Spotify</a>' +
+      '<p class="radio-small">Listening from somewhere else takes Spotify Premium. People in a Jam can see each other’s Spotify names.</p>' +
+      '<div class="radio-end"><button type="button" class="radio-close">Done</button><button type="button" class="radio-quiet radio-off"></button></div>';
+    part('form').addEventListener('submit', function (e) {
+      e.preventDefault(); var input = box.querySelector('input'), link = read(input.value);
+      if (!link) { part('say').textContent = 'That isn’t a Jam link. In Spotify, open your Jam, then tap Share link.'; return; }
+      input.value = ''; input.blur(); mine = on = link; changed(); part('close').focus({ preventScroll: true });
+    });
+    part('tune').addEventListener('click', function () { on = url(); changed(); });
+    // The host takes it off the air. A friend only goes back to the game's music.
+    part('off').addEventListener('click', function () { if (role !== 'guest') mine = ''; on = ''; changed(); part('close').focus({ preventScroll: true }); });
+    part('close').addEventListener('click', close);
+    hush(box);
+  }
+  function draw() {
+    if (!box) return; var guest = role === 'guest', now = url(), tuned = !!on;
+    part('say').textContent = guest ? (tuned ? 'You’re tuned in, and the game’s music is off. To leave the Jam, use Spotify.' : now ? 'Your friend is on air. Tune in, choose to listen on your own phone, then come back.' : 'Nothing on air yet. When the host turns their radio on, you can tune in here.')
+      : now ? (role === 'host' ? 'You’re on air, to the friends in your game and nobody else. The game’s music is off.' : 'Your Jam is on, and the game’s music is off.')
+      : 'Play your own Spotify instead of the game’s music. In Spotify, start a Jam, tap Share link, and paste it here. Host an online game, and the friends in it can tune in.';
+    part('form').hidden = guest; part('tune').hidden = !now || role === 'host'; part('tune').classList.toggle('again', tuned);
+    if (now) part('tune').href = now; else part('tune').removeAttribute('href');
+    part('off').hidden = guest ? !tuned : !mine && !tuned; part('off').textContent = guest || !mine ? 'Game music instead' : 'Stop the radio';
+  }
+  function open() { if (box && box.open) return; if (!box) build(); place(box); seen = theirs; draw(); box.showModal(); part('close').focus({ preventScroll: true }); if (chip) chip.hidden = true; }
+  function close() { if (box && box.open) box.close(); }
+  // For controllers: what can be pressed while the window is open, or nothing
+  function choices() { return box && box.open ? [].filter.call(box.querySelectorAll('input, button, a[href]'), function (b) { return b.getClientRects().length; }) : null; }
+
+  // Online, a small button at the top while nobody is driving, so it can be found from any lobby or pause screen
+  function notice(playing, game) {
+    var words = playing || box && box.open ? '' : role === 'host' ? (mine ? 'Laura Radio: on air' : 'Laura Radio') : role === 'guest' && theirs && theirs !== on ? 'Laura Radio is on' : '';
+    if (!words) { if (chip) chip.hidden = true; return; }
+    if (!chip) { chip = document.createElement('button'); chip.type = 'button'; chip.className = 'radio-chip at-' + game; chip.addEventListener('click', open); hush(chip); }
+    place(chip);
+    if (chip.textContent !== words) chip.textContent = words; chip.classList.toggle('new', role === 'guest' && theirs !== seen); chip.hidden = false;
+  }
+
+  Object.defineProperties(radio, { url: { get: url }, tuned: { get: function () { return !!on; } } }); // Read fresh each time
+  return Object.assign(radio, { read: read, hear: hear, role: setRole, share: function () { return role === 'host' ? mine : ''; }, open: open, close: close, choices: choices, notice: notice, changed: null });
+})();
+
 window.CONVOY_MUSIC = (function () {
   'use strict';
   var FOLDER = new URL('music/', document.currentScript.src).href;
@@ -101,7 +181,7 @@ window.CONVOY_MUSIC = (function () {
   ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (n) { window.addEventListener(n, wake, true); });
 
   function wanted() {
-    if (!page || !volume.music || document.hidden || page.muted()) return 0;
+    if (!page || !volume.music || document.hidden || page.muted() || window.CONVOY_RADIO.tuned) return 0;
     return shown() ? 1 : safe(page.level) || 0;
   }
   function missed() {
@@ -177,7 +257,7 @@ window.CONVOY_MUSIC = (function () {
       if (document.hidden || now - fadeOut > 500) { fadeOut = 0; asked = true; el.pause(); setTimeout(function () { asked = false; }, 50); if (ac) ac.suspend().catch(function () {}); }
     }
   }
-  setInterval(tick, 200);
+  setInterval(function () { tick(); window.CONVOY_RADIO.notice(!page || safe(page.level) === 1, page && page.game); }, 200);
   document.addEventListener('visibilitychange', tick);
   function skip() { if (!el || loading) return; asked = true; el.pause(); setTimeout(function () { asked = false; }, 50); current = ''; at++; restUntil = 0; refresh(); tick(); }
 
@@ -190,10 +270,11 @@ window.CONVOY_MUSIC = (function () {
   function build() {
     box = document.createElement('dialog'); box.className = 'volume'; box.setAttribute('aria-labelledby', 'volume-title');
     box.innerHTML = '<h2 id="volume-title">Volume</h2>' + slider('music', 'Music') + slider('effects', 'Effects') +
-      '<p class="volume-song"></p><div class="volume-end"><button type="button" class="volume-close">Done</button><button type="button" class="volume-quiet volume-mute"></button><button type="button" class="volume-quiet volume-skip">Next song</button></div>';
+      '<p class="volume-song"></p><div class="volume-end"><button type="button" class="volume-close">Done</button><button type="button" class="volume-quiet volume-mute"></button><button type="button" class="volume-quiet volume-skip">Next song</button></div><button type="button" class="volume-quiet volume-radio">Laura Radio</button>';
     [].forEach.call(box.querySelectorAll('input'), function (e) {
       e.addEventListener('input', function () { change(e.dataset.of, +e.value); });
     });
+    part('radio').addEventListener('click', function () { window.CONVOY_RADIO.open(); });
     part('close').addEventListener('click', close); part('skip').addEventListener('click', skip);
     part('mute').addEventListener('click', function () { page.mute(); refresh(); tick(); });
     box.addEventListener('click', function (e) { if (e.target === box) { var q = box.getBoundingClientRect(); if (e.clientX < q.left || e.clientX > q.right || e.clientY < q.top || e.clientY > q.bottom) close(); } });
@@ -226,7 +307,8 @@ window.CONVOY_MUSIC = (function () {
     [].forEach.call(box.querySelectorAll('input'), function (e) { var v = volume[e.dataset.of]; e.value = v; e.style.setProperty('--at', v + '%'); e.nextElementSibling.textContent = v || 'Off'; });
     part('mute').textContent = page.muted() ? 'Sound: off' : 'Sound: on';
     var t = TRACKS[current || list[at % list.length]];
-    part('song').textContent = '“' + t[0] + '” by ' + t[1];
+    part('song').textContent = window.CONVOY_RADIO.tuned ? 'Laura Radio is on, so the game’s music is off' : '“' + t[0] + '” by ' + t[1];
+    part('skip').hidden = window.CONVOY_RADIO.tuned;
   }
   function open() {
     if (!page || shown()) return;
@@ -243,10 +325,10 @@ window.CONVOY_MUSIC = (function () {
     open();
   });
 
-  function choices() { return shown() ? [].filter.call(box.querySelectorAll('input, button'), function (b) { return b.offsetWidth; }) : null; }
+  function choices() { var r = window.CONVOY_RADIO.choices(); if (r) return r; return shown() ? [].filter.call(box.querySelectorAll('input, button'), function (b) { return b.offsetWidth; }) : null; }
   function pad(i) {
     var all = choices(); if (!all) return false;
-    if (i === 1 || i === 9) close(); else if (i === 0 && document.activeElement.tagName === 'BUTTON') document.activeElement.click();
+    if (i === 1 || i === 9) { if (window.CONVOY_RADIO.choices()) window.CONVOY_RADIO.close(); else close(); } else if (i === 0 && /^(BUTTON|A)$/.test(document.activeElement.tagName)) document.activeElement.click();
     return true;
   }
   // Left and right move a slider. Anything else moves between them.
@@ -256,11 +338,13 @@ window.CONVOY_MUSIC = (function () {
     if (n < 0) all[0].focus();
     else if (on.tagName === 'INPUT' && (way === 'left' || way === 'right')) change(on.dataset.of, volume[on.dataset.of] + by * 5);
     else {
-      if (way === 'up' && on.tagName === 'BUTTON') n = 2; // From any button, up is the lower slider.
+      if (way === 'up' && on.tagName === 'BUTTON' && !window.CONVOY_RADIO.choices()) n = 2; // From any button, up is the lower slider.
       if (all[n + by]) all[n + by].focus();
     }
     return true;
   }
+
+  window.CONVOY_RADIO.changed = function () { refresh(); tick(); };
 
   return {
     key: function () { return el && !el.paused && current && TRACKS[current][2] || ''; },

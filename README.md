@@ -80,6 +80,12 @@ To add it to a game:
 
 `node assets/tests/music.js [folder]` checks all this in every game (needs Playwright). It can't tell whether music sounds right, so listen to it.
 
+### Laura Radio
+
+Every Volume window has a **Laura Radio** button, which swaps the game's music for Spotify. Paste the link to a Spotify Jam and the game's music stops. It works like a friend's car radio: online, the host's link goes to the people in their game and nobody else (though one of them could pass it on), and a small button at the top of the lobby and pause screens tells them it's on. The game never plays Spotify itself or uses its API, because [Spotify's rules](https://developer.spotify.com/policy) don't allow that in a game. Joining a Jam from somewhere else takes Spotify Premium.
+
+It needs nothing from a game that has the Volume window: `together.js` sends the link with its heartbeat. `node assets/tests/radio.js` checks it.
+
 ## High scores
 
 `assets/scores.js` adds a High scores button to a game's end screen. The scores live on [our server](https://github.com/lets-convoy/convoy-scores), which tells apart the ones it followed live from the ones played offline. **A game must work the same without the server or the file.** A score made without a connection waits in the browser, and is sent the next time any page opens with one.
