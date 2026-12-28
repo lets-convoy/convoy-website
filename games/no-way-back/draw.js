@@ -61,7 +61,7 @@ window.HOT_DRAW = (function () {
     function tick(s, dt, calm) {
       if (!land) return; falling(s, dt);
       s.trucks.forEach(function (t) {
-        var l = look(t.i); l.drift += dt * 1.7; if (t.out) l.sunk = Math.min(3, l.sunk + dt); var g = t.ground, rough = g === 'rough' ? 1 : g === 'scree' ? 0.75 : g === 'mud' || g === 'deep' ? 0.6 : g === 'gravel' ? 0.32 : 0.18, k = Math.min(1, t.v / 22); l.wheel += t.v * dt / 0.4;
+        var l = look(t.i); l.drift += dt * 1.7; if (t.out) l.sunk = Math.min(3, l.sunk + dt); var g = t.ground, rough = g === 'rough' ? 1 : g === 'scree' ? 0.75 : g === 'mud' || g === 'deep' ? 0.6 : g === 'gravel' ? 0.32 : 0.18, k = Math.min(1, t.v / 22), worn = SIM.FACES[road.worn(t.s)]; if (worn && Math.abs(t.x) < road.get('w', t.s)) rough += worn.shake; l.wheel += t.v * dt / 0.4;
         l.bob = t.air > 0 ? 0 : (Math.sin(t.s * 0.9) * 0.6 + Math.sin(t.s * 2.3 + t.i) * 0.4) * 0.05 * (rough + clamp(1 - (t.s - s.front) / 70, 0, 1) * 0.8) * k; l.dip = Math.max(0, l.dip - dt * 3);
         var lean = clamp(-t.steer * t.v * 0.0022 - t.slip * 0.1, -0.09, 0.09), nod = (t.brake && t.v > 2 ? -0.035 : t.push || t.kick ? 0.018 : 0) - l.dip * 0.05;
         l.lean += (lean - l.lean) * Math.min(1, dt * 7); l.nod += (nod - l.nod) * Math.min(1, dt * 7);
@@ -180,6 +180,7 @@ window.HOT_DRAW = (function () {
         if (kind.drives) yaw += (g.face || 0) * Math.PI / 2; // Side on as it crosses, so you can see what it is
         if (kind.alive) { yaw = at.th + (g.way > 0 ? 0 : Math.PI); if (g.gone) y += Math.abs(Math.sin(time * 11)) * 0.25; }
         else if (out) { x += Math.sin(at.th) * out * 9 + Math.cos(at.th) * g.way * out * 5; z += -Math.cos(at.th) * out * 9 + Math.sin(at.th) * g.way * out * 5; y += Math.max(-0.2, out * 6 - out * out * 7); roll = -g.way * out * 5; pitch = -out * 3; }
+        if (kind.dip) { list.push({ mesh: solid(MODELS.thing(g.what)), line: false, at: M.pose(x, y, z, g.i * 1.7, 0, 0) }); return; }
         list.push({ mesh: solid(g.left ? lefty() : MODELS.thing(g.what === 'utv' ? ['utv', 'utvred', 'utvblue'][g.i % 3] : g.what)), at: narrow ? M.mul(M.pose(x, y, z, yaw, pitch, roll), scale(0.6)) : M.pose(x, y, z, yaw, pitch, roll) });
       });
       land.foam.forEach(function (f) { if (f.from > s.front && shows(c, f.x, 0, f.z, f.r)) { var o = ((time * f.flow) % 6 + 6) % 6; list.push({ mesh: f.mesh, line: false, at: M.pose(f.c * o, 0, f.s * o, 0, 0, 0) }); } });
@@ -238,7 +239,7 @@ window.HOT_DRAW = (function () {
     function cab(e, v, o, w, h, fov) {
       var t = e.truck, m = model(t), l = look(t.i), tilt = o.calm ? 0 : 1, items = [], L = land.look; R.nearer();
       // The truck moves around the driver's steadier head
-      var a = M.pose(0, l.bob * 0.35 * tilt, 0, t.head * 0 + 0, l.nod * 0.4 * tilt, l.lean * 0.35 * tilt), yaw = e.yaw - pose(t, o.calm).yaw;
+      var a = M.pose(0, l.bob * 0.35 * tilt, 0, t.head * 0 + 0, l.nod * 0.4 * tilt, l.lean * 0.35 * tilt), yaw = (e.yaw - pose(t, o.calm).yaw) * (h > w ? 0.2 : 1); // An upright screen is so narrow that a full glance into a bend would hide the speed
       var c = camera({ x: m.eye[0], y: m.eye[1], z: m.eye[2], yaw: yaw, pitch: -0.03, roll: 0, near: 0.06 }, w, h, fov, 20); c.from = -1; c.over = 0.01; c.haze = GL.rgb('#111B22'); c.thick = L.night ? 0.42 : 0; c.line = '#FBF6EA'; if (L.line === '#7390A0') c.line = L.line; c.wide = 1.5;
       R.night(false); solid(m.cab); solid(m.steer.mesh); items.push({ mesh: m.cab, at: a });
       // Each kind of screen has room for the dials in a different place. Down is measured as a slope from the driver's eye.

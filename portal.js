@@ -52,6 +52,31 @@
     if (box && box.bottom > innerHeight) left.scrollIntoView({ block: 'center' });
   }
 
+  // ---------- A group ----------
+
+  // Friends meet here with a code, and go from game to game together: the host opens one, and everyone's page follows (assets/together.js).
+  var room = null, box = document.getElementById('group'), note = document.getElementById('group-note'), leaving = document.getElementById('group-leave');
+  function here() { return room ? room.seats.length : 0; }
+  function mark() { games.forEach(function (game, i) { list.children[i].classList.toggle('not', !!room && room.online() && (!game.online || room.hosting && here() > game.online)); }); }
+  if (window.CONVOY_ROOM) {
+    room = window.CONVOY_ROOM({
+      game: '', name: 'Convoy', version: 1, most: 5, box: document.getElementById('group-box'), colors: ['#A9672F', '#3C5361', '#E0A23A', '#4C6B45', '#7A4A6B'], place: 'place',
+      note: function (host) { return !host ? 'The host picks the game. Your page follows along by itself.' : here() > 1 ? 'Pick a game, and everyone comes along.' : 'Send friends the link or the code. Then pick a game, and everyone comes along.'; },
+      show: function (v) { document.getElementById('group-title').textContent = v.title; note.textContent = v.note; leaving.hidden = v.part === 'choose'; leaving.textContent = v.part === 'lobby' ? 'Leave group' : 'Back'; mark(); }
+    });
+    box.hidden = room.blocked;
+    leaving.addEventListener('click', function () { room.choose(); });
+    var was = performance.now(); setInterval(function () { var now = performance.now(); room.beat((now - was) / 1000); was = now; }, 250);
+    if (!room.enter()) room.choose();
+  }
+  list.addEventListener('click', function (e) {
+    var a = e.target.closest('a'); if (!a || !room || !room.online()) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    var game = games[[].indexOf.call(list.children, a.parentNode)], words = !room.hosting ? 'The host picks the game.' : room.on !== 'lobby' ? '' : !game.online ? game.name + ' is for one person. Pick another, or leave the group to play it.' : here() > game.online ? game.name + ' is for up to ' + game.online + ' people, and there are ' + here() + ' of you.' : '';
+    if (words) { note.textContent = words; box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+    if (room.hosting && room.on === 'lobby' && room.go(game.folder)) { note.textContent = 'Opening ' + game.name + '.'; a.classList.add('going'); }
+  });
+
   // The card you chose stays pressed while its game loads.
   list.addEventListener('click', function (e) {
     var a = e.target.closest('a');
@@ -60,10 +85,11 @@
 
   window.addEventListener('keydown', function (e) {
     if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest && e.target.closest('input, button, #group a')) return;
     e.preventDefault();
     // A card you have tabbed to wins over the first one.
     var card = e.target.closest && e.target.closest('#games a') || list.querySelector('a');
-    if (card) card.click();
+    if (card && !(room && room.online() && card === list.querySelector('a') && card !== document.activeElement)) card.click();
   });
 
   // The link to the high scores shows once our server has answered this browser. scores.js also sends any scores still waiting.
@@ -73,7 +99,7 @@
 
   // Controllers: the stick moves between cards, and A opens one.
   window.CONVOY_PAD.start({
-    choices: function () { return [].filter.call(document.querySelectorAll('#games a, #scores-link'), function (a) { return a.offsetWidth; }); },
+    choices: function () { return [].filter.call(document.querySelectorAll('#group button, #games a, #scores-link'), function (a) { return a.offsetWidth; }); },
     first: function () { return list.querySelector('a'); }
   });
 })();

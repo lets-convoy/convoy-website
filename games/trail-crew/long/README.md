@@ -8,8 +8,7 @@ An upgrade game, about four hours long. Fallen trees and boulders block four old
 - `sim.js`: the rules, with no drawing in them. Cargo, prices and upgrades are the tables at the top
 - `draw.js`: all the pictures
 - `visit.js`: the levels in other games that open and level up campsites, and the picture you get
-- `game.js`: screens, controls, the frame loop and what online messages mean
-- `net.js`: connects devices, adapted from `../mind-the-gap/net.js`
+- `game.js`: screens, controls, the frame loop and what online messages mean. Devices connect through `../../../assets/together.js`
 - `sound.js`, `share.js`: adapted from `../hold-the-pass/`
 - `assets/`: the icon, and PeerJS 1.5.5 (MIT license alongside)
 
@@ -44,7 +43,7 @@ The left stick or arrow pad drives. X buys the first upgrade on the card and Y t
 
 One device hosts, and up to three others join with a link (`#join-CODE`) or the code, at any time. The money, camp, upgrades and trails are shared. The world belongs to the host, is saved only on the host's device, and stops when they leave. If a guest leaves, their load stays: in the yard if they were at camp, or on the trail where they stopped.
 
-Each device drives its own truck, so nobody's controls lag, and the host turns down impossible moves. Everything else happens only on the host, one piece at a time, which is what keeps cargo and money from being lost or doubled. Raise `VERSION` in `net.js` whenever the messages change, and every `?v=` number in `index.html` with each release.
+Each device drives its own truck, so nobody's controls lag, and the host turns down impossible moves. Everything else happens only on the host, one piece at a time, which is what keeps cargo and money from being lost or doubled. Raise `version` at the top of `game.js` whenever the messages change, and every `?v=` number in `index.html` with each release.
 
 Every sound is a CC0 recording from `../../assets/sounds.js` (sources in `../../assets/sounds-credits.md`) or made in code. Saved data uses keys that start with `trail-crew-`.
 

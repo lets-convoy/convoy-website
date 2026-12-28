@@ -19,7 +19,7 @@
       watch: function () { return function (w) { var s = w.LIGHT_GAME.sim(); return w.LIGHT_GAME.state() === 'menu' || !s ? 0 : s.home; }; } },
     spring: { camp: 'Hot Spring', game: 'Supply Line', folder: 'supply-line', keys: ['supply-line-'], keep: true, levels: [{ goal: 'Finish the first 2 stages of the bridge', did: 'Built 2 stages of the bridge', of: 2 }, { goal: 'Reach 3 stages of the bridge', did: 'Built 3 stages of the bridge', of: 3 }, { goal: 'Reach 4 stages of the bridge', did: 'Built 4 stages of the bridge', of: 4 }], view: '#view',
       watch: function () { return function (w) { var s = w.SUPPLY_GAME.sim(); return w.SUPPLY_GAME.state() === 'menu' || !s ? 0 : s.won ? 99 : s.stage; }; } },
-    falls: { camp: 'Hidden Falls', game: 'Mind the Gap', folder: 'mind-the-gap', keys: ['bad-road-', 'mind-the-gap'], forget: 'bad-road-hosting',
+    falls: { camp: 'Hidden Falls', game: 'Mind the Gap', folder: 'mind-the-gap', keys: ['bad-road-', 'mind-the-gap'], forget: 'mind-the-gap-hosting',
       // This one plays together, so a crew joins whoever starts it. `start` opens a game, and `code` is what others join it with.
       crew: { start: function (w, d) { d.getElementById('host').click(); }, code: function (w) { var n = w.BAD_ROAD.peek().net; return n && n.host && n.code; } },
       levels: [{ goal: 'Get your truck across 3 times', did: 'Got across 3 times', of: 3 }, { goal: 'Get your truck across 5 times', did: 'Got across 5 times', of: 5 }, { goal: 'Get your truck across 7 times', did: 'Got across 7 times', of: 7 }], view: '#view',

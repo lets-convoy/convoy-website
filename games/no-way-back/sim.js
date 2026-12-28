@@ -9,6 +9,8 @@ window.HOT_SIM = (function () {
   // Things on the road. r: how big. stop: hitting it fast rolls the truck. Otherwise it's knocked over, and costs a little speed.
   // boost: a side-by-side. Knocking it over gives speed instead. drives: back and forth across the road, and back again a moment after it's knocked over.
   var THINGS = { rock: { r: 0.95, stop: true }, log: { r: 0.7, long: 2, stop: true }, elk: { r: 1, stop: true, alive: true }, hay: { r: 0.8 }, cone: { r: 0.4 }, post: { r: 0.3 }, chevron: { r: 0.6 }, utv: { r: 1.1, long: 1.4, boost: true, drives: true },
+    // dip: a pothole. It stays where it is, and costs whoever drives into it some speed, the first time
+    pothole: { r: 0.55, dip: true },
     // Surprises, which the menu never shows. gate: metres to each side of its middle that are open, with something solid out to the bushes. deep: how long it is.
     // wash: whoever drives under it on the wrong side gets a pair of pants on the windscreen
     bigtree: { gate: 2.65, deep: 5.2, secret: true }, drivethru: { gate: 2.65, deep: 10, secret: true }, washing: { wash: true, deep: 0, secret: true } };
@@ -187,6 +189,7 @@ window.HOT_SIM = (function () {
         var ds = Math.abs(o.s - t.s) - 1.9, dx = Math.abs(o.x - t.x) - 0.85 - (A.long || A.r); if (ds > (A.long ? 0.4 : A.r) || dx > 0) continue;
         if (A.boost && t.driver < 0) continue; // Only people can clip one, or the rivals out in front would take them all
         if (A.boost) { o.gone = self.time + 4; o.way = Math.sign(o.x - t.x) || 1; DRIVE.kick(t); t.bump = 0.6; self.tell('kick', { truck: t.i, thing: n }); continue; }
+        if (A.dip) { if (!t.past[o.i]) { t.past[o.i] = true; if (Math.abs(o.s - t.s) < 3 && t.v > 5) { t.v *= 0.93 + 0.03 * Math.min(1, t.kind.soft); t.bump = 0.8; self.tell('knock', { truck: t.i, dip: true }); } } continue; }
         if (!A.stop) { o.gone = self.time + 4; o.way = Math.sign(o.x - t.x) || 1; t.v *= 0.9; t.bump = 0.5; self.tell('knock', { truck: t.i, thing: n }); continue; }
         if (t.safe > 0) continue;
         // Clipping it with a corner costs speed and a fright, not the truck
@@ -233,7 +236,7 @@ window.HOT_SIM = (function () {
     var dareBend = how.bend * (t.driver < 0 && this.stage.calm || 1) * Math.pow(t.pace / how.pace, 2), ahead = this.bend(t.s + 25); if (how.lapse && ahead && this.whim(t.i, ahead.from) < how.lapse) dareBend *= 1.45;
     // Slow enough for every bend within braking distance
     for (d = 0; d < 80; d += 5) {
-      var k = Math.abs(r.get('k', t.s + d)), g = GROUNDS[r.ground(t.s + d, t.x)] || GROUNDS.gravel, dare = K.grip * g.grip * dareBend;
+      var k = Math.abs(r.get('k', t.s + d)), g = GROUNDS[r.ground(t.s + d, t.x)] || GROUNDS.gravel, dare = K.grip * g.grip * DRIVE.hold(r, t.s + d, t.v, K) * dareBend;
       var most = k > 0.002 ? Math.sqrt(dare / k) : 99; 
       lim = Math.min(lim, Math.sqrt(most * most + 2 * Math.max(3, 10 * g.grip + (r.haul ? G * r.haul * Math.min(0, r.get('g', t.s + d)) : 0)) * Math.max(0, d - 4)));
     }
@@ -271,7 +274,7 @@ window.HOT_SIM = (function () {
   // Steering that brings a truck to x, look metres ahead
   P.aim = function (t, x, look) {
     var r = this.road, K = t.kind, gr = GROUNDS[t.ground] || GROUNDS.gravel, v = Math.max(4, t.v), want = clamp((x - t.x) / look - r.get('flow', t.s + v * 0.2) / v, -0.5, 0.5);
-    var yaw = r.get('k', t.s + v * 0.22) * v + (want - t.course) * 2.6 - (t.head - t.course) * 0.4, most = Math.min(K.turn, K.grip * gr.grip * 1.3 / v);
+    var yaw = r.get('k', t.s + v * 0.22) * v + (want - t.course) * 2.6 - (t.head - t.course) * 0.4, most = Math.min(K.turn, K.grip * gr.grip * DRIVE.hold(r, t.s, t.v, K) * 1.3 / v);
     return clamp(yaw / most, -1, 1);
   };
   // The bend at s, and what a truck makes of it: a number from 0 to 1 that's the same every time
@@ -281,5 +284,5 @@ window.HOT_SIM = (function () {
   // Trucks from first to last: those home, then those still racing, then those that went down with the road
   P.places = function () { return this.trucks.slice().sort(function (a, b) { return (a.out ? 1 : 0) - (b.out ? 1 : 0) || (a.home || 1e6) - (b.home || 1e6) || b.s - a.s || a.i - b.i; }).map(function (t) { return t.i; }); };
 
-  return { STEP: STEP, TRUCKS: TRUCKS, GROUNDS: GROUNDS, THINGS: THINGS, POINTS: POINTS, FALL: FALL, FRONT: FRONT, RIVALS: RIVALS, ROLL: ROLL, Sim: Sim };
+  return { STEP: STEP, TRUCKS: TRUCKS, GROUNDS: GROUNDS, FACES: DRIVE.FACES, THINGS: THINGS, POINTS: POINTS, FALL: FALL, FRONT: FRONT, RIVALS: RIVALS, ROLL: ROLL, Sim: Sim };
 })();

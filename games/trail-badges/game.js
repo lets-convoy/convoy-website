@@ -586,7 +586,7 @@
   $('mute').setAttribute('aria-pressed', SOUND.muted());
   press($('mute'), mute); press($('pause'), pause); press($('end'), endTurn);
   press($('again'), function () {
-    if (state === 'lobby') { if (room.on === 'lobby' && room.hosting && room.ready()) online(); return; }
+    if (state === 'lobby') { if (room.on === 'lobby' && room.hosting && room.ready()) room.count(online); return; }
     if (state === 'paused') return resume();
     if (state === 'pass') return takeSeat();
     if (state === 'over') { if (performance.now() - endedAt < 700) return; if (net) { net = null; return room.hosting ? room.lobby() : room.again(); } return begin(humans()); }

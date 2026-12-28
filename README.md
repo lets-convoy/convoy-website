@@ -22,7 +22,7 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `games/camp-kitchen/`: Camp Kitchen, a cooking rush over one campfire, for 1 to 4 people online, with a controller each on one screen, or two on one keyboard
 - `games/trail-badges/`: Trail Badges, a deck building game for 1 to 4 people, on one device or online, with computer players
 - `games/hot-seat/`: the old address of No Way Back, which sends people to the new one
-- `games/no-way-back/`: No Way Back, a first-person 3D race for five trucks over twelve mountain circuits, four of them real trails, on a road that falls apart, for 1 to 5 people online, or two on one keyboard
+- `games/no-way-back/`: No Way Back, a first-person 3D race for five trucks over twelve mountain circuits, four of them real trails, on a road that falls apart, with a campaign of 20 stages for one, for 1 to 5 people online, or two on one keyboard
 - `games/rockfall/`: Rockfall, where you're a boulder timing your run to take out side by sides, four-wheelers and dirt bikes that left the trail, on three real passes, for 1 to 4 people taking turns or online
 - `docs/`: how the shared files and the Trail Crew hooks work
 - `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), driving in 3D (`3d/`), the logo, the Rokkitt font (license alongside), game controllers (`pad.js`), visitor counts (`stats.js`), our server (`server.js`), high scores (`scores.js`), playing online (`together.js`, and `drivers.js` for races), the end screen (`end.js`), playing offline (`offline.js`), the moves between pages (`travel.js`), background music and the volume window (`music.js`, with the songs in `music/`) and the sound recordings. Music and sounds are all public domain, with sources in `music-credits.md` and `sounds-credits.md`
@@ -84,7 +84,7 @@ To add it to a game:
 
 Every Volume window has a **Laura Radio** button, which swaps the game's music for Spotify. Paste the link to a Spotify Jam and the game's music stops. It works like a friend's car radio: online, the host's link goes to the people in their game and nobody else (though one of them could pass it on), and a small button at the top of the lobby and pause screens tells them it's on. The game never plays Spotify itself or uses its API, because [Spotify's rules](https://developer.spotify.com/policy) don't allow that in a game. Joining a Jam from somewhere else takes Spotify Premium.
 
-It needs nothing from a game that has the Volume window. A game with its own connection code sends the link with its heartbeat, as the `net.js` files do. `node assets/tests/radio.js` checks it.
+It needs nothing from a game that has the Volume window: `together.js` sends the link with its heartbeat. `node assets/tests/radio.js` checks it.
 
 ## High scores
 
@@ -100,7 +100,9 @@ The top of `scores.js` explains timed games and saved ones. `node assets/tests/s
 
 ## Playing online and the end screen
 
-Shared files save each game from writing these again: `assets/together.js` for hosting, joining and the lobby, and `assets/end.js` for the recap, sharing and high scores. A third, `assets/drivers.js`, is for games where everyone drives at once. [docs/shared-files.md](docs/shared-files.md) explains them, and which games use them.
+The front page has a Play together box: host a group or type a code, then the host picks a game and everyone's page follows, from game to game, with the same code. `node assets/tests/group.js` takes three browsers through all of it (needs Playwright and `peer`).
+
+Shared files save each game from writing these again: `assets/together.js` for hosting, joining, the lobby and the group, and `assets/end.js` for the recap, sharing and high scores. A third, `assets/drivers.js`, is for games where everyone drives at once. [docs/shared-files.md](docs/shared-files.md) explains them, and which games use them.
 
 ## Playing offline
 
@@ -141,7 +143,7 @@ What a level is, and what else `run-ended` says:
 | Powder Day | A round | |
 | Camp Kitchen | A convoy of three trucks | |
 | Trail Badges | A round | |
-| No Way Back | A stage, numbered as in `stages.js`. In Today's race, 1 to 4 | `map`: `daily` in Today's race. `game-started` and `level-reached` have it too |
+| No Way Back | A stage, numbered as in `stages.js`. In Today's race, 1 to 4, and in the campaign, 1 to 20 | `map`: `daily` in Today's race, `campaign` in the campaign. `game-started` and `level-reached` have it too |
 | Rockfall | A mountain, numbered as on the start screen. Finishing a run is a win | `wrecked`: share of the side by sides, 0 to 100 in tens |
 
 How hard is level 12? Compare runs that ended there with runs that got there: `level-reached` 12 plus `game-started` 12. A run can end without `run-ended`, if a phone closes the page in the background, so the two never match exactly.
