@@ -11,9 +11,19 @@ window.CONVOY_STATS = (function () {
   var HOME = 'letsconvoy.dev', SERVER = 'https://stats.letsconvoy.dev';
   var WEBSITE = '9ab020ef-3cf2-44b4-8de1-20a7002b0a3c'; // The website ID from Umami. It isn't secret. If it's empty, nothing is counted.
   var OPT_OUT = 'umami.disabled'; // Umami's own name for it, so its script obeys it too.
+  var HEATMAP = 0; // Off. The share of front page visits, 0 to 1, that send where people press and how far they scroll. It also has to be on in Umami. privacy.html says so by itself when it's above 0.
   var waiting = [], ready = false;
   // Trail Crew opens the other games in a frame, as short levels. They're marked, and aren't counted as visits, or they'd look like someone choosing that game.
   var inside = window.parent !== window && /[?&]crew=/.test(location.search) ? 'trail-crew' : undefined;
+
+  // Every event says which game it's from, because Umami's funnels can't tell from the page. Taken from the folder, so a new game needs nothing: games/hold-the-pass/ is Hold the Pass.
+  // A page of its own in the same folder counts levels its own way, so it's named too: Trail Crew (long), Supply Line (together). So are games opened by Trail Crew: Convoy (in Trail Crew).
+  function game() {
+    var at = /\/games\/([^\/]+)\/([^\/.]*)/.exec(location.pathname); if (!at) return undefined;
+    var name = at[1].split('-').map(function (w, i) { return i && w === 'the' ? w : w.charAt(0).toUpperCase() + w.slice(1); }).join(' ');
+    var part = inside ? 'in Trail Crew' : at[2] === 'index' ? '' : at[2];
+    return part ? name + ' (' + part + ')' : name;
+  }
 
   function optedOut() { try { return !!localStorage.getItem(OPT_OUT); } catch (e) { return false; } }
   function doNotTrack() { return [navigator.doNotTrack, window.doNotTrack].some(function (v) { return v === '1' || v === 'yes'; }); }
@@ -45,17 +55,41 @@ window.CONVOY_STATS = (function () {
     s.dataset.doNotTrack = s.dataset.excludeSearch = s.dataset.excludeHash = 'true';
     s.dataset.beforeSend = 'CONVOY_STATS_CLEAN';
     if (inside) s.dataset.autoTrack = 'false';
-    s.onload = function () { if (!window.umami) return stop(); ready = true; waiting.splice(0).forEach(send); };
+    s.onload = function () { if (!window.umami) return stop(); ready = true; waiting.splice(0).forEach(send); if (Math.random() < HEATMAP && location.pathname.replace('index.html', '') === '/') heatmap(); };
     s.onerror = stop;
     document.head.appendChild(s);
+  }
+  // For Umami's heatmaps. Its own recorder isn't used: it's 60 KB, sends whole addresses with their join codes, and can film the page. This sends places on the page, and nothing about what's there.
+  function heatmap() {
+    var list = [], page = document.documentElement, far = 0, sent = 0, timer = 0;
+    function add(e) {
+      list.push(Object.assign({ url: '/', timestamp: Date.now(), viewportW: innerWidth, viewportH: innerHeight, pageW: page.scrollWidth, pageH: page.scrollHeight }, e));
+      later();
+    }
+    function look() { far = Math.max(far, Math.min(100, Math.round((scrollY + innerHeight) / page.scrollHeight * 100))); if (far > sent) later(); }
+    function later() { if (!timer) timer = setTimeout(send, 2000); } // Not only when the page closes, as a browser can drop what's sent then.
+    function send() {
+      clearTimeout(timer); timer = 0;
+      if (far > sent) { sent = far; add({ type: 'scroll', scrollPct: far }); clearTimeout(timer); timer = 0; }
+      var visit = window.umami.getSession && window.umami.getSession().cache, events = list.splice(0);
+      if (!on || !visit || !events.length) return;
+      fetch(SERVER + '/api/record', { method: 'POST', keepalive: true, credentials: 'omit', headers: { 'Content-Type': 'application/json', 'x-umami-cache': visit },
+        body: JSON.stringify({ type: 'heatmap', payload: { website: WEBSITE, events: events } }) }).catch(function () {});
+    }
+    document.addEventListener('click', function (e) {
+      if (!e.isTrusted || !e.detail) return; // Not a press on the page: a key, or our own code.
+      add({ type: 'click', x: Math.round(e.clientX), y: Math.round(e.clientY), pageX: Math.round(e.pageX), pageY: Math.round(e.pageY) });
+    }, true);
+    window.addEventListener('scroll', look, { passive: true }); look();
+    document.addEventListener('visibilitychange', function () { if (document.hidden) send(); }); window.addEventListener('pagehide', send);
   }
   // After everything else, so a slow server can't hold up a page.
   if (on) { if (document.readyState === 'complete') load(); else window.addEventListener('load', load); }
 
-  // Every event also says whether the player is using touch, a keyboard or a controller.
+  // Every event also says which game it is, and whether the player is using touch, a keyboard or a controller.
   function event(name, data) {
     if (!on) return;
-    var e = { name: name, data: Object.assign({ input: input(), inside: inside }, data) };
+    var e = { name: name, data: Object.assign({ game: game(), input: input(), inside: inside }, data) };
     if (ready) send(e); else if (waiting.length < 50) waiting.push(e);
   }
 
@@ -91,7 +125,7 @@ window.CONVOY_STATS = (function () {
   return {
     event: event, start: start, reach: reach, end: end,
     // For the button in privacy.html. The choice counts from the next page. Answers false if the browser won't save it.
-    optedOut: optedOut,
+    optedOut: optedOut, heatmap: HEATMAP > 0,
     optOut: function (no) {
       try { if (no) localStorage.setItem(OPT_OUT, '1'); else localStorage.removeItem(OPT_OUT); } catch (e) {}
       if (no) stop();

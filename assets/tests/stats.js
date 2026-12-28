@@ -12,13 +12,14 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   async function journey() {
     var p = await open(SITE + '?from=ABCDEF#join-ABCDEF');
     check(p.sent.length === 1 && !p.sent[0].body.name && p.sent[0].body.url === '/', 'the front page is counted as /');
+    await p.click('#group button:has-text("Back")'); // Nobody has that code, and Space waits while the page looks for them.
     await p.evaluate(function () { history.replaceState(null, '', '/?code=ABCDEF#join-GHIJKL'); }); await p.waitForTimeout(500);
     await p.keyboard.press('Space'); await p.waitForURL(/games\/convoy/); await p.waitForTimeout(500);
     var view = p.sent.filter(function (s) { return !s.body.name; }).pop().body;
     check(view.url === '/games/convoy/' && view.referrer === '/', 'then Convoy as /games/convoy/, from /');
     await p.evaluate(function () { window.SHORT = 300; });
     await p.keyboard.press('Space'); await p.waitForTimeout(6000);
-    check(has(events(p, 'game-started')[0], { level: 1, input: 'keyboard' }) && events(p, 'game-started').length === 1, 'starting sends game-started');
+    check(has(events(p, 'game-started')[0], { game: 'Convoy', level: 1, input: 'keyboard' }) && events(p, 'game-started').length === 1, 'starting sends game-started');
     var got = events(p, 'level-reached'); check(got.length && got[0].level === 2 && got.every(function (e, i) { return e.level === i + 2; }), 'each new level sends level-reached: ' + got.map(function (e) { return e.level; }));
     await p.keyboard.press('KeyP'); check(!events(p, 'run-ended').length, 'pausing doesn’t end the run');
     await p.click('#game-tiles button >> nth=0'); await p.waitForTimeout(200);
@@ -76,10 +77,25 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     await p.goto(SITE + 'privacy.html'); await p.click('#opt-out'); await p.goto(game); await p.waitForTimeout(500); check(p.asked > asked, 'until it’s pressed again'); quiet(p, 'choosing');
   }
 
-  await Promise.all([journey(), lost(), touch(), pad(), choice()]);
+  // Where people press on the front page. Off, unless a test turns it on.
+  async function heatmap() {
+    var wait = 2500, said = function (p) { return p.locator('#heatmap').isVisible(); }, tap = async function (p) { await p.mouse.click(5, 300); await p.mouse.wheel(0, 5000); await p.waitForTimeout(wait); };
+    var p = await open(SITE); await tap(p); await p.goto(SITE + 'privacy.html'); await p.waitForTimeout(300);
+    check(!p.heat.length && !await said(p), 'heatmaps are off: nothing is sent, and the privacy page doesn’t mention them'); quiet(p, 'heatmaps off');
+    p = await open(SITE + '?from=ABCDEF#join-ABCDEF', { heatmap: 1 }); await tap(p); await p.keyboard.press('Tab');
+    await p.goto(game); await p.waitForTimeout(500); var n = p.heat.length, all = [].concat.apply([], p.heat.map(function (h) { return h.body.payload.events; }));
+    var press = all.filter(function (e) { return e.type === 'click'; }), far = all.filter(function (e) { return e.type === 'scroll'; });
+    check(press.length === 1 && press[0].x === 5 && press[0].y === 300 && far.length && far[far.length - 1].scrollPct > 50, 'turned on, it sends the press and how far down: ' + JSON.stringify(all));
+    check(all.every(function (e) { return e.url === '/'; }) && !/join|ABCDEF/i.test(p.heat.map(function (h) { return h.raw; }).join()), 'with no join code');
+    await tap(p); await p.goto(SITE + 'privacy.html'); await p.waitForTimeout(300);
+    check(p.heat.length === n, 'never from a game'); check(await said(p), 'and the privacy page says so');
+    await p.click('#opt-out'); await p.goto(SITE); await p.waitForTimeout(400); await tap(p); await p.goto(SITE + 'privacy.html'); check(p.heat.length === n, 'nor from anyone who said no'); quiet(p, 'heatmaps on');
+  }
+
+  await Promise.all([journey(), lost(), touch(), pad(), choice(), heatmap()]);
   await Promise.all([
     failing('server down', { script: 'down', send: 'down' }), failing('server never answers', { script: 'slow', send: 'slow' }), failing('server broken', { script: 'broken', send: 'broken' }),
-    failing('wrong script', { script: 'odd' }), failing('goes down later', { send: 'down' }), failing('breaks later', { send: 'broken' }), failing('ad blocker', { blocked: true })
+    failing('wrong script', { script: 'odd' }), failing('goes down later', { send: 'down' }), failing('breaks later', { send: 'broken' }), failing('ad blocker', { blocked: true }), failing('server down, heatmaps on', { heatmap: 1, script: 'down', send: 'down' })
   ]);
   await Promise.all([
     silent('localhost', 'http://localhost:8000/games/convoy/index.html'), silent('an artifact copy', 'https://abc.claudeusercontent.com/games/convoy/index.html'),
