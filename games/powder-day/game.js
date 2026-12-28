@@ -13,7 +13,7 @@
   var last = 0, owed = 0, clock = 0, shownAt = 0, puffs = [], pops = [], tracks = [], bannerFor = 0, shake = 0;
   var keys = {}, stick = { x: 0, y: 0, id: null }, pressed = { jump: false, grab: false };
   var build = null, heat = null, onNext = null;
-  var NET = window.POWDER_NET, net = null; // Set while playing on separate devices.
+  var NET = window.CONVOY_NET({ game: 'powder-day', name: 'Powder Day', version: 2, most: 4 }), net = null; // Set while playing on separate devices.
 
   // Also kept here, for browsers that block saving.
   var kept = {};
@@ -270,14 +270,18 @@
   // Each device skis its own skier. The host alone holds the game: the courses, the computer's skiers,
   // the clocks and the points. It sends the whole state every second, so a lost message mends itself.
 
-  var HOST_KEY = 'powder-day-hosting', JOINED_KEY = 'powder-day-joined';
+  var JOINED_KEY = 'convoy-joined';
+  var READY = window.CONVOY_READY({
+    net: NET, box: $('lobby-ready'), go: $('next'), seat: function (id) { return net ? seatOf(id) : -1; }, name: function (i) { return D.LOOKS[net.seats[i].look].name; },
+    can: function () { return !!net && net.seats.filter(function (s) { return s.role !== 'off'; }).length > 1; }, changed: function () { if (net && net.last && state === 'lobby') lobby(net.last); }
+  });
   var BUILD_LIMIT = BUILD_TIME + 8, SKI_LIMIT = 3 + SIM.LIMIT + 8, LOOK_TIME = 20, COUNT = 2.4, QUICKEST = 14;
   var ADDRESS = 'Players can see each other’s internet address.';
   var WHY = {
     service: 'Couldn’t reach the service that connects players. Check your connection and try again.',
     nobody: 'No game has that code. Check it with whoever is hosting.',
     unreachable: 'Couldn’t connect to that game. Some mobile, work and school networks block direct connections, so try another network.',
-    full: 'That game is full.', busy: 'That game has already started. Try again when it’s over.',
+    ended: 'The host ended the game.', full: 'That game is full.', busy: 'That game has already started. Try again when it’s over.',
     version: 'You have different versions of the game. Both of you: reload the page.', gone: 'The connection to the host was lost, so the game is over. If they’re still playing, join again to get your skier back.'
   };
   function stored(key) { try { return sessionStorage.getItem(key); } catch (e) { return null; } }
@@ -292,7 +296,7 @@
 
   function leave() {
     if (!net) return;
-    clearInterval(net.timer); if (net.host) store(HOST_KEY, null); net = null; NET.close(); address('');
+    clearInterval(net.timer); net = null; NET.close(); READY.shut(); address('');
   }
   function begin(host) {
     menu(); state = 'lobby';
@@ -304,7 +308,7 @@
 
   function playOnline(note, code) {
     menu(); state = 'online';
-    show(!note ? 'Play online' : note === WHY.gone ? 'Game over' : code ? 'Couldn’t join' : 'Something went wrong', note || 'Everyone skis on their own device. ' + ADDRESS, 'Host a game', function () { fullScreen(); hostGame(); }, { quit: true, back: true });
+    show(!note ? 'Play online' : note === WHY.ended ? 'Game over' : code ? 'Couldn’t join' : 'Something went wrong', note || 'Everyone skis on their own device. ' + ADDRESS, 'Host a game', function () { fullScreen(); hostGame(); }, { quit: true, back: true });
     var form = document.createElement('form'); form.id = 'join';
     var label = document.createElement('label'); label.htmlFor = 'code'; label.textContent = 'Got a code?';
     var input = document.createElement('input'); input.id = 'code'; input.maxLength = 8; input.autocomplete = 'off'; input.spellcheck = false; input.setAttribute('autocapitalize', 'characters'); input.value = code || '';
@@ -334,7 +338,7 @@
     net.seats = seats.map(function (s, i) { return { look: s.look, role: i === 0 ? 'host' : s.role === 'off' ? 'off' : 'computer', id: '', key: '' }; });
     waiting('One moment', 'Setting up your game.');
     NET.host({
-      ready: function (code) { if (net !== mine) return; net.code = code; store(HOST_KEY, JSON.stringify(NET.ticket())); net.sig = ''; push(); },
+      ready: function (code) { if (net !== mine) return; net.code = code; net.sig = ''; push(); },
       lost: function (why) { playOnline(WHY[why] || WHY.service); }, stale: function () { freshen(); },
       // Once a game is on, only someone who dropped out of it can come in.
       allow: function (key) { return !net.game || net.seats.some(function (s, i) { return s.key === key && !person(s.role) && playerAt(i) >= 0; }); },
@@ -349,8 +353,8 @@
     net.me = -1; net.code = code; address('#join-' + code); store(JOINED_KEY, code);
     waiting('Joining ' + code, 'Looking for the game.');
     NET.join(code, {
-      // Losing the host before the game starts usually means their page is reloading, so wait for them.
-      lost: function (why) { if (net !== mine) return; if (why === 'gone' && !match) joinGame(code); else { store(JOINED_KEY, null); playOnline(WHY[why] || WHY.unreachable, code); } },
+      // Losing the host usually means their page is reloading, or on its way to another game, so wait for them.
+      lost: function (why) { if (net !== mine) return; if (why === 'gone') joinGame(code); else { store(JOINED_KEY, null); playOnline(WHY[why] || WHY.unreachable, code); } },
       stale: function () { waiting('Different versions', 'You and the host have different versions of the game. Both should update in a moment. If not, ask them to reload and send a new link.'); freshen(); },
       missing: function () { waiting('Waiting for the host', 'They may have switched apps to send the link. You’ll join as soon as they’re back, so keep this open. The code is ' + code + '.'); },
       idle: function () { return !match; },
@@ -597,7 +601,7 @@
       match.round = round;
       was.forEach(function (p, i) { if (!p.cpu && players[i] && players[i].cpu) banner(name(i) + ' left, so a computer takes over', 3); });
     }
-    if (m.n !== net.n) { net.n = m.n; net.pending = null; net.sig = ''; paused = ''; build = null; $('builder').hidden = true; SOUND.skis(0); enter(m); }
+    if (m.n !== net.n) { READY.shut(true); net.n = m.n; net.pending = null; net.sig = ''; paused = ''; build = null; $('builder').hidden = true; SOUND.skis(0); enter(m); }
     update(m);
   }
   function enter(m) {
@@ -639,7 +643,7 @@
   function lobby(m) {
     if (!Array.isArray(m.seats) || m.seats.length !== 5) return;
     var list = m.seats.map(function (s) { s = s || {}; return { look: whole(s.look, 0, D.LOOKS.length - 1), role: ['host', 'friend', 'computer', 'off'].indexOf(s.role) >= 0 ? s.role : 'off' }; });
-    var me = whole(m.you, 0, 4), sig = JSON.stringify([list, me, net.code]);
+    var me = whole(m.you, 0, 4), sig = JSON.stringify([list, me, net.code, list.map(function (s, i) { return READY.is(i); })]); net.last = m;
     if (match) {
       if (state !== 'over') stats('end', 'left');
       SCORES.drop(); match = null; heat = null; build = null; net.n = -1; demo();
@@ -649,7 +653,9 @@
     net.sig = sig; net.me = me; net.pending = null; state = 'lobby'; paused = '';
     $('hud').hidden = $('touch').hidden = $('builder').hidden = true;
     var keep = !first && document.activeElement;
-    show(net.host ? 'Invite friends' : 'You’re in', net.host ? 'Send the link or say the code, then come back here.' : 'Waiting for the host to start.', 'Start', function () { fullScreen(); hostStart(); }, { waits: !net.host, quit: true });
+    var since = shownAt;
+    show(net.host ? 'Invite friends' : 'You’re in', net.host ? 'Send the link or say the code, then come back here.' : 'The host starts once everyone’s ready.', 'Start', function () { fullScreen(); READY.start(hostStart); }, { waits: !net.host, quit: true });
+    if (!first) shownAt = since; // Someone getting ready redraws this, and mustn't swallow a press on Start.
     if (net.host) {
       var invite = document.createElement('div'); invite.id = 'invite';
       var code = document.createElement('strong'); code.id = 'the-code'; code.textContent = net.code; invite.appendChild(code);
@@ -663,7 +669,7 @@
         role = button(seat.role === 'computer' ? 'Computer' : 'Add', 'role quiet', function () { net.seats[i].role = net.seats[i].role === 'computer' ? 'off' : 'computer'; push(); });
         role.setAttribute('aria-label', 'Seat ' + (i + 1) + ': ' + role.textContent);
       }
-      var words = i === me ? 'You. Tap the face to change.' : seat.role === 'host' ? 'Host' : seat.role === 'friend' ? 'Friend' : seat.role === 'computer' ? 'Computer' : '';
+      var words = i === me ? 'You. Tap the face to change.' : seat.role === 'host' ? 'Host' : seat.role === 'friend' ? 'Friend' : seat.role === 'computer' ? 'Computer' : ''; if (person(seat.role) && READY.is(i)) words = (i === me ? 'You' : words) + ', ready';
       var el = row(seat.look, seat.role === 'off' ? 'Empty seat' : D.LOOKS[seat.look].name, words, role);
       el.style.opacity = seat.role === 'off' ? 0.6 : 1;
       if (i !== me) return;
@@ -671,7 +677,7 @@
       face.setAttribute('aria-label', 'Change your skier'); face.appendChild(el.firstChild); el.insertBefore(face, el.firstChild);
     });
     $('keys').textContent = ADDRESS;
-    $('next').disabled = list.filter(function (s) { return s.role !== 'off'; }).length < 2;
+    READY.open(net.host);
     var buttons = $('body').querySelectorAll('button');
     // Friends arriving don't move the choice.
     if (at >= 0 && buttons[at]) buttons[at].focus({ preventScroll: true });
@@ -1101,12 +1107,11 @@
     advance: function (seconds) { while (seconds > 0 && state === 'ski') { if (heat.count > 0) heat.count = 0; step(Math.min(0.05, seconds)); seconds -= 0.05; } }
   };
 
-  var asked = /^#join-([A-Za-z]{6})$/.exec(location.hash), open = null;
-  try { open = JSON.parse(sessionStorage.getItem(HOST_KEY)); } catch (e) {}
+  var asked = /^#join-([A-Za-z]{6})$/.exec(location.hash), open = NET.kept();
   resize(); D.use(ctx); menu();
   // An invite link, or a host whose phone reloaded the page.
   if (asked) invited(asked[1]);
-  else if (open && /^[A-Z]{6}$/.test(open.code) && open.token && Date.now() - open.at < 3600000) hostGame({ code: open.code, token: String(open.token) });
+  else if (open) hostGame(open);
   window.addEventListener('hashchange', function () { var m = /^#join-([A-Za-z]{6})$/.exec(location.hash); if (m) invited(m[1]); });
   requestAnimationFrame(frame);
 })();

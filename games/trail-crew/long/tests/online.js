@@ -6,7 +6,7 @@ var root = path.join(__dirname, '../../../..'), out = process.argv[2], real = !!
 function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words); }
 (async function () {
   var web = http.createServer(function (q, r) { var f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); fs.readFile(f, function (e, d) { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); }).listen(+process.env.PORT || 0);
-  var url = 'http://localhost:' + web.address().port + '/games/trail-crew/long/', port = 9147;
+  var url = 'http://localhost:' + web.address().port + '/games/trail-crew/long/', port = +process.env.PEER || 9147;
   if (!real) require('peer').PeerServer({ port: port, host: '127.0.0.1', path: '/' });
   var b = await chromium.launch({ proxy: process.env.PUBLIC && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } : undefined, args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
   async function device(name, phone, at) {
@@ -17,7 +17,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
       window.CONVOY_PLAY_SERVER = a[0]; var RTC = window.RTCPeerConnection;
       if (a[1]) window.RTCPeerConnection = function (c) { return new RTC(Object.assign({}, c, { iceTransportPolicy: 'relay' })); };
     }, [process.env.PLAY, process.env.RELAY]);
-    if (!real) await p.addInitScript(function (port) { window.CREW_SERVICE = { host: '127.0.0.1', port: port, path: '/', config: { iceServers: [] } }; }, port);
+    if (!real) await p.addInitScript(function (port) { window.CONVOY_ONLINE_SERVICE = { host: '127.0.0.1', port: port, path: '/', config: { iceServers: [] } }; }, port);
     await p.goto(at || url); return p;
   }
   async function until(what, f, ms) { for (var end = Date.now() + (ms || 15000); Date.now() < end;) { try { if (await f()) { console.log('ok   ' + what); return true; } } catch (e) {} await new Promise(function (r) { setTimeout(r, 60); }); } check(false, 'timed out: ' + what); return false; }
@@ -29,7 +29,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
 
   var host = await device('host'); await host.click('#go'); await host.keyboard.press('KeyP'); await host.click('#together'); await snap(host, 'choose'); await host.click('#host');
   if (!await until('host is ready', async function () { return /^[A-Z]{6}$/.test(await host.innerText('#code')); }, 25000)) { console.log(await host.innerText('#note')); await b.close(); process.exit(1); }
-  var code = await host.innerText('#code'), link = await host.evaluate(function () { return CREW_NET.link(); });
+  var code = await host.innerText('#code'), link = await host.evaluate(function () { return window.CONVOY_NET.now.link(); });
   check(link === url + '#join-' + code, 'the invite link has the code'); await snap(host, 'invite');
   var one = await device('link', false, link), two = await device('phone', true);
   await until('the link joins straight in', async function () { return await one.evaluate(function () { return CREW_GAME.state() === 'playing' && CREW_GAME.me() === 2; }); });
@@ -67,17 +67,17 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   await until('a guest’s purchase reaches everyone', async function () { return (await one.evaluate(function () { return CREW_GAME.world().up.bed; })) === 1 && (await host.evaluate(function () { return CREW_GAME.world().up.bed; })) === 1; });
   // Two presses at once can only be paid for once.
   await host.evaluate(function () { var w = CREW_GAME.world(); w.pay(w.money - 3000); });
-  await Promise.all([two.evaluate(function () { CREW_NET.send({ t: 'do', a: 'buy', x: 'tank' }); }), two.evaluate(function () { CREW_NET.send({ t: 'do', a: 'buy', x: 'tools' }); CREW_NET.send({ t: 'do', a: 'buy', x: 'engine' }); })]);
+  await Promise.all([two.evaluate(function () { window.CONVOY_NET.now.send({ t: 'do', a: 'buy', x: 'tank' }); }), two.evaluate(function () { window.CONVOY_NET.now.send({ t: 'do', a: 'buy', x: 'tools' }); window.CONVOY_NET.now.send({ t: 'do', a: 'buy', x: 'engine' }); })]);
   await two.waitForTimeout(500); check(await whole(host) && await host.evaluate(function () { var u = CREW_GAME.world().up; return u.tank + u.tools + u.engine === 1; }), 'the till can’t be spent twice');
 
   // A campground opened by a guest is open for everyone.
   await host.evaluate(function () { var w = CREW_GAME.world(), c = CREW_MAP.photos[0], t = w.truck(3); t.x = c.x; t.y = c.y; t.warp++; });
-  await two.waitForTimeout(600); await two.evaluate(function () { CREW_NET.send({ t: 'do', a: 'unlock', x: 'elk' }); });
+  await two.waitForTimeout(600); await two.evaluate(function () { window.CONVOY_NET.now.send({ t: 'do', a: 'unlock', x: 'elk' }); });
   await until('a guest can open a campsite for everyone', async function () { return (await one.evaluate(function () { return CREW_GAME.world().found.elk === 1; })) && (await host.evaluate(function () { return CREW_GAME.world().found.elk === 1; })); });
 
   // The connection drops in the middle of a hand-over.
   await host.evaluate(function () { var w = CREW_GAME.world(), a = w.truck(1), t = w.truck(2), p = CREW_MAP.along(0, 14); [a, t].forEach(function (o) { o.x = p.x; o.y = p.y; o.warp++; o.gas = 60; }); for (var i = 0; i < 8; i++) { t.cargo.push(i % 2); w.count.made[i % 2]++; } });
-  await one.waitForTimeout(500); await one.evaluate(function () { CREW_NET.send({ t: 'do', a: 'give' }); }); await one.waitForTimeout(330); await one.context().close();
+  await one.waitForTimeout(500); await one.evaluate(function () { window.CONVOY_NET.now.send({ t: 'do', a: 'give' }); }); await one.waitForTimeout(330); await one.context().close();
   await until('the host notices', async function () { return !(await where(host, 2)); }, 25000); check(await whole(host), 'a connection lost halfway through a hand-over loses nothing');
   await host.evaluate(function () { CREW_GAME.world().up.grab = 1; CREW_GAME.world().changed(); });
   await until('the host can pick up what was left', async function () { return await host.evaluate(function () { var w = CREW_GAME.world(); return w.truck(1).cargo.length === w.stats.bed; }); }); await snap(host, 'dropped');
@@ -93,6 +93,8 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   var had = await host.evaluate(function () { return CREW_GAME.world().count.earned; }); await host.reload();
   check(await host.evaluate(function () { var w = CREW_GAME.world(); return w.trucks.length === 1 && w.tally().join() === w.count.made.join(); }) && had === await host.evaluate(function () { return CREW_GAME.world().count.earned; }), 'the host’s game is saved, whole');
   await until('guests are told', async function () { return /Lost the host|Waiting for the host/.test(await one.innerText('#note')); }, 25000); await snap(one, 'lost');
+  await until('and they’re back in when the host’s page is', async function () { return await one.evaluate(function () { return CREW_GAME.world().trucks.length >= 2; }) && await host.evaluate(function () { return CREW_GAME.world().trucks.length >= 2; }); }, 30000);
+  await host.close(); await until('a host who is gone for good is waited for', async function () { return await one.locator('#back').isVisible(); }, 30000);
   await one.click('#back'); check(await one.evaluate(function () { return CREW_GAME.state() === 'menu' && CREW_GAME.world().count.earned === 0; }), 'and go back to their own game, untouched');
   console.log(bad ? bad + ' problems' : 'all ok'); await b.close(); process.exit(bad ? 1 : 0);
 })();

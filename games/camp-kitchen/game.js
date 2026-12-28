@@ -103,7 +103,7 @@
     SOUND.wake(); fullScreen();
     if (state === 'paused' || peek) return resume();
     if (state === 'over' && performance.now() - endedAt < 700) return;
-    if (state === 'lobby') { if (room.on === 'lobby' && room.hosting && room.ready()) startCrew(); return; }
+    if (state === 'lobby') { if (room.on === 'lobby' && room.hosting && room.ready()) room.count(startCrew); return; }
     if (state === 'over' && net) { net = null; if (room.hosting) room.lobby(); else room.again(); return; }
     if (state === 'over' && two) { here(); return; }
     if (state !== 'playing') solo(cooks - 1);

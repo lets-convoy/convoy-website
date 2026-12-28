@@ -9,7 +9,6 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - `draw.js`: everything on the canvas
 - `game.js`: input, screens, camera and the frame loop, for one person and for several
 - `crew.js`: playing together: who is in which truck, how a run travels between devices, and how a guest runs ahead
-- `net.js`: connecting devices, copied from Mind the Gap, with `assets/peerjs.min.js` and its license
 - `share.js`, `sound.js`: adapted from Hold the Pass
 - `tests/`: see below
 
