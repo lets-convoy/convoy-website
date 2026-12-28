@@ -19,7 +19,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - **A flyover comes first.** It opens on the whole mountain, then goes down it, numbering the groups. A tap or Space skips it
 - **Aim, then let go.** After 30 seconds it goes by itself
 - **Steer it** across the hill on the way down. It's big, fast and heavy: it ploughs through side by sides and trees without slowing much, and takes a moment to turn, so start early. A red marker shows which boulder is yours, and it never slows to a stop before the bottom
-- **The first hit on each group plays in slow motion**, close up. A tap or Space skips it
+- **The first hit on each group plays in slow motion**, close up. If your boulder is in the picture you can carry on steering. If it isn't, it holds still until the camera is back. A tap or Space skips it
 - You get **one boulder**. The go ends when everything has stopped moving
 - The mountain is steep open hillside, with a river down the middle and hills to either side. Rocks run off the hills and settle toward the river
 - **Loose rocks** sit in stacks and scattered about. Hit one hard enough and it starts rolling, and can start more

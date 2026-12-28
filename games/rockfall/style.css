@@ -74,8 +74,8 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
 #keys, .pad { margin-top: 0.8rem; font-size: 1rem; line-height: 1.7; }
 .touching #keys { display: none; }
 .menu #mini, .rolling #t-go, .watching #touch { display: none; }
-/* The slow motion shot has the screen to itself */
-.slow #mini, .slow #touch { visibility: hidden; }
+/* The slow motion shot has the screen to itself, but you keep your arrows if your boulder is in it */
+.slow #mini, .slow.away #touch { visibility: hidden; }
 @media (max-width: 420px) {
   #damage b { font-size: 1.625rem; } #damage { min-width: 0; }
   #mini { top: calc(var(--top) + 3.5rem); width: 108px; }
