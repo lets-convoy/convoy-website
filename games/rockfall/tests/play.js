@@ -55,16 +55,18 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     // Then you steer it
     const vx = await p.evaluate(() => ROCKFALL_GAME.sim.ball.vx);
     if (touch) await p.locator('#t-right').dispatchEvent('pointerdown', { pointerId: 7 }); else await p.keyboard.down('KeyD');
-    await p.waitForTimeout(700); await shot('steering');
+    // It can't be steered in the air, and how long that lasts in real time depends on how fast this computer draws
+    await p.waitForFunction(v => ROCKFALL_GAME.sim.ball.vx > v + 1, vx, { timeout: 15000 }).catch(() => {}); await shot('steering');
     check(await p.evaluate(v => ROCKFALL_GAME.sim.ball.vx > v + 1, vx), name + ': the ' + (touch ? 'button' : 'key') + ' steers it');
     check(await p.evaluate(() => document.getElementById('yours').getBoundingClientRect().width > 0), name + ': yours is marked');
     if (touch) await p.locator('#t-right').dispatchEvent('pointerup', { pointerId: 7 }); else await p.keyboard.up('KeyD');
-    // The first hit on a group gets a slow motion shot, which a tap or Space skips
-    await p.evaluate(() => { const g = ROCKFALL_GAME, a = g.sim; for (let i = 0; i < 2000 && !a.hits && !a.over; i++) { const n = a.groups.find(q => !q.hit && !q.secret && q.z < a.ball.z - 6); if (n) a.ball.x += Math.max(-1, Math.min(1, n.x - a.ball.x)); g.step(1); } });
+    // The first hit on a group gets a slow motion shot if your boulder is there, which a tap or Space skips
+    // Put the boulder just above the next group, so it's the one that hits them
+    await p.evaluate(() => { const a = ROCKFALL_GAME.sim, c = a.groups.find(q => !q.hit && !q.secret && q.z < a.ball.z - 30).cars[0], b = a.ball; Object.assign(b, { x: c.x, z: c.z + 9, y: ROCKFALL.height(a.g, c.x, c.z + 9) + b.r, vx: 0, vz: -35, vy: 0, air: false }); });
     await p.waitForFunction(() => document.getElementById('game').classList.contains('slow'), null, { timeout: 20000 }).catch(() => {});
     await p.waitForTimeout(700); await shot('slow');
     check(await p.evaluate(() => document.getElementById('game').classList.contains('slow')), name + ': a group hit plays in slow motion');
-    check(await p.evaluate(() => document.getElementById('yours').getBoundingClientRect().width === 0), name + ': with nothing over it');
+    if (touch) check(await p.evaluate(() => getComputedStyle(document.getElementById('t-right')).visibility === 'visible'), name + ': and you keep your arrows');
     if (touch) await p.locator('#view').dispatchEvent('pointerdown', { pointerId: 9 }); else await p.keyboard.press('Space');
     await p.waitForTimeout(400);
     await p.evaluate(() => ROCKFALL_GAME.step(60)); await p.waitForTimeout(500); await shot('rolling');
@@ -86,6 +88,18 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     check(!errors.length, name + ': no errors ' + errors.slice(0, 3).join(' | '));
     await browser.close();
   }
+
+  // A crash somewhere else is shown again, with the game stopped where it was
+  browser = await launch();
+  const r = await browser.newPage(); await r.goto(url); await r.waitForTimeout(400);
+  await r.click('#again'); await r.waitForTimeout(700); await r.keyboard.press('Space'); await r.waitForTimeout(700); await r.keyboard.press('Space');
+  check(await r.waitForFunction(() => ROCKFALL_GAME.replay, null, { timeout: 120000 }).then(() => true, () => false), 'a crash you weren’t in gets a replay');
+  const now = () => r.evaluate(() => [ROCKFALL_GAME.sim.t, ROCKFALL_GAME.sim.ball.x, ROCKFALL_GAME.sim.ball.z].join());
+  const stopped = await now(); await r.waitForTimeout(700);
+  check(await r.evaluate(() => !document.getElementById('replay').hidden) && await now() === stopped, 'it says so, and the game waits');
+  await r.keyboard.press('Space'); await r.waitForFunction(() => !ROCKFALL_GAME.replay, null, { timeout: 30000 }).catch(() => {}); await r.waitForTimeout(500);
+  check(await r.evaluate(() => !ROCKFALL_GAME.replay && document.getElementById('replay').hidden) && await now() !== stopped, 'Space skips it, and the game goes on');
+  await browser.close();
 
   // Every mountain, and a controller
   browser = await launch();

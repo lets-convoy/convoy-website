@@ -86,7 +86,8 @@ window.CONVOY_GAMES = [
     folder: 'rockfall',
     online: 4,
     name: 'Rockfall',
-    about: 'One boulder, five passes and a new mountain every day. Steer it down and watch the avalanche catch the side by sides tearing up the mountain. For 1 to 4 people, taking turns or online.',
+    about: 'One boulder, eleven packs of mountains and a new one every day. Steer it down and watch the avalanche catch the side by sides tearing up the mountain. For 1 to 4 people, taking turns or online.',
     best: ['rockfall-best2-ophir', 'rockfall-best2-engineer', 'rockfall-best2-imogene', 'rockfall-best2-blackbear', 'rockfall-best2-poughkeepsie']
+      .concat('cottonwood staircase wetsock nosebleed regret brakegrade soggyboot quickbottom blackcanyon pancake potatosalad scorpion mustache mirrorlake coldcoffee cinderhills devilsgarden craterrim glamis echogullet grumbler lanternoil elephanthill longcanyon fins poisonspider slateriver redcone hagerman medano rubicon dusy'.split(' ').map(function (m) { return 'rockfall-best2-' + m; }))
   }
 ];

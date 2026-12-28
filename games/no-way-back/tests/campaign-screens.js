@@ -7,7 +7,7 @@ const done = n => Object.fromEntries(PATH.slice(0, n).map((id, i) => [id, i % 5 
 const SIZES = { desktop: [1280, 800], tablet: [820, 1180], phone: [390, 760, 1], side: [760, 390, 1], small: [320, 568, 1], smallside: [568, 320, 1] };
 (async () => {
   const web = http.createServer((q, r) => { const f = path.join(root, q.url.split('?')[0]); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); }), sent = [];
-  await new Promise(g => web.listen(0, g)); const home = 'http://localhost:' + web.address().port + '/games/no-way-back/index.html', b = await chromium.launch();
+  await new Promise(g => web.listen(0, g)); const home = 'http://localhost:' + web.address().port + '/games/no-way-back/index.html', b = await chromium.launch(process.env.GPU ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : {});
   const open = async (words, o = {}) => {
     const z = o.size || SIZES.desktop, c = await b.newContext({ viewport: { width: z[0], height: z[1] }, hasTouch: !!z[2], isMobile: !!z[2] }), p = await c.newPage(); p.setDefaultTimeout(60000); p.on('pageerror', e => check(false, words + ' error: ' + e.stack)); await p.clock.install();
     await p.addInitScript(a => { window.CONVOY_PLAY_SERVER = 'http://localhost:1'; if (a.blocked) Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }); else if (!localStorage.getItem('hot-seat-campaign') && a.done) { localStorage.setItem('hot-seat-campaign', JSON.stringify(a.done)); localStorage.setItem('hot-seat-race-times', JSON.stringify(a.times)); } }, { blocked: o.blocked, done: o.done && done(o.done), times: times(o.done || 0) });

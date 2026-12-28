@@ -21,6 +21,7 @@
   var DX = [1, 0, -1, 0], DY = [0, 1, 0, -1]; // Headings: right along the map, forward, left, back.
   var ORDERS = [40, 60, 80], REWARD = 2, PROMOTED = 3, LOADS = 4; // What a finished project asks for, the trucks it gives, and the gravel that comes with muddy land.
   var MARK = { F: 'timber', R: 'stone', O: 'ore', S: 'sand', C: 'clay', W: 'wheat' };
+  var WALLS = { bridge: '~', pass: '^' }; // What a project that leads somewhere gets across.
   // What a bridge of your own takes, how much more each one costs than the last, and the most water it can cross.
   var CROSSING_COST = { stone: 20, plank: 20, steel: 10 }, DEARER = 0.25, WIDEST = 3;
   var SPOT = { x: 'crossing', b: 'site', F: 'forest', R: 'rock', O: 'seam', S: 'dune', C: 'clay', W: 'field', P: 'pad', B: 'site' };
@@ -116,13 +117,14 @@
     s.site = s.sites[now];
     s.region.tiles.forEach(function (t, i) {
       if (i > now) return;
-      if (t.project === 'bridge' && i < now) {
+      var wall = WALLS[t.project];
+      if (wall && i < now) {
         if (s.spans.some(function (p) { return p.i === i; })) return;
         var c = s.sites[i], line = [c], on = t.down ? s.W : -s.W;
         if (s.buildings[c]) { var left = s.buildings[c].stock; Object.keys(left).forEach(function (g) { s.scrapped[g] += left[g]; }); delete s.buildings[c]; }
-        while (s.ground[c + on] === '~') line.push(c += on);
+        while (s.ground[c + on] === wall) line.push(c += on);
         s.ground = s.ground.split('').map(function (g, n) { return line.indexOf(n) >= 0 ? '.' : g; }).join('');
-        line.slice(1).forEach(function (n) { s.decks[n] = i + 1; });
+        if (wall === '~') line.slice(1).forEach(function (n) { s.decks[n] = i + 1; });
         line.push(c + on);
         s.spans.push({ i: i, cells: line, d: t.down ? 1 : 3 });
       } else {
@@ -188,7 +190,7 @@
   };
   // One thing is built. Its trucks are free, and the next tile opens. Cells can have new numbers after this.
   P.advance = function (cell) {
-    var s = this, i = s.siteOf(cell), bridge = s.region.tiles[i].project === 'bridge';
+    var s = this, i = s.siteOf(cell), bridge = !!WALLS[s.region.tiles[i].project];
     s.crew = s.hauls.filter(function (h) { return h.to === cell && s.count(h); }).map(function (h) { return { from: h.from, good: h.good, n: s.count(h) }; }); s.sent = [];
     s.trucks.slice().forEach(function (t) {
       if (t.to !== cell) return;
@@ -772,7 +774,7 @@
       var road = ring.filter(function (r) { return r.cur; });
       if (!road.length) return;
       // One in a yard can be part of it by being next in line. It holds nothing, so the others stop waiting for it.
-      if (!ring.every(function (r) { return r.sq; })) {
+      if (!ring.every(function (r) { return r.cur && r.sq; })) {
         ring.forEach(function (r) { r.sq = !!r.cur; r.clear = 0; });
         s.events.push({ type: 'gridlock', cell: road[0].cur.c, count: ring.length });
         return;

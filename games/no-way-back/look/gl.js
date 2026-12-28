@@ -88,7 +88,7 @@ window.HOT_GL = (function () {
     ' float d = distance(w, uEye);' +
     ' if (uNight > 0.0 && glow < 0.5) { float l = 0.0; for (int i = 0; i < 6; i++) { vec3 to = w - uLamp[i]; float far = length(to), a = dot(to / max(far, 0.01), uBeam[i]);' +
     '   float cone = smoothstep(0.885, 0.9, a) * 0.8 + smoothstep(0.6, 0.95, a) * 0.2; l = max(l, cone * clamp(1.18 - far / 85.0, 0.0, 1.0)); }' +
-    '   c = mix(c * vec3(0.13, 0.18, 0.24), c, clamp(l, 0.0, 1.0)); }' +
+    '   c = mix(c, mix(c * vec3(0.13, 0.18, 0.24), c, clamp(l, 0.0, 1.0)), uNight); }' +
     ' float h = clamp((d - uFar.x) / uFar.y, 0.0, 1.0); h = floor(h * uFar.z + 0.5) / uFar.z; return mix(c, mix(uHaze.rgb, uMid.rgb, uMid.a * (1.0 - h)), h * uHaze.a); }';
   var SOLID = ['attribute vec3 aAt; attribute vec3 aFace; attribute vec3 aSoft; attribute vec4 aColor; uniform mat4 uSee; uniform mat4 uAt; uniform vec4 uLine; uniform vec2 uPixel; uniform vec3 uSun;' +
     'varying vec4 vColor; varying vec3 vWorld; void main() { vec4 w = uAt * vec4(aAt, 1.0); vWorld = w.xyz; gl_Position = uSee * w; vec3 n = normalize(mat3(uAt[0].xyz, uAt[1].xyz, uAt[2].xyz) * aFace);' +
@@ -310,15 +310,22 @@ window.HOT_GL = (function () {
     };
     R.whole = function () { masked = false; };
     R.nearer = function () { gl.clear(gl.DEPTH_BUFFER_BIT); }; // What comes next is in front of everything
-    R.night = function (is) { night = is ? 1 : 0; };
+    R.night = function (is) { night = +is; }; // Or part of the way there
+    R.send = send; // Ahead of time, so it isn't all done when it's first seen
     // The sky waits for the first solid things, which say where the eye is, and so how much cloud is in front of it
-    R.flat = function (mesh, see) { sky = { mesh: mesh, see: see }; air = mesh.air || null; };
+    // next: another sky, `much` of the way in
+    R.flat = function (mesh, see, next, much) { sky = { mesh: mesh, see: see, next: next, much: much || 0 }; air = mesh.air || null; if (next && much > 0) { var a = mesh.air, b = next.air; air = !a && !b ? null : function (eye) { var w = much < 0.5 ? a && a(eye) : b && b(eye), k = Math.abs(1 - 2 * much); if (!w) return { amount: 0, sky: 0, color: '#000000', from: 1, over: 1, steps: 6 }; var o = {}; Object.keys(w).forEach(function (n) { o[n] = w[n]; }); o.amount *= k; o.sky *= k; return o; }; } };
     function backdrop(eye) {
-      var mesh = sky.mesh, see = sky.see, w = air && air(eye), c = rgb(w ? w.color : '#000000'); sky = null;
-      use(flat, 2); gl.uniform4f(flat.u.uMist, c[0] / 255, c[1] / 255, c[2] / 255, w ? w.sky : 0); if (mesh.life !== life) { mesh.buffer = gl.createBuffer(); mesh.life = life; gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer); gl.bufferData(gl.ARRAY_BUFFER, mesh.data, gl.STATIC_DRAW); } else gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
-      gl.uniformMatrix4fv(flat.u.uSee, false, see); gl.vertexAttribPointer(flat.a.aAt, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(flat.a.aColor, 3, gl.FLOAT, false, 24, 12);
-      if (masked) gl.depthMask(false); else gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLES, 0, mesh.count); if (masked) gl.depthMask(true); else gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); R.draws++;
-    };
+      var up = sky, w = air && air(eye), c = rgb(w ? w.color : '#000000'); sky = null;
+      use(flat, 2); gl.uniform4f(flat.u.uMist, c[0] / 255, c[1] / 255, c[2] / 255, w ? w.sky : 0); gl.uniformMatrix4fv(flat.u.uSee, false, up.see);
+      if (masked) gl.depthMask(false); else gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+      one(up.mesh); if (up.next && up.much > 0) { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, up.much); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); one(up.next); gl.disable(gl.BLEND); }
+      if (masked) gl.depthMask(true); else gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
+      function one(mesh) {
+        if (mesh.life !== life) { mesh.buffer = gl.createBuffer(); mesh.life = life; gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer); gl.bufferData(gl.ARRAY_BUFFER, mesh.data, gl.STATIC_DRAW); } else gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
+        gl.vertexAttribPointer(flat.a.aAt, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(flat.a.aColor, 3, gl.FLOAT, false, 24, 12); gl.drawArrays(gl.TRIANGLES, 0, mesh.count); R.draws++;
+      }
+    }
     // items: [{ mesh, at, line: false for ground and water }]. v: what camera() in draw.js makes.
     R.solid = function (items, v) {
       if (sky) backdrop(v.eye);

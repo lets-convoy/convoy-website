@@ -9,17 +9,18 @@ For 1 to 4 people, taking turns on one device or online, each on their own.
 Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browser. The 3D is our own small renderer in `../../assets/3d/`, which No Way Back uses too.
 
 - `sim.js`: the rules, with no drawing in them. The boulder, the rocks, the trees, what a wreck is worth and each mountain are the tables at the top
+- `packs.js`: the map packs, each mountain made by `daily.js`'s generator from a number
 - `daily.js`: Today's Mountain, made from a number. `days.js` has the number for each date
 - `land.js`: real heights around each pass, used for the mountain far to either side ([where it came from](../../track-credits.md#rockfalls-mountains))
 - `draw.js`: the mountain, the boulder, the river and trail, the dirt bikes, four-wheelers and side by sides, and what comes off them
-- `game.js`: input, screens, turns, playing online and the frame loop. `sound.js`: what you hear
+- `game.js`: input, screens, turns, playing online and the frame loop. `replay.js`: the tape of the last few seconds that replays play from. `sound.js`: what you hear
 
 ## The rules
 
 - **A flyover comes first.** It opens on the whole mountain, then goes down it, numbering the groups. A tap or Space skips it
 - **Aim, then let go.** After 30 seconds it goes by itself
 - **Steer it** across the hill on the way down. It's big, fast and heavy: it ploughs through side by sides and trees without slowing much, and takes a moment to turn, so start early. A red marker shows which boulder is yours, and it never slows to a stop before the bottom
-- **The first hit on each group plays in slow motion**, close up. If your boulder is in the picture you can carry on steering. If it isn't, it holds still until the camera is back. A tap or Space skips it
+- **The first hit on each group gets a close up.** If your boulder is there, it's in slow motion and you carry on steering. If it isn't, the crash happens first, then the game stops, the camera flies over as time winds back, plays it, and flies back to the boulder where you left it. A tap or Space skips either
 - You get **one boulder**. The go ends when everything has stopped moving
 - The mountain is steep open hillside, with a river down the middle and hills to either side. Rocks run off the hills and settle toward the river
 - **Loose rocks** sit in stacks and scattered about. Hit one hard enough and it starts rolling, and can start more
@@ -40,6 +41,14 @@ To change a mountain, edit its `hills`, `nests` (stacks of rocks), `woods`, `cra
 | Imogene Pass | Thick pine woods, and a couple of crags |
 | Black Bear Pass | Snow and knuckled hills |
 | Poughkeepsie Gulch | Red rock, and a river that won't sit still, so neither will your line |
+
+## Map packs
+
+Eleven packs, picked with the arrows above the mountains. All are open from the start.
+
+The first is The San Juans, the five passes above. The other ten follow [No Way Back's circuits](../no-way-back/README.md#the-circuits), with a mountain for each stage: Home Roads, High Country, High Water, Big Air, Deep Winter, Fire Mountain, The Long Haul, Canyon Country, Snow Line, and Granite and Sand. The San Juans stands in for that circuit, and The Scenic Route is left out, so it stays a secret.
+
+A pack mountain is the same rules with its own look and mix of pieces: how many trees, crags, drums and hills, how the river swings, and how far rocks roll. The lava, the ice and the falling snow are only looks. `packs.js` lists them, and `daily.js` explains what can be changed. **After adding or changing one, run `node tests/packs.js make`,** which finds it a number that can be beaten. Don't change one that's live, or its scores stop being fair.
 
 ## Today's Mountain
 
@@ -71,10 +80,11 @@ The host says whose turn it is. A turn is skipped after 20 seconds with no moves
 
 ## Scores
 
-Each pass has its own high score table, for the most damage, and each day's mountain has one of its own.
+Each mountain has its own high score table, for the most damage, and each day's mountain has one of its own.
 
 ## Tests
 
+- `node tests/packs.js`: checks every pack mountain can be beaten
 - `node tests/daily.js`: checks the next month of Today's Mountain still passes, and warns when the list runs short
 - `node tests/bot.js`: scripted players in plain Node, for tuning. One only aims, and one also steers. The steering one is simple, so it can miss a group or two on the harder mountains, but each mountain should still have a run that catches all seven
 - `node tests/play.js [folder for screenshots]`: the real page at seven sizes, with keys, touch and a controller
