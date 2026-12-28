@@ -1,6 +1,20 @@
 # Camp Kitchen
 
-Trucks roll into camp hungry, and each has its own patience. You're the cook: run between the crates, the board, the creek, the grill and the wash tub, carry one thing at a time, and do each job by hand. Five trucks left hungry ends the evening. Twenty-four trucks, in eight convoys, finish it.
+Trucks roll into camp hungry, and each has its own patience. You're the cook: run between the crates, the board, the creek, the grill and the wash tub, carry one thing at a time, and do each job by hand. Five trucks left hungry ends the evening. Thirty-nine trucks, in thirteen levels of three, finish it.
+
+Each level is a round at a camp of its own. When its trucks have gone, the clock stops on a screen that says how it went and what's next, and "Drive on" moves camp. The grill starts empty, but dirty plates and the trash come with you. The score and the hungry count come along. Online, the host drives on, or it happens by itself after 15 seconds.
+
+## The high country
+
+Levels 1 to 8 are the low camp. From level 9 the count of hungry trucks starts again, so anyone who gets that far gets a real go at what's up there. Each level brings one new thing and its own country:
+
+| Level | New |
+| --- | --- |
+| 9, Engineer Pass | **Steaks:** flip each one halfway, or it burns. The flip works with something in your other hand. |
+| 10, Ophir Pass | **Snow:** the fire burns down much faster. |
+| 11, Poison Spider | **Side-by-sides** cut through camp. Headlights and tracks show first. They flatten a cook and scare off raccoons. |
+| 12, Holy Cross | **Chili:** one pot on one burner fills three bowls. |
+| 13, Pritchett Canyon | **Lights out:** only the fire, lanterns and headlights light the camp. Everything from before, too. |
 
 - **Trucks:** jeeps are in a hurry, pickups are in between, and wagons wait longest but order two dishes.
 - **Burners:** with food in your hands, the free burners light up. A tap on the flames puts it on the burner above, so food never goes in the fire.
@@ -8,7 +22,7 @@ Trucks roll into camp hungry, and each has its own patience. You're the cook: ru
 - **Raw food:** food comes off the grill as it is. Lift it early and it cools down. Serve it raw and the driver spits it out and loses patience.
 - **Trouble:** the fire burns down, and raccoons steal cooked food. Sparks that set stations on fire are written but switched off at the top of `sim.js`.
 - **Wind:** a bonus, not trouble. Every spot on the grill cooks alike, and raw food cooks up to half as fast again at the end the wind blows to. It never burns anything sooner.
-- **Crew:** 1 to 4 cooks, and trucks are less patient with more of them. Cook alone, with a computer helper, with a controller each on one screen, with two on one keyboard, or online.
+- **Crew:** 1 to 4 cooks, and trucks are less patient with more of them (a little less so up high for 3 or 4). Cook alone, with a computer helper, with a controller each on one screen, with two on one keyboard, or online.
 
 ## Controllers
 

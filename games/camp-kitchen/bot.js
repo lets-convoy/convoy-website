@@ -14,6 +14,10 @@ window.KITCHEN_BOT = (function () {
     function spot() { var best = null; s.grill.forEach(function (g, i) { if (!g && !taken('grill', i) && (!best || s.heat(i) > s.heat(best.i))) best = { type: 'grill', i: i }; }); return best; }
     function carried(food) { return others.filter(function (o) { return o.hand && o.hand.food === food; }).length; }
 
+    // A steak that wants turning can't wait
+    var flip = s.grill.findIndex(function (g, i) { return s.unflipped(i) && !taken('grill', i); });
+    if (flip >= 0 && skill.flip !== false) return { type: 'grill', i: flip };
+
     if (h) {
       if (h.kind === 'log') return { type: 'fire' };
       if (h.kind === 'dirty') return { type: 'wash' };
@@ -42,9 +46,10 @@ window.KITCHEN_BOT = (function () {
     if (s.grill.some(function (g) { return !g; })) {
       var need = []; trucks.forEach(function (i) { s.slots[i].truck.orders.forEach(function (o) { if (!o.done) need.push(o.food); }); });
       s.slots.forEach(function (x) { if (x.truck && x.truck.state === 'arriving') x.truck.orders.forEach(function (o) { need.push(o.food); }); });
-      if (skill.ahead !== false) s.queue.slice(0, 2).forEach(function (t) { t.orders.forEach(function (o) { if (s.menu().indexOf(o.food) >= 0) need.push(o.food); }); });
-      s.grill.forEach(function (g) { if (g && s.stage(g) !== 'burnt') { var at = need.indexOf(g.food); if (at >= 0) need.splice(at, 1); } });
-      others.forEach(function (o) { o.plan.forEach(function (t) { var f = t.type === 'creek' ? 'trout' : t.type, at = need.indexOf(f); if (at >= 0) need.splice(at, 1); }); });
+      if (skill.ahead !== false) s.queue.slice(0, 2).filter(function (t) { return t.convoy <= s.convoy; }).forEach(function (t) { t.orders.forEach(function (o) { if (s.menu().indexOf(o.food) >= 0) need.push(o.food); }); });
+      function covered(f, n) { for (var i = 0; i < n; i++) { var at = need.indexOf(f); if (at >= 0) need.splice(at, 1); } }
+      s.grill.forEach(function (g) { if (g && s.stage(g) !== 'burnt') covered(g.food, g.n || 1); });
+      others.forEach(function (o) { o.plan.forEach(function (t) { var f = t.type === 'creek' ? 'trout' : t.type; if (FOODS[f]) covered(f, FOODS[f].bowls || 1); }); });
       need = need.filter(function (f, i) { return i >= carried(f) || need.indexOf(f) !== i; });
       if (need.length) return { type: FOODS[need[0]].from };
     }

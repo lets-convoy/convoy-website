@@ -163,7 +163,7 @@ window.CONVOY_GL = (function () {
       gl.disable(gl.STENCIL_TEST); v.line = line;
     };
     // list: [{ x, y, z, r, color, a }]
-    var room = null, CORNERS = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1];
+    var room = null, CORNERS = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1], ORDER = [0, 1, 2, 0, 2, 3];
     R.puffs = function (list, v) {
       if (!list.length) return;
       var n = list.length * 6, i, j; if (!room || room.byteLength < n * 28) room = new ArrayBuffer(Math.max(n, 600) * 28); var f = new Float32Array(room), b = new Uint8Array(room);
@@ -171,6 +171,26 @@ window.CONVOY_GL = (function () {
       use(puff, 3); world(puff, v); gl.uniform3fv(puff.u.uRight, v.right); gl.uniform3fv(puff.u.uUp, v.up); gl.bindBuffer(gl.ARRAY_BUFFER, puffs); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(room, 0, n * 28), gl.DYNAMIC_DRAW);
       gl.vertexAttribPointer(puff.a.aAt, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(puff.a.aCorner, 2, gl.FLOAT, false, 28, 16); gl.vertexAttribPointer(puff.a.aColor, 4, gl.UNSIGNED_BYTE, true, 28, 24);
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLES, 0, n); gl.enable(gl.CULL_FACE); gl.depthMask(true); gl.disable(gl.BLEND); R.draws++;
+    };
+    // Flat marks lying on the ground, see-through: shadows and tire tracks. flats(n) has room for n of them, and lay() draws them all at once.
+    // set(i, corners, color, a, round): corners is four points in turn, [x, y, z] x4. round: an oval that fills them. Without corners, it's gone.
+    R.flats = function (n) {
+      var data = new ArrayBuffer(n * 168), f = new Float32Array(data), b = new Uint8Array(data), T = { n: n, data: data, from: n, to: 0, any: false };
+      T.set = function (i, at, color, a, round) {
+        T.from = Math.min(T.from, i); T.to = Math.max(T.to, i + 1); if (!at) { f.fill(0, i * 42, i * 42 + 42); return; } T.any = true;
+        for (var c = rgb(color), j = 0; j < 6; j++) { var k = i * 6 + j, p = ORDER[j]; f[k * 7] = at[p * 3]; f[k * 7 + 1] = at[p * 3 + 1]; f[k * 7 + 2] = at[p * 3 + 2]; f[k * 7 + 3] = 0; f[k * 7 + 4] = round ? CORNERS[j * 2] : 0; f[k * 7 + 5] = round ? CORNERS[j * 2 + 1] : 0; b[k * 28 + 24] = c[0]; b[k * 28 + 25] = c[1]; b[k * 28 + 26] = c[2]; b[k * 28 + 27] = Math.round(a * 255); }
+      };
+      T.clear = function () { f.fill(0); T.from = 0; T.to = n; T.any = false; };
+      return T;
+    };
+    R.lay = function (T, v) {
+      if (!T.any) return; use(puff, 3); world(puff, v); gl.uniform3fv(puff.u.uRight, v.right); gl.uniform3fv(puff.u.uUp, v.up);
+      if (T.life !== life) { T.buffer = gl.createBuffer(); T.life = life; gl.bindBuffer(gl.ARRAY_BUFFER, T.buffer); gl.bufferData(gl.ARRAY_BUFFER, T.data, gl.DYNAMIC_DRAW); }
+      else { gl.bindBuffer(gl.ARRAY_BUFFER, T.buffer); if (T.to > T.from) gl.bufferSubData(gl.ARRAY_BUFFER, T.from * 168, new Uint8Array(T.data, T.from * 168, (T.to - T.from) * 168)); }
+      T.from = T.n; T.to = 0;
+      gl.vertexAttribPointer(puff.a.aAt, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(puff.a.aCorner, 2, gl.FLOAT, false, 28, 16); gl.vertexAttribPointer(puff.a.aColor, 4, gl.UNSIGNED_BYTE, true, 28, 24);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2);
+      gl.drawArrays(gl.TRIANGLES, 0, T.n * 6); gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.CULL_FACE); gl.depthMask(true); gl.disable(gl.BLEND); R.draws++;
     };
     R.free = function (mesh) { if (mesh.life === life && mesh.buffer) gl.deleteBuffer(mesh.buffer); mesh.life = 0; };
     return R;
