@@ -66,7 +66,10 @@ With a mouse or a finger, press and drag. Two fingers move and zoom, and so does
 | `near.js` | The rules for neighbors: who makes what, depots, requests, the trading post and the railway |
 | `team.js` | Everything online: both ways to play, the clock, pausing, saving, and people leaving and coming back. How it stays in step is explained at the top |
 
-- **Neighbors:** a map each. Only one can make steel, one planks and one glass, so they trade through depots at the border. Asking for 20 of something brings people and a truck to both maps. Once everyone has finished a project, each builds a part of a railway.
+- **Neighbors:** a map each, trading through depots at the border. Only Ochre Gorge can make steel and engines, only Frostpine Pass planks and bricks, and only Lantern Bay glass and bread. Asking for 20 of something brings people and a truck to both maps. Once everyone has finished a project, each builds a part of a railway.
+  - The second goods come in from the fifth project, each to a new depot. From then on a stage takes one good from each neighbor, and the next stage takes their other ones.
+  - It ends when every map that's played has built its grand project, the thirteenth. The list of people shows how far each one is.
+  - Nobody waits for a neighbor. The trading post sends slowly, and faster to someone whose neighbor is away, two projects behind, can't make the good yet, or has left a depot nearly empty.
 - **Shared map:** everyone builds on one map and shares its trucks. Undo takes back only what you did yourself.
 - Anyone can pause, and it stops for everyone. This is what the owner wants here, unlike in other games.
 - When someone leaves, everyone waits. In Neighbors the others can go on, and that person's trucks keep driving.

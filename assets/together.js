@@ -106,7 +106,7 @@ window.CONVOY_NET = (function () {
     c.on('data', function (m) {
       if (c.gone || !m || typeof m !== 'object') return;
       c.heard = Date.now();
-      if (m.t === 'beat') { if (!hosting && window.CONVOY_RADIO) window.CONVOY_RADIO.hear(m.radio); if (c.aside !== !!m.aside) { c.aside = !!m.aside; call('aside', c.peer, c.aside); } return; }
+      if (m.t === 'beat') { if (!hosting && m.radio !== undefined && window.CONVOY_RADIO) window.CONVOY_RADIO.hear(m.radio); if (c.aside !== !!m.aside) { c.aside = !!m.aside; call('aside', c.peer, c.aside); } return; }
       if (hosting && !c.welcome) {
         var who = String(m.key || c.peer).slice(0, 60);
         if (m.t === 'hello' && m.game !== GAME) { put(c, { t: 'no', why: 'elsewhere', game: GAME }); c.gone = true; conns = conns.filter(function (o) { return o !== c; }); setTimeout(function () { c.close(); }, 1000); return; }
@@ -138,23 +138,23 @@ window.CONVOY_NET = (function () {
   function host(handlers, was) {
     hosting = true; var tries = 0;
     begin(handlers, was && was.code, function open(mine) {
-      var back = was; code = was ? was.code : ''; token = was ? was.token : Math.random().toString(36).slice(2);
+      var last = was; code = was ? was.code : ''; token = was ? was.token : Math.random().toString(36).slice(2);
       if (!code) code = place.letters[Math.floor(Math.random() * place.letters.length)];
       while (code.length < 6) code += LETTERS[Math.floor(Math.random() * LETTERS.length)];
       peer = new window.Peer(PREFIX + code, options({ token: token })); // The token is how the service knows it's us coming back.
       var up = false, own = peer;
       // Friends are waiting on a code we already have, so give a busy service a few chances before changing it.
-      function shaky() { if (mine !== live || up) return; if (!back || ++tries > 6) { stuck(); return; } clearTimeout(slow); own.destroy(); setTimeout(function () { if (mine === live) open(mine); }, 2000); }
+      function shaky() { if (mine !== live || up) return; if (!last || ++tries > 6) { stuck(); return; } clearTimeout(slow); own.destroy(); setTimeout(function () { if (mine === live) open(mine); }, 2000); }
       // If our server isn't working, start again on the public service, with a new code.
       function stuck() { clearTimeout(slow); if (mine !== live || up) return; if (!place.ours) { call('lost', 'service'); return; } own.destroy(); was = null; SERVER.meet('', true).then(function (p) { if (mine !== live) return; place = p; open(mine); }); }
       var slow = setTimeout(stuck, place.ours ? 6000 : 15000);
-      peer.on('open', function () { clearTimeout(slow); if (mine !== live || up) return; up = true; keep({ code: code, token: token, at: Date.now(), barred: back && Array.isArray(back.barred) ? back.barred : [] }); watch(); call('ready', code); });
+      peer.on('open', function () { clearTimeout(slow); if (mine !== live || up) return; up = true; keep({ code: code, token: token, at: Date.now(), barred: last && Array.isArray(last.barred) ? last.barred : [] }); watch(); call('ready', code); });
       peer.on('connection', function (c) { if (mine !== live) return; conns.push(c); wire(c); });
       peer.on('disconnected', function () { if (mine === live && up) setTimeout(back, 1500); });
       peer.on('error', function (e) {
         if (mine !== live || own !== peer) return;
         // The service may take a moment to notice that our last page has gone. Friends are waiting on this code, so don't give it up at once.
-        if (e.type === 'unavailable-id' && !up) { clearTimeout(slow); own.destroy(); if (back && ++tries < 6) setTimeout(function () { if (mine === live) open(mine); }, 1000); else { was = null; open(mine); } return; }
+        if (e.type === 'unavailable-id' && !up) { clearTimeout(slow); own.destroy(); if (last && ++tries < 6) setTimeout(function () { if (mine === live) open(mine); }, 1000); else { was = null; open(mine); } return; }
         if (!up) shaky();
       });
     });

@@ -82,7 +82,15 @@ To add it to a game:
 
 ### Laura Radio
 
-Every Volume window has a **Laura Radio** button, which swaps the game's music for Spotify. Paste the link to a Spotify Jam and the game's music stops. It works like a friend's car radio: online, the host's link goes to the people in their game and nobody else (though one of them could pass it on), and a small button at the top of the lobby and pause screens tells them it's on. The game never plays Spotify itself or uses its API, because [Spotify's rules](https://developer.spotify.com/policy) don't allow that in a game. Joining a Jam from somewhere else takes Spotify Premium.
+Every Volume window has a **Laura Radio** button, which swaps the game's music for Spotify. Paste the link to a Spotify Jam and the game's music stops. It works like a friend's car radio: online, the host's link goes to the people in their game and nobody else (though one of them could pass it on), and a small button at the top of the lobby and pause screens tells them it's on. With a Jam, the game never plays Spotify itself or uses its API, because [Spotify's rules](https://developer.spotify.com/policy) don't allow that in a game. Joining a Jam from somewhere else takes Spotify Premium.
+
+The same box takes a share link from a [Soundspan](https://github.com/soundspan/soundspan) server, and this one the game plays itself. The host makes the link in Soundspan (for a playlist, an album or a song), pastes it, and picks what plays. Friends press **Tune in** and hear the same song at about the same place. Nobody's password goes near the game, but anyone with the link can play and download those songs, so give it an end date in Soundspan.
+
+The server has to use `https` and allow this site: set `ALLOWED_ORIGINS` to include `https://letsconvoy.dev` (keep whatever is already listed) and restart it. Never put a real server address or share link in this repo.
+
+Friends who meet on the front page get a **Laura Radio** button there too, in Play together. Whatever the host puts on stays on as the group goes from game to game. A Jam carries on by itself. A station picks up where it was, though a phone may want one tap after a new page.
+
+While the radio is on, the sound button in each game shows a radio instead of a speaker. That works for a button with the id `mute` (or `game-mute`) and an `svg` inside it.
 
 It needs nothing from a game that has the Volume window: `together.js` sends the link with its heartbeat. `node assets/tests/radio.js` checks it.
 

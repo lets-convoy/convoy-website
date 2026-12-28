@@ -17,30 +17,121 @@
 // so this only passes on the link to a Spotify Jam. Spotify does the playing, in its own app, and the game's music stops.
 // The button is in the volume window, so every game has it. Online, the line between devices (together.js, or a game's
 // net.js) calls role('host', 'guest' or ''), sends share() to friends, and gives what arrives to hear().
+// It also takes a share link from a Soundspan server, a "station". That one the game does play: the host picks the songs,
+// and friends who tune in play the same one at the same place. A share link needs no login, so nobody's password goes near a game.
 window.CONVOY_RADIO = (function () {
   'use strict';
   // mine: the link pasted here. on: the Jam this device tuned in to. theirs: the host's. seen: the notice has been answered
   var KEY = 'convoy-radio', box = null, chip = null, mine = '', on = '', theirs = '', role = '', seen = '', radio = {};
 
-  // Only Spotify's own links, so a changed game can't send friends anywhere else
+  // Spotify's own links, or a Soundspan share link, and nothing else
+  var HOME = /^(localhost|127\.0\.0\.1)$/, SHARE = /^\/share\/[0-9a-f]{64}$/;
   function read(text) {
-    var found = /https:\/\/[^\s"'<>]+/.exec(String(text || '').slice(0, 500)); if (!found) return '';
-    try { var u = new URL(found[0]); if (u.username || u.password || u.port || u.href.length > 200) return ''; return u.hostname === 'spotify.link' && u.pathname.length > 1 || u.hostname === 'open.spotify.com' && u.pathname.indexOf('/socialsession/') === 0 ? u.href : ''; } catch (e) { return ''; }
+    var found = /https?:\/\/[^\s"'<>]+/.exec(String(text || '').slice(0, 500)); if (!found) return '';
+    try {
+      var u = new URL(found[0]), safe = u.protocol === 'https:', local = HOME.test(u.hostname) && HOME.test(location.hostname); // Tests run their own server
+      if (u.username || u.password || u.href.length > 200 || !safe && !local) return '';
+      if (SHARE.test(u.pathname)) return u.origin + u.pathname;
+      return safe && !u.port && (u.hostname === 'spotify.link' && u.pathname.length > 1 || u.hostname === 'open.spotify.com' && u.pathname.indexOf('/socialsession/') === 0) ? u.href : '';
+    } catch (e) { return ''; }
   }
+  function station(link) { try { return !!link && SHARE.test(new URL(link).pathname); } catch (e) { return false; } }
   // Kept while the tab is open: going to Spotify and back often reloads the page, and the Jam carries on into other games
-  function load() { try { var v = JSON.parse(sessionStorage.getItem(KEY)) || {}; mine = read(v.mine); on = read(v.on); } catch (e) {} }
-  function save() { try { sessionStorage.setItem(KEY, JSON.stringify({ mine: mine, on: on })); } catch (e) {} }
+  function load() { try { var v = JSON.parse(sessionStorage.getItem(KEY)) || {}; mine = read(v.mine); on = read(v.on); kept = { i: num(v.i, 9999) | 0, at: num(v.at, 36000), p: v.p !== false }; } catch (e) {} }
+  function save() { try { sessionStorage.setItem(KEY, JSON.stringify({ mine: mine, on: on, i: st.link === mine ? st.i : kept.i, at: st.link === mine ? Math.round(st.at) : kept.at, p: st.link === mine ? st.p : kept.p })); } catch (e) {} }
   function changed() { save(); draw(); if (radio.changed) radio.changed(); }
+  function num(n, most) { n = +n; return n > 0 ? Math.min(n, most) : 0; }
+  // kept: where the host's station had got to. heard: where the host says theirs is now. st: the station on this device
+  var kept = { i: 0, at: 0, p: true }, heard = { i: 0, at: 0, p: false, when: 0 }, st = empty(''), audio = null;
+  // Trail Crew opens games inside its own page, and only the outer page may play, or it's heard twice
+  var framed = window.top !== window;
   load();
   window.addEventListener('storage', function (e) { if (e.key === KEY) { load(); draw(); if (radio.changed) radio.changed(); } });
 
   function url() { return role === 'guest' ? theirs : mine; }
   function hear(what) {
-    what = read(what); if (role !== 'guest' || what === theirs && !(on && on !== mine && on !== what)) return;
+    var deck = what && typeof what === 'object' ? what : null;
+    what = read(deck ? deck.s : what);
+    if (role === 'guest' && deck && station(what)) heard = { i: num(deck.i, 9999) | 0, at: num(deck.at, 36000), p: !!deck.p, when: performance.now() };
+    if (role !== 'guest' || what === theirs && !(on && on !== mine && on !== what)) return;
     theirs = what; if (on && on !== mine && on !== what) on = ''; // The host stopped, or started a new Jam
     changed();
   }
   function setRole(to) { if (to === role) return; role = to; theirs = ''; seen = ''; changed(); }
+
+  // ---------- A station: songs from the host's Soundspan server ----------
+
+  function empty(link) { return { link: link, tracks: null, i: 0, at: 0, p: true, src: '', seek: 0, error: '', failed: 0, fails: 0, blocked: false }; }
+  function api(link) { return link.replace('/share/', '/api/share-links/access/'); }
+  // What the server sends is somebody else's text, so it's cut short and only ever shown as text
+  function songs(data) {
+    var r = data.resource, type = data.resourceType;
+    var rows = type === 'playlist' ? r.items.map(function (x) { return x.playback && x.playback.isPlayable === false ? null : x.track; }) : type === 'album' ? r.tracks : [r];
+    return rows.filter(function (t) { return t && /^[\w-]{1,80}$/.test(t.id); }).slice(0, 500).map(function (t) {
+      var by = t.album && t.album.artist || r.artist;
+      return { id: t.id, title: String(t.displayTitle || t.title || 'A song').slice(0, 120), artist: String(by && by.name || '').slice(0, 80) };
+    });
+  }
+  function start(link) {
+    var mineNow = link === mine;
+    quiet(); st = empty(link); if (mineNow) { st.i = kept.i; st.at = st.seek = kept.at; st.p = kept.p; }
+    var asked = st;
+    fetch(api(link), { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function (a) { if (!a.ok) throw a.status; return a.json(); }).then(function (data) {
+      if (st !== asked) return; var list = songs(data); if (!list.length) throw 404; st.tracks = list; if (st.i >= list.length) st.i = st.at = st.seek = 0; draw(); run();
+    }).catch(function (e) { if (st !== asked) return; st.error = e === 404 || e === 410 ? 'gone' : 'unreachable'; st.failed = performance.now(); draw(); });
+    draw();
+  }
+  function quiet() { if (audio) { audio.pause(); if (audio.getAttribute('src')) { audio.removeAttribute('src'); audio.load(); } } }
+  function player() {
+    if (audio) return audio;
+    audio = new Audio(); audio.preload = 'auto';
+    audio.addEventListener('ended', function () { if (role !== 'guest') turn(1); });
+    audio.addEventListener('playing', function () { st.fails = 0; });
+    // A song this browser can't play is skipped, unless none of them will
+    audio.addEventListener('error', function () {
+      if (role === 'guest' || !st.tracks || !audio.getAttribute('src') || audio.getAttribute('src') !== st.src) return;
+      if (++st.fails < Math.min(st.tracks.length, 5)) turn(1); else { st.p = false; st.error = 'silent'; draw(); }
+    });
+    return audio;
+  }
+  // Phones only let sound start inside a tap, so the player is woken in one, before the song list has arrived
+  function wake() {
+    var a = player(); st.blocked = false; if (a.getAttribute('src')) { if (st.p || role === 'guest') a.play().catch(function () {}); return; }
+    a.src = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA=='; a.play().catch(function () {});
+  }
+  function play(i) { if (!st.tracks) return; st.i = (i + st.tracks.length) % st.tracks.length; st.at = st.seek = 0; st.src = ''; st.p = true; st.error = ''; wake(); run(); draw(); save(); }
+  function turn(by) { if (!st.tracks) return; st.i = (st.i + by + st.tracks.length) % st.tracks.length; st.at = st.seek = 0; st.src = ''; run(); draw(); save(); }
+  function run() {
+    var link = !framed && station(on) && on === url() ? on : '';
+    if (!link) { if (st.link) { if (st.link === mine) kept = { i: st.i, at: st.at, p: st.p }; quiet(); st = empty(''); } return; }
+    if (st.link !== link) { start(link); return; }
+    if (!st.tracks) { if (st.error && performance.now() - st.failed > 15000) start(link); return; }
+    var a = player(), guest = role === 'guest', i = guest ? heard.i : st.i, going = guest ? heard.p : st.p;
+    if (i >= st.tracks.length) return; // The host's list has grown since this one was fetched
+    var src = api(link) + '/stream/' + encodeURIComponent(st.tracks[i].id), v = window.CONVOY_MUSIC ? window.CONVOY_MUSIC.loudness() : 1;
+    if (st.src !== src) { st.src = src; st.i = i; a.src = src; draw(); }
+    a.volume = Math.min(1, v); a.muted = !v;
+    if (a.readyState >= 1) {
+      if (guest) {
+        var to = heard.at + (going ? (performance.now() - heard.when) / 1000 : 0);
+        if (a.duration) to = Math.min(to, a.duration - 0.2);
+        if (!a.seeking && Math.abs(a.currentTime - to) > (going ? 0.6 : 0.3)) a.currentTime = Math.max(0, to);
+      } else if (st.seek) { a.currentTime = st.seek; st.seek = 0; } else st.at = a.currentTime;
+    }
+    if (going && a.paused && !a.ended && !a.error && !st.blocked) a.play().catch(function (e) { if (e && e.name === 'NotAllowedError' && !st.blocked) { st.blocked = true; draw(); } });
+    if (!going && !a.paused) a.pause();
+  }
+  // After a reload the browser wants a tap before it plays anything, and any tap will do
+  ['pointerdown', 'keydown'].forEach(function (name) { window.addEventListener(name, function () { if (st.blocked) { st.blocked = false; if (audio) audio.play().catch(function () {}); draw(); } }, true); });
+  var saved = 0;
+  setInterval(function () { run(); if (st.link && st.link === mine && performance.now() - saved > 3000) { saved = performance.now(); save(); } }, 250);
+  // What goes to friends: the Jam's link, or the station's and where it is
+  function share() {
+    if (role !== 'host') return '';
+    if (!station(mine)) return mine;
+    var live = st.link === mine && st.tracks;
+    return { s: mine, i: live ? st.i : kept.i, at: live ? Math.round((audio && !st.seek && audio.readyState ? audio.currentTime : st.at) * 100) / 100 : kept.at, p: !!live && st.p && !st.blocked };
+  }
 
   function part(name) { return box.querySelector('.radio-' + name); }
   // Inside the game, so it shows in full screen, unless the game is put away just now
@@ -50,15 +141,23 @@ window.CONVOY_RADIO = (function () {
   function build() {
     box = document.createElement('dialog'); box.className = 'radio'; box.setAttribute('aria-labelledby', 'radio-title');
     box.innerHTML = '<h2 id="radio-title">Laura Radio</h2><p class="radio-say" role="status"></p>' +
-      '<form class="radio-form"><label for="radio-link">Your Jam link</label><input id="radio-link" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://spotify.link/…"><button type="submit">Go on air</button></form>' +
+      '<form class="radio-form"><label for="radio-link">Your Jam or Soundspan link</label><input id="radio-link" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…"><button type="submit">Go on air</button></form>' +
       '<a class="radio-tune" target="_blank" rel="noopener noreferrer">Tune in on Spotify</a>' +
-      '<p class="radio-small">Listening from somewhere else takes Spotify Premium. People in a Jam can see each other’s Spotify names.</p>' +
+      '<button type="button" class="radio-join">Tune in</button><p class="radio-now" hidden></p>' +
+      '<div class="radio-deck"><button type="button" class="radio-back">Previous</button><button type="button" class="radio-play"></button><button type="button" class="radio-next">Next</button></div><ol class="radio-songs"></ol>' +
+      '<p class="radio-small"></p>' +
       '<div class="radio-end"><button type="button" class="radio-close">Done</button><button type="button" class="radio-quiet radio-off"></button></div>';
     part('form').addEventListener('submit', function (e) {
       e.preventDefault(); var input = box.querySelector('input'), link = read(input.value);
-      if (!link) { part('say').textContent = 'That isn’t a Jam link. In Spotify, open your Jam, then tap Share link.'; return; }
-      input.value = ''; input.blur(); mine = on = link; changed(); part('close').focus({ preventScroll: true });
+      if (!link) { part('say').textContent = 'That isn’t a link Laura Radio knows. Paste a Spotify Jam link, or a share link from Soundspan.'; return; }
+      input.value = ''; input.blur(); kept = { i: 0, at: 0, p: true }; if (st.link === link) st = empty('');
+      mine = on = link; if (station(link)) wake(); changed(); run(); part('close').focus({ preventScroll: true });
     });
+    part('join').addEventListener('click', function () { on = url(); wake(); changed(); run(); part('close').focus({ preventScroll: true }); });
+    part('back').addEventListener('click', function () { play(st.i - 1); });
+    part('next').addEventListener('click', function () { play(st.i + 1); });
+    part('play').addEventListener('click', function () { st.p = !st.p; st.error = ''; wake(); run(); draw(); save(); });
+    part('songs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) play(+b.dataset.i); });
     part('tune').addEventListener('click', function () { on = url(); changed(); });
     // The host takes it off the air. A friend only goes back to the game's music.
     part('off').addEventListener('click', function () { if (role !== 'guest') mine = ''; on = ''; changed(); part('close').focus({ preventScroll: true }); });
@@ -66,12 +165,28 @@ window.CONVOY_RADIO = (function () {
     hush(box);
   }
   function draw() {
-    if (!box) return; var guest = role === 'guest', now = url(), tuned = !!on;
-    part('say').textContent = guest ? (tuned ? 'You’re tuned in, and the game’s music is off. To leave the Jam, use Spotify.' : now ? 'Your friend is on air. Tune in, choose to listen on your own phone, then come back.' : 'Nothing on air yet. When the host turns their radio on, you can tune in here.')
-      : now ? (role === 'host' ? 'You’re on air, to the friends in your game and nobody else. The game’s music is off.' : 'Your Jam is on, and the game’s music is off.')
-      : 'Play your own Spotify instead of the game’s music. In Spotify, start a Jam, tap Share link, and paste it here. Host an online game, and the friends in it can tune in.';
-    part('form').hidden = guest; part('tune').hidden = !now || role === 'host'; part('tune').classList.toggle('again', tuned);
-    if (now) part('tune').href = now; else part('tune').removeAttribute('href');
+    if (!box) return; var guest = role === 'guest', now = url(), tuned = radio.tuned, deck = station(now), here = deck && st.link === now;
+    var trouble = !here ? '' : st.error === 'gone' ? 'That share link doesn’t work any more, or has nothing in it. Make a new one in Soundspan.' : st.error === 'unreachable' ? 'Couldn’t reach that Soundspan server. It has to be on, and it has to allow letsconvoy.dev.' : st.error === 'silent' ? 'This browser couldn’t play those songs.' : st.blocked ? 'Tap anywhere to hear it.' : '';
+    part('say').textContent = trouble ? trouble
+      : guest ? (deck ? (tuned ? 'You’re tuned in, and the game’s music is off.' : 'Your friend is on air. Tune in to hear what they hear.') : tuned ? 'You’re tuned in, and the game’s music is off. To leave the Jam, use Spotify.' : now ? 'Your friend is on air. Tune in, choose to listen on your own phone, then come back.' : 'Nothing on air yet. When the host turns their radio on, you can tune in here.')
+      : now ? (role === 'host' ? 'You’re on air, to the friends in your game and nobody else. The game’s music is off.' : (deck ? 'Your station is on' : 'Your Jam is on') + ', and the game’s music is off.')
+      : 'Play your own music instead of the game’s. Paste a Spotify Jam link, or a share link from Soundspan. Play together with friends, and they can tune in.';
+    part('form').hidden = guest; part('tune').hidden = !now || deck || role === 'host'; part('tune').classList.toggle('again', tuned);
+    if (now && !deck) part('tune').href = now; else part('tune').removeAttribute('href');
+    part('join').hidden = !(guest && deck && !tuned);
+    var list = here && st.tracks, song = list && list[st.i];
+    part('now').hidden = !song || !tuned; part('now').textContent = song ? '“' + song.title + '”' + (song.artist ? ' by ' + song.artist : '') : '';
+    part('deck').hidden = guest || !song;
+    part('play').textContent = st.p ? 'Pause' : 'Play';
+    var ol = part('songs'); ol.hidden = guest || !list;
+    if (list && !guest && ol.of !== list) {
+      ol.of = list; ol.textContent = '';
+      list.forEach(function (t, i) { var li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.textContent = t.title + (t.artist ? ', ' + t.artist : ''); li.appendChild(b); ol.appendChild(li); });
+    }
+    [].forEach.call(ol.querySelectorAll('button'), function (b) { if (+b.dataset.i === st.i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+    part('small').textContent = deck ? (guest ? 'The songs come from your friend’s own server, which can see your internet address.' : 'Anyone with this link can play and download these songs. Soundspan can end the link for you.')
+      : now ? 'Listening from somewhere else takes Spotify Premium. People in a Jam can see each other’s Spotify names.' : '';
+    part('small').hidden = !part('small').textContent;
     part('off').hidden = guest ? !tuned : !mine && !tuned; part('off').textContent = guest || !mine ? 'Game music instead' : 'Stop the radio';
   }
   function open() { if (box && box.open) return; if (!box) build(); place(box); seen = theirs; draw(); box.showModal(); part('close').focus({ preventScroll: true }); if (chip) chip.hidden = true; }
@@ -80,16 +195,18 @@ window.CONVOY_RADIO = (function () {
   function choices() { return box && box.open ? [].filter.call(box.querySelectorAll('input, button, a[href]'), function (b) { return b.getClientRects().length; }) : null; }
 
   // Online, a small button at the top while nobody is driving, so it can be found from any lobby or pause screen
+  function says() { return st.blocked ? 'Tap to hear Laura Radio' : role === 'host' ? (mine ? 'Laura Radio: on air' : 'Laura Radio') : role === 'guest' && theirs && theirs !== on ? 'Laura Radio is on' : ''; }
   function notice(playing, game) {
-    var words = playing || box && box.open ? '' : role === 'host' ? (mine ? 'Laura Radio: on air' : 'Laura Radio') : role === 'guest' && theirs && theirs !== on ? 'Laura Radio is on' : '';
+    var words = playing || box && box.open ? '' : says();
     if (!words) { if (chip) chip.hidden = true; return; }
     if (!chip) { chip = document.createElement('button'); chip.type = 'button'; chip.className = 'radio-chip at-' + game; chip.addEventListener('click', open); hush(chip); }
     place(chip);
     if (chip.textContent !== words) chip.textContent = words; chip.classList.toggle('new', role === 'guest' && theirs !== seen); chip.hidden = false;
   }
 
-  Object.defineProperties(radio, { url: { get: url }, tuned: { get: function () { return !!on; } } }); // Read fresh each time
-  return Object.assign(radio, { read: read, hear: hear, role: setRole, share: function () { return role === 'host' ? mine : ''; }, open: open, close: close, choices: choices, notice: notice, changed: null });
+  Object.defineProperties(radio, { url: { get: url }, tuned: { get: function () { return !!on && (framed || !station(on) || on === url()); } }, // A station stops when its host is gone. A Jam carries on in Spotify
+    now: { get: function () { return { songs: st.tracks ? st.tracks.length : 0, i: st.i, playing: !!(audio && !audio.paused && st.src), time: audio ? audio.currentTime : 0, loudness: audio && !audio.muted ? audio.volume : 0 }; } } }); // Read fresh each time. now is for tests
+  return Object.assign(radio, { read: read, hear: hear, role: setRole, share: share, open: open, close: close, choices: choices, notice: notice, words: says, changed: null });
 })();
 
 window.CONVOY_MUSIC = (function () {
@@ -236,6 +353,13 @@ window.CONVOY_MUSIC = (function () {
   }
 
   function loud() { return gain('music') * (GAMES[page.game].soft || 1); }
+  // Says whether the game or the radio is what's playing, on the sound button (music.css draws it)
+  function mark() {
+    var tuned = window.CONVOY_RADIO.tuned;
+    if (document.documentElement.classList.contains('radio-tuned') === tuned) return;
+    document.documentElement.classList.toggle('radio-tuned', tuned);
+    [].forEach.call(document.querySelectorAll('#mute, #game-mute, #party-mute'), function (b) { b.setAttribute('aria-label', tuned ? 'Mute, Laura Radio is on' : 'Mute'); b.title = tuned ? 'Laura Radio' : ''; });
+  }
   function tick() {
     if (!ready) { if (page && !el && navigator.userActivation && navigator.userActivation.hasBeenActive && wanted()) wake(); return; } // Started with a controller.
     var now = performance.now(), want = wanted();
@@ -257,7 +381,7 @@ window.CONVOY_MUSIC = (function () {
       if (document.hidden || now - fadeOut > 500) { fadeOut = 0; asked = true; el.pause(); setTimeout(function () { asked = false; }, 50); if (ac) ac.suspend().catch(function () {}); }
     }
   }
-  setInterval(function () { tick(); window.CONVOY_RADIO.notice(!page || safe(page.level) === 1, page && page.game); }, 200);
+  setInterval(function () { tick(); mark(); window.CONVOY_RADIO.notice(!page || safe(page.level) === 1, page && page.game); }, 200);
   document.addEventListener('visibilitychange', tick);
   function skip() { if (!el || loading) return; asked = true; el.pause(); setTimeout(function () { asked = false; }, 50); current = ''; at++; restUntil = 0; refresh(); tick(); }
 
@@ -344,11 +468,12 @@ window.CONVOY_MUSIC = (function () {
     return true;
   }
 
-  window.CONVOY_RADIO.changed = function () { refresh(); tick(); };
+  window.CONVOY_RADIO.changed = function () { refresh(); tick(); mark(); };
 
   return {
     key: function () { return el && !el.paused && current && TRACKS[current][2] || ''; },
     start: function (o) { page = o; list = GAMES[o.game].tracks; at = 0; },
+    loudness: function () { return page && page.muted() ? 0 : gain('music'); },
     effects: effects, open: open, choices: choices, pad: pad, move: move, set: set,
     // For tests.
     get now() { return { playing: !!(el && ready && current && !el.paused), track: current, time: el ? el.currentTime : 0, hurrying: !!rushing, hurryReady: !!rush, rate: el ? el.playbackRate : 1, loudness: fader ? fader.gain.value : el ? el.volume : 0, volume: { music: volume.music, effects: volume.effects }, open: shown(), wanted: wanted() }; },
