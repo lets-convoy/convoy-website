@@ -1,5 +1,5 @@
-// Plays the real page at seven sizes, with real keys and touches, and takes pictures: node games/no-way-back/tests/play.js [folder for pictures] [size] (needs Playwright)
-const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
+// Plays the real page at seven sizes, with real keys and touches, and takes pictures: node games/no-way-back/tests/play.js [folder for pictures] [size, or `circuits` for the last part] (needs Playwright)
+const { chromium } = require('playwright'), path = require('path'), fs = require('fs'), FAST = require('../../../assets/tests/fast.js');
 const out = process.argv[2] || '/tmp/no-way-back', only = process.argv[3]; fs.mkdirSync(out, { recursive: true });
 const page = process.env.PAGE || 'file://' + path.resolve(__dirname, '../index.html');
 const SIZES = [['phone', 390, 760, 1], ['side', 844, 390, 1], ['small', 320, 568, 1], ['smallside', 568, 320, 1], ['tablet', 820, 1180, 1], ['desk', 1280, 800, 0], ['wide', 1920, 700, 0]].filter(s => !only || s[0] === only);
@@ -66,8 +66,9 @@ const BEST = { pace: 1, bend: 0.8, alone: true };
     console.log(name, 'done', end.join(' '), fps + ' fps'); await c.close();
   }
   // Every circuit from its first start line to its last finish, at its own length, each on two screens
-  if (!only || only === 'desk') for (const [name, width, height] of [['wide', 1000, 640], ['phone', 320, 568]]) {
-    const p = await b.newPage({ viewport: { width, height } }); p.on('pageerror', e => say('circuits ' + e.message)); await p.goto(page); await p.waitForTimeout(400);
+  // Time runs five times as fast here, because most of it is waiting for end screens
+  if (!only || only === 'circuits') await Promise.all([['wide', 1000, 640], ['phone', 320, 568]].map(async ([name, width, height]) => {
+    const p = await b.newPage({ viewport: { width, height } }); await FAST.install(p); await p.addInitScript(() => hurry(5, Date.now())); p.on('pageerror', e => say('circuits ' + e.message)); await p.goto(page); await p.waitForTimeout(400);
     for (const c of await p.evaluate(() => HOT_CIRCUITS.map(c => ({ id: c.id, n: c.stages.length, first: HOT_STAGES.findIndex(s => s.id === c.stages[0]) })))) {
       const r = await p.evaluate(async c => {
         const G = HOT_GAME, seen = [], words = new Set(); G.begin(c.first); G.drive({ pace: 1, bend: 0.8, alone: true });
@@ -78,7 +79,7 @@ const BEST = { pace: 1, bend: 0.8, alone: true };
       if (r.state !== 'over' || r.seen.join() !== r.want.join()) say(`${c.id} should race ${r.want}: ${r.seen}, then ${r.state}`); if (r.wide || !r.again) say(`${c.id} end screen doesn't fit at ${width}`); if (r.words.some(w => !w || /undefined/.test(w))) say(c.id + ' has an empty pace note'); if (name === 'wide') console.log(r.text.split('\n').slice(0, 3).join(' / '), '|', r.words.filter(w => !/right|left/.test(w)).join(', '));
       if (await p.evaluate(id => !(JSON.parse(localStorage.getItem('hot-seat-circuit-times')) || {})[id], c.id)) say(c.id + ' should have a best time');
     } await p.close();
-  }
+  }));
   // The Scenic Route keeps its secret until the race: nothing behind the menu, in its words or in the lobby, and all of it once you're off
   if (!only || only === 'desk') {
     const p = await b.newPage(); p.on('pageerror', e => say('secret ' + e.message)); await p.goto(page); await p.evaluate(() => localStorage.setItem('hot-seat-circuit', '"scenic-route"')); await p.reload(); await p.waitForTimeout(500);
