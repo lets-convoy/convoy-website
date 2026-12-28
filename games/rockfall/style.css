@@ -66,7 +66,7 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
 #share button.quiet, #share .quiet { background: none; color: var(--night); }
 #keys, .pad { margin-top: 0.8rem; font-size: 1rem; line-height: 1.7; }
 .touching #keys { display: none; }
-.menu #mini, .rolling #t-go { display: none; }
+.menu #mini, .rolling #t-go, .watching #touch { display: none; }
 /* The slow motion shot has the screen to itself */
 .slow #mini, .slow #touch { visibility: hidden; }
 @media (max-width: 420px) {

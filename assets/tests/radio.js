@@ -68,7 +68,7 @@ const soon = (p, f, arg) => p.waitForFunction(f, arg, { timeout: 20000 }).then((
         check(await soon(friend, () => !CONVOY_RADIO.url && !CONVOY_RADIO.tuned), g + ': the friend hears it stop');
         await friend.context().close();
         // Somebody who reaches the host without being let into the game hears nothing of the radio
-        const prefix = { 'no-way-back': 'letsconvoy-no-way-back-', 'mind-the-gap': 'letsconvoy-bad-road-' }[g];
+        const prefix = (g === 'no-way-back' || g === 'mind-the-gap') && 'letsconvoy-group-';
         if (prefix) {
           await volume(host); await host.fill('.radio input', JAM); await host.press('.radio input', 'Enter'); await shut(host);
           const stranger = await device(url + g + '/', null, errors);

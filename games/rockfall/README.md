@@ -52,7 +52,11 @@ M mutes and V opens the volume window.
 
 ## Playing online
 
-Guests say they're ready in the lobby, then the host starts. Everyone aims their own boulder down the same mountain at once. Each has their own traffic, so nobody can take another's wrecks. Most damage wins. The host's device only passes scores and boulders around.
+Guests say they're ready in the lobby, then the host starts. Everyone rolls down the same mountain, **one at a time**, in the order they joined, while the others watch it happen on their own screens. Each turn has its own traffic. Most damage wins.
+
+Whoever's turn it is sends what they pressed at each step, and the other devices play those moves through the same rules. So every device has to work out the same numbers to the last digit: `sim.js` has its own `sin`, `exp`, `atan2` and the like, made from arithmetic and square roots. Don't call the `Math` ones there.
+
+The host says whose turn it is. A turn is skipped after 20 seconds with no moves, so a player who pauses or wanders off doesn't hold the others up.
 
 ## Scores
 
@@ -62,4 +66,4 @@ Each mountain has its own high score table, for the most damage.
 
 - `node tests/bot.js`: scripted players in plain Node, for tuning. One only aims, and one also steers. Steering should catch every group on every mountain, Poughkeepsie should be the hardest, and aiming alone should miss some
 - `node tests/play.js [folder for screenshots]`: the real page at seven sizes, with keys, touch and a controller
-- `node tests/online.js`: three browsers. Needs `peer`, or `PLAY=` the address of our server
+- `node tests/online.js`: three browsers taking turns, checking that watchers see the same avalanche. Needs `peer`, or `PLAY=` the address of our server
