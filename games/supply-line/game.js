@@ -19,7 +19,7 @@
   ];
   var tool = 'road', picked = null, hover = -1, keys = false, stroke = null, undo = [], lesson = 0, seen = {}, speed = 1;
   var view = { x: 0, y: 0, k: 1, dpr: 1 }, room = null, low = 1, high = 2, glide = null, back = 0, settle = 0;
-  var clock = 0, last = 0, owed = 0, endedAt = 0, bannerFor = 0, note = '', noteFor = 0, savedAt = 0, crossing = -1, crossed = 0, wonAt = 0, unseen = false;
+  var clock = 0, last = 0, owed = 0, endedAt = 0, bannerFor = 0, note = '', noteFor = 0, savedAt = 0, crossing = -1, crossed = 0, wonAt = 0, unseen = false, newsAt = 0, fresh = null, up = 0;
   var bodies = {}, puffs = [], pops = [], stopped = {}, jams = [], queues = {}, drops = [], infoKey = '', goalKey = '';
 
   // Controllers: the names of the bottom, right, left and top buttons, the shoulders, the triggers and the two in the middle.
@@ -119,28 +119,28 @@
     g.events.length = 0;
     return g;
   }
-  function clean() { bodies = {}; puffs = []; pops = []; stopped = {}; jams = []; queues = {}; drops = []; undo = []; picked = null; stroke = null; hover = -1; aim = null; grip = -1; keys = false; glide = null; owed = 0; note = ''; noteFor = 0; crossing = -1; wonAt = 0; unseen = false; infoKey = goalKey = ''; }
+  function clean() { bodies = {}; puffs = []; pops = []; stopped = {}; jams = []; queues = {}; drops = []; undo = []; picked = null; stroke = null; hover = -1; aim = null; grip = -1; keys = false; glide = null; owed = 0; note = ''; noteFor = 0; crossing = -1; wonAt = 0; unseen = false; newsAt = 0; fresh = null; infoKey = goalKey = ''; }
   function begin(old) {
     stats('end', 'restarted'); clean();
     s = old && SIM.load(old.sim) || new SIM.Sim(region, 1 + Math.floor(Math.random() * 1e9));
     lesson = old ? old.lesson : 0; seen = old ? old.seen || {} : {}; drops = old && old.drops || []; speed = 1; $('fast').textContent = '1×';
     state = 'playing'; root.classList.remove('menu'); panel.hidden = true; room = null; last = 0; started(!!old);
-    if (s.won) SCORES.drop(); else SCORES.start({ board: 'supply-line-' + region.id, time: true, saved: true, again: !!old, read: function () { return s.time * 100; } });
+    SCORES.start({ board: 'supply-line-' + region.id + '-people', saved: true, again: !!old, read: function () { return s.people(); } });
     tools(); choose('road', true); resize(); hud();
     if (!old) say(region.name, job().hello, 4);
     canvas.focus({ preventScroll: true });
   }
   function show(title, words, main) {
     $('title').textContent = title; $('note').textContent = words; $('again').textContent = main;
-    $('share').hidden = $('more').hidden = $('restart').hidden = $('leave').hidden = $('maps').hidden = true;
+    $('share').hidden = $('more').hidden = $('restart').hidden = $('leave').hidden = $('maps').hidden = $('news').hidden = $('tally').hidden = true;
     $('volume').hidden = state !== 'paused';
-    $('restart').textContent = 'Start over'; $('restart').sure = false;
+    $('restart').textContent = 'Start over'; $('restart').sure = false; panel.classList.remove('brief');
     $('keys').hidden = state === 'over'; $('banner').hidden = true; bannerFor = 0;
     panel.hidden = false; panel.scrollTop = 0; $('again').focus({ preventScroll: true });
   }
   // Each map keeps its own roads. The first one's are under the plain name, from when it was the only one.
   function saveKey() { return region === DATA.REGIONS[0] ? 'save' : 'save-' + region.id; }
-  function built() { var old = kept(); if (!old) return 0; return SIM.load(old.sim).tile(); }
+  function built() { var old = kept(); return old && SIM.load(old.sim); }
   function kept() { try { var old = JSON.parse(read(saveKey())); return old && SIM.load(old.sim) ? old : null; } catch (e) { return null; } }
   function pickMap(r) { region = r; write('map', r.id); }
   function nextMap() { return DATA.REGIONS[DATA.REGIONS.indexOf(region) + 1]; }
@@ -148,10 +148,10 @@
     var box = $('maps'); box.textContent = ''; box.hidden = false;
     var here = region;
     DATA.REGIONS.forEach(function (r) {
-      region = r; var n = built(); region = here;
-      var b = make('button', r.name, box), best = +read('best4-' + r.id);
+      region = r; var n = built(); region = here; // The rules of its saved game, or null.
+      var b = make('button', r.name, box);
       b.type = 'button'; b.setAttribute('aria-pressed', r === region); b.style.setProperty('--ground', r.look === 'frost' ? '#B3C4CC' : D.LOOKS[r.look].ground[0]);
-      make('span', n > 4 ? n + ' built' : best ? 'Best ' + SHARE.clock(best) : n ? n + ' of 4 built' : '4 to build', b);
+      make('span', !n ? +read('people-' + r.id) ? 'Best ' + people(+read('people-' + r.id)) : 'Not started' : n.grand ? people(n.people()) + ', ' + r.grand.project + ' done' : n.rank() + ', ' + people(n.people()), b);
       b.addEventListener('click', function () { if (r === region) return; pickMap(r); menu(); $('maps').children[DATA.REGIONS.indexOf(r)].focus({ preventScroll: true }); });
     });
   }
@@ -160,47 +160,82 @@
     SCORES.drop();
     state = 'menu'; root.classList.add('menu'); clean(); s = demo(); room = null; resize();
     saved = kept();
-    var best = +read('best4-' + region.id);
-    show('Supply Line', region.goal + (best ? ' Your best time is ' + SHARE.clock(best) + '.' : ''), saved ? 'Continue' : 'Start');
+    show('Supply Line', region.goal, saved ? 'Continue' : 'Start');
     $('restart').hidden = !saved; maps();
   }
-  function count() { return s.tile() < 4 ? s.tile() + ' of 4 built' : s.tile() + ' built'; }
+  function count() { return s.tile() + ' built'; }
+  // What there is still to do for the grand project.
+  function ahead() {
+    var n = s.grandAt() - s.tile(), what = region.grand.a;
+    return n < 0 ? '' : n ? plural(n, 'more project') + ' until ' + what + '.' : 'You’re building ' + what + ': the grand project.';
+  }
+  function pips(box) { var n = s.grandAt(); if (n < 0) return; var line = make('div', '', box); line.className = 'pips'; line.setAttribute('aria-hidden', 'true'); for (var i = 0; i <= n; i++) make('i', '', line).className = i < s.tile() ? 'on' : ''; }
   function pause() {
     if (state !== 'playing') return;
     state = 'paused'; SOUND.quiet(); stroke = null; store();
-    show('Paused', region.name + ', ' + count() + ', ' + SHARE.clock(s.time) + '. Your roads are saved.', 'Keep playing');
+    show('Paused', region.name + ', ' + s.rank().toLowerCase() + ', ' + count() + '. ' + ahead() + ' Your roads are saved.', 'Keep playing'); tally();
     $('restart').hidden = $('leave').hidden = false;
-    // Past the first four there is no finish line, so the map can be shared whenever it stops.
-    if (s.tile() >= 4) { run = { grown: s.tile(), time: s.time, map: region.name }; offer(); }
+    // It can be shared whenever it stops, once there is something to show.
+    if (s.tile() >= 4) { run = result(); offer(); }
+  }
+  // Each finished project stops the game for a moment: what was built, what it does now, and what comes next.
+  function milestone() {
+    var was = s.region.tiles[s.tile() - 1], now = job(), g = s.stageNow(), box = $('news'), a, b, loads;
+    state = 'paused'; SOUND.quiet(); picked = stroke = null; hover = -1; noteFor = 0; info(); store();
+    fresh = { at: performance.now() };
+    show(was.won, was.cheer, 'Keep building'); $('keys').hidden = true; $('volume').hidden = true; $('leave').hidden = false; panel.classList.add('brief');
+    box.textContent = ''; box.hidden = false;
+    a = make('div', '', box); make('small', 'Done, ' + count(), a);
+    var use = was.project === 'bridge' ? 'Trucks can drive over it now.' : purpose(s.sites[s.tile() - 1]);
+    if (was.project === 'bridge' && !seen.own) { seen.own = 1; use += ' New: tap any water to build a bridge of your own.'; }
+    make('strong', '+' + people(s.worth(s.tile() - 1)) + ' people, ' + people(s.people()) + ' in all', a);
+    if (use) make('p', use, a);
+    if (s.rank() !== s.rank(s.tile() - 1)) make('p', region.name + ' is ' + (/^[AO]/.test(s.rank()) ? 'an ' : 'a ') + s.rank().toLowerCase() + ' now' + (up ? ', which brings ' + up + ' trucks.' : '.'), a);
+    make('p', s.free() === 1 ? '1 truck is free.' : s.free() + ' trucks are free.', a);
+    b = make('div', '', box); b.className = 'next'; make('small', now.part ? 'Next, on the same land' : (now.grand ? 'The grand project, at ' : 'Next, on new land: ') + now.name, b); make('strong', cap(now.thing), b);
+    make('p', now.hello, b);
+    loads = make('div', '', b); loads.className = 'loads'; make('span', g.name + ':', loads);
+    Object.keys(g.needs).forEach(function (n) { var e = make('span', '', loads); picto(n, e); make('b', g.needs[n], e); e.title = GOODS[n].name; });
+    if (!now.grand && !s.grand) { pips(box); make('p', ahead(), box).className = 'far'; }
   }
   function resume() {
+    if (fresh) { if (performance.now() - fresh.at < 600) return; fresh = null; visit(); } // So a tap meant for the map doesn't skip it.
     state = 'playing'; panel.hidden = true; last = 0; canvas.focus({ preventScroll: true });
     if (unseen) { unseen = false; welcome(); }
   }
   // The land that opened with the last project.
   function welcome(done) { say(done || job().name, job().part ? job().hello : done ? 'New land: ' + job().name + '. ' + job().hello : 'New land. ' + job().hello, 8); visit(); }
-  function store() { if (s && (state === 'playing' || state === 'paused' || state === 'over')) write(saveKey(), JSON.stringify({ sim: s.save(), lesson: lesson, seen: seen, drops: drops.slice(-60) })); savedAt = clock; }
+  // The score is how many people live here. The busiest minute is for the player alone: the most loads dropped off in 60 seconds.
+  function people(n) { return n.toLocaleString('en-US'); }
+  function best(what, n) { var key = what + '-' + region.id, old = +read(key) || 0; if (n > old) write(key, n); return Math.max(n, old); }
+  function tally() {
+    var box = $('tally'), most = best('people', s.people()), peak = best('busiest', s.peak);
+    function one(n, words, top) { var e = make('div', '', box); make('b', people(n), e); make('span', words + (top > n ? ' (best ' + people(top) + ')' : ''), e); }
+    box.textContent = ''; box.hidden = false;
+    one(s.people(), 'people', most); one(s.peak, 'loads in the busiest minute', peak);
+  }
+  function result(more) { return Object.assign({ grown: s.tile(), rank: s.rank(), people: people(s.people()), peak: people(s.peak), map: region.name, done: s.grand && region.grand.done }, more); }
+  function store() { if (s && state !== 'menu') { best('people', s.people()); best('busiest', s.peak); } putAway(); }
+  function putAway() { if (s && (state === 'playing' || state === 'paused' || state === 'over')) write(saveKey(), JSON.stringify({ sim: s.save(), lesson: lesson, seen: seen, drops: drops.slice(-60) })); savedAt = clock; }
 
-  var run = null, photo = null, before = 0; // before: the best time until this one.
+  var run = null, photo = null;
+  // The grand project is done. That is the win, and the map can still grow.
   function finish() {
     stats('end', 'won');
-    SCORES.finish(s.won * 100);
     state = 'over'; endedAt = performance.now(); SOUND.quiet(); picked = stroke = null; hover = -1; noteFor = 0; info();
     unseen = true;
-    var best = before, time = Math.round(s.won), record = !best || time < best;
-    var flags = time <= region.par[0] ? 3 : time <= region.par[1] ? 2 : 1;
     var next = nextMap();
-    show(region.won, region.name + ' took you ' + SHARE.clock(time) + '. ' + (record ? 'That’s ' + (best ? 'a new best time.' : 'the time to beat.') : 'Your best is ' + SHARE.clock(best) + '.') +
-      (flags < 3 ? ' Finish in ' + SHARE.clock(region.par[flags === 2 ? 0 : 1]) + ' for ' + (flags === 2 ? 'three' : 'two') + ' flags.' : ' All three flags!') + ' There is more land to build on.', 'Keep building');
+    show(region.grand.won, region.name + ' did it, with ' + s.tile() + ' projects and ' + s.fleet() + ' trucks. They all go faster now, and there is more land to build on.', 'Keep building'); tally();
     if (next) $('more').textContent = 'Next: ' + next.name;
-    $('restart').hidden = $('leave').hidden = false; $('more').hidden = !next;
-    run = { time: time, flags: flags, map: region.name, done: region.done, record: record, marks: region.tiles.map(function (t, i) { var a = 0; region.tiles.slice(0, i).forEach(function (x) { a += x.stages.length; }); return { name: t.name, time: s.marks[a + t.stages.length - 1] - (s.marks[a - 1] || 0), par: t.par }; }) };
+    $('leave').hidden = false; $('more').hidden = !next;
+    run = result({ won: region.grand.won });
     store(); offer();
   }
+  // The map goes on, so the score can go in the tables at any stop, and again later when it's higher.
   function offer() {
+    SCORES.finish(s.people(), { more: true });
     var mine = run;
     $('share').hidden = false; photo = null;
-    $('recap').textContent = run.grown ? '' : SHARE.text(run).split('\n').slice(1, -1).join('\n').replace(region.name + ': ' + region.done + ' ', '');
     // Ready before it is asked for: phones only share straight from a tap.
     setTimeout(function () { if (!panel.hidden && run === mine) photo = picture(); }, 300);
   }
@@ -244,7 +279,7 @@
     var g = s.stageNow(), site = s.buildings[s.site], key = s.stage;
     if (key !== goalKey) {
       goalKey = key; stats('reach', { level: key + 1, map: region.id }); $('needs').textContent = '';
-      $('stage-name').textContent = (g.tile + 1) + (g.tile < 4 ? '/4 ' : ' ') + cap(job().thing) + ': ' + g.name.toLowerCase();
+      $('stage-name').textContent = (g.tile + 1) + ' ' + cap(job().thing) + ': ' + g.name.toLowerCase();
       Object.keys(g.needs).forEach(function (n) { var e = make('span', '', $('needs')); picto(n, e); make('b', '', e); e.title = GOODS[n].name; e.dataset.good = n; });
     }
     [].forEach.call($('needs').children, function (e) {
@@ -253,7 +288,7 @@
     });
     text($('free'), s.free()); $('free').className = s.free() ? 'some' : '';
     var flow = Math.round(s.flow * 100); text($('flow'), flow + '%'); $('flow').className = flow < 70 ? 'slow' : '';
-    text($('time'), SHARE.clock(s.time));
+    text($('rank'), s.rank()); text($('grown'), people(s.people()));
     $('undo').disabled = !undo.length;
     var o = $('tool-overpass'); if (o) text(o.querySelector('small'), s.spare());
   }
@@ -297,7 +332,7 @@
     if (l.trucks) return !s.free() || pairs(l.trucks[0], l.trucks[1]).reduce(function (n, o) { return n + o.trucks; }, 0) >= l.trucks[2];
     return !!l.read;
   }
-  function lessons() { return !wonAt && s.stageNow().lessons || []; }
+  function lessons() { return !wonAt && !newsAt && s.stageNow().lessons || []; }
   function current() { return lessons()[lesson] || null; }
   function teach() {
     var l = current(), was = lesson;
@@ -348,6 +383,7 @@
   }
   // What a finished project is good for.
   function purpose(c) {
+    if (s.region.tiles[s.siteOf(c)].grand) return 'Every truck on the map goes faster.';
     var p = DATA.PERKS[s.region.tiles[s.siteOf(c)].project] || {}, w = s.wants(s.buildings[c]);
     if (p.speed) return 'Trucks go faster on all of this land.';
     if (p.work) return 'Everything on this land works faster.';
@@ -371,11 +407,13 @@
     return ways.list;
   }
   function carries() { var g = {}; routes().forEach(function (w) { g[w.good] = 1; }); g = Object.keys(g).map(function (k) { return GOODS[k].name.toLowerCase(); }); return g.length ? ' Carries ' + (g.length > 1 ? g.slice(0, -1).join(', ') + ' and ' : '') + g[g.length - 1] + '.' : ''; }
+  function cost(needs) { var g = Object.keys(needs).map(function (k) { return needs[k] + ' ' + GOODS[k].name.toLowerCase(); }); return g.slice(0, -1).join(', ') + ' and ' + g[g.length - 1]; }
   // Full because it isn't needed, not because of the roads.
   function enough(c) { return s.trucks.some(function (t) { return t.from === c && t.why === 'room'; }); }
   function status(c) {
     var b = s.buildings[c], K = KINDS[b.kind], st = s.status(b), stock = K.makes ? b.stock[K.makes] : 0;
     if (K.site) return c === s.site ? progress() : s.region.tiles[s.siteOf(c)].won + '. ' + purpose(c);
+    if (K.cross) return 'Your own bridge. It has ' + Object.keys(b.needs).map(function (g) { return b.stock[g] + ' of ' + b.needs[g] + ' ' + GOODS[g].name.toLowerCase(); }).join(', ') + '.';
     var has = Object.keys(K.from || {}).map(function (g) { return b.stock[g] + ' ' + GOODS[g].name.toLowerCase(); }), out = stock + ' ' + GOODS[K.makes].name.toLowerCase() + ' ready.';
     if (st.state === 'empty') return 'Idle: no ' + GOODS[st.good].name.toLowerCase() + '. ' + out;
     if (st.state === 'full' && enough(c)) return 'Resting: there is enough ' + GOODS[K.makes].name.toLowerCase() + ' for now.';
@@ -405,7 +443,7 @@
   function addTruck(o) { if (s.addTruck(o.from, o.to, o.good)) { SOUND.truck(); changed(); } else { SOUND.no(); tell(s.free() ? 'It needs a road first.' : 'No free trucks. Take one off another haul.'); } }
   function info() {
     if (state === 'menu') return;
-    var l = current(), title = '', words = '', c = picked && picked.cell, rows = [], builds = [], key, pave = '', send = '';
+    var l = current(), title = '', words = '', c = picked && picked.cell, rows = [], builds = [], key, pave = '', send = '', plan = null, wide = null, down = null;
     if (picked && picked.truck) {
       var t = s.trucks.filter(function (t) { return t.id === picked.truck; })[0];
       if (!t) { picked = null; } else { title = 'Truck'; words = truckNews(t); }
@@ -414,16 +452,25 @@
       var j = jams.filter(function (j) { return j.cell === c; })[0] || s.jams().filter(function (j) { return j.cell === c; })[0];
       if (s.buildings[c]) { title = nameOf(c); words = j && j.why === 'gate' && j.count > 2 ? reason(j) : status(c); rows = s.options(c).filter(function (o) { return !s.buildings[o.to].order || o.trucks || o.road; }).sort(function (a, b) { return (b.to === s.site) - (a.to === s.site); }); if (!rows.length && KINDS[s.buildings[c].kind].makes) words += ' Nothing takes ' + GOODS[KINDS[s.buildings[c].kind].makes].name.toLowerCase() + ' yet.'; }
       else if (s.spot(c)) { title = SPOTS[s.spot(c)].name; builds = s.choices(c); words = s.spot(c) === 'site' ? later(c) : builds.length ? (s.rich(c) && KINDS[builds[0]].makes === s.rich(c) ? 'Good land for it, so it works faster here:' : 'Build here:') : { rock: 'Stone, once the ' + job().thing + ' needs it.', seam: 'Ore, once something needs steel.', dune: 'Sand, once something needs glass.', clay: 'Clay, once something needs brick.', field: 'Wheat, once something needs bread.' }[s.spot(c)] || ''; }
-      else if (s.isRoad(c)) { title = s.over[c] ? 'Overpass' : s.junction(c) ? 'Junction' : s.ground[c] === 'm' && !s.over[c] ? s.gravel[c] ? 'Gravel road' : 'Muddy road' : s.fast(c) ? 'One-way road' : 'Road'; words = j ? reason(j) : s.over[c] ? 'Two roads, no turning, no waiting.' : s.junction(c) ? 'Trucks slow down and take turns here.' : s.mud(c) ? 'Trucks crawl through mud at half speed. Go around it, or lay gravel.' : s.gravel[c] && !s.over[c] ? 'No mud here now, so trucks keep their speed.' : s.fast(c) ? 'Both lanes run the same way, and trucks go faster.' : 'Clear road.'; words += carries(); if (s.ground[c] === 'm' && !s.over[c] && (s.gravel[c] || s.loads() > 0)) pave = s.gravel[c] ? 'Take up the gravel' : 'Lay gravel (' + s.loads() + ' left)'; else if (s.mud(c)) words += ' All your gravel is in use.'; }
+      else if (s.water(c)) {
+        title = 'Water'; plan = s.canBridge() && s.crossing(c);
+        words = !s.canBridge() ? 'Finish a bridge for the map first. After that you can build your own.' : plan ? 'A bridge fits here. It takes ' + cost(s.price()) + ', brought by truck.' : 'Too wide for a bridge here. It can cross 3 tiles of water, straight from bank to bank.';
+      }
+      else if (s.isRoad(c)) { down = s.ownAt(c); title = down ? 'Your bridge' : s.over[c] ? 'Overpass' : s.junction(c) ? 'Junction' : s.ground[c] === 'm' && !s.over[c] ? s.gravel[c] ? 'Gravel road' : 'Muddy road' : s.fast(c) ? 'One-way road' : 'Road'; words = j ? reason(j) : s.over[c] ? 'Two roads, no turning, no waiting.' : s.junction(c) ? 'Trucks slow down and take turns here.' : s.mud(c) ? 'Trucks crawl through mud at half speed. Go around it, or lay gravel.' : s.gravel[c] && !s.over[c] ? 'No mud here now, so trucks keep their speed.' : s.fast(c) ? 'Both lanes run the same way, and trucks go faster.' : 'Clear road.'; words += carries(); if (s.ground[c] === 'm' && !s.over[c] && (s.gravel[c] || s.loads() > 0)) pave = s.gravel[c] ? 'Take up the gravel' : 'Lay gravel (' + s.loads() + ' left)'; else if (s.mud(c)) words += ' All your gravel is in use.'; }
       else picked = null;
     }
     var inside = $('info').contains(document.activeElement);
     if (!picked) { words = noteFor > 0 ? note : l ? l.say : progress(); }
     else if (noteFor > 0) words = note;
     var ok = !picked && l && l.ok && noteFor <= 0;
+    if (picked && s.buildings[c] && s.buildings[c].kind === 'crossing') {
+      var lacks = Object.keys(s.buildings[c].needs).filter(function (g) { return s.buildings[c].stock[g] < s.buildings[c].needs[g] && !s.trucks.some(function (t) { return t.to === c && t.good === g && !t.quit; }); });
+      if (wide = s.supply(c)) wide = 'Send ' + plural(wide, 'truck');
+      else if (lacks.length && noteFor <= 0) words += s.free() ? ' Nowhere that makes ' + GOODS[lacks[0]].name.toLowerCase() + ' has a road here and back yet.' : ' No free trucks. Take some off another haul.';
+    }
     if (!picked && noteFor <= 0 && (send = s.moveOn()).n) send = 'Send ' + plural(send.n, 'truck') + (send.goods.length < 2 ? ' for ' + GOODS[send.goods[0]].name.toLowerCase() : ' to the ' + job().thing); else send = '';
     words = wording(words);
-    key = [pad, title, words, ok, pave, send, builds.join(), c, rows.map(function (o) { return o.to + ' ' + o.trucks + o.there + o.back; }).join(), s.free() > 0].join('|');
+    key = [pad, title, words, ok, pave, send, plan && plan.join(), wide, !!down, builds.join(), c, rows.map(function (o) { return o.to + ' ' + o.trucks + o.there + o.back; }).join(), s.free() > 0].join('|');
     if (key === infoKey) return;
     infoKey = key;
     // Rebuilding the buttons would lose the keyboard's place.
@@ -437,6 +484,9 @@
     });
     function act(label, f) { var b = make('button', label, box); b.type = 'button'; b.className = 'build'; b.addEventListener('click', f); }
     if (pave) act(pave, function () { if (did(s.pave(c))) { SOUND.road(4); buzz(); changed(); } });
+    if (plan) act('Build a bridge', function () { if (did(s.bridge(plan))) { SOUND.build(); buzz(); picked = { cell: plan[1] }; noteFor = 0; changed(); } });
+    if (wide) act(wide, function () { var was = s.design(); if (s.supply(c, true)) { did(was); SOUND.truck(); buzz(); changed(); } });
+    if (down) act('Take down the bridge', function () { var was = s.design(); s.unbridge(down); s.mend(); did(was); SOUND.remove(); picked = null; changed(); cutOff(); });
     if (send) act(send, function () { var was = s.design(); if (s.moveOn(true).n) { did(was); SOUND.truck(); buzz(); changed(); } });
     if (ok) { var b = make('button', 'Got it', box); if (pad) make('kbd', PADS[pad][1], b); b.type = 'button'; b.className = 'build'; b.addEventListener('click', function () { l.read = true; teach(); infoKey = ''; info(); }); }
     $('scrap').hidden = !picked || !s.buildings[c] || s.buildings[c].kind === 'site';
@@ -498,7 +548,7 @@
       s.trucks.forEach(function (t) { var b = bodies[t.id]; if (!b || !t.cur || t.gate) return; var p = toScreen(b.u, b.v, 0.15), d = Math.hypot(p[0] - x, p[1] - y); if (d < best) { best = d; hit = t.id; } });
       if (hit && !(s.junction(c) && jams.some(function (j) { return j.cell === c; }))) { picked = { truck: hit }; info(); return; }
     }
-    picked = s.spot(c) || s.isRoad(c) ? picked && picked.cell === c ? null : { cell: c } : null;
+    picked = s.spot(c) || s.isRoad(c) || s.water(c) ? picked && picked.cell === c ? null : { cell: c } : null;
     info();
     if (picked && s.spot(c)) { var m = middle(c); goTo(m[0], m[1]); }
   }
@@ -515,8 +565,22 @@
     for (c = b; c !== a; c = from[c]) out.unshift(c);
     return out.length < 9 ? out : [];
   }
+  // Going straight over water to the far bank plans a bridge. The finger may land a tile to the side.
+  function over(a, c) {
+    if (!stroke.wet || !s.canBridge() || !s.open(c)) return null;
+    var best = null, least = 3, u = middle(c);
+    for (var d = 0; d < 4; d++) { var g = s.gap(a, d); if (!g) continue; var m = middle(g[g.length - 1]), far = Math.abs(m[0] - u[0]) + Math.abs(m[1] - u[1]); if (far < least) { least = far; best = { cells: g, d: d }; } }
+    if (!best) return null;
+    var end = best.cells[best.cells.length - 1], out = best.cells.slice(1);
+    if (s.ground[end] === '-') out.push(end = s.next(end, best.d)); // Trees on the bank: straight on through.
+    return out.concat(c === end || out.indexOf(c) >= 0 ? [] : s.trace(end, c));
+  }
   function extend(c) {
     var line = stroke.cells, n = line.length;
+    if (c >= 0 && n && s.water(c) && (stroke.tool === 'road' || stroke.tool === 'overpass')) {
+      if (!stroke.wet && s.canBridge() && !seen.span) { seen.span = 1; tell('Go straight to the far bank and let go to plan a bridge there.', 5); }
+      stroke.wet = true; return;
+    }
     if (c < 0 || !n && !s.passable(c)) return;
     if (!n) { line.push(c); return; }
     if (c === line[n - 1]) return;
@@ -525,7 +589,8 @@
     var back = line.indexOf(c);
     if (back >= 0) { line.length = back + 1; return; }
     if (stroke.tool === 'remove') { line.push(c); return; }
-    var way = stroke.tool === 'oneway' ? along(line[n - 1], c) : s.trace(line[n - 1], c, n > 1 ? s.heading(line[n - 2], line[n - 1]) : undefined);
+    var leap = stroke.tool === 'oneway' ? null : over(line[n - 1], c); stroke.wet = false;
+    var way = leap || (stroke.tool === 'oneway' ? along(line[n - 1], c) : s.trace(line[n - 1], c, n > 1 ? s.heading(line[n - 2], line[n - 1]) : undefined));
     way.forEach(function (p) { var i = line.indexOf(p); if (i >= 0) line.length = i + 1; else line.push(p); });
   }
   function commit() {
@@ -533,11 +598,12 @@
     if (!k || k.cells.length < 2 && k.tool !== 'remove') return;
     if (k.tool === 'remove') { clear(k.cells.filter(function (c) { return s.isRoad(c); })); return; }
     if (k.tool === 'oneway') { if (did(s.direct(k.cells))) { SOUND.tool(); buzz(); noteFor = 0; changed(); cutOff(); } return; }
-    var spare = s.spare();
+    var spare = s.spare(), sites = s.own.length;
     if (!did(s.draw(k.cells, k.tool === 'overpass'))) { SOUND.no(); return; }
     SOUND.road(k.cells.length); buzz(); noteFor = 0;
     k.cells.forEach(function (c) { var p = middle(c); puff(p[0], p[1], 1); });
     changed();
+    if (s.own.length > sites) { var o = s.own[s.own.length - 1]; picked = { cell: o.cells[1] }; info(); return; }
     if (k.tool === 'overpass' && s.spare() === spare) tell('Roads joined. To go over one, cross it straight.');
   }
 
@@ -548,26 +614,26 @@
       if (e.type === 'drop' && e.cell === s.site) { drops.push({ good: e.good, time: s.time }); if (drops.length > 400) drops.shift(); SOUND.drop(e.good); }
       else if (e.type === 'tow') { SOUND.tow(); for (var i = 0; i < 4; i++) puff(e.x, e.y, 1.4); if (state === 'playing' && !picked) tell('A truck lost its road and was towed home.'); }
       else if (e.type === 'gridlock' && !seen.gridlock && !picked && state === 'playing') { seen.gridlock = 1; tell('Gridlock! Trucks in a ring, each waiting for the next. They will squeeze past, slowly. ' + advice(), 9); }
-      else if (e.type === 'order') { var om = middle(e.cell); SOUND.stage(); pops.push({ u: om[0], v: om[1], text: '+' + e.trucks + ' trucks', age: 0 }); if (state === 'playing') say(nameOf(e.cell) + ' order done', '+' + e.trucks + ' trucks. Thank you!', 4); changed(); }
+      else if (e.type === 'order') { var om = middle(e.cell); SOUND.stage(); pops.push({ u: om[0], v: om[1], text: '+' + e.trucks + ' trucks', age: 0 }); if (state === 'playing') say(nameOf(e.cell) + ' order done', '+' + e.trucks + ' trucks, and more people move in.', 4); changed(); store(); }
+      else if (e.type === 'bridged') { var bm = middle(e.cell); SOUND.stage(); for (var bn = 0; bn < 14; bn++) puff(bm[0] + Math.random() - 0.5, bm[1] + Math.random() - 0.5, 1.4); if (picked && picked.cell === e.cell) picked = null; if (state === 'playing') say('Your bridge is open', 'Trucks can cross both ways.', 4); changed(); }
       else if (e.type === 'stage') {
         lesson = 0; lessons().forEach(function (l) { l.read = false; }); tools(); choose(tool, true); picked = null; stroke = null; noteFor = 0; SOUND.stage();
         say(s.region.stages[s.stage - 1].name + ' done', (s.stageNow().trucks ? '+' + s.stageNow().trucks + ' trucks. ' : '') + 'Next: ' + s.stageNow().name.toLowerCase() + '.', 4); changed();
       }
       else if (e.type === 'tile') {
-        var was = s.region.tiles[s.tile() - 1], p = D.plot(s, s.tile()), last4 = s.tile() === 4;
+        var was = s.region.tiles[s.tile() - 1], p = D.plot(s, s.tile()), done = was.grand; store(); // At once, so a page closed now doesn't lose anyone.
         // The map may be wider now, so tiles have new numbers.
         hover = -1; aim = null; grip = -1; queues = {}; stopped = {}; jams = []; undo = []; drops = [];
         lesson = 0; picked = stroke = null; noteFor = 0; s.stageNow().lessons.forEach(function (l) { l.read = false; }); tools(); choose(tool, true); SOUND.won();
         if (was.project === 'bridge') { crossing = 0; crossed = s.tile() - 1; }
         if (!job().part) for (var k = 0; k < 40; k++) puff(p[0] + Math.random() * (p[2] - p[0]), p[1] + Math.random() * (p[3] - p[1]), 2);
-        // All of the map's own land is built: the end screen comes first, and the new land after it.
-        if (last4) { say(was.won + '!', was.cheer, 4); return; }
-        changed(); welcome(was.won + '!');
+        // The grand project is done: the end screen comes first, and the new land after it.
+        say(was.won + '!', was.cheer, 4);
+        up = e.trucks || 0; if (done) return;
+        changed(); newsAt = 2.4;
       }
       else if (e.type === 'won') {
-        var key = 'best4-' + region.id, best = +read(key);
-        if (!best || Math.round(s.won) < best) write(key, Math.round(s.won)); // At once, in case the page is closed before the end screen.
-        wonAt = 4.5; before = best; changed();
+        wonAt = 4.5; changed(); store();
       }
     });
   }
@@ -608,6 +674,7 @@
     if (noteFor > 0 && (noteFor -= dt) <= 0) info();
     if (clock - savedAt > 5) store();
     if (wonAt > 0 && (wonAt -= dt) <= 0) { wonAt = 0; finish(); }
+    if (newsAt > 0 && (newsAt -= dt) <= 0) { if (stroke || pan) newsAt = 0.2; else { newsAt = 0; milestone(); } }
     hud();
     // Drawing near the edge of a zoomed map moves it along.
     if (stroke && stroke.x !== undefined && stroke.moved) {
@@ -651,6 +718,8 @@
           });
           c.globalAlpha = 1;
         });
+        var plan = picked && s.water(picked.cell) && s.canBridge() && s.crossing(picked.cell);
+        if (plan) { rounded(c, plan); c.strokeStyle = INK; c.lineWidth = 0.7; c.stroke(); rounded(c, plan); c.strokeStyle = '#E0A23A'; c.lineWidth = 0.54; c.stroke(); }
         if (stroke && stroke.cells.length && stroke.tool !== 'remove') {
           rounded(c, stroke.cells); c.strokeStyle = INK; c.lineWidth = 0.7; c.stroke();
           rounded(c, stroke.cells); c.strokeStyle = stroke.tool === 'road' ? CREAM : '#E0A23A'; c.lineWidth = 0.54; c.stroke();
@@ -986,6 +1055,7 @@
       return;
     }
     // Buttons still being mashed when the last project opens don't skip the end screen.
+    if (state === 'paused' && fresh && i < 12 && (now - fresh.at < 1200 || since < 500)) return; // Nor what was just built.
     if (state === 'over' && endedAt > 0 && i < 12) { if (now - endedAt < 800 || since < 500) return; endedAt = -1e9; }
     if (i === 0) {
       var b = choices().indexOf(document.activeElement) < 0 ? $('again') : document.activeElement;

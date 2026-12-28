@@ -2,7 +2,7 @@
 
 A road-building game. You open camps, draw roads on an isometric map and send trucks along them to build something big: a bridge, an observatory, a lighthouse. As the orders grow the trucks get in each other's way, and untangling them is the game.
 
-There are three maps: Ochre Gorge, Frostpine Pass and Lantern Bay. Each opens four pieces of land, one project at a time. Finishing the fourth gives you a time and flags to share. After that the map keeps growing for as long as you like. New land takes turns: a river to bridge with something else on the far side, a town with three projects, a big job in four stages, and a plain one. Some bring goods the map hasn't had: glass, bricks, bread, engines and lamps.
+There are three maps: Ochre Gorge, Frostpine Pass and Lantern Bay. Each opens one piece of land after another, with a project on it, and grows from a camp to a city (`RANKS` in `regions.js`). After 12 projects comes the map's grand project: a railway, a mountain resort or a harbor, in five stages. Finishing it is the win, and the map keeps growing for as long as you like after that. The first four pieces of land are drawn by hand. New land takes turns: a river to bridge with something else on the far side, a town with three projects, a big job in four stages, and a plain one. Some bring goods the map hasn't had: glass, bricks, bread, engines and lamps.
 
 Each piece of land is good for one thing and lacks others, so older land and long hauls stay in use. That is the point: when every piece had everything, players left their old buildings behind and never needed one-way roads.
 
@@ -25,6 +25,9 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - If trucks end up in a ring, each waiting for the next, the game finds the ring and they squeeze past slowly. That costs time, but it can't lock up for good.
 - A one-way road uses both lanes in the same direction, and trucks go a third faster on it. An overpass carries one road over another with no waiting. A finished bridge always runs both ways, because it can be the only way across.
 - Trucks go at half speed through mud, until its road has gravel. Each muddy piece of land brings four loads, and they can be picked up again.
+- Once one bridge is finished, players can build their own over up to three tiles of water: draw a road across, or tap the water. Trucks bring the stone, planks and steel (`CROSSING_COST` in `sim.js`), and each costs more than the last. The site stands on the water, so it never blocks a road on the bank. These can be one-way.
+- The score is how many people live on the map. Every load in a finished project or order brings some, and more for goods that take more work. It's counted from what is built, so it can't go down, which the score server needs. It can go in the high score tables at any pause. The busiest minute, the most loads delivered in 60 seconds, is a best of your own.
+- There used to be a finish line and a time after the fourth project. It rewarded rushing, and players liked what came after it more.
 - Finished projects stay useful (`PERKS` in `regions.js`): some speed up trucks, buildings or junctions on their land, and others take orders that earn more trucks.
 
 ## Adding to it

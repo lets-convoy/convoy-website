@@ -1,17 +1,10 @@
 // The end screen's Share buttons, adapted from Hold the Pass: an emoji recap and a picture.
-// A map shared later on, while it grows, is { grown, time, map }. A run is { time, flags, map, done, record, marks }, where marks holds { name, time, par } for each stage, in seconds.
+// A run is { grown, rank, people, peak, map, done }: how many projects, what the map is called by now, the score, and the busiest minute. won comes with the grand project.
 window.SUPPLY_SHARE = (function () {
   'use strict';
   var SITE = 'letsconvoy.dev';
-  // A stage done in its good time is green, and up to twice that is yellow, then orange.
-  function level(m) { var k = m.time / m.par; return k <= 1 ? 3 : k <= 1.5 ? 2 : k <= 2.2 ? 1 : 0; }
-  var EMOJI = ['🟥', '🟧', '🟨', '🟩'], COLORS = ['#A3352A', '#C9702F', '#E0A23A', '#6F9A5B'];
-  function clock(n) { n = Math.round(n); var h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, s = n % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s; }
-
   function text(run) {
-    if (run.grown) return 'Supply Line 🚚 ' + run.map + '\n🏗️ ' + run.grown + ' built and still growing\nhttps://' + SITE + '/games/supply-line/';
-    return 'Supply Line 🚚 ' + clock(run.time) + (run.record ? ' 🏆' : '') + '\n' + run.map + ': ' + run.done + ' ' + '🚩'.repeat(run.flags) + '\n' +
-      run.marks.map(function (m) { return EMOJI[level(m)]; }).join('') + '\nhttps://' + SITE + '/games/supply-line/';
+    return 'Supply Line 🚚 ' + run.map + '\n' + (run.won ? '🏆 ' + run.won + '!\n' : '') + '👥 ' + run.rank + ' of ' + run.people + '\n🏗️ ' + run.grown + ' built' + (run.won ? '' : ' and still growing') + '\n⏱️ ' + run.peak + ' loads in the busiest minute' + '\nhttps://' + SITE + '/games/supply-line/';
   }
 
   // The region as it stood, `box` being where it is on the canvas, over a band with the result.
@@ -27,12 +20,11 @@ window.SUPPLY_SHARE = (function () {
       do { x.font = weight + ' ' + size + 'px Rokkitt, Rockwell, serif'; size -= 2; } while (x.measureText(string).width > room && size > 18);
       x.fillStyle = color; x.fillText(string, left, y);
     }
-    write(run.grown ? run.grown + ' built' : clock(run.time), 96, 800, '#FBF6EA', 46, top + 100, 370);
-    write(run.grown ? 'in ' + clock(run.time) : run.record ? 'New best time' : 'Time', 32, 500, '#F3E6CB', 48, top + 146, 340);
+    write(run.people, 96, 800, '#FBF6EA', 46, top + 100, 370);
+    write('people', 32, 500, '#F3E6CB', 48, top + 146, 340);
     write('Supply Line', 46, 800, '#E0A23A', 440, top + 62, 400);
-    write(run.map + ', ' + (run.grown ? 'still growing' : run.done), 32, 500, '#FBF6EA', 440, top + 102, 712);
-    if (!run.grown) for (var i = 0; i < 3; i++) { x.fillStyle = '#8FA3AB'; x.fillRect(440 + i * 44, top + 122, 4, 40); x.fillStyle = i < run.flags ? '#C9602B' : '#3C5361'; x.beginPath(); x.moveTo(444 + i * 44, top + 122); x.lineTo(472 + i * 44, top + 132); x.lineTo(444 + i * 44, top + 142); x.fill(); }
-    (run.marks || []).forEach(function (m, i) { x.fillStyle = COLORS[level(m)]; x.fillRect(600 + i * 34, top + 126, 28, 28); });
+    write(run.map + ', ' + (run.done || run.rank.toLowerCase() + ', still growing'), 32, 500, '#FBF6EA', 440, top + 102, 712);
+    write(run.grown + ' built, ' + run.peak + ' loads in the busiest minute', 32, 500, '#8FA3AB', 440, top + 146, 712);
     x.textAlign = 'right';
     write(SITE, 30, 700, '#E0A23A', W - 48, top + 60, 300);
     return new Promise(function (done, fail) { c.toBlob(function (blob) { if (blob) done(blob); else fail(new Error('No picture')); }, 'image/png'); });
@@ -65,7 +57,7 @@ window.SUPPLY_SHARE = (function () {
   }
 
   return {
-    text: text, clock: clock, picture: picture,
+    text: text, picture: picture,
     // Each answers with what to tell the player, or nothing if the share sheet handled it.
     shareText: function (run, phone) {
       function copy() { return copyText(text(run)).then(function () { return 'Copied!'; }); }

@@ -40,21 +40,28 @@ var bot = '(function () { var module = { exports: {} }, require = function (f) {
     check(done, 'tile ' + (tile + 1) + ' was never finished');
     if (!done) break;
     await p.waitForTimeout(400);
-    if (tile === 3) {
+    if (await look(function () { var s = SUPPLY_GAME.sim(); return !!s.region.tiles[s.tile() - 1].grand; })) {
       await snap('celebrate');
       await p.waitForFunction(function () { return SUPPLY_GAME.state() === 'over'; }, null, { timeout: 9000 }).catch(function () { check(false, 'no end screen'); });
       await p.waitForTimeout(900); await snap('end');
       await p.keyboard.press('Escape'); check(await look(function () { return SUPPLY_GAME.state(); }) === 'over', 'Escape left the end screen');
-      check(await look(function (m) { return +localStorage.getItem('supply-line-best4-' + m) > 0; }, map), 'no best time kept');
       check(await look(function () { return document.getElementById('more').hidden; }) === (map === 'bay'), 'the next map is offered wrongly');
+      check(await p.isVisible('#share-text'), 'nothing to share at the end');
       await press('#again'); await p.waitForTimeout(500);
       check(/New land/.test(await p.textContent('#banner')), 'the new land was not announced');
       check(await look(function () { return SUPPLY_GAME.state() === 'playing' && !SUPPLY_GAME.sim().locked(SUPPLY_GAME.sim().site); }), 'the game did not go on');
-    } else check(await look(function () { return SUPPLY_GAME.state(); }) === 'playing', 'the game stopped after tile ' + (tile + 1));
+    } else {
+      await p.waitForFunction(function () { return SUPPLY_GAME.state() === 'paused'; }, null, { timeout: 9000 }).catch(function () { check(false, 'nothing said about tile ' + (tile + 1)); });
+      await p.waitForTimeout(700); await snap('milestone');
+      check(await look(function () { var s = SUPPLY_GAME.sim(), t = document.getElementById('news').textContent; return t.indexOf(s.region.tiles[s.tile()].hello) > 0; }), 'it does not say what is next');
+      check(await look(function () { var a = document.getElementById('again').getBoundingClientRect(); return a.bottom <= innerHeight; }), 'Keep building needs scrolling');
+      await press('#again'); await p.waitForTimeout(300);
+      check(await look(function () { return SUPPLY_GAME.state(); }) === 'playing', 'the game stopped after tile ' + (tile + 1));
+    }
   }
   // The box about a building, a pause, and coming back.
   await look(function () { var s = SUPPLY_GAME.sim(); window.keep = s.design(); });
-  await press('#pause'); await p.waitForTimeout(500); await snap('paused');
+  await press('#pause'); await p.waitForTimeout(500); await snap('paused'); check(!await p.isVisible('#news'), 'old news on the pause screen');
   if (tiles >= 4) { check(await p.isVisible('#share-text'), 'nothing to share from the pause'); await press('#share-text'); await p.waitForTimeout(150); }
   var was = await look(function () { var s = SUPPLY_GAME.sim(); return JSON.stringify([s.design(), s.tile(), s.W]); });
   await p.reload(); await p.waitForTimeout(500); await snap('back'); await press('#again'); await p.waitForTimeout(300);
