@@ -295,7 +295,9 @@ window.ROCKFALL = (function () {
       var nx = dx / d, nz = dz / d, into = -(p.vx * nx + p.vz * nz);
       if (t.hard) {
         p.x = t.x + nx * near; p.z = t.z + nz * near;
+        // Yours glances off to one side, so it's never pinned head on
         if (into > 0) { p.vx += nx * into * (1 + CRAG.spring); p.vz += nz * into * (1 + CRAG.spring); if (into > 8) s.events.push({ type: 'crunch', x: t.x, y: t.y, z: t.z, way: nx > 0 ? -1 : 1 }); }
+        if (p.ball && into > 0) p.vx = (nx < 0 ? -1 : 1) * Math.max(Math.abs(p.vx), 14);
         return;
       }
       if (sp < 6) return;
@@ -348,7 +350,7 @@ window.ROCKFALL = (function () {
       if (into > 0) { p.vx += nx * into * 1.5; p.vz += nz * into * 1.5; }
     });
 
-    if (sp < 1.5 && !p.air && p.age > 0.5) { p.state = 'sit'; p.vx = p.vy = p.vz = 0; if (p.ball) { p.resting = true; s.events.push({ type: 'stop' }); } }
+    if (sp < 1.5 && !p.air && p.age > 0.5 && !(p.ball && p.z > BOTTOM)) { p.state = 'sit'; p.vx = p.vy = p.vz = 0; if (p.ball) { p.resting = true; s.events.push({ type: 'stop' }); } }
   }
 
   // A wreck hits what's lying about
