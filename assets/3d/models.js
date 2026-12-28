@@ -661,10 +661,10 @@
     },
     washingleft: function () { return mirror(THINGS.washing()); },
     pants: function () { return pants(1); },
-    // A little pine tree on a string, to hang from a mirror. It hangs down from 0
+    // A little pine air freshener on a cord, to hang from a mirror. It hangs down from 0
     charm: function () {
-      return merge(box(-0.0015, 0.0015, -0.036, 0.004, -0.0015, 0.0015, CREAM), box(-0.006, 0.006, -0.12, -0.1, -0.005, 0.005, WOOD),
-        prism3([[-0.03, -0.102], [0.03, -0.102], [0, -0.066]], -0.005, 0.005, SAGE), prism3([[-0.024, -0.082], [0.024, -0.082], [0, -0.048]], -0.0045, 0.0045, SAGE), prism3([[-0.017, -0.062], [0.017, -0.062], [0, -0.032]], -0.004, 0.004, SAGE));
+      return merge(box(-0.0022, 0.0022, -0.064, 0.002, -0.0022, 0.0022, NIGHT), box(-0.006, 0.006, -0.15, -0.13, -0.005, 0.005, WOOD),
+        prism3([[-0.03, -0.132], [0.03, -0.132], [0, -0.096]], -0.005, 0.005, SAGE), prism3([[-0.024, -0.112], [0.024, -0.112], [0, -0.078]], -0.0045, 0.0045, SAGE), prism3([[-0.017, -0.092], [0.017, -0.092], [0, -0.06]], -0.004, 0.004, SAGE));
     },
     crate: function () {
       var out = box(-0.4, 0.4, 0, 0.8, -0.4, 0.4, LOW);
@@ -741,5 +741,14 @@
     return (cache.arch = out);
   }
 
-  window.CONVOY_MODELS = { truck: truck, flame: flame, thing: thing, elk: elk, arch: finish, gauge: gauge, lamp: lamp };
+  // A rear-view mirror, facing the driver, around the middle of its glass. w, h: the glass. rim: how far the housing goes past it. up: how high its stalk reaches.
+  // Leaves `pane`, the corners of the glass. What shows in it is the game's job (see R.through in gl.js)
+  function rearview(w, h, rim, up) {
+    function rounded(x, y, r) { var out = []; [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(function (c, n) { for (var i = 0; i < 4; i++) { var a = (n + i / 3) * Math.PI / 2; out.push([c[0] * (x - r) + Math.cos(a) * r, c[1] * (y - r) + Math.sin(a) * r]); } }); return out; }
+    var x = w / 2, y = h / 2, r = h * 0.12, top = y + rim, out = merge(prism3(rounded(x + rim, top, r + rim), -0.022, 0, NIGHT), box(-0.026, 0.026, top - 0.012, top + 0.006, -0.026, -0.004, DARK), box(-0.007, 0.007, -top - 0.005, -top + 0.004, -0.016, -0.004, MIST));
+    if (up > top + 0.012) out = merge(out, beam([0, top, -0.015], [0, up, -0.015], 0.02, DARK));
+    out.pane = rounded(x, y, r).map(function (p) { return [p[0], p[1], 0.001]; }); return out;
+  }
+
+  window.CONVOY_MODELS = { truck: truck, flame: flame, thing: thing, elk: elk, arch: finish, gauge: gauge, lamp: lamp, rearview: rearview };
 })();

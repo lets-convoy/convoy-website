@@ -190,7 +190,7 @@
   // One set of dials for each driver on this screen
   function hud(v) {
     var h = v.hud = make('div', 'hud'), q = function (c, html, in_) { var e = make('div', c, html); (in_ || h).appendChild(e); return e; };
-    v.clock = q('clock plate', '<b></b><time></time><span></span>'); v.mirrorBox = q('mirror'); v.lights = q('lights', '<i class="hazard">' + OFF.hazard + '</i><i class="way">' + OFF.way + '</i>'); v.big = q('big'); v.speed = q('speed', '<b></b><span></span>'); v.list = q('track');
+    v.clock = q('clock plate', '<b></b><time></time><span></span>'); v.lights = q('lights', '<i class="hazard">' + OFF.hazard + '</i><i class="way">' + OFF.way + '</i>'); v.big = q('big'); v.speed = q('speed', '<b></b><span></span>'); v.list = q('track');
     // The whole stage as a line: who's where, and how much of the road is gone
     v.gone = make('i', 'gone'); v.list.appendChild(v.gone);
     v.rows = s.trucks.map(function (t, i) { var e = make('b', i === v.truck ? 'mine' : ''); e.style.background = PAINTS[paints[i]][1]; v.list.appendChild(e); return e; });
@@ -207,10 +207,10 @@
       if (!v.hud) return;
       v.hud.style.cssText = 'left:' + v.x + 'px;top:' + v.y + 'px;width:' + v.w + 'px;height:' + v.h + 'px'; v.hud.classList.toggle('half', n > 1);
       // Between the clock and the buttons if there's room, or else under the row of trucks
-      var tall = v.h > v.w, mw = Math.round(Math.min(330, v.w * (tall ? 0.6 : 0.27))), mh = Math.round(mw * 0.25), box = v.clock.getBoundingClientRect(), top = tall ? v.list.getBoundingClientRect().bottom - v.y + 12 : Math.max(9, box.top - v.y + 3), room2 = v.w - 2 * (box.width + 26);
+      var tall = v.h > v.w, mw = Math.round(Math.min(330, v.w * (tall ? 0.6 : 0.27))), mh = Math.round(mw * 0.25), box = v.clock.getBoundingClientRect(), top = tall ? v.list.getBoundingClientRect().bottom - v.y + 12 : Math.max(14, box.top - v.y + 6), room2 = v.w - 2 * (box.width + 26);
       if (!tall && room2 < mw) mw = Math.max(110, room2), mh = Math.round(mw * 0.25);
-      var mx = Math.round((v.w - mw) / 2); v.mirror = { x: v.x + mx, y: v.y + top, w: mw, h: mh }; v.mirrorBox.style.cssText = 'left:' + mx + 'px;top:' + top + 'px;width:' + mw + 'px;height:' + mh + 'px';
-      if (!i) root.style.setProperty('--tip', v.y + Math.max(top + mh + 14, v.list.getBoundingClientRect().bottom - v.y + 12) + 'px');
+      var mx = Math.round((v.w - mw) / 2); v.mirror = { x: v.x + mx, y: v.y + top, w: mw, h: mh };
+      if (!i) root.style.setProperty('--tip', v.y + Math.max(top + mh * 1.85 + 12, v.list.getBoundingClientRect().bottom - v.y + 12) + 'px');
     });
   }
   // The number sits in the open bottom of the speed gauge, and shakes with the dash
@@ -586,7 +586,7 @@
     requestAnimationFrame(frame); var dt = last ? Math.min(net ? 0.5 : 0.1, (now - last) / 1000) : 0; last = now; clock += dt;
     room.beat(dt); if (state === 'playing') advance(dt); else if (state === 'done') wait(dt); else if (state === 'menu' || state === 'lobby') play(dt);
     line.wire(dt, state !== 'playing'); views.forEach(function (v) { if (s.players[v.player]) v.truck = s.players[v.player].truck; });
-    if (state !== 'paused' || layout.stale) between(owed / SIM.STEP, function () { line.smooth(function () { D.draw(s, views, { calm: still.matches, time: s.time, dt: dt, kmh: !miles(), ghost: ghost(s.time + owed - SIM.STEP) }); }); views.forEach(function (v) { if (v.mirrorBox && v.mirrorBox.hidden === !!v.inside) v.mirrorBox.hidden = !v.inside; dial(v); lights(v); }); }); measure(dt);
+    if (state !== 'paused' || layout.stale) between(owed / SIM.STEP, function () { line.smooth(function () { D.draw(s, views, { calm: still.matches, time: s.time, dt: dt, kmh: !miles(), ghost: ghost(s.time + owed - SIM.STEP) }); }); views.forEach(function (v) { dial(v); lights(v); }); }); measure(dt);
   }
   // Steps and frames don't line up, so what's drawn is part of the way from the last step to this one. Otherwise the road judders.
   var LERP = ['s', 'x', 'y', 'head'];

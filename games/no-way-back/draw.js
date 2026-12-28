@@ -26,13 +26,33 @@ window.HOT_DRAW = (function () {
       stage = st; road = rd; land = LAND.build(st, rd, MODELS); herd = window.CONVOY_ELK.herd(rd, land, MODELS); Object.keys(MODELS.elk()).forEach(function (k) { var m = MODELS.elk()[k]; if (m.v) solid(m); }); puffs = []; looks = []; tracks.clear(); R.night(!!land.look.night); R.edge(land.look.edge); R.shines(land.look.haze, land.look.edge);
       faces = faces || { heat: solid(MODELS.gauge()), mph: solid(MODELS.gauge(10)), kmh: solid(MODELS.gauge(8)), lamp: solid(MODELS.lamp()) };
       arch = solid(MODELS.arch()); needle = needle || { v: [-0.09, -1, 0, 0.09, -1, 0, 0, 1, 0], c: ['#22333F'], plain: true };
-      extra = [place(arch, rd.finish, 0, 0)]; [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), rd.start, side * (rd.get('w', rd.start) + 0.7), 0); f.s = rd.start; extra.push(f); });
+      extra = [place(arch, rd.finish, 0, 0)]; if (!gate(st, rd)) [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), rd.start, side * (rd.get('w', rd.start) + 0.7), 0); f.s = rd.start; extra.push(f); });
       [[-14, 'tent'], [-11.5, 'campfire'], [15, 'tent'], [-19, 'cabin']].forEach(function (c, i) { extra.push(place((c[1] === 'cabin' ? timber : solid)(MODELS.thing(c[1])), rd.finish + (st.after ? 117 + i * 5 : 30 + i * 12), c[0], c[0] < 0 ? 1.2 : -1.2)); });
       rd.gaps.forEach(function (g) { [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), g.s - 2, side * (rd.get('w', g.s) + 0.5), 0); f.s = g.s - 2; extra.push(f); }); }); // Flags where the road ends in the air
       built(st, rd); crowd(st, rd);
     }
     // People who came to watch, and what they brought. They're only for looks: they stand well off the road, and only where there's room.
     // The same stage always has the same crowd. The Scenic Route has none, since nothing there may look like a race
+    // The timber arch you start under, as wide as the road
+    function gate(st, rd) {
+      var P = window.CONVOY_PROPS; if (!P || st.road.some(function (p) { return p[3] && p[3].gag; })) return false;
+      var g = place(timber(P.get('gate')), rd.start, 0, 0), k = Math.max(1, (rd.get('w', rd.start) + 0.4) / 5.7); g.s = rd.start; g.r = 10; g.at = g.at.slice(); for (var n = 0; n < 3; n++) g.at[n] *= k; extra.push(g); return true;
+    }
+    // Something to steer by, a good way off the road: one or two a stage, where the ground lets it stand
+    var SIGHTS = { hills: ['lookout', 'ruin'], forest: ['lookout', 'ruin'], forestfog: ['ruin'], aspens: ['ruin', 'headframe'], aspenfog: ['ruin'], alpine: ['headframe', 'lookout'], summitcloud: ['ruin'], talus: ['headframe', 'ruin'], talusnight: ['headframe'], mesa: ['stonearch', 'headframe'], redrock: ['stonearch', 'headframe'], slickrock: ['stonearch', 'ruin'], dusk: ['stonearch', 'ruin'], badlands: ['headframe', 'ruin'], storm: ['headframe', 'ruin'], creek: ['ruin'], dunes: ['ruin'], night: ['lookout'], snow: ['lookout', 'headframe'], powder: ['lookout'], frozen: ['ruin'], cinder: ['lavaspire', 'headframe'], lava: ['lavaspire', 'lavaspire'], lavanight: ['lavaspire'], eruption: ['lavaspire', 'lavaspire'] }, WIDE = { stonearch: 13, headframe: 7, lookout: 4, lavaspire: 6, ruin: 4 };
+    function sights(st, rd, roll) {
+      (SIGHTS[st.look] || []).forEach(function (name, n) {
+        var r = WIDE[name], many = SIGHTS[st.look].length;
+        for (var go = 0; go < 60; go++) {
+          var s = rd.start + (rd.finish - rd.start) * (n + 0.15 + roll() * 0.7) / many, side = roll() < 0.5 ? -1 : 1, far = r + 16 + roll() * 34; rd.at(s, at);
+          var x = at.x + Math.cos(at.th) * side * far, z = at.z + Math.sin(at.th) * side * far, low = 1e9, high = -1e9, ok = !rd.walled(s) && !rd.over(s);
+          for (var q = 0; q < 9 && ok; q++) { var a = q * Math.PI / 4, f = land.floor(x + (q < 8 ? Math.cos(a) * r : 0), z + (q < 8 ? Math.sin(a) * r : 0)); if (!f || f.wet || f.out < 9) ok = false; else { low = Math.min(low, f.h); high = Math.max(high, f.h); } }
+          if (!ok || high - low > r * 0.3 || low < at.y - 7) continue;
+          var wear = name === 'stonearch' ? { rock: land.look.steep } : {}, mesh = (/headframe|lookout/.test(name) ? timber : solid)(window.CONVOY_PROPS.get(name, wear));
+          extra.push({ mesh: mesh, at: M.pose(x, low - 0.15, z, at.th + (name === 'stonearch' ? side * (0.5 + roll()) : roll() * 6.28), 0, 0), x: x, z: z, r: r + 8 }); return;
+        }
+      });
+    }
     var CAMP = { hills: 1, forest: 1, aspens: 1, mesa: 1, badlands: 1, creek: 1, redrock: 1, dusk: 1, slickrock: 1 }, WEARS = [{}, { jacket: '#A3352A', cap: '#22333F' }, { jacket: '#3C5361', cap: '#E0A23A' }, { jacket: '#6F8F72', cap: '#FBF6EA' }];
     function crowd(st, rd) {
       var P = window.CONVOY_PROPS, seed = 7, who = 0; rests.clear(); rested = []; if (!P || st.road.some(function (p) { return p[3] && p[3].gag; })) return;
@@ -49,7 +69,7 @@ window.HOT_DRAW = (function () {
       }
       // Half turned toward whoever is coming
       function fans(s, side, n, past) { for (var i = 0; i < n; i++) { put(roll() < 0.4 ? 'fanup' : 'fan', s + i * 1.3 + roll() * 0.5, side, past + roll() * 1.4, -side * (1.8 + roll() * 0.6), 0.45, WEARS[who++ % 4]); } }
-      var end = rd.finish, lively = !land.look.weather;
+      sights(st, rd, roll); var end = rd.finish, lively = !land.look.weather;
       [-1, 1].forEach(function (side) { fans(rd.start + 14, side, 2, 2.8); fans(rd.start + 24, side, 2, 3.2); fans(end - 9, side, 4, 2.8); fans(end + 3, side, 2, 3); });
       put('flagstand', rd.start + 19, 1, 2.6, -2.2, 1) || put('flagstand', rd.start + 19, -1, 2.6, 2.2, 1); put('flagstand', end - 3, -1, 3, 2.2, 1) || put('flagstand', end - 3, 1, 3, -2.2, 1);
       if (lively) [-1, 1].forEach(function (side) { if (put('canopy', end - 18, side, 5.5, 0, 1.8, side < 0 ? { cloth: '#E0A23A' } : {})) { put('chair', end - 18.6, side, 5, -side * 1.9, 0.4); put('chair', end - 17.2, side, 5.1, -side * 1.7, 0.4, { cloth: '#3C5361' }); } });
@@ -349,10 +369,15 @@ window.HOT_DRAW = (function () {
         var off = ease(1 - t.pants / 0.45), flap = o.calm ? 0 : o.time, wide2 = h > w ? 0.62 : 0.88;
         items.push({ mesh: solid(MODELS.thing('pants')), at: M.mul(a, M.mul(M.pose(m.eye[0] + 0.06 + off * 0.5, m.eye[1] + 0.3 + off * 0.8 + Math.sin(flap * 21) * 0.008, m.eye[2] - 0.86, Math.sin(flap * 17) * 0.05, -0.25 + Math.sin(flap * 24) * 0.05, 0.13 + off * 1.1 + Math.sin(flap * 9) * 0.03), scale(wide2, wide2 * 0.72, 1))) });
       }
-      // A charm on a string, hanging from the mirror
+      // The mirror hangs from the roof and moves with the truck, and an air freshener hangs from the mirror. v.mirror: where the page has room for the glass
+      v.glass = null;
       if (v.mirror) {
-        var off = 0.62, tan = Math.tan(fov / 2) * off, drop = v.mirror, hang = (1 - 2 * (drop.y + drop.h - v.y) / v.h) * tan - off * 0.03 + 0.012, over = drop.w * 0.42 / v.h * 2 * tan, small = Math.min(0.62, drop.w / 420);
-        items.push({ mesh: solid(MODELS.thing('charm')), at: M.mul(a, M.mul(M.pose(m.eye[0] + over, m.eye[1] + hang, m.eye[2] - off, 0, l.tip * tilt, l.sway * tilt), scale(small))) });
+        var off = 0.62, q = v.mirror, px = 2 * Math.tan(angle(w, h) / 2) / v.h * off, gw = q.w * px, gh = q.h * px, rim = 5 * px, up = (v.h / 2 - (q.y - v.y + q.h / 2)) * px - 0.03 * off, key = [q.w, q.h, q.y - v.y, v.h].join();
+        if (v.hung !== key) { if (v.rear) R.free(v.rear); v.hung = key; v.rear = solid(MODELS.rearview(gw, gh, rim, 0.39 - up)); } // 0.39: the roof, above the driver's eye
+        var hung = M.mul(a, M.pose(m.eye[0], m.eye[1] + up, m.eye[2] - off)); items.push({ mesh: v.rear, at: hung });
+        items.push({ mesh: solid(MODELS.thing('charm')), at: M.mul(hung, M.mul(M.pose(0, -gh / 2 - rim, -0.01, 0, l.tip * tilt, l.sway * tilt), scale(gh * 0.85 / 0.15))) });
+        var see = M.mul(c.see, hung), xs = [], ys = []; v.rear.pane.forEach(function (p) { var f = M.point(see, p[0], p[1], p[2]); xs.push((f[0] / f[3] + 1) / 2 * v.w); ys.push((1 - f[1] / f[3]) / 2 * v.h); });
+        v.glass = { see: see, pane: v.rear.pane, x: v.x + Math.min.apply(null, xs), y: v.y + Math.min.apply(null, ys), r: v.x + Math.max.apply(null, xs), b: v.y + Math.max.apply(null, ys) };
       }
       // Speed on the left, heat on the right, as big as the part of the dash in view allows
       var g = m.gauge, away = m.eye[2] - g.at[2], half = angle(w, h) / 2, sees = Math.tan(half) * w / h * away, top = -0.21, low = -Math.tan(half + 0.03) * away + 0.008;
@@ -393,10 +418,11 @@ window.HOT_DRAW = (function () {
         v.inside = e.inside;
         // The mirror shows who's behind. It's the only place to see them.
         if (v.mirror && e.inside) {
-          var q = v.mirror, back = pose(t, true), mw = Math.round(q.w * ratio), mh = Math.round(q.h * ratio);
-          R.window(Math.round(q.x * ratio), Math.round(q.y * ratio), mw, mh, land.look.sky);
-          var mc = camera({ x: back.x - Math.sin(back.yaw) * 2.3, y: back.y + 1.9, z: back.z + Math.cos(back.yaw) * 2.3, yaw: back.yaw + Math.PI, pitch: -Math.atan(road.get('g', t.s)) * 0.8 - 0.06, roll: 0 }, mw, mh, 0.42, 190, true); mc.wide = 1;
-          scene(s, mc, v.truck, { calm: o.calm, time: o.time, small: true, ghost: o.ghost }, v.truck);
+          var g = v.glass, back = pose(t, true), left = Math.max(x, Math.floor(g.x * ratio) - 1), high = Math.max(y, Math.floor(g.y * ratio) - 1), mw = Math.min(x + w, Math.ceil(g.r * ratio) + 1) - left, mh = Math.min(y + h, Math.ceil(g.b * ratio) + 1) - high;
+          if (mw < 2 || mh < 2) return;
+          R.through(g.pane, g.see, left, high, mw, mh, land.look.sky);
+          var mc = camera({ x: back.x - Math.sin(back.yaw) * 2.3, y: back.y + 1.9, z: back.z + Math.cos(back.yaw) * 2.3, yaw: back.yaw + Math.PI, pitch: -Math.atan(road.get('g', t.s)) * 0.8 - 0.06, roll: 0 }, mw, mh, 2 * Math.atan(Math.tan(0.21) * mh / (v.mirror.h * ratio)), 190, true); mc.wide = 1;
+          scene(s, mc, v.truck, { calm: o.calm, time: o.time, small: true, ghost: o.ghost }, v.truck); R.whole();
         }
       });
       R.gl.disable(R.gl.SCISSOR_TEST);

@@ -159,7 +159,7 @@ window.CONVOY_GL = (function () {
     var gl = null, how = { alpha: false, antialias: true, stencil: true, preserveDrawingBuffer: !!keep, powerPreference: 'high-performance' };
     try { gl = canvas.getContext('webgl', how) || canvas.getContext('experimental-webgl', how); } catch (e) {}
     if (!gl) return null;
-    var life = 1, coat = null, tins = null, sky2 = [0.95, 0.9, 0.8], land2 = [0.6, 0.45, 0.25], rich = null, maps = null, edge = [0, 0, 0], solid, puff, flat, puffs, quads = 0, sky = null, air = null, R = { gl: gl, draws: 0, triangles: 0, lost: false }, W = 1, H = 1, px = 1, night = 0;
+    var life = 1, coat = null, tins = null, sky2 = [0.95, 0.9, 0.8], land2 = [0.6, 0.45, 0.25], rich = null, maps = null, edge = [0, 0, 0], solid, puff, flat, puffs, quads = 0, sky = null, air = null, masked = false, R = { gl: gl, draws: 0, triangles: 0, lost: false }, W = 1, H = 1, px = 1, night = 0;
     function program(src) {
       var p = gl.createProgram(); [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].forEach(function (type, i) { var s = gl.createShader(type); gl.shaderSource(s, src[i]); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); });
       gl.linkProgram(p); var o = { p: p, u: {}, a: {} }, i, n, info;
@@ -234,6 +234,17 @@ window.CONVOY_GL = (function () {
     R.size = function (w, h, ratio) { canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio); px = ratio; };
     // Everything after this goes in one rectangle of the canvas, in its own pixels from the top left
     R.window = function (x, y, w, h, color) { W = w; H = h; gl.viewport(x, canvas.height - y - h, w, h); gl.scissor(x, canvas.height - y - h, w, h); gl.enable(gl.SCISSOR_TEST); var c = rgb(color); gl.clearColor(c[0] / 255, c[1] / 255, c[2] / 255, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); };
+    // A window that shows somewhere else, such as a mirror: what's drawn next shows only inside `pane`, whatever its shape or tilt, until R.whole().
+    // pane: corners in turn, [[x, y, z], …] in the world of `see`. x, y, w, h: a box around it on the canvas, where the next view goes
+    R.through = function (pane, see, x, y, w, h, color) {
+      var list = []; for (var i = 2; i < pane.length; i++) [pane[0], pane[i - 1], pane[i]].forEach(function (p) { list.push([p[0], p[1], p[2], color]); });
+      gl.enable(gl.SCISSOR_TEST); gl.scissor(x, canvas.height - y - h, w, h); gl.clearDepth(0); gl.clear(gl.DEPTH_BUFFER_BIT); gl.clearDepth(1); // Too near for anything to show
+      use(flat, 2); var f = paint(list), b = gl.createBuffer(); gl.uniform4f(flat.u.uMist, 0, 0, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, f.data, gl.STREAM_DRAW);
+      gl.uniformMatrix4fv(flat.u.uSee, false, see); gl.vertexAttribPointer(flat.a.aAt, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(flat.a.aColor, 3, gl.FLOAT, false, 24, 12);
+      gl.disable(gl.CULL_FACE); gl.depthFunc(gl.ALWAYS); gl.depthRange(1, 1); gl.drawArrays(gl.TRIANGLES, 0, f.count); gl.depthRange(0, 1); gl.depthFunc(gl.LESS); gl.enable(gl.CULL_FACE); gl.deleteBuffer(b); R.draws++;
+      W = w; H = h; gl.viewport(x, canvas.height - y - h, w, h); masked = true;
+    };
+    R.whole = function () { masked = false; };
     R.nearer = function () { gl.clear(gl.DEPTH_BUFFER_BIT); }; // What comes next is in front of everything
     R.night = function (is) { night = is ? 1 : 0; };
     // The sky waits for the first solid things, which say where the eye is, and so how much cloud is in front of it
@@ -242,7 +253,7 @@ window.CONVOY_GL = (function () {
       var mesh = sky.mesh, see = sky.see, w = air && air(eye), c = rgb(w ? w.color : '#000000'); sky = null;
       use(flat, 2); gl.uniform4f(flat.u.uMist, c[0] / 255, c[1] / 255, c[2] / 255, w ? w.sky : 0); if (mesh.life !== life) { mesh.buffer = gl.createBuffer(); mesh.life = life; gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer); gl.bufferData(gl.ARRAY_BUFFER, mesh.data, gl.STATIC_DRAW); } else gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
       gl.uniformMatrix4fv(flat.u.uSee, false, see); gl.vertexAttribPointer(flat.a.aAt, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(flat.a.aColor, 3, gl.FLOAT, false, 24, 12);
-      gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLES, 0, mesh.count); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); R.draws++;
+      if (masked) gl.depthMask(false); else gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLES, 0, mesh.count); if (masked) gl.depthMask(true); else gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); R.draws++;
     };
     // items: [{ mesh, at, line: false for ground and water }]. v: what camera() in draw.js makes.
     R.solid = function (items, v) {
