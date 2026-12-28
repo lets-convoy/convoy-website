@@ -446,6 +446,7 @@
     var w = wheel(), wheels = [[-WX, WR, -t.wb], [WX, WR, -t.wb], [-WX, WR, t.wb], [WX, WR, t.wb]];
     var seat = makeCab(name, t);
     var all = merge.apply(null, [body].concat(wheels.map(function (p) { return move(w, p[0], p[1], p[2]); })));
+    var painted = body.stuff = seat.cab.stuff = {}; painted[t.paint] = 8; // The parts a finish goes on: see PAINTED in gl.js
     return (cache[key] = {
       body: body, cab: seat.cab, eye: seat.eye, wheel: w, wheels: wheels,
       steer: { mesh: steering(name === 'slate' ? LOW : name === 'ochre' ? SLATE : DARK), at: [EYE_X, seat.eye[1] - 0.41, seat.eye[2] - 0.48], tilt: -0.45 },

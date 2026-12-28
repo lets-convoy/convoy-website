@@ -109,17 +109,36 @@ window.CONVOY_GL = (function () {
     'precision mediump float; varying vec4 vColor; varying vec4 vTwo; varying highp vec3 vWorld; varying highp vec2 vUv; varying vec4 vStuff; varying float vShade; uniform sampler2D uMap[8]; uniform vec3 uEdge;' + FINE +
     // One color with its texture, and its height in a
     'vec4 made(vec3 c, float id) { vec4 t; vec2 k; if (id < 0.5) return vec4(c, 0.5); MAPS return vec4(c * (1.0 + (t.r - 0.5) * k.x) * (1.0 + dot(t.ba * 2.0 - 1.0, vStuff.zw) * k.y), t.g); }' +
-    'void main() { vec3 c = vColor.rgb; float code = floor(abs(vStuff.x) + 0.5), id = mod(code, 8.0), mixed = vTwo.a; if (code > 0.5 || mixed > 0.0) {' +
+    'void main() { vec3 c = vColor.rgb; float code = floor(abs(vStuff.x) + 0.5), id = mod(code, 8.0), mixed = vTwo.a; if (id > 0.5 || mixed > 0.0) {' +
     ' vec4 one = made(c, id); c = one.rgb; float near = texture2D(uMap[7], vUv / 9.0).r - 0.5;' +
     ' if (mixed > 0.002 && mixed < 0.998) { vec4 two = made(vTwo.rgb, floor(code / 8.0 + 0.01)); float late = step(0.5, mixed), share = late > 0.5 ? 2.0 - mixed * 2.0 : mixed * 2.0;' +
     '  c = mix(c, two.rgb, smoothstep(-0.05, 0.05, (share - 0.5) * 1.25 + near * (late > 0.5 ? -1.5 : 1.5) + (two.a - one.a) * 0.3)); }' +
     ' if (vStuff.x < -0.5 && abs(vStuff.y) < 3.0) { float e = vStuff.y, n = near + (one.a - 0.5) * 0.35; c = mix(c, uEdge * (0.75 + one.a * 0.5), smoothstep(-0.05, 0.05, e > 0.0 ? 0.55 + n * 3.4 - e : e + 0.12 + n * 1.5)); }' +
     ' c *= 1.0 + (texture2D(uMap[7], vUv / 47.0).r - 0.5) * 0.3; }' +
     ' gl_FragColor = vec4(light(c * vShade, vWorld, vColor.a), 1.0); }'];
-  // In the order they come in the picture (see textures.js): how many metres one covers, how strong its detail is, and how strongly it catches the light
+  // In the order they come in the picture (see textures/textures-credits.md): how many metres one covers, how strong its detail is, and how strongly it catches the light
   var TEXTURES = [['dirt', 4, 1, 0.5], ['gravel', 3.2, 1.2, 0.6], ['rock', 6.5, 1.3, 0.6], ['grass', 4, 1.4, 0.5], ['snow', 8, 1, 0.35], ['sand', 5, 1.2, 0.45], ['mud', 4, 1.2, 0.6], ['blend']], STUFF = {};
   TEXTURES.forEach(function (t, i) { if (i < 7) STUFF[t[0]] = i + 1; });
   RICH[1] = RICH[1].replace('MAPS', TEXTURES.slice(0, 7).map(function (t, i) { return (i < 6 ? 'if (id < ' + (i + 1) + '.5) ' : '') + '{ t = texture2D(uMap[' + i + '], vUv / ' + t[1].toFixed(1) + '); k = vec2(' + t[2].toFixed(2) + ', ' + t[3].toFixed(2) + '); }'; }).join(' else '));
+  // Truck paint with a finish. Only the painted parts have one: they're marked PAINTED, which the ground's own drawing takes as plain color.
+  // The shine is made of flat steps, like everything else: a band of sky, a band of ground, and one hard spot of sun.
+  // uKind: how much it reflects, how tight the sun is, how strong the texture is, how bumpy. uMuddy: 1 for mud, 0 without. uGrey: how far the color goes to bare metal.
+  var PAINTED = 8, COATS = { gloss: [0.42, 0.972, 0, 0, 0, 0, -1], metallic: [0.36, 0.9, 1.3, 0.6, 0, 0.08, 0], brushed: [0.42, 0.93, 1.1, 0.22, 0, 0.62, 1], muddy: [0.2, 0.975, 1, 0.8, 1, 0, 2] };
+  var COAT = ['attribute vec3 aAt; attribute vec4 aFace; attribute vec3 aSoft; attribute vec4 aColor; uniform mat4 uSee; uniform mat4 uAt; varying vec4 vColor; varying highp vec3 vWorld; varying vec3 vFace; varying vec3 vSoft; varying vec3 vU; varying vec3 vV; varying highp vec3 vOn; varying float vPaint;' +
+    'void main() { vec4 w = uAt * vec4(aAt, 1.0); vWorld = w.xyz; gl_Position = uSee * w; mat3 m = mat3(uAt[0].xyz, uAt[1].xyz, uAt[2].xyz); vec3 f = abs(aFace.xyz); vFace = m * aFace.xyz; vSoft = m * aSoft; vColor = aColor;' +
+    ' vPaint = step(' + (PAINTED - 0.5).toFixed(1) + ', aFace.w * ' + (127 / KIND).toFixed(2) + '); vec2 uv;' + // Streaks run along the truck, and each side starts somewhere else, so the pattern doesn't line up
+    ' if (f.y > f.x && f.y > f.z) { uv = aAt.zx; vU = m[2]; vV = m[0]; } else if (f.x > f.z) { uv = aAt.zy + vec2(sign(aFace.x) * 0.37, 0.21); vU = m[2]; vV = m[1]; } else { uv = aAt.xy + 0.43; vU = m[0]; vV = m[1]; } vOn = vec3(uv, aAt.y); }',
+    'precision mediump float; varying vec4 vColor; varying highp vec3 vWorld; varying vec3 vFace; varying vec3 vSoft; varying vec3 vU; varying vec3 vV; varying highp vec3 vOn; varying float vPaint; uniform sampler2D uMap; uniform vec4 uKind; uniform float uMuddy; uniform float uGrey; uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uLand;' + FINE +
+    'float steps(float d) { return d > 0.62 ? 1.0 : d > 0.12 ? 0.9 : d > -0.35 ? 0.76 : 0.64; }' +
+    'void main() { vec3 c = vColor.rgb, face = normalize(vFace); if (vPaint < 0.5) { gl_FragColor = vec4(light(c * mix(steps(dot(face, uSun)), 1.0, step(0.5, vColor.a)), vWorld, vColor.a), 1.0); return; }' +
+    ' vec4 t = texture2D(uMap, vOn.xy); float mud = 0.0; if (uMuddy > 0.5) mud = clamp(max(t.g, texture2D(uMap, vOn.xy * 0.47 + 0.3).g * step(vOn.z, 1.3)) * 4.0 + smoothstep(0.0, 0.03, 0.8 + (texture2D(uMap, vOn.xy * 0.23).r + texture2D(uMap, vOn.xy * vec2(1.7, 0.2)).g - 0.6) * 0.5 - vOn.z) , 0.0, 1.0);' + // Thicker low down, where the wheels throw it
+    ' vec2 lean = (t.ba * 2.0 - 1.0) * uKind.w; vec3 n = normalize(mix(face, normalize(vSoft + face * 0.01), 0.3) + vU * lean.x + vV * lean.y), eye = normalize(uEye - vWorld), back = reflect(-eye, n);' +
+    ' c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * 0.75 + 0.27, uGrey); c *= 1.0 + (t.r - 0.5) * uKind.z * (1.0 - uMuddy); c *= mix(1.0, steps(dot(face, uSun)), 0.85);' +
+    ' float edge = 1.0 - max(dot(eye, n), 0.0), much = uKind.x * (0.45 + edge * edge * 0.9) * (1.0 - mud);' +
+    ' vec3 seen = back.y > 0.42 ? mix(uSky, vec3(1.0), 0.25) : back.y > 0.06 ? uSky : back.y > -0.08 ? c * 0.45 : c * 0.8 + uLand * 0.1; c = mix(c, seen, clamp(much, 0.0, 0.75));' +
+    ' float sun = dot(back, uSun); c = mix(c, vec3(1.0, 0.97, 0.88), (smoothstep(uKind.y, uKind.y + 0.006, sun) * 0.65 + smoothstep(uKind.y - 0.09, uKind.y - 0.08, sun) * 0.14) * (1.0 - mud));' +
+    ' c = mix(c, vec3(0.47, 0.39, 0.29) * (0.75 + t.r * 0.5) * steps(dot(face, uSun)), mud);' +
+    ' gl_FragColor = vec4(light(c, vWorld, vColor.a), 1.0); }'];
   // Puffs of dust and steam, always facing the eye
   var PUFF = ['attribute vec4 aAt; attribute vec2 aCorner; attribute vec4 aColor; uniform mat4 uSee; uniform vec3 uRight; uniform vec3 uUp; varying vec4 vColor; varying vec2 vCorner; varying vec3 vWorld;' +
     'void main() { vec3 w = aAt.xyz + (uRight * aCorner.x + uUp * aCorner.y) * aAt.w; vWorld = w; vCorner = aCorner; vColor = aColor; gl_Position = uSee * vec4(w, 1.0); }',
@@ -131,7 +150,7 @@ window.CONVOY_GL = (function () {
     var gl = null, how = { alpha: false, antialias: true, stencil: true, preserveDrawingBuffer: !!keep, powerPreference: 'high-performance' };
     try { gl = canvas.getContext('webgl', how) || canvas.getContext('experimental-webgl', how); } catch (e) {}
     if (!gl) return null;
-    var life = 1, rich = null, maps = null, edge = [0, 0, 0], solid, puff, flat, puffs, quads = 0, sky = null, air = null, R = { gl: gl, draws: 0, triangles: 0, lost: false }, W = 1, H = 1, px = 1, night = 0;
+    var life = 1, coat = null, tins = null, sky2 = [0.95, 0.9, 0.8], land2 = [0.6, 0.45, 0.25], rich = null, maps = null, edge = [0, 0, 0], solid, puff, flat, puffs, quads = 0, sky = null, air = null, R = { gl: gl, draws: 0, triangles: 0, lost: false }, W = 1, H = 1, px = 1, night = 0;
     function program(src) {
       var p = gl.createProgram(); [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].forEach(function (type, i) { var s = gl.createShader(type); gl.shaderSource(s, src[i]); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); });
       gl.linkProgram(p); var o = { p: p, u: {}, a: {} }, i, n, info;
@@ -139,7 +158,7 @@ window.CONVOY_GL = (function () {
       for (n = gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES) || 0, i = 0; i < n; i++) { info = gl.getActiveAttrib(p, i); o.a[info.name] = gl.getAttribLocation(p, info.name); }
       return o;
     }
-    function begin() { solid = program(SOLID); puff = program(PUFF); flat = program(FLAT); puffs = gl.createBuffer(); rich = null; gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); }
+    function begin() { solid = program(SOLID); puff = program(PUFF); flat = program(FLAT); puffs = gl.createBuffer(); rich = null; coat = null; gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); }
     begin();
     // Phones take the graphics away from pages in the background, and give them back empty. Everything is sent again when it's next drawn.
     canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); R.lost = true; });
@@ -180,11 +199,23 @@ window.CONVOY_GL = (function () {
       var sharp = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic'), units = [];
       try { rich = program(RICH); } catch (e) { maps = null; return; } // Then it stays flat
       maps.data.forEach(function (d, i) {
-        gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, maps.size, maps.size, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.generateMipmap(gl.TEXTURE_2D); units.push(i);
+        gl.activeTexture(gl.TEXTURE0 + i); var tex = gl.createTexture(); if (!i) rich.first = tex; gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, maps.size, maps.size, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.generateMipmap(gl.TEXTURE_2D); units.push(i);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(maps.size > 256 ? 8 : 4, gl.getParameter(sharp.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
       });
       gl.useProgram(rich.p); on = rich; gl.uniform1iv(rich.u.uMap, units);
     }
+    // The three finishes with a texture, laid out the same way. Before they come, or without them, the paint still shines but it's smooth and clean.
+    R.finishes = function (image) {
+      var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), h = image.naturalWidth / 2, i; c.width = h * 2; c.height = h * 3; g.drawImage(image, 0, 0); tins = [];
+      for (i = 0; i < 3; i++) tins.push(pack(g.getImageData(0, h * i, h * 2, h).data, h)); if (coat) coat.maps = null; if (R.ready) R.ready();
+    };
+    function tin(n) {
+      if (!coat.maps) coat.maps = {}; if (!coat.maps[n]) {
+        var d = n >= 0 && tins ? tins[n] : null, size = d ? Math.sqrt(d.length / 4) : 1; gl.bindTexture(gl.TEXTURE_2D, coat.maps[n] = gl.createTexture());
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, d || new Uint8Array([128, 0, 128, 128])); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      } else gl.bindTexture(gl.TEXTURE_2D, coat.maps[n]);
+    }
+    R.shines = function (sky, ground) { sky2 = rgb(sky).map(function (v) { return v / 255; }); land2 = rgb(ground).map(function (v) { return v / 255; }); }; // What finishes reflect
     R.plain = false; // Flat color only, whatever has loaded
     R.dressed = function () { return !!rich && !R.plain; };
     R.edge = function (color) { edge = rgb(color); }; // What shows between the road and the ground
@@ -210,10 +241,17 @@ window.CONVOY_GL = (function () {
       var p = R.dressed() ? rich : solid, u, a, last; begun(p);
       function begun(q) { p = q; last = null; u = p.u; a = p.a; use(p, p === rich ? 5 : 4); world(p, v); gl.uniform3fv(u.uSun, v.sun); if (p === rich) gl.uniform3f(u.uEdge, edge[0] / 255, edge[1] / 255, edge[2] / 255); else gl.uniform2f(u.uPixel, 2 * px / W, 2 * px / H); }
       function one(o) {
-        if (last !== o.mesh) { var four = p === rich ? 4 : 3; send(o.mesh); gl.vertexAttribPointer(a.aAt, 3, gl.FLOAT, false, STRIDE, 0); gl.vertexAttribPointer(a.aFace, four, gl.BYTE, true, STRIDE, 12); gl.vertexAttribPointer(a.aSoft, four, gl.BYTE, true, STRIDE, 16); gl.vertexAttribPointer(a.aColor, 4, gl.UNSIGNED_BYTE, true, STRIDE, 20); if (p === rich) gl.vertexAttribPointer(a.aTwo, 4, gl.UNSIGNED_BYTE, true, STRIDE, 24); last = o.mesh; }
+        if (last !== o.mesh) { var four = p === rich ? 4 : 3, face = p === coat ? 4 : four; send(o.mesh); gl.vertexAttribPointer(a.aAt, 3, gl.FLOAT, false, STRIDE, 0); gl.vertexAttribPointer(a.aFace, face, gl.BYTE, true, STRIDE, 12); gl.vertexAttribPointer(a.aSoft, four, gl.BYTE, true, STRIDE, 16); gl.vertexAttribPointer(a.aColor, 4, gl.UNSIGNED_BYTE, true, STRIDE, 20); if (p === rich) gl.vertexAttribPointer(a.aTwo, 4, gl.UNSIGNED_BYTE, true, STRIDE, 24); last = o.mesh; }
         gl.uniformMatrix4fv(u.uAt, false, o.at || ONE); gl.drawArrays(gl.TRIANGLES, 0, o.mesh.ready.count); R.draws++; R.triangles += o.mesh.ready.count / 3;
       }
-      gl.cullFace(v.mirrored ? gl.FRONT : gl.BACK); if (p === solid) gl.uniform4f(u.uLine, 0, 0, 0, 0); items.forEach(one);
+      function shiny(o) { return !!COATS[o.coat] && !R.plain; }
+      function coated(list) {
+        if (!list.length) return; if (!coat) { try { coat = program(COAT); } catch (e) { coat = {}; } } if (!coat.p) { list.forEach(one); return; }
+        var was = p; p = coat; last = null; u = p.u; a = p.a; use(p, 4); world(p, v); gl.uniform3fv(u.uSky, sky2); gl.uniform3fv(u.uLand, land2); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.uMap, 0);
+        list.forEach(function (o) { var k = COATS[o.coat]; tin(k[6]); gl.uniform4f(u.uKind, k[0], k[1], k[2], k[3]); gl.uniform1f(u.uMuddy, k[4]); gl.uniform1f(u.uGrey, k[5]); gl.uniform3fv(u.uSun, o.sun || v.sun); one(o); });
+        if (rich) gl.bindTexture(gl.TEXTURE_2D, rich.first); begun(was);
+      }
+      gl.cullFace(v.mirrored ? gl.FRONT : gl.BACK); if (p === solid) gl.uniform4f(u.uLine, 0, 0, 0, 0); items.forEach(function (o) { if (!shiny(o)) one(o); }); coated(items.filter(shiny));
       if (!v.line) return;
       // The outline: the same shapes again, a little bigger and inside out, so only a rim shows
       items = items.filter(function (o) { return o.line !== false; }); if (!items.length) return; if (p !== solid) begun(solid);
@@ -265,13 +303,14 @@ window.CONVOY_GL = (function () {
   var ONE = M.make();
   // Triangles and their colors, for flat(). list: [[x, y, z, hex] x3, ...]
   function paint(list) { var f = new Float32Array(list.length * 6); list.forEach(function (p, i) { var c = rgb(p[3]); f.set([p[0], p[1], p[2], c[0] / 255, c[1] / 255, c[2] / 255], i * 6); }); return { data: f, count: list.length }; }
-  // One picture for every canvas on the page, fetched the first time one is made
-  var HERE = typeof document !== 'undefined' && document.currentScript && document.currentScript.src, picture = null;
+  // One picture of each for every canvas on the page, fetched the first time one is made
+  var HERE = typeof document !== 'undefined' && document.currentScript && document.currentScript.src, pictures = {};
   function load(R, size) {
     if (!HERE || !/^http/.test(HERE)) return;
-    if (!picture) { picture = new Image(); picture.src = new URL('textures/ground.webp?v=1', HERE).href; }
-    function go() { R.textures(picture, size); }
-    if (picture.complete && picture.naturalWidth) go(); else picture.addEventListener('load', go);
+    [['ground', function (p) { R.textures(p, size); }], ['trucks', function (p) { R.finishes(p); }]].forEach(function (w) {
+      var p = pictures[w[0]]; if (!p) { p = pictures[w[0]] = new Image(); p.src = new URL('textures/' + w[0] + '.webp?v=1', HERE).href; }
+      if (p.complete && p.naturalWidth) w[1](p); else p.addEventListener('load', function () { w[1](p); });
+    });
   }
-  return { create: create, load: load, bake: bake, prepare: prepare, paint: paint, rgb: rgb, M: M, STUFF: STUFF };
+  return { create: create, load: load, bake: bake, prepare: prepare, paint: paint, rgb: rgb, M: M, STUFF: STUFF, PAINTED: PAINTED };
 })();

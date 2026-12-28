@@ -15,12 +15,13 @@ window.HOT_DRAW = (function () {
     // Painted textures for the ground. They come when they come: until then, offline or straight from a folder, it's flat color
     if (R && !(how && how.flat)) GL.load(R, window.matchMedia('(hover: none) and (pointer: coarse)').matches ? 256 : 512);
     if (!R) return null;
-        function model(t) { var k = t.kind.id + (t.paint || ''); return models[k] || (models[k] = MODELS.truck(t.kind.id, t.paint)); }
+    var coats = []; // Each truck's finish
+    function model(t) { var k = t.kind.id + (t.paint || ''); return models[k] || (models[k] = MODELS.truck(t.kind.id, t.paint)); }
     function solid(mesh) { GL.prepare(mesh, LAND.GLOW); return mesh; }
 
     function build(st, rd) {
       if (land) { land.items.concat(land.foam).forEach(function (i) { R.free(i.mesh); }); Object.keys(land.slabs).forEach(function (k) { R.free(land.slabs[k].mesh); R.free(land.slabs[k].pit); }); Object.keys(land.shards).forEach(function (k) { land.shards[k].forEach(function (p) { R.free(p.mesh); }); }); Object.keys(land.holes).forEach(function (k) { R.free(land.holes[k].lid); R.free(land.holes[k].walls); }); } // Six stages of hills would fill a phone
-      stage = st; road = rd; land = LAND.build(st, rd, MODELS); herd = window.CONVOY_ELK.herd(rd, land, MODELS); Object.keys(MODELS.elk()).forEach(function (k) { var m = MODELS.elk()[k]; if (m.v) solid(m); }); puffs = []; looks = []; tracks.clear(); R.night(!!land.look.night); R.edge(land.look.edge);
+      stage = st; road = rd; land = LAND.build(st, rd, MODELS); herd = window.CONVOY_ELK.herd(rd, land, MODELS); Object.keys(MODELS.elk()).forEach(function (k) { var m = MODELS.elk()[k]; if (m.v) solid(m); }); puffs = []; looks = []; tracks.clear(); R.night(!!land.look.night); R.edge(land.look.edge); R.shines(land.look.haze, land.look.edge);
       faces = faces || { heat: solid(MODELS.gauge()), mph: solid(MODELS.gauge(10)), kmh: solid(MODELS.gauge(8)), lamp: solid(MODELS.lamp()) };
       arch = solid(MODELS.arch()); needle = needle || { v: [-0.09, -1, 0, 0.09, -1, 0, 0, 1, 0], c: ['#22333F'], plain: true };
       extra = [place(arch, rd.finish, 0, 0)]; [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), rd.start, side * (rd.get('w', rd.start) + 0.7), 0); f.s = rd.start; extra.push(f); });
@@ -221,7 +222,7 @@ window.HOT_DRAW = (function () {
       var list = [], time = o.time || 0;
       s.trucks.forEach(function (t) {
         if (t.i === mine || look(t.i).sunk > 1.7) return; var p = pose(t, o.calm), m = model(t); if (!shows(c, p.x, p.y, p.z, 5)) return;
-        var a = M.pose(p.x, p.y, p.z, p.yaw, p.pitch, p.roll); solid(m.body); solid(m.wheel); list.push({ mesh: m.body, at: a });
+        var a = M.pose(p.x, p.y, p.z, p.yaw, p.pitch, p.roll); solid(m.body); solid(m.wheel); list.push({ mesh: m.body, at: a, coat: coats[t.i] });
         if (t.pants > 0) list.push({ mesh: solid(MODELS.thing('pants')), at: M.mul(a, M.pose(0, m.size.h + 0.72, 0.3, 0, -0.35, o.calm ? 0 : Math.sin(time * 13 + t.i) * 0.12)) }); // Caught on the roof, where everyone can see
         m.wheels.forEach(function (w, n) { list.push({ mesh: m.wheel, at: M.mul(a, M.pose(w[0], w[1] - look(t.i).bob, w[2], n < 2 ? t.steer * 0.4 : 0, -look(t.i).wheel, 0)) }); });
       });
@@ -295,7 +296,7 @@ window.HOT_DRAW = (function () {
       // The truck moves around the driver's steadier head
       var a = M.pose(0, l.bob * 0.35 * tilt, 0, t.head * 0 + 0, l.nod * 0.4 * tilt, l.lean * 0.35 * tilt), yaw = (e.yaw - pose(t, o.calm).yaw) * (h > w ? 0.2 : 1); // An upright screen is so narrow that a full glance into a bend would hide the speed
       var c = camera({ x: m.eye[0], y: m.eye[1], z: m.eye[2], yaw: yaw, pitch: -0.03, roll: 0, near: 0.06 }, w, h, fov, 20); c.from = -1; c.over = 0.01; c.haze = GL.rgb('#111B22'); c.thick = L.night ? 0.42 : 0; c.line = '#FBF6EA'; if (L.line === '#7390A0') c.line = L.line; c.wide = 1.5;
-      R.night(false); solid(m.cab); solid(m.steer.mesh); items.push({ mesh: m.cab, at: a });
+      R.night(false); solid(m.cab); solid(m.steer.mesh); var way = pose(t, o.calm).yaw, cs = Math.cos(way), sn = Math.sin(way); items.push({ mesh: m.cab, at: a, coat: coats[t.i], sun: [SUN[0] * cs + SUN[2] * sn, SUN[1], SUN[2] * cs - SUN[0] * sn] });
       // Each kind of screen has room for the dials in a different place. Down is measured as a slope from the driver's eye.
       var fit = h > w ? { wheel: 0.85, hub: 0.27, lamps: 0.25, down: 0.4 } : v.snug ? { wheel: 1, hub: 0.309, lamps: 0.335, down: 0.452 } : { wheel: 1, hub: 0.325, lamps: 0.31, down: 0.482 };
       // It turns far enough to see, but not so far that a spoke hides the warning lights
@@ -367,8 +368,15 @@ window.HOT_DRAW = (function () {
       road.at(back, at); var e = { x: at.x + Math.cos(at.th) * (t.x + side), y: at.y + 3.1, z: at.z + Math.sin(at.th) * (t.x + side) }, p = pose(t, true); e.yaw = Math.atan2(p.x - e.x, -(p.z - e.z)) + 0.046 * side; e.pitch = Math.max(-0.35, Math.min(0.3, Math.atan2(p.y + 1 - e.y, Math.hypot(p.x - e.x, p.z - e.z)) + 0.1)); e.roll = 0;
       shadows(s); lamps(s, o.truck); cam = camera(e, w, h, 0.72, 520); cam.wide = 2; R.window(0, 0, w, h, land.look.sky); scene(s, cam, -1, { calm: true, time: 0 }, o.truck); R.gl.disable(R.gl.SCISSOR_TEST); c.getContext('2d').drawImage(canvas, 0, 0); size(was[0], was[1], was[2]); return c;
     }
+    // One truck on its own, for choosing. kind: its id. paint: as the rules have it. coat: its finish
+    function portrait(kind, paint, coat, back, w, h) {
+      var was = [W, H, ratio], c = document.createElement('canvas'), m = model({ kind: { id: kind }, paint: paint }), one = M.make(); c.width = w; c.height = h; size(w, h, 1);
+      var e = { x: 5.9, y: 2.7, z: -6.6, yaw: 0, pitch: -0.185, roll: 0, near: 0.5 }; e.yaw = Math.atan2(-e.x, e.z); var cam = camera(e, w, h, 0.35 + (m.wheels[2][2] - 0.99) * 0.14, 60); cam.from = -1; cam.over = 1000; cam.thick = 0; cam.wide = 1.5 * h / 150;
+      R.window(0, 0, w, h, back); R.night(false); solid(m.body); solid(m.wheel); R.solid([{ mesh: m.body, at: one, coat: coat }].concat(m.wheels.map(function (p) { return { mesh: m.wheel, at: M.pose(p[0], p[1], p[2], 0, 0, 0) }; })), cam);
+      R.night(!!land.look.night); R.gl.disable(R.gl.SCISSOR_TEST); c.getContext('2d').drawImage(canvas, 0, 0); size(was[0], was[1], was[2]); return c;
+    }
     function size(w, h, r) { W = w; H = h; ratio = r; R.size(w, h, r); }
-    return { stage: build, tick: tick, event: event, draw: draw, size: size, photo: photo, land: function () { return land; }, herd: function () { return herd; }, count: function () { return [R.draws, R.triangles]; }, marks: function () { return { tracks: looks.reduce(function (a, l) { return a + (l && l.tracks ? l.tracks.to - l.tracks.from : 0); }, 0), shadows: shaded, lines: streaked }; }, clear: function () { puffs = []; looks = []; tracks.clear(); }, lost: function () { return R.lost; } };
+    return { stage: build, tick: tick, event: event, draw: draw, size: size, photo: photo, portrait: portrait, ready: function (f) { R.ready = f; }, coats: function (list) { coats = list || []; }, land: function () { return land; }, herd: function () { return herd; }, count: function () { return [R.draws, R.triangles]; }, marks: function () { return { tracks: looks.reduce(function (a, l) { return a + (l && l.tracks ? l.tracks.to - l.tracks.from : 0); }, 0), shadows: shaded, lines: streaked }; }, clear: function () { puffs = []; looks = []; tracks.clear(); }, lost: function () { return R.lost; } };
   }
   return { create: create };
 })();

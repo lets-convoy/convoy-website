@@ -10,9 +10,11 @@
   var D = window.HOT_DRAW.create(canvas, { keep: /[?&]crew=/.test(location.search) }), END = null, room = null, line = null, roads = {};
   // state: 'menu', 'lobby', 'loading', 'playing', 'paused', 'done' between stages, or 'over'
   // round: the circuit being raced. order: its stages, by number. leg: how far into it we are, from 0. at: the stage being driven. got: the points everyone earned, a list for each leg, and homes: their times. net: playing online, or null. kinds: which truck each racer has, people first
-  var s = null, state = 'menu', at = 0, round = 0, order = [], leg = 0, got = {}, homes = {}, times = {}, kinds = [0, 1, 2, 3, 4], paints = [0, 1, 2, 3, 4], homeHere = 0, two = false, net = null, peek = false, views = [], notes = [], last = 0, owed = 0, clock = 0, endIn = 0, endedAt = 0, next = 0, moment = null, lookIn = 0, tips = [], told = {}, tipFor = 0, fps = 60, sharp = 2;
+  var s = null, state = 'menu', at = 0, round = 0, order = [], leg = 0, got = {}, homes = {}, times = {}, kinds = [0, 1, 2, 3, 4], paints = [0, 1, 2, 3, 4], coats = [0, 0, 0, 0, 0], homeHere = 0, two = false, net = null, peek = false, views = [], notes = [], last = 0, owed = 0, clock = 0, endIn = 0, endedAt = 0, next = 0, moment = null, lookIn = 0, tips = [], told = {}, tipFor = 0, fps = 60, sharp = 2;
   // The first five are the colors the five vehicles are known by, in the same order. Racers go by their color.
   var PAINTS = [['Rust', '#A9672F'], ['Slate', '#3C5361'], ['Ochre', '#E0A23A'], ['Mist', '#8FA3AB'], ['Sage', '#6F8F72'], ['Cream', '#EAD9B4'], ['Lake', '#5F8FA6'], ['Night', '#22333F']];
+  // What the paint is like. The second word is what assets/3d/gl.js calls it
+  var FINISHES = [['Matte', ''], ['Gloss', 'gloss'], ['Metallic', 'metallic'], ['Brushed', 'brushed'], ['Muddy', 'muddy']];
   var NTH = ['', '1st', '2nd', '3rd', '4th', '5th'];
 
   // Anonymous counts, to learn where people stop. See the README.
@@ -25,6 +27,8 @@
   function save(k, v) { memory[k] = v; try { localStorage.setItem('hot-seat-' + k, JSON.stringify(v)); } catch (e) {} }
   function mine() { return Math.max(0, Math.min(4, +load('truck', 0) || 0)); } // The truck you picked
   function color() { var c = load('paint', null); return c === null ? mine() : Math.max(0, Math.min(PAINTS.length - 1, +c || 0)); }
+  function gloss() { return Math.max(0, Math.min(FINISHES.length - 1, Math.floor(+load('finish', 0)) || 0)); }
+  function wear(list) { coats = list || [gloss(), 0, 0, 0, 0]; D.coats(coats.map(function (c) { return FINISHES[c][1]; })); }
   function best(id) { var t = load('race-times', {}); return t && t[id] > 0 ? t[id] : 0; }
   // A race is one circuit: three or four stages in a row, with one overall place. It can start on any of them, and goes round.
   function number(id) { for (var i = 0; i < STAGES.length; i++) if (STAGES[i].id === id) return i; return 0; }
@@ -248,7 +252,7 @@
   function scenery(i) { if (scenery.on === i) { D.clear(); return; } D.stage(STAGES[i], road(i)); scenery.on = i; root.classList.toggle('dark', !!LOOKS[STAGES[i].look].night); }
   // Behind the menu, the computer drives the chosen stage by itself. Surprises are left out, so nobody sees them before they race.
   function demo(i) {
-    at = i; scenery(i); kinds = lineup(1); paints = lineup.paints; s = new SIM.Sim(Object.assign({}, STAGES[i], { things: STAGES[i].things.filter(function (t) { return !SIM.THINGS[t[1]].secret; }) }), { road: road(i), players: 0, kinds: kinds, paints: paints.map(coat) }); s.time = 0; s.trucks.forEach(function (t, n) { t.s = s.road.start + 60 + (n ? 6 + n * 13 : 0); t.v = 18; }); views = [{ player: 0, truck: 0 }]; $('huds').textContent = ''; notes = []; $('touch').hidden = true; root.classList.add('menu'); $('tip').hidden = true; tips = []; tipFor = 0; owed = 0; layout();
+    at = i; scenery(i); kinds = lineup(1); paints = lineup.paints; wear(); s = new SIM.Sim(Object.assign({}, STAGES[i], { things: STAGES[i].things.filter(function (t) { return !SIM.THINGS[t[1]].secret; }) }), { road: road(i), players: 0, kinds: kinds, paints: paints.map(coat) }); s.time = 0; s.trucks.forEach(function (t, n) { t.s = s.road.start + 60 + (n ? 6 + n * 13 : 0); t.v = 18; }); views = [{ player: 0, truck: 0 }]; $('huds').textContent = ''; notes = []; $('touch').hidden = true; root.classList.add('menu'); $('tip').hidden = true; tips = []; tipFor = 0; owed = 0; layout();
   }
   // Everyone's vehicles, yours first. The rest keep the color they're known by, unless you've taken it. `lineup.paints` has the colors, never the same one twice.
   function lineup(players) {
@@ -260,7 +264,7 @@
   // The menu is made again after each pick. From the keyboard, stay where you were. After a click, Space should start the race.
   function refocus(e, b) { (e.detail ? $('again') : b).focus({ preventScroll: true }); }
   function choose(box, i, on, html, label, pressed) { var b = make('button', '', html); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', on); b.setAttribute('aria-label', label); b.addEventListener('click', function (e) { pressed(); picked(); refocus(e, box.children[i]); }); box.appendChild(b); }
-  function look() { return { kind: mine(), paint: color() }; }
+  function look() { return { kind: mine(), paint: color(), coat: gloss() }; }
   // Picking works in the lobby too, and the host needs to know
   function picked() { if (state === 'menu') { front(); return; } choices(); if (room.guest()) room.send({ t: 'room-look', look: look() }); }
   function choices() {
@@ -273,7 +277,15 @@
     });
     SIM.TRUCKS.forEach(function (k, i) { choose(pick, i, i === mine(), icon(k.id, i === mine() ? color() : i), k.name + '. ' + k.good + '. ' + k.bad, function () { save('truck', i); demo(order[0]); }); });
     var tins = $('paint'); tins.textContent = ''; PAINTS.forEach(function (c, i) { choose(tins, i, i === color(), '<i style="background:' + c[1] + '"></i>', c[0], function () { save('paint', i); demo(order[0]); }); });
+    var tin = make('button', ''); tin.type = 'button'; tin.id = 'finish'; tin.textContent = FINISHES[gloss()][0]; tin.setAttribute('aria-label', 'Finish: ' + FINISHES[gloss()][0] + '. Press for the next one');
+    tin.addEventListener('click', function (e) { save('finish', (gloss() + 1) % FINISHES.length); wear(state === 'menu' ? null : coats); picked(); refocus(e, $('finish')); }); tins.appendChild(tin); portrait();
     var k = SIM.TRUCKS[mine()]; $('traits').innerHTML = '<b>' + k.name + '</b><span class="plus">' + k.good + '</span><span class="minus">' + k.bad + '</span>';
+  }
+  // The vehicle you picked is a picture of the real one, so the finish shows
+  function portrait() {
+    var b = $('pick').querySelector('[aria-checked="true"]'), pic; if (!b || $('pick').hidden) return;
+    try { pic = D.portrait(SIM.TRUCKS[mine()].id, mine() === 2 && color() === 2 ? '' : PAINTS[color()][1], FINISHES[gloss()][1], '#FBF6EA', 264, 198); } catch (e) { return; } // The drawing underneath will do
+    pic.setAttribute('aria-hidden', 'true'); b.textContent = ''; b.appendChild(pic);
   }
   function dayWords(date) { var k = kept(date), best = k.best ? 'Your best: ' + minutes(k.best / 100, true) + (k.on ? ', try ' + k.on : '') : ''; return (date === DAY.today() ? [tries(left(date))] : []).concat(best || (shared(date) ? [] : 'Finish it to race friends')).join('. '); }
   function front() {
@@ -286,7 +298,7 @@
   }
   // Racing begins, from stage i, on the circuit it belongs to. o: { players, kinds, paints }, and for someone joining online { leg, done, who, late }
   function begin(i, o) {
-    o = o || {}; for (var n = 0; n < CIRCUITS.length; n++) if (CIRCUITS[n].stages.indexOf(STAGES[i].id) >= 0) circuit(n, i); got = {}; homes = {}; times = {}; past(o.done || []); begin.players = o.players || 1; kinds = o.kinds || lineup(begin.players); paints = o.paints || lineup.paints; told = {}; moment = null;
+    o = o || {}; for (var n = 0; n < CIRCUITS.length; n++) if (CIRCUITS[n].stages.indexOf(STAGES[i].id) >= 0) circuit(n, i); got = {}; homes = {}; times = {}; past(o.done || []); begin.players = o.players || 1; kinds = o.kinds || lineup(begin.players); paints = o.paints || lineup.paints; wear(o.coats); told = {}; moment = null;
     // A day's race is one long run for one table, and starting it is what uses up a try. Friends, and anything after the last try, are only for fun.
     daily = CIRCUITS[round].date ? { date: CIRCUITS[round].date, n: 0, counts: false } : null;
     if (daily && !net && begin.players === 1) { if (left(daily.date)) { daily.n = TRIES + 1 - left(daily.date); keep(daily.date, { n: daily.n }); } daily.counts = !!daily.n || daily.date !== DAY.today(); }
@@ -347,7 +359,7 @@
     if (state === 'done') { if (!guest()) enter(leg + 1); return; }
     if (state === 'over' && net) { line.stop(true); if (room.hosting) room.lobby(); else room.again(); return; }
     if (state === 'over' && racing() && s.trucks[0].home && camp + 1 < PATH.length) { camp++; tab = 'stage'; menu(); return; }
-    if (state === 'over') { begin(order[0], { players: begin.players, kinds: kinds, paints: paints }); return; }
+    if (state === 'over') { begin(order[0], { players: begin.players, kinds: kinds, paints: paints, coats: coats }); return; }
     if (state === 'menu') set();
   }
   // ---------- One line of radio at a time, the first time it matters ----------
@@ -438,7 +450,7 @@
   $('best').addEventListener('click', function () { SCORES.look('no-way-back-daily-' + day); });
   $('units').addEventListener('click', function () { save('units', miles() ? 'kmh' : 'mph'); units(); dials(); });
   $('initials').addEventListener('click', function () { SCORES.ask(function () { units(); $('again').focus({ preventScroll: true }); }); });
-  $('restart').addEventListener('click', function () { SOUND.wake(); fullScreen(); if (daily || racing() && state === 'over') begin(order[0], { players: begin.players, kinds: kinds, paints: paints }); else enter(leg); });
+  $('restart').addEventListener('click', function () { SOUND.wake(); fullScreen(); if (daily || racing() && state === 'over') begin(order[0], { players: begin.players, kinds: kinds, paints: paints, coats: coats }); else enter(leg); });
   $('leave').addEventListener('click', function () { SOUND.wake(); if (state === 'menu') { tab = { past: 'day', stage: 'campaign' }[tab] || ''; if (!tab) turn(); front(); return; } if ((state === 'over' || state === 'done') && performance.now() - endedAt < 700) return; menu(); });
   $('room').addEventListener('click', function (e) { if (e.target.closest('#host, #join button')) fullScreen(); }); canvas.addEventListener('pointerup', function () { if (state === 'playing') fullScreen(); });
   document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement) pause(); }); root.addEventListener('contextmenu', function (e) { e.preventDefault(); });
@@ -473,6 +485,7 @@
 
   var SQUARE = { 10: '🥇', 8: '🥈', 6: '🥉', 4: '4️⃣', 2: '5️⃣', 0: '🕳️' };
   function whole(run) { return run.times.every(function (t) { return t.t; }) ? run.times.reduce(function (a, t) { return a + t.t; }, 0) : 0; }
+  D.ready(function () { if (state === 'menu') portrait(); }); // The textures for finishes have come
   END = window.CONVOY_END.create({
     name: 'No Way Back', folder: 'no-way-back', icon: '🏁', box: $('share'),
     link: function (run) { return run.daily ? '?day=' + run.daily.date : ''; },
@@ -509,12 +522,12 @@
       s.hand(n, person); if (n === net.me) { if (!person) { net.helped = net.ever = true; if (SCORES) SCORES.drop(); } else if (!first) letGo(); return; }
       if (!first) say(named(n) + (person ? ' has a friend at the wheel' : '’s driver is away. The computer has the wheel'));
     },
-    setup: function () { return CREW.setup({ day: daily ? daily.date : '', first: order[0], leg: leg, kinds: kinds, paints: paints, people: begin.players, who: line.people(), done: Object.keys(got).filter(function (k) { return k < leg; }).map(function (k) { return { points: got[k], homes: homes[k] }; }) }); },
+    setup: function () { return CREW.setup({ day: daily ? daily.date : '', first: order[0], leg: leg, kinds: kinds, paints: paints, coats: coats, people: begin.players, who: line.people(), done: Object.keys(got).filter(function (k) { return k < leg; }).map(function (k) { return { points: got[k], homes: homes[k] }; }) }); },
     begin: function (m, o) {
       var r = CREW.readSetup(m, FIXED, PAINTS.length, function (first) { if (first >= PLAIN) throw new Error('the campaign is for one'); return CIRCUITS.filter(function (c) { return c.stages.indexOf(STAGES[first].id) >= 0; })[0].stages.length; }), late = o.late > 3;
       if (r.day) setDay(r.day);
       if (o.again) { if (state === 'playing' && s.over && endIn > 0) finish(); past(r.done); enter(r.leg, { who: r.who, late: late }); return; }
-      net = { me: o.you, next: NEXT }; two = false; begin(r.first, { players: r.people, kinds: r.kinds, paints: r.paints, done: r.done, leg: r.leg, who: r.who, late: late });
+      net = { me: o.you, next: NEXT }; two = false; begin(r.first, { players: r.people, kinds: r.kinds, paints: r.paints, coats: r.coats, done: r.done, leg: r.leg, who: r.who, late: late });
     },
     shared: function () { return Object.assign(CREW.pack(s), { hold: holding(), next: state === 'done' ? net.next : 0 }); },
     take: function (m, age) { CREW.take(s, m, age, net.old); net.old = false; net.hold = m.hold === true; if (state === 'done') net.next = CREW.num(m.next, 0, 60); },
@@ -533,11 +546,11 @@
   }
   function startCrew() {
     var people = room.seats.length; room.computers = 5 - people; var players = room.start(); room.computers = 0;
-    var all = CREW.line(players.map(function (p, n) { return !p ? null : !n ? look() : p.look && typeof p.look === 'object' ? p.look : { kind: n, paint: n }; }), PAINTS.length);
-    net = { me: 0, next: NEXT }; two = false; line.start(players.map(function (p) { return !!p && !p.away; })); begin(order[0], { players: people, kinds: all.kinds, paints: all.paints });
+    var all = CREW.line(players.map(function (p, n) { return !p ? null : !n ? look() : p.look && typeof p.look === 'object' ? p.look : { kind: n, paint: n, coat: 0 }; }), PAINTS.length);
+    net = { me: 0, next: NEXT }; two = false; line.start(players.map(function (p) { return !!p && !p.away; })); begin(order[0], { players: people, kinds: all.kinds, paints: all.paints, coats: all.coats });
   }
   room = window.CONVOY_ROOM({
-    game: 'no-way-back', name: 'No Way Back', version: 9, most: 5, box: $('room'), go: $('again'), colors: ['#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB'], place: 'truck', here: function () { SOUND.wake(); here(); },
+    game: 'no-way-back', name: 'No Way Back', version: 10, most: 5, box: $('room'), go: $('again'), colors: ['#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB'], place: 'truck', here: function () { SOUND.wake(); here(); },
     show: lobby, look: look,
     // Everyone in the lobby sees the circuit the host has picked
     about: function () { return { n: round, day: CIRCUITS[round].date || '' }; },
