@@ -57,6 +57,7 @@ for (var seed = first; seed < first + runs; seed++) {
     else if (k < 0.88 && undo.length) s.restore(undo.pop());
     else if (k < 0.92) { var o = any(s.options(any(builds())).concat([null])); if (o) s.takeTruck(o.from, o.to, o.good); }
     else spots.forEach(function (c) { var k = s.choices(c); if (k.length && r() < 0.5) s.build(any(k), c); });
+    if (s.canBridge() && r() < 0.25) { var o = any(s.own.concat([null, null, null])), wet = []; if (o) { was = s.design(); s.unbridge(o); s.mend(); } else { for (var c = 0; c < s.size; c++) if (s.water(c) && s.crossing(c)) wet.push(c); if (wet.length) was = s.bridge(s.crossing(any(wet))) || was; } look(); if (s.own.length) total.own = (total.own || 0) + 1; }
     if (was) undo.push(was);
   }
   function hire() {
@@ -92,5 +93,5 @@ for (var seed = first; seed < first + runs; seed++) {
   total.trucks += s.trucks.length; total.longest = Math.max(total.longest, worst); total.trip = Math.max(total.trip, trip); total.minutes += 8;
   if (fail) { bad++; if (bad < 8) console.log('seed ' + seed + ': ' + fail); }
 }
-console.log((bad ? 'FAIL ' + bad + ' of ' : 'ok ') + runs + ' networks, ' + total.minutes + ' minutes of traffic, ' + total.trucks + ' trucks, ' + total.deliveries + ' deliveries, ' + total.gridlocks + ' rings undone, ' + total.tows + ' tows, new land ' + total.grown + ' times (' + total.wider + ' on a wider map), longest wait ' + total.longest.toFixed(1) + 's, longest trip ' + Math.round(total.trip) + 's');
+console.log((bad ? 'FAIL ' + bad + ' of ' : 'ok ') + runs + ' networks, ' + (total.own || 0) + ' changes with own bridges, ' + total.minutes + ' minutes of traffic, ' + total.trucks + ' trucks, ' + total.deliveries + ' deliveries, ' + total.gridlocks + ' rings undone, ' + total.tows + ' tows, new land ' + total.grown + ' times (' + total.wider + ' on a wider map), longest wait ' + total.longest.toFixed(1) + 's, longest trip ' + Math.round(total.trip) + 's');
 process.exitCode = bad ? 1 : 0;

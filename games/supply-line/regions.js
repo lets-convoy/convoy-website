@@ -35,10 +35,11 @@
     bakery: { name: 'Bakery', on: 'pad', makes: 'bread', from: { wheat: 1, timber: 1 }, every: 2.1, room: 8 },
     engineshop: { name: 'Engine shop', on: 'pad', makes: 'engine', from: { steel: 1, plank: 1 }, every: 2.4, room: 8 },
     lampworks: { name: 'Lampworks', on: 'pad', makes: 'lamp', from: { glass: 1, steel: 1 }, every: 2.4, room: 8 },
+    crossing: { name: 'Bridge site', on: 'crossing', cross: true }, // A bridge of the player's own. sim.js says what it takes.
     site: { name: 'Building site', on: 'site', site: true } // Each region says what is being built there.
   };
   var SPOTS = {
-    forest: { name: 'Forest' }, rock: { name: 'Rock face' }, seam: { name: 'Ore seam' }, dune: { name: 'Sand dune' }, clay: { name: 'Clay bank' }, field: { name: 'Wheat field' }, pad: { name: 'Building plot' }, site: { name: 'Building site' }
+    forest: { name: 'Forest' }, rock: { name: 'Rock face' }, seam: { name: 'Ore seam' }, dune: { name: 'Sand dune' }, clay: { name: 'Clay bank' }, field: { name: 'Wheat field' }, pad: { name: 'Building plot' }, site: { name: 'Building site' }, crossing: { name: 'Bridge site' }
   };
 
   // A region is four tiles of land, in two rows of two. at says where each one goes: column, then row. They open one by one,
@@ -58,7 +59,8 @@
   var REGIONS = [
     {
       id: 'gorge', name: 'Ochre Gorge', look: 'ophir', done: 'all 4 built', won: 'Ochre Gorge is thriving',
-      goal: 'Draw the roads, send the trucks, build the bridge. Then drive over it: there is more land on the other side.',
+      goal: 'Draw the roads and send the trucks. Bridge the river, grow a camp into a city, and build a railway through the canyon.',
+      grand: { project: 'railway', a: 'the canyon railway', done: 'canyon railway running', won: 'The canyon railway is running', cheer: 'All aboard for everywhere.', names: ['Grading', 'Tracks', 'Engine shed', 'Station', 'First train'] },
       overpasses: 3, // For each piece of land.
       tiles: [
         {
@@ -200,7 +202,8 @@
     {
       // Snow, with a frozen-edged lake in the way. The site is in the middle, so roads come at it from every side.
       id: 'frost', name: 'Frostpine Pass', look: 'frost', done: 'all 4 built', won: 'Frostpine Pass is complete',
-      goal: 'Snow, peaks and a lake in the way. Start with an observatory, then open up the mountain around it.',
+      goal: 'Snow, peaks and a lake in the way. Start with an observatory, grow a camp into a city, and build a resort at the summit.',
+      grand: { project: 'resort', a: 'the summit resort', done: 'summit resort open', won: 'The summit resort is open', cheer: 'Every room is taken.', names: ['Terrace', 'Hotel', 'Roof', 'Ski lift', 'Opening night'] },
       overpasses: 3, // For each piece of land.
       tiles: [
         {
@@ -344,7 +347,8 @@
     {
       // A green coast. The lighthouse stands at the end of a headland three tiles wide, so everything squeezes through there.
       id: 'bay', name: 'Lantern Bay', look: 'coast', done: 'all 4 built', won: 'Lantern Bay is open for summer',
-      goal: 'Start with a lighthouse at the end of a narrow headland. Then build up the coast behind it.',
+      goal: 'Start with a lighthouse on a narrow headland, grow a camp into a city, and build a harbor for the whole coast.',
+      grand: { project: 'harbor', a: 'the great harbor', done: 'great harbor open', won: 'The great harbor is open', cheer: 'The first ship is in.', names: ['Basin', 'Docks', 'Crane', 'Warehouse', 'First ship'] },
       overpasses: 4, // For each piece of land.
       tiles: [
         {
@@ -510,6 +514,9 @@
     market: { order: ['bread', 'plank'] }, lodge: { order: ['plank'] }, townhall: { order: ['brick', 'stone'] }, greenhouse: { order: ['glass', 'plank'] }, monument: { order: ['stone'] }, wheel: { order: ['steel'] }
   };
 
-  root.SUPPLY_DATA = { PERKS: PERKS, GOODS: GOODS, BUILDINGS: BUILDINGS, SPOTS: SPOTS, REGIONS: REGIONS };
+  // What a map is called as it grows, by how many projects are done. Each new name brings trucks.
+  var RANKS = [[0, 'Camp'], [2, 'Outpost'], [4, 'Village'], [7, 'Town'], [10, 'City']], GRAND = 12; // The grand project opens after this many.
+
+  root.SUPPLY_DATA = { PERKS: PERKS, RANKS: RANKS, GRAND: GRAND, GOODS: GOODS, BUILDINGS: BUILDINGS, SPOTS: SPOTS, REGIONS: REGIONS };
   if (typeof module !== 'undefined') module.exports = root.SUPPLY_DATA;
 })(typeof window === 'undefined' ? globalThis : window);

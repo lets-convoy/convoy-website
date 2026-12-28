@@ -27,7 +27,7 @@ var GAMES = {
     await p.evaluate(function () { BAD_ROAD.peek().game.points[0] = 999; }); await round(p); await t('winning', 'run-ended', { how: 'won', level: 2 });
   } },
   'supply-line': { key: 'Space', first: { level: 1 }, play: async function (p, t) {
-    await p.evaluate(function () { var s = SUPPLY_GAME.sim(); s.won = 900; s.events.push({ type: 'won' }); }); await t('finishing the map', 'run-ended', { how: 'won', level: 1 });
+    await p.evaluate(function () { var s = SUPPLY_GAME.sim(); s.events.push({ type: 'won' }); }); await t('finishing the grand project', 'run-ended', { how: 'won', level: 1 });
     await p.waitForTimeout(600); await p.click('#again'); await t('building on is a new run', 'game-started', { resumed: true });
     await p.keyboard.press('KeyP'); await p.click('#leave'); await t('leaving', 'run-ended', { how: 'left' });
   } },

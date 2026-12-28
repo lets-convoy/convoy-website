@@ -121,12 +121,18 @@ function nap(ms) { return new Promise(function (go) { setTimeout(go, ms); }); }
     saved: async function () {
       // Supply Line put down and picked up again keeps the same run.
       var p = await open('games/supply-line/index.html'); await p.click('#again'); await nap(1500);
-      var id = await p.evaluate(function () { return localStorage.getItem('high-scores-run-supply-line-gorge'); }); check(id, 'Supply Line: a run is being followed');
+      var id = await p.evaluate(function () { return localStorage.getItem('high-scores-run-supply-line-gorge-people'); }); check(id, 'Supply Line: a run is being followed');
       await nap(6000); await p.reload(); await p.click('#again'); await nap(1500);
-      check(id && id === await p.evaluate(function () { return localStorage.getItem('high-scores-run-supply-line-gorge'); }), 'and is picked up after a reload');
-      await p.evaluate(function () { var s = SUPPLY_GAME.sim(); s.won = s.time; s.events.push({ type: 'won' }); });
-      var shown = await until(p, function () { return SUPPLY_GAME.state() === 'over'; }, 20000); await nap(900);
-      if (shown) check(/couldn’t accept/.test(await add(p, 'SUP')), 'winning in a few seconds is refused', await said(p)); else check(false, 'no end screen');
+      check(id && id === await p.evaluate(function () { return localStorage.getItem('high-scores-run-supply-line-gorge-people'); }), 'and is picked up after a reload');
+      // The score can go in at any pause, and again when it's higher.
+      async function build(n) {
+        await p.evaluate(function (n) { var s = SUPPLY_GAME.sim(); while (s.tile() < n) { var g = s.stageNow().needs, b = s.buildings[s.site]; Object.keys(g).forEach(function (k) { b.stock[k] = g[k]; }); s.step(); } }, n);
+        await until(p, function () { return SUPPLY_GAME.state() === 'paused'; }, 20000); await nap(900); await p.click('#again'); await nap(600); await p.keyboard.press('KeyP'); await nap(900);
+      }
+      await build(4); var people = await p.evaluate(function () { return SUPPLY_GAME.sim().people(); });
+      check(/live table/.test(await add(p, 'SUP')), 'four projects go in the live table', await said(p));
+      check((await table('supply-line-gorge-people')).watched.some(function (r) { return r.name === 'SUP' && r.value === people; }), 'with as many people as the game shows');
+      await p.click('.scores-close'); await p.click('#again'); await build(12); check(/couldn’t accept/.test(await add(p, 'SUP')), 'a city in a few seconds is refused', await said(p));
       var q = await open('games/trail-crew/index.html'); await q.click('#go'); await nap(1500); check(await q.evaluate(function () { return !!localStorage.getItem('high-scores-run-trail-crew'); }), 'Trail Crew: a run is being followed');
       await q.evaluate(function () { CREW_GAME.world().time = 4000; }); await nap(9000); await q.evaluate(function () { var w = CREW_GAME.world(); w.won = true; w.events.push({ type: 'won' }); });
       await until(q, function () { return CREW_GAME.state() === 'over'; }, 9000); await nap(900); check(/offline table/.test(await add(q, 'CRW')), 'a clock that jumps is listed as offline', await said(q)); await snap(q, 'scores-crew');
