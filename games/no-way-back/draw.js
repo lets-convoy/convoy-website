@@ -12,13 +12,15 @@ window.HOT_DRAW = (function () {
 
   function create(canvas, how) {
     var R = GL.create(canvas, how && how.keep), land = null, road = null, stage = null, W = 1, H = 1, ratio = 1, puffs = [], looks = [], at = {}, models = {}, needle = null, faces = null, arch = null, extra = [];
+    // Painted textures for the ground. They come when they come: until then, offline or straight from a folder, it's flat color
+    if (!(how && how.flat)) GL.load(R, window.matchMedia('(hover: none) and (pointer: coarse)').matches ? 256 : 512);
     if (!R) return null;
         function model(t) { var k = t.kind.id + (t.paint || ''); return models[k] || (models[k] = MODELS.truck(t.kind.id, t.paint)); }
     function solid(mesh) { GL.prepare(mesh, LAND.GLOW); return mesh; }
 
     function build(st, rd) {
       if (land) { land.items.concat(land.foam).forEach(function (i) { R.free(i.mesh); }); Object.keys(land.slabs).forEach(function (k) { R.free(land.slabs[k].mesh); R.free(land.slabs[k].pit); }); Object.keys(land.shards).forEach(function (k) { land.shards[k].forEach(function (p) { R.free(p.mesh); }); }); Object.keys(land.holes).forEach(function (k) { R.free(land.holes[k].lid); R.free(land.holes[k].walls); }); } // Six stages of hills would fill a phone
-      stage = st; road = rd; land = LAND.build(st, rd, MODELS); puffs = []; looks = []; tracks.clear(); R.night(!!land.look.night);
+      stage = st; road = rd; land = LAND.build(st, rd, MODELS); puffs = []; looks = []; tracks.clear(); R.night(!!land.look.night); R.edge(land.look.edge);
       faces = faces || { heat: solid(MODELS.gauge()), mph: solid(MODELS.gauge(10)), kmh: solid(MODELS.gauge(8)), lamp: solid(MODELS.lamp()) };
       arch = solid(MODELS.arch()); needle = needle || { v: [-0.09, -1, 0, 0.09, -1, 0, 0, 1, 0], c: ['#22333F'], plain: true };
       extra = [place(arch, rd.finish, 0, 0)]; [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), rd.start, side * (rd.get('w', rd.start) + 0.7), 0); f.s = rd.start; extra.push(f); });
