@@ -48,7 +48,8 @@ window.HOT_DRAW = (function () {
           var x = at.x + Math.cos(at.th) * side * far, z = at.z + Math.sin(at.th) * side * far, low = 1e9, high = -1e9, ok = !rd.walled(s) && !rd.over(s);
           for (var q = 0; q < 9 && ok; q++) { var a = q * Math.PI / 4, f = land.floor(x + (q < 8 ? Math.cos(a) * r : 0), z + (q < 8 ? Math.sin(a) * r : 0)); if (!f || f.wet || f.out < 9) ok = false; else { low = Math.min(low, f.h); high = Math.max(high, f.h); } }
           if (!ok || high - low > r * 0.3 || low < at.y - 7) continue;
-          var wear = name === 'stonearch' ? { rock: land.look.steep } : {}, mesh = (/headframe|lookout/.test(name) ? timber : solid)(window.CONVOY_PROPS.get(name, wear));
+          var wear = name === 'stonearch' ? { rock: land.look.steep } : {}, raw = window.CONVOY_PROPS.get(name, wear), mesh;
+          if (/headframe|lookout/.test(name)) mesh = timber(raw); else { if (!raw.ready) { raw.stuff = {}; raw.c.forEach(function (h) { raw.stuff[h] = GL.STUFF.rock; }); } mesh = solid(raw); }
           extra.push({ mesh: mesh, at: M.pose(x, low - 0.15, z, at.th + (name === 'stonearch' ? side * (0.5 + roll()) : roll() * 6.28), 0, 0), x: x, z: z, r: r + 8 }); return;
         }
       });

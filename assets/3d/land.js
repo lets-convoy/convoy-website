@@ -84,7 +84,7 @@ window.CONVOY_LAND = (function () {
     var KIN = { pine: ['pineslim', 'pineslim', 'pineold', /lava|eruption|storm|cinder/.test(stage.look) ? 'snag' : 'pineslim'], aspen: ['aspentall', 'aspenpair'], oak: ['oakwide', 'oakwind'] };
     function kin(name, x, z) {
       var P = window.CONVOY_PROPS, list = KIN[name], k = hash(z, x); if (!P || !list || k < 0.45) return null; var n = name === 'pine' && k > 0.985 ? 'fallen' : list[Math.floor((k - 0.45) / 0.55 * list.length)], key = 'prop:' + n;
-      return things[key] || (things[key] = P.get(n));
+      if (!things[key]) { things[key] = P.get(n); things[key].lies = n === 'fallen'; } return things[key];
     }
 
     // Which texture each color is made of. The ground, the road and the canyon walls each have a list, because they share some colors
@@ -199,7 +199,7 @@ window.CONVOY_LAND = (function () {
       if (!list || P.lake || Math.max(P.h, Q.h, R.h, S.h) - Math.min(P.h, Q.h, R.h, S.h) > CELL * 0.8 || P.near.i * road.ds < road.start - 60) continue;
       // They stand in clumps, with clearings between
       var thick = list === L.trees ? Math.max(0, noise(jx / 45 + 50, jz / 45) * 2.4 - 0.45) : 1;
-      for (j = 0; j < list.length; j++) { sum += list[j][1] * thick; if (roll < sum) { var big = list[j][0] === 'butte' || list[j][0] === 'boulder'; if (big && d < (list[j][0] === 'butte' ? 45 : 10)) break; var y = Math.min(P.h, Q.h, R.h, S.h), other = list[j][0] === 'boulder' && stone(jx, jz); t[/grass|bush/.test(list[j][0]) ? 'small' : 'put'].push({ mesh: other || kin(list[j][0], jx, jz) || thing(list[j][0]), at: M.pose(jx, y - (other ? 0.2 : big ? 0.5 : 0.1), jz, turn, 0, 0, other ? size * 1.5 : size) }); if (SHADE[list[j][0]]) shadow(t, SHADE[list[j][0]] * size); break; } }
+      for (j = 0; j < list.length; j++) { sum += list[j][1] * thick; if (roll < sum) { var big = list[j][0] === 'butte' || list[j][0] === 'boulder'; if (big && d < (list[j][0] === 'butte' ? 45 : 10)) break; var y = Math.min(P.h, Q.h, R.h, S.h), other = list[j][0] === 'boulder' && stone(jx, jz), grown = kin(list[j][0], jx, jz); t[/grass|bush/.test(list[j][0]) ? 'small' : 'put'].push({ mesh: other || grown || thing(list[j][0]), at: M.pose(jx, y - (other ? 0.2 : big ? 0.5 : 0.1), jz, turn, 0, 0, other ? size * 1.5 : grown && grown.lies ? size * 0.6 : size) }); if (SHADE[list[j][0]]) shadow(t, SHADE[list[j][0]] * size); break; } }
     }
     // Reflective posts: pale on the left, amber on the right. They show which way the road goes when little else does
     if (L.marks) { var reflectors = [marker('#FFF4C4'), marker('#F0A03C')], poles = (stage.things || []).filter(function (t) { return t[1] === 'post'; }); for (i = Math.ceil(road.start / road.ds); i < road.n - 1; i += 8) {
