@@ -27,7 +27,8 @@ function check(stage, name) {
   if (bad) { failed++; console.log('FAIL ' + name + ' is hollow in ' + bad + ' of ' + looks + ' looks, first at ' + where); }
 }
 
-window.HOT_STAGES.forEach(function (s) { check(s, s.id); }); var usual = seen;
+if (!process.argv[3]) window.HOT_STAGES.forEach(function (s) { check(s, s.id); }); // With a first day, only the days
+var usual = seen;
 var first = process.argv[3] || DAILY.FIRST, days = process.argv[2] === undefined ? 20 : +process.argv[2];
 for (var d = 0; d < days; d++) { var date = DAILY.date(DAILY.count(first) + d); DAILY.circuit(date).stages.forEach(function (s, n) { check(s, date + ' stage ' + (n + 1)); }); }
 console.log(failed ? failed + ' stages are hollow' : 'All good', '(' + usual + ' stages and ' + (seen - usual) + ' daily ones)'); process.exit(failed ? 1 : 0);

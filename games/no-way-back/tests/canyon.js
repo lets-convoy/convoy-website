@@ -28,8 +28,9 @@ function check(stage, name) {
   ok(faces > 20, name + ' has a canyon but no walls'); ok(wrong <= faces * 0.02, name + ': ' + wrong + ' of ' + faces + ' wall faces are turned away'); ok(!poking, name + ': the land shows through the walls in ' + poking + ' places');
 }
 
-window.HOT_STAGES.forEach(function (s) { check(s, s.id); }); var usual = seen;
-var first = process.argv[3] || DAILY && DAILY.FIRST, days = DAILY ? +process.argv[2] || 365 : 0;
+if (!process.argv[3]) window.HOT_STAGES.forEach(function (s) { check(s, s.id); }); // With a first day, only the days
+var usual = seen;
+var first = process.argv[3] || DAILY && DAILY.FIRST, days = !DAILY ? 0 : process.argv[2] === undefined ? 365 : +process.argv[2];
 for (var d = 0; d < days; d++) { var date = new Date(Date.parse(first + 'T12:00:00Z') + d * 864e5).toISOString().slice(0, 10); DAILY.circuit(date).stages.forEach(function (s, n) { check(s, date + ' stage ' + (n + 1)); }); }
-ok(usual >= 5 && (!DAILY || seen > usual), 'too few canyons were checked');
+ok((process.argv[3] || usual >= 5) && (!days || seen > usual), 'too few canyons were checked');
 console.log(failed ? failed + ' problems' : 'All good', '(' + usual + ' stages and ' + (seen - usual) + ' daily ones with a canyon)'); process.exit(failed ? 1 : 0);

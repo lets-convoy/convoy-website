@@ -1,5 +1,5 @@
 // Friends on a day's circuit over real connections: node games/no-way-back/tests/today-online.js [folder for pictures] (needs what online.js needs, takes about a minute)
-const { device, start, check, until, wait, ready, go, finish } = require('./online-lib'), fs = require('fs'), path = require('path'), out = process.argv[2];
+const { device, start, check, until, wait, hurry, ready, go, finish } = require('./online-lib'), fs = require('fs'), path = require('path'), out = process.argv[2];
 const FIRST = fs.readFileSync(path.join(__dirname, '../daily.js'), 'utf8').match(/FIRST = '([\d-]+)'/)[1], plus = n => new Date(Date.parse(FIRST) + n * 864e5).toISOString().slice(0, 10), DAY = plus(4), NOW = Date.parse(DAY + 'T17:00:00Z');
 const same = p => p.evaluate(() => JSON.stringify([HOT_GAME.day() && HOT_GAME.day().date, HOT_GAME.circuit().id, HOT_GAME.leg(), HOT_GAME.sim().stage.id, HOT_GAME.sim().stage.road.length])), kept = p => p.evaluate(d => (JSON.parse(localStorage.getItem('hot-seat-days') || '{}') || {})[d] || null, DAY);
 const fast = p => p.evaluate(() => HOT_GAME.drive({ pace: 1, bend: 0.8, alone: true }));
@@ -21,7 +21,7 @@ const fast = p => p.evaluate(() => HOT_GAME.drive({ pace: 1, bend: 0.8, alone: t
   const late = await device('late', link, { now: NOW }); await until(late, () => HOT_GAME.state() === 'playing' && HOT_GAME.my() === 3, 'a friend joins late', 25000);
   const mine = await one.evaluate(() => HOT_GAME.my()); await one.reload(); await until(one, n => HOT_GAME.state() === 'playing' && HOT_GAME.my() === n, 'a guest reloads and is back in their own truck', 25000, mine); // 1 or 2: after the host's reload, guests come back in either order
   const four = [host, one, two, late], roads = await Promise.all(four.map(same)); check(new Set(roads).size === 1, 'all four on the same road', roads);
-  for (const p of four) await fast(p); for (const p of four) await until(p, () => HOT_GAME.state() === 'done', p.label + ' finishes the stage', 180000);
+  for (const p of four) await fast(p); await hurry(four, true); for (const p of four) await until(p, () => HOT_GAME.state() === 'done', p.label + ' finishes the stage', 180000); await hurry(four, false);
   const kepts = await Promise.all([host, one, two, late].map(kept)); check(kepts[0].n === 1 && !kepts.slice(1).some(k => k && k.n), 'no tries used', kepts); check(!await host.isVisible('#scores-open'), 'and nothing for the table');
   await wait(800); await host.click('#again'); for (const p of four) await until(p, () => HOT_GAME.state() === 'playing' && HOT_GAME.leg() === 1, p.label + ' goes on to the second stage', 25000); check(new Set(await Promise.all(four.map(same))).size === 1, 'the same one again');
   await host.close(); await until(one, () => HOT_GAME.state() !== 'playing', 'when the host goes, the race ends', 40000);
