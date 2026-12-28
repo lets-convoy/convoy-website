@@ -17,14 +17,14 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 
 - **A flyover comes first.** It opens on the whole mountain, then goes down it, numbering the groups. A tap or Space skips it
 - **Aim, then let go.** After 30 seconds it goes by itself
-- **Steer it** across the hill on the way down. A red marker shows which boulder is yours, and it never slows to a stop before the bottom
+- **Steer it** across the hill on the way down. It's big, fast and heavy: it ploughs through side by sides and trees without slowing much, and takes a moment to turn, so start early. A red marker shows which boulder is yours, and it never slows to a stop before the bottom
 - **The first hit on each group plays in slow motion**, close up. A tap or Space skips it
 - You get **one boulder**. The go ends when everything has stopped moving
 - The mountain is steep open hillside, with a river down the middle and hills to either side. Rocks run off the hills and settle toward the river
 - **Loose rocks** sit in stacks and scattered about. Hit one hard enough and it starts rolling, and can start more
 - **Trees** break and fall, crushing what's under them. **Crags** don't budge, and send rocks off in a new direction
 - **Fuel drums** go off when anything touches them
-- Six groups drive round and round in ovals on the hill, and one is camped at the bottom. Hit any one of a line and it goes right down it. Catch all seven for a clean sweep, worth $500,000
+- Six groups drive round and round in ovals on the hill, well spaced out, and one is camped at the bottom. Each one is only wrecked by what hits it, like a bowling pin: the boulder, a rock, a tree, a blast or another one tumbling into it. Catch all seven groups for a clean sweep, worth $500,000
 - One more camp is hidden. The flyover doesn't show it
 - Each wreck is damage in dollars: $8,000 for a dirt bike, $10,000 for a four-wheeler, $12,000 for a two-seat side by side, $18,000 for a four-seater and $25,000 for one hauling gas. Bikes fly furthest. Drums are $30,000. Wrecks close together count for more, up to four times, and one your boulder hits itself counts triple
 
@@ -64,6 +64,6 @@ Each mountain has its own high score table, for the most damage.
 
 ## Tests
 
-- `node tests/bot.js`: scripted players in plain Node, for tuning. One only aims, and one also steers. Steering should catch every group on every mountain, Poughkeepsie should be the hardest, and aiming alone should miss some
+- `node tests/bot.js`: scripted players in plain Node, for tuning. One only aims, and one also steers. The steering one is simple, so it can miss a group or two on the harder mountains, but each mountain should still have a run that catches all seven
 - `node tests/play.js [folder for screenshots]`: the real page at seven sizes, with keys, touch and a controller
 - `node tests/online.js`: three browsers taking turns, checking that watchers see the same avalanche. Needs `peer`, or `PLAY=` the address of our server
