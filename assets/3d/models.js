@@ -488,6 +488,13 @@
     utv: function () { return sideBySide(OCHRE); },
     utvred: function () { return sideBySide(RED); },
     utvblue: function () { return sideBySide(MIST); },
+    // Three ragged rings, each darker and a little higher than the last, so it lies on the road and looks as if it goes down
+    pothole: function () {
+      var out = null; [[0.86, 0.03, '#A9672F'], [0.68, 0.045, '#5A3B22'], [0.42, 0.06, DARK]].forEach(function (r, n) {
+        var v = [], c = []; for (var i = 0; i < 9; i++) { var a = i / 9 * 6.283, b = (i + 1) / 9 * 6.283, p = r[0] * (0.86 + (i * 5 + n) % 9 * 0.03), q = r[0] * (0.86 + ((i + 1) % 9 * 5 + n) % 9 * 0.03); v.push(0, r[1], 0, Math.cos(b) * q, r[1], Math.sin(b) * q, Math.cos(a) * p, r[1], Math.sin(a) * p); c.push(r[2]); }
+        out = out ? merge(out, { v: v, c: c }) : { v: v, c: c };
+      }); return out;
+    },
     rock: function () { return drop(rockBall(0.8, 0.8, 7, '#6F7B80', 3)); },
     boulder: function () {
       return drop(merge(rockBall(1.9, 2.2, 7, '#6F7B80', 5), move(rockBall(1.1, 1.1, 6, MIST, 9), 1.5, -0.5, 0.9)));

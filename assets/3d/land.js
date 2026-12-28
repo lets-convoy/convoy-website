@@ -147,13 +147,59 @@ window.CONVOY_LAND = (function () {
     // Strips across: a rust edge, the surface, two worn wheel tracks. Each length of it is its own piece, to skip the ones out of sight.
     // A length is four slabs long, and a slab is two halves. Once the road starts to go, the slabs are drawn one by one.
     var LONG = 16, SLAB = 4, v, c, slabs = {}, CUTS = [-1.35, -1.18, -1.02, -0.42, -0.2, 0.2, 0.42, 1.02, 1.18, 1.35];
+    // How a worn road is shaped (see `face` in road.js): where its bands lie across, which color each is, and how high they stand
+    var RUTS = { cuts: [-1.35, -1.18, -1.02, -0.56, -0.47, -0.25, -0.16, 0.16, 0.25, 0.47, 0.56, 1.02, 1.18, 1.35], high: [0, 0, 0.02, 0.17, 0, 0, 0.2, 0.2, 0, 0, 0.17, 0.02, 0, 0] };
+    var DARK = shade(L.rut, 0.72), DEEP = shade(L.rut, 0.5), LIGHT = shade(L.road, 1.1);
+    function shade(hex, by) { return '#' + [1, 3, 5].map(function (n) { return ('0' + Math.min(255, Math.round(parseInt(hex.substr(n, 2), 16) * by)).toString(16)).slice(-2); }).join(''); }
+    // Something lying on the road: from along f0 to f1 (0 to 1 of the way from point i to the next) and across, as shares of the half width, inside a to b
+    function lay(i, a, b, f0, l0, r0, f1, l1, r1, up, color) {
+      function to(f, u) { var x0 = put(i, u * road.w[i], up), x1 = put(i + 1, u * road.w[i + 1], up); return [x0[0] + (x1[0] - x0[0]) * f, x0[1] + (x1[1] - x0[1]) * f, x0[2] + (x1[2] - x0[2]) * f]; }
+      function keep(u, f) { return Math.max(a[0] + (a[1] - a[0]) * f, Math.min(b[0] + (b[1] - b[0]) * f, u)); }
+      l0 = keep(l0, f0); r0 = keep(r0, f0); l1 = keep(l1, f1); r1 = keep(r1, f1); if (r0 - l0 < 0.002 && r1 - l1 < 0.002) return;
+      quad(to(f0, l0), to(f0, r0), to(f1, r1), to(f1, l1), color);
+    }
+    // A crack from one place to another, thin at a distance but never gone
+    function line(i, a, b, f0, u0, f1, u1, thick, color) {
+      var w = road.w[i], along = Math.abs(f1 - f0) * 2 > Math.abs(u1 - u0) * w, t = thick / 2, q;
+      if (along) { if (f1 < f0) { q = f0; f0 = f1; f1 = q; q = u0; u0 = u1; u1 = q; } lay(i, a, b, f0, u0 - t / w, u0 + t / w, f1, u1 - t / w, u1 + t / w, 0.035, color); return; }
+      if (u1 < u0) { q = f0; f0 = f1; f1 = q; q = u0; u0 = u1; u1 = q; } if (u1 < Math.max(a[0], a[1]) || u0 > Math.min(b[0], b[1])) return;
+      // Cut where this piece of road ends, so no crack hangs in the air when it breaks up
+      var lo = Math.max(u0, a[0], a[1]), hi = Math.min(u1, b[0], b[1]), s0 = f0 + (f1 - f0) * (lo - u0) / (u1 - u0), s1 = f0 + (f1 - f0) * (hi - u0) / (u1 - u0), g = t / 2; if (hi <= lo) return;
+      function at(f, u) { f = Math.max(0, Math.min(1, f)); var x0 = put(i, u * road.w[i], 0.035), x1 = put(i + 1, u * road.w[i + 1], 0.035); return [x0[0] + (x1[0] - x0[0]) * f, x0[1] + (x1[1] - x0[1]) * f, x0[2] + (x1[2] - x0[2]) * f]; }
+      quad(at(s0 - g, lo), at(s1 - g, hi), at(s1 + g, hi), at(s0 + g, lo), color);
+    }
+    function worn(i, a, b) {
+      var face = road.face[i], n, k, u, f;
+      if (face === 'cracked') {
+        // Old patches, then a net of cracks that joins up from one length to the next
+        if (hash(i, 21) > 0.8) { u = hash(i, 22) * 1.2 - 0.9; lay(i, a, b, 0.05, u, u + 0.34, 0.95, u + 0.03, u + 0.38, 0.022, hash(i, 23) > 0.5 ? DARK : LIGHT); }
+        function lane(j, n) { return -0.78 + n * 0.39 + (hash(j, 30 + n) - 0.5) * 0.3; }
+        for (n = 0; n < 5; n++) { if (hash(i, 40 + n) > 0.16) line(i, a, b, 0, lane(i, n), 1, lane(i + 1, n), 0.07 + hash(i, 45 + n) * 0.07, DEEP); if (n < 4 && hash(i, 50 + n) > 0.42) line(i, a, b, 0, lane(i, n), hash(i, 55 + n) * 0.5, lane(i, n + 1), 0.09, DEEP); }
+      } else if (face === 'washboard') {
+        for (n = 0; n < 3; n++) { f = n / 3 + 0.04; u = 0.86 + hash(i, 60 + n) * 0.12; k = 0.05 * (hash(i, 64 + n) - 0.5); lay(i, a, b, f, -u, u, f + 0.15 + k, -u + 0.03, u - 0.04, 0.03, DARK); lay(i, a, b, f + 0.17 + k, -u + 0.03, u - 0.04, f + 0.23 + k, -u + 0.05, u - 0.06, 0.03, LIGHT); }
+      } else if (face === 'stones') {
+        for (n = 0; n < 7; n++) {
+          u = hash(i, 70 + n) * 1.86 - 0.93; f = hash(i, 80 + n) * 0.8; k = 0.03 + hash(i, 90 + n) * 0.055; if (u - k < Math.max(a[0], a[1]) || u + k > Math.min(b[0], b[1])) continue;
+          var w = road.w[i], tall = 0.05 + k * 1.3, p = put(i, u * w, 0), q = put(i + 1, u * road.w[i + 1], 0), x = p[0] + (q[0] - p[0]) * f, y = p[1] + (q[1] - p[1]) * f, z = p[2] + (q[2] - p[2]) * f, r = k * w, c0 = Math.cos(road.th[i]), s0 = Math.sin(road.th[i]), tone = [L.steep, DARK, L.a, LIGHT][n % 4];
+          function corner(du, df, up) { return [x + c0 * du * r + s0 * df * r, y + up + road.g[i] * df * r, z + s0 * du * r - c0 * df * r]; }
+          quad(corner(-1, -1, 0), corner(0.8, -1.1, 0), corner(0.5, -0.4, tall), corner(-0.6, -0.4, tall), shade(tone, 0.82)); quad(corner(-0.6, -0.4, tall), corner(0.5, -0.4, tall), corner(0.6, 0.6, tall), corner(-0.5, 0.6, tall), tone);
+          quad(corner(-1.1, 1, 0), corner(-1, -1, 0), corner(-0.6, -0.4, tall), corner(-0.5, 0.6, tall), shade(tone, 0.9)); quad(corner(0.8, -1.1, 0), corner(1, 1, 0), corner(0.6, 0.6, tall), corner(0.5, -0.4, tall), shade(tone, 0.7));
+        }
+      } else if (face === 'ledges') {
+        // Long joints in the rock, moving over at every step
+        k = 0; for (n = i; n > i - 20 && n > 0 && !road.step[n]; n--); k = n;
+        for (n = 0; n < 3; n++) if (hash(k, 31 + n) > 0.25) { u = -0.7 + n * 0.62 + (hash(k, 34 + n) - 0.5) * 0.4; line(i, a, b, 0, u + (hash(i, 37 + n) - 0.5) * 0.05, 1, u + (hash(i + 1, 37 + n) - 0.5) * 0.05, 0.1, DARK); }
+        if (hash(i, 25) > 0.8) line(i, a, b, 0.2, -0.95 + hash(i, 26) * 0.5, 0.7, 0.4 + hash(i, 27) * 0.5, 0.08, DARK);
+      } else if (face === 'ruts' && hash(i, 28) > 0.6) { u = (hash(i, 29) > 0.5 ? 1 : -1) * 0.36; lay(i, a, b, 0.1, u - 0.07, u + 0.06, 0.8, u - 0.05, u + 0.08, 0.02, L.weather || L.night ? DEEP : '#8FA3AB'); } // Puddles, in the bottom of the ruts
+    }
     function strip(i, a, b, wall) { // the road from point i to the next, between a and b across. Those are lists, one for each end
       if (road.gap[i]) return; var w0 = road.w[i], w1 = road.w[i + 1], on = road.on[i], river = on === 'river', col = road.gap[i + 1] || road.gap[i + 2] ? ON.wood : on === road.base ? [L.road, L.rut] : L.on && L.on[on] || ON[on] || [L.road, L.rut], y0 = dip(i), y1 = dip(i + 1), skirt = road.bridge[i] ? 0.5 : road.drop[i] ? 7 : 1.1, side = road.drop[i] ? L.steep : L.edge;
       var colors = [side, L.edge, col[0], col[1], col[0], col[1], col[0], L.edge, side], good = river ? [0, 0, SHALLOW[0], SHALLOW[1], SHALLOW[0], SHALLOW[1], SHALLOW[0]] : [0, 0, L.road, L.rut, L.road, L.rut, L.road], half = road.half[i];
       if (half) for (var g = 2; g < 7; g++) if ((g - 4) * half <= 0) colors[g] = good[g];
       if (river) { colors[0] = colors[1] = !half || half < 0 ? ON.river[0] : SHALLOW[0]; colors[7] = colors[8] = !half || half > 0 ? ON.river[0] : SHALLOW[0]; }
       if (road.bridge[i]) for (g = 0; g < 9; g++) colors[g] = g === 0 || g === 8 ? L.steep : col[i % 2];
-      for (var n = 0; n < 9; n++) {
+      if (road.face[i]) { furrow(i, a, b, col, y0, y1, skirt, side); worn(i, a, b); }
+      else for (var n = 0; n < 9; n++) {
         var l0 = Math.max(a[0], CUTS[n]), r0 = Math.min(b[0], CUTS[n + 1]), l1 = Math.max(a[1], CUTS[n]), r1 = Math.min(b[1], CUTS[n + 1]); if (r0 <= l0 && r1 <= l1) continue; if (r0 < l0) r0 = l0 = Math.max(CUTS[n], Math.min(CUTS[n + 1], l0)); if (r1 < l1) r1 = l1 = Math.max(CUTS[n], Math.min(CUTS[n + 1], l1));
         quad(put(i, l0 * w0, high(l0, y0, skirt)), put(i, r0 * w0, high(r0, y0, skirt)), put(i + 1, r1 * w1, high(r1, y1, skirt)), put(i + 1, l1 * w1, high(l1, y1, skirt)), colors[n]);
       }
@@ -162,6 +208,18 @@ window.CONVOY_LAND = (function () {
       // Where it broke, the side of the slab shows
       if (wall > 0) quad(put(i, a[0] * w0, -1.3), put(i, a[0] * w0, 0), put(i + 1, a[1] * w1, 0), put(i + 1, a[1] * w1, -1.3), L.steep);
       if (wall < 0) quad(put(i, b[0] * w0, 0), put(i, b[0] * w0, -1.3), put(i + 1, b[1] * w1, -1.3), put(i + 1, b[1] * w1, 0), L.steep);
+    }
+    // The road itself where it's worn: grooves with a crown between them, or slabs of rock in different tones with a drop from one to the next
+    function furrow(i, a, b, col, y0, y1, skirt, side) {
+      var face = road.face[i], ruts = face === 'ruts', cuts = ruts ? RUTS.cuts : CUTS, first = road.face[i - 1] === face ? 1 : 0, last = road.face[i + 1] === face ? 1 : 0, rows = [[0, 1]], j, tone = col[0], step = road.step[i + 1], up = 0;
+      if (face === 'ledges') { for (j = i; j > i - 20 && j > 0 && !road.step[j]; j--); tone = [col[0], shade(col[0], 0.9), shade(col[0], 1.07), col[1]][Math.floor(hash(j, 6) * 4)]; if (step) { rows = [[0, step < 0 ? 0.86 : 0.14], [step < 0 ? 0.86 : 0.14, 1]]; up = road.y[i + 1] - road.y[i]; } }
+      rows.forEach(function (row, m) {
+        for (var n = 0; n < cuts.length - 1; n++) {
+          var edge = n < 2 || n > cuts.length - 4, color = n === 0 || n === cuts.length - 2 ? side : edge ? L.edge : ruts ? n === 4 || n === 8 ? DARK : n === 6 ? L.a : n === 3 || n === 5 || n === 7 || n === 9 ? DEEP : col[0] : face === 'ledges' ? tone : col[(n - 2) % 2]; if (up && !edge && (step < 0 ? m : !m)) color = DEEP;
+          function spot(f, u) { var e = Math.max(a[0] + (a[1] - a[0]) * f, Math.min(b[0] + (b[1] - b[0]) * f, cuts[u])), p = put(i, e * road.w[i], high(e, y0, skirt) + (ruts ? RUTS.high[u] * first : 0)), q = put(i + 1, e * road.w[i + 1], high(e, y1, skirt) + (ruts ? RUTS.high[u] * last : 0)), y = p[1] + (q[1] - p[1]) * f; if (up && f > 0 && f < 1) y = step < 0 ? p[1] : q[1]; return [p[0] + (q[0] - p[0]) * f, y, p[2] + (q[2] - p[2]) * f, e]; }
+          var A = spot(row[0], n), B = spot(row[0], n + 1), C = spot(row[1], n + 1), D = spot(row[1], n); if (B[3] - A[3] < 1e-6 && C[3] - D[3] < 1e-6) continue; quad(A, B, C, D, color);
+        }
+      });
     }
     function dip(i) { var on = road.on[i]; return on === 'water' ? -0.12 : on === 'river' ? -0.2 : 0; }
     function high(u, y, skirt) { u = Math.abs(u); return u > 1.3 ? -skirt : u > 1.1 ? -0.08 : u > 1.01 ? (y < -0.15 ? y : 0) : y; }
