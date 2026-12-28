@@ -21,11 +21,13 @@ window.CREW_NET = (function () {
   function call(name, a, b) { if (on[name]) on[name](a, b); }
   function clean(text) { return String(text).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6); }
 
+  function radio(role) { if (window.CONVOY_RADIO) window.CONVOY_RADIO.role(role); }
   function close() {
     live++; clearInterval(beat); joined = false;
     conns.forEach(function (c) { c.gone = true; c.close(); }); conns = [];
     if (peer) peer.destroy();
     peer = null; on = {}; code = '';
+    radio('');
   }
   function lose(c, why) {
     if (c.gone) return;
@@ -41,7 +43,7 @@ window.CREW_NET = (function () {
     beat = setInterval(function () {
       conns.slice().forEach(function (c) {
         if (!c.open) return;
-        put(c, { t: 'beat', aside: document.hidden });
+        put(c, { t: 'beat', aside: document.hidden, radio: hosting && c.welcome && window.CONVOY_RADIO ? window.CONVOY_RADIO.share() : undefined }); // Only people let into the game hear the host's Laura Radio (music.js)
         if (Date.now() - c.heard > (c.aside ? ASIDE : QUIET)) lose(c);
       });
     }, 2000);
@@ -51,7 +53,7 @@ window.CREW_NET = (function () {
     c.on('data', function (m) {
       if (c.gone || !m || typeof m !== 'object') return;
       c.heard = Date.now();
-      if (m.t === 'beat') { if (c.aside !== !!m.aside) { c.aside = !!m.aside; call('aside', c.peer, c.aside); } return; }
+      if (m.t === 'beat') { if (!hosting && window.CONVOY_RADIO) window.CONVOY_RADIO.hear(m.radio); if (c.aside !== !!m.aside) { c.aside = !!m.aside; call('aside', c.peer, c.aside); } return; }
       if (hosting && !c.welcome) {
         var no = m.t !== 'hello' ? 'unreachable' : m.v !== VERSION ? 'version' : conns.filter(function (o) { return o.welcome; }).length >= MAX ? 'full' : on.allow && !on.allow() ? 'busy' : '';
         if (no === 'version') call('stale');
@@ -71,7 +73,7 @@ window.CREW_NET = (function () {
   // handlers: ready(code), joined(id), left(id), lost(why), missing(), stale(), message(id, m), aside(id, away), allow()
   // `to` is the join code, if there is one already. It says which service to use.
   function begin(handlers, to, start) {
-    close(); on = handlers; var mine = live;
+    close(); radio(hosting ? 'host' : 'guest'); on = handlers; var mine = live;
     Promise.all([library(), SERVER.meet(to)]).then(function (got) { if (mine !== live) return; place = got[1]; start(mine); }, function () { if (mine === live) call('lost', 'service'); });
   }
   // `was` is an earlier ticket(), which opens the same game again after the page has reloaded.
