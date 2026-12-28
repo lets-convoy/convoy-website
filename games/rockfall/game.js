@@ -14,9 +14,11 @@
   var fly = null, marks = [];
   // Slow motion on a group as it's first hit, if your boulder is there to be in it. shot: the one showing. queue: any hit while it was. cut: jump the view, don't swing it
   var shot = null, queue = [], cut = false, SLOW = { pace: 0.22, time: 2.4, ease: 0.4 };
-  // A hit somewhere else is left to happen, then the game stops and plays it back. In seconds: before and after the hit, how
-  // fast it plays, and how gently you're given the game back. missed: hits still to show. replay: the one showing
-  var REPLAY = { before: 0.5, after: 0.9, pace: 0.5, back: 0.7 };
+  // A hit somewhere else is left to happen, then the game stops and plays it back: the camera flies over as time winds
+  // back, it plays, and the camera flies home. In seconds: before and after the hit, how fast it plays, and how gently you're
+  // given the game back. The flight takes longer the further it is, at speed meters a second, between quickest and slowest.
+  // missed: hits still to show. replay: the one showing
+  var REPLAY = { before: 0.5, after: 0.9, pace: 0.5, back: 0.7, speed: 220, quickest: 0.9, slowest: 1.8, skip: 0.6 };
   var tape = null, missed = [], replay = null, back = 0;
 
   // Anonymous counts, to learn where people stop. See the README.
@@ -333,7 +335,7 @@
   function release() { keys = {}; drag = null; ['left', 'right'].forEach(function (k) { held[k] = false; $('t-' + k).classList.remove('on'); }); }
   function act() {
     if (state === 'preview') { if (fly.age > 0.4) ready(); return; }
-    if (state === 'playing' && replay) { if (replay.age > 0.4) replayed(); return; }
+    if (state === 'playing' && replay) { if (replay.age > 0.4 && replay.phase !== 'home') home(REPLAY.skip); return; }
     if (state === 'playing' && shot) { if (shot.age > 0.4) unshot(); return; }
     if (state !== 'playing' || !s || s.phase !== 'aim' || !mine()) return;
     pressed.go = true;
@@ -354,19 +356,31 @@
     if (replay || shot || !m || tape.n - m.step < REPLAY.after / SIM.DT && !s.over) return;
     missed.shift();
     var from = Math.max(0, m.step - Math.round(REPLAY.before / SIM.DT)), to = Math.min(tape.n - 1, m.step + Math.round(REPLAY.after / SIM.DT));
-    replay = { x: m.x, y: m.y, z: m.z, age: 0, at: from, from: from, to: to, sim: tape.stage(s), put: D.aside((tape.n - from) * SIM.DT) };
-    tape.show(replay.sim, from); cut = true; $('tip').hidden = true;
+    var far = Math.hypot(m.x - s.ball.x, m.z - s.ball.z), flight = still.matches ? 0 : Math.max(REPLAY.quickest, Math.min(REPLAY.slowest, far / REPLAY.speed));
+    replay = { x: m.x, y: m.y, z: m.z, age: 0, phase: 'out', t: 0, k: 0, flight: flight, at: tape.n - 1, now: tape.n - 1, from: from, to: to, home: D.eye(), sim: tape.stage(s), put: D.aside((tape.n - from) * SIM.DT) };
+    tape.show(replay.sim, replay.at); $('tip').hidden = true;
     text($('replay-what'), m.words); text($('replay-skip'), touch.matches ? 'Tap to skip' : 'Space to skip');
   }
+  function smooth(u) { return u * u * (3 - 2 * u); }
+  function home(flight) { var r = replay; r.phase = 'home'; r.t = 0; r.flight = Math.min(r.flight, flight); r.left = r.at; r.out = r.k; }
   function replaying(dt) {
-    var was = Math.floor(replay.at);
-    replay.age += dt; replay.at = Math.min(replay.to, replay.at + dt * REPLAY.pace / SIM.DT);
-    tape.show(replay.sim, replay.at);
-    for (var i = was + 1; i <= replay.at; i++) tape.events(i).forEach(function (e) { D.event(replay.sim, e); noise(e); });
-    // It rests on the last of it for a moment
-    if (replay.at >= replay.to && (replay.rest = (replay.rest || 0) + dt) > 0.4) replayed();
+    var r = replay, was = Math.floor(r.at), u;
+    r.age += dt; r.t += dt; u = r.flight ? Math.min(1, r.t / r.flight) : 1;
+    if (r.phase === 'out') { // Winding back on the way there
+      r.k = smooth(u); r.at = r.now + (r.from - r.now) * r.k;
+      if (u === 1) { r.phase = 'play'; r.at = r.from; }
+    } else if (r.phase === 'play') {
+      r.at = Math.min(r.to, r.at + dt * REPLAY.pace / SIM.DT);
+      for (var i = was + 1; i <= r.at; i++) tape.events(i).forEach(function (e) { D.event(r.sim, e); noise(e); });
+      // It rests on the last of it for a moment
+      if (r.at >= r.to && (r.rest = (r.rest || 0) + dt) > 0.4) home(r.flight);
+    } else { // And catching up on the way home
+      r.k = r.out * (1 - smooth(u)); r.at = r.left + (r.now - r.left) * smooth(u);
+    }
+    tape.show(r.sim, r.at);
+    if (r.phase === 'home' && u === 1) r.done = true; // once it's been drawn from home
   }
-  function replayed() { replay.put(); replay = null; cut = true; back = REPLAY.back; }
+  function replayed() { replay.put(); replay = null; back = REPLAY.back; }
   function forget() { if (replay) replayed(); missed = []; back = 0; tape = window.ROCKFALL_REPLAY.create(); }
   function noise(e) {
     if (e.type === 'wreck') SOUND.wreck();
@@ -498,13 +512,14 @@
     turns(dt);
     var moving = state !== 'paused';
     var seen = replay ? replay.sim : s; // What's on screen: now, or then
-    if (moving) D.tick(seen, dt * scale, still.matches);
+    if (moving) D.tick(seen, replay && replay.phase !== 'play' ? 0 : dt * scale, still.matches);
     var w = root.clientWidth, h = root.clientHeight; if (!w || !h) return;
     // Draw fewer pixels if a device can't keep up
     fps += (1 / Math.max(0.001, dt) - fps) * 0.05; if (++frames > 60 && fps < 45 && sharp > 0.75) { sharp = Math.max(0.75, Math.min(sharp, window.devicePixelRatio || 1) - 0.35); frames = 0; }
     var ghosts = [];
     view = D.draw(seen, { watch: state === 'menu' || state === 'lobby', w: w, h: h, ratio: Math.min(sharp, window.devicePixelRatio || 1), dt: moving ? dt : 0.0001, ghosts: ghosts, fly: fly ? over() : null, shot: state === 'playing' || state === 'paused' ? replay || shot : null, cut: cut });
-    cut = false; root.classList.toggle('slow', !!shot && !replay && state === 'playing'); root.classList.toggle('replaying', !!replay);
+    cut = false; if (replay && replay.done) replayed();
+    root.classList.toggle('slow', !!shot && !replay && state === 'playing'); root.classList.toggle('replaying', !!replay);
     $('replay').hidden = !replay || state !== 'playing';
     // The numbers in the flyover, and again while you aim
     marks.forEach(function (m) { var p = view.spot(m.x, m.y, m.z), on = (state === 'preview' ? fly.wait > 0 || m.t > fly.rt - 0.6 && m.t < fly.rt + 2.5 : state === 'playing' && s.phase === 'aim' && !s.groups[m.i].hit) && p && p[0] > 0 && p[0] < w && p[1] > 0 && p[1] < h; m.e.hidden = !on; if (on) m.e.style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px) translate(-50%,-100%)'; });
@@ -589,7 +604,7 @@
   var asked = /[?&]day=(\d{4}-\d\d-\d\d)/.exec(location.search);
   if (asked && DAILY.real(asked[1])) map = toDay(asked[1]);
   if (window.CONVOY_ROOM) room = window.CONVOY_ROOM({
-    game: 'rockfall', name: 'Rockfall', version: 10, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
+    game: 'rockfall', name: 'Rockfall', version: 11, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
     show: function (v) { if (v.part === 'lobby' || v.part === 'choose' || v.title) { if (state === 'preview' || state === 'playing' || state === 'paused') stats('end', 'left'); if (!room.hosting || v.part === 'lobby') net = null; lobby(v); } },
     message: hear, took: function (n) { if (net && net.scores[n]) { if (n > net.turn) net.scores[n].done = false; net.heard[n] = 0; } }, left: gone, away: function () {},
     hostAway: function () { say('The host’s page is in the background', 4); },

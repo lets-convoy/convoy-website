@@ -96,7 +96,7 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
   const now = () => r.evaluate(() => [ROCKFALL_GAME.sim.t, ROCKFALL_GAME.sim.ball.x, ROCKFALL_GAME.sim.ball.z].join());
   const stopped = await now(); await r.waitForTimeout(700);
   check(await r.evaluate(() => !document.getElementById('replay').hidden) && await now() === stopped, 'it says so, and the game waits');
-  await r.keyboard.press('Space'); await r.waitForTimeout(500);
+  await r.keyboard.press('Space'); await r.waitForFunction(() => !ROCKFALL_GAME.replay, null, { timeout: 30000 }).catch(() => {}); await r.waitForTimeout(500);
   check(await r.evaluate(() => !ROCKFALL_GAME.replay && document.getElementById('replay').hidden) && await now() !== stopped, 'Space skips it, and the game goes on');
   await browser.close();
 
