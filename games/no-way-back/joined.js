@@ -21,7 +21,7 @@ window.HOT_JOINED = (function () {
   function gap(a, a0, a1, b, b0, b1) { var least = 1e9; for (var i = a0; i < a1; i += 6) for (var j = b0; j < b1; j += 6) { var x = a.x[i] - b.x[j], z = a.z[i] - b.z[j]; least = Math.min(least, x * x + z * z); } return Math.sqrt(least); }
 
   // Can these two be joined? Not after a stage that ends somewhere of its own, like in a river
-  function can(a, b) { return !!a && !!b && !a.after && !(a.road.concat(b.road)).some(function (p) { return p[3] && p[3].gag; }); }
+  function can(a, b) { return !!a && !!b && !a.after; }
   // Which cutting: whichever keeps farthest from the rest of both roads. Worked out with A where its own rules have it, so it's the same
   // cutting on every device, wherever each one has drawn the road. A generator, since trying them all takes a moment
   var picked = {};

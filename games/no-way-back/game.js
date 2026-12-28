@@ -352,7 +352,7 @@
   var passed = null;
   function result(o) { if (trip) trip.card(o); root.classList.toggle('linking', !!o); }
   // Builds what's ahead, a little every frame: more while there's nothing to steer, and most when everyone would be waiting for it
-  function onward(dt) {
+  function rollOn(dt) {
     var waits = endIn > 0 && endIn <= dt; if (s.link || joins(leg)) { if (!s.link && !trip.J && trip.soon(s)) plan(); trip.work(waits ? 25 : s.link && s.trucks[my()].home || s.over ? 12 : 4); }
     if (endIn > 0) { if (waits && !guest() && (s.link || joins(leg)) && !trip.ready(s.link ? 'next' : 'link')) { plan(); return; } if ((endIn -= dt) <= 0) { if (!s.link) finish(); else if (!guest()) enter(leg + 1, { on: true }); } }
   }
@@ -649,7 +649,7 @@
     D.tick(s, dt, still.matches); dials(); tell(dt); teach(); watch(dt);
     var t = s.trucks[views[0].truck], by = null, close = s.trucks.reduce(function (a, o) { var k = 1 - Math.abs(o.s - t.s) / 40; if (o === t || o.out || k <= a) return a; by = o.i; return k; }, 0); hum(t);
     if (!document.hidden) SOUND.frame({ speed: t.v / 25, rumble: t.home ? 0 : Math.max(0, 1 - (t.s - s.front) / 190) * (s.rush > 1 ? 1 : 0), push: t.push, heat: t.heat * 0.9, boiling: false, slip: Math.min(1, Math.abs(t.slip) * 3), ground: t.ground === 'rock' ? 'gravel' : t.ground, air: t.air > 0, truck: t.kind.id, near: close, cars: engines(t), side: by === null ? 0 : side(by), wind: Math.min(1, t.v / 36) }, dt);
-    onward(dt);
+    rollOn(dt);
   }
   // Between stages. Online, the next one starts by itself.
   function wait(dt) {
