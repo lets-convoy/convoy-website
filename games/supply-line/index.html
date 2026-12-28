@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Supply Line</title>
-<meta name="claude:search" content="Supply Line, a factory and traffic game in the spirit of Factorio and Satisfactory. Trucks are the conveyor belts: draw roads on an isometric map, set up timber camps, mines, sawmills and smelters, and send convoys to build a bridge, an observatory in the snow and a lighthouse on the coast. Each of three maps opens up tile by tile and keeps growing, with new goods such as brick, bread and engines. Then untangle the traffic jams with one-way roads and overpasses. Cream, slate, ochre and rust.">
+<meta name="claude:search" content="Supply Line, a factory and traffic game in the spirit of Factorio and Satisfactory. Trucks are the conveyor belts: draw roads on an isometric map, set up timber camps, mines, sawmills and smelters, and send convoys to build bridges, towns and lighthouses. Each of three maps grows from a camp to a city, tile by tile, on the way to a grand project: a railway, a mountain resort or a harbor. Then untangle the traffic jams with one-way roads and overpasses. Cream, slate, ochre and rust.">
 <meta name="description" content="Draw the roads, send the trucks, and untangle the jams, on three maps that never stop growing.">
 <meta name="theme-color" content="#F3E6CB">
 <link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
@@ -22,7 +22,7 @@
     <div class="facts">
       <div>Free<i> trucks</i> <b id="free">0</b></div>
       <div>Moving <b id="flow">100%</b></div>
-      <div class="when">Time <b id="time">0:00</b></div>
+      <div class="when"><span id="rank">Camp</span> <b id="grown" title="People">0</b></div>
     </div>
     <span class="buttons">
       <button id="fast" type="button" aria-label="Speed">1×</button>
@@ -45,6 +45,8 @@
   <section id="panel" role="dialog" aria-labelledby="title">
     <h1 id="title">Supply Line</h1>
     <p id="note"></p>
+    <div id="news" hidden></div>
+    <div id="tally" hidden></div>
     <div id="maps" role="group" aria-label="Maps" hidden></div>
     <div class="actions">
       <button id="again" type="button">Start</button>
@@ -52,11 +54,10 @@
       <button id="restart" class="quiet" type="button" hidden>Start over</button>
       <button id="volume" class="quiet" type="button" data-volume hidden>Volume</button>
       <button id="leave" class="quiet" type="button" hidden>All maps</button>
-      <a class="quiet" href="../../index.html">All games</a>
+      <a class="quiet" href="https://letsconvoy.dev/" target="_blank" rel="noopener">All games</a>
     </div>
-    <p id="keys"><kbd>1</kbd> to <kbd>5</kbd> tools, <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move, <kbd>Space</kbd> start and end a road, <kbd>Enter</kbd> look, <kbd>+</kbd> <kbd>-</kbd> trucks, <kbd>Z</kbd> undo, <kbd>F</kbd> speed, <kbd>M</kbd> mute, <kbd>V</kbd> volume. Scroll to zoom, right-drag to move the map</p>
+    <p id="keys"><kbd>1</kbd> to <kbd>5</kbd> tools, <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move, <kbd>Space</kbd> start and end a road, <kbd>Enter</kbd> look, <kbd>+</kbd> <kbd>-</kbd> trucks, <kbd>Z</kbd> undo, <kbd>F</kbd> speed, <kbd>M</kbd> mute. Scroll to zoom, right-drag to move the map</p>
     <div id="share" hidden>
-      <div id="recap" aria-hidden="true"></div>
       <button id="share-text" type="button">Share</button>
       <button id="share-picture" class="quiet" type="button">Copy picture</button>
     </div>

@@ -26,7 +26,7 @@ Full size: about 12 materials, 10 buildings and 5 regions of 30 to 60 minutes ea
 
 ## Built so far
 
-Three maps, each with four pieces of land and four projects: Ochre Gorge, Frostpine Pass and Lantern Bay. After the fourth, new land keeps coming, made from the game's seed, with rivers to bridge, towns, big jobs, twelve kinds of project and up to five new goods. Thirteen goods in all. Tools: one-way roads, overpasses, gravel for mud, and the choice of routes and second camps. Land is good for one thing and lacks others, and finished projects speed things up or take orders for more trucks. The game saves each map separately, and works with keys, mouse, touch and controllers.
+Three maps, each with four pieces of land and four projects: Ochre Gorge, Frostpine Pass and Lantern Bay. After the fourth, new land keeps coming, made from the game's seed, with rivers to bridge, towns, big jobs, twelve kinds of project and up to five new goods. Thirteen goods in all. Tools: one-way roads, overpasses, gravel for mud, and the choice of routes and second camps. Land is good for one thing and lacks others, and finished projects speed things up or take orders for more trucks. A map grows from a camp to a city, and after 12 projects it builds its grand project. The score is its population. The game saves each map separately, and works with keys, mouse, touch and controllers.
 
 ## Left out on purpose
 

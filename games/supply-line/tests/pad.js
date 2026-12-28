@@ -73,8 +73,11 @@ var ID = { xbox: 'Xbox Wireless Controller (Vendor: 045e)', sony: 'DualSense Wir
   await hit(1); ok(await state() === 'playing', 'the right button goes back to the game');
   await p.keyboard.press('Shift'); ok(!await p.locator('#game.pad').count() && !/Press/.test(await tip()), 'touching the keyboard brings its words back'); await hit(3); ok(await p.locator('#game.pad').count() === 1, 'and the controller its own');
   await hit(1); await button(0, true); await look(function () { var g = PAD; window.PAD = null; var e = new Event('gamepaddisconnected'); e.gamepad = g; window.dispatchEvent(e); window.PAD = g; g.buttons[0] = { pressed: false, value: 0 }; }); ok(await state() === 'paused', 'pulling the controller out pauses'); await wait(100); await hit(1);
-  // The first four done, while the player is mashing.
-  await look(function () { var s = SUPPLY_GAME.sim(); while (s.tile() < 4) { var b = s.buildings[s.site], g = s.stageNow().needs; Object.keys(g).forEach(function (n) { b.stock[n] = g[n]; }); s.step(); } });
+  // A project done, and then the grand one, while the player is mashing.
+  await look(function () { var s = SUPPLY_GAME.sim(), n = s.tile(); while (s.tile() === n) { var b = s.buildings[s.site], g = s.stageNow().needs; Object.keys(g).forEach(function (n) { b.stock[n] = g[n]; }); s.step(); } });
+  for (i = 0; i < 90; i++) { await hit(0); if (await p.isVisible('#news') && !shown) var shown = Date.now(); if (shown && Date.now() - shown > 1500) break; }
+  ok(shown && await p.isVisible('#news'), 'mashing does not skip what was just built'); await wait(700); await hit(0); await wait(200); ok(await state() === 'playing', 'and then one press goes on');
+  await look(function () { var s = SUPPLY_GAME.sim(); while (!s.grand) { var b = s.buildings[s.site], g = s.stageNow().needs; Object.keys(g).forEach(function (n) { b.stock[n] = g[n]; }); s.step(); } });
   for (i = 0; i < 90; i++) { await hit(0); if (await state() === 'over' && !over) var over = Date.now(); if (over && Date.now() - over > 1500) break; }
   ok(await state() === 'over', 'mashing does not skip the end screen'); await wait(700); await snap('end'); await hit(1); ok(await state() === 'over', 'nor does the right button');
   await hit(0); await wait(400); ok(await state() === 'playing', 'then one press goes on'); await snap('newland');
