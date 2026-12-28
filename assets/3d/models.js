@@ -672,6 +672,11 @@
     },
     washingleft: function () { return mirror(THINGS.washing()); },
     pants: function () { return pants(1); },
+    // A little pine tree on a string, to hang from a mirror. It hangs down from 0
+    charm: function () {
+      return merge(box(-0.0015, 0.0015, -0.036, 0.004, -0.0015, 0.0015, CREAM), box(-0.006, 0.006, -0.12, -0.1, -0.005, 0.005, WOOD),
+        prism3([[-0.03, -0.102], [0.03, -0.102], [0, -0.066]], -0.005, 0.005, SAGE), prism3([[-0.024, -0.082], [0.024, -0.082], [0, -0.048]], -0.0045, 0.0045, SAGE), prism3([[-0.017, -0.062], [0.017, -0.062], [0, -0.032]], -0.004, 0.004, SAGE));
+    },
     crate: function () {
       var out = box(-0.4, 0.4, 0, 0.8, -0.4, 0.4, LOW);
       return merge(out, backPatch(-0.34, 0.34, 0.06, 0.16, 0.4, WOOD), backPatch(-0.34, 0.34, 0.64, 0.74, 0.4, WOOD),

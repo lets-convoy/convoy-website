@@ -38,7 +38,7 @@ window.HOT_DRAW = (function () {
 
     // ---------- Where a truck is, and how it's leaning ----------
 
-    function look(i) { return looks[i] || (looks[i] = { bob: 0, lean: 0, nod: 0, dip: 0, spin: 0, dust: 0, wheel: 0, seen: 0, sunk: 0, drift: 0 }); }
+    function look(i) { return looks[i] || (looks[i] = { bob: 0, lean: 0, nod: 0, dip: 0, spin: 0, dust: 0, wheel: 0, seen: 0, sunk: 0, drift: 0, sway: 0, swing: 0, tip: 0, tips: 0 }); }
     function pose(t, calm) {
       var l = look(t.i), x = t.x, y = t.y, roll = l.lean, pitch, yaw; road.at(t.s, at);
       if (Math.abs(x) > at.w + 0.5) y -= Math.min(0.3, (Math.abs(x) - at.w - 0.5) * 0.3);
@@ -65,6 +65,8 @@ window.HOT_DRAW = (function () {
         l.bob = t.air > 0 ? 0 : (Math.sin(t.s * 0.9) * 0.6 + Math.sin(t.s * 2.3 + t.i) * 0.4) * 0.05 * (rough + clamp(1 - (t.s - s.front) / 70, 0, 1) * 0.8) * k; l.dip = Math.max(0, l.dip - dt * 3);
         var lean = clamp(-t.steer * t.v * 0.0022 - t.slip * 0.1, -0.09, 0.09), nod = (t.brake && t.v > 2 ? -0.035 : t.push || t.kick ? 0.018 : 0) - l.dip * 0.05;
         l.lean += (lean - l.lean) * Math.min(1, dt * 7); l.nod += (nod - l.nod) * Math.min(1, dt * 7);
+        // The charm on the mirror is a weight on a string: bends and brakes throw it, and it swings back
+        for (var left = Math.min(0.1, dt); left > 0; left -= 0.017) { var bit = Math.min(0.017, left); l.swing += ((clamp(-t.steer * t.v * 0.022, -0.6, 0.6) + l.lean * 1.5 + l.bob * 2 - l.sway) * 46 - l.swing * 2.6) * bit; l.sway = clamp(l.sway + l.swing * bit, -1, 1); l.tips += ((clamp((t.brake && t.v > 2 ? -0.45 : t.push || t.kick ? 0.35 : 0) + l.bob * 3, -0.6, 0.6) - l.tip) * 46 - l.tips * 2.6) * bit; l.tip = clamp(l.tip + l.tips * bit, -0.8, 0.8); }
         if (!t.out && (t.down > 0 || t.v > 7 && t.air <= 0)) {
           l.dust -= dt * (t.down > 0 ? 2.2 : (0.5 + k) * (Math.abs(t.slip) > 0.12 || t.push ? 1.7 : 1));
           while (l.dust < 0) {
@@ -223,7 +225,7 @@ window.HOT_DRAW = (function () {
         if (kind.dip) { list.push({ mesh: solid(MODELS.thing(g.what)), line: false, at: M.pose(x, y, z, g.i * 1.7, 0, 0) }); return; }
         list.push({ mesh: solid(g.left ? lefty() : MODELS.thing(g.what === 'utv' ? ['utv', 'utvred', 'utvblue'][g.i % 3] : g.what)), at: narrow ? M.mul(M.pose(x, y, z, yaw, pitch, roll), scale(0.6)) : M.pose(x, y, z, yaw, pitch, roll) });
       });
-      land.foam.forEach(function (f) { if (f.from > s.front && shows(c, f.x, 0, f.z, f.r)) { var o = ((time * f.flow) % 6 + 6) % 6; list.push({ mesh: f.mesh, line: false, at: M.pose(f.c * o, 0, f.s * o, 0, 0, 0) }); } });
+      land.foam.forEach(function (f) { if (f.from > s.front && shows(c, f.x, f.y, f.z, f.r)) { var o = ((time * f.flow) % 12 + 12) % 12; list.push({ mesh: f.mesh, line: false, at: M.pose(f.c * o, 0, f.s * o, 0, 0, 0) }); } });
       extra.forEach(function (e) { if ((e.s == null || e.s > s.front) && shows(c, e.x, 0, e.z, e.r + 6)) list.push(e); });
       return list;
     }
@@ -291,6 +293,11 @@ window.HOT_DRAW = (function () {
       if (t.pants > 0) {
         var off = ease(1 - t.pants / 0.45), flap = o.calm ? 0 : o.time, wide2 = h > w ? 0.62 : 0.88;
         items.push({ mesh: solid(MODELS.thing('pants')), at: M.mul(a, M.mul(M.pose(m.eye[0] + 0.06 + off * 0.5, m.eye[1] + 0.3 + off * 0.8 + Math.sin(flap * 21) * 0.008, m.eye[2] - 0.86, Math.sin(flap * 17) * 0.05, -0.25 + Math.sin(flap * 24) * 0.05, 0.13 + off * 1.1 + Math.sin(flap * 9) * 0.03), scale(wide2, wide2 * 0.72, 1))) });
+      }
+      // A charm on a string, hanging from the mirror
+      if (v.mirror) {
+        var off = 0.62, tan = Math.tan(fov / 2) * off, drop = v.mirror, hang = (1 - 2 * (drop.y + drop.h - v.y) / v.h) * tan - off * 0.03 + 0.012, over = drop.w * 0.42 / v.h * 2 * tan, small = Math.min(0.62, drop.w / 420);
+        items.push({ mesh: solid(MODELS.thing('charm')), at: M.mul(a, M.mul(M.pose(m.eye[0] + over, m.eye[1] + hang, m.eye[2] - off, 0, l.tip * tilt, l.sway * tilt), scale(small))) });
       }
       // Speed on the left, heat on the right, as big as the part of the dash in view allows
       var g = m.gauge, away = m.eye[2] - g.at[2], half = angle(w, h) / 2, sees = Math.tan(half) * w / h * away, top = -0.21, low = -Math.tan(half + 0.03) * away + 0.008;
