@@ -210,6 +210,7 @@ One game at a time, on its own branch. Trail Crew goes last: it's the oldest cop
 
 - `road.js` and `drive.js` never touch the page and have no chance in them, so scripts in Node can drive too.
 - The game owns the race. `CONVOY_DRIVE.move(sim, truck, input)` asks your `sim` for its road and tells it what happened. No Way Back's `sim.js` is the example, and its `draw.js` shows how the pieces are drawn.
+- A road can be worn. `faces: [[from, to, how]]`, in shares of the stage, lays `cracked`, `washboard`, `ruts`, `stones` or `ledges` over the ground that's there, and `step` is how high the ledges are, in meters. `FACES` in `drive.js` says what each does to grip and speed, `road.worn(s)` says what's at a place, and `land.js` draws it. Without `faces`, nothing changes.
 - A new landscape is a new entry in `LOOKS`, made from one that's there with `like(base, changes)`.
 - A look's `air: air(color, from, over, options)` is fog or falling snow: everything is clear up to `from` meters, then fades to `color` in flat steps over the next `over`. `hide` (0 to 1) takes away the far mountains. `bank: [from, to]`, as shares of the stage, makes it a cloud that's driven into and out of again. It's only looks, so the rules never know.
 - `marks: true` puts reflective posts along both edges of the road. `night: true` leaves only the headlights.

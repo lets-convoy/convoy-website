@@ -1,6 +1,6 @@
 # Where the real trails come from
 
-The stages in No Way Back whose `id` ends in `-trail` follow real ones. Their routes and heights are public map data, fetched on December 26, 2026.
+The stages in No Way Back whose `id` ends in `-trail` follow real ones, and so do those marked `trail` in its campaign, on other stretches of the same trails. Their routes and heights are public map data, fetched on December 26, 2026.
 
 > Real routes from the U.S. Geological Survey, National Geospatial Program (The National Map and 3DEP), the U.S. Forest Service and the National Park Service. Utah routes: UGRC SGID (data modified), CC BY 4.0. Simplified and rescaled for a game. Not for navigation, and not endorsed by any agency.
 
