@@ -155,6 +155,7 @@ window.HOT_LAND = (function () {
       var h = drawn(x, z), o = ground(x, z); if (h == null || !o) return null;
       return { h: h, out: o.far - o.near.w, x: o.near.x, z: o.near.z, wet: o.far - o.near.w > 3 && (o.d === 0 || !!o.lake) };
     }
+    var slides = (stage.traps || []).filter(function (f) { return f[1] === 'slide'; }).map(function (f) { var i = Math.round((road.start + f[0] + 7.5) / road.ds), off = f[2] * (road.w[i] + 8); return { x: road.x[i] + Math.cos(road.th[i]) * off, z: road.z[i] + Math.sin(road.th[i]) * off }; });
     var tiles = {}, x0 = Math.floor((least[0] - REACH) / CELL), x1 = Math.ceil((most[0] + REACH) / CELL), z0 = Math.floor((least[1] - REACH) / CELL), z1 = Math.ceil((most[1] + REACH) / CELL), per = TILE / CELL;
     function tile(x, z) { var k = Math.floor(x / TILE) + ',' + Math.floor(z / TILE); return tiles[k] || (tiles[k] = { x: (Math.floor(x / TILE) + 0.5) * TILE, z: (Math.floor(z / TILE) + 0.5) * TILE, y: 0, v: ground0(), c: [], put: [], small: [] }); }
     function ground0() { var v = []; v.stuff = SOIL; v.e = []; v.two = []; return v; }
@@ -201,11 +202,13 @@ window.HOT_LAND = (function () {
       var tones = t.c.slice(-2); if (!P.lake && P.d > 1 && P.d < 34 && rise < 1) litter(t);
       // Something growing here?
       var jx = X + rand() * CELL, jz = Z + rand() * CELL, d = P.d < 14 ? height(jx, jz).d : P.d, roll = rand() * 100, list = d > 6.8 ? L.trees : d > 2.4 && d < 6 ? L.low : null, pick = rand(), sum = 0, size = 0.8 + rand() * 0.5, turn = rand() * 6.28;
-      if (!list || P.lake || Math.max(P.h, Q.h, R.h, S.h) - Math.min(P.h, Q.h, R.h, S.h) > CELL * 0.8 || P.near.i * road.ds < road.start - 60) continue;
+      if (!list || bare(jx, jz) || P.lake || Math.max(P.h, Q.h, R.h, S.h) - Math.min(P.h, Q.h, R.h, S.h) > CELL * 0.8 || P.near.i * road.ds < road.start - 60) continue;
       // They stand in clumps, with clearings between
       var thick = list === L.trees ? Math.max(0, noise(jx / 45 + 50, jz / 45) * 2.4 - 0.45) : 1;
       for (j = 0; j < list.length; j++) { sum += list[j][1] * thick; if (roll < sum) { var big = list[j][0] === 'butte' || list[j][0] === 'boulder'; if (big && d < (list[j][0] === 'butte' ? 45 : 10)) break; var y = Math.min(P.h, Q.h, R.h, S.h), other = list[j][0] === 'boulder' && stone(jx, jz), grown = kin(list[j][0], jx, jz); t[/grass|bush/.test(list[j][0]) ? 'small' : 'put'].push({ mesh: other || grown || thing(list[j][0]), at: M.pose(jx, y - (other ? 0.2 : big ? 0.5 : 0.1), jz, turn, 0, 0, other ? size * 1.5 : grown && grown.lies ? size * 0.6 : size) }); if (SHADE[list[j][0]]) shadow(t, SHADE[list[j][0]] * size); break; } }
     }
+    // Nothing grows where rocks keep coming down
+    function bare(x, z) { return slides.some(function (p) { return Math.hypot(p.x - x, p.z - z) < 19; }); }
     // Reflective posts: pale on the left, amber on the right. They show which way the road goes when little else does
     if (L.marks) { var reflectors = [marker('#FFF4C4'), marker('#F0A03C')], poles = (stage.things || []).filter(function (t) { return t[1] === 'post'; }); for (i = Math.ceil(road.start / road.ds); i < road.n - 1; i += 8) {
       if (road.gap[i] || road.gap[i + 1] || road.bridge[i] || road.wall[i] || road.on[i] === 'river') continue;
