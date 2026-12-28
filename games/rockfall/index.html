@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rockfall</title>
-<meta name="claude:search" content="Rockfall, a 3D crash game like the old crash junction modes. Drive a truck down a cliff-edge trail into junctions full of side-by-sides and parked buses, ram them into each other, then ignite the oil and gas for a huge explosion. Three Colorado mountain passes: Imogene, Black Bear and Ophir. High score for damage done. Take turns on one device or play online with friends.">
-<meta name="description" content="Drive down the trail into the traffic, and start the biggest pile-up you can.">
+<meta name="claude:search" content="Rockfall, a 3D destruction game where you are a boulder. Side-by-sides keep leaving the trail and tearing up the mountain. Roll down a cliffside chute, gather boulders, hit the jumps and slam down on them, then ignite their oil and gas. Three Colorado mountain passes: Imogene, Black Bear and Ophir. High score for damage done. Take turns on one device or play online with friends.">
+<meta name="description" content="You are the boulder. Side by sides are tearing up the mountain. Take out as many as you can.">
 <meta name="theme-color" content="#F3E6CB">
 <link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
 <link rel="stylesheet" href="../../assets/travel.css">
@@ -17,7 +17,7 @@
 </head>
 <body>
 <main id="game" class="menu">
-  <canvas id="view" tabindex="0" aria-label="The mountain, from behind your truck. Steer with A and D. Space sets off, and after a crash ignites the oil and gas."></canvas>
+  <canvas id="view" tabindex="0" aria-label="The mountain, from behind your boulder. Steer with A and D. Space lets go, slams down off a jump, and ignites when the boulder is covered in oil and gas."></canvas>
   <div id="floats" aria-hidden="true"></div>
   <div id="hud" hidden>
     <div class="plate" id="damage"><b id="score">$0</b><span id="count"></span><span id="who"></span></div>
@@ -34,9 +34,9 @@
     </button>
   </span>
   <div id="touch" hidden>
-    <button id="t-left" type="button" aria-label="Steer left"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M16 4 6 12l10 8Z"/></svg></button>
-    <button id="t-right" type="button" aria-label="Steer right"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="m8 4 10 8-10 8Z"/></svg></button>
-    <button id="t-go" type="button"><i></i><span>Go</span></button>
+    <button id="t-left" type="button" aria-label="Lean left"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M16 4 6 12l10 8Z"/></svg></button>
+    <button id="t-right" type="button" aria-label="Lean right"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="m8 4 10 8-10 8Z"/></svg></button>
+    <button id="t-go" type="button"><i></i><span>Let go</span></button>
   </div>
   <p id="tip" aria-live="polite" hidden></p>
   <section id="panel" role="dialog" aria-labelledby="title">
@@ -47,7 +47,7 @@
     <div id="players" role="radiogroup" aria-label="Players taking turns"><span>Players</span></div>
     <div id="room"></div>
     <div class="actions">
-      <button id="again" type="button">Drive</button>
+      <button id="again" type="button">Roll</button>
       <button id="together" class="quiet" type="button">Play online</button>
       <button id="restart" class="quiet" type="button" hidden>Start over</button>
       <button id="volume" class="quiet" type="button" data-volume hidden>Volume</button>
@@ -55,8 +55,8 @@
       <a id="games" class="quiet" href="../../index.html">All games</a>
     </div>
     <div id="share" hidden></div>
-    <p id="keys"><kbd>A</kbd> <kbd>D</kbd> or arrows steer, <kbd>Space</kbd> sets off, then ignites, <kbd>P</kbd> pause, <kbd>M</kbd> mute, <kbd>V</kbd> volume</p>
-    <p class="pad">Stick to steer, <kbd data-pad="0"></kbd> sets off and ignites, <kbd data-pad="9"></kbd> pause.</p>
+    <p id="keys"><kbd>A</kbd> <kbd>D</kbd> or arrows lean, <kbd>Space</kbd> lets go, slams, then ignites, <kbd>P</kbd> pause, <kbd>M</kbd> mute, <kbd>V</kbd> volume</p>
+    <p class="pad">Stick to lean, <kbd data-pad="0"></kbd> lets go, slams and ignites, <kbd data-pad="9"></kbd> pause.</p>
   </section>
 </main>
 <script src="../../assets/stats.js"></script>

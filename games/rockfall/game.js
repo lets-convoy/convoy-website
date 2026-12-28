@@ -9,7 +9,7 @@
   // many: how many are taking turns here. turn: whose it is. results: what each scored. net: playing online, or null
   var s = null, state = 'menu', map = 'imogene', many = 1, turn = 0, results = [], net = null;
   var keys = {}, held = { left: false, right: false }, pressed = { go: false, boom: false };
-  var last = 0, owed = 0, floats = [], view = null, moment = null, overAt = 0, tipFor = 0, told = {}, fps = 60, sharp = 2, endIn = 0, impact = 0, slot = 0;
+  var slot = 0, last = 0, owed = 0, floats = [], view = null, moment = null, overAt = 0, tipFor = 0, told = {}, fps = 60, sharp = 2, endIn = 0;
 
   // Anonymous counts, to learn where people stop. See the README.
   function stats(what, a, b) { var c = window.CONVOY_STATS; if (c && c[what]) c[what](a, b); }
@@ -33,18 +33,18 @@
     $('results').hidden = !o.results; $('share').hidden = !o.share; $('keys').hidden = !!o.share; document.querySelector('#panel .pad').hidden = !!o.share;
     root.classList.toggle('menu', !!o.menu); $('hud').hidden = !!o.menu; $('pause').hidden = state !== 'playing'; $('touch').hidden = !(touch.matches && state === 'playing'); $('tip').hidden = true;
   }
-  function chosen() { [].forEach.call($('maps').children, function (b) { b.setAttribute('aria-checked', b.dataset.map === map); b.querySelector('small').textContent = best(b.dataset.map) ? 'Best ' + money(best(b.dataset.map)) : 'Not yet driven'; }); [].forEach.call($('players').querySelectorAll('button'), function (b) { b.setAttribute('aria-checked', +b.textContent === many); }); }
+  function chosen() { [].forEach.call($('maps').children, function (b) { b.setAttribute('aria-checked', b.dataset.map === map); b.querySelector('small').textContent = best(b.dataset.map) ? 'Best ' + money(best(b.dataset.map)) : 'Not yet rolled'; }); [].forEach.call($('players').querySelectorAll('button'), function (b) { b.setAttribute('aria-checked', +b.textContent === many); }); }
   function pick(id) {
     map = id; save('map', id); chosen();
     if (state === 'menu' || state === 'lobby') { show(id); if (state === 'menu') text($('note'), intro()); }
   }
-  function intro() { return SIM.MAPS[map].about + ' Drive down the cliff trail and into the traffic. Ram them from behind to push through to a better junction. Once you crash, ignite the oil and gas to set off more.'; }
+  function intro() { return SIM.MAPS[map].about + ' Side by sides keep leaving the trail and tearing up the mountain. Roll down, hit the jumps, and slam down on them.'; }
   // The mountain behind the menu, with the traffic going about
   function show(id) { if (!D) return; D.map(id); s = SIM.create(id); D.reset(); view = null; }
   function menu() {
     if (s && !s.over && state !== 'menu' && state !== 'lobby') stats('end', 'left');
     state = 'menu'; net = null; turn = 0; results = []; if (END) END.drop(); show(map); chosen();
-    panel('Rockfall', intro(), { menu: true, maps: true, players: true, again: 'Drive', together: true, games: true });
+    panel('Rockfall', intro(), { menu: true, maps: true, players: true, again: 'Roll', together: true, games: true });
     if (!D) { text($('note'), 'This game needs WebGL, which this browser doesn’t have or has turned off.'); $('again').hidden = $('together').hidden = true; }
   }
   // Who's online, what the lobby says
@@ -55,14 +55,14 @@
   }
 
   function begin(id) {
-    state = 'playing'; map = id; show(id); owed = 0; last = 0; moment = null; endIn = 0; impact = 0; told = {}; floats = []; $('floats').textContent = ''; pressed.go = pressed.boom = false;
+    state = 'playing'; map = id; show(id); owed = 0; last = 0; moment = null; endIn = 0; told = {}; floats = []; $('floats').textContent = ''; pressed.go = pressed.boom = false;
     $('room').hidden = true; panel('', '', {}); $('panel').hidden = true; $('pause').hidden = false; $('touch').hidden = !touch.matches;
     var players = net ? net.people : many;
     stats('start', { level: mapNo(id), map: id, players: players });
     if (net) stats('event', 'played-online', { players: players });
     if (END) { if (many > 1 && !net) END.start(); else { var sim = s; END.start({ board: 'rockfall-' + id, read: function () { return sim.score; } }); } }
     text($('who'), !net && many > 1 ? NAMES[turn] + '’s turn' : '');
-    say(touch.matches ? 'Pick your lane, then tap Go' : 'Pick your lane, then press Space', 8); canvas.focus({ preventScroll: true }); hud(); drawMini();
+    say(touch.matches ? 'Lean to pick your line, then Let go' : 'Lean to pick your line, then press Space', 8); canvas.focus({ preventScroll: true }); hud(); drawMini();
   }
   function start() {
     SOUND.wake(); fullScreen();
@@ -75,7 +75,7 @@
   function fullScreen() { var el = document.documentElement; if (touch.matches && el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(function () {}); }
   function pause() {
     if (state !== 'playing') return; state = 'paused'; SOUND.quiet(); release();
-    panel('Paused', net ? 'The others carry on without you.' : '', { again: 'Keep driving', restart: !net, leave: net ? 'Leave game' : 'Menu', volume: true });
+    panel('Paused', net ? 'The others carry on without you.' : '', { again: 'Keep rolling', restart: !net, leave: net ? 'Leave game' : 'Menu', volume: true });
   }
   function resume() { if (state !== 'paused') return; state = 'playing'; last = 0; $('panel').hidden = true; $('pause').hidden = false; $('touch').hidden = !touch.matches; canvas.focus({ preventScroll: true }); }
 
@@ -84,7 +84,7 @@
     var mine = { score: s.score, wrecked: s.wrecked, total: s.total, combo: s.best }, was = best(map), record = mine.score > was && (many === 1 || !!net);
     if (record) save('best-' + map, mine.score);
     stats('end', 'won', { wrecked: Math.min(10, Math.floor(mine.wrecked / s.total * 10)) * 10 }); SOUND.done(); SOUND.quiet(); release(); overAt = performance.now();
-    var note = 'You wrecked ' + mine.wrecked + ' of ' + mine.total + ' vehicles' + (mine.combo > 2 ? ', ' + mine.combo + ' in one go' : '') + '.';
+    var note = 'You wrecked ' + mine.wrecked + ' of ' + mine.total + ' side by sides' + (mine.combo > 2 ? ', ' + mine.combo + ' in one go' : '') + '.';
     if (net) { net.mine = mine; net.record = record; state = 'over'; table(); }
     else if (many > 1) {
       results[turn] = mine; turn++;
@@ -95,16 +95,16 @@
       if (END) END.show({ score: results[order[0]].score, wrecked: results[order[0]].wrecked, total: mine.total, map: map, record: false });
     } else {
       state = 'over';
-      panel(money(mine.score) + (record ? '!' : ''), note + (record ? ' A new best.' : ''), { again: 'Drive again', leave: 'Menu', maps: true, games: true, share: !!END }); chosen();
+      panel(money(mine.score) + (record ? '!' : ''), note + (record ? ' A new best.' : ''), { again: 'Roll again', leave: 'Menu', maps: true, games: true, share: !!END }); chosen();
       if (END) END.show({ score: mine.score, wrecked: mine.wrecked, total: mine.total, map: map, record: record });
     }
   }
   function list(rows) {
     $('results').textContent = '';
-    rows.forEach(function (r) { var li = document.createElement('li'), dot = document.createElement('i'); dot.style.background = COLORS[r.n]; li.appendChild(dot); li.appendChild(document.createTextNode(r.name + ' ' + money(r.score) + (r.done ? '' : ' and driving'))); $('results').appendChild(li); });
+    rows.forEach(function (r) { var li = document.createElement('li'), dot = document.createElement('i'); dot.style.background = COLORS[r.n]; li.appendChild(dot); li.appendChild(document.createTextNode(r.name + ' ' + money(r.score) + (r.done ? '' : ' and rolling'))); $('results').appendChild(li); });
   }
 
-  // ---------- Online: everyone drives their own truck down the same mountain at once ----------
+  // ---------- Online: everyone rolls their own boulder down the same mountain at once ----------
 
   function who(n) { return n === net.me ? 'You' : NAMES[n]; }
   function everyone() { return Object.keys(net.all).map(Number).sort(function (a, b) { return net.all[b].score - net.all[a].score || a - b; }).map(function (n) { var p = net.all[n]; return { n: n, name: who(n), score: p.score, done: p.done }; }); }
@@ -124,7 +124,7 @@
     begin(map);
   }
   function num(v, a, b) { return typeof v === 'number' && v >= a && v <= b ? v : null; }
-  // What another device says about its truck, checked before it's believed
+  // What another device says about its boulder, checked before it's believed
   function read(m) { var p = { x: num(m.x, -500, 500), y: num(m.y, -100, 2000), z: num(m.z, -500, 500), score: num(m.score, 0, 2e7), done: !!m.done }; return p.x === null || p.y === null || p.z === null || p.score === null ? null : p; }
   function mineNow() { return { x: Math.round(s.ball.x * 10) / 10, y: Math.round(s.ball.y * 10) / 10, z: Math.round(s.ball.z * 10) / 10, score: s.score, done: s.over }; }
   function wire(dt) {
@@ -161,64 +161,76 @@
   function release() { keys = {}; held.left = held.right = false; $('t-left').classList.remove('on'); $('t-right').classList.remove('on'); }
   function act() {
     if (state !== 'playing' || !s) return;
-    if (s.phase === 'aim') pressed.go = true; else if (SIM.can(s)) pressed.boom = true; else if (s.phase === 'roll') SOUND.no();
+    if (s.phase === 'aim') pressed.go = true; else if (SIM.can(s)) pressed.boom = true; else SOUND.no();
   }
+  function slamTip() { return touch.matches ? 'Tap Slam when the red ring is on them' : 'Press Space when the red ring is on them'; }
   function igniteTip() { return touch.matches ? 'Covered in oil and gas! Tap Ignite' : 'Covered in oil and gas! Press Space to ignite'; }
   function say(words, time) { var t = $('tip'); t.textContent = words; t.hidden = false; tipFor = time; }
-  function once(key, words) { if (!told[key] && SIM.can(s) !== 'ignite') { told[key] = 1; say(words, 4); } }
-  function float(x, y, z, words, big) {
-    if (floats.length > 2) { floats.shift().e.remove(); } 
-    var e = document.createElement('span'); e.textContent = words; if (big) e.className = 'big'; // each on its own line, so two at once can both be read
-    slot = (slot + 1) % 3; e.style.marginTop = -slot * 28 + 'px'; $('floats').appendChild(e); floats.push({ e: e, x: x, y: y + 4, z: z, age: 0 });
-  }
+  function once(key, words) { if (!told[key] && SIM.can(s) !== 'ignite') { told[key] = 1; say(words, 4.5); } }
+  function float(x, y, z, words, big) { if (floats.length > 2) { floats.shift().e.remove(); } var e = document.createElement('span'); e.textContent = words; if (big) e.className = 'big'; // each on its own line, so two at once can both be read
+    slot = (slot + 1) % 3; e.style.marginTop = -slot * 28 + 'px'; $('floats').appendChild(e); floats.push({ e: e, x: x, y: y + 4, z: z, age: 0 }); }
 
   function step() {
     var input = { steer: steer(), go: pressed.go, boom: pressed.boom }; pressed.go = pressed.boom = false;
     SIM.step(s, input);
     s.events.forEach(function (e) {
       D.event(s, e);
-      if (e.type === 'wreck') { SOUND.wreck(); float(e.x, e.y, e.z, '+' + money(e.worth) + (e.combo > 2 ? ' ×' + SIM.multiplier(e.combo).toFixed(1).replace('.0', '') : ''), e.combo > 4); if (!moment || e.combo >= moment.combo) moment = { combo: e.combo, shot: true }; }
-      else if (e.type === 'full') { SOUND.full(); if (!s.ball.crashed) once('full', 'Your tank of oil and gas is ready. Ignite it once you’ve crashed'); }
-      else if (e.type === 'crash') { SOUND.boom(); impact = 0.9; moment = { combo: 99, shot: true }; say('Crashed! Watch them pile in', 2.5); }
-      else if (e.type === 'clip') { SOUND.thud(Math.min(26, e.hard)); once('clip', 'Shunted! Keep going for the junctions below'); }
-      else if (e.type === 'loose') { SOUND.thud(18); once('loose', 'You knocked a boulder loose. Down it goes'); }
-      else if (e.type === 'boom' || e.type === 'slam') { SOUND.boom(); moment = { combo: 99, shot: true }; }
-      else if (e.type === 'blast') { SOUND.thud(20); if (e.big) { SOUND.boom(); float(e.x, e.y, e.z, '+' + money(30000), true); } }
+      if (e.type === 'wreck') { SOUND.wreck(); float(e.x, e.y, e.z, '+' + money(e.worth) + (e.combo > 2 ? ' ×' + SIM.multiplier(e.combo).toFixed(1).replace('.0', '') : ''), e.combo > 4 || e.by === 'slam'); if (e.by === 'slam') once('direct', 'Landing on them counts triple'); if (e.by === 'pileup') once('pileup', 'Pile-up! They’re driving into the wrecks'); if (!moment || e.combo >= moment.combo) moment = { combo: e.combo, shot: true }; }
+      else if (e.type === 'full') { SOUND.full(); say(igniteTip(), 0.2); }
+      else if (e.type === 'jump') { SOUND.go(); say(slamTip(), 1.6); }
+      else if (e.type === 'dive') SOUND.go();
+      else if (e.type === 'boom') { SOUND.boom(); moment = { combo: 99, shot: true }; say('Lean to move where you’ll land', 2.5); }
+      else if (e.type === 'slam') { if (e.small) SOUND.thud(22); else { SOUND.boom(); moment = { combo: 99, shot: true }; } }
+      else if (e.type === 'blast') { SOUND.thud(20); if (e.big) { SOUND.boom(); float(e.x, e.y, e.z, '+' + money(SIM.TANK.worth), true); once('tank', 'Fuel drums! They go up if anything touches them'); } }
+      else if (e.type === 'loose') once('loose', 'You knocked a boulder loose');
       else if (e.type === 'clack') SOUND.clack(e.hard);
-      else if (e.type === 'go') { SOUND.go(); say('Stay on the trail! The red edge is a long way down', 3.5); }
-      else if (e.type === 'out') { SOUND.fine(); SOUND.thud(24); say(s.trucks > 0 ? 'Over the edge! ' + trucks(s.trucks) + ' left' : 'Over the edge! That was your last truck', 3); }
-      else if (e.type === 'again') say(NAMES[SIM.NAMES.indexOf(e.name)] + ' is up. ' + (touch.matches ? 'Tap Go' : 'Press Space'), 5);
+      else if (e.type === 'thud') SOUND.thud(e.hard);
+      else if (e.type === 'go') { SOUND.go(); say('Stay in the chute, and knock the boulders loose to take them with you', 5); }
+      else if (e.type === 'grab') { SOUND.thud(18); float(e.x, e.y, e.z, '+1 boulder', true); }
+      else if (e.type === 'drop') { SOUND.go(); say(e.why === 'lip' ? slamTip() : 'Over the edge!', 2); }
+      else if (e.type === 'fine') { SOUND.fine(); float(e.x, e.y, e.z, 'They were on the trail!', true); say('That truck was staying on the trail. Your meter’s empty.', 4); }
     });
   }
-  function trucks(n) { return n + (n === 1 ? ' truck' : ' trucks'); }
 
   // ---------- The dials and the little map ----------
 
   function hud() {
     if (!s) return;
-    var p = s.ball, may = SIM.can(s), full = may === 'ignite', part = Math.min(1, s.meter / s.need), fuel = Math.floor(part * 100) + '%';
-    text($('score'), money(s.score)); text($('count'), !s.wrecked && !p.crashed ? trucks(s.trucks) : s.wrecked + ' of ' + s.total + ' wrecked');
+    text($('score'), money(s.score)); text($('count'), s.ball.ledge && s.phase !== 'over' ? s.train.length + ' boulder' + (s.train.length === 1 ? '' : 's') + ' with you' : s.wrecked + ' of ' + s.total + ' wrecked');
+    var may = SIM.can(s), full = may === 'ignite', part = Math.min(1, s.meter / s.need), fuel = Math.floor(part * 100) + '%';
     $('meter').classList.toggle('full', full); $('meter').firstElementChild.style.width = part * 100 + '%'; text($('meter').lastElementChild, full ? touch.matches ? 'Tap Ignite!' : 'Space to ignite!' : 'Oil and gas: ' + fuel);
-    var go = $('t-go'), aim = s.phase === 'aim'; text(go.lastElementChild, aim ? 'Go' : full ? 'Ignite!' : 'Oil ' + fuel); go.classList.toggle('full', full); go.classList.toggle('off', !aim && !full); go.firstElementChild.style.height = (aim ? 0 : part * 100) + '%';
+    var go = $('t-go'), dive = may === 'slam'; text(go.lastElementChild, s.phase === 'aim' ? 'Let go' : dive ? 'Slam!' : full ? 'Ignite!' : 'Oil ' + fuel); go.classList.toggle('full', full || dive); go.classList.toggle('off', s.phase !== 'aim' && !may); go.firstElementChild.style.height = (s.phase === 'aim' ? 0 : dive ? 100 : part * 100) + '%';
     var others = $('others'); others.hidden = !net || state !== 'playing';
     if (net && !others.hidden) { var rows = everyone().filter(function (r) { return r.n !== net.me; }); while (others.children.length > rows.length) others.lastChild.remove(); rows.forEach(function (r, i) { var li = others.children[i]; if (!li) { li = others.appendChild(document.createElement('li')); li.appendChild(document.createElement('i')); li.appendChild(document.createTextNode('')); } li.firstChild.style.background = COLORS[r.n]; text(li.lastChild, r.name + ' ' + money(r.score)); }); }
   }
-  // The stretch of mountain around you from above, uphill at the bottom: the trail, the junctions and what's on them
+  // The mountain from above, downhill at the top, following the boulder down
+  var SPAN = { x: 130, z: 450 }, backing = {};
+  function chart(id) {
+    if (backing[id]) return backing[id];
+    var c = document.createElement('canvas'), x = c.getContext('2d'), g = SIM.ground(id), W = 140, H = Math.round(W * SPAN.z / SPAN.x), look = window.ROCKFALL_DRAW.LOOKS[SIM.MAPS[id].look], i, j; c.width = W; c.height = H;
+    function to(px, pz) { return [(px + SPAN.x) / (2 * SPAN.x) * W, (pz + SPAN.z) / (2 * SPAN.z) * H]; }
+    for (i = 0; i < W; i += 2) for (j = 0; j < H; j += 2) { var wx = (i / W) * 2 * SPAN.x - SPAN.x, wz = (j / H) * 2 * SPAN.z - SPAN.z, shade = (SIM.height(g, wx + 6, wz) - SIM.height(g, wx - 6, wz)) / 14; x.fillStyle = look.a; x.fillRect(i, j, 2, 2); x.fillStyle = shade > 0 ? 'rgba(34,51,63,' + Math.min(0.5, shade) + ')' : 'rgba(251,246,234,' + Math.min(0.5, -shade) + ')'; x.fillRect(i, j, 2, 2); }
+    function line(pts, color, wide) { x.strokeStyle = color; x.lineWidth = wide; x.beginPath(); pts.forEach(function (p, n) { var q = to(p[0], p[1]); x[n ? 'lineTo' : 'moveTo'](q[0], q[1]); }); x.stroke(); }
+    SIM.routes(id).forEach(function (r) { line(r.pts, look.scar, 1); }); line(g.trail.pts, look.road, 3);
+    var chute = []; for (var z = SIM.LEDGE.top; z >= SIM.LEDGE.end; z -= 5) chute.push([SIM.chute(id, z), z]); line(chute, look.road, 5);
+    SIM.MAPS[id].jumps.forEach(function (p) { line([[p.x - (p.w || 16) / 2, p.z], [p.x + (p.w || 16) / 2, p.z]], '#A3352A', 3); });
+    return (backing[id] = c);
+  }
   function drawMini() {
     if (!s || $('hud').hidden) return;
-    var x = mini.getContext('2d'), W = 280, H = 320; if (mini.width !== W) { mini.width = W; mini.height = H; }
-    var g = s.g, p = s.ball, look = window.ROCKFALL_DRAW.LOOKS[SIM.MAPS[s.map].look], k = 1.35, low = p.z - 165;
-    function px(v) { return W / 2 + v * k; } function pz(v) { return (v - low) * k; }
-    x.fillStyle = look.a; x.fillRect(0, 0, W, H);
-    SIM.JUNCTIONS.forEach(function (z) { x.fillStyle = look.road; x.fillRect(0, pz(z - 9), W, 18 * k); });
-    x.strokeStyle = look.road; x.lineWidth = g.half * 2 * k; x.lineJoin = 'round'; x.beginPath();
-    for (var z = low - 10, n = 0; z <= low + H / k + 10; z += 8) { var at = Math.max(SIM.ROAD.end, Math.min(SIM.ROAD.start, z)); x[n++ ? 'lineTo' : 'moveTo'](px(SIM.middle(g, at)), pz(at)); }
-    x.stroke();
-    function box(o, color) { x.save(); x.translate(px(o.x), pz(o.z)); x.rotate(o.h); x.fillStyle = color; x.fillRect(-o.wide / 2 * k, -o.len / 2 * k, o.wide * k, o.len * k); x.restore(); }
-    s.cars.forEach(function (c) { if (c.state !== 'gone' && c.state !== 'fallen') box(c, c.state === 'wreck' ? '#22333F' : c.kind === 'bus' ? '#2F7F86' : '#A3352A'); });
-    s.props.forEach(function (o) { if (o.state !== 'gone' && o.state !== 'fallen') { x.beginPath(); x.arc(px(o.x), pz(o.z), o.r * k, 0, 7); x.fillStyle = o.type === 'rock' ? '#7D868A' : '#E8622C'; x.fill(); } });
-    if (net) Object.keys(net.all).forEach(function (n) { if (+n !== net.me && net.all[n].y > -900) { x.beginPath(); x.arc(px(net.all[n].x), pz(net.all[n].z), 6, 0, 7); x.fillStyle = COLORS[n]; x.fill(); } });
-    x.beginPath(); x.arc(px(p.x), pz(p.z), 9, 0, 7); x.fillStyle = '#FBF6EA'; x.fill(); x.lineWidth = 4; x.strokeStyle = '#22333F'; x.stroke();
+    var x = mini.getContext('2d'), base = chart(s.map), W = base.width * 2; if (mini.width !== W) { mini.width = W; mini.height = W; }
+    var mid = Math.max(-290, Math.min(280, s.ball.z - 60));
+    function px(v) { return Math.max(4, Math.min(W - 4, (v + SPAN.x) / (2 * SPAN.x) * W)); } function pz(v) { return (v - mid + SPAN.x) / (2 * SPAN.x) * W; }
+    x.fillStyle = '#C6CFC0'; x.fillRect(0, 0, W, W); x.drawImage(base, 0, pz(-SPAN.z), W, pz(SPAN.z) - pz(-SPAN.z));
+    function dot(v, r, color, edge) { x.beginPath(); x.arc(px(v.x), pz(v.z), r, 0, 7); x.fillStyle = color; x.fill(); if (edge) { x.lineWidth = 2; x.strokeStyle = edge; x.stroke(); } }
+    s.cars.forEach(function (c) { if (c.state === 'drive') dot(c, 4, '#E0A23A', '#22333F'); else if (c.state === 'rest' || c.state === 'fly') dot(c, 3.5, '#22333F'); });
+    s.props.forEach(function (p) { if (p.state !== 'gone') dot(p, p.type === 'rock' ? 5 : 4, p.type === 'rock' ? '#7D868A' : '#A3352A', '#22333F'); });
+    s.crew.forEach(function (c) { dot(c, 3.5, window.ROCKFALL_DRAW.CREW[c.name]); });
+    if (net) Object.keys(net.all).forEach(function (n) { if (+n !== net.me && net.all[n].y > -900) dot(net.all[n], 7, COLORS[n], '#FBF6EA'); });
+    function mark(v, r) { x.beginPath(); x.arc(px(v.x), pz(v.z), r / (2 * SPAN.x) * W, 0, 7); x.strokeStyle = '#A3352A'; x.lineWidth = 3; x.stroke(); }
+    if (s.leap && !s.leap.slam) mark(SIM.slamSpot(s), SIM.DROP.reach);
+    else if (s.meter >= s.need && s.phase === 'roll' && !s.ball.ledge) mark(s.ball, SIM.BOOM.reach);
+    dot(s.ball, 9, '#22333F', '#FBF6EA');
   }
 
   // ---------- The loop ----------
@@ -232,8 +244,8 @@
     if (!D || !s) return;
     var scale = 1;
     if (state === 'playing') {
-      // A moment of slow motion as you hit and as it goes up, and quicker once nothing new is happening
-      impact = Math.max(0, impact - dt); scale = impact > 0 || s.after > 0 ? 0.55 : s.ball.crashed && s.dry > 3 && SIM.can(s) !== 'ignite' ? 2 : 1;
+      // Slow while it's flying free after a bang, quick while nothing's happening but the stragglers leaving
+      scale = s.leap ? 0.7 : s.after > 0 ? 0.85 : 1;
       for (owed += dt * scale; owed >= SIM.DT && !s.over; owed -= SIM.DT) step();
       if (s.over) finish();
     } else if (state === 'menu' || state === 'lobby') {
@@ -258,8 +270,8 @@
     if (state === 'playing' && tipFor > 0 && (tipFor -= dt) <= 0) $('tip').hidden = true;
     // Nothing else talks over this one: it stays up for as long as the boulder can be lit
     if (state === 'playing' && SIM.can(s) === 'ignite') say(igniteTip(), 0.2);
-    var rolling = state === 'playing' && s.phase === 'roll' && !s.ball.crashed;
-    if (state === 'playing') SOUND.frame(rolling ? s.ball.speed : 0, false);
+    var rolling = state === 'playing' && s.phase === 'roll' && !s.ball.resting;
+    if (state === 'playing') SOUND.frame(rolling && !s.ball.air ? Math.hypot(s.ball.vx, s.ball.vz) : 0, rolling && s.ball.air);
     if (!$('hud').hidden) { hud(); if ((miniIn -= dt) <= 0) { miniIn = 0.1; drawMini(); } }
   }
   var shotBox = null;
@@ -306,12 +318,12 @@
 
   if (window.CONVOY_END) END = window.CONVOY_END.create({
     name: 'Rockfall', folder: 'rockfall', icon: '🪨', box: $('share'),
-    lines: function (run) { var k = Math.min(8, Math.ceil(run.wrecked / 5)); return [run.wrecked + ' of ' + run.total + ' vehicles wrecked on ' + SIM.MAPS[run.map].name, Array(k + 1).join('💥') + Array(9 - k).join('⬜')]; },
+    lines: function (run) { var k = Math.min(8, Math.ceil(run.wrecked / 10)); return [run.wrecked + ' of ' + run.total + ' side by sides off ' + SIM.MAPS[run.map].name, Array(k + 1).join('💥') + Array(9 - k).join('⬜')]; },
     scene: function () { return moment && moment.picture || snap(); }
   });
   map = SIM.MAPS.hasOwnProperty(load('map')) ? load('map') : 'imogene';
   if (window.CONVOY_ROOM) room = window.CONVOY_ROOM({
-    game: 'rockfall', name: 'Rockfall', version: 1, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'truck',
+    game: 'rockfall', name: 'Rockfall', version: 1, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
     show: function (v) { if (v.part === 'lobby' || v.part === 'choose' || v.title) { if (state === 'playing' || state === 'paused') stats('end', 'left'); if (!room.hosting || v.part === 'lobby') net = null; lobby(v); } },
     message: hear, took: function (n) { if (net && net.all[n]) { net.all[n].done = false; net.heard[n] = 0; } }, left: gone, away: function () {},
     hostAway: function () { say('The host’s page is in the background', 4); },
