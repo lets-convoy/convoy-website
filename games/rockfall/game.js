@@ -29,15 +29,15 @@
 
   // ---------- Today's Mountain ----------
 
-  // day: the date picked on the menu. fresh: what today was when it was picked, to notice midnight. counted: which of today's tries is rolling, or 0
-  var day = DAILY.today(), fresh = day, counted = 0;
+  // day: the date on the menu. picked: what today was when it was chosen, to notice midnight. counted: which of today's tries is rolling, or 0
+  var day = DAILY.today(), picked = day, counted = 0;
   // What this browser remembers of a day. n: tries used. best: the most damage
   function kept(date) { var all = load('days', {}), d = all && all[date] || {}; return { n: Math.max(0, Math.min(DAILY.TRIES, d.n | 0)), best: d.best > 0 ? +d.best : 0 }; }
   function keep(date, what) { var all = Object.assign({}, load('days', {})); all[date] = Object.assign(kept(date), what); save('days', all); }
   function left(date) { return date === DAILY.today() ? DAILY.TRIES - kept(date).n : 0; }
   function tries(n) { return n === 1 ? '1 try left' : (n || 'No') + ' tries left'; }
   function when(date) { return new Date(date + 'T00:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }); }
-  function toDay(date) { day = date; fresh = DAILY.today(); return DAILY.add(date); }
+  function toDay(date) { day = date; picked = DAILY.today(); return DAILY.add(date); }
   // Only a solo roll on today's mountain counts
   function counts() { return !net && many === 1 && left(DAILY.dateOf(map)) > 0; }
 
@@ -108,6 +108,7 @@
     stats('start', { level: mapNo(id), map: DAILY.dateOf(id) ? 'daily' : id, players: players });
     if (net) stats('event', 'played-online', { players: players });
     if (END) { if (many > 1 && !net) END.start(); else if (mine()) record(); else END.drop(); }
+    var scores = $('scores-open'); if (scores) scores.hidden = true; // The last roll's, which this one may not replace
     text($('who'), net ? rolling() : many > 1 ? NAMES[turn] + '’s turn' : '');
     canvas.focus({ preventScroll: true }); hud(); drawMini(); preview();
   }
@@ -158,7 +159,7 @@
     if (state === 'paused') { resume(); return; }
     if (state === 'preview') { ready(); return; }
     // Midnight went by with the menu up: show the new mountain before rolling it
-    if (DAILY.dateOf(map) && day === fresh && fresh !== DAILY.today()) { map = toDay(DAILY.today()); menu(); return; }
+    if (DAILY.dateOf(map) && day === picked && picked !== DAILY.today()) { map = toDay(DAILY.today()); menu(); return; }
     turn = 0; results = []; begin(map);
   }
   function fullScreen() { var el = document.documentElement; if (touch.matches && el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(function () {}); }

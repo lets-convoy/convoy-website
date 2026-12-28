@@ -99,6 +99,8 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
   #touch button { width: 68px; height: 68px; } #touch #t-go { width: 80px; height: 80px; } #t-right { left: calc(var(--left) + 80px); }
   .touching #tip { bottom: calc(var(--bottom) + 0.25rem); left: 50%; transform: translateX(-50%); max-width: calc(100% - 340px); font-size: 1rem; }
 }
+/* A sideways phone has no room on the end screen for the mountains too. Menu has them */
+@media (max-height: 420px) { #game:not(.menu) #panel :is(#maps, #days) { display: none; } }
 /* The count wraps before it reaches the buttons */
 @media (max-width: 360px) { #damage span { max-width: 8.5rem; } }
 /* If a small screen still can't fit it all, Roll stays put and the rest scrolls behind it */

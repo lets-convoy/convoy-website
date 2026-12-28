@@ -44,7 +44,7 @@ async function until(p, test, words, ms) {
   const code = await host.textContent('#the-code');
   for (const g of [a, b]) { await g.click('#together'); await g.fill('#code', code); await g.press('#code', 'Enter'); }
   await until(host, () => document.querySelectorAll('#crew li').length === 3, 'both join');
-  await host.locator('#maps button').nth(3).click();
+  await host.click('#maps [data-map=blackbear]');
   await a.evaluate(() => { window.FLAKY = 3; });
   // Guests say they're ready, then the host can start
   const ready = async g => { await until(g, () => !!document.getElementById('ready') && document.getElementById('ready').offsetWidth > 0 && document.getElementById('ready').textContent === 'Ready', 'a guest can say they’re ready'); await g.click('#ready'); };
@@ -87,8 +87,10 @@ async function until(p, test, words, ms) {
   check(await scores(host) === await scores(a), 'they agree on the scores: ' + await scores(host));
   await wait(1100); await host.click('#again');
   await until(host, () => document.querySelectorAll('#crew li').length === 2, 'back to the crew');
+  await host.click('#maps [data-map=daily]'); // and the day’s own mountain
   await a.click('#again'); await ready(a); await go();
   for (const [g, n] of [[host, 'host'], [a, 'A']]) await until(g, () => ROCKFALL_GAME.state === 'preview' && ROCKFALL_GAME.sim.wrecked === 0 && ROCKFALL_GAME.sim.phase === 'aim', n + ' starts a second round');
+  check(await a.evaluate(() => /^daily-/.test(ROCKFALL_GAME.sim.map)), 'on today’s mountain');
   for (const g of [host, a]) await skip(g);
   await roll(host);
   await until(a, () => ROCKFALL_GAME.net.show === 1, 'A’s turn comes round', 40000);
