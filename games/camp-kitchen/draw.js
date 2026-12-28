@@ -4,16 +4,25 @@ window.KITCHEN_DRAW = (function () {
   var PALE = '#FBF6EA', CREAM = '#F3E6CB', NIGHT = '#22333F', DARK = '#111B22', SLATE = '#3C5361', MIST = '#8FA3AB', OCHRE = '#E0A23A', RUST = '#A9672F', RED = '#D9482F', TAU = Math.PI * 2;
   var SIM = window.KITCHEN_SIM, ctx = null, W = 0, H = 0, ratio = 1, back = null, backKey = '', L = {}, u = 40, RIM = 1.6;
   var SHIRTS = [RUST, SLATE, OCHRE, MIST], rim = PALE, night = null;
-  // The country around camp. Each level up high has its own: the same layers, recolored.
+  // Every level camps somewhere else. The same flat layers each time, with their own sky, horizon, trees and landmark.
   var LANDS = {
-    camp:    { sky: '#16232D', far: '#34495A', near: '#263946', tree: '#1B2B36', lip: '#5E3D24', ground: '#9A6E38', low: '#6B4A25', worn: '#775429', bank: '#553A1D', water: '#3F6E85' },
-    aspen:   { sky: '#2A2440', far: '#5A4668', near: '#3F3054', tree: '#A8802C', lip: '#4E3424', ground: '#8C6436', low: '#60432A', worn: '#714F2C', bank: '#4E3420', water: '#3F6E85' },
-    snow:    { sky: '#1C2B3C', far: '#8FA3AB', near: '#5B6F7B', tree: '#22333F', lip: '#8FA3AB', ground: '#C3D0D8', low: '#9FB2BF', worn: '#AEBFCB', bank: '#7390A0', water: '#3F6E85', rim: '#7390A0', flakes: true },
-    redrock: { sky: '#2B2233', far: '#7A3F36', near: '#5A2E2A', tree: '#33402E', lip: '#5E2E20', ground: '#A5542F', low: '#77381F', worn: '#8A4529', bank: '#5E2E20', water: '#3F6E85' },
-    pines:   { sky: '#132B2C', far: '#2F5250', near: '#21403C', tree: '#122722', lip: '#3E3420', ground: '#75642F', low: '#4F4420', worn: '#605126', bank: '#3E3420', water: '#3F6E85' },
-    dark:    { sky: '#0C131C', far: '#1B2A3A', near: '#132030', tree: '#0C1620', lip: '#3E2C1E', ground: '#7A5630', low: '#4E3820', worn: '#604325', bank: '#3E2C1E', water: '#2F5468', dark: true }
+    bear:    { sky: '#16232D', far: '#34495A', near: '#263946', tree: '#1B2B36', lip: '#5E3D24', ground: '#9A6E38', low: '#6B4A25', worn: '#775429', stars: true, shape: 'peaks', plant: 'pine' },
+    hells:   { sky: '#8C3F35', far: '#6A2C29', near: '#4A1F22', tree: '#2F3A2A', lip: '#5E2E20', ground: '#A5542F', low: '#77381F', worn: '#8A4529', shape: 'walls', plant: 'dead', mark: 'sun' },
+    lockhart:{ sky: '#2F6173', far: '#C07A4A', near: '#9A5836', tree: '#5F7247', lip: '#8A5A30', ground: '#C08A4A', low: '#96652F', worn: '#A87440', shape: 'mesa', plant: 'cactus', mark: 'sun' },
+    imogene: { sky: '#27456B', far: '#8FA3AB', near: '#4F6478', tree: '#1F3038', lip: '#4E4A3A', ground: '#7C7650', low: '#585436', worn: '#69633F', stars: true, shape: 'alps', plant: 'pine', mark: 'moon' },
+    mosquito:{ sky: '#243B3F', far: '#3D5C55', near: '#2A443E', tree: '#1C302A', lip: '#3B3A24', ground: '#6F6A38', low: '#4C4926', worn: '#5C5830', stars: true, shape: 'hills', plant: 'reed', mark: 'lake' },
+    moab:    { sky: '#C2703C', far: '#8E3F2C', near: '#6C2C22', tree: '#4A5030', lip: '#8A3F22', ground: '#C8743A', low: '#9C5128', worn: '#AE602F', shape: 'dunes', plant: 'cactus', mark: 'arch' },
+    fordyce: { sky: '#3A5A78', far: '#6F8290', near: '#3F5360', tree: '#16302C', lip: '#55534C', ground: '#8F8A78', low: '#69665A', worn: '#7C7868', stars: false, shape: 'hills', plant: 'pine', mark: 'boulders' },
+    rubicon: { sky: '#6D4563', far: '#8C5F78', near: '#51405C', tree: '#22293A', lip: '#5A4A48', ground: '#A08578', low: '#73605A', worn: '#8B7368', shape: 'peaks', plant: 'pine', mark: 'lake' },
+    aspen:   { sky: '#2A2440', far: '#5A4668', near: '#3F3054', tree: '#C9962E', lip: '#4E3424', ground: '#8C6436', low: '#60432A', worn: '#714F2C', stars: true, shape: 'alps', plant: 'aspen', mark: 'moon' },
+    snow:    { sky: '#1C2B3C', far: '#8FA3AB', near: '#5B6F7B', tree: '#22333F', lip: '#8FA3AB', ground: '#C3D0D8', low: '#9FB2BF', worn: '#AEBFCB', rim: '#7390A0', flakes: true, stars: true, shape: 'alps', plant: 'pine' },
+    redrock: { sky: '#3A2440', far: '#B4542F', near: '#7A3428', tree: '#8A7A5A', lip: '#5E2E20', ground: '#94462A', low: '#6A301D', worn: '#7C3A24', stars: true, shape: 'spires', plant: 'dead', mark: 'moon' },
+    pines:   { sky: '#132B2C', far: '#2F5250', near: '#21403C', tree: '#0F211D', lip: '#3E3420', ground: '#75642F', low: '#4F4420', worn: '#605126', stars: true, shape: 'alps', plant: 'thick', mark: 'cross' },
+    dark:    { sky: '#0C131C', far: '#1B2A3A', near: '#132030', tree: '#0C1620', lip: '#3E2C1E', ground: '#7A5630', low: '#4E3820', worn: '#604325', stars: true, shape: 'walls', plant: 'pine', dark: true }
   };
-  function land(s) { return LANDS[SIM.EVENING[Math.max(0, s.convoy)].theme] || LANDS.camp; }
+  var LEVELS = ['bear', 'hells', 'lockhart', 'imogene', 'mosquito', 'moab', 'fordyce', 'rubicon', 'aspen', 'snow', 'redrock', 'pines', 'dark'];
+  function place(s) { return LEVELS[Math.max(0, s.convoy)] || LEVELS[0]; }
+  function land(s) { return LANDS[place(s)]; }
 
   function hash(n) { var v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); }
   function shape(color, p) { ctx.fillStyle = color; ctx.beginPath(); for (var i = 0; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.closePath(); ctx.fill(); }
@@ -163,18 +172,17 @@ window.KITCHEN_DRAW = (function () {
   function backdrop(s) {
     var m = SIM.MAPS[s.map], menu = s.menu(), keep = ctx, C = land(s); back = back || document.createElement('canvas'); back.width = W * ratio; back.height = H * ratio; ctx = back.getContext('2d'); ctx.scale(ratio, ratio);
     ctx.fillStyle = C.sky; ctx.fillRect(0, 0, W, H);
-    for (var i = 0; i < 70; i++) { ctx.globalAlpha = 0.25 + hash(i + 9) * 0.6; disc(CREAM, hash(i) * W, hash(i + 200) * L.road * 0.8, 0.7 + hash(i + 50) * 0.8); }
+    for (var i = 0; C.stars && i < 70; i++) { ctx.globalAlpha = 0.25 + hash(i + 9) * 0.6; disc(CREAM, hash(i) * W, hash(i + 200) * L.road * 0.8, 0.7 + hash(i + 50) * 0.8); }
     ctx.globalAlpha = 1;
     var tall = Math.min(L.road, u * 5), wide = Math.max(70, W / 9);
-    ridge(C.far, L.road - tall * 0.08, tall * 0.6, 3, wide); ridge(C.near, L.road - tall * 0.02, tall * 0.4, 40, wide * 0.8);
-    for (i = 0; i < W / 46; i++) tree(i * 46 + hash(i + 5) * 26, L.road - 6 + hash(i) * 4, tall * (0.2 + hash(i + 70) * 0.14), C.tree);
+    scenery(C, tall, wide);
     shape(C.lip, [0, L.road - 8, W, L.road - 12, W, H, 0, H]); shape(C.ground, [0, L.road - 3, W, L.road - 7, W, H, 0, H]);
     shape(C.low, [0, L.road + 15, W * 0.5, L.road + 18, W, L.road + 13, W, H, 0, H]);
     // Worn ground between everything
     disc(C.worn, X(m.fire.x), Y(m.fire.y + (s.map === 'tall' ? 1.5 : 0.8)), u * (s.map === 'tall' ? 4.9 : 6.6), u * (s.map === 'tall' ? 4.6 : 2.7));
     var c = m.places.creek.at, cx = X(c[0]), cy = Y(c[1]);
-    path(C.bank, 'M' + (cx - u * 1.5) + ' ' + H + 'Q' + (cx - u * 1.3) + ' ' + (cy - u * 0.75) + ' ' + (cx + u * 0.5) + ' ' + (cy - u * 0.7) + 'Q' + (cx + u * 2) + ' ' + (cy - u * 0.9) + ' ' + (W + 40) + ' ' + (cy - u * 0.8) + 'V' + H + 'Z');
-    path(C.water, 'M' + (cx - u * 1.3) + ' ' + H + 'Q' + (cx - u * 1.1) + ' ' + (cy - u * 0.55) + ' ' + (cx + u * 0.5) + ' ' + (cy - u * 0.5) + 'Q' + (cx + u * 2) + ' ' + (cy - u * 0.7) + ' ' + (W + 40) + ' ' + (cy - u * 0.6) + 'V' + H + 'Z');
+    path(C.lip, 'M' + (cx - u * 1.5) + ' ' + H + 'Q' + (cx - u * 1.3) + ' ' + (cy - u * 0.75) + ' ' + (cx + u * 0.5) + ' ' + (cy - u * 0.7) + 'Q' + (cx + u * 2) + ' ' + (cy - u * 0.9) + ' ' + (W + 40) + ' ' + (cy - u * 0.8) + 'V' + H + 'Z');
+    path('#3F6E85', 'M' + (cx - u * 1.3) + ' ' + H + 'Q' + (cx - u * 1.1) + ' ' + (cy - u * 0.55) + ' ' + (cx + u * 0.5) + ' ' + (cy - u * 0.5) + 'Q' + (cx + u * 2) + ' ' + (cy - u * 0.7) + ' ' + (W + 40) + ' ' + (cy - u * 0.6) + 'V' + H + 'Z');
     ctx.lineCap = 'round'; [[-0.5, 0.1], [0.35, -0.2], [0.8, 0.25]].forEach(function (p) { line('#7FA9BA', 2, 'M' + (cx + p[0] * u) + ' ' + (cy + p[1] * u) + 'h' + 0 + 'L' + (cx + (p[0] + 0.4) * u) + ' ' + (cy + p[1] * u)); }); ctx.lineCap = 'butt';
     Object.keys(m.places).forEach(function (name) {
       // The high country's stations aren't carried up until their level
@@ -185,6 +193,53 @@ window.KITCHEN_DRAW = (function () {
       if (open) label(NAMES[name], X(p[0]), Y(p[1]) + u * 0.6 + 12); ctx.globalAlpha = 1;
     });
     ctx = keep;
+  }
+  // The horizon, a landmark and what grows there
+  function scenery(C, tall, wide) {
+    var road = L.road, i, x, high = tall * (C.shape === 'walls' || C.shape === 'spires' ? 1.25 : 1);
+    // High in the sky, above the trucks and their orders
+    var sx = W * 0.76, sy = Math.max(L.top + 40, road - tall - u * 1.6), r = Math.max(16, u * 0.55);
+    if (C.mark === 'moon') { disc(CREAM, sx, sy, r); disc(C.sky, sx + r * 0.45, sy - r * 0.2, r * 0.85); }
+    if (C.mark === 'sun') disc('#F0C46A', sx, sy + r, r * 1.3);
+    function flat(color, base, h, seed, step) {
+      var p = [0, H], x, i;
+      for (x = -step, i = 0; x < W + step * 2; x += step, i++) { var k = h * (0.35 + hash(seed + i) * 0.65); p.push(x + step * 0.12, base - k, x + step * 0.68, base - k, x + step * 0.85, base - h * 0.12, x + step, base - h * 0.12); }
+      p.push(W, H); shape(color, p);
+    }
+    function round(color, base, h, seed, step) {
+      ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, base - h * 0.4);
+      for (var x = 0, i = 0; x < W; x += step, i++) ctx.quadraticCurveTo(x + step * 0.5, base - h * (0.5 + hash(seed + i) * 0.7), x + step, base - h * 0.3);
+      ctx.lineTo(W, H); ctx.fill();
+    }
+    [[C.far, road - high * 0.08, high * 0.62, 3, wide], [C.near, road - high * 0.02, high * 0.38, 40, wide * 0.8]].forEach(function (g, n) {
+      if (C.shape === 'mesa') flat(g[0], g[1], g[2], g[3], g[4] * 1.5);
+      else if (C.shape === 'walls') flat(g[0], g[1], g[2] * 1.15, g[3] + 7, g[4] * 0.75);
+      else if (C.shape === 'hills') round(g[0], g[1], g[2], g[3], g[4] * 1.4);
+      else if (C.shape === 'dunes') round(g[0], g[1], g[2] * 0.6, g[3], g[4] * 2.6);
+      else if (C.shape === 'spires') { round(g[0], g[1], g[2] * 0.25, g[3], g[4]); for (var k = 0, x = g[4] * (n ? 0.7 : 0.2); x < W; x += g[4] * 1.3, k++) { var h = g[2] * (0.55 + hash(g[3] + k) * 0.5), w = g[4] * 0.16; shape(g[0], [x - w, g[1], x - w * 0.6, g[1] - h * 0.7, x - w, g[1] - h * 0.75, x - w * 0.5, g[1] - h, x + w * 0.6, g[1] - h * 0.96, x + w * 0.4, g[1] - h * 0.7, x + w, g[1]]); } }
+      else {
+        ridge(g[0], g[1], g[2] * (C.shape === 'alps' ? 1.3 : 1), g[3], g[4] * (C.shape === 'alps' ? 1.4 : 1));
+        if (C.shape === 'alps' && !n) { // Snow on the far tops, along the same points ridge() used
+          var step = g[4] * 1.4; for (var px = -step, m = 0; px < W + step * 2; px += step, m++) if (m % 2) { var top = g[1] - g[2] * 1.3 * (0.55 + hash(g[3] + m) * 0.45), L1 = g[1] - g[2] * 1.3 * (0.08 + hash(g[3] + m - 1) * 0.25), R1 = g[1] - g[2] * 1.3 * (0.08 + hash(g[3] + m + 1) * 0.25); shape(PALE, [px, top, px + step * 0.24, top + (R1 - top) * 0.24, px + step * 0.06, top + (R1 - top) * 0.17, px - step * 0.08, top + (L1 - top) * 0.26, px - step * 0.22, top + (L1 - top) * 0.22]); }
+        }
+      }
+    });
+    if (C.mark === 'cross') { var gap4 = wide * 1.4, m4 = 1; while (-gap4 + (m4 + 2) * gap4 < W * 0.35) m4 += 2; // In the snow of a far peak, not up in the sky
+      var cx = -gap4 + m4 * gap4, a = high * 0.085, cy = road - high * 0.08 - high * 0.62 * 1.3 * (0.55 + hash(3 + m4) * 0.45) + a * 0.9; shape(PALE, [cx - a * 0.22, cy, cx + a * 0.22, cy, cx + a * 0.22, cy + a, cx + a, cy + a, cx + a, cy + a * 1.4, cx + a * 0.22, cy + a * 1.4, cx + a * 0.22, cy + a * 3, cx - a * 0.22, cy + a * 3, cx - a * 0.22, cy + a * 1.4, cx - a, cy + a * 1.4, cx - a, cy + a, cx - a * 0.22, cy + a]); }
+    if (C.mark === 'arch') { var ax = W * 0.3, ah = high * 0.95, aw = ah * 0.85; path('#5A231C', 'M' + (ax - aw * 0.75) + ' ' + road + 'Q' + (ax - aw * 0.8) + ' ' + (road - ah * 1.15) + ' ' + ax + ' ' + (road - ah) + 'Q' + (ax + aw * 0.8) + ' ' + (road - ah * 1.05) + ' ' + (ax + aw * 0.7) + ' ' + road + 'L' + (ax + aw * 0.4) + ' ' + road + 'Q' + (ax + aw * 0.45) + ' ' + (road - ah * 0.72) + ' ' + ax + ' ' + (road - ah * 0.68) + 'Q' + (ax - aw * 0.45) + ' ' + (road - ah * 0.7) + ' ' + (ax - aw * 0.42) + ' ' + road + 'Z'); }
+    if (C.mark === 'lake') { var ly = road - tall * 0.2; box('#4F7F96', 0, ly, W, road - ly, 0); ctx.globalAlpha = 0.7; for (i = 0; i < W / 70; i++) box(PALE, i * 70 + hash(i + 31) * 40, ly + 4 + hash(i + 33) * (tall * 0.12), 10 + hash(i + 35) * 18, 2, 1); ctx.globalAlpha = 1; }
+    if (C.mark === 'boulders') for (i = 0, x = 30; x < W; x += 120 + hash(i + 3) * 90, i++) outlined(function () { var s = tall * (0.12 + hash(i + 8) * 0.12); disc('#9AA4A6', x, road - 8 - s * 0.4, s, s * 0.7); disc('#7B878B', x + s * 0.8, road - 6 - s * 0.2, s * 0.6, s * 0.45); });
+    var gap = C.plant === 'thick' ? 28 : C.plant === 'cactus' || C.plant === 'dead' ? 120 : C.plant === 'aspen' ? 40 : C.plant === 'reed' ? 34 : 46;
+    for (i = 0; i < W / gap; i++) plant(C, i * gap + hash(i + 5) * gap * 0.55, road - 6 + hash(i) * 4, tall * (0.2 + hash(i + 70) * 0.14), i);
+  }
+  function plant(C, x, y, h, i) {
+    if (C.plant === 'pine' || C.plant === 'thick') return tree(x, y, C.plant === 'thick' ? h * 1.35 : h, C.tree);
+    outlined(function () {
+      if (C.plant === 'aspen') { box(PALE, x - h * 0.03, y - h * 0.7, h * 0.06, h * 0.72); disc(i % 3 ? C.tree : '#E0A23A', x, y - h * 0.8, h * 0.2, h * 0.34); }
+      else if (C.plant === 'cactus') { var w = h * 0.13; box(C.tree, x - w / 2, y - h, w, h, w / 2); box(C.tree, x - w * 2, y - h * 0.72, w, h * 0.34, w / 2); box(C.tree, x - w * 2, y - h * 0.46, w * 2, w, w / 2); box(C.tree, x + w, y - h * 0.86, w, h * 0.36, w / 2); box(C.tree, x, y - h * 0.58, w * 2, w, w / 2); }
+      else if (C.plant === 'dead') { ctx.lineCap = 'round'; line(C.tree, Math.max(2.5, h * 0.06), 'M' + x + ' ' + y + 'L' + (x + h * 0.05) + ' ' + (y - h * 0.8) + 'M' + (x + h * 0.03) + ' ' + (y - h * 0.45) + 'L' + (x - h * 0.28) + ' ' + (y - h * 0.75) + 'M' + (x + h * 0.04) + ' ' + (y - h * 0.6) + 'L' + (x + h * 0.3) + ' ' + (y - h * 0.9)); ctx.lineCap = 'butt'; }
+      else { ctx.lineCap = 'round'; for (var k = -1; k <= 1; k++) line('#75895A', 3, 'M' + (x + k * 6) + ' ' + y + 'L' + (x + k * 10) + ' ' + (y - h * (0.5 - Math.abs(k) * 0.12))); box('#8A5A30', x - 3, y - h * 0.56, 6, h * 0.14, 3); ctx.lineCap = 'butt'; }
+    });
   }
   function label(string, x, y) { var size = Math.max(13, Math.min(17, u * 0.36)); x = Math.max(ctxWide(string, size) / 2 + 4, Math.min(W - ctxWide(string, size) / 2 - 4, x)); y = Math.min(y, H - 5); ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#3A2814'; ctx.textAlign = 'center'; ctx.strokeText(string, x, y); ctx.fillStyle = CREAM; ctx.fillText(string, x, y); }
   function ctxWide(string, size) { ctx.font = '700 ' + size + 'px Rokkitt, Rockwell, serif'; return ctx.measureText(string).width; }
@@ -372,9 +427,20 @@ window.KITCHEN_DRAW = (function () {
     if (t.type === 'walk') return { x: X(t.x), y: Y(t.y) }; var p = SIM.MAPS[s.map].places[t.type].at; return { x: X(p[0]), y: Y(p[1]) };
   }
 
+  // Driving on: the camp just left slides away to the left, with the convoy driving off ahead of it
+  var old = null, going = 0, from = 0, DRIVE = 1.3;
+  function leave() { old = old || document.createElement('canvas'); var c = ctx.canvas; old.width = c.width; old.height = c.height; old.getContext('2d').drawImage(c, 0, 0); }
+  function drive(skip) { going = skip || !old ? 0 : DRIVE; from = 0; }
+  function driving(t) {
+    if (going <= 0) return; if (from) going -= Math.min(0.1, Math.max(0, t - from)); from = t;
+    var k = 1 - Math.max(0, going) / DRIVE, ease = k * k * (3 - 2 * k), edge = W * (1 - ease);
+    if (edge > 1) ctx.drawImage(old, old.width - edge * ratio, 0, edge * ratio, old.height, 0, 0, edge, H);
+    var scale = Math.min(u * 3.1, W * 0.3) / 216, at0 = W * 1.02 - ease * (W * 1.02 + 700 * scale);
+    [0, 1, 2].forEach(function (n) { ctx.save(); ctx.translate(at0 + n * 235 * scale, L.road + 5); ctx.scale(-1, 1); truck(n, -TRUCKS[n].long * scale, 0, scale, (k * 40) % TAU, Math.sin(t * 17 + n) * 1.8, 0); ctx.restore(); });
+  }
   // ui: { time, calm, mine: which cooks are played here, names: { cook: label }, pops, puffs, shake, hints, playing }
   function draw(s, ui) {
-    var t = ui.time, i, C = land(s), key = s.map + s.menu().join() + SIM.EVENING[Math.max(0, s.convoy)].theme; rim = C.rim || PALE; if (key !== backKey) { backdrop(s); backKey = key; }
+    var t = ui.time, i, C = land(s), key = s.map + s.menu().join() + place(s); rim = C.rim || PALE; if (key !== backKey) { backdrop(s); backKey = key; }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.drawImage(back, 0, 0, W, H);
     ctx.save(); if (ui.shake) ctx.translate(Math.sin(t * 60) * ui.shake * 5, 0);
     var glow = Math.max(0.05, s.fire / 100) * (ui.calm ? 1 : 0.95 + Math.sin(t * 9) * 0.05), lx = L.x + s.wind * u * 0.8, reach = u * (3.2 + s.fire / 22), light = ctx.createRadialGradient(lx, L.grate, u * 0.3, lx, L.grate, reach);
@@ -407,15 +473,16 @@ window.KITCHEN_DRAW = (function () {
     Object.keys(ui.names).forEach(function (n) { var c = s.cooks[n]; if (!c || (c.need > 0.05 && !c.moving)) return; var z = 15, x = X(c.x), y = Y(c.y) - u * 1.92; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = DARK; ctx.font = '800 ' + z + 'px Rokkitt, Rockwell, serif'; ctx.textAlign = 'center'; ctx.strokeText(ui.names[n], x, y); words(ui.names[n], x, y, z, '#FFE3A0', 800); });
     ui.puffs.forEach(function (p) { ctx.globalAlpha = 0.5 * (1 - p.age / p.life); disc(p.color, p.x, p.y, p.r * (1 + p.age)); }); ctx.globalAlpha = 1;
     // The next trucks and what they'll want
-    if (ui.playing && s.queue.length) {
+    if (ui.playing && s.queue.length && s.queue[0].convoy <= s.convoy) {
       var q = L.wide ? Math.min(12, u * 0.33) : 12, nx = L.wide ? 14 : 60, ny = L.top + q + 2; if (!L.wide) words('Next', 16, ny + 6, 17, CREAM, 700, 'left');
-      s.queue.slice(0, 3).forEach(function (k) {
+      s.queue.slice(0, 3).filter(function (k) { return k.convoy <= s.convoy; }).forEach(function (k) {
         var wide = k.orders.length * q * 2.1 + 6; box(k.kind === 0 ? OCHRE : CREAM, nx, ny - q, wide, q * 2, q); k.orders.forEach(function (o, m) { at(nx + 3 + q * 1.05 + m * q * 2.1, ny, q / 62, 0, function () { food(o.food, 1, 0, true); }); });
         if (L.wide) ny += q * 2 + 4; else nx += wide + 6;
       });
     }
     ui.pops.forEach(function (p) { ctx.globalAlpha = Math.min(1, (p.life - p.age) * 3); var py = p.y - p.age * 34, z = 21; ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = DARK; ctx.font = '800 ' + z + 'px Rokkitt, Rockwell, serif'; ctx.textAlign = 'center'; var half = ctx.measureText(p.text).width / 2 + 6, x = Math.max(half, Math.min(W - half, p.x)); ctx.strokeText(p.text, x, py); words(p.text, x, py, z, p.color || '#FFE3A0', 800); }); ctx.globalAlpha = 1;
     ctx.restore();
+    driving(t);
   }
   // A steak wants turning: a badge with an arrow going round
   function flipMe(x, y, r, late) {
@@ -471,5 +538,5 @@ window.KITCHEN_DRAW = (function () {
     Object.keys(m.places).forEach(function (name) { if ((name === 'steak' || name === 'chili') && s.menu().indexOf(name) < 0) return; var p = m.places[name].at, d = Math.hypot(wx - p[0], wy - p[1]); if (d < Math.max(1.2, 24 / u) && d < least) { least = d; best = { type: name }; } });
     return best || { type: 'walk', x: wx, y: wy };
   }
-  return { size: size, draw: draw, photo: photo, hit: hit, point: point, where: function () { return L; }, unit: function () { return u; } };
+  return { size: size, draw: draw, leave: leave, drive: drive, photo: photo, hit: hit, point: point, where: function () { return L; }, unit: function () { return u; } };
 })();

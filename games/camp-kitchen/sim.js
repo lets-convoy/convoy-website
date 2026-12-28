@@ -36,6 +36,8 @@ window.KITCHEN_SIM = (function () {
   ];
   // How patient trucks are with 1, 2, 3 or 4 cooks: more hands, less patience
   var PATIENCE = [0, 1.49, 0.96, 0.64, 0.53];
+  // Every level starts at a clean camp with nothing piled up, so trucks are less patient than the table says
+  var TIGHT = [0, 0.66, 0.63, 0.72, 0.79];
   // Each thing left burning smokes everyone out this much faster
   var SMOKE = 0.18;
   // Food pulled off early cools down to this share of its cooking. A raw dish costs its truck this share of its patience.
@@ -44,8 +46,8 @@ window.KITCHEN_SIM = (function () {
   var TRASH = 4, BEAR = { wait: 5, speed: 2.6, reach: 1.3, down: 3 };
 
   // One evening. Every convoy is one of each truck. gap: seconds before a free place fills. patience: how long they wait, compared with the table above.
-  // first happens soon after it arrives. every: seconds between more trouble after that.
-  // burn: how much faster the fire burns down. buggy: seconds between side-by-sides. theme: the country around camp, in draw.js.
+  // Each level is a round of its own, at a camp of its own. first happens soon after it arrives. every: seconds between more trouble after that.
+  // burn: how much faster the fire burns down. buggy: seconds between side-by-sides. Where each camp is, draw.js decides.
   var S = 'sausage', B = 'beans', C = 'corn', T = 'trout', K = 'steak', H = 'chili';
   var EVENING = [
     { name: 'Black Bear', foods: [S], gap: 3.5, patience: 1.7 },
@@ -57,11 +59,11 @@ window.KITCHEN_SIM = (function () {
     { name: 'Fordyce', foods: [T, B, C, S], gap: 0.9, patience: 1, first: 'wind', every: 10 },
     { name: 'Rubicon', foods: [T, C, B, S], gap: 0.6, patience: 0.95, first: 'wind', every: 8 },
     // The high country. Each level brings one new thing.
-    { name: 'Engineer Pass', foods: [K, S, B], gap: 2, patience: 1.25, every: 14, theme: 'aspen' },
-    { name: 'Ophir Pass', foods: [K, B, C], gap: 1.6, patience: 1.15, first: 'raccoon', every: 13, burn: 1.6, theme: 'snow' },
-    { name: 'Poison Spider', foods: [C, T, S, K], gap: 1.4, patience: 1.15, first: 'raccoon', every: 13, buggy: 9, theme: 'redrock' },
-    { name: 'Holy Cross', foods: [H, K, S, C], gap: 1.2, patience: 1.15, first: 'wind', every: 11, theme: 'pines' },
-    { name: 'Pritchett Canyon', foods: [H, K, T, C], gap: 0.8, patience: 1.1, first: 'wind', every: 10, burn: 1.25, buggy: 13, theme: 'dark' }
+    { name: 'Engineer Pass', foods: [K, S, B], gap: 2, patience: 1.25, every: 14 },
+    { name: 'Ophir Pass', foods: [K, B, C], gap: 1.6, patience: 1.15, first: 'raccoon', every: 13, burn: 1.6 },
+    { name: 'Poison Spider', foods: [C, T, S, K], gap: 1.4, patience: 1.15, first: 'raccoon', every: 13, buggy: 9 },
+    { name: 'Holy Cross', foods: [H, K, S, C], gap: 1.2, patience: 1.15, first: 'wind', every: 11 },
+    { name: 'Pritchett Canyon', foods: [H, K, T, C], gap: 0.8, patience: 1.1, first: 'wind', every: 10, burn: 1.25, buggy: 13 }
   ];
 
   // Where everything is, for upright and sideways screens. at: the thing. stand: where a cook works at it. Only the fire is in the way.
@@ -85,7 +87,7 @@ window.KITCHEN_SIM = (function () {
     options = options || {};
     this.seed = seed >>> 0 || 1; this.time = 0; this.state = 'playing'; this.events = [];
     this.crew = clamp(options.cooks || 1, 1, 4); this.map = MAPS[options.map] ? options.map : 'tall';
-    this.fire = 70; this.burning = 0; this.wind = 0; this.blow = 0; this.buggy = null; this.buggyIn = 0;
+    this.fire = 70; this.burning = 0; this.wind = 0; this.blow = 0; this.buggy = null; this.buggyIn = 0; this.between = false; // Between rounds, the clock stops until next()
     this.grill = [null, null, null, null]; this.trash = 0; this.bear = null; this.sparks = []; this.sparkIn = 5; this.raccoons = []; this.ids = 1;
     this.plates = PLATES + (this.crew > 2 ? 2 : 0);
     this.score = 0; this.fed = 0; this.hungry = 0; this.perfect = 0; this.convoy = -1; this.due = []; this.trouble = 0;
@@ -115,7 +117,7 @@ window.KITCHEN_SIM = (function () {
         var k = TRUCKS[kind], many = n === 0 ? 1 : k.dishes, orders = [];
         // Everything the convoy is there to show gets ordered once before anything repeats
         while (orders.length < many) orders.push({ food: foods.length ? foods.shift() : self.pick(e.foods), done: '' });
-        var wait = k.wait * e.patience * PATIENCE[self.crew] * (n >= FRESH && self.crew > 2 ? 1.15 : 1); // A big crew gets in its own way up there
+        var wait = k.wait * e.patience * PATIENCE[self.crew] * TIGHT[self.crew] * (n ? 1 : 1.3) * (n >= FRESH && self.crew > 2 ? 1.15 : 1); // A big crew gets in its own way up there
         list.push({ kind: kind, convoy: n, orders: orders, wait: wait, patience: wait, state: 'arriving', t: 0, warned: false });
       });
     });
@@ -124,6 +126,20 @@ window.KITCHEN_SIM = (function () {
 
   // Every spot cooks the same. How fast is up to the fire alone.
   P.heat = function () { return this.fire < 6 ? 0 : clamp(this.fire / 62, 0.25, 1.6); };
+  // A new convoy, and whatever its camp brings
+  P.begin = function (n) {
+    var e = EVENING[n]; this.convoy = n; if (e.first) this.due.push({ left: 3, what: e.first }); this.trouble = e.every || 0; this.buggyIn = e.buggy ? 4 : 0;
+    this.say('call', { name: e.name, convoy: n }); if (n === FRESH) { this.hungry = 0; this.say('fresh'); }
+  };
+  // The round is over. Break camp, drive on, and set up clean at the next one. The score and the hungry count come along.
+  P.next = function () {
+    if (!this.between || this.state !== 'playing') return false;
+    this.between = false; this.grill = [null, null, null, null]; this.bear = null; this.buggy = null; this.raccoons = []; this.sparks = []; this.due = []; this.wind = 0; this.blow = 0; this.fire = 75; this.burning = 0;
+    // Plates and trash are packed up and come along, clean or not
+    this.slots.forEach(function (x, i) { x.truck = null; x.wait = 0.4 + i * 1.6; });
+    var self = this; this.cooks.forEach(function (c) { var h = c.hand; if (h && h.kind === 'dirty') self.slots[0].dirty += h.n; else if (h && h.plated) self.plates++; c.hand = null; c.plan = []; c.work = 0; c.down = 0; c.drive = null; c.just = null; c.moving = false; }); this.place();
+    this.begin(this.convoy + 1); return true;
+  };
   // Is there a steak here that wants turning?
   P.unflipped = function (i) { var g = this.grill[i]; return !!g && !!FOODS[g.food].flip && !g.flipped && g.done >= FLIP.from && g.done < FLIP.late; };
   // How much faster the wind cooks a spot. It only ever helps.
@@ -313,7 +329,7 @@ window.KITCHEN_SIM = (function () {
   P.end = function (won) { if (this.state !== 'playing') return; this.state = won ? 'won' : 'lost'; this.say('end', { won: won }); };
 
   P.step = function () {
-    if (this.state !== 'playing') return;
+    if (this.state !== 'playing' || this.between) return;
     var dt = STEP, self = this, m = MAPS[this.map]; this.time += dt;
     this.cooks.forEach(function (c, i) { self.act(c, i); });
 
@@ -321,9 +337,9 @@ window.KITCHEN_SIM = (function () {
     this.slots.forEach(function (slot, i) {
       var t = slot.truck;
       if (!t) {
-        if (self.follow || !self.queue.length || (slot.wait -= dt) > 0) return;
+        if (self.follow || !self.queue.length || self.queue[0].convoy > Math.max(0, self.convoy) || (slot.wait -= dt) > 0) return;
         t = slot.truck = self.queue.shift(); self.say('arrive', { slot: i, kind: t.kind });
-        if (t.convoy > self.convoy) { self.convoy = t.convoy; var e = EVENING[t.convoy]; if (e.first) self.due.push({ left: 3, what: e.first }); self.trouble = e.every || 0; self.buggyIn = e.buggy ? 4 : 0; self.say('call', { name: e.name, convoy: t.convoy }); if (t.convoy === FRESH) { self.hungry = 0; self.say('fresh'); } }
+        if (t.convoy > self.convoy) self.begin(t.convoy);
         return;
       }
       t.t += dt;
@@ -340,7 +356,10 @@ window.KITCHEN_SIM = (function () {
       else if (t.state === 'leaving' && t.t >= 1.1) { slot.truck = null; slot.wait = EVENING[Math.max(0, self.convoy)].gap * (self.crew > 1 ? 0.6 : 1); }
     });
     if (this.state !== 'playing') return;
-    if (!this.follow && !this.queue.length && this.slots.every(function (s) { return !s.truck; })) { this.end(true); return; }
+    if (!this.follow && this.slots.every(function (s) { return !s.truck; })) {
+      if (!this.queue.length) { this.end(true); return; }
+      if (this.convoy >= 0 && this.queue[0].convoy > this.convoy) { this.between = true; this.say('camped', { convoy: this.convoy }); return; }
+    }
 
     // Trouble
     this.due = this.due.filter(function (d) { if ((d.left -= dt) > 0) return true; self.cause(d.what); return false; });

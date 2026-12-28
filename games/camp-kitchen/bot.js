@@ -46,7 +46,7 @@ window.KITCHEN_BOT = (function () {
     if (s.grill.some(function (g) { return !g; })) {
       var need = []; trucks.forEach(function (i) { s.slots[i].truck.orders.forEach(function (o) { if (!o.done) need.push(o.food); }); });
       s.slots.forEach(function (x) { if (x.truck && x.truck.state === 'arriving') x.truck.orders.forEach(function (o) { need.push(o.food); }); });
-      if (skill.ahead !== false) s.queue.slice(0, 2).forEach(function (t) { t.orders.forEach(function (o) { if (s.menu().indexOf(o.food) >= 0) need.push(o.food); }); });
+      if (skill.ahead !== false) s.queue.slice(0, 2).filter(function (t) { return t.convoy <= s.convoy; }).forEach(function (t) { t.orders.forEach(function (o) { if (s.menu().indexOf(o.food) >= 0) need.push(o.food); }); });
       function covered(f, n) { for (var i = 0; i < n; i++) { var at = need.indexOf(f); if (at >= 0) need.splice(at, 1); } }
       s.grill.forEach(function (g) { if (g && s.stage(g) !== 'burnt') covered(g.food, g.n || 1); });
       others.forEach(function (o) { o.plan.forEach(function (t) { var f = t.type === 'creek' ? 'trout' : t.type; if (FOODS[f]) covered(f, FOODS[f].bowls || 1); }); });

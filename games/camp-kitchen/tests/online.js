@@ -25,6 +25,12 @@ const G = () => window.KITCHEN_GAME;
   await tap(two, { type: 'sausage' }); await until(two, () => (KITCHEN_GAME.sim().cooks[2].hand || {}).food === 'sausage', 'the phone picks up sausages'); await until(host, () => (KITCHEN_GAME.sim().cooks[2].hand || {}).food === 'sausage', 'and the host sees it');
   await until(host, () => KITCHEN_GAME.sim().cooks[3].plan.length || KITCHEN_GAME.sim().cooks[3].hand, 'the computer cook works'); await snap(two, 'play-phone'); await snap(one, 'play');
 
+  // A level ends for everyone, and they all drive on together
+  await host.evaluate(() => { const s = KITCHEN_GAME.sim(); s.convoy = 0; s.queue = s.queue.filter(t => t.convoy > 0); s.slots.forEach(x => { x.truck = null; }); });
+  for (const p of all) await until(p, () => KITCHEN_GAME.sim().between && /done/.test(document.getElementById('title').textContent) && !document.getElementById('panel').hidden, p.label + ' sees the level end');
+  check(await one.evaluate(() => document.getElementById('again').hidden), 'only the host can drive on'); await snap(two, 'done-phone'); await wait(800); await host.click('#again');
+  for (const p of all) await until(p, () => !KITCHEN_GAME.sim().between && KITCHEN_GAME.sim().convoy === 1 && document.getElementById('panel').hidden, p.label + ' is at the next camp');
+
   // Pausing doesn't stop it for the others
   const t0 = await one.evaluate(() => KITCHEN_GAME.sim().time); await host.keyboard.press('Escape'); await wait(1200); check(await one.evaluate(() => KITCHEN_GAME.sim().time) - t0 > 0.8, 'the host’s menu doesn’t stop the game'); await snap(host, 'menu'); await host.click('#again');
   // Nonsense from a guest changes nothing and breaks nothing
@@ -46,7 +52,7 @@ const G = () => window.KITCHEN_GAME;
 
   // A bad connection: one message in seven never arrives. Everyone cooks by script to the end.
   for (const p of [one, two, late]) await p.evaluate(() => window.flaky(7));
-  const cook = p => p.evaluate(() => { window.COOK = setInterval(() => { const g = KITCHEN_GAME, s = g.sim(), n = g.net() ? g.room.me : null; if (g.state() !== 'playing' || n == null || s.state !== 'playing' || s.cooks[n].plan.length) return; const t = KITCHEN_BOT.next(s, n, {}); if (!t) return; const q = KITCHEN_DRAW.point(s, t); if (q) document.getElementById('view').dispatchEvent(new PointerEvent('pointerdown', { clientX: q.x, clientY: q.y, button: 0 })); }, 150); });
+  const cook = p => p.evaluate(() => { window.COOK = setInterval(() => { const g = KITCHEN_GAME, s = g.sim(), n = g.net() ? g.room.me : null; if (s.between && g.room.hosting) g.next(); if (g.state() !== 'playing' || n == null || s.state !== 'playing' || s.cooks[n].plan.length) return; const t = KITCHEN_BOT.next(s, n, {}); if (!t) return; const q = KITCHEN_DRAW.point(s, t); if (q) document.getElementById('view').dispatchEvent(new PointerEvent('pointerdown', { clientX: q.x, clientY: q.y, button: 0 })); }, 150); });
   await Promise.all([host, one, two, late].map(cook)); await wait(9000); await snap(two, 'rush-phone'); await snap(host, 'rush');
   const four = [host, one, two, late], sums = async () => Promise.all(four.map(p => p.evaluate(() => [document.getElementById('score').textContent, KITCHEN_GAME.sim().fed].join('/')))); await wait(300);
   await until(host, () => KITCHEN_GAME.sim().fed >= 4, 'four cooks feed trucks together', 60000);

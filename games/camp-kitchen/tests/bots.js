@@ -11,7 +11,7 @@ const SKILLS = {
 function play(crew, map, skill, seed) {
   const s = new Sim(seed, { cooks: crew, map }), wait = Array(crew).fill(0); let r = seed * 31 + 7, idle = 0; const rnd = () => (r = (r * 1664525 + 1013904223) >>> 0) / 4294967296, lost = Array(EVENING.length).fill(0); let stole = 0, spat = 0, end = s.time;
   while (s.state === 'playing') {
-    s.step(); if (s.time > 1500) throw Error('never ends');
+    s.next(); s.step(); if (s.time > 1500) throw Error('never ends');
     s.events.splice(0).forEach(e => { if (e.type === 'hungry') lost[s.slots[e.slot].truck.convoy]++; stole += e.type === 'stolen'; spat += e.type === 'spat'; });
     for (let n = 0; n < crew; n++) if (!s.cooks[n].plan.length) { if ((wait[n] -= STEP) <= 0) { const t = BOT.next(s, n, skill); if (t) { s.send(n, t); wait[n] = skill.think * (0.6 + rnd() * 0.8); } else idle += STEP; } }
   }

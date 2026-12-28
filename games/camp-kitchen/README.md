@@ -2,6 +2,8 @@
 
 Trucks roll into camp hungry, and each has its own patience. You're the cook: run between the crates, the board, the creek, the grill and the wash tub, carry one thing at a time, and do each job by hand. Five trucks left hungry ends the evening. Thirty-nine trucks, in thirteen levels of three, finish it.
 
+Each level is a round at a camp of its own. When its trucks have gone, the clock stops on a screen that says how it went and what's next, and "Drive on" moves camp. The grill starts empty, but dirty plates and the trash come with you. The score and the hungry count come along. Online, the host drives on, or it happens by itself after 15 seconds.
+
 ## The high country
 
 Levels 1 to 8 are the low camp. From level 9 the count of hungry trucks starts again, so anyone who gets that far gets a real go at what's up there. Each level brings one new thing and its own country:
