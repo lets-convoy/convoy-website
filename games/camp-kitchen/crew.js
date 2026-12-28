@@ -23,18 +23,19 @@ window.KITCHEN_CREW = (function () {
     if (type === 'raccoon') return { type: type, id: int(a[1], 0, 1e6) };
     return { type: type };
   }
-  function handOut(h) { return !h ? 0 : h.kind === 'log' ? [1] : h.kind === 'dirty' ? [2, h.n] : [3, FOOD.indexOf(h.food), h.prepped ? 1 : 0, r(h.done), h.plated ? 1 : 0]; }
+  function handOut(h) { return !h ? 0 : h.kind === 'log' ? [1] : h.kind === 'dirty' ? [2, h.n] : [3, FOOD.indexOf(h.food), h.prepped ? 1 : 0, r(h.done), h.plated ? 1 : 0, h.flipped ? 1 : 0, h.n || 0]; }
   function handIn(s, a) {
-    if (!a) return null; a = arr(a, 5);
+    if (!a) return null; a = arr(a, 7);
     if (a[0] === 1) return { kind: 'log' }; if (a[0] === 2) return { kind: 'dirty', n: int(a[1], 1, 12) };
-    var h = { kind: 'food', food: of(FOOD, a[1]), prepped: !!a[2], done: num(a[3], 0, 9), plated: !!a[4] }; h.stage = s.stage(h); return h;
+    var h = { kind: 'food', food: of(FOOD, a[1]), prepped: !!a[2], done: num(a[3], 0, 9), plated: !!a[4] }; h.stage = s.stage(h); if (a[5]) h.flipped = true; if (a[6]) h.n = int(a[6], 1, 3); return h;
   }
 
   function pack(s) {
     return {
       w: [r(s.time), r(s.fire), r(s.burning), r(s.wind), r(s.blow), s.plates], n: [STATES.indexOf(s.state), s.score, s.fed, s.hungry, s.perfect, s.convoy, s.trash],
       b: s.bear ? [BEAR.indexOf(s.bear.state), r(s.bear.t), r(s.bear.x), r(s.bear.y), s.bear.hit] : 0,
-      g: s.grill.map(function (g) { return g ? [FOOD.indexOf(g.food), r(g.done)] : 0; }), f: s.sparks.map(function (x) { return [PLACES.indexOf(x.at), r(x.t)]; }),
+      u: s.buggy ? [s.buggy.side, r(s.buggy.t), r(s.buggy.x), s.buggy.hit] : 0,
+      g: s.grill.map(function (g) { return g ? [FOOD.indexOf(g.food), r(g.done), g.flipped ? 1 : 0, g.n || 0] : 0; }), f: s.sparks.map(function (x) { return [PLACES.indexOf(x.at), r(x.t)]; }),
       a: s.raccoons.map(function (x) { return [x.id, COON.indexOf(x.state), r(x.t), x.side, r(x.x), r(x.y), x.food ? FOOD.indexOf(x.food) : -1]; }),
       l: s.slots.map(function (x) { var t = x.truck; return [x.dirty, t ? [t.kind, t.convoy, TRUCK.indexOf(t.state), r(t.t), r(t.wait), r(t.patience), t.orders.map(function (o) { return [FOOD.indexOf(o.food), DONE.indexOf(o.done)]; })] : 0]; }),
       q: s.queue.slice(0, 3).map(function (t) { return [t.kind, t.orders.map(function (o) { return FOOD.indexOf(o.food); })]; }),
@@ -47,7 +48,8 @@ window.KITCHEN_CREW = (function () {
     o.time = num(w[0], 0, 1e5); o.fire = num(w[1], 0, 105); o.burning = num(w[2], 0, 500); o.wind = num(w[3], -1, 1); o.blow = num(w[4], -1, 1); o.plates = int(w[5], 0, 20);
     o.state = of(STATES, n[0]); o.score = int(n[1], 0, 1e6); o.fed = int(n[2], 0, 99); o.hungry = int(n[3], 0, SIM.STRIKES); o.perfect = int(n[4], 0, 999); o.convoy = int(n[5], -1, COLS - 1); o.trash = int(n[6], 0, SIM.TRASH);
     o.bear = m.b ? { state: of(BEAR, m.b[0]), t: num(m.b[1], 0, 99), x: num(m.b[2], 0, map.w + 3), y: num(m.b[3], 0, map.h), hit: int(m.b[4], 0, 15) } : null;
-    o.grill = [0, 1, 2, 3].map(function (i) { var g = arr(m.g, 4)[i]; if (!g) return null; g = { food: of(FOOD, g[0]), done: num(g[1], 0, 9), was: '' }; g.was = s.stage(g); return g; });
+    o.grill = [0, 1, 2, 3].map(function (i) { var g = arr(m.g, 4)[i]; if (!g) return null; var more = g; g = { food: of(FOOD, g[0]), done: num(g[1], 0, 9), was: '' }; if (more[2]) g.flipped = true; if (more[3]) g.n = int(more[3], 1, 3); g.was = s.stage(g); return g; });
+    o.buggy = m.u ? { side: m.u[0] < 0 ? -1 : 1, t: num(m.u[1], 0, 99), x: num(m.u[2], -4, map.w + 4), hit: int(m.u[3], 0, 15) } : null;
     o.sparks = arr(m.f, 6).map(function (x) { return { at: of(PLACES, x[0]), t: num(x[1], 0, 60) }; });
     o.raccoons = arr(m.a, 5).map(function (x) { return { id: int(x[0], 0, 1e6), state: of(COON, x[1]), t: num(x[2], 0, 99), side: x[3] < 0 ? -1 : 1, x: num(x[4], -3, map.w + 3), y: num(x[5], 0, map.h), food: x[6] >= 0 ? of(FOOD, x[6]) : null }; });
     var slots = arr(m.l, 4); if (slots.length !== s.slots.length) throw new Error('wrong places');
@@ -64,7 +66,7 @@ window.KITCHEN_CREW = (function () {
   }
 
   // Things that happened, for the sounds and words on a guest's screen
-  var EVENTS = 'call parked arrive honk put grab drop cleared took early spat caught washed chopped prepped no ready burnt scraped toss serve fed convoy hungry stoke low wind eyes spark stamped shoo stolen end emptied bear tipped raid swat'.split(' ');
+  var EVENTS = 'call parked arrive honk put grab drop cleared took early spat caught washed chopped prepped no ready burnt scraped toss serve fed convoy hungry stoke low wind eyes spark stamped shoo stolen end emptied bear tipped raid swat flip buggy crash fresh'.split(' ');
   function events(list) {
     return arr(list || [], 40).filter(function (e) { return e && EVENTS.indexOf(e.type) >= 0; }).map(function (e) {
       var o = { type: e.type };

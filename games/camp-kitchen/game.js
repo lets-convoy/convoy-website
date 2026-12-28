@@ -94,7 +94,7 @@
     var won = s.state === 'won', points = s.score, b = best(), record = points > b; if (record) END.keep('best-' + crew, points);
     confirmed = Math.max(confirmed, points); stats('end', won ? 'won' : 'lost'); END.show({ score: points, record: record, fed: s.fed, total: s.total, crew: crew, marks: marks.slice() });
     var words = (won ? '' : 'Five trucks left hungry, and the rest drove on by.\n') + s.fed + ' of ' + s.total + ' trucks fed, ' + s.perfect + (s.perfect === 1 ? ' dish' : ' dishes') + ' just right.\nYou scored ' + points.toLocaleString() + '.' + (record ? ' That’s your best yet!' : ' Your best is ' + b.toLocaleString() + '.');
-    show(won ? (s.hungry ? 'Kitchen’s closed' : 'Everyone’s fed') : 'Word got around', words,
+    show(won ? (s.fed < s.total ? 'Kitchen’s closed' : 'Everyone’s fed') : 'Word got around', words,
       net ? { again: 'Back to the crew', leave: 'Leave game' } : two ? { again: 'Cook again', leave: 'Menu' } : { again: 'Cook alone', helper: 'With a helper', together: 'Play together', games: true }, 'over');
   }
   // Phones get the whole screen. A mouse needs no such thing.
@@ -117,6 +117,7 @@
 
   // One line at a time, the first time it matters. Short, so each fits on one row.
   var TIPS = {
+    steak: 'Flip each steak when the arrow shows', cold: 'Cold up here. Keep the logs coming', buggy: 'Side-by-side! Get off its tracks', chili: 'One pot of chili fills three bowls', dark: 'Lights out. A big fire lights the camp', fresh: 'Fresh start! Nobody’s left hungry now',
     start: 'Tap the sausages, then a burner', ready: 'It’s cooked! Tap it, then the truck', jeep: 'Jeeps are in a hurry. Feed them first', wagon: 'Wagons wait longer, but order two dishes',
     wood: 'The fire’s low. Chop wood, then feed it', corn: 'Corn needs shucking before the grill', trout: 'For trout, tap the creek and catch one', plates: 'Dirty plates! Pick them up and wash them',
     raccoon: 'A raccoon! Tap it to chase it off', wind: 'Wind! Raw food cooks faster on the side it blows to',
@@ -141,7 +142,11 @@
     var L = D.where(), fire = D.point(s, { type: 'fire' });
     s.events.splice(0).forEach(function (e) {
       var spot = e.spot != null ? D.point(s, { type: 'grill', i: e.spot }) : null, truck = e.slot != null ? D.point(s, { type: 'truck', i: e.slot }) : null, t = e.type;
-      if (t === 'call') { stats('reach', { level: e.convoy + 1 }); if (e.convoy) { pop(e.name + ' convoy', { x: L.x, y: L.road - 10 }, PLAIN); SOUND.arrive(); } if (e.convoy === 1) tip('wagon'); if (e.convoy === 2) tip('corn'); if (e.convoy === 4) tip('trout'); }
+      if (t === 'call') { stats('reach', { level: e.convoy + 1 }); if (e.convoy) { pop('Level ' + (e.convoy + 1) + ': ' + e.name, { x: L.x, y: L.road - 10 }, PLAIN); SOUND.arrive(); } var up = e.convoy - SIM.FRESH; if (up >= 0) tip(['steak', 'cold', '', 'chili', 'dark'][up] || 'steak'); if (e.convoy === 1) tip('wagon'); if (e.convoy === 2) tip('corn'); if (e.convoy === 4) tip('trout'); }
+      else if (t === 'fresh') { tips = []; tipFor = 0; tip('fresh'); }
+      else if (t === 'flip') { SOUND.put(); puff(spot, 4, PLAIN); }
+      else if (t === 'buggy') { SOUND.buggy(); tip('buggy'); }
+      else if (t === 'crash') { SOUND.bang(); ui.shake = 1; var down = s.cooks[e.cook]; pop('Oof!', D.point(s, { type: 'walk', x: down.x, y: down.y }), BAD); }
       else if (t === 'parked') { if (e.kind === 0) { pop(SIM.TRUCKS[0].mood, truck); tip('jeep'); } }
       else if (t === 'honk') { SOUND.honk(e.kind); nagIn = 2; }
       else if (t === 'put') { SOUND.put(); puff(spot, 3, PLAIN); }
@@ -184,7 +189,8 @@
     ui.mine.forEach(function (n) {
       var h = s.cooks[n] && s.cooks[n].hand; if (!h || state !== 'playing') return;
       if (h.kind === 'log') to.push({ type: 'fire' }); else if (h.kind === 'dirty') to.push({ type: 'wash' }); else if (!h.prepped) to.push({ type: 'board' });
-      else if (h.plated) s.slots.forEach(function (_, i) { if (s.wants(i, h.food)) to.push({ type: 'truck', i: i }); }); else s.grill.forEach(function (g, i) { if (!g) to.push({ type: 'grill', i: i }); });
+      if (h.kind !== 'food') return; // Already pointed at
+      if (h.plated) s.slots.forEach(function (_, i) { if (s.wants(i, h.food)) to.push({ type: 'truck', i: i }); }); else s.grill.forEach(function (g, i) { if (!g) to.push({ type: 'grill', i: i }); });
       // Cooked food that nobody wants, and nowhere to put it down
       if (h.kind === 'food' && h.prepped && !to.length) to.push({ type: 'trash' });
     });
@@ -228,7 +234,7 @@
   function letGo() { held = {}; sticks = []; if (state === 'playing') ui.mine.forEach(function (n) { if (s.cooks[n] && s.cooks[n].drive) steer(n); }); }
   // Space does the job at the nearest thing within reach
   function use(n) {
-    var c = s.cooks[n], m = SIM.MAPS[s.map], best = null, least = 1.5, all = Object.keys(m.places).map(function (n) { return { type: n }; });
+    var c = s.cooks[n], m = SIM.MAPS[s.map], best = null, least = 1.5, all = Object.keys(m.places).filter(function (n) { return (n !== 'steak' && n !== 'chili') || s.menu().indexOf(n) >= 0; }).map(function (n) { return { type: n }; });
     s.slots.forEach(function (_, i) { all.push({ type: 'truck', i: i }); }); for (var i = 0; i < SIM.SPOTS; i++) all.push({ type: 'grill', i: i }); s.raccoons.forEach(function (r) { if (r.state !== 'running') all.push({ type: 'raccoon', id: r.id }); });
     all.forEach(function (t) {
       var p = s.stand(t, c), d = Math.hypot(p.x - c.x, p.y - c.y); if (t.type === 'raccoon') d -= 0.8;
@@ -312,7 +318,7 @@
   END = window.CONVOY_END.create({
     name: 'Camp Kitchen', folder: 'camp-kitchen', icon: '🍳', box: $('share'),
     // One square for each truck that came: green got everything just right, yellow was fed, black left hungry
-    lines: function (run) { var rows = ['']; run.marks.forEach(function (m, i) { if (i && i % 12 === 0) rows.push(''); rows[rows.length - 1] += ['⬛', '🟨', '🟩'][m]; }); return [run.fed + ' of ' + run.total + ' trucks fed' + (run.crew > 1 ? ', ' + run.crew + ' cooks' : '')].concat(rows); },
+    lines: function (run) { var rows = ['']; run.marks.forEach(function (m, i) { if (i && i % 13 === 0) rows.push(''); rows[rows.length - 1] += ['⬛', '🟨', '🟩'][m]; }); return [run.fed + ' of ' + run.total + ' trucks fed' + (run.crew > 1 ? ', ' + run.crew + ' cooks' : '')].concat(rows); },
     marks: function (run) { return run.marks.map(function (m) { return ['#66737C', '#E0A23A', '#6F9A5B'][m]; }); }, scene: photo
   });
   // The picture shows the busiest moment of the evening, not the empty camp at the end of it.
@@ -339,7 +345,7 @@
   function places() { var mine = room.mine(); if (mine.length && String(mine) !== String(ui.mine)) { ui.mine = mine; label(crew); sticks = []; } }
 
   room = window.CONVOY_ROOM({
-    game: 'camp-kitchen', name: 'Camp Kitchen', version: 6, most: 4, box: $('room'), go: $('again'), colors: COLORS, computers: 'computer cook', place: 'cook', here: function () { SOUND.wake(); here(); }, couch: couch,
+    game: 'camp-kitchen', name: 'Camp Kitchen', version: 7, most: 4, box: $('room'), go: $('again'), colors: COLORS, computers: 'computer cook', place: 'cook', here: function () { SOUND.wake(); here(); }, couch: couch,
     show: function (v) {
       SOUND.wake(); if (state === 'playing' || state === 'paused') stats('end', 'left'); END.drop(); net = null; two = false;
       if (state !== 'lobby') idle(); state = 'lobby'; show(v.title, v.note, { again: v.start && 'Start', leave: v.back }, v.part || 'room');

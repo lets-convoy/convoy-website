@@ -30,6 +30,10 @@ const G = () => window.KITCHEN_GAME;
   // Nonsense from a guest changes nothing and breaks nothing
   await one.evaluate(() => { const run = KITCHEN_GAME.room.run; [{ t: 'do', run, o: 'x' }, { t: 'do', run, o: [null, 7, { n: 'a' }, { n: 1e12, to: [1, 0] }, { n: 900, to: [99, 1] }, { n: 901, go: ['a', {}] }, { n: 902, to: [1, 1e9] }] }, { t: 'look', wide: '<b>' }, { t: 'toString' }, { t: 's' }].forEach(m => KITCHEN_GAME.room.send(m)); }); await wait(500);
   check(await host.evaluate(() => KITCHEN_GAME.state() === 'playing' && KITCHEN_GAME.sim().cooks.every(c => isFinite(c.x) && isFinite(c.y))), 'nonsense from a guest is ignored');
+  // What's new up high gets to guests too
+  await host.evaluate(() => { const s = KITCHEN_GAME.sim(); s.grill[0] = { food: 'steak', done: 0.6, was: 'raw', flipped: true }; s.grill[1] = { food: 'chili', done: 1.1, was: 'ready', n: 2 }; s.buggy = { side: -1, t: 0, x: -1.4, hit: 0 }; });
+  await until(one, () => { const s = KITCHEN_GAME.sim(), g = s.grill; return !!g[0] && g[0].flipped === true && !!g[1] && g[1].n === 2 && !!s.buggy; }, 'a guest sees a flipped steak, the bowls left in the pot and a side-by-side');
+  await host.evaluate(() => { const s = KITCHEN_GAME.sim(); s.grill[0] = s.grill[1] = null; s.buggy = null; });
   one.expected = two.expected = true;
   await host.evaluate(() => { const run = KITCHEN_GAME.room.run; [{ t: 's', run }, { t: 's', run, w: [], n: [], g: [], f: [], a: [], l: [], q: [], c: [] }, { t: 's', run, w: 5 }, { t: 'lobby2' }].forEach(m => KITCHEN_GAME.room.send(m)); }); await wait(300);
   check(await two.evaluate(() => KITCHEN_GAME.state() === 'playing' && KITCHEN_GAME.sim().cooks.length === 4), 'nonsense from a host is ignored'); one.expected = two.expected = false;

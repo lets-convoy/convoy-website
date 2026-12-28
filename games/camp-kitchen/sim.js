@@ -9,8 +9,18 @@ window.KITCHEN_SIM = (function () {
     sausage: { name: 'Sausages', cook: 7, keep: 1, points: 60, from: 'sausage' },
     beans: { name: 'Beans', cook: 11, keep: 0.9, points: 80, from: 'beans' },
     corn: { name: 'Corn', cook: 8, keep: 0.85, points: 100, from: 'corn', prep: true },
-    trout: { name: 'Trout', cook: 6, keep: 0.8, points: 120, from: 'creek' }
+    trout: { name: 'Trout', cook: 6, keep: 0.8, points: 120, from: 'creek' },
+    // flip: has to be turned over halfway, or it burns on that side
+    steak: { name: 'Steaks', cook: 12, keep: 0.8, points: 140, from: 'steak', flip: true },
+    // bowls: one pot on one burner, served out a bowl at a time
+    chili: { name: 'Chili', cook: 15, keep: 1.4, points: 90, from: 'chili', bowls: 3 }
   };
+  // A steak can be flipped from here, and burns if it's still not turned by late
+  var FLIP = { from: 0.45, late: 0.85 };
+  // Side-by-sides cut through camp. warn: seconds of headlights before they set off. down: how long a cook they hit lies there.
+  var BUGGY = { warn: 2.2, speed: 8, wide: 0.95, deep: 0.45, down: 1.5 };
+  // The level where the high country starts, and trucks that left hungry before it are forgotten
+  var FRESH = 8;
   var CRATES = ['sausage', 'beans', 'corn'];
   // The most the wind adds to how fast raw food cooks, at the end of the grill it blows to. It fades to nothing by the third spot.
   var BONUS = 0.5;
@@ -35,7 +45,8 @@ window.KITCHEN_SIM = (function () {
 
   // One evening. Every convoy is one of each truck. gap: seconds before a free place fills. patience: how long they wait, compared with the table above.
   // first happens soon after it arrives. every: seconds between more trouble after that.
-  var S = 'sausage', B = 'beans', C = 'corn', T = 'trout';
+  // burn: how much faster the fire burns down. buggy: seconds between side-by-sides. theme: the country around camp, in draw.js.
+  var S = 'sausage', B = 'beans', C = 'corn', T = 'trout', K = 'steak', H = 'chili';
   var EVENING = [
     { name: 'Black Bear', foods: [S], gap: 3.5, patience: 1.7 },
     { name: 'Hells Gate', foods: [S, B], gap: 3, patience: 1.4 },
@@ -44,17 +55,26 @@ window.KITCHEN_SIM = (function () {
     { name: 'Mosquito', foods: [T, S, C], gap: 1.6, patience: 1.1, first: 'wind', every: 15 },
     { name: 'Moab Rim', foods: [T, C, B], gap: 1.2, patience: 1.05, first: 'raccoon', every: 12 },
     { name: 'Fordyce', foods: [T, B, C, S], gap: 0.9, patience: 1, first: 'wind', every: 10 },
-    { name: 'Rubicon', foods: [T, C, B, S], gap: 0.6, patience: 0.95, first: 'wind', every: 8 }
+    { name: 'Rubicon', foods: [T, C, B, S], gap: 0.6, patience: 0.95, first: 'wind', every: 8 },
+    // The high country. Each level brings one new thing.
+    { name: 'Engineer Pass', foods: [K, S, B], gap: 2, patience: 1.25, every: 14, theme: 'aspen' },
+    { name: 'Ophir Pass', foods: [K, B, C], gap: 1.6, patience: 1.15, first: 'raccoon', every: 13, burn: 1.6, theme: 'snow' },
+    { name: 'Poison Spider', foods: [C, T, S, K], gap: 1.4, patience: 1.15, first: 'raccoon', every: 13, buggy: 9, theme: 'redrock' },
+    { name: 'Holy Cross', foods: [H, K, S, C], gap: 1.2, patience: 1.15, first: 'wind', every: 11, theme: 'pines' },
+    { name: 'Pritchett Canyon', foods: [H, K, T, C], gap: 0.8, patience: 1.1, first: 'wind', every: 10, burn: 1.25, buggy: 13, theme: 'dark' }
   ];
 
   // Where everything is, for upright and sideways screens. at: the thing. stand: where a cook works at it. Only the fire is in the way.
+  // lane: where side-by-sides drive, clear of everywhere a cook stands to work
   var MAPS = {
-    tall: { w: 10, h: 12, road: 3, fire: { x: 5, y: 6, wide: 1.52 }, slots: { 3: [1.7, 5, 8.3], 4: [1.3, 3.77, 6.23, 8.7] }, serve: 3.75, places: {
+    tall: { w: 10, h: 12, road: 3, lane: 8.65, fire: { x: 5, y: 6, wide: 1.52 }, slots: { 3: [1.7, 5, 8.3], 4: [1.3, 3.77, 6.23, 8.7] }, serve: 3.75, places: {
       board: { at: [0.95, 7.0], stand: [1.05, 7.75] }, trash: { at: [9.05, 6.9], stand: [8.95, 7.75] }, wood: { at: [1.2, 9.5], stand: [2.4, 9.5] }, wash: { at: [8.8, 9.3], stand: [7.6, 9.4] },
-      sausage: { at: [1.2, 11.5], stand: [1.4, 10.7] }, beans: { at: [3.5, 11.5], stand: [3.5, 10.6] }, corn: { at: [5.8, 11.5], stand: [5.8, 10.6] }, creek: { at: [8.6, 11.5], stand: [7.9, 10.7] } } },
-    wide: { w: 17, h: 8, road: 2.75, fire: { x: 8.5, y: 5, wide: 1.52 }, slots: { 3: [4.7, 8.5, 12.3], 4: [3.4, 6.8, 10.2, 13.6] }, serve: 3.5, places: {
+      sausage: { at: [1.2, 11.5], stand: [1.4, 10.7] }, beans: { at: [3.5, 11.5], stand: [3.5, 10.6] }, corn: { at: [5.8, 11.5], stand: [5.8, 10.6] }, creek: { at: [8.6, 11.5], stand: [7.9, 10.7] },
+      steak: { at: [3.7, 9.55], stand: [4.55, 9.65] }, chili: { at: [6.3, 9.55], stand: [5.45, 9.65] } } },
+    wide: { w: 17, h: 8, road: 2.75, lane: 6.25, rare: 1.7, fire: { x: 8.5, y: 5, wide: 1.52 }, slots: { 3: [4.7, 8.5, 12.3], 4: [3.4, 6.8, 10.2, 13.6] }, serve: 3.5, places: {
       board: { at: [3.2, 5.2], stand: [4.2, 5.4] }, trash: { at: [12.8, 4.9], stand: [12.6, 5.7] }, wood: { at: [1.6, 6.9], stand: [2.8, 6.9] }, wash: { at: [15.2, 5.0], stand: [14.1, 5.2] },
-      sausage: { at: [5.0, 7.5], stand: [5.1, 6.75] }, beans: { at: [7.4, 7.5], stand: [7.4, 6.75] }, corn: { at: [9.8, 7.5], stand: [9.8, 6.75] }, creek: { at: [14.2, 7.3], stand: [13.1, 6.9] } } }
+      sausage: { at: [5.0, 7.5], stand: [5.1, 6.75] }, beans: { at: [7.4, 7.5], stand: [7.4, 6.75] }, corn: { at: [9.8, 7.5], stand: [9.8, 6.75] }, creek: { at: [14.2, 7.3], stand: [13.1, 6.9] },
+      steak: { at: [12.0, 7.5], stand: [12.0, 6.75] }, chili: { at: [1.1, 4.95], stand: [1.95, 5.3] } } }
   };
   var BURNS = ['board', 'wood', 'sausage', 'beans', 'corn']; // What sparks can land on
 
@@ -65,7 +85,7 @@ window.KITCHEN_SIM = (function () {
     options = options || {};
     this.seed = seed >>> 0 || 1; this.time = 0; this.state = 'playing'; this.events = [];
     this.crew = clamp(options.cooks || 1, 1, 4); this.map = MAPS[options.map] ? options.map : 'tall';
-    this.fire = 70; this.burning = 0; this.wind = 0; this.blow = 0;
+    this.fire = 70; this.burning = 0; this.wind = 0; this.blow = 0; this.buggy = null; this.buggyIn = 0;
     this.grill = [null, null, null, null]; this.trash = 0; this.bear = null; this.sparks = []; this.sparkIn = 5; this.raccoons = []; this.ids = 1;
     this.plates = PLATES + (this.crew > 2 ? 2 : 0);
     this.score = 0; this.fed = 0; this.hungry = 0; this.perfect = 0; this.convoy = -1; this.due = []; this.trouble = 0;
@@ -95,7 +115,7 @@ window.KITCHEN_SIM = (function () {
         var k = TRUCKS[kind], many = n === 0 ? 1 : k.dishes, orders = [];
         // Everything the convoy is there to show gets ordered once before anything repeats
         while (orders.length < many) orders.push({ food: foods.length ? foods.shift() : self.pick(e.foods), done: '' });
-        var wait = k.wait * e.patience * PATIENCE[self.crew];
+        var wait = k.wait * e.patience * PATIENCE[self.crew] * (n >= FRESH && self.crew > 2 ? 1.15 : 1); // A big crew gets in its own way up there
         list.push({ kind: kind, convoy: n, orders: orders, wait: wait, patience: wait, state: 'arriving', t: 0, warned: false });
       });
     });
@@ -104,6 +124,8 @@ window.KITCHEN_SIM = (function () {
 
   // Every spot cooks the same. How fast is up to the fire alone.
   P.heat = function () { return this.fire < 6 ? 0 : clamp(this.fire / 62, 0.25, 1.6); };
+  // Is there a steak here that wants turning?
+  P.unflipped = function (i) { var g = this.grill[i]; return !!g && !!FOODS[g.food].flip && !g.flipped && g.done >= FLIP.from && g.done < FLIP.late; };
   // How much faster the wind cooks a spot. It only ever helps.
   P.boost = function (spot) { var end = this.wind > 0 ? SPOTS - 1 : 0; return Math.abs(this.wind) * BONUS * clamp(1 - Math.abs(spot - end) / 2, 0, 1); };
   P.stage = function (item) {
@@ -178,6 +200,8 @@ window.KITCHEN_SIM = (function () {
       if (!h || h.kind !== 'dirty') return no('Bring dirty plates here');
       return { time: WORK.wash * h.n, run: function () { self.plates += h.n; c.hand = null; self.say('washed', { n: h.n }); } };
     }
+    // Flipping takes one hand, so it works whatever else is in the other
+    if (t.type === 'grill' && this.unflipped(t.i)) return { time: 0, run: function () { self.grill[t.i].flipped = true; self.say('flip', { spot: t.i }); } };
     // Food can't go in the fire at all: tap the flames with some and it goes on a burner. Unwanted food goes in the trash.
     if (t.type === 'fire' && h && h.kind === 'food') {
       var spot = t.i != null ? t.i : clamp(Math.round((c.x - MAPS[this.map].fire.x) / MAPS[this.map].fire.wide + 1.5), 0, SPOTS - 1);
@@ -207,15 +231,17 @@ window.KITCHEN_SIM = (function () {
         if (h.kind !== 'food') return no('Hands full'); if (!h.prepped) return no('Shuck it first'); 
         var i = t.i; if (item) this.grill.forEach(function (g, n) { if (!g && (self.grill[i] || Math.abs(n - t.i) < Math.abs(i - t.i))) i = n; }); // Taken? The nearest free spot, then.
         if (this.grill[i]) return no('Grill’s full');
-        return { time: 0, run: function () { if (h.plated) self.plates++; self.grill[i] = { food: h.food, done: h.done, was: '' }; self.grill[i].was = self.stage(self.grill[i]); c.hand = null; self.say('put', { spot: i, food: h.food }); } };
+        return { time: 0, run: function () { if (h.plated) self.plates++; self.grill[i] = { food: h.food, done: h.done, was: '' }; if (FOODS[h.food].flip) self.grill[i].flipped = !!h.flipped; if (FOODS[h.food].bowls) self.grill[i].n = h.plated ? 1 : h.n || FOODS[h.food].bowls; self.grill[i].was = self.stage(self.grill[i]); c.hand = null; self.say('put', { spot: i, food: h.food }); } };
       }
       if (!item) return no('');
       var stage = this.stage(item);
       if (stage === 'burnt') return { time: WORK.scrape, run: function () { self.grill[t.i] = null; self.say('scraped', { spot: t.i }); } };
       if (stage !== 'raw' && !this.plates) return no('No clean plates');
       return { time: 0, run: function () { // It comes off as it is, cooked or not
-        var raw = stage === 'raw'; self.grill[t.i] = null; if (!raw) self.plates--;
+        var raw = stage === 'raw'; if (!raw) self.plates--;
+        if (raw || !item.n || --item.n <= 0) self.grill[t.i] = null; // A pot stays on until its last bowl
         c.hand = { kind: 'food', food: item.food, prepped: true, done: raw ? item.done * COOLS : item.done, plated: !raw, stage: stage };
+        if (item.flipped) c.hand.flipped = true; if (raw && item.n) c.hand.n = item.n;
         self.say(raw ? 'early' : 'took', { spot: t.i });
       } };
     }
@@ -280,6 +306,7 @@ window.KITCHEN_SIM = (function () {
   // ---------- Time ----------
 
   P.cause = function (what) {
+    if (what === 'buggy' && !this.buggy) { var from = this.random() < 0.5 ? -1 : 1; this.buggy = { side: from, t: 0, x: from < 0 ? -1.4 : MAPS[this.map].w + 1.4, hit: 0 }; this.say('buggy'); }
     if (what === 'wind') { this.blow = (this.blow > 0 ? -1 : this.blow < 0 ? 1 : this.random() < 0.5 ? -1 : 1) * (0.7 + this.random() * 0.3); this.say('wind'); }
     if (what === 'raccoon' && this.raccoons.length < 2 + (this.crew > 2)) { var side = this.random() < 0.5 ? -1 : 1, m = MAPS[this.map]; this.raccoons.push({ id: this.ids++, state: 'eyes', t: 0, side: side, x: side < 0 ? 0.35 : m.w - 0.35, y: m.fire.y + 2.1, food: null }); this.say('eyes'); }
   };
@@ -296,7 +323,7 @@ window.KITCHEN_SIM = (function () {
       if (!t) {
         if (self.follow || !self.queue.length || (slot.wait -= dt) > 0) return;
         t = slot.truck = self.queue.shift(); self.say('arrive', { slot: i, kind: t.kind });
-        if (t.convoy > self.convoy) { self.convoy = t.convoy; var e = EVENING[t.convoy]; if (e.first) self.due.push({ left: 3, what: e.first }); self.trouble = e.every || 0; self.say('call', { name: e.name, convoy: t.convoy }); }
+        if (t.convoy > self.convoy) { self.convoy = t.convoy; var e = EVENING[t.convoy]; if (e.first) self.due.push({ left: 3, what: e.first }); self.trouble = e.every || 0; self.buggyIn = e.buggy ? 4 : 0; self.say('call', { name: e.name, convoy: t.convoy }); if (t.convoy === FRESH) { self.hungry = 0; self.say('fresh'); } }
         return;
       }
       t.t += dt;
@@ -318,6 +345,8 @@ window.KITCHEN_SIM = (function () {
     // Trouble
     this.due = this.due.filter(function (d) { if ((d.left -= dt) > 0) return true; self.cause(d.what); return false; });
     if (!this.follow && this.trouble > 0 && (this.trouble -= dt) <= 0) { this.trouble = EVENING[this.convoy].every * (0.8 + this.random() * 0.4) / (0.8 + (this.crew - 1) * 0.5); this.cause(this.pick(['raccoon', 'wind'])); }
+    if (!this.follow && this.buggyIn > 0 && !this.buggy && (this.buggyIn -= dt) <= 0) { this.buggyIn = EVENING[this.convoy].buggy * (m.rare || 1) * (0.8 + this.random() * 0.4); this.cause('buggy'); }
+    if (this.buggy) this.tear(dt);
     this.wind += clamp(this.blow - this.wind, -dt * 0.5, dt * 0.5);
     // A strong wind throws sparks, and a fire left alone spreads
     if (SPARKS && !this.follow && Math.abs(this.wind) > 0.6 && this.fire > 30 && (this.sparkIn -= dt) <= 0) { this.sparkIn = 11 / (1 + (this.crew - 1) * 0.4); this.light(); }
@@ -325,12 +354,14 @@ window.KITCHEN_SIM = (function () {
 
     // The fire burns down, and logs build it back up
     var add = Math.min(this.burning, dt * 24), was = this.fire; this.burning -= add;
-    this.fire = clamp(this.fire + add - 1.9 * dt, 0, 105);
+    this.fire = clamp(this.fire + add - 1.9 * (EVENING[Math.max(0, this.convoy)].burn || 1) * dt, 0, 105);
     if (was >= 32 && this.fire < 32) this.say('low');
 
     this.grill.forEach(function (g, i) {
       if (!g) return;
-      g.done += self.heat(i) * (g.done < 1 ? 1 + self.boost(i) : 1) * dt / FOODS[g.food].cook; var now = self.stage(g);
+      g.done += self.heat(i) * (g.done < 1 ? 1 + self.boost(i) : 1) * dt / FOODS[g.food].cook;
+      if (FOODS[g.food].flip && !g.flipped && g.done >= FLIP.late && g.done < 1) g.done = 1 + FOODS[g.food].keep; // Never turned, so it's black underneath
+      var now = self.stage(g);
       if (now !== g.was) { g.was = now; if (now === 'ready' || now === 'burnt') self.say(now, { spot: i, food: g.food }); }
     });
 
@@ -366,10 +397,24 @@ window.KITCHEN_SIM = (function () {
       self.say('swat', { cook: i });
     });
   };
+  // A side-by-side tearing through camp: headlights first, then it flattens any cook on its tracks and scares off raccoons
+  P.tear = function (dt) {
+    var b = this.buggy, m = MAPS[this.map], self = this; b.t += dt; if (b.t < BUGGY.warn) return;
+    b.x -= b.side * BUGGY.speed * dt;
+    if (b.x < -2 || b.x > m.w + 2) { this.buggy = null; return; }
+    function under(p) { return Math.abs(p.x - b.x) < BUGGY.wide && Math.abs(p.y - m.lane) < BUGGY.deep; }
+    this.cooks.forEach(function (c, i) {
+      if (b.hit >> i & 1 || c.down > 0 || !under(c)) return;
+      b.hit |= 1 << i; c.down = BUGGY.down; c.plan = []; c.work = 0;
+      if (c.hand && c.hand.kind === 'food') { if (c.hand.plated) self.plates++; c.hand = null; }
+      self.say('crash', { cook: i });
+    });
+    this.raccoons.forEach(function (r) { if (r.state === 'creeping' && under(r)) { r.state = 'running'; r.t = 0; } });
+  };
   P.light = function () {
     var self = this, free = BURNS.filter(function (b) { return !self.spark(b); });
     if (this.sparks.length < 2 + (this.crew > 1) && free.length) { var at = this.pick(free); this.sparks.push({ at: at, t: 0 }); this.say('spark', { at: at }); }
   };
 
-  return { Sim: Sim, STEP: STEP, SPOTS: SPOTS, STRIKES: STRIKES, TRASH: TRASH, BEAR: BEAR, FOODS: FOODS, CRATES: CRATES, WORK: WORK, TRUCKS: TRUCKS, EVENING: EVENING, MAPS: MAPS };
+  return { FLIP: FLIP, BUGGY: BUGGY, FRESH: FRESH, Sim: Sim, STEP: STEP, SPOTS: SPOTS, STRIKES: STRIKES, TRASH: TRASH, BEAR: BEAR, FOODS: FOODS, CRATES: CRATES, WORK: WORK, TRUCKS: TRUCKS, EVENING: EVENING, MAPS: MAPS };
 })();
