@@ -1,7 +1,7 @@
 // Rockfall: input, screens and the frame loop. The rules are in sim.js, the pictures in draw.js.
 (function () {
   'use strict';
-  var SIM = window.ROCKFALL, SOUND = window.ROCKFALL_SOUND, PAD = window.CONVOY_PAD, $ = function (id) { return document.getElementById(id); };
+  var SIM = window.ROCKFALL, DAILY = window.ROCKFALL_DAILY, SCORES = window.CONVOY_SCORES, SOUND = window.ROCKFALL_SOUND, PAD = window.CONVOY_PAD, $ = function (id) { return document.getElementById(id); };
   var root = $('game'), canvas = $('view'), mini = $('mini'), touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
   var D = window.ROCKFALL_DRAW.create(canvas, { keep: true }), END = null, room = null;
   var COLORS = ['#A9672F', '#3C5361', '#E0A23A', '#A3352A'], NAMES = ['Rust', 'Slate', 'Ochre', 'Red'];
@@ -23,9 +23,23 @@
   var memory = {};
   function load(k, or) { if (k in memory) return memory[k]; try { var v = JSON.parse(localStorage.getItem('rockfall-' + k)); if (v !== null) return (memory[k] = v); } catch (e) {} return or; }
   function save(k, v) { memory[k] = v; try { localStorage.setItem('rockfall-' + k, JSON.stringify(v)); } catch (e) {} }
-  function best(id) { return +load('best-' + id, 0) || 0; }
-  function mapNo(id) { return SIM.ORDER.indexOf(id) + 1; }
+  function best(id) { var d = DAILY.dateOf(id); return d ? kept(d).best : +load('best-' + id, 0) || 0; }
+  function mapNo(id) { return DAILY.dateOf(id) ? SIM.ORDER.length + 1 : SIM.ORDER.indexOf(id) + 1; }
   function guest() { return !!net && !room.hosting; }
+
+  // ---------- Today's Mountain ----------
+
+  // day: the date on the menu. picked: what today was when it was chosen, to notice midnight. counted: which of today's tries is rolling, or 0
+  var day = DAILY.today(), picked = day, counted = 0;
+  // What this browser remembers of a day. n: tries used. best: the most damage
+  function kept(date) { var all = load('days', {}), d = all && all[date] || {}; return { n: Math.max(0, Math.min(DAILY.TRIES, d.n | 0)), best: d.best > 0 ? +d.best : 0 }; }
+  function keep(date, what) { var all = Object.assign({}, load('days', {})); all[date] = Object.assign(kept(date), what); save('days', all); }
+  function left(date) { return date === DAILY.today() ? DAILY.TRIES - kept(date).n : 0; }
+  function tries(n) { return n === 1 ? '1 try left' : (n || 'No') + ' tries left'; }
+  function when(date) { return new Date(date + 'T00:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }); }
+  function toDay(date) { day = date; picked = DAILY.today(); return DAILY.add(date); }
+  // Only a solo roll on today's mountain counts
+  function counts() { return !net && many === 1 && left(DAILY.dateOf(map)) > 0; }
 
   // ---------- Screens ----------
 
@@ -37,12 +51,28 @@
     $('results').hidden = !o.results; $('share').hidden = !o.share; $('keys').hidden = !!o.share; document.querySelector('#panel .pad').hidden = !!o.share;
     root.classList.toggle('menu', !!o.menu); $('hud').hidden = !!o.menu; $('pause').hidden = state !== 'playing'; $('touch').hidden = !(touch.matches && state === 'playing'); $('tip').hidden = true; if (state !== 'paused') unmark(); root.classList.remove('flying');
   }
-  function chosen() { [].forEach.call($('maps').children, function (b) { b.setAttribute('aria-checked', b.dataset.map === map); b.querySelector('small').textContent = best(b.dataset.map) ? 'Best ' + money(best(b.dataset.map)) : 'Not yet rolled'; }); [].forEach.call($('players').querySelectorAll('button'), function (b) { b.setAttribute('aria-checked', +b.textContent === many); }); }
+  function chosen() {
+    var date = DAILY.dateOf(map), today = DAILY.today();
+    [].forEach.call($('maps').children, function (b) {
+      var daily = b.dataset.map === 'daily', id = daily ? DAILY.add(date || today) : b.dataset.map, words = best(id) ? 'Best ' + money(best(id)) : 'Not yet rolled';
+      b.setAttribute('aria-checked', daily ? !!date : b.dataset.map === map);
+      if (daily) { var d = date || today; b.firstChild.textContent = d === today ? 'Today’s Mountain' : when(d) + '’s mountain'; words = SIM.MAPS[id].name + ' · ' + (d === today && left(d) ? tries(left(d)) : best(id) ? words : 'for fun'); }
+      b.querySelector('small').textContent = words;
+    });
+    // Other days, and the day's high scores
+    var table = !!(SCORES && window.CONVOY_SERVER && window.CONVOY_SERVER.on), past = today > DAILY.FIRST;
+    $('days').hidden = $('maps').hidden || !date || !(table || past);
+    $('day-back').hidden = $('day-on').hidden = $('day-name').hidden = !past; $('day-scores').hidden = !table;
+    if (date) { $('day-back').disabled = date <= DAILY.FIRST; $('day-on').disabled = date >= today; text($('day-name'), when(date)); }
+    [].forEach.call($('players').querySelectorAll('button'), function (b) { b.setAttribute('aria-checked', +b.textContent === many); }); }
   function pick(id) {
-    map = id; save('map', id); chosen();
-    if (state === 'menu' || state === 'lobby') { show(id); if (state === 'menu') text($('note'), intro()); }
+    map = id === 'daily' ? toDay(DAILY.today()) : id; save('map', id); chosen();
+    if (state === 'menu' || state === 'lobby') { show(map); if (state === 'menu') text($('note'), intro()); }
   }
-  function intro() { return SIM.MAPS[map].about + ' Side by sides keep tearing up the mountain. You get one boulder. Aim it, let go, then steer it down and start an avalanche that catches every group.'; }
+  function intro() {
+    var date = DAILY.dateOf(map);
+    if (date) return SIM.MAPS[map].name + ', ' + when(date) + '. ' + (date === DAILY.today() ? 'A new mountain every day, and your first three solo rolls go for the high scores. ' : 'A past day, just for fun. ') + 'Aim, let go, then steer your one boulder into every group.';
+    return SIM.MAPS[map].about + ' Side by sides keep tearing up the mountain. You get one boulder. Aim it, let go, then steer it down and start an avalanche that catches every group.'; }
   // The mountain behind the menu, with the traffic going about
   function show(id) { if (!D) return; D.map(id); s = SIM.create(id); D.reset(); view = null; }
   function menu() {
@@ -51,6 +81,7 @@
     panel('Rockfall', intro(), { menu: true, maps: true, players: true, again: 'Roll', together: true, games: true });
     if (!D) { text($('note'), 'This game needs WebGL, which this browser doesn’t have or has turned off.'); $('again').hidden = $('together').hidden = true; }
   }
+  function turnDay(by) { map = toDay(DAILY.date(DAILY.count(DAILY.dateOf(map)) + by)); chosen(); if (state === 'menu' || state === 'lobby') { show(map); if (state === 'menu') text($('note'), intro()); } }
   // Who's online, what the lobby says
   function lobby(v) {
     state = 'lobby'; if (!s || s.map !== map || s.phase !== 'aim') show(map); chosen();
@@ -61,16 +92,23 @@
   // Online, whether the boulder on screen is this device's to aim and steer
   function mine() { return !net || net.show === net.me; }
   function rolling() { return mine() ? 'Your turn' : 'Watching ' + NAMES[net.show]; }
-  // The high score table takes the run that's about to be rolled here
-  function record() { var sim = s; END.start({ board: 'rockfall-' + map, read: function () { return sim.score; } }); }
+  // The high score table takes the run that's about to be rolled here. A day's mountain waits for the let go, so looking costs no try
+  function record() { var sim = s; if (DAILY.dateOf(map)) END.start(); else END.start({ board: 'rockfall-' + map, read: function () { return sim.score; } }); }
+  // Today's boulder is away: that's one of the tries
+  function spend() {
+    var date = DAILY.dateOf(map), sim = s; if (!date || !counts()) return;
+    counted = DAILY.TRIES + 1 - left(date); keep(date, { n: counted });
+    if (END) END.start({ board: 'rockfall-daily-' + date, attempt: counted, read: function () { return sim.score; } });
+  }
 
   function begin(id) {
-    state = 'playing'; map = id; show(id); owed = 0; last = 0; moment = null; drag = null; aimed = null; told = {}; floats = []; shot = null; queue = []; $('floats').textContent = ''; pressed.go = false;
+    state = 'playing'; map = id; show(id); counted = 0; owed = 0; last = 0; moment = null; drag = null; aimed = null; told = {}; floats = []; shot = null; queue = []; $('floats').textContent = ''; pressed.go = false;
     $('room').hidden = true; panel('', '', {}); $('panel').hidden = true; $('pause').hidden = false; $('touch').hidden = !touch.matches;
     var players = net ? net.people : many;
-    stats('start', { level: mapNo(id), map: id, players: players });
+    stats('start', { level: mapNo(id), map: DAILY.dateOf(id) ? 'daily' : id, players: players });
     if (net) stats('event', 'played-online', { players: players });
     if (END) { if (many > 1 && !net) END.start(); else if (mine()) record(); else END.drop(); }
+    var scores = $('scores-open'); if (scores) scores.hidden = true; // The last roll's, which this one may not replace
     text($('who'), net ? rolling() : many > 1 ? NAMES[turn] + '’s turn' : '');
     canvas.focus({ preventScroll: true }); hud(); drawMini(); preview();
   }
@@ -120,21 +158,23 @@
     if (state === 'handover') { begin(map); return; }
     if (state === 'paused') { resume(); return; }
     if (state === 'preview') { ready(); return; }
+    // Midnight went by with the menu up: show the new mountain before rolling it
+    if (DAILY.dateOf(map) && day === picked && picked !== DAILY.today()) { map = toDay(DAILY.today()); menu(); return; }
     turn = 0; results = []; begin(map);
   }
   function fullScreen() { var el = document.documentElement; if (touch.matches && el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(function () {}); }
   function pause() {
     if (state !== 'playing') return; state = 'paused'; SOUND.quiet(); release();
-    panel('Paused', net ? (mine() ? 'Your turn is skipped if you’re away for 20 seconds.' : 'The others carry on without you.') : '', { again: 'Keep rolling', restart: !net, leave: net ? 'Leave game' : 'Menu', volume: true });
+    panel('Paused', net ? (mine() ? 'Your turn is skipped if you’re away for 20 seconds.' : 'The others carry on without you.') : counted ? 'This try is used, even if you leave or start over.' : '', { again: 'Keep rolling', restart: !net, leave: net ? 'Leave game' : 'Menu', volume: true });
   }
   function resume() { if (state !== 'paused') return; state = 'playing'; last = 0; $('panel').hidden = true; $('pause').hidden = false; $('touch').hidden = !touch.matches; canvas.focus({ preventScroll: true }); }
 
   // A run is over: the score is in, and whoever's next gets the mountain
   function finish() {
-    var got = { score: s.score, wrecked: s.wrecked, total: s.total, combo: s.best }, hits = s.hits, was = best(map), record = got.score > was && (many === 1 || !!net);
-    if (record) save('best-' + map, got.score);
+    var got = { score: s.score, wrecked: s.wrecked, total: s.total, combo: s.best }, hits = s.hits, was = best(map), record = got.score > was && (many === 1 || !!net), date = DAILY.dateOf(map);
+    if (record) { if (date) keep(date, { best: got.score }); else save('best-' + map, got.score); }
     stats('end', 'won', { wrecked: Math.min(10, Math.floor(got.wrecked / s.total * 10)) * 10 }); SOUND.done(); SOUND.quiet(); release(); overAt = performance.now();
-    var note = 'You caught ' + hits + ' of ' + s.crossings + ' groups and wrecked ' + mine.wrecked + ' of ' + mine.total + ' side by sides.' + (s.found ? ' You found their hidden camp.' : '');
+    var note = 'You caught ' + hits + ' of ' + s.crossings + ' groups and wrecked ' + got.wrecked + ' of ' + got.total + ' side by sides.' + (s.found ? ' You found their hidden camp.' : '');
     if (net) { net.got = got; net.record = record; net.scores[net.me] = { score: got.score, wrecked: got.wrecked, done: true }; say('You got ' + money(got.score), 4); }
     else if (many > 1) {
       results[turn] = got; turn++;
@@ -145,7 +185,8 @@
       if (END) END.show({ score: results[order[0]].score, wrecked: results[order[0]].wrecked, total: got.total, map: map, record: false });
     } else {
       state = 'over';
-      panel(money(got.score) + (record ? '!' : ''), note + (record ? ' A new best.' : ''), { again: 'Roll again', leave: 'Menu', maps: true, games: true, share: !!END }); chosen();
+      var more = date ? left(date) : 0, after = !date || date !== DAILY.today() ? '' : counted ? ' ' + tries(more) + ' today.' : ' Just for fun, so it isn’t on the table.';
+      panel(money(got.score) + (record ? '!' : ''), note + (record ? ' A new best.' : '') + after, { again: date && more ? 'Try again' : 'Roll again', leave: 'Menu', maps: true, games: true, share: !!END }); chosen();
       if (END) END.show({ score: got.score, wrecked: got.wrecked, total: got.total, map: map, record: record });
     }
   }
@@ -243,6 +284,7 @@
       var p = tally({ score: m.score, wrecked: m.wrecked, done: m.done }); if (p) net.scores[n] = p;
       return;
     }
+    if (m.t === 'all' && typeof m.map === 'string' && DAILY.dateOf(m.map)) DAILY.add(DAILY.dateOf(m.map));
     if (m.t !== 'all' || !SIM.MAPS.hasOwnProperty(m.map) || !(m.you > 0 && m.you < 4) || !Array.isArray(m.scores)) return;
     var people = Math.max(2, Math.min(4, Math.floor(m.people) || 2)), of = num(m.of, 0, people - 1), up = num(m.turn, 0, people);
     if (of === null || up === null || of % 1 || up % 1) return;
@@ -320,7 +362,7 @@
       else if (e.type === 'loose') once('loose', 'Avalanche! Every rock you hit sets off more');
       else if (e.type === 'clack') SOUND.clack(e.hard);
       else if (e.type === 'thud') SOUND.thud(e.hard);
-      else if (e.type === 'go') { SOUND.go(); $('tip').hidden = true; }
+      else if (e.type === 'go') { SOUND.go(); $('tip').hidden = true; spend(); }
       else if (e.type === 'hit') { float(e.x, e.y + 5, e.z, e.n + ' of ' + s.crossings + ' groups', true); watch(e); }
       else if (e.type === 'sweep') { SOUND.full(); say('Every group! Clean sweep, +' + money(SIM.LINE.sweep), 4); }
       else if (e.type === 'secret') { say((mine() ? 'You' : NAMES[net.show]) + ' found their hidden camp!', 3); if (e.x !== undefined) watch(e); }
@@ -469,18 +511,25 @@
   [].forEach.call(document.querySelectorAll('button'), function (b) { b.addEventListener('mousedown', function (e) { e.preventDefault(); }); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) { if (!net) pause(); SOUND.quiet(); release(); } else last = 0; });
 
-  SIM.ORDER.forEach(function (id) { var b = document.createElement('button'); b.type = 'button'; b.dataset.map = id; b.setAttribute('role', 'radio'); b.appendChild(document.createTextNode(SIM.MAPS[id].name)); b.appendChild(document.createElement('small')); b.addEventListener('click', function () { SOUND.wake(); pick(id); }); b.addEventListener('mousedown', function (e) { e.preventDefault(); }); $('maps').appendChild(b); });
+  $('day-back').addEventListener('click', function () { SOUND.wake(); turnDay(-1); });
+  $('day-on').addEventListener('click', function () { SOUND.wake(); turnDay(1); });
+  $('day-scores').addEventListener('click', function () { SOUND.wake(); SCORES.look('rockfall-daily-' + DAILY.dateOf(map)); });
+  ['daily'].concat(SIM.ORDER).forEach(function (id) { var b = document.createElement('button'); b.type = 'button'; b.dataset.map = id; b.setAttribute('role', 'radio'); b.appendChild(document.createTextNode(id === 'daily' ? 'Today’s Mountain' : SIM.MAPS[id].name)); b.appendChild(document.createElement('small')); b.addEventListener('click', function () { SOUND.wake(); pick(id); }); b.addEventListener('mousedown', function (e) { e.preventDefault(); }); $('maps').appendChild(b); });
   [1, 2, 3, 4].forEach(function (n) { var b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('role', 'radio'); b.addEventListener('click', function () { SOUND.wake(); many = n; chosen(); }); b.addEventListener('mousedown', function (e) { e.preventDefault(); }); $('players').appendChild(b); });
   root.classList.toggle('touching', touch.matches);
 
   if (window.CONVOY_END) END = window.CONVOY_END.create({
     name: 'Rockfall', folder: 'rockfall', icon: '🪨', box: $('share'),
-    lines: function (run) { var k = Math.min(8, Math.ceil(run.wrecked / 10)); return [run.wrecked + ' of ' + run.total + ' side by sides off ' + SIM.MAPS[run.map].name, Array(k + 1).join('💥') + Array(9 - k).join('⬜')]; },
+    link: function (run) { var d = DAILY.dateOf(run.map); return d ? '?day=' + d : ''; },
+    lines: function (run) { var k = Math.min(8, Math.ceil(run.wrecked / 10)), d = DAILY.dateOf(run.map); return [run.wrecked + ' of ' + run.total + ' side by sides off ' + SIM.MAPS[run.map].name + (d ? ', ' + when(d) : ''), Array(k + 1).join('💥') + Array(9 - k).join('⬜')]; },
     scene: function () { return moment && moment.picture || snap(); }
   });
-  map = SIM.MAPS.hasOwnProperty(load('map')) ? load('map') : 'ophir';
+  map = load('map') === 'daily' ? toDay(DAILY.today()) : SIM.MAPS.hasOwnProperty(load('map')) ? load('map') : 'ophir';
+  // A shared link opens its day
+  var asked = /[?&]day=(\d{4}-\d\d-\d\d)/.exec(location.search);
+  if (asked && DAILY.real(asked[1])) map = toDay(asked[1]);
   if (window.CONVOY_ROOM) room = window.CONVOY_ROOM({
-    game: 'rockfall', name: 'Rockfall', version: 7, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
+    game: 'rockfall', name: 'Rockfall', version: 8, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
     show: function (v) { if (v.part === 'lobby' || v.part === 'choose' || v.title) { if (state === 'preview' || state === 'playing' || state === 'paused') stats('end', 'left'); if (!room.hosting || v.part === 'lobby') net = null; lobby(v); } },
     message: hear, took: function (n) { if (net && net.scores[n]) { if (n > net.turn) net.scores[n].done = false; net.heard[n] = 0; } }, left: gone, away: function () {},
     hostAway: function () { say('The host’s page is in the background', 4); },

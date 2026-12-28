@@ -60,6 +60,12 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
 #maps button small { display: block; font-size: 0.9375rem; font-weight: 500; }
 #maps button[aria-checked="true"], #players button[aria-checked="true"] { background: var(--night); color: var(--cream); }
 #players button { min-width: 44px; padding: 0; background: var(--pale); color: var(--night); box-shadow: inset 0 0 0 2px var(--night); }
+/* Today's takes a row to itself */
+#maps button[data-map="daily"] { flex-basis: 100%; }
+#days { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.55rem; margin-top: 0.55rem; }
+#days button { display: inline-grid; place-items: center; min-width: 44px; padding-inline: 0.7rem; }
+#days button:disabled { opacity: 0.35; cursor: default; }
+#day-name { min-width: 4.5rem; font-weight: 700; }
 #results { list-style: none; margin-top: 0.7rem; display: grid; gap: 0.25rem; justify-content: center; font-weight: 700; font-size: 1.25rem; }
 #share #recap { flex-basis: 100%; white-space: pre-line; }
 #share button { background: var(--night); color: var(--cream); }
@@ -84,7 +90,8 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
   h1 { font-size: 1.75rem; }
   .actions, #maps, #players, #share { margin-top: 0.4rem; }
   #maps button small, #keys, .pad { display: none; }
-  #maps { gap: 0.35rem; } #maps button { flex: 1 1 17%; padding: 0.2rem 0.25rem; font-size: 0.9375rem; }
+  #maps { gap: 0.35rem; } #maps button, #maps button[data-map="daily"] { flex: 1 1 30%; padding: 0.2rem 0.25rem; font-size: 0.9375rem; }
+  #days { margin-top: 0.35rem; gap: 0.35rem; }
   #damage b { font-size: 1.5rem; }
   #others { top: calc(var(--top) + 6.6rem); }
   #mini { width: 96px; top: calc(var(--top) + 3.4rem); }
@@ -92,7 +99,11 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
   #touch button { width: 68px; height: 68px; } #touch #t-go { width: 80px; height: 80px; } #t-right { left: calc(var(--left) + 80px); }
   .touching #tip { bottom: calc(var(--bottom) + 0.25rem); left: 50%; transform: translateX(-50%); max-width: calc(100% - 340px); font-size: 1rem; }
 }
+/* A sideways phone has no room on the end screen for the mountains too. Menu has them */
+@media (max-height: 420px) { #game:not(.menu) #panel :is(#maps, #days) { display: none; } }
 /* The count wraps before it reaches the buttons */
 @media (max-width: 360px) { #damage span { max-width: 8.5rem; } }
+/* If a small screen still can't fit it all, Roll stays put and the rest scrolls behind it */
+@media (max-height: 620px) { .menu #panel .actions { position: sticky; bottom: -0.6rem; z-index: 1; margin-inline: -0.2rem; padding: 0.35rem 0.2rem 0.6rem; background: var(--cream); } }
 /* The smallest phones go without the bests under each name */
 @media (max-height: 620px) and (max-width: 360px) { #maps button small { display: none; } #panel #note { font-size: 1rem; } }

@@ -187,7 +187,7 @@ Every game sends anonymous counts to our own stats server, so we can see where r
 1. Load `../../assets/stats.js` in `index.html`, before the game's own files.
 2. Copy the small `stats()` helper from the README into `game.js`, and check its name isn't taken there.
 3. Call `start` when play begins, `reach` at each new level, and `end` when it's won, lost or left for the menu. Decide what a level is: the steps a player would say they got to.
-4. Leave closing the page, restarting, timing and Share to `stats.js`. It counts Share by the ids `share-text` and `share-picture`, so keep those.
+4. Leave closing the page, restarting, timing, Share and the game's name to `stats.js`. It counts Share by the ids `share-text` and `share-picture`, so keep those.
 5. Add the game to the README's table of levels, and a line for it to `GAMES` in `assets/tests/stats-games.js`. That test fails for any game in `games.js` that isn't counted.
 
 - Don't count menus, demos behind the menu, or a guest rejoining the same online game.
