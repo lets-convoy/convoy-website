@@ -60,6 +60,12 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
 #maps button small { display: block; font-size: 0.9375rem; font-weight: 500; }
 #maps button[aria-checked="true"], #players button[aria-checked="true"] { background: var(--night); color: var(--cream); }
 #players button { min-width: 44px; padding: 0; background: var(--pale); color: var(--night); box-shadow: inset 0 0 0 2px var(--night); }
+/* Today's takes a row to itself */
+#maps button[data-map="daily"] { flex-basis: 100%; }
+#days { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.55rem; margin-top: 0.55rem; }
+#days button { display: inline-grid; place-items: center; min-width: 44px; padding-inline: 0.7rem; }
+#days button:disabled { opacity: 0.35; cursor: default; }
+#day-name { min-width: 4.5rem; font-weight: 700; }
 #results { list-style: none; margin-top: 0.7rem; display: grid; gap: 0.25rem; justify-content: center; font-weight: 700; font-size: 1.25rem; }
 #share #recap { flex-basis: 100%; white-space: pre-line; }
 #share button { background: var(--night); color: var(--cream); }
