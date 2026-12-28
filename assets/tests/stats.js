@@ -77,15 +77,15 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     await p.goto(SITE + 'privacy.html'); await p.click('#opt-out'); await p.goto(game); await p.waitForTimeout(500); check(p.asked > asked, 'until it’s pressed again'); quiet(p, 'choosing');
   }
 
-  // Where people press on the front page. Off, unless a test turns it on.
+  // Where people press on the front page, with it off and on.
   async function heatmap() {
     var wait = 2500, said = function (p) { return p.locator('#heatmap').isVisible(); }, tap = async function (p) { await p.mouse.click(5, 300); await p.mouse.wheel(0, 5000); await p.waitForTimeout(wait); };
-    var p = await open(SITE); await tap(p); await p.goto(SITE + 'privacy.html'); await p.waitForTimeout(300);
-    check(!p.heat.length && !await said(p), 'heatmaps are off: nothing is sent, and the privacy page doesn’t mention them'); quiet(p, 'heatmaps off');
-    p = await open(SITE + '?from=ABCDEF#join-ABCDEF', { heatmap: 1 }); await tap(p); await p.keyboard.press('Tab');
+    var p = await open(SITE, { heatmap: 0 }); await tap(p); await p.goto(SITE + 'privacy.html'); await p.waitForTimeout(300);
+    check(!p.heat.length && !await said(p), 'with heatmaps off, nothing is sent, and the privacy page doesn’t mention them'); quiet(p, 'heatmaps off');
+    p = await open(SITE + '?from=ABCDEF#join-ABCDEF', {}); await tap(p); await p.keyboard.press('Tab');
     await p.goto(game); await p.waitForTimeout(500); var n = p.heat.length, all = [].concat.apply([], p.heat.map(function (h) { return h.body.payload.events; }));
     var press = all.filter(function (e) { return e.type === 'click'; }), far = all.filter(function (e) { return e.type === 'scroll'; });
-    check(press.length === 1 && press[0].x === 5 && press[0].y === 300 && far.length && far[far.length - 1].scrollPct > 50, 'turned on, it sends the press and how far down: ' + JSON.stringify(all));
+    check(press.length === 1 && press[0].x === 5 && press[0].y === 300 && far.length && far[far.length - 1].scrollPct > 50, 'as the site is, it sends the press and how far down: ' + JSON.stringify(all));
     check(all.every(function (e) { return e.url === '/'; }) && !/join|ABCDEF/i.test(p.heat.map(function (h) { return h.raw; }).join()), 'with no join code');
     await tap(p); await p.goto(SITE + 'privacy.html'); await p.waitForTimeout(300);
     check(p.heat.length === n, 'never from a game'); check(await said(p), 'and the privacy page says so');

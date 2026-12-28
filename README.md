@@ -126,7 +126,7 @@ On top of page views, games send these events. Use the same names in every game,
 
 Every event also carries `input`: `touch`, `keyboard` or `controller`, and `game`: its name, such as `Hold the Pass`. `stats.js` works the name out from the folder, so games don't send it. Umami's funnels need it, because they can't tell which page an event came from. Pages that count levels their own way have their own names: `Trail Crew (long)` and `Supply Line (together)`. Games that Trail Crew opens in a frame are `Convoy (in Trail Crew)` and so on, carry `inside`: `trail-crew`, and don't count as visits. Events from before the end of December 2026 have no `game`.
 
-**Heatmaps are ready but off.** `HEATMAP` at the top of `stats.js` is the share of front page visits that send where people press and how far they scroll. It does nothing until it's above 0 and heatmaps are on for the website in Umami. `privacy.html` then says so by itself. Ask the owner first. We don't use Umami's own recorder: it sends whole addresses, join codes included. Its replays also leave a game's canvas blank, so they would show an empty box where the game is.
+**Heatmaps are of the front page only.** `HEATMAP` at the top of `stats.js` is the share of its visits that send where people press and how far they scroll: 1 is all of them, 0 turns it off. Heatmaps also have to be on for the website in Umami. `privacy.html` says so by itself while it's above 0. Ask the owner before recording anything more. We don't use Umami's own recorder: it sends whole addresses, join codes included. Its replays also leave a game's canvas blank, so they would show an empty box where the game is.
 
 What a level is, and what else `run-ended` says:
 

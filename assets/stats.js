@@ -11,7 +11,7 @@ window.CONVOY_STATS = (function () {
   var HOME = 'letsconvoy.dev', SERVER = 'https://stats.letsconvoy.dev';
   var WEBSITE = '9ab020ef-3cf2-44b4-8de1-20a7002b0a3c'; // The website ID from Umami. It isn't secret. If it's empty, nothing is counted.
   var OPT_OUT = 'umami.disabled'; // Umami's own name for it, so its script obeys it too.
-  var HEATMAP = 0; // Off. The share of front page visits, 0 to 1, that send where people press and how far they scroll. It also has to be on in Umami. privacy.html says so by itself when it's above 0.
+  var HEATMAP = 1; // The share of front page visits, 0 to 1, that send where people press and how far they scroll. 0 is off. It also has to be on in Umami. privacy.html says so by itself when it's above 0.
   var waiting = [], ready = false;
   // Trail Crew opens the other games in a frame, as short levels. They're marked, and aren't counted as visits, or they'd look like someone choosing that game.
   var inside = window.parent !== window && /[?&]crew=/.test(location.search) ? 'trail-crew' : undefined;
