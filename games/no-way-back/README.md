@@ -192,13 +192,15 @@ With less motion set, there are no speed lines, shaking or buzzing.
 
 ## Tests
 
-`drive.js` and `campaign.js` are plain Node. The rest need Playwright.
+**`node games/no-way-back/tests/all.js` runs everything**, several at once, and leaves out whatever passed before with the same files. Add `--all` to run it all, which you should do before a release, or names to run only those, such as `all.js play online`. It closes any browser a test leaves behind. How it works is in [`docs/shared-files.md`](../../docs/shared-files.md#fast-tests).
+
+A new test needs its line in `all.js`, or it won't be run. `drive.js`, `campaign.js` and `scores.js` with `PART=limits` are plain Node. The rest need Playwright, and `online.js` and `today-online.js` need `npm install peer`.
 
 - `drive.js`: checks every road, then races it with good, average, clumsy and lazy players. Run it after any change to `sim.js`, `stages.js` or `assets/3d/`. `STAGE=elephant` runs one stage, which is much quicker. `STAGE=mountains` checks only the rivers, jumps and hills: that everyone can cross them, and that they matter
 - `campaign.js`: the same checks for the campaign, and that it gets harder from leg to leg. `campaign.js poison` runs one stage and `campaign.js 3` one leg. All of it takes several minutes. `race.js` is what this and `drive.js` run on
 - `campaign-screens.js`: the campaign on the real page: opening stages, losing, the end, blocked storage, all 20 stages and every size
 - `same.js`: prints one line for each stage from a scripted race. If a line changes, so has the stage, and its high scores are no longer fair
-- `play.js`: plays a circuit on the real page at seven sizes, with keys and touches, and then every circuit from start to finish
+- `play.js`: plays a circuit on the real page at seven sizes, with keys and touches, and then every circuit from start to finish. `play.js [folder] phone` runs one size, and `play.js [folder] circuits` only the circuits
 - `online.js`: four devices race a whole circuit over real connections, with a slow phone, lost messages, nonsense, and people leaving, coming back and joining late. Add `DELAY=150` for a slow network. `online-lib.js` is what it runs on
 - `today.js`: Today's race on the real page with a pretend clock: tries, midnight, past days, bad links, blocked storage and every size
 - `today-online.js`: friends on a day's race, with a late joiner and reloads

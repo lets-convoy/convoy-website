@@ -16,7 +16,7 @@ const running = new Map();
 function look() { let all; try { all = table(); } catch (e) { return; } running.forEach((mine, pid) => { const family = new Set([pid].concat([...mine.keys()])); for (let n = -1; n !== family.size;) { n = family.size; all.forEach(p => { if (family.has(p.from)) family.add(p.pid); }); } all.forEach(p => { if (p.pid !== pid && family.has(p.pid) && !mine.has(p.pid)) mine.set(p.pid, p.what); }); }); }
 function sweep(pid) { const mine = running.get(pid); running.delete(pid); if (!mine || !mine.size) return 0; let left; try { left = table().filter(p => mine.get(p.pid) === p.what); } catch (e) { return 0; } left.forEach(p => { try { process.kill(p.pid, 'SIGKILL'); } catch (e) {} }); return left.length; }
 
-// tests: [{ name, run: [file, ...arguments], env, uses: [files and folders it depends on], alone: true for one that needs the computer to itself, size: rough seconds }]
+// tests: [{ name, run: [file, ...arguments], env, uses: [files and folders it depends on], alone: true for one that needs the computer to itself, needs: how many places it takes, for a page that has to keep up, size: rough seconds }]
 module.exports = async function (game, tests) {
   const JOBS = +process.env.JOBS || Math.max(2, Math.floor(os.cpus().length / 2)), store = path.join(os.tmpdir(), 'convoy-tests-' + game + '.json'), out = fs.mkdtempSync(path.join(os.tmpdir(), 'convoy-' + game + '-')), began = Date.now();
   let passed = {}; try { passed = JSON.parse(fs.readFileSync(store, 'utf8')); } catch (e) {}
@@ -39,7 +39,11 @@ module.exports = async function (game, tests) {
   const last = f => fs.readFileSync(f, 'utf8').trim().split('\n').pop().slice(0, 110);
   async function one(t) { const r = await go(t); if (r.code === 0) { keep(t); console.log('ok    ' + t.name.padEnd(22) + String(r.s).padStart(4) + ' s  ' + last(r.file)); } else { console.log('...   ' + t.name.padEnd(22) + String(r.s).padStart(4) + ' s  failed, will try again alone'); slow.push(t); } }
   // The longest first, so none is left running by itself at the end
-  const line = list.filter(t => !t.alone).sort((a, b) => (b.size || 10) - (a.size || 10)); await Promise.all(Array.from({ length: Math.min(JOBS, line.length) }, async () => { while (line.length) await one(line.shift()); }));
+  const line = list.filter(t => !t.alone).sort((a, b) => (b.size || 10) - (a.size || 10)); let free = JOBS;
+  await new Promise(done => { (function more() {
+    if (!line.length && free === JOBS) return done();
+    for (let i = 0; i < line.length; i++) { const t = line[i], need = Math.min(JOBS, t.needs || 1); if (need <= free) { line.splice(i--, 1); free -= need; one(t).then(() => { free += need; more(); }); } else break; }
+  })(); });
   for (const t of list.filter(t => t.alone)) await one(t);
   // A crowded computer can fail a timed test, so a failure gets one more go by itself. It's still named, because a test that often needs this is worth a look
   for (const t of slow) { const r = await go(t, true); if (r.code === 0) { keep(t); console.log('ok    ' + t.name.padEnd(22) + String(r.s).padStart(4) + ' s  only passed the second time, alone'); } else { failed.push(t); console.log('FAIL  ' + t.name + '\n' + fs.readFileSync(r.file, 'utf8').trim().split('\n').filter((l, i, a) => /FAIL|PROBLEM|rror/.test(l) || i > a.length - 6).slice(0, 25).map(l => '      ' + l.slice(0, 400)).join('\n')); } }
