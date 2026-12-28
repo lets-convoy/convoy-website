@@ -1,7 +1,7 @@
 // The rules of Rockfall, with no drawing and no page access, so scripts can play them.
-//   const s = ROCKFALL.create('imogene')
-//   ROCKFALL.step(s, { steer: -1 to 1, go: true once to let go, boom: true to slam down })   one step of DT seconds
-// There is no chance in it: the same input always gives the same run.
+//   const s = ROCKFALL.create('ophir')
+//   ROCKFALL.step(s, { turn: -1 to 1 to aim, aim: or the angle itself, go: true once to let go })   one step of DT seconds
+// It's bowling down a mountain: you only pick the direction. There is no chance in it: the same aim always gives the same run.
 // On the map x is right and -z is downhill. Distances are meters.
 window.ROCKFALL = (function () {
   'use strict';
@@ -9,20 +9,13 @@ window.ROCKFALL = (function () {
   // ---------- Tuning ----------
 
   var DT = 1 / 60, G = 9.8;
-  var BALL = {
-    r: 3.8,
-    speed: 40,    // how fast it goes if you neither push nor hold back
-    push: 12, brake: 14, // and what pushing adds and holding back takes off, m/s
-    steer: 36,    // how hard it can be leaned, m/s²
-    hit: 0.92     // the share of its speed it keeps after going through a side by side
-  };
-  // Over the lip of a ledge. Slam ends the flight early: that's how you choose where to land
-  var DROP = {
-    up: 8, boost: 1.12,        // how it kicks you off a lip, and how much faster you come out of the landing
-    steer: 20, fall: 28,       // how hard you can lean in the air, and gravity
-    slam: 70, reach: 21, soft: 13, // how fast a slam comes down, how far it reaches, and how far just landing does
-    blow: 17, direct: 3
-  };
+  var THROWS = 3; // boulders to a go
+  // aim: as far either side of straight down as you can point, in radians. After wait seconds it goes by itself
+  var AIM = { most: 0.55, turn: 0.45, wait: 30 };
+  var BALL = { r: 3.8, speed: 34 };
+  // Every rock that's moving, yours too. pull: how much of gravity the slope gives it. flat: what slows one that's run out.
+  // wake: how fast a hit has to be to start one, and kick: the least speed it starts with. That's what makes an avalanche
+  var ROCK = { pull: 0.75, flat: 14, wake: 6, kick: 19, spring: 0.6, hurt: 6, most: 44, fall: 24, };
   // fling: the light ones go further when they're hit
   var KINDS = {
     bike: { value: 8000, fling: 1.4 },
@@ -34,91 +27,78 @@ window.ROCKFALL = (function () {
   // Who's out today, in the order they line up. Every so often one's hauling gas
   var MIX = ['two', 'bike', 'four', 'atv', 'two', 'bike', 'atv', 'four'];
   var FUEL = { fuse: 0.7, reach: 13, speed: 17 };
-  var ROCK = { r: 2.4, wake: 5, give: 1.1, grip: 1.0, hurt: 6, most: 44, run: 60 };
   var TANK = { r: 2.2, reach: 20, speed: 21, worth: 30000 };
   var CRASH = { wide: 4.2, springy: 0.75, grip: 7, hard: 7, fresh: 1.0, links: 3 };
-  // Side by sides run nose to tail: hit one and it goes right down the line. next: seconds from one to the next
-  var LINE = { gap: 6.8, amp: 22, lane: 2.8, next: 0.09, reach: 10.5, sweep: 500000 };
-  // A rock slide. near: how close you have to pass the pile. hit: how close a rock comes to take one out. The rocks fan
-  // out wide across the way, set off one after another over spread seconds, and run past where they're aimed by up to over
-  var SLIDE = { rocks: 14, near: 9, hit: 4.4, wide: 10, spread: 0.7, over: 1.3, hop: 3 };
+  // Side by sides run nose to tail: hit one and it goes right down the line. spare: for each boulder you didn't need
+  var LINE = { gap: 6.8, lane: 2.8, next: 0.09, reach: 10.5, sweep: 500000, spare: 250000 };
+  var FUEL = { fuse: 0.7, reach: 13, speed: 17 };
   var COMBO = { time: 2.5, step: 0.2, most: 4 };
-  // The mountain is a staircase. ledge: how long each flat shelf is. face: how far the drop below its lip goes, and how steep
-  var HILL = { slope: 0.38, flat: 0.04, steep: 1.25, ledge: 34, face: 14 };
-  // Trees break, and crags don't. Either one knocks you off your line. side: how hard. keep: the speed you come out with
-  var TREE = { r: 1.7, side: 22, keep: 0.45, every: 6.5 }, CRAG = { r: 4, side: 22, keep: 0.5 };
-  var LIPS = [270, 100, -70, -240]; // the edge of each ledge, as z
-  var TOP = 420, WIDE = 80, BOTTOM = -372, AIM = { wait: 20 }; // where you start, how far across the mountain goes, and where the run ends
+  // A tree goes over when a rock hits it, and takes out what's under it. A crag doesn't move
+  var TREE = { r: 1.6, keep: 0.93, nudge: 3, tall: 10 }, CRAG = { r: 4.5, spring: 0.7 };
+  var HILL = { slope: 0.38, cross: 0.05, river: 3, width: 11 };
+  var TOP = 420, WIDE = 110, BOTTOM = -370;
 
   // ---------- The mountains ----------
-  // The side by sides run to a timetable. plan is the run it was drawn up for:
-  //   pace: [from z down, -1 hold back, 0 roll, 1 push]   line: [z, x] to pass through
-  //   beats: the groups, in the order you get to them. n: how many, v: how fast they go to and fro, from: which way they're going
-  //     by 'roll': on the ledge at z, on your way. by 'jump': you come down on them off the lip above, near z
-  //     by 'slide': hit the pile of rocks on your way at pile, and it slides to the spot `to`, taking `travel` seconds
-  // camp: the ones parked at the bottom. secret: some that aren't in the flyover
-  // gates: [z, half the gap] rows of trees, or crags: rows of rock, with a way through where the plan goes
-  // rocks: [z, how far off the line] loose boulders, which roll along with you once they're hit. tanks: [x, z] fuel drums
-  var LINE_X = [[420, 0], [350, -30], [287, 42], [198, -34], [160, -44], [117, -24], [28, 44], [-20, 38], [-53, -30], [-142, -46], [-185, -40], [-223, 0], [-312, 34], [-340, 28]];
-  var OTHER_X = [[420, 0], [350, 30], [287, -46], [198, 40], [160, 48], [117, 30], [28, -46], [-20, -42], [-53, 34], [-142, 48], [-185, 42], [-223, 0], [-312, -34], [-340, -30]];
+  // Each has a river down the middle, hills either side of it and whatever's lying about. Every x is measured from the river.
+  // river: how far it swings, and how long a bend. side: which side of it the trail runs
+  // hills: [x, z, radius, height]. nests: [x, z, rows] rocks stacked like bowling pins. woods: [x, z, radius, trees]. crags: [x, z]
+  // drag: what rolling takes off a rock, m/s². life: seconds a loose rock, and yours, roll before running out of puff
+  // groups: [x, z, how many, how fast, how far to and fro]. camp: the ones parked at the bottom. secret: some nobody mentions
   var MAPS = {
+    ophir: {
+      name: 'Ophir Pass', about: 'Loose talus everywhere. The best one to start on.', look: 'talus', river: [18, 120], side: -1, life: [10, 16], drag: 1.6,
+      hills: [[-55, 250, 26, 8], [58, 90, 30, 9], [-60, -90, 28, 8]],
+      nests: [[0, 360, 3], [-28, 290, 3], [30, 270, 3], [0, 190, 3], [-36, 110, 3], [34, 40, 3], [-8, -40, 3], [30, -150, 3], [-30, -200, 3]],
+      woods: [[62, 200, 18, 14], [-62, 20, 18, 14], [55, -250, 20, 16]], crags: [], tanks: [[-30, 232], [32, -92]],
+      groups: [[-33, 240, 6, 4, 8], [39, 205, 5, 4, 8], [-45, 60, 6, 5, 9], [36, -15, 5, 5, 9], [-39, -130, 6, 5, 9], [42, -215, 5, 5, 9]],
+      camp: [-6, -325, 10], secret: [68, 120, 5]
+    },
     imogene: {
-      name: 'Imogene Pass', about: 'Thick pine woods. Find the gaps.', look: 'alpine',
-      plan: { pace: [[999, 0], [350, 1], [270, 0], [180, -1], [100, 0], [0, 1], [-70, 0], [-180, -1], [-240, 0]], line: LINE_X },
-      beats: [{ by: 'roll', z: 287, n: 5, v: 8, from: 1 }, { by: 'jump', z: 198, n: 6, v: 9, from: -1 }, { by: 'slide', pile: 162, to: [52, 117], travel: 3.2, n: 5, v: 8, from: 1 },
-        { by: 'jump', z: 28, n: 6, v: 9, from: 1 }, { by: 'slide', pile: -16, to: [-52, -53], travel: 3.4, n: 5, v: 8, from: -1 }, { by: 'jump', z: -142, n: 6, v: 9, from: -1 },
-        { by: 'slide', pile: -188, to: [52, -262], travel: 7, n: 5, v: 8, from: 1 }],
-      camp: { x: 28, z: -340, n: 10 }, secret: { x: -66, z: 4, n: 6 },
-      gates: [[392, 13], [356, 11], [184, 11], [146, 10], [14, 11], [-28, 10], [-160, 10], [-202, 10]], crags: [],
-      rocks: [[370, 1], [330, -3], [180, 2], [0, -2], [-170, 3]], tanks: [[-40, 240], [42, 60], [-34, -110]]
+      name: 'Imogene Pass', about: 'Thick pine woods. Every trunk you flatten lands on something.', look: 'alpine', river: [26, 100], side: 1, life: [11, 18], drag: 1.4,
+      hills: [[-35, 300, 24, 9], [48, 150, 28, 11], [-52, 0, 30, 12], [32, -110, 24, 9], [-40, -240, 26, 10]],
+      nests: [[0, 350, 3], [-48, 240, 2], [20, 230, 3], [-18, 120, 3], [40, 30, 2], [0, -60, 3], [-46, -160, 2], [22, -200, 2]],
+      woods: [[-24, 262, 20, 18], [34, 196, 18, 16], [6, 74, 22, 20], [-38, -34, 20, 18], [30, -176, 22, 18], [-62, 170, 22, 20], [66, -20, 22, 20]],
+      crags: [[60, 290], [-66, 100]], tanks: [[38, 100], [-30, -120]],
+      groups: [[-42, 190, 6, 5, 10], [26, 135, 5, 5, 10], [-28, 55, 6, 6, 10], [46, -40, 5, 6, 10], [-36, -110, 6, 6, 10], [18, -255, 6, 6, 10]],
+      camp: [-10, -325, 10], secret: [-72, -200, 6]
     },
     blackbear: {
-      name: 'Black Bear Pass', about: 'Ledge after ledge, and rock that won’t budge.', look: 'snow',
-      plan: { pace: [[999, -1], [330, 1], [270, 0], [150, 1], [100, -1], [30, 0], [-70, 1], [-160, -1], [-250, 0]], line: OTHER_X },
-      beats: [{ by: 'roll', z: 287, n: 5, v: 9, from: -1 }, { by: 'jump', z: 198, n: 5, v: 10, from: 1 }, { by: 'roll', z: 117, n: 5, v: 10, from: -1 },
-        { by: 'jump', z: 28, n: 5, v: 10, from: -1 }, { by: 'roll', z: -53, n: 5, v: 10, from: 1 }, { by: 'jump', z: -142, n: 5, v: 11, from: 1 },
-        { by: 'slide', pile: -188, to: [-52, -262], travel: 7, n: 5, v: 9, from: -1 }],
-      camp: { x: -30, z: -340, n: 10 }, secret: { x: 68, z: 4, n: 6 },
-      gates: [[384, 12], [166, 10], [-164, 10]], crags: [[350, 11], [146, 10], [-10, 9], [-204, 10]],
-      rocks: [[380, -2], [320, 3], [10, -1]], tanks: [[40, 240], [-42, 60], [36, -110]]
-    },
-    ophir: {
-      name: 'Ophir Pass', about: 'Loose talus. Bring the whole hill down on them.', look: 'talus',
-      plan: { pace: [[999, 0], [390, -1], [300, 1], [200, -1], [100, 1], [20, -1], [-70, 1], [-150, 0], [-230, 1]], line: LINE_X },
-      beats: [{ by: 'roll', z: 287, n: 4, v: 10, from: 1 }, { by: 'slide', pile: 366, to: [52, 198], travel: 4.5, n: 4, v: 10, from: 1 }, { by: 'slide', pile: 162, to: [-52, 117], travel: 3.2, n: 4, v: 11, from: -1 },
-        { by: 'jump', z: 28, n: 5, v: 11, from: -1 }, { by: 'slide', pile: -16, to: [52, -53], travel: 3.4, n: 4, v: 11, from: 1 }, { by: 'jump', z: -142, n: 5, v: 11, from: 1 },
-        { by: 'slide', pile: -188, to: [-52, -262], travel: 7, n: 4, v: 10, from: -1 }],
-      camp: { x: 32, z: -340, n: 9 }, secret: { x: -68, z: -190, n: 6 },
-      gates: [[336, 12], [8, 10]], crags: [[396, 10], [180, 9], [-30, 9], [-164, 9]],
-      rocks: [[402, 3], [380, -4], [346, 2], [320, -2], [186, 3], [170, -3], [16, 2], [-10, -4], [-166, 3], [-200, -3]], tanks: [[-40, 240], [42, 60], [-34, -110], [30, -200]]
+      name: 'Black Bear Pass', about: 'Knuckled hills and solid crags. Nothing rolls straight.', look: 'snow', river: [34, 90], side: -1, life: [18, 26], drag: 1.1,
+      hills: [[20, 330, 22, 10], [-34, 220, 26, 13], [44, 160, 24, 12], [-6, 60, 22, 11], [-52, -20, 28, 13], [42, -80, 26, 12], [-24, -180, 24, 12], [50, -250, 24, 11]],
+      nests: [[-12, 370, 2], [24, 260, 2], [-44, 150, 2], [12, 110, 2], [46, 20, 2], [-20, -60, 2], [20, -150, 2]],
+      woods: [[-58, 290, 18, 12], [58, 230, 18, 14], [28, -10, 16, 12], [-56, -130, 20, 16], [8, -230, 18, 12]],
+      crags: [[0, 180], [-30, 290], [34, 80], [-40, 30], [6, -100], [46, -180]], tanks: [[-58, 180], [56, -140]],
+      groups: [[-48, 245, 5, 6, 10], [50, 120, 5, 7, 10], [-46, 40, 5, 7, 10], [22, -45, 5, 7, 11], [-50, -105, 5, 7, 11], [48, -210, 5, 7, 11]],
+      camp: [24, -325, 9], secret: [-70, -270, 5]
     }
   };
-  var ORDER = ['imogene', 'blackbear', 'ophir'];
+  var ORDER = ['ophir', 'imogene', 'blackbear']; // easiest first, as they are to drive
 
   // ---------- The ground ----------
 
   function smooth(k) { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }
-  // How steeply it falls at z
-  function steepness(z) {
-    for (var i = 0; i < LIPS.length; i++) { if (z >= LIPS[i] && z < LIPS[i] + HILL.ledge) return HILL.flat; if (z < LIPS[i] && z >= LIPS[i] - HILL.face) return HILL.steep; }
-    return z < BOTTOM + 40 ? 0.04 : z > TOP + 6 ? 0.55 : HILL.slope;
-  }
-  // Down the middle it's the staircase, in a wide valley. Far out, it's the real mountain's shape
+  function river(id, z) { var r = MAPS[id].river; return r[0] * Math.sin(z / r[1] * 1.3) + r[0] * 0.4 * Math.sin(z / r[1] * 3.1 + 1); }
+  // Where the trail runs: up on a shoulder, to one side of the river
+  function trail(id, z) { return river(id, z) + MAPS[id].side * (54 + 8 * Math.sin(z / 55)); }
+  // It falls all the way from the top to the run-out
+  function fall(z) { return z < BOTTOM ? HILL.slope * BOTTOM + 0.03 * (z - BOTTOM) : z > TOP + 8 ? HILL.slope * (TOP + 8) + 0.55 * (z - TOP - 8) : HILL.slope * z; }
   var grounds = {};
   function ground(id) {
     if (grounds[id]) return grounds[id];
-    var L = window.ROCKFALL_LAND[id], raw = atob(L.h), n = Math.round(2 * L.half / L.cell) + 1, h = new Float32Array(n * n), real = [], down = [0], mean = 0, i, j, k;
+    var L = window.ROCKFALL_LAND[id], raw = atob(L.h), n = Math.round(2 * L.half / L.cell) + 1, h = new Float32Array(n * n), real = [], mean = 0, map = MAPS[id], i, j, k;
     for (i = 0; i < n * n; i++) { real[i] = (raw.charCodeAt(i * 2) + raw.charCodeAt(i * 2 + 1) * 256) / 10; mean += real[i] / (n * n); }
-    for (i = 1; i <= 2 * L.half; i++) down[i] = down[i - 1] + steepness(i - L.half - 0.5);
+    // Peaks and spurs stand along both sides, none opposite another, so it's a mountain and not a trough
+    var peaks = [];
+    for (i = 0; i < 12; i++) { var side = i % 2 ? 1 : -1; peaks.push([side * (175 + (i * 47) % 60), 450 - i * 82, 55 + (i * 29) % 30, 40 + (i * 37) % 45]); }
+    var bump = function (x, z, p) { var d = ((x - p[0]) * (x - p[0]) + (z - p[1]) * (z - p[1])) / (p[2] * p[2]); return d > 4 ? 0 : p[3] * Math.exp(-d * 1.6); };
     for (j = 0; j < n; j++) for (k = 0; k < n; k++) {
-      var x = k * L.cell - L.half, z = j * L.cell - L.half, out = Math.abs(x) - WIDE - 10;
-      var sides = out > 0 ? Math.min(80, out * out * 0.02) : 0;
-      h[j * n + k] = down[z + L.half] - down[L.half] + sides + (real[j * n + k] - mean) * 0.3 * smooth(out / 90);
+      var x = k * L.cell - L.half, z = j * L.cell - L.half, dx = x - river(id, z), a = Math.abs(dx), out = smooth((a - 105) / 90);
+      var y = fall(z) + Math.min(a, 120) * HILL.cross + Math.max(0, a - 120) * 0.16 - HILL.river * Math.exp(-dx * dx / (HILL.width * HILL.width));
+      map.hills.forEach(function (q) { y += bump(dx, z, q); });
+      peaks.forEach(function (p) { y += bump(x, z, p); });
+      h[j * n + k] = y + (real[j * n + k] - mean) * (0.06 + 0.4 * out);
     }
-    var side = id === 'blackbear' ? 1 : -1, trail = [];
-    // The trail they should be on, winding down one side, out of the boulder's way
-    for (var tz = 400; tz >= -420; tz -= 20) trail.push([side * (104 + 14 * Math.sin(tz / 45)), tz]);
-    return (grounds[id] = { n: n, h: h, cell: L.cell, half: L.half, trail: path(trail), x: 0, z: 0 });
+    return (grounds[id] = { n: n, h: h, cell: L.cell, half: L.half, x: 0, z: 0 });
   }
   // The same two triangles for each square that are drawn, so nothing floats or sinks
   function height(g, x, z) {
@@ -139,203 +119,102 @@ window.ROCKFALL = (function () {
     var a = p.pts[i], b = p.pts[i + 1], k = (d - p.at[i]) / (p.at[i + 1] - p.at[i] || 1);
     out.i = i; out.x = a[0] + (b[0] - a[0]) * k; out.z = a[1] + (b[1] - a[1]) * k; out.head = Math.atan2(b[0] - a[0], -(b[1] - a[1])); return out;
   }
-  // Where the plan has you across the hill at z
-  function lineAt(list, z) {
-    var i = 0; while (i < list.length - 2 && z < list[i + 1][0]) i++;
-    var a = list[i], b = list[i + 1], k = Math.max(0, Math.min(1, (a[0] - z) / (a[0] - b[0])));
-    return a[1] + (b[1] - a[1]) * k;
-  }
-  // What to press, this step, to drive the plan. It's also what the flyover's times come from
-  function follow(s) {
-    var b = s.ball, plan = MAPS[s.map].plan, input = { steer: 0, speed: 0 };
-    if (s.phase === 'aim') { input.go = true; return input; }
-    plan.pace.forEach(function (e) { if (b.z <= e[0]) input.speed = e[1]; });
-    var want = (lineAt(plan.line, b.z - 14) - b.x) * 2.2;
-    if (want - b.vx > 1.5) input.steer = 1; else if (want - b.vx < -1.5) input.steer = -1;
-    return input;
-  }
-  var plans = {};
-  function timetable(id) {
-    if (plans[id]) return plans[id];
-    var map = MAPS[id], s = bare(id), path = [], landed = [], n = 0;
-    while (!s.over && n++ < 60 * 90) {
-      step(s, follow(s));
-      if (s.phase !== 'aim') path.push([s.ball.x, s.ball.y, s.ball.z, s.rt]);
-      s.events.forEach(function (e) { if (e.type === 'slam') landed.push({ x: e.x, z: e.z, t: s.rt }); });
-    }
-    function when(z) { var p = path.filter(function (q) { return q[2] <= z; })[0] || path[path.length - 1]; return { x: p[0], y: p[1], z: p[2], t: p[3] }; }
-    var beats = map.beats.map(function (beat) {
-      var at, pile = null;
-      if (beat.by === 'slide') { var p = when(beat.pile); pile = { x: p.x, y: p.y - BALL.r, z: p.z, t: p.t }; at = { x: beat.to[0], z: beat.to[1], t: p.t + beat.travel }; }
-      else if (beat.by === 'jump') at = landed.filter(function (q) { return Math.abs(q.z - beat.z) < 45; })[0];
-      if (!at) at = when(beat.z);
-      return { x: Math.max(-WIDE + LINE.amp, Math.min(WIDE - LINE.amp, at.x)), z: at.z, t: at.t, by: beat.by, pile: pile, travel: beat.travel, n: beat.n, v: beat.v, from: beat.from };
-    });
-    return (plans[id] = { beats: beats, path: path });
-  }
-  // And when it has you at z
-  function due(id, z) { var path = timetable(id).path; for (var i = 0; i < path.length; i++) if (path[i][2] <= z) return path[i][3]; return path[path.length - 1][3]; }
 
-  // A group drives to and fro along its shelf, never far from where you'll first get to it
+  // A group drives to and fro across the hill
   function cross(s, c) {
-    var beat = c.beat, A = LINE.amp, d = beat.v * (s.rt - beat.t) - c.off, k = ((d + A) % (4 * A) + 4 * A) % (4 * A);
-    var out = k < 2 * A ? k - A : 3 * A - k, way = (k < 2 * A ? 1 : -1) * -beat.from, x = beat.x - beat.from * out, z = beat.z + way * LINE.lane;
-    c.x = x; c.z = z; c.y = height(s.g, x, z); c.speed = beat.v; c.head = way * Math.PI / 2;
+    var g = c.patrol, A = g.amp, d = g.v * s.rt - c.off + (g.n % 3) * A, k = ((d + A) % (4 * A) + 4 * A) % (4 * A);
+    var out = k < 2 * A ? k - A : 3 * A - k, way = (k < 2 * A ? 1 : -1) * g.from, x = g.x + g.from * out, z = g.z + way * LINE.lane;
+    c.x = x; c.z = z; c.y = height(s.g, x, z); c.speed = g.v; c.head = way * Math.PI / 2;
   }
-  // Everything where it would be rt seconds in, for the flyover
-  function place(s, rt) { s.rt = rt; s.cars.forEach(function (c) { if (c.beat && c.state === 'drive') cross(s, c); }); }
 
-  // ---------- Rock slides ----------
-
-  // Where a slide's rock k is, u of the way there in time. It gathers speed, and tumbles off whatever the pile was perched on
-  function slideAt(g, slide, rock, u, out) {
-    var e = Math.pow(Math.max(0, u), 1.3), dx = slide.to[0] - slide.x, dz = slide.to[1] - slide.z, far = Math.hypot(dx, dz) || 1, side = rock.side * Math.min(1, e * 1.8);
-    out.x = slide.x + dx * e - dz / far * side + rock.jx * (1 - Math.min(1, e * 4)); out.z = slide.z + dz * e + dx / far * side + rock.jz * (1 - Math.min(1, e * 4));
-    var drop = Math.max(0, slide.y - height(g, slide.x, slide.z)), left = 1 - Math.min(1, e * 2.2);
-    out.y = height(g, out.x, out.z) + ROCK.r * 0.8 + drop * left * left + rock.jy * (1 - Math.min(1, e * 4)) + Math.abs(Math.sin(e * far / 8 + rock.side)) * SLIDE.hop * Math.min(1, e * 4) * (1 - 0.6 * Math.min(1, e));
-    return out;
-  }
-  function slidePile(g, beat, group) {
-    var slide = { x: beat.pile.x, y: beat.pile.y, z: beat.pile.z, to: [beat.x, beat.z], travel: beat.travel, group: group, state: 'set', t0: 0, rocks: [] };
-    for (var k = 0; k < SLIDE.rocks; k++) {
-      var rock = { side: ((k * 37) % 16 - 7.5) / 7.5 * SLIDE.wide, delay: (k % 8) / 8 * SLIDE.spread, far: 1 + ((k * 7) % 5) / 4 * (SLIDE.over - 1), jx: ((k % 4) - 1.5) * 1.7, jz: (((k >> 2) % 4) - 1.5) * 1.3, jy: k < 9 ? 0 : k < 14 ? 2.6 : 5, x: 0, y: 0, z: 0, u: 0, done: false };
-      // Piled up where they wait
-      rock.x = slide.x + rock.jx; rock.z = slide.z + rock.jz; rock.y = slide.y + ROCK.r * 0.6 + rock.jy;
-      slide.rocks.push(rock);
-    }
-    return slide;
-  }
-  function release(s, slide) { slide.state = 'go'; slide.t0 = s.rt; s.events.push({ type: 'slide', x: slide.x, y: slide.y, z: slide.z }); }
-  var spot = { x: 0, y: 0, z: 0 };
-  function runSlides(s) {
-    var b = s.ball, running = 0, all = s.cars.concat(s.crew);
-    s.slides.forEach(function (slide) {
-      if (slide.state === 'set') {
-        if (s.phase === 'roll' && Math.hypot(b.x - slide.x, b.z - slide.z) < SLIDE.near && Math.abs(b.y - BALL.r - slide.y) < 9) { release(s, slide); b.vx *= 0.97; }
-        return;
-      }
-      if (slide.state !== 'go') return;
-      var left = 0;
-      slide.rocks.forEach(function (rock) {
-        if (rock.done) return;
-        left++;
-        var was = rock.u, u = (s.rt - slide.t0 - rock.delay) / slide.travel; if (u <= 0) return;
-        rock.u = Math.min(u, rock.far);
-        slideAt(s.g, slide, rock, rock.u, spot);
-        var vx = (spot.x - rock.x) / DT, vz = (spot.z - rock.z) / DT; rock.x = spot.x; rock.y = spot.y; rock.z = spot.z;
-        if (u >= rock.far) rock.done = true;
-        if (was < 0.08) return;
-        all.forEach(function (c) {
-          if (c.state !== 'drive') return;
-          var dx = c.x - rock.x, dz = c.z - rock.z, d = Math.hypot(dx, dz); if (d > SLIDE.hit || Math.abs(c.y - rock.y) > 7) return;
-          var k = Math.min(1, 26 / (Math.hypot(vx, vz) || 1));
-          wreck(s, c, vx * k * 0.7 + dx / (d || 1) * 7, 5, vz * k * 0.7 + dz / (d || 1) * 7, 1, 'slide');
-        });
-        s.props.forEach(function (p) { if (p.type === 'tank' && p.state === 'sit' && Math.hypot(p.x - rock.x, p.z - rock.z) < ROCK.r + TANK.r) ignite(s, p); });
-      });
-      if (left) running++; else slide.state = 'done';
-    });
-    return running;
-  }
+  // Everyone where they'd be rt seconds in, for the flyover
+  function place(s, rt) { s.rt = rt; s.cars.forEach(function (c) { if (c.patrol && c.state === 'drive') cross(s, c); }); }
 
   // The tracks they've worn
-  var routeCache = {};
   function routes(id) {
-    if (routeCache[id]) return routeCache[id];
-    var map = MAPS[id], out = timetable(id).beats.map(function (beat) { return path([[beat.x - LINE.amp - 6, beat.z], [beat.x, beat.z], [beat.x + LINE.amp + 6, beat.z]]); });
-    [map.camp, map.secret].forEach(function (c) { var pts = []; for (var i = 0; i <= 24; i++) { var a = i / 24 * Math.PI * 2; pts.push([c.x + Math.cos(a) * ringSize(c.n), c.z + Math.sin(a) * ringSize(c.n)]); } out.push(path(pts)); });
-    return (routeCache[id] = out);
+    var map = MAPS[id], out = map.groups.map(function (g) { var x = river(id, g[1]) + g[0], w = g[4] + g[2] * LINE.gap / 2; return path([[x - w, g[1]], [x, g[1]], [x + w, g[1]]]); });
+    [map.camp, map.secret].forEach(function (c) { var pts = [], cx = river(id, c[1]) + c[0]; for (var i = 0; i <= 24; i++) { var a = i / 24 * Math.PI * 2; pts.push([cx + Math.cos(a) * ringSize(c[2]), c[1] + Math.sin(a) * ringSize(c[2])]); } out.push(path(pts)); });
+    return out;
   }
   function ringSize(n) { return n * 7 / (Math.PI * 2); }
 
-  // ---------- A run ----------
+  // ---------- A go ----------
 
-  // The mountain with nothing on it but the boulder
-  function bare(id) {
-    var g = ground(id);
-    return {
-      map: id, g: g, t: 0, rt: 0, phase: 'aim', over: false, cars: [], crew: [], props: [], trees: [], groups: [],
-      ball: { x: 0, y: height(g, 0, TOP) + BALL.r, z: TOP, vx: 0, vy: 0, vz: 0, air: false, resting: false },
-      slides: [], score: 0, wrecked: 0, hits: 0, found: false, fines: 0, total: 0, jumps: 0, slams: 0, bumps: 0, dry: 0, leap: null, fuses: [], combo: 0, comboT: 0, best: 0, quiet: 0, done: 0, events: []
-    };
-  }
+  function rock(s, x, z, r) { return { type: 'rock', x: x, z: z, y: height(s.g, x, z) + r, r: r, vx: 0, vy: 0, vz: 0, air: false, state: 'sit', age: 0 }; }
+  function boulder(s) { var b = rock(s, river(s.map, TOP), TOP, BALL.r); b.ball = true; b.resting = false; return b; }
   function create(id) {
-    var s = bare(id), g = s.g, map = MAPS[id];
+    var g = ground(id), map = MAPS[id];
+    var s = { map: id, g: g, t: 0, rt: 0, phase: 'aim', over: false, aim: 0, turn: 1, throws: THROWS, waited: 0, rolled: 0, cars: [], crew: [], props: [], trees: [], groups: [], ball: null, score: 0, wrecked: 0, hits: 0, found: false, total: 0, spare: 0, fuses: [], combo: 0, comboT: 0, best: 0, quiet: 0, events: [] };
+    var seed = 11 + ORDER.indexOf(id), rand = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    s.ball = boulder(s);
     function car(group, x, z, head) {
       var i = s.cars.length, kind = (i * 5) % 11 === 3 ? 'hauler' : MIX[i % MIX.length];
-      var c = { i: i, pack: s.groups.length, group: group, kind: kind, speed: 0, state: 'drive', x: x, y: height(g, x, z), z: z, vx: 0, vy: 0, vz: 0, head: head, roll: 0, pitch: 0, spin: 0, chain: 0, age: 0, still: 0, was: {} };
+      var c = { i: i, pack: s.groups.length, group: group, kind: kind, speed: 0, state: 'drive', x: x, y: height(g, x, z), z: z, vx: 0, vy: 0, vz: 0, head: head, roll: 0, pitch: 0, spin: 0, chain: 0, age: 0, still: 0 };
       s.cars.push(c); group.cars.push(c); return c;
     }
-    timetable(id).beats.forEach(function (beat) {
-      var group = { cars: [], x: beat.x, z: beat.z, t: beat.t, by: beat.by, hit: false };
-      for (var k = 0; k < beat.n; k++) { var c = car(group, 0, 0, 0); c.beat = beat; c.off = (k - (beat.n - 1) / 2) * LINE.gap; cross(s, c); }
-      if (beat.pile) s.slides.push(slidePile(g, beat, s.groups.length));
+    map.groups.forEach(function (q, n) {
+      var group = { cars: [], x: river(id, q[1]) + q[0], z: q[1], n: n, v: q[3], amp: q[4], from: n % 2 ? 1 : -1, hit: false };
+      for (var k = 0; k < q[2]; k++) { var c = car(group, 0, 0, 0); c.patrol = group; c.off = (k - (q[2] - 1) / 2) * LINE.gap; cross(s, c); }
       s.groups.push(group);
     });
     [['camp', map.camp], ['secret', map.secret]].forEach(function (p) {
-      var at = p[1], group = { cars: [], x: at.x, z: at.z, hit: false, secret: p[0] === 'secret', ring: true };
-      for (var k = 0; k < at.n; k++) { var a = k / at.n * Math.PI * 2; car(group, at.x + Math.cos(a) * ringSize(at.n), at.z + Math.sin(a) * ringSize(at.n), a + Math.PI); }
+      var at = p[1], cx = river(id, at[1]) + at[0], group = { cars: [], x: cx, z: at[1], hit: false, secret: p[0] === 'secret', ring: true };
+      for (var k = 0; k < at[2]; k++) { var a = k / at[2] * Math.PI * 2; car(group, cx + Math.cos(a) * ringSize(at[2]), at[1] + Math.sin(a) * ringSize(at[2]), a + Math.PI); }
       s.groups.push(group);
-      if (p[0] === 'camp') s.props.push({ type: 'tank', x: at.x, z: at.z, y: height(g, at.x, at.z), vx: 0, vy: 0, vz: 0, state: 'sit' });
+      if (p[0] === 'camp') s.props.push({ type: 'tank', x: cx, z: at[1], y: height(g, cx, at[1]), r: TANK.r, state: 'sit' });
     });
     s.total = s.cars.length; s.crossings = s.groups.filter(function (q) { return !q.secret; }).length;
-    s.crew = ['rust', 'slate', 'ochre'].map(function (name, k) { return { name: name, d: 90 + (2 - k) * 11, speed: 2.6, state: 'drive', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, head: 0, roll: 0, pitch: 0, spin: 0, age: 0, still: 0, was: {} }; });
-    map.rocks.forEach(function (v) { var x = lineAt(map.plan.line, v[0]) + v[1], z = v[0]; s.props.push({ type: 'rock', x: x, z: z, y: height(g, x, z), vx: 0, vy: 0, vz: 0, state: 'sit' }); });
-    s.trees = woods(id);
-    map.tanks.forEach(function (v) { s.props.push({ type: 'tank', x: v[0], z: v[1], y: height(g, v[0], v[1]), vx: 0, vy: 0, vz: 0, state: 'sit' }); });
-    s.crew.forEach(function (c) { drive(s, c, c.d, g.trail); });
+    // Stacked like bowling pins, the point uphill
+    map.nests.forEach(function (q) {
+      var cx = river(id, q[1]) + q[0];
+      for (var row = 0; row < q[2]; row++) for (var k = 0; k <= row; k++) s.props.push(rock(s, cx + (k - row / 2) * 5.6, q[1] - row * 4.9, 2 + rand() * 0.8));
+    });
+    var taken = function (x, z) { return s.cars.some(function (c) { return Math.abs(c.z - z) < 7 && Math.abs(c.x - c.group.x) < 60 && Math.abs(x - c.group.x) < c.group.cars.length * LINE.gap / 2 + 12; }) || s.props.some(function (p) { return Math.hypot(p.x - x, p.z - z) < 6; }); };
+    map.woods.forEach(function (q) {
+      var cx = river(id, q[1]) + q[0];
+      for (var k = 0, n = 0; k < q[3] * 3 && n < q[3]; k++) {
+        var a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * q[2], x = cx + Math.cos(a) * d, z = q[1] + Math.sin(a) * d, size = 0.9 + rand() * 0.5;
+        if (taken(x, z) || s.trees.some(function (t) { return Math.hypot(t.x - x, t.z - z) < 4.5; })) continue;
+        s.trees.push({ x: x, z: z, y: height(g, x, z), size: size, hard: false, down: false }); n++;
+      }
+    });
+    map.crags.forEach(function (q) { var x = river(id, q[1]) + q[0]; s.trees.push({ x: x, z: q[1], y: height(g, x, q[1]), size: 0.9 + rand() * 0.4, hard: true, down: false }); });
+    map.tanks.forEach(function (q) { var x = river(id, q[1]) + q[0]; s.props.push({ type: 'tank', x: x, z: q[1], y: height(g, x, q[1]), r: TANK.r, state: 'sit' }); });
+    // The three of you, waiting at the top of the trail
+    s.crew = ['rust', 'slate', 'ochre'].map(function (name, k) { return { name: name, k: k, state: 'drive', x: 0, y: 0, z: 0, head: 0, roll: 0, pitch: 0, speed: 0 }; });
+    line(s);
     return s;
   }
-
-  // The trees and crags in the way. They're planted round everything else, so the plan's own line is always clear
-  var woodCache = {};
-  function woods(id) {
-    if (!woodCache[id]) {
-      var map = MAPS[id], g = ground(id), list = [], plan = timetable(id), seed = 11 + ORDER.indexOf(id);
-      var rand = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-      var clear = function (x, z, r) {
-        if (plan.path.some(function (p) { return Math.abs(p[2] - z) < 3 && Math.abs(p[0] - x) < r; })) return false;
-        if (plan.beats.some(function (b) { return Math.abs(b.z - z) < 12 && Math.abs(b.x - x) < LINE.amp + 12 || b.pile && Math.hypot(b.pile.x - x, b.pile.z - z) < 11; })) return false;
-        return [map.camp, map.secret].every(function (c) { return Math.hypot(c.x - x, c.z - z) > 14; });
-      };
-      var row = function (gate, every, hard) {
-        var mid = lineAt(map.plan.line, gate[0]);
-        for (var x = -WIDE; x <= WIDE; x += every) {
-          var px = x + (rand() - 0.5) * 2.5, pz = gate[0] + (rand() - 0.5) * 5;
-          if (Math.abs(px - mid) < gate[1] || !clear(px, pz, 7)) continue;
-          list.push({ x: px, z: pz, y: height(g, px, pz), hard: hard, size: 0.9 + rand() * 0.5 });
-        }
-      };
-      map.gates.forEach(function (q) { row(q, TREE.every, false); });
-      map.crags.forEach(function (q) { row(q, 17, true); });
-      woodCache[id] = list;
-    }
-    return woodCache[id].map(function (t) { return { x: t.x, z: t.z, y: t.y, hard: t.hard, size: t.size, down: false }; });
+  function truck(s, c, z) {
+    c.z = z; c.x = trail(s.map, z); c.y = height(s.g, c.x, z); c.head = Math.atan2(trail(s.map, z - 4) - c.x, 4);
+  }
+  function line(s) { s.crew.forEach(function (c) { c.speed = 0; truck(s, c, TOP - 6 - c.k * 11); }); }
+  // They keep pace with the front of it, and a bit ahead, down the trail
+  function race(s, front) {
+    s.crew.forEach(function (c) {
+      var want = Math.max(BOTTOM - 40 + c.k * 11, front - 8 - (2 - c.k) * 13);
+      c.speed = Math.max(0, Math.min(46, c.speed + (Math.min(46, (c.z - want) * 2) - c.speed) * 2 * DT));
+      if (c.speed > 0.2) truck(s, c, c.z - c.speed * DT);
+    });
   }
 
-  function drive(s, c, d, line) {
-    along(line, d, c.was); c.x = c.was.x; c.z = c.was.z; c.head = c.was.head; c.y = height(s.g, c.x, c.z);
-  }
   function multiplier(combo) { return Math.min(COMBO.most, 1 + Math.max(0, combo - 1) * COMBO.step); }
 
   // A side by side is done for. vx, vy, vz: how it's sent flying. chain: how many wrecks deep this is from the boulder
   function wreck(s, c, vx, vy, vz, chain, by) {
     if (c.state !== 'drive') return shove(c, vx, vy, vz);
-    s.dry = 0;
-    var fling = c.name ? 1 : KINDS[c.kind].fling;
+        var fling = KINDS[c.kind].fling;
     c.state = 'fly'; c.age = 0; c.air = 0; c.vx = vx * fling; c.vy = vy * fling; c.vz = vz * fling; c.spin = 3 + (c.i === undefined ? 1 : (c.i * 13) % 7) * 0.7; c.y += 0.4;
-    if (c.name) { // One of the good ones
-      s.fines++; s.combo = 0; s.events.push({ type: 'fine', x: c.x, y: c.y, z: c.z, name: c.name }); return;
-    }
     c.chain = chain; s.wrecked++; s.combo = s.comboT > 0 ? s.combo + 1 : 1; s.comboT = COMBO.time; s.best = Math.max(s.best, s.combo);
     // Landing right on one is what counts
-    var worth = Math.round(KINDS[c.kind].value * (by === 'slam' ? DROP.direct : 1) * multiplier(s.combo) / 100) * 100; s.score += worth;
+    // The one you sent counts triple
+    var worth = Math.round(KINDS[c.kind].value * (by === 'boulder' ? 3 : 1) * multiplier(s.combo) / 100) * 100; s.score += worth;
     if (c.kind === 'hauler') s.fuses.push({ t: FUEL.fuse, car: c });
     s.fuses.push({ t: LINE.next, line: c, at: { x: c.x, z: c.z } });
     if (!c.group.hit) {
       c.group.hit = true;
       if (c.group.secret) { s.found = true; s.events.push({ type: 'secret' }); }
-      else { s.hits++; s.events.push({ type: 'hit', n: s.hits, x: c.x, y: c.y, z: c.z }); if (s.hits === s.crossings && !s.fines) { s.score += LINE.sweep; s.events.push({ type: 'sweep' }); } }
+      else { s.hits++; s.events.push({ type: 'hit', n: s.hits, x: c.x, y: c.y, z: c.z }); if (s.hits === s.crossings) { s.score += LINE.sweep; s.events.push({ type: 'sweep' }); } }
     }
     s.events.push({ type: 'wreck', x: c.x, y: c.y, z: c.z, worth: worth, combo: s.combo, by: by, kind: c.kind });
   }
@@ -345,74 +224,131 @@ window.ROCKFALL = (function () {
     c.vx = vx; c.vy = Math.max(c.vy, vy * 0.5); c.vz = vz; c.spin = Math.max(c.spin, Math.min(6, Math.hypot(vx, vz) * 0.25));
   }
 
-  function roll(s, p, vx, vz) {
-    if (p.state === 'sit') p.run = 0;
-    if (p.state === 'sit') s.events.push({ type: 'loose', x: p.x, y: p.y, z: p.z });
-    p.state = 'roll'; p.vx = vx; p.vz = vz; var sp = Math.hypot(vx, vz), most = ROCK.most; if (sp > most) { p.vx *= most / sp; p.vz *= most / sp; }
+
+  // ---------- Rocks ----------
+
+  function wake(s, p, vx, vz) {
+    if (p.state === 'sit') { p.age = 0; s.events.push({ type: 'loose', x: p.x, y: p.y, z: p.z }); }
+    p.state = 'roll'; p.vx = vx; p.vz = vz;
+    var sp = Math.hypot(vx, vz); if (sp > ROCK.most) { p.vx *= ROCK.most / sp; p.vz *= ROCK.most / sp; }
   }
   function ignite(s, p) {
     if (p.state !== 'sit') return;
     p.state = 'gone'; s.score += TANK.worth; s.fuses.push({ t: 0.15, tank: p });
   }
-  // A rolling boulder, and whatever's in its way
-  function rollRocks(s) {
-    var g = s.g, moving = 0, all = s.cars.concat(s.crew);
-    s.props.forEach(function (p) {
-      if (p.state !== 'roll') return;
-      slope(g, p.x, p.z, tilt); p.vx -= tilt.x * G * 0.72 * DT; p.vz -= tilt.z * G * 0.72 * DT;
-      var sp = Math.hypot(p.vx, p.vz), slow = (p.run < ROCK.run ? ROCK.grip : 16) * DT, k = sp > slow ? (sp - slow) / sp : 0; p.vx *= k; p.vz *= k; sp *= k;
-      p.run += sp * DT; p.x += p.vx * DT; p.z += p.vz * DT; p.y = height(g, p.x, p.z);
-      if (Math.abs(p.x) > WIDE && p.x * p.vx > 0) p.vx *= -0.6;
-      if (sp < 1) { p.state = 'sit'; p.vx = p.vz = 0; return; }
-      moving++;
-      all.forEach(function (c) {
-        if (c.state === 'gone') return;
-        var dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz); if (d > ROCK.r + 2 || Math.abs(c.y - p.y) > 3) return;
-        var nx = dx / (d || 1), nz = dz / (d || 1), into = p.vx * nx + p.vz * nz;
-        if (sp > ROCK.hurt && (c.state === 'drive' || into > 4)) { wreck(s, c, p.vx * 0.8 + nx * 9, 4, p.vz * 0.8 + nz * 9, 1, 'rock'); p.vx *= 0.93; p.vz *= 0.93; }
-        else if (c.state === 'drive') wreck(s, c, nx * 7, 3, nz * 7, 2, 'pileup');
-      });
-      s.props.forEach(function (q) {
-        if (q === p || q.state === 'gone') return;
-        var dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz), near = ROCK.r + (q.type === 'rock' ? ROCK.r : TANK.r); if (d > near) return;
-        if (q.type === 'tank') return ignite(s, q);
-        var nx = dx / (d || 1), nz = dz / (d || 1), into = (p.vx - q.vx) * nx + (p.vz - q.vz) * nz; if (into <= 0.5) return;
-        roll(s, q, q.vx + nx * into * 0.9, q.vz + nz * into * 0.9); p.vx -= nx * into * 0.9; p.vz -= nz * into * 0.9;
+  // One rock that's moving: down the hill, off whatever it flies off, and through whatever's in the way
+  function move(s, p, rocks) {
+    var g = s.g;
+    p.age += DT;
+    var was = p.y, sp = Math.hypot(p.vx, p.vz);
+    if (!p.air) {
+      slope(g, p.x, p.z, tilt); p.vx -= tilt.x * G * ROCK.pull * DT; p.vz -= tilt.z * G * ROCK.pull * DT;
+      sp = Math.hypot(p.vx, p.vz);
+      // It runs out at the bottom, and nothing rolls for ever
+      var slow = (p.z < BOTTOM || p.age > MAPS[s.map].life[p.ball ? 1 : 0] ? ROCK.flat : MAPS[s.map].drag) * DT, k = sp > slow ? (sp - slow) / sp : 0, top = sp * k > ROCK.most ? ROCK.most / (sp * k) : 1;
+      p.vx *= k * top; p.vz *= k * top; sp *= k * top;
+    }
+    var off = p.x - river(s.map, p.z);
+    if (Math.abs(off) > WIDE && off * p.vx > 0) p.vx *= -0.5;
+    p.x += p.vx * DT; p.z += p.vz * DT;
+    var floor = height(g, p.x, p.z) + p.r;
+    p.vy -= ROCK.fall * DT;
+    var y = was + p.vy * DT;
+    if (y <= floor) {
+      var rise = (floor - was) / DT;
+      if (p.air && p.vy < -16) s.events.push({ type: 'thud', x: p.x, y: floor, z: p.z, hard: p.ball ? 14 : 6 });
+      p.vy = p.air && rise - p.vy > 18 ? (rise - p.vy) * 0.22 : rise; p.y = floor; p.air = false;
+    } else { p.y = y; if (y - floor > 0.8) p.air = true; }
+
+    // Trees and crags
+    s.trees.forEach(function (t) {
+      if (t.down || Math.abs(t.z - p.z) > 9 || Math.abs(t.x - p.x) > 9) return;
+      var near = (t.hard ? CRAG.r * t.size : TREE.r * t.size) + p.r * 0.7, dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz) || 0.01;
+      if (d > near || p.y - t.y > p.r + (t.hard ? 4 : 8)) return;
+      var nx = dx / d, nz = dz / d, into = -(p.vx * nx + p.vz * nz);
+      if (t.hard) {
+        p.x = t.x + nx * near; p.z = t.z + nz * near;
+        if (into > 0) { p.vx += nx * into * (1 + CRAG.spring); p.vz += nz * into * (1 + CRAG.spring); if (into > 8) s.events.push({ type: 'crunch', x: t.x, y: t.y, z: t.z, way: nx > 0 ? -1 : 1 }); }
+        return;
+      }
+      if (sp < 6) return;
+      t.down = true; p.vx = p.vx * TREE.keep + nx * TREE.nudge; p.vz = p.vz * TREE.keep + nz * TREE.nudge;
+      var fx = p.vx / (sp || 1), fz = p.vz / (sp || 1);
+      s.events.push({ type: 'crack', x: t.x, y: t.y, z: t.z, way: Math.atan2(fx, -fz) });
+      // Down it goes, onto whatever's there
+      s.cars.forEach(function (c) {
+        if (c.state !== 'drive') return;
+        var cx = c.x - t.x, cz = c.z - t.z, far = cx * fx + cz * fz; if (far < -1 || far > TREE.tall * t.size || Math.abs(cx * fz - cz * fx) > 3.5) return;
+        wreck(s, c, fx * 9, 4, fz * 9, 1, 'tree');
       });
     });
-    // Wrecks and the boulder set them off
-    var b = s.ball, bs = Math.hypot(b.vx, b.vz);
+
+    // Side by sides
+    s.cars.forEach(function (c) {
+      if (c.state === 'gone') return;
+      var dx = c.x - p.x, dz = c.z - p.z, reach = p.r + 2; if (dx * dx + dz * dz > reach * reach || Math.abs(c.y + 1 - p.y) > p.r + 2) return;
+      var d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d, into = p.vx * nx + p.vz * nz;
+      if (sp > ROCK.hurt && (c.state === 'drive' || into > 4)) {
+        wreck(s, c, p.vx * 0.8 + nx * 9, 4 + sp * 0.08, p.vz * 0.8 + nz * 9, 1, p.ball ? 'boulder' : 'rock');
+        var keep = p.ball ? 0.97 : 0.92; p.vx *= keep; p.vz *= keep;
+      } else if (c.state === 'drive') wreck(s, c, nx * 7, 3, nz * 7, 2, 'pileup');
+    });
+
+    // Each other
+    var mass = p.r * p.r * p.r;
+    rocks.forEach(function (q) {
+      if (q === p || q.state === 'gone') return;
+      var dx = q.x - p.x, dz = q.z - p.z, near = p.r + q.r; if (Math.abs(dx) > near || Math.abs(dz) > near || Math.abs(q.y - p.y) > near) return;
+      var d = Math.hypot(dx, dz) || 0.01; if (d > near) return;
+      if (q.type === 'tank') { if (sp > 3) ignite(s, q); return; }
+      var nx = dx / d, nz = dz / d, into = (p.vx - q.vx) * nx + (p.vz - q.vz) * nz; if (into <= 0.5) return;
+      var other = q.r * q.r * q.r, j = (1 + ROCK.spring) * into / (1 / mass + 1 / other);
+      p.vx -= nx * j / mass; p.vz -= nz * j / mass;
+      if (q.state === 'sit') {
+        if (into < ROCK.wake) return;
+        // Set loose, and off with more than it was given
+        var go = Math.max(ROCK.kick, j / other);
+        wake(s, q, nx * go * 0.85 + p.vx * 0.2, nz * go * 0.85 + p.vz * 0.2 - 4);
+        s.events.push({ type: 'clack', x: q.x, y: q.y, z: q.z, hard: go });
+      } else { wake(s, q, q.vx + nx * j / other, q.vz + nz * j / other); if (into > 8) s.events.push({ type: 'clack', x: q.x, y: q.y, z: q.z, hard: into }); }
+    });
+
+    // The three trucks see it coming and it goes round them
+    s.crew.forEach(function (c) {
+      var dx = p.x - c.x, dz = p.z - c.z, near = p.r + 4; if (Math.abs(dx) > near || Math.abs(dz) > near) return;
+      var d = Math.hypot(dx, dz) || 0.01; if (d > near) return;
+      var nx = dx / d, nz = dz / d, into = -(p.vx * nx + p.vz * nz); p.x = c.x + nx * near; p.z = c.z + nz * near;
+      if (into > 0) { p.vx += nx * into * 1.5; p.vz += nz * into * 1.5; }
+    });
+
+    if (sp < 1.5 && !p.air && p.age > 0.5) { p.state = 'sit'; p.vx = p.vy = p.vz = 0; if (p.ball) { p.resting = true; s.events.push({ type: 'stop' }); } }
+  }
+
+  // A wreck hits what's lying about
+  function scatter(s, c) {
     s.props.forEach(function (p) {
       if (p.state === 'gone') return;
-      var reach = p.type === 'rock' ? ROCK.r : TANK.r, dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz) || 1;
-      if (s.phase === 'roll' && d < reach + BALL.r && Math.abs(p.y + reach - b.y) < BALL.r + 3 && bs > 3) {
-        if (p.type === 'tank') ignite(s, p);
-        else if (b.vx * dx + b.vz * dz > 0) { roll(s, p, b.vx * ROCK.give + dx / d * 8, b.vz * ROCK.give + dz / d * 8); b.vx *= 0.88; b.vz *= 0.88; s.events.push({ type: 'thud', x: p.x, y: p.y, z: p.z, hard: 16 }); }
-      }
-      all.forEach(function (c) {
-        if (c.state !== 'fly') return;
-        var cx = p.x - c.x, cz = p.z - c.z, cd = Math.hypot(cx, cz); if (cd > reach + 2 || Math.abs(c.y - p.y) > 3.5) return;
-        var sp = Math.hypot(c.vx, c.vz), nx = cx / (cd || 1), nz = cz / (cd || 1);
-        if (p.type === 'tank') { if (sp > 2) ignite(s, p); return; }
-        if (c.vx * nx + c.vz * nz <= 0) return;
-        if (sp > ROCK.wake && p.state === 'sit') { roll(s, p, c.vx * 0.75 + nx * 4, c.vz * 0.75 + nz * 4); shove(c, c.vx * 0.3 - nx * 5, 2, c.vz * 0.3 - nz * 5); }
-        else shove(c, c.vx - nx * (c.vx * nx + c.vz * nz) * 1.6, 1, c.vz - nz * (c.vx * nx + c.vz * nz) * 1.6); // Bounces off
-      });
+      var cx = p.x - c.x, cz = p.z - c.z, reach = p.r + 2; if (Math.abs(cx) > reach || Math.abs(cz) > reach) return;
+      var cd = Math.hypot(cx, cz); if (cd > reach || Math.abs(c.y - p.y) > 4) return;
+      var sp = Math.hypot(c.vx, c.vz), nx = cx / (cd || 1), nz = cz / (cd || 1);
+      if (p.type === 'tank') { if (sp > 2) ignite(s, p); return; }
+      if (c.vx * nx + c.vz * nz <= 0) return;
+      if (sp > ROCK.wake && p.state === 'sit') { wake(s, p, c.vx * 0.75 + nx * 6, c.vz * 0.75 + nz * 6 - 4); shove(c, c.vx * 0.3 - nx * 5, 2, c.vz * 0.3 - nz * 5); }
+      else shove(c, c.vx - nx * (c.vx * nx + c.vz * nz) * 1.6, 1, c.vz - nz * (c.vx * nx + c.vz * nz) * 1.6); // Bounces off
     });
-    return moving;
   }
 
   // Everything within reach of (x, z) is thrown outward
-  function blast(s, x, z, reach, speed, by, but) {
-    s.props.forEach(function (p) {
+  function blast(s, x, z, reach, speed, but) {
+    s.props.concat(s.ball).forEach(function (p) {
       if (p.state === 'gone') return;
       var dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d > reach) return;
-      if (p.type === 'tank') ignite(s, p); else roll(s, p, dx / (d || 1) * speed, dz / (d || 1) * speed);
+      if (p.type === 'tank') ignite(s, p); else wake(s, p, p.vx + dx / (d || 1) * speed, p.vz + dz / (d || 1) * speed);
     });
-    s.cars.concat(s.crew).forEach(function (c) {
+    s.cars.forEach(function (c) {
       if (c === but || c.state === 'gone') return;
       var dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz); if (d > reach) return;
-      var k = speed * (1 - d / reach * 0.45) / (d || 1); wreck(s, c, dx * k, 7, dz * k, 1, by);
+      var k = speed * (1 - d / reach * 0.45) / (d || 1); wreck(s, c, dx * k, 7, dz * k, 1, 'blast');
     });
   }
 
@@ -422,80 +358,6 @@ window.ROCKFALL = (function () {
       var dx = n.x - at.x, dz = n.z - at.z, d = Math.hypot(dx, dz); if (d > LINE.reach) return;
       wreck(s, n, dx / (d || 1) * 9 + c.vx * 0.3, 3.5 + (n.i % 3), dz / (d || 1) * 9 + (n.i % 2 ? 5 : -5), 1, 'domino');
     });
-  }
-
-  function launch(s, vx, vy, vz, why) {
-    var b = s.ball; b.vx = vx; b.vy = vy; b.vz = vz; b.air = true;
-    var to = landing(s.g, b.x, b.y, b.z, vx, vy, vz); s.leap = { t: 0, x: to.x, z: to.z, why: why, slam: false };
-  }
-  // Where a flight from here would end if nothing is done about it
-  function landing(g, x, y, z, vx, vy, vz) {
-    var t = 0;
-    while (t < 8 && (vy > 0 || y > height(g, x, z) + BALL.r)) { t += 0.05; vy -= DROP.fall * 0.05; x += vx * 0.05; y += vy * 0.05; z += vz * 0.05; }
-    return { x: x, z: z, t: t };
-  }
-  // Where a slam right now would hit
-  function slamSpot(s) {
-    var b = s.ball, drop = Math.max(0, b.y - BALL.r - height(s.g, b.x, b.z)), t = drop / DROP.slam;
-    return { x: b.x + b.vx * 0.3 * t, z: b.z + b.vz * 0.25 * t };
-  }
-  // Whether pressing the button would slam now
-  function can(s) {
-    var b = s.ball;
-    return s.phase === 'roll' && !!s.leap && !s.leap.slam && s.leap.t > 0.2 && b.y - height(s.g, b.x, b.z) > BALL.r + 3;
-  }
-  // Down on top of them, now
-  function slam(s) {
-    var b = s.ball;
-    s.leap.slam = true; s.slams++; b.vy = -DROP.slam; b.vx *= 0.3; b.vz *= 0.25;
-    s.events.push({ type: 'dive', x: b.x, y: b.y, z: b.z });
-  }
-
-  // A tree goes over, and you go off to one side. A crag doesn't go anywhere
-  function bump(s) {
-    var b = s.ball;
-    s.trees.forEach(function (t) {
-      if (t.down || Math.abs(t.z - b.z) > 9) return;
-      var kind = t.hard ? CRAG : TREE, near = kind.r * t.size + BALL.r * 0.6, dx = b.x - t.x, dz = b.z - t.z, d = Math.hypot(dx, dz);
-      if (d > near) return;
-      var side = dx >= 0 ? 1 : -1;
-      // It never stops you dead: you're always still going down
-      b.vx = side * kind.side; if (!t.hard) b.vz *= kind.keep; else if (!t.struck) { t.struck = true; b.vz = Math.min(-14, b.vz * kind.keep); }
-      if (t.hard) b.x = t.x + side * Math.sqrt(Math.max(0, near * near - dz * dz)); else t.down = true;
-      if (t.hard && s.rt - (t.last || -9) < 0.4) return;
-      t.last = s.rt; s.bumps++; s.events.push({ type: t.hard ? 'crunch' : 'crack', x: t.x, y: t.y, z: t.z, way: side });
-    });
-  }
-
-  function rollBall(s, input) {
-    var b = s.ball, g = s.g, steer = Math.max(-1, Math.min(1, input.steer || 0));
-    if (b.resting) return;
-    var pace = Math.max(-1, Math.min(1, input.speed || 0)), target = BALL.speed + pace * (pace > 0 ? BALL.push : BALL.brake);
-    if (s.leap) {
-      var leap = s.leap; leap.t += DT;
-      if (!leap.slam) b.vx += steer * DROP.steer * DT;
-      b.vy -= DROP.fall * DT; b.x += b.vx * DT; b.y += b.vy * DT; b.z += b.vz * DT;
-      var down = height(g, b.x, b.z) + BALL.r;
-      if (b.y <= down && b.vy < 0) {
-        b.y = down; b.air = false; b.vy = 0; s.leap = null; b.vz = -target * DROP.boost; b.vx *= 0.6;
-        s.events.push({ type: 'slam', x: b.x, y: b.y, z: b.z, small: !leap.slam });
-        blast(s, b.x, b.z, leap.slam ? DROP.reach : DROP.soft, DROP.blow, 'slam');
-      } else { var to = landing(g, b.x, b.y, b.z, b.vx, b.vy, b.vz); leap.x = to.x; leap.z = to.z; }
-      return;
-    }
-    var was = b.z;
-    b.vx += steer * BALL.steer * DT; b.vx *= 1 - 0.9 * DT;
-    if (b.z < BOTTOM) b.vz *= 1 - 2.4 * DT; else b.vz += (-target - b.vz) * 1.5 * DT;
-    // The sides of the valley turn it back in
-    if (Math.abs(b.x) > WIDE) b.vx -= Math.sign(b.x) * (Math.abs(b.x) - WIDE) * 4 * DT;
-    b.x += b.vx * DT; b.z += b.vz * DT; b.y = height(g, b.x, b.z) + BALL.r;
-    bump(s);
-    LIPS.forEach(function (lip) {
-      if (was <= lip || b.z > lip || s.leap) return;
-      s.jumps++; launch(s, b.vx * 0.7, DROP.up, Math.min(b.vz, -24), 'jump');
-      s.events.push({ type: 'jump', x: b.x, y: b.y, z: b.z });
-    });
-    if (b.z < BOTTOM && Math.hypot(b.vx, b.vz) < 4) { b.resting = true; b.vx = b.vz = 0; s.events.push({ type: 'stop' }); }
   }
 
   function flyWreck(s, c) {
@@ -539,68 +401,66 @@ window.ROCKFALL = (function () {
     if (j > 4) s.events.push({ type: 'clack', x: c.x, y: c.y, z: c.z, hard: j });
   }
 
+  // Pick up the next boulder. What's down stays down
+  function next(s) {
+    s.turn++; s.phase = 'aim'; s.waited = 0; s.quiet = 0; s.rolled = 0; s.combo = 0; s.comboT = 0;
+    // What rolled to the bottom is out of the way
+    s.props = s.props.filter(function (p) { return p.state !== 'gone' && !(p.type === 'rock' && p.z < BOTTOM + 10); });
+    s.ball = boulder(s); line(s);
+    s.events.push({ type: 'next', turn: s.turn });
+  }
+
   function step(s, input) {
     input = input || {}; s.events.length = 0;
     if (s.over) return s;
     s.t += DT;
-    var b = s.ball, g = s.g;
+    var b = s.ball;
     if (s.phase === 'aim') {
-      b.x = Math.max(-24, Math.min(24, b.x + (input.steer || 0) * 20 * DT));
-      if (input.watch) s.rt += DT; // Behind the menu they drive about while it waits
-      if (input.go || s.t >= AIM.wait && !input.watch) { s.phase = 'roll'; b.vz = -24; s.events.push({ type: 'go' }); }
-    } else {
-      s.rt += DT; s.dry += DT;
-      if (input.boom && can(s)) slam(s);
-      rollBall(s, input);
-    }
+      if (typeof input.aim === 'number') s.aim = input.aim; else s.aim += (input.turn || 0) * AIM.turn * DT;
+      s.aim = Math.max(-AIM.most, Math.min(AIM.most, s.aim));
+      if (input.watch) s.rt += DT; else s.waited += DT; // Behind the menu they drive about while it waits
+      if (input.go || s.waited >= AIM.wait) { s.phase = 'roll'; wake(s, b, Math.sin(s.aim) * BALL.speed, -Math.cos(s.aim) * BALL.speed); s.events.push({ type: 'go' }); }
+    } else { s.rt += DT; s.rolled += DT; }
     if (s.comboT > 0) { s.comboT -= DT; if (s.comboT <= 0) s.combo = 0; }
 
-    var cars = s.cars, all = cars.concat(s.crew), i, j, c, o, dx, dz, d, moving = 0;
-    s.crew.forEach(function (c) { if (c.state === 'drive' && s.rt > 0) { c.d = Math.min(g.trail.len - 1, c.d + 2.6 * DT); drive(s, c, c.d, g.trail); } });
-    for (i = 0; i < cars.length; i++) { c = cars[i]; if (c.state === 'drive' && c.beat) cross(s, c); }
+    var cars = s.cars, i, j, c, o, dx, dz, d, moving = 0, front = TOP;
+    for (i = 0; i < cars.length; i++) { c = cars[i]; if (c.state === 'drive' && c.patrol) cross(s, c); }
     for (i = s.fuses.length - 1; i >= 0; i--) {
       var f = s.fuses[i]; if ((f.t -= DT) > 0) continue;
       s.fuses.splice(i, 1);
       if (f.line) { domino(s, f.line, f.at); continue; }
-      var o = f.car || f.tank; s.events.push({ type: 'blast', x: o.x, y: o.y, z: o.z, big: !!f.tank });
-      if (f.tank) blast(s, o.x, o.z, TANK.reach, TANK.speed, 'blast');
-      else { shove(o, o.vx, 10, o.vz); blast(s, o.x, o.z, FUEL.reach, FUEL.speed, 'blast', o); }
+      var at = f.car || f.tank; s.events.push({ type: 'blast', x: at.x, y: at.y, z: at.z, big: !!f.tank });
+      if (f.tank) blast(s, at.x, at.z, TANK.reach, TANK.speed);
+      else { shove(at, at.vx, 10, at.vz); blast(s, at.x, at.z, FUEL.reach, FUEL.speed, at); }
     }
-    // The boulder goes through whatever's in the way
-    var bs = Math.hypot(b.vx, b.vz);
-    if (s.phase === 'roll') all.forEach(function (c) {
-      if (c.state === 'gone') return;
-      var dx = c.x - b.x, dz = c.z - b.z, reach = BALL.r + 2; if (dx * dx + dz * dz > reach * reach || Math.abs(c.y + 1 - b.y) > BALL.r + 2) return;
-      var d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d, fresh = c.state === 'drive';
-      if (bs < 4) {
-        if (fresh) wreck(s, c, nx * 8, 3, nz * 8, 1, 'wall'); // It drove into a boulder that's sitting there
-        else { c.x = b.x + nx * reach; c.z = b.z + nz * reach; if (c.state === 'fly') { c.vx = nx * 5; c.vz = nz * 5; } }
-      } else if (fresh || b.vx * nx + b.vz * nz > 4) {
-        wreck(s, c, b.vx * 0.85 + nx * 9, 4 + bs * 0.08, b.vz * 0.85 + nz * 9, 2, 'boulder');
-        if (fresh) { b.vx *= BALL.hit; b.vz *= BALL.hit; }
-      }
-    });
-    moving += rollRocks(s) + runSlides(s);
+    if (s.phase === 'roll') {
+      var rocks = s.props.concat(b);
+      for (i = 0; i < rocks.length; i++) { o = rocks[i]; if (o.type !== 'rock' || o.state !== 'roll') continue; move(s, o, rocks); moving++; if (o.z < front && Math.hypot(o.vx, o.vz) > 8) front = o.z; }
+      race(s, front);
+    }
     // And the wrecks knock the rest about
-    for (i = 0; i < all.length; i++) {
-      o = all[i]; if (o.state === 'rest') o.still += DT; if (o.state !== 'fly') continue;
-      flyWreck(s, o); moving++;
+    for (i = 0; i < cars.length; i++) {
+      o = cars[i]; if (o.state === 'rest') o.still += DT; if (o.state !== 'fly') continue;
+      flyWreck(s, o); moving++; scatter(s, o);
     }
-    for (i = 0; i < all.length; i++) {
-      o = all[i]; if (o.state !== 'fly' && o.state !== 'rest') continue;
-      for (j = 0; j < all.length; j++) {
-        c = all[j]; if (c === o || c.state === 'gone') continue;
+    for (i = 0; i < cars.length; i++) {
+      o = cars[i]; if (o.state !== 'fly' && o.state !== 'rest') continue;
+      for (j = 0; j < cars.length; j++) {
+        c = cars[j]; if (c === o || c.state === 'gone') continue;
         if (c.state !== 'drive' && (j < i || o.state === 'rest' && c.state === 'rest')) continue; // Each pair once
         dx = c.x - o.x; dz = c.z - o.z; if (dx * dx + dz * dz > CRASH.wide * CRASH.wide || Math.abs(c.y - o.y) > 2.5) continue;
         d = Math.hypot(dx, dz) || 0.01; collide(s, o, c, dx / d, dz / d, d);
       }
     }
-    // It's over when the boulder has stopped at the bottom, the slides have run out and everything has settled
-    if (b.resting) s.done += DT; else s.done = 0;
-    if (b.resting && !moving && !s.leap && !s.fuses.length) s.quiet += DT; else s.quiet = 0;
-    if (s.quiet > 1.2 || s.done > 20) { s.over = true; s.phase = 'over'; s.events.push({ type: 'over' }); }
+    // A boulder is done when nothing's moving. The go is over when there are none left, or nothing left to hit
+    if (s.phase === 'roll' && !moving && !s.fuses.length) s.quiet += DT; else s.quiet = 0;
+    if (s.quiet > 1 || s.rolled > 36) {
+      var clean = s.hits === s.crossings;
+      if (s.turn < s.throws && !(clean && (s.found || s.wrecked === s.total))) next(s);
+      else { s.spare = s.throws - s.turn; if (clean) s.score += s.spare * LINE.spare; s.over = true; s.phase = 'over'; s.events.push({ type: 'over' }); }
+    }
     return s;
   }
 
-  return { DT: DT, LINE: LINE, follow: follow, timetable: timetable, due: due, place: place, DROP: DROP, HILL: HILL, LIPS: LIPS, TOP: TOP, BOTTOM: BOTTOM, WIDE: WIDE, TREE: TREE, CRAG: CRAG, landing: landing, slamSpot: slamSpot, can: can, ROCK: ROCK, TANK: TANK, CRASH: CRASH, FUEL: FUEL, BALL: BALL, SLIDE: SLIDE, AIM: AIM, KINDS: KINDS, MAPS: MAPS, ORDER: ORDER, create: create, step: step, ground: ground, height: height, routes: routes, multiplier: multiplier };
+  return { DT: DT, THROWS: THROWS, AIM: AIM, BALL: BALL, ROCK: ROCK, TANK: TANK, CRASH: CRASH, FUEL: FUEL, LINE: LINE, KINDS: KINDS, TREE: TREE, CRAG: CRAG, HILL: HILL, TOP: TOP, BOTTOM: BOTTOM, WIDE: WIDE, MAPS: MAPS, ORDER: ORDER, river: river, trail: trail, create: create, step: step, ground: ground, height: height, routes: routes, place: place, multiplier: multiplier };
 })();

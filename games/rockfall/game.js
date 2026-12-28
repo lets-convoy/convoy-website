@@ -7,11 +7,11 @@
   var COLORS = ['#A9672F', '#3C5361', '#E0A23A', '#A3352A'], NAMES = ['Rust', 'Slate', 'Ochre', 'Red'];
   // state: 'menu', 'lobby', 'preview' for the flyover, 'playing', 'paused', 'handover' between turns, or 'over'
   // many: how many are taking turns here. turn: whose it is. results: what each scored. net: playing online, or null
-  var s = null, state = 'menu', map = 'imogene', many = 1, turn = 0, results = [], net = null;
-  var keys = {}, held = { left: false, right: false, fast: false, slow: false }, pressed = { go: false, boom: false };
+  var s = null, state = 'menu', map = 'ophir', many = 1, turn = 0, results = [], net = null;
+  var keys = {}, held = { left: false, right: false }, pressed = { go: false }, drag = null, aimed = null;
   var slot = 0, last = 0, owed = 0, floats = [], view = null, moment = null, overAt = 0, tipFor = 0, told = {}, fps = 60, sharp = 2, endIn = 0;
   // fly: the flyover, rt seconds into the run it's showing. marks: the numbered places to be
-  var fly = null, marks = [], seen = null;
+  var fly = null, marks = [];
 
   // Anonymous counts, to learn where people stop. See the README.
   function stats(what, a, b) { var c = window.CONVOY_STATS; if (c && c[what]) c[what](a, b); }
@@ -40,7 +40,7 @@
     map = id; save('map', id); chosen();
     if (state === 'menu' || state === 'lobby') { show(id); if (state === 'menu') text($('note'), intro()); }
   }
-  function intro() { return SIM.MAPS[map].about + ' Side by sides keep tearing up the mountain. Watch the flyover, then pick your line down the mountain and catch every group.'; }
+  function intro() { return SIM.MAPS[map].about + ' Side by sides keep tearing up the mountain. Aim your boulders, let go, and start an avalanche that catches every group.'; }
   // The mountain behind the menu, with the traffic going about
   function show(id) { if (!D) return; D.map(id); s = SIM.create(id); D.reset(); view = null; }
   function menu() {
@@ -57,7 +57,7 @@
   }
 
   function begin(id) {
-    state = 'playing'; map = id; show(id); owed = 0; last = 0; moment = null; seen = null; endIn = 0; told = {}; floats = []; $('floats').textContent = ''; pressed.go = pressed.boom = false;
+    state = 'playing'; map = id; show(id); owed = 0; last = 0; moment = null; drag = null; aimed = null; told = {}; floats = []; $('floats').textContent = ''; pressed.go = false;
     $('room').hidden = true; panel('', '', {}); $('panel').hidden = true; $('pause').hidden = false; $('touch').hidden = !touch.matches;
     var players = net ? net.people : many;
     stats('start', { level: mapNo(id), map: id, players: players });
@@ -67,67 +67,43 @@
     canvas.focus({ preventScroll: true }); hud(); drawMini(); preview();
   }
 
-  // ---------- The flyover: where to be and when, before anything counts ----------
+  // ---------- The flyover: where they are, before you aim ----------
 
-  function beats() { return SIM.timetable(s.map).beats; }
   function floor(x, z) { return SIM.height(SIM.ground(s.map), x, z); }
+  // The groups on the flyover's map, from the top down. The hidden camp is left out
+  function targets() { return s.groups.map(function (g, i) { return { g: g, i: i }; }).filter(function (q) { return !q.g.secret; }).sort(function (a, b) { return b.g.z - a.g.z; }); }
   function preview() {
     state = 'preview'; root.classList.add('flying'); $('touch').hidden = true; $('pause').hidden = true;
-    var camp = SIM.MAPS[s.map].camp, stops = [];
-    beats().forEach(function (b, i) {
-      var n = i + 1;
-      if (b.pile) { mark(i, b.pile.t, b.pile.x, b.pile.y + 10, b.pile.z, n + ' · Rocks', true); stops.push({ t: b.pile.t, x: b.pile.x, z: b.pile.z }); }
-      mark(i, b.t, b.x, floor(b.x, b.z) + 9, b.z, '' + n);
-      stops.push({ t: b.t, x: b.x, z: b.z });
+    var stops = [{ t: 0, x: 0, z: SIM.TOP - 40 }];
+    targets().forEach(function (q, n) {
+      var t = (SIM.TOP - q.g.z) / 100;
+      mark(q.i, t, q.g.x, floor(q.g.x, q.g.z) + 9, q.g.z, n + 1 + (q.g.ring ? ' · Camp' : ''));
+      stops.push({ t: t, x: q.g.x, z: q.g.z });
     });
-    var last = SIM.due(s.map, camp.z + 10);
-    mark(beats().length, last, camp.x, floor(camp.x, camp.z) + 9, camp.z, (beats().length + 1) + ' · Camp');
-    stops.push({ t: last, x: camp.x, z: camp.z });
-    stops.sort(function (a, b) { return a.t - b.t; });
-    stops.unshift({ t: 0, x: 0, z: SIM.TOP - 40 });
-    // It opens on the whole mountain, then goes down it the way you will
-    fly = { rt: 0, wait: 2.6, age: 0, stops: stops, end: stops[stops.length - 1].t };
-    say(touch.matches ? 'This is the way down. Tap to skip' : 'This is the way down. Space skips', 99);
+    // It opens on the whole mountain, then goes down it
+    fly = { rt: 0, wait: 2.4, age: 0, stops: stops, end: stops[stops.length - 1].t };
+    say(touch.matches ? 'Find your line. Tap to skip' : 'Find your line. Space skips', 99);
   }
-  function mark(i, t, x, y, z, words, pile) { var e = document.createElement('span'); e.className = pile ? 'mark pile' : 'mark'; e.textContent = words; e.hidden = true; $('floats').appendChild(e); marks.push({ e: e, i: i, pile: pile, t: t, x: x, y: y, z: z }); }
+  function mark(i, t, x, y, z, words) { var e = document.createElement('span'); e.className = 'mark'; e.textContent = words; e.hidden = true; $('floats').appendChild(e); marks.push({ e: e, i: i, t: t, x: x, y: y, z: z }); }
   function unmark() { marks.forEach(function (m) { m.e.remove(); }); marks = []; fly = null; }
   // Looking down on the whole of it, then sliding from each place to the next
   function over() {
     if (fly.wait > 0) return { x: 0, y: floor(0, 120), z: 120, far: 4.2 };
     var list = fly.stops, i = 0; while (i < list.length - 2 && list[i + 1].t < fly.rt) i++;
     var a = list[i], b = list[i + 1], k = Math.max(0, Math.min(1, (fly.rt - a.t) / (b.t - a.t || 1))), x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k;
-    return { x: x * 0.5, y: floor(x, z), z: z, far: 1.3 };
+    return { x: x * 0.6, y: floor(x, z), z: z, far: 1.3 };
   }
   function flying(dt) {
     fly.age += dt;
     if (fly.wait > 0) fly.wait -= dt;
-    else fly.rt += dt * 3.2;
-    if (fly.rt > fly.end + 1) return ready();
-    SIM.place(s, fly.rt);
+    else fly.rt += dt * 1.8;
+    if (fly.rt > fly.end + 0.6) return ready();
+    SIM.place(s, fly.age);
   }
   function ready() {
     if (state !== 'preview') return;
     state = 'playing'; fly = null; root.classList.remove('flying'); SIM.place(s, 0); owed = 0; $('pause').hidden = false; $('touch').hidden = !touch.matches;
-    say(touch.matches ? 'Lean to pick your start, then Let go' : 'Lean to pick your start, then press Space', 8);
-  }
-  // Out of momentum, with rock still on the move: go and watch it land, soonest first
-  function watching() {
-    if (!s || state !== 'playing' && state !== 'paused' || !s.ball.resting) return null;
-    var live = s.slides.filter(function (q) { return q.state === 'go'; }).sort(function (a, b) { return a.t0 + a.travel - b.t0 - b.travel; });
-    var slide = live.filter(function (q) { return s.rt < q.t0 + q.travel + 1.6; })[0] || live[0];
-    if (slide) seen = { slide: slide, until: s.rt + 0.8 }; else if (!seen || s.rt > seen.until) return seen = null;
-    var q = seen.slide, x = 0, z = 0; q.rocks.forEach(function (r) { x += r.x / q.rocks.length; z += r.z / q.rocks.length; });
-    x = (x + q.to[0]) / 2; z = (z + q.to[1]) / 2;
-    return { x: x, y: floor(x, z), z: z, near: true };
-  }
-  // The next group still to catch
-  function next() {
-    var list = beats();
-    for (var i = 0; i < list.length; i++) {
-      var pile = list[i].pile, z = pile ? pile.z : list[i].z;
-      if (!s.groups[i].hit && z < s.ball.z - 4 && (!pile || s.slides.some(function (q) { return q.group === i && q.state === 'set'; }))) return i;
-    }
-    return -1;
+    say(touch.matches ? 'Swipe or use the arrows to aim, then Let go' : 'Aim with A and D or drag, then press Space', 8);
   }
   function start() {
     SOUND.wake(); fullScreen();
@@ -147,10 +123,10 @@
 
   // A run is over: the score is in, and whoever's next gets the mountain
   function finish() {
-    var mine = { score: s.score, wrecked: s.wrecked, total: s.total, combo: s.best }, hits = s.hits, was = best(map), record = mine.score > was && (many === 1 || !!net);
+    var mine = { score: s.score, wrecked: s.wrecked, total: s.total, combo: s.best }, spare = s.hits === s.crossings ? s.spare : 0, hits = s.hits, was = best(map), record = mine.score > was && (many === 1 || !!net);
     if (record) save('best-' + map, mine.score);
     stats('end', 'won', { wrecked: Math.min(10, Math.floor(mine.wrecked / s.total * 10)) * 10 }); SOUND.done(); SOUND.quiet(); release(); overAt = performance.now();
-    var note = 'You caught ' + hits + ' of ' + s.crossings + ' groups and wrecked ' + mine.wrecked + ' of ' + mine.total + ' side by sides.' + (s.found ? ' You found their hidden camp.' : '');
+    var note = 'You caught ' + hits + ' of ' + s.crossings + ' groups and wrecked ' + mine.wrecked + ' of ' + mine.total + ' side by sides.' + (s.found ? ' You found their hidden camp.' : '') + (spare ? ' ' + money(spare * SIM.LINE.spare) + ' for boulders to spare.' : '');
     if (net) { net.mine = mine; net.record = record; state = 'over'; table(); }
     else if (many > 1) {
       results[turn] = mine; turn++;
@@ -221,47 +197,38 @@
 
   function steer() {
     var v = (keys.ArrowRight || keys.KeyD || held.right ? 1 : 0) - (keys.ArrowLeft || keys.KeyA || held.left ? 1 : 0);
-    if (!v && PAD && PAD.stick) v = PAD.stick.x;
+    if (!v && PAD && PAD.stick && Math.abs(PAD.stick.x) > 0.2) v = PAD.stick.x;
     return v;
   }
-  function hurry() {
-    var v = (keys.ArrowUp || keys.KeyW || held.fast ? 1 : 0) - (keys.ArrowDown || keys.KeyS || held.slow ? 1 : 0);
-    if (!v && PAD && PAD.stick && Math.abs(PAD.stick.y) > 0.3) v = -PAD.stick.y;
-    return v;
-  }
-  function release() { keys = {}; ['left', 'right', 'fast', 'slow'].forEach(function (k) { held[k] = false; $('t-' + k).classList.remove('on'); }); }
+  function release() { keys = {}; drag = null; ['left', 'right'].forEach(function (k) { held[k] = false; $('t-' + k).classList.remove('on'); }); }
   function act() {
     if (state === 'preview') { if (fly.age > 0.4) ready(); return; }
-    if (state !== 'playing' || !s) return;
-    if (s.phase === 'aim') pressed.go = true; else if (SIM.can(s)) pressed.boom = true; else if (!s.ball.resting) SOUND.no();
+    if (state !== 'playing' || !s || s.phase !== 'aim') return;
+    pressed.go = true;
   }
-  function slamTip() { return touch.matches ? 'Tap Slam when the red ring is on them' : 'Press Space when the red ring is on them'; }
   function say(words, time) { var t = $('tip'); t.textContent = words; t.hidden = false; tipFor = time; }
   function once(key, words) { if (!told[key]) { told[key] = 1; say(words, 4.5); } }
   function float(x, y, z, words, big) { if (floats.length > 2) { floats.shift().e.remove(); } var e = document.createElement('span'); e.textContent = words; if (big) e.className = 'big'; // each on its own line, so two at once can both be read
     slot = (slot + 1) % 3; e.style.marginTop = -slot * 28 + 'px'; $('floats').appendChild(e); floats.push({ e: e, x: x, y: y + 4, z: z, age: 0 }); }
 
   function step() {
-    var input = { steer: steer(), speed: hurry(), go: pressed.go, boom: pressed.boom }; pressed.go = pressed.boom = false;
+    var input = { turn: steer(), go: pressed.go }; pressed.go = false;
+    if (aimed !== null) { input.aim = aimed; aimed = null; }
     SIM.step(s, input);
     s.events.forEach(function (e) {
       D.event(s, e);
-      if (e.type === 'wreck') { SOUND.wreck(); float(e.x, e.y, e.z, '+' + money(e.worth) + (e.combo > 2 ? ' ×' + SIM.multiplier(e.combo).toFixed(1).replace('.0', '') : ''), e.combo > 4 || e.by === 'slam'); if (e.by === 'slam') once('direct', 'Landing on them counts triple'); if (e.by === 'pileup') once('pileup', 'Pile-up! They’re driving into the wrecks'); if (!moment || e.combo >= moment.combo) moment = { combo: e.combo, shot: true }; }
-      else if (e.type === 'jump') { SOUND.go(); if (s.jumps < 2) say(slamTip(), 4); }
-      else if (e.type === 'dive') SOUND.go();
-      else if (e.type === 'slide') { SOUND.thud(30); float(e.x, e.y + 4, e.z, 'Rock slide!', true); }
-      else if (e.type === 'slam') { if (e.small) SOUND.thud(22); else { SOUND.boom(); moment = { combo: 99, shot: true }; } }
+      if (e.type === 'wreck') { SOUND.wreck(); float(e.x, e.y, e.z, '+' + money(e.worth) + (e.combo > 2 ? ' ×' + SIM.multiplier(e.combo).toFixed(1).replace('.0', '') : ''), e.combo > 4 || e.by === 'boulder'); if (e.by === 'boulder') once('direct', 'Hit by your own boulder counts triple'); if (e.by === 'tree') once('felled', 'The tree came down on them'); if (e.by === 'pileup') once('pileup', 'Pile-up! They’re driving into the wrecks'); if (!moment || e.combo >= moment.combo) moment = { combo: e.combo, shot: true }; }
       else if (e.type === 'blast') { SOUND.thud(20); if (e.big) { SOUND.boom(); float(e.x, e.y, e.z, '+' + money(SIM.TANK.worth), true); once('tank', 'Fuel drums! They go up if anything touches them'); } }
-      else if (e.type === 'loose') once('loose', 'You knocked a boulder loose');
+      else if (e.type === 'loose') once('loose', 'Avalanche! Every rock you hit sets off more');
       else if (e.type === 'clack') SOUND.clack(e.hard);
       else if (e.type === 'thud') SOUND.thud(e.hard);
-      else if (e.type === 'go') { SOUND.go(); say(touch.matches ? 'Lean past the trees. Push goes faster, Brake slows' : 'Lean past the trees. W goes faster, S slows', 5); }
+      else if (e.type === 'go') { SOUND.go(); $('tip').hidden = true; }
+      else if (e.type === 'next') say('Boulder ' + e.turn + ' of ' + s.throws + '. Aim again', 4);
       else if (e.type === 'hit') float(e.x, e.y + 11, e.z, e.n + ' of ' + s.crossings + ' groups', true);
       else if (e.type === 'sweep') { SOUND.full(); say('Every group! Clean sweep, +' + money(SIM.LINE.sweep), 4); }
       else if (e.type === 'secret') say('You found their hidden camp!', 3);
-      else if (e.type === 'crack') { SOUND.thud(16); once('tree', 'Trees knock you off your line'); }
-      else if (e.type === 'crunch') { SOUND.thud(26); once('crag', 'That rock isn’t going anywhere'); }
-      else if (e.type === 'fine') { SOUND.fine(); float(e.x, e.y, e.z, 'They were on the trail!', true); say('That truck was staying on the trail. No clean sweep now.', 4); }
+      else if (e.type === 'crack') SOUND.thud(9);
+      else if (e.type === 'crunch') SOUND.thud(16);
     });
   }
 
@@ -269,9 +236,8 @@
 
   function hud() {
     if (!s) return;
-    text($('score'), money(s.score)); text($('count'), s.wrecked + ' of ' + s.total + ' wrecked');
-    var may = SIM.can(s), aim = s.phase === 'aim', go = $('t-go');
-    text(go.lastElementChild, aim ? 'Let go' : 'Slam!'); go.classList.toggle('full', may); go.classList.toggle('off', !aim && !may);
+    text($('score'), money(s.score)); text($('count'), 'Boulder ' + s.turn + ' of ' + s.throws + ' · ' + s.wrecked + ' of ' + s.total + ' wrecked');
+    root.classList.toggle('rolling', s.phase !== 'aim');
     var others = $('others'); others.hidden = !net || state !== 'playing';
     if (net && !others.hidden) { var rows = everyone().filter(function (r) { return r.n !== net.me; }); while (others.children.length > rows.length) others.lastChild.remove(); rows.forEach(function (r, i) { var li = others.children[i]; if (!li) { li = others.appendChild(document.createElement('li')); li.appendChild(document.createElement('i')); li.appendChild(document.createTextNode('')); } li.firstChild.style.background = COLORS[r.n]; text(li.lastChild, r.name + ' ' + money(r.score)); }); }
   }
@@ -283,14 +249,16 @@
     function to(px, pz) { return [(px + SPAN.x) / (2 * SPAN.x) * W, (pz + SPAN.z) / (2 * SPAN.z) * H]; }
     for (i = 0; i < W; i += 2) for (j = 0; j < H; j += 2) { var wx = (i / W) * 2 * SPAN.x - SPAN.x, wz = (j / H) * 2 * SPAN.z - SPAN.z, shade = (SIM.height(g, wx + 6, wz) - SIM.height(g, wx - 6, wz)) / 14; x.fillStyle = look.a; x.fillRect(i, j, 2, 2); x.fillStyle = shade > 0 ? 'rgba(34,51,63,' + Math.min(0.5, shade) + ')' : 'rgba(251,246,234,' + Math.min(0.5, -shade) + ')'; x.fillRect(i, j, 2, 2); }
     function line(pts, color, wide) { x.strokeStyle = color; x.lineWidth = wide; x.beginPath(); pts.forEach(function (p, n) { var q = to(p[0], p[1]); x[n ? 'lineTo' : 'moveTo'](q[0], q[1]); }); x.stroke(); }
-    SIM.routes(id).forEach(function (r) { line(r.pts, look.scar, 1); }); line(g.trail.pts, look.road, 3);
-    window.ROCKFALL.LIPS.forEach(function (z) { line([[-window.ROCKFALL.WIDE, z], [window.ROCKFALL.WIDE, z]], '#A3352A', 2); });
+    var water = [], road = []; for (var z = SPAN.z; z >= -SPAN.z; z -= 10) { water.push([SIM.river(id, z), z]); road.push([SIM.trail(id, z), z]); }
+    line(water, look.water, 4); line(road, look.road, 3);
+    SIM.routes(id).slice(0, -1).forEach(function (r) { line(r.pts, look.scar, 1); });
     return (backing[id] = c);
   }
   function drawMini() {
     if (!s || $('hud').hidden) return;
     var x = mini.getContext('2d'), base = chart(s.map), W = base.width * 2; if (mini.width !== W) { mini.width = W; mini.height = W; }
-    var at = watching(), mid = Math.max(-290, Math.min(280, at ? at.z : s.ball.z - 60));
+    var lead = s.ball.z; s.props.forEach(function (p) { if (p.state === 'roll' && p.z < lead) lead = p.z; });
+    var mid = Math.max(-290, Math.min(280, lead - 60));
     function px(v) { return Math.max(4, Math.min(W - 4, (v + SPAN.x) / (2 * SPAN.x) * W)); } function pz(v) { return (v - mid + SPAN.x) / (2 * SPAN.x) * W; }
     x.fillStyle = '#C6CFC0'; x.fillRect(0, 0, W, W); x.drawImage(base, 0, pz(-SPAN.z), W, pz(SPAN.z) - pz(-SPAN.z));
     function dot(v, r, color, edge) { x.beginPath(); x.arc(px(v.x), pz(v.z), r, 0, 7); x.fillStyle = color; x.fill(); if (edge) { x.lineWidth = 2; x.strokeStyle = edge; x.stroke(); } }
@@ -299,10 +267,8 @@
     s.props.forEach(function (p) { if (p.state !== 'gone') dot(p, p.type === 'rock' ? 5 : 4, p.type === 'rock' ? '#7D868A' : '#A3352A', '#22333F'); });
     s.crew.forEach(function (c) { dot(c, 3.5, window.ROCKFALL_DRAW.CREW[c.name]); });
     if (net) Object.keys(net.all).forEach(function (n) { if (+n !== net.me && net.all[n].y > -900) dot(net.all[n], 7, COLORS[n], '#FBF6EA'); });
-    function ring(v, r) { x.beginPath(); x.arc(px(v.x), pz(v.z), r / (2 * SPAN.x) * W, 0, 7); x.strokeStyle = '#A3352A'; x.lineWidth = 3; x.stroke(); }
-    beats().forEach(function (b, i) { if (s.groups[i].hit) return; dot(b, 11, '#A3352A', '#FBF6EA'); x.fillStyle = '#FBF6EA'; x.font = '800 16px Rokkitt, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(i + 1, px(b.x), pz(b.z) + 1); });
-    s.slides.forEach(function (q) { if (q.state !== 'set') { q.rocks.forEach(function (r) { dot(r, 2.5, '#7D868A'); }); return; } var cx = px(q.x), cz = pz(q.z); x.beginPath(); x.moveTo(cx, cz - 9); x.lineTo(cx + 8, cz + 6); x.lineTo(cx - 8, cz + 6); x.closePath(); x.fillStyle = '#7D868A'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#22333F'; x.stroke(); });
-    if (s.leap && !s.leap.slam) ring(SIM.slamSpot(s), SIM.DROP.reach);
+    targets().forEach(function (q, n) { if (q.g.hit) return; dot(q.g, 11, '#A3352A', '#FBF6EA'); x.fillStyle = '#FBF6EA'; x.font = '800 16px Rokkitt, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n + 1, px(q.g.x), pz(q.g.z) + 1); });
+    if (s.phase === 'aim') { x.beginPath(); x.moveTo(px(s.ball.x), pz(s.ball.z)); x.lineTo(px(s.ball.x + Math.sin(s.aim) * 60), pz(s.ball.z - Math.cos(s.aim) * 60)); x.strokeStyle = '#A3352A'; x.lineWidth = 4; x.stroke(); }
     dot(s.ball, 9, '#22333F', '#FBF6EA');
   }
 
@@ -318,8 +284,6 @@
     var scale = 1;
     if (state === 'preview') flying(dt);
     else if (state === 'playing') {
-      // Slow while it's flying free after a bang, quick while nothing's happening but the stragglers leaving
-      scale = s.leap ? 0.7 : 1;
       for (owed += dt * scale; owed >= SIM.DT && !s.over; owed -= SIM.DT) step();
       if (s.over) finish();
     } else if (state === 'menu' || state === 'lobby') {
@@ -333,12 +297,9 @@
     // Draw fewer pixels if a device can't keep up
     fps += (1 / Math.max(0.001, dt) - fps) * 0.05; if (++frames > 60 && fps < 45 && sharp > 0.75) { sharp = Math.max(0.75, Math.min(sharp, window.devicePixelRatio || 1) - 0.35); frames = 0; }
     var ghosts = net ? Object.keys(net.all).filter(function (n) { return +n !== net.me && net.all[n].y > -900; }).map(function (n) { return { x: net.all[n].x, y: net.all[n].y, z: net.all[n].z, color: COLORS[n] }; }) : [];
-    var eye = watching(); root.classList.toggle('watching', !!eye);
-    if (eye && state === 'playing') { if (!told.watch) { told.watch = 1; say('Out of puff. Watch your slides land', 4); } }
-    view = D.draw(s, { watch: state === 'menu' || state === 'lobby', w: w, h: h, ratio: Math.min(sharp, window.devicePixelRatio || 1), dt: moving ? dt : 0.0001, ghosts: ghosts, fly: fly ? over() : eye });
-    // All the numbers in the flyover, then just the one you're after
-    var camp = beats().length, after = state === 'playing' && !s.over && !eye ? next() : -1; if (after < 0 && state === 'playing' && !eye && !s.groups[camp].hit) after = camp;
-    marks.forEach(function (m) { var p = view.spot(m.x, m.y, m.z), on = (state === 'preview' ? (fly.wait > 0 ? !m.pile : m.t > fly.rt - 1.5 && m.t < fly.rt + 5) : m.i === after) && p && p[0] > 0 && p[0] < w && p[1] > 0 && p[1] < h; m.e.hidden = !on; if (on) m.e.style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px) translate(-50%,-100%)'; });
+    view = D.draw(s, { watch: state === 'menu' || state === 'lobby', w: w, h: h, ratio: Math.min(sharp, window.devicePixelRatio || 1), dt: moving ? dt : 0.0001, ghosts: ghosts, fly: fly ? over() : null });
+    // The numbers in the flyover, and again while you aim
+    marks.forEach(function (m) { var p = view.spot(m.x, m.y, m.z), on = (state === 'preview' ? fly.wait > 0 || m.t > fly.rt - 0.6 && m.t < fly.rt + 2.5 : state === 'playing' && s.phase === 'aim' && !s.groups[m.i].hit) && p && p[0] > 0 && p[0] < w && p[1] > 0 && p[1] < h; m.e.hidden = !on; if (on) m.e.style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px) translate(-50%,-100%)'; });
     // The picture to share is the busiest moment, taken just after it happens, while the canvas still has it
     if (moment && moment.shot && state === 'playing') { moment.wait = (moment.wait || 0) + dt; if (moment.wait > 0.25) { moment.shot = false; moment.picture = snap(); } }
     floats = floats.filter(function (f) {
@@ -347,8 +308,9 @@
       f.e.hidden = !p; if (p) f.e.style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px) translate(-50%,-50%)'; return true;
     });
     if (state === 'playing' && tipFor > 0 && (tipFor -= dt) <= 0) $('tip').hidden = true;
-    var rolling = state === 'playing' && s.phase === 'roll' && !s.ball.resting;
-    if (state === 'playing') SOUND.frame(rolling && !s.ball.air ? Math.hypot(s.ball.vx, s.ball.vz) : 0, rolling && s.ball.air);
+    // The rumble grows with how much rock is on the move
+    var moved = 0; if (state === 'playing' && s.phase === 'roll') s.props.concat(s.ball).forEach(function (p) { if (p.state === 'roll') moved++; });
+    if (state === 'playing') SOUND.frame(moved ? Math.min(40, 14 + moved * 4) : 0, false);
     if (!$('hud').hidden) { hud(); if ((miniIn -= dt) <= 0) { miniIn = 0.1; drawMini(); } }
   }
   var shotBox = null;
@@ -376,8 +338,15 @@
     b.addEventListener('pointerdown', function (e) { e.preventDefault(); SOUND.wake(); try { b.setPointerCapture(e.pointerId); } catch (x) {} set(true); });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { b.addEventListener(n, function () { set(false); }); });
   }
-  hold('t-left', 'left'); hold('t-right', 'right'); hold('t-fast', 'fast'); hold('t-slow', 'slow');
-  canvas.addEventListener('pointerdown', function (e) { if (state === 'preview') { e.preventDefault(); act(); } });
+  hold('t-left', 'left'); hold('t-right', 'right');
+  canvas.addEventListener('pointerdown', function (e) {
+    if (state === 'preview') { e.preventDefault(); act(); return; }
+    if (state !== 'playing' || !s || s.phase !== 'aim') return;
+    e.preventDefault(); SOUND.wake(); try { canvas.setPointerCapture(e.pointerId); } catch (x) {} drag = { id: e.pointerId, x: e.clientX, aim: s.aim };
+  });
+  // Drag across the mountain to turn it
+  canvas.addEventListener('pointermove', function (e) { if (drag && e.pointerId === drag.id && state === 'playing' && s.phase === 'aim') aimed = drag.aim + (e.clientX - drag.x) / Math.max(320, root.clientWidth) * 1.4; });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { canvas.addEventListener(n, function () { drag = null; }); });
   $('t-go').addEventListener('pointerdown', function (e) { e.preventDefault(); SOUND.wake(); act(); });
   $('t-go').addEventListener('click', function (e) { if (!e.detail) act(); });
   function mute() { SOUND.wake(); SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
@@ -399,9 +368,9 @@
     lines: function (run) { var k = Math.min(8, Math.ceil(run.wrecked / 10)); return [run.wrecked + ' of ' + run.total + ' side by sides off ' + SIM.MAPS[run.map].name, Array(k + 1).join('💥') + Array(9 - k).join('⬜')]; },
     scene: function () { return moment && moment.picture || snap(); }
   });
-  map = SIM.MAPS.hasOwnProperty(load('map')) ? load('map') : 'imogene';
+  map = SIM.MAPS.hasOwnProperty(load('map')) ? load('map') : 'ophir';
   if (window.CONVOY_ROOM) room = window.CONVOY_ROOM({
-    game: 'rockfall', name: 'Rockfall', version: 2, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
+    game: 'rockfall', name: 'Rockfall', version: 3, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
     show: function (v) { if (v.part === 'lobby' || v.part === 'choose' || v.title) { if (state === 'preview' || state === 'playing' || state === 'paused') stats('end', 'left'); if (!room.hosting || v.part === 'lobby') net = null; lobby(v); } },
     message: hear, took: function (n) { if (net && net.all[n]) { net.all[n].done = false; net.heard[n] = 0; } }, left: gone, away: function () {},
     hostAway: function () { say('The host’s page is in the background', 4); },

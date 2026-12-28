@@ -33,38 +33,39 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     await fits('the start', ['again']); await shot('menu');
     await tap('again'); await p.waitForTimeout(400);
     // The flyover shows the way first, and a tap skips it
-    check(await p.evaluate(() => ROCKFALL_GAME.state === 'preview' && document.querySelectorAll('.mark').length === 11), name + ': it starts with a flyover');
+    check(await p.evaluate(() => ROCKFALL_GAME.state === 'preview' && document.querySelectorAll('.mark').length === 7), name + ': it starts with a flyover');
     await fits('the flyover', ['mute']); await shot('flyover'); await p.waitForTimeout(100);
     if (touch) await p.locator('#view').dispatchEvent('pointerdown', { pointerId: 5 }); else await p.keyboard.press('Space');
     await p.waitForTimeout(250); check(await p.evaluate(() => ROCKFALL_GAME.state === 'playing' && ROCKFALL_GAME.sim.rt === 0), name + ': and skips to the start');
-    await fits('the hill', touch ? ['t-left', 't-right', 't-fast', 't-slow', 't-go', 'pause', 'mute'] : ['pause', 'mute']); await shot('aim');
-    // Lean, then let go
-    const x0 = await p.evaluate(() => ROCKFALL_GAME.sim.ball.x);
-    if (touch) { await p.locator('#t-right').dispatchEvent('pointerdown', { pointerId: 7 }); await p.waitForTimeout(500); await p.locator('#t-right').dispatchEvent('pointerup', { pointerId: 7 }); await p.locator('#t-go').dispatchEvent('pointerdown', { pointerId: 8 }); }
-    else { await p.keyboard.down('KeyD'); await p.waitForTimeout(500); await p.keyboard.up('KeyD'); await p.keyboard.press('Space'); }
+    await fits('the hill', touch ? ['t-left', 't-right', 't-go', 'pause', 'mute'] : ['pause', 'mute']); await shot('aim');
+    // Aim by key or button, then by dragging, then let go
+    if (touch) { await p.locator('#t-right').dispatchEvent('pointerdown', { pointerId: 7 }); await p.waitForTimeout(500); await p.locator('#t-right').dispatchEvent('pointerup', { pointerId: 7 }); }
+    else { await p.keyboard.down('KeyD'); await p.waitForTimeout(500); await p.keyboard.up('KeyD'); }
+    const a0 = await p.evaluate(() => ROCKFALL_GAME.sim.aim);
+    check(a0 > 0.03, name + ': the ' + (touch ? 'button' : 'key') + ' turns the aim');
+    const size = p.viewportSize(), at = { pointerId: 9, clientX: size.width / 2, clientY: size.height * 0.4 };
+    await p.locator('#view').dispatchEvent('pointerdown', at); await p.locator('#view').dispatchEvent('pointermove', Object.assign({}, at, { clientX: at.clientX - size.width / 4 })); await p.waitForTimeout(300); await p.locator('#view').dispatchEvent('pointerup', at);
+    check(await p.evaluate(a0 => ROCKFALL_GAME.sim.aim < a0 - 0.1 && ROCKFALL_GAME.sim.phase === 'aim', a0), name + ': dragging turns it too, and lets nothing go');
+    if (touch) await p.locator('#t-go').dispatchEvent('pointerdown', { pointerId: 8 }); else await p.keyboard.press('Space');
     await p.waitForTimeout(600);
-    check(await p.evaluate(x0 => ROCKFALL_GAME.sim.ball.x > x0 + 1 && ROCKFALL_GAME.sim.phase === 'roll' && ROCKFALL_GAME.sim.ball.vz < -10, x0), name + ': leaning moves it, and it lets go');
-    // Off the lip, and slam with the same button
-    await p.evaluate(() => { const s = ROCKFALL_GAME.sim; for (let i = 0; i < 1800 && !s.leap; i++) ROCKFALL_GAME.step(1); ROCKFALL_GAME.step(30); });
-    if (touch) await p.locator('#t-go').dispatchEvent('pointerdown', { pointerId: 6 }); else await p.keyboard.press('Space');
-    await p.waitForTimeout(250); check(await p.evaluate(() => ROCKFALL_GAME.sim.slams === 1), name + ': it slams when you say');
-    // Keep driving the plan: it sets off slides, and runs out of puff with some still going
-    await p.evaluate(() => { const s = ROCKFALL_GAME.sim; for (let i = 0; i < 5400 && !(s.ball.resting && s.slides.some(q => q.state === 'go')); i++) ROCKFALL.step(s, ROCKFALL.follow(s)); }); await p.waitForTimeout(700);
-    check(await p.evaluate(() => ROCKFALL_GAME.sim.slides.some(q => q.state !== 'set') && document.getElementById('game').classList.contains('watching')), name + ': once you stop it watches the slides'); await shot('watching');
+    check(await p.evaluate(() => ROCKFALL_GAME.sim.phase === 'roll' && ROCKFALL_GAME.sim.ball.vz < -5), name + ': it lets go');
+    await p.evaluate(() => ROCKFALL_GAME.step(150)); await p.waitForTimeout(500); await shot('rolling');
     await tap('pause'); await p.waitForTimeout(150); const t0 = await p.evaluate(() => ROCKFALL_GAME.sim.t); await p.waitForTimeout(400);
     check(await p.evaluate(t0 => ROCKFALL_GAME.state === 'paused' && ROCKFALL_GAME.sim.t === t0, t0), name + ': pause stops it');
     await fits('the pause screen', ['again', 'leave']); await tap('again');
-    await p.evaluate(() => ROCKFALL_GAME.step(60 * 200)); await p.waitForTimeout(1200);
-    check(await p.evaluate(() => ROCKFALL_GAME.state === 'over'), name + ': the run ends at the bottom');
+    await p.evaluate(() => ROCKFALL_GAME.step(60 * 60)); await p.waitForTimeout(400);
+    check(await p.evaluate(() => ROCKFALL_GAME.sim.turn === 2 && ROCKFALL_GAME.sim.phase === 'aim'), name + ': then the next boulder');
+    await p.evaluate(() => { while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } }); await p.waitForTimeout(1200);
+    check(await p.evaluate(() => ROCKFALL_GAME.state === 'over'), name + ': the go ends after the last boulder');
     await fits('the end', ['again', 'share-text']); await shot('end');
     // Six figures and more, saved bests, and the longest words
     await p.evaluate(() => { for (const id of ['imogene', 'blackbear', 'ophir']) localStorage.setItem('rockfall-best-' + id, '5888800'); });
     await p.reload(); await p.waitForTimeout(400); await fits('the start with bests', ['again']);
     // Two taking turns
     await p.locator('#players button').nth(1).click(); await tap('again');
-    await p.evaluate(() => { ROCKFALL_GAME.step(0); ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 200); }); await p.waitForTimeout(1100);
+    await p.evaluate(() => { ROCKFALL_GAME.step(0); while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } }); await p.waitForTimeout(1100);
     check(await p.evaluate(() => ROCKFALL_GAME.state === 'handover'), name + ': it passes to the second player'); await fits('passing it on', ['again']);
-    await tap('again'); await p.evaluate(() => { ROCKFALL_GAME.step(0); ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 200); }); await p.waitForTimeout(1100);
+    await tap('again'); await p.evaluate(() => { ROCKFALL_GAME.step(0); while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } }); await p.waitForTimeout(1100);
     check(await p.evaluate(() => ROCKFALL_GAME.state === 'over' && ROCKFALL_GAME.results.length === 2), name + ': both have a score'); await fits('the winner', ['again', 'share-text']); await shot('turns');
     check(!errors.length, name + ': no errors ' + errors.slice(0, 3).join(' | '));
     await c.close();
@@ -82,9 +83,9 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
   await press(0); check(await p.evaluate(() => ROCKFALL_GAME.sim.phase === 'roll'), 'controller: A lets go');
   await press(9); check(await p.evaluate(() => ROCKFALL_GAME.state === 'paused'), 'controller: Menu pauses');
   await press(9); check(await p.evaluate(() => ROCKFALL_GAME.state === 'playing'), 'controller: and carries on');
-  for (const [i, id] of ['imogene', 'blackbear', 'ophir'].entries()) {
+  for (const [i, id] of ['ophir', 'imogene', 'blackbear'].entries()) {
     await p.goto(url); await p.waitForTimeout(300); await p.locator('#maps button').nth(i).click(); await p.click('#again');
-    await p.evaluate(() => { ROCKFALL_GAME.step(0); ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 200); }); await p.waitForTimeout(500);
+    await p.evaluate(() => { ROCKFALL_GAME.step(0); while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } }); await p.waitForTimeout(500);
     check(await p.evaluate(id => ROCKFALL_GAME.state === 'over' && ROCKFALL_GAME.sim.map === id, id), id + ' plays to the end');
   }
   check(!errors.length, 'no errors ' + errors.join(' | '));

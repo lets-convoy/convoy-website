@@ -55,7 +55,7 @@ async function until(p, test, words, ms) {
   for (const [g, n] of [[a, 'a guest’s small phone'], [host, 'the host’s small phone sideways']]) { check(await g.evaluate(() => document.documentElement.scrollWidth <= innerWidth), n + ': the lobby fits'); if (process.argv[2]) await g.screenshot({ path: process.argv[2] + '/lobby-' + g.viewportSize().width + '.png' }); }
   check(await host.evaluate(() => document.getElementById('again').getBoundingClientRect().bottom <= innerHeight), 'Start needs no scrolling');
   await go();
-  for (const [g, n] of [[host, 'host'], [a, 'A'], [b, 'B']]) await until(g, () => ROCKFALL_GAME.state === 'preview' && ROCKFALL_GAME.sim.map === 'ophir', n + ' gets the flyover of the host’s mountain');
+  for (const [g, n] of [[host, 'host'], [a, 'A'], [b, 'B']]) await until(g, () => ROCKFALL_GAME.state === 'preview' && ROCKFALL_GAME.sim.map === 'blackbear', n + ' gets the flyover of the host’s mountain');
   for (const g of [host, a, b]) await g.evaluate(() => { ROCKFALL_GAME.step(0); ROCKFALL_GAME.act(); });
   await until(a, () => { const n = ROCKFALL_GAME.net; return Object.keys(n.all).length === 3 && Object.values(n.all).every(p => p.y > -900); }, 'a guest sees all three boulders');
   await until(host, () => [1, 2].every(i => ROCKFALL_GAME.net.all[i].y > -900), 'the host hears both guests');
@@ -63,9 +63,9 @@ async function until(p, test, words, ms) {
   await host.evaluate(() => rubbish([{ t: 'all', run: 9, you: 1, map: 'nowhere', all: {} }, { t: 'all' }]));
   await wait(600);
   check(await host.evaluate(() => Object.values(ROCKFALL_GAME.net.all).every(p => isFinite(p.score) && p.score >= 0 && p.score < 2e7)), 'nonsense changes nothing');
-  await host.evaluate(() => ROCKFALL_GAME.step(60 * 200));
+  await host.evaluate(() => (() => { while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } })());
   await until(host, () => /Waiting/.test(document.getElementById('note').textContent), 'the host waits for the others');
-  await a.evaluate(() => ROCKFALL_GAME.step(60 * 200));
+  await a.evaluate(() => (() => { while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } })());
   await b.close(); // and one gives up
   for (const [g, n] of [[host, 'host'], [a, 'A']]) await until(g, () => /win|tie/i.test(document.getElementById('title').textContent) && document.querySelectorAll('#results li').length === 3, n + ' sees who won, with one gone', 30000);
   const scores = g => g.evaluate(() => [...document.querySelectorAll('#results li')].map(li => li.textContent.replace(/You|Rust|Slate|Ochre|Red/, '')).join());

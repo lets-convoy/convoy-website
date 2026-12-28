@@ -1,43 +1,43 @@
-// Scripted players for Rockfall, in plain Node: `node bot.js`. The good one drives the plan the timetable was drawn up for,
-// so it should hit every group. Ones that do nothing, hold one speed or react slowly should miss some.
+// Scripted players for Rockfall, in plain Node: `node bot.js`. All a player does is aim each boulder, so every aim can
+// be tried. The best one for each boulder in turn should catch every group on every mountain, and a middling aim shouldn't.
 global.window = global;
 require('../land.js'); require('../sim.js');
 const SIM = global.ROCKFALL;
 
-// late: frames before its presses count. pace: a speed to hold, in place of the plan's. slam: false to never slam
-function hunter(o) {
-  o = o || {};
-  const held = [];
-  return function (s) {
-    if (s.phase === 'aim') { held.length = 0; return { go: s.t >= (o.t || 0) }; }
-    const input = SIM.follow(s);
-    // It comes down hard on the group it's flying at
-    if (o.slam !== false && SIM.can(s)) { const to = SIM.slamSpot(s); if (s.groups.some(g => g.cars.some(c => c.state === 'drive' && Math.hypot(c.x - to.x, c.z - to.z) < 9))) input.boom = true; }
-    if (o.straight) input.steer = 0;
-    if (o.pace !== undefined) input.speed = o.pace;
-    held.push(input);
-    return held.length > (o.late || 0) ? held.shift() : {};
-  };
+// Rolls one boulder at this aim, until it's time for the next or the go is over
+function roll(s, aim) {
+  const turn = s.turn; let n = 0;
+  SIM.step(s, { aim, go: true });
+  while (!s.over && s.turn === turn && n++ < 60 * 60) SIM.step(s, {});
+  return s;
 }
-function play(map, player) {
-  const s = SIM.create(map);
-  let n = 0;
-  while (!s.over && n++ < 60 * 200) SIM.step(s, player(s));
-  return { score: s.score, wrecked: s.wrecked, total: s.total, hits: s.hits, of: s.crossings, found: s.found, which: s.groups.map(g => g.hit ? '1' : '0').join(''), why: s.why, t: Math.round(s.t), slides: s.slides.filter(x => x.state !== 'set').length, slams: s.slams, bumps: s.bumps };
+const AIMS = 45, aimAt = k => -SIM.AIM.most + 2 * SIM.AIM.most * k / (AIMS - 1);
+const result = s => ({ hits: s.hits, of: s.crossings, found: s.found, wrecked: s.wrecked, total: s.total, score: s.score, which: s.groups.map(g => g.hit ? '1' : '0').join('') });
+function game(map, aims) { const s = SIM.create(map); for (const a of aims) if (!s.over) roll(s, a); return s; }
+// The best aim for each boulder, given the ones before
+function best(map) {
+  const aims = [];
+  for (let t = 0; t < SIM.THROWS; t++) {
+    let top = null;
+    for (let k = 0; k < AIMS; k++) {
+      const s = game(map, aims.concat(aimAt(k))), v = s.groups.filter(g => g.hit).length * 1000 + s.wrecked;
+      if (!top || v > top.v) top = { v, a: aimAt(k), s };
+    }
+    aims.push(top.a); if (top.s.over) break;
+  }
+  return aims;
 }
-module.exports = { SIM, hunter, play };
+module.exports = { SIM, roll, game, best, result, aimAt, AIMS };
 
 if (require.main === module) {
-  const show = r => 'hit ' + r.hits + '/' + r.of + ' [' + r.which + '] ' + r.wrecked + '/' + r.total + ' $' + Math.round(r.score / 1000) + 'k slides ' + r.slides + ' t' + r.t + ' bumps ' + r.bumps + ' slams ' + r.slams;
+  const show = r => 'groups ' + r.hits + '/' + r.of + (r.found ? ' +camp' : '') + ' [' + r.which + '] ' + r.wrecked + '/' + r.total + ' $' + Math.round(r.score / 1000) + 'k';
   for (const map of SIM.ORDER) {
-    console.log(map, SIM.timetable(map).beats.map(b => b.by + (b.pile ? ' pile t' + b.pile.t.toFixed(1) + ' z' + Math.round(b.pile.z) : '') + ' -> x' + Math.round(b.x) + ' z' + Math.round(b.z) + ' t' + b.t.toFixed(1)).join(' | '));
-    console.log('  nothing:      ', show(play(map, () => ({}))));
-    console.log('  the plan:     ', show(play(map, hunter())));
-    console.log('  no speed:     ', show(play(map, hunter({ pace: 0 }))));
-    console.log('  always push:  ', show(play(map, hunter({ pace: 1 }))));
-    console.log('  always brake: ', show(play(map, hunter({ pace: -1 }))));
-    console.log('  no slam:      ', show(play(map, hunter({ slam: false }))));
-    console.log('  never lean:   ', show(play(map, hunter({ straight: true }))));
-    for (const late of [8, 18, 30]) console.log('  ' + Math.round(late * 1000 / 60) + ' ms late: ', show(play(map, hunter({ late }))));
+    const singles = []; for (let k = 0; k < AIMS; k++) singles.push(result(game(map, [aimAt(k)])));
+    const mean = key => (singles.reduce((n, r) => n + r[key], 0) / AIMS).toFixed(1);
+    console.log(map, 'one boulder: mean ' + mean('hits') + ' groups, ' + mean('wrecked') + ' wrecked. best ' + Math.max(...singles.map(r => r.hits)));
+    console.log('  straight x3:  ', show(result(game(map, [0, 0, 0]))));
+    console.log('  left, mid, right:', show(result(game(map, [-0.3, 0, 0.3]))));
+    const aims = best(map);
+    console.log('  best aims:    ', show(result(game(map, aims))), aims.map(a => a.toFixed(3)).join(' '));
   }
 }

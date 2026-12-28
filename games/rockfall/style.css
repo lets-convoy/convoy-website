@@ -47,9 +47,6 @@ kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--night); color
 #t-right { left: calc(var(--left) + 96px); }
 #touch button.on { background: var(--ochre); }
 #touch #t-go { right: var(--right); width: 96px; height: 96px; font-weight: 800; }
-#touch #t-slow, #touch #t-fast { right: calc(var(--right) + 14px); width: 68px; height: 68px; font-size: 1.0625rem; font-weight: 800; }
-#touch #t-slow { bottom: calc(var(--bottom) + 108px); }
-#touch #t-fast { bottom: calc(var(--bottom) + 188px); }
 #touch #t-go.full { background: var(--red); color: var(--pale); }
 #t-go.off { opacity: 0.55; }
 
@@ -68,7 +65,7 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
 #share button.quiet, #share .quiet { background: none; color: var(--night); }
 #keys, .pad { margin-top: 0.8rem; font-size: 1rem; line-height: 1.7; }
 .touching #keys { display: none; }
-.menu #mini, .watching #touch { display: none; }
+.menu #mini, .rolling #touch { display: none; }
 @media (max-width: 420px) {
   #damage b { font-size: 1.625rem; } #damage { min-width: 0; }
   #mini { top: calc(var(--top) + 3.5rem); width: 108px; }
@@ -88,7 +85,7 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
   #mini { width: 96px; top: calc(var(--top) + 3.4rem); }
   .touching #mini { width: 76px; }
   #touch button { width: 68px; height: 68px; } #touch #t-go { width: 80px; height: 80px; } #t-right { left: calc(var(--left) + 80px); }
-  #touch #t-slow, #touch #t-fast { width: 64px; height: 64px; }
-  #touch #t-slow { bottom: var(--bottom); right: calc(var(--right) + 90px); } #touch #t-fast { bottom: calc(var(--bottom) + 90px); right: calc(var(--right) + 8px); }
   .touching #tip { bottom: calc(var(--bottom) + 0.25rem); left: 50%; transform: translateX(-50%); max-width: calc(100% - 340px); font-size: 1rem; }
 }
+/* The count wraps before it reaches the buttons */
+@media (max-width: 360px) { #damage span { max-width: 8.5rem; } }
