@@ -512,12 +512,32 @@ window.CONVOY_LAND = (function () {
       }
     }
     function ridges() { ridge(L.far, 0.03, 0.17, 13, 1); ridge(L.mid, 0.0, 0.12, 17, 2); ridge(L.near, -0.02, 0.07, 23, 3); }
-    // A volcano, always in the same corner of the sky. Erupting, its rim glows and lava runs down it
+    // A volcano, always in the same corner of the sky: slopes that steepen toward a broken rim, one side in shade.
+    // Erupting, the crater glows, lava winds down it, and smoke billows up and leans with the wind
     if (L.cone) {
-      var cy = 0.7, U = function (x, y) { return [Math.sin(cy + x), y, -Math.cos(cy + x)]; }, tri = function (color, a, b, c) { [a, b, c].forEach(function (p) { t.push([p[0], p[1], p[2], color]); }); }, four = function (color, a, b, c, d) { tri(color, a, b, c); tri(color, a, c, d); };
-      if (L.cone > 1) [[0.0, 0.225, 0.035], [0.05, 0.27, 0.05], [0.13, 0.32, 0.065]].forEach(function (b) { for (var n = 0; n < 16; n++) { var a = n / 16 * 6.2832, d = (n + 1) / 16 * 6.2832; tri(L.smoke, U(b[0], b[1]), U(b[0] + Math.cos(a) * b[2], b[1] + Math.sin(a) * b[2] * 0.75), U(b[0] + Math.cos(d) * b[2], b[1] + Math.sin(d) * b[2] * 0.75)); } });
-      four(L.peak, U(-0.4, 0), U(0.4, 0), U(0.16, 0.11), U(-0.16, 0.11)); four(L.peak, U(-0.16, 0.11), U(0.16, 0.11), U(0.07, 0.2), U(-0.07, 0.2));
-      if (L.cone > 1) { four(LAVA[1], U(-0.055, 0.188), U(0.055, 0.188), U(0.07, 0.2), U(-0.07, 0.2)); [[-0.03, -0.055, -0.045, -0.1], [0.025, 0.045, 0.03, 0.07]].forEach(function (l) { for (var n = 0; n < 3; n++) { var y = 0.19 - n * 0.045; four(LAVA[0], U(l[n + 1] - 0.006, y - 0.045), U(l[n + 1] + 0.006, y - 0.045), U(l[n] + 0.006, y), U(l[n] - 0.006, y)); } }); }
+      var cy = 0.7, TOP = 0.3, U = function (x, y) { return [Math.sin(cy + x), y, -Math.cos(cy + x)]; }, tri = function (color, a, b, c) { [a, b, c].forEach(function (p) { t.push([p[0], p[1], p[2], color]); }); }, four = function (color, a, b, c, d) { tri(color, a, b, c); tri(color, a, c, d); };
+      var hot = L.cone > 1, body = hide ? blend(L.peak, L.haze, hide) : L.peak, shady = blend(body, L.near, hot ? 0.3 : 0.35), lit = blend(body, hot ? LAVA[0] : L.sun, 0.16), RIM = [0.012, -0.004, 0.006, -0.012, -0.006, 0.008, 0.002];
+      // How far out the slope is, `k` of the way up. Each side has shoulders of its own
+      var out = function (k, side) { return 0.075 + 0.5 * Math.pow(1 - k, 1.9) + (k > 0.02 && k < 0.98 ? (hash(Math.round(k * 12), side + 5) - 0.5) * 0.022 : 0); }, puff = function (color, x, y, r) { for (var n = 0; n < 18; n++) { var a = n / 18 * 6.2832, d = (n + 1) / 18 * 6.2832; tri(color, U(x, y), U(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.86), U(x + Math.cos(d) * r, y + Math.sin(d) * r * 0.86)); } };
+      if (hot) {
+        // The plume, back to front: the whole of it dark, then the side toward the fire lighter, then the glow at its foot
+        var plume = []; for (var m = 0; m < 15; m++) { var up = m / 14, sway = (hash(m, 41) - 0.5) * 0.09 * (0.3 + up); plume.push([up * up * 0.34 + sway, TOP + 0.01 + up * 0.36, 0.036 + up * 0.075 + hash(m, 43) * 0.02]); }
+        plume.forEach(function (q) { puff(L.smoke, q[0], q[1], q[2]); }); plume.forEach(function (q, n) { puff(blend(L.smoke, L.peak, 0.42 - n * 0.02), q[0] - q[2] * 0.2, q[1] - q[2] * 0.22, q[2] * 0.7); });
+        plume.slice(0, 4).forEach(function (q, n) { puff(blend(L.peak, LAVA[0], 0.5 - n * 0.13), q[0] - q[2] * 0.1, q[1] - q[2] * 0.35, q[2] * (0.72 - n * 0.09)); });
+        four(LAVA[0], U(-0.078, TOP - 0.02), U(0.078, TOP - 0.02), U(0.062, TOP + 0.014), U(-0.062, TOP + 0.014)); four(LAVA[1], U(-0.05, TOP - 0.02), U(0.05, TOP - 0.02), U(0.034, TOP + 0.008), U(-0.034, TOP + 0.008)); // Inside the crater, seen over the near rim
+      }
+      for (var n = 0; n < 12; n++) {
+        var k0 = n / 12, k1 = (n + 1) / 12, y0 = k0 * (TOP - 0.012), y1 = k1 * (TOP - 0.012), e0 = 0.02 + (hash(n, 61) - 0.4) * 0.09 * (1 - k0), e1 = 0.02 + (hash(n + 1, 61) - 0.4) * 0.09 * (1 - k1);
+        four(body, U(-out(k0, 0), y0), U(e0, y0), U(e1, y1), U(-out(k1, 0), y1)); four(shady, U(e0, y0), U(out(k0, 1), y0), U(out(k1, 1), y1), U(e1, y1));
+      }
+      // Ribs of rock running down from the rim: light ones on the bright side, and gullies between them
+      [[-0.055, -0.3, 0.2, lit], [-0.03, -0.13, 0.42, lit], [-0.045, -0.2, 0.3, shady], [0.04, 0.12, 0.4, body], [0.058, 0.22, 0.22, body]].forEach(function (r) { four(r[3], U(r[1] - 0.022, r[2] * TOP), U(r[1] + 0.014, r[2] * TOP * 0.8), U(r[0] + 0.004, TOP * 0.9), U(r[0] - 0.004, TOP * 0.9)); });
+      RIM.slice(1).forEach(function (h, n) { var x0 = -0.075 + n * 0.025, x1 = x0 + 0.025; four(n < 4 ? body : shady, U(x0, TOP - 0.013), U(x1, TOP - 0.013), U(x1, TOP + h * 0.7), U(x0, TOP + RIM[n] * 0.7)); });
+      // Lava: from a notch in the rim, winding, thinner as it goes, with a brighter thread down the middle
+      if (hot) [[-0.02, -1, 0.72, 0.011], [0.03, 1, 0.5, 0.008], [-0.012, 0.35, 0.36, 0.006]].forEach(function (f, w) { [[LAVA[0], 1], [LAVA[1], 0.4]].forEach(function (c) {
+        var way = function (k) { return f[0] + f[1] * 0.17 * Math.pow(k, 1.7) + Math.sin(k * 11 + w * 2) * 0.009 * (0.3 + k); }, wide = function (k) { return f[3] * c[1] * (1 - k * 0.75) * (k > f[2] * (c[1] < 1 ? 0.7 : 0.94) ? 0 : 1); };
+        for (var n = 0; n < 16; n++) { var k0 = n / 16 * f[2], k1 = (n + 1) / 16 * f[2]; four(c[0], U(way(k1) - wide(k1), TOP * (1 - k1) - 0.002), U(way(k1) + wide(k1), TOP * (1 - k1) - 0.002), U(way(k0) + wide(k0), TOP * (1 - k0) - 0.002), U(way(k0) - wide(k0), TOP * (1 - k0) - 0.002)); }
+      }); });
     }
     ridges();
     // On a long way down you look into the valley, so there the hills carry on below the horizon, paler and paler
