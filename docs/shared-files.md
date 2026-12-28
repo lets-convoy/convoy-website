@@ -28,6 +28,7 @@ Who uses what:
 | Camp Kitchen | Yes | Yes |
 | Trail Badges | Yes | Yes |
 | No Way Back | Yes, with `drivers.js` | Yes |
+| Rockfall | Yes | Yes |
 | Mind the Gap, Winch Out, Last Light, Powder Day, both Trail Crews | Not yet: their own `net.js` | Not yet: their own `share.js` |
 | Convoy, Hold the Pass, Switchback, Trail Boss, Supply Line | Not played online | Not yet: their own `share.js` |
 
