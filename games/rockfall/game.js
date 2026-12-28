@@ -67,7 +67,7 @@
     [].forEach.call($('players').querySelectorAll('button'), function (b) { b.setAttribute('aria-checked', +b.textContent === many); }); }
   function pick(id) {
     map = id === 'daily' ? toDay(DAILY.today()) : id; save('map', id); chosen();
-    if (state === 'menu' || state === 'lobby') { show(id); if (state === 'menu') text($('note'), intro()); }
+    if (state === 'menu' || state === 'lobby') { show(map); if (state === 'menu') text($('note'), intro()); }
   }
   function intro() {
     var date = DAILY.dateOf(map);
@@ -173,7 +173,7 @@
     var got = { score: s.score, wrecked: s.wrecked, total: s.total, combo: s.best }, hits = s.hits, was = best(map), record = got.score > was && (many === 1 || !!net), date = DAILY.dateOf(map);
     if (record) { if (date) keep(date, { best: got.score }); else save('best-' + map, got.score); }
     stats('end', 'won', { wrecked: Math.min(10, Math.floor(got.wrecked / s.total * 10)) * 10 }); SOUND.done(); SOUND.quiet(); release(); overAt = performance.now();
-    var note = 'You caught ' + hits + ' of ' + s.crossings + ' groups and wrecked ' + mine.wrecked + ' of ' + mine.total + ' side by sides.' + (s.found ? ' You found their hidden camp.' : '');
+    var note = 'You caught ' + hits + ' of ' + s.crossings + ' groups and wrecked ' + got.wrecked + ' of ' + got.total + ' side by sides.' + (s.found ? ' You found their hidden camp.' : '');
     if (net) { net.got = got; net.record = record; net.scores[net.me] = { score: got.score, wrecked: got.wrecked, done: true }; say('You got ' + money(got.score), 4); }
     else if (many > 1) {
       results[turn] = got; turn++;
@@ -528,7 +528,7 @@
   var asked = /[?&]day=(\d{4}-\d\d-\d\d)/.exec(location.search);
   if (asked && DAILY.real(asked[1])) map = toDay(asked[1]);
   if (window.CONVOY_ROOM) room = window.CONVOY_ROOM({
-    game: 'rockfall', name: 'Rockfall', version: 7, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
+    game: 'rockfall', name: 'Rockfall', version: 8, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
     show: function (v) { if (v.part === 'lobby' || v.part === 'choose' || v.title) { if (state === 'preview' || state === 'playing' || state === 'paused') stats('end', 'left'); if (!room.hosting || v.part === 'lobby') net = null; lobby(v); } },
     message: hear, took: function (n) { if (net && net.scores[n]) { if (n > net.turn) net.scores[n].done = false; net.heard[n] = 0; } }, left: gone, away: function () {},
     hostAway: function () { say('The host’s page is in the background', 4); },

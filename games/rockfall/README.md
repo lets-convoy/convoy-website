@@ -9,6 +9,7 @@ For 1 to 4 people, taking turns on one device or online, each on their own.
 Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browser. The 3D is our own small renderer in `../../assets/3d/`, which No Way Back uses too.
 
 - `sim.js`: the rules, with no drawing in them. The boulder, the rocks, the trees, what a wreck is worth and each mountain are the tables at the top
+- `daily.js`: Today's Mountain, made from a number. `days.js` has the number for each date
 - `land.js`: real heights around each pass, used for the mountain far to either side ([where it came from](../../track-credits.md#rockfalls-mountains))
 - `draw.js`: the mountain, the boulder, the river and trail, the dirt bikes, four-wheelers and side by sides, and what comes off them
 - `game.js`: input, screens, turns, playing online and the frame loop. `sound.js`: what you hear
@@ -40,6 +41,16 @@ To change a mountain, edit its `hills`, `nests` (stacks of rocks), `woods`, `cra
 | Black Bear Pass | Snow and knuckled hills |
 | Poughkeepsie Gulch | Red rock, and a river that won't sit still, so neither will your line |
 
+## Today's Mountain
+
+A new mountain every day, at midnight in New York, the same for everyone. It takes its look and pieces from one of the five passes, in turn, with its own river, hills, groups and name.
+
+- Your first **three solo rolls** on today's count, and can go on the day's high score table. A try is used when you let go, so watching the flyover costs nothing
+- After that, and on past days, roll as often as you like for fun. Group games never go on the table
+- The arrows under the mountains go back through past days, and a shared link (`?day=2027-01-15`) opens that day
+
+Every day in `days.js` has been played by script: one boulder can catch every group and the hidden camp, rough steering catches most of them, and letting it go straight is not enough. **After changing the rules in `sim.js` or `daily.js`, run `node tests/daily.js make`,** which replaces the coming days that no longer pass. Days that have been are never touched.
+
 ## Controls
 
 | | Aim, then steer | Let go | Pause |
@@ -60,10 +71,11 @@ The host says whose turn it is. A turn is skipped after 20 seconds with no moves
 
 ## Scores
 
-Each mountain has its own high score table, for the most damage.
+Each pass has its own high score table, for the most damage, and each day's mountain has one of its own.
 
 ## Tests
 
+- `node tests/daily.js`: checks the next month of Today's Mountain still passes, and warns when the list runs short
 - `node tests/bot.js`: scripted players in plain Node, for tuning. One only aims, and one also steers. Steering should catch every group on every mountain, Poughkeepsie should be the hardest, and aiming alone should miss some
 - `node tests/play.js [folder for screenshots]`: the real page at seven sizes, with keys, touch and a controller
 - `node tests/online.js`: three browsers taking turns, checking that watchers see the same avalanche. Needs `peer`, or `PLAY=` the address of our server

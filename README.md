@@ -23,7 +23,7 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `games/trail-badges/`: Trail Badges, a deck building game for 1 to 4 people, on one device or online, with computer players
 - `games/hot-seat/`: the old address of No Way Back, which sends people to the new one
 - `games/no-way-back/`: No Way Back, a first-person 3D race for five trucks over twelve mountain circuits, four of them real trails, on a road that falls apart, with a campaign of 20 stages for one, for 1 to 5 people online, or two on one keyboard
-- `games/rockfall/`: Rockfall, where you aim and steer a boulder and let an avalanche take out side by sides, four-wheelers and dirt bikes that left the trail, on five real passes, for 1 to 4 people taking turns or online
+- `games/rockfall/`: Rockfall, where you aim and steer a boulder and let an avalanche take out side by sides, four-wheelers and dirt bikes that left the trail, on five real passes and a new mountain every day, for 1 to 4 people taking turns or online
 - `docs/`: how the shared files and the Trail Crew hooks work
 - `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), driving in 3D (`3d/`), the logo, the Rokkitt font (license alongside), game controllers (`pad.js`), visitor counts (`stats.js`), our server (`server.js`), high scores (`scores.js`), playing online (`together.js`, and `drivers.js` for races), the end screen (`end.js`), playing offline (`offline.js`), the moves between pages (`travel.js`), background music and the volume window (`music.js`, with the songs in `music/`) and the sound recordings. Music and sounds are all public domain, with sources in `music-credits.md` and `sounds-credits.md`
 
@@ -144,7 +144,7 @@ What a level is, and what else `run-ended` says:
 | Camp Kitchen | A convoy of three trucks | |
 | Trail Badges | A round | |
 | No Way Back | A stage, numbered as in `stages.js`. In Today's race, 1 to 4, and in the campaign, 1 to 20 | `map`: `daily` in Today's race, `campaign` in the campaign. `game-started` and `level-reached` have it too |
-| Rockfall | A mountain, numbered as on the start screen. Finishing a run is a win | `wrecked`: share of the side by sides, 0 to 100 in tens |
+| Rockfall | A mountain: the passes as numbered on the start screen, and 6 for the day's own. Finishing a run is a win | `wrecked`: share of the side by sides, 0 to 100 in tens |
 
 How hard is level 12? Compare runs that ended there with runs that got there: `level-reached` 12 plus `game-started` 12. A run can end without `run-ended`, if a phone closes the page in the background, so the two never match exactly.
 
