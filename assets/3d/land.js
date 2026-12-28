@@ -5,7 +5,7 @@ window.CONVOY_LAND = (function () {
   var GL = window.CONVOY_GL, M = GL.M, CELL = 5, TILE = 80, REACH = 130, NEAR = 6; // NEAR: how far past the edge the ground stays level
 
   // The colors come from Convoy's own landscapes (levels/themes.js). far, mid and near are the mountains, a, b and c the ground, steep what's too steep for grass.
-  // stuff: the textures that a, b, c and the road are made of (see TEXTURES in gl.js). hill: how lumpy. trees: [what, how many out of a hundred spots], low: small things near the road
+  // stuff: what a, b, c and the road are made of (see STUFF in gl.js). hill: how lumpy. trees: [what, how many out of a hundred spots], low: small things near the road
   // air: weather you can't see far through, made by air() below. marks: reflective posts along both edges of the road
   var LOOKS = {
     hills: { stuff: ['grass', 'grass', 'grass', 'dirt'], sky: '#F3E6CB', sun: '#FBF6EA', far: '#8FA3AB', mid: '#3C5361', near: '#22333F', haze: '#C9CDB9', a: '#C9A85A', b: '#BC9F4E', c: '#A98F48', steep: '#A9672F', edge: '#A9672F', road: '#E0A23A', rut: '#EDBE68', line: '#FBF6EA', dust: '#F3E6CB', ridge: 'peak', hill: 7, trees: [['oak', 5], ['aspen', 4], ['hay', 1]], low: [['bush', 7], ['grass', 12]], wall: 0.35 },
@@ -50,8 +50,8 @@ window.CONVOY_LAND = (function () {
   LOOKS.lavanight = dark('lava', { sky: '#241A28', sun: '#F0A03C', far: '#4A2A32', mid: '#331F29', near: '#1A141C', haze: '#241A28' });
   // Pale water is shallow and dark water is deep, everywhere
   var WATER = ['#5F8FA6', '#6F9DB3'], SHALLOW = ['#A3C8D2', '#B8D6DD'], ON = { river: ['#2F6178', '#3A6E86'], powder: ['#BCD0DE', '#CDDDE7'], scree: ['#B9AE9C', '#A2988B'], gravel: ['#D9B87C', '#E4C894'], wood: ['#8A6238', '#9C7347'], mud: ['#6B4632', '#5A3A29'], water: ['#5F8FA6', '#6F9DB3'], ice: ['#BFD9E4', '#D8E8EE'], sand: ['#EBD09A', '#DDB27C'], snow: ['#F4F1E8', '#C6D5DC'], rock: ['#C9B79A', '#B9A587'] };
-  var STONE = { rock: 'rock', boulder: 'rock', butte: 'strata' }; // Things with a texture, and which
-  var PIT = '#1B2A35', FEELS = { powder: 'snow', scree: 'gravel', river: 'water' }; // Grounds that share another's texture
+  var STONE = { rock: 'rock', boulder: 'rock', butte: 'strata' }; // What some things are made of
+  var PIT = '#1B2A35', FEELS = { powder: 'snow', scree: 'gravel', river: 'water' }; // Grounds drawn like another
   // How wide a shadow each thing has, in metres from its middle. Grass has none
   var SHADE = { pine: 1.7, pinesnow: 1.7, oak: 2, aspen: 1.4, cactus: 0.9, boulder: 1.9, butte: 0, hay: 1.2, bush: 0.95 };
   // Colors that shine by themselves in the dark: lamps, tail lights and flags
@@ -64,7 +64,7 @@ window.CONVOY_LAND = (function () {
   function ease(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
 
   // The same color, darker or lighter
-  var KIN = {}; // Which color each was made from, so it gets the same texture
+  var KIN = {}; // Which color each was made from, so it is drawn the same way
   function shade(hex, by) { var to = '#' + [1, 3, 5].map(function (n) { return ('0' + Math.min(255, Math.round(parseInt(hex.substr(n, 2), 16) * by)).toString(16)).slice(-2); }).join(''); KIN[to] = hex; return to; }
   // how.poster: for the poster look in gl.js, where things throw their own shadows by day, and the sky has clouds
   function build(stage, road, models, how) {
@@ -88,15 +88,15 @@ window.CONVOY_LAND = (function () {
       if (!things[key]) { things[key] = P.get(n); things[key].lies = n === 'fallen'; } return things[key];
     }
 
-    // Which texture each color is made of. The ground, the road and the canyon walls each have a list, because they share some colors
+    // What each color is made of. The ground, the road and the canyon walls each have a list, because they share some colors
     var MADE = L.stuff.map(function (n) { return GL.STUFF[n]; }), SOIL = {}, PAVED = {}, WALLS = {};
     SOIL[L.c] = MADE[2]; SOIL[L.b] = MADE[1]; SOIL[L.a] = MADE[0]; SOIL[L.steep] = GL.STUFF.rock; ON.ice.forEach(function (h) { SOIL[h] = GL.STUFF.ice; });
     PAVED[L.a] = MADE[0]; PAVED[L.steep] = PAVED[L.edge] = GL.STUFF.gravel; Object.keys(ON).forEach(function (k) { if (GL.STUFF[k] || FEELS[k]) (L.on && L.on[k] || ON[k]).forEach(function (h) { PAVED[h] = GL.STUFF[FEELS[k] || k]; }); }); if (L.stuff[0] === 'cinder' && L.on) (L.on.sand || []).forEach(function (h) { PAVED[h] = GL.STUFF.cinder; }); PAVED[L.road] = PAVED[L.rut] = MADE[3]; SHALLOW.forEach(function (h) { PAVED[h] = GL.STUFF.water; });
     [L.steep, L.a, L.near, L.b].concat(L.bands || []).forEach(function (h) { WALLS[h] = GL.STUFF.strata; });
-    // An old road that has cracked, and one that's about to give way, look the same but for their texture
+    // An old road that has cracked, and one that's about to give way, are the same color
     var BROKEN = Object.assign({}, PAVED); Object.keys(BROKEN).forEach(function (h) { if (BROKEN[h] !== GL.STUFF.water && BROKEN[h] !== GL.STUFF.snow) BROKEN[h] = GL.STUFF.cracked; });
     function crazed(hex) { var to = shade(hex, 0.985); PAVED[to] = GL.STUFF.cracked; return to; }
-    // A color made from another has its texture
+    // A color made from another is drawn like it
     function stuff(map, hex) { for (var k = hex, n = 0; !(k in map) && KIN[k] && n < 4; n++) k = KIN[k]; if (k in map) map[hex] = map[k]; }
 
     // ---------- The ground ----------

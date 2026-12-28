@@ -1,5 +1,5 @@
 // A small WebGL renderer for the poster look: one flat color a triangle, darker in steps by which way it faces, haze in steps,
-// and the same thin pale outline around every solid object. Ground and rock can have painted textures laid over the flat color. It knows nothing about trucks. No library, so the game stays plain files.
+// and the same thin pale outline around every solid object. A game can also turn on shadows, layered haze and quiet second tones on the ground. It knows nothing about trucks. No library, so the game stays plain files.
 //   CONVOY_GL.create(canvas)    a renderer, or null where there's no WebGL
 //   sky.air = function (eye)    on the mesh given to flat(): fog and falling snow. It says how thick the air is at the eye. See air() in land.js
 //   CONVOY_GL.bake([{ mesh, at: matrix, tint }])   many meshes into one, for things that never move
@@ -37,7 +37,7 @@ window.CONVOY_GL = (function () {
 
   // From { v, c } to what the card wants. Each corner gets the face's own normal for the shade, and the average of every face that
   // meets there for the outline, so the outline has no gaps at the edges of a box. Colors in `glow` stay bright in the dark.
-  // mesh.stuff says which texture each color is made of, by its number in TEXTURES below. mesh.v.e, if there, is how far each corner is
+  // mesh.stuff says what each color is made of, by its number in STUFF below. mesh.v.e, if there, is how far each corner is
   // past the edge of the road in metres (less than nothing on it), so the two can run into each other raggedly.
   // mesh.v.two[i] is a second color for triangle i: { c, w: how much of it at each corner, flip }. The two mix in ragged patches. flip: the first color is
   // the one that comes later, so both sides of a join draw the same patches.
