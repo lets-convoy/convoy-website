@@ -121,6 +121,7 @@
 
     // Land is good for one thing, and there may be some of a second. Everything else comes from older land.
     var all = chain(Object.keys(used)), raws = all.filter(function (g) { return MARK[g]; }), dug = fresh && fresh.dig ? DATA.BUILDINGS[fresh.unlock[0]].makes : '';
+    if (!raws.length) raws = ['timber', 'stone']; // Only with neighbors (near.js), when all it takes comes from them.
     var could = raws.filter(function (g) { return g !== dug; }), rich = dug || could.splice(rnd() * could.length | 0, 1)[0], second = could.length ? could[rnd() * could.length | 0] : '';
     var near = [MARK[rich], MARK[rich], 'P', 'P'], far = kind === 'river' ? ['b', 'P'] : [];
     if (second) near.push(MARK[second]);
@@ -335,6 +336,6 @@
     return rows;
   }
 
-  root.SUPPLY_LAND = { make: make, spot: spot, chain: chain, PROJECTS: PROJECTS, LIMIT: LIMIT };
+  root.SUPPLY_LAND = { PLACES: PLACES, make: make, spot: spot, chain: chain, PROJECTS: PROJECTS, LIMIT: LIMIT };
   if (typeof module !== 'undefined') module.exports = root.SUPPLY_LAND;
 })(typeof window === 'undefined' ? globalThis : window);

@@ -230,6 +230,27 @@ window.SUPPLY_DRAW = (function () {
     shape('#C9602B', [5, -30, 13, -30, 13, -24, 5, -24]);
   };
 
+  // Depots, for playing with neighbors: a long shed with an open side, and what goes through it in front.
+  function shed(roof, load) {
+    shadow(0, 2, 30); box(-0.44, -0.4, 0.44, 0.06, 0, 0.42, '#8FA3AB'); gable(-0.48, -0.44, 0.48, 0.1, 0.42, 0.72, roof, '#C3D0D6');
+    panes(INK, [[-0.3, 0.06, 0.24, 0, 0.32], [0.06, 0.06, 0.24, 0, 0.32]]); box(-0.44, 0.1, 0.44, 0.4, 0, 0.07, '#C3D0D6');
+    if (load) { ctx.save(); var p = at(0, 0.28, 0.2); ctx.translate(p[0], p[1]); ctx.scale(0.62, 0.62); ICON[load](); ctx.restore(); }
+  }
+  ART.border = function () { shed('#C9602B', ''); flag(0.36, -0.3, 0.66, GOLD); box(-0.3, 0.14, -0.06, 0.34, 0.07, 0.24, GOLD); box(0.04, 0.14, 0.3, 0.34, 0.07, 0.3, '#6F8894'); };
+  ART['in-steel'] = function () { shed('#6F8894', 'steel'); };
+  ART['in-plank'] = function () { shed('#D6962F', 'plank'); };
+  ART['in-glass'] = function () { shed('#5FA6A5', 'glass'); };
+  // One map's part of the railway: the bed, the rails, then a platform and the train.
+  ART.rail = function (done) {
+    var f = Math.min(1, done * 2), g = Math.max(0, done * 2 - 1), n;
+    shadow(0, 2, 30); box(-0.46, -0.3, 0.46, 0.14, 0, 0.05, '#8FA3AB');
+    for (n = 0; n < 7 * f; n++) box(-0.42 + n * 0.125, -0.26, -0.36 + n * 0.125, 0.1, 0.05, 0.08, '#7E4A26');
+    if (f) [-0.2, 0.02].forEach(function (v) { box(-0.45, v, -0.45 + 0.9 * f, v + 0.04, 0.08, 0.12, '#C3D0D6'); });
+    if (g) box(-0.44, 0.18, -0.44 + 0.88 * g, 0.4, 0, 0.14, GOLD);
+    if (done >= 1) { box(-0.36, -0.22, 0.02, 0.06, 0.12, 0.46, '#C9602B'); box(0.06, -0.22, 0.4, 0.06, 0.12, 0.36, '#4F7F86'); box(0.28, -0.12, 0.35, -0.04, 0.36, 0.52, INK); }
+    if (!done) { box(-0.3, 0.2, 0, 0.36, 0, 0.12, '#7E4A26'); box(0.1, 0.2, 0.34, 0.36, 0, 0.16, '#C3D0D6'); }
+  };
+
   // The bridge from the site to the far bank, as far as it has been built. done runs from 0 to 5. It goes back from the
   // site, or toward the player if down is set.
   function bridge(done, down) {
@@ -844,6 +865,7 @@ window.SUPPLY_DRAW = (function () {
     for (c = 0; c < s.size; c++) if (s.ground[c] !== '.' && s.ground[c] !== 'm' && !s.locked(c) && near(project(c % N + 0.5, (c / N | 0) + 0.5), 90)) (function (c) {
       var g = s.ground[c], x = c % N, y = (c / N) | 0, art = g === '^' || g === 't' ? g : g === '-' ? (x % 3 ? 't' : '^') : s.buildings[c] ? s.buildings[c].kind : s.spot(c);
       if (!ART[art] || art === 'site' && (!s.buildings[c] || s.region.tiles[s.siteOf(c)].project !== 'bridge')) return;
+      if (art === 'rail') { var laid = Math.round((o.rail || 0) * 14) / 14; add(x + y + 1, function () { put(c, art + laid, function () { ART.rail(laid); }); }); return; }
       add(x + y + 1, function () { put(c, art + (s.buildings[c] ? '' : Math.round(hash(c) * 3)), function () { ART[art](Math.round(hash(c) * 3) / 3); }); });
     })(c);
     // What is being built, and what has been.
