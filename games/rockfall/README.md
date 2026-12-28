@@ -13,14 +13,14 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - `daily.js`: Today's Mountain, made from a number. `days.js` has the number for each date
 - `land.js`: real heights around each pass, used for the mountain far to either side ([where it came from](../../track-credits.md#rockfalls-mountains))
 - `draw.js`: the mountain, the boulder, the river and trail, the dirt bikes, four-wheelers and side by sides, and what comes off them
-- `game.js`: input, screens, turns, playing online and the frame loop. `sound.js`: what you hear
+- `game.js`: input, screens, turns, playing online and the frame loop. `replay.js`: the tape of the last few seconds that replays play from. `sound.js`: what you hear
 
 ## The rules
 
 - **A flyover comes first.** It opens on the whole mountain, then goes down it, numbering the groups. A tap or Space skips it
 - **Aim, then let go.** After 30 seconds it goes by itself
 - **Steer it** across the hill on the way down. It's big, fast and heavy: it ploughs through side by sides and trees without slowing much, and takes a moment to turn, so start early. A red marker shows which boulder is yours, and it never slows to a stop before the bottom
-- **The first hit on each group plays in slow motion**, close up. If your boulder is in the picture you can carry on steering. If it isn't, it holds still until the camera is back. A tap or Space skips it
+- **The first hit on each group gets a close up.** If your boulder is there, it's in slow motion and you carry on steering. If it isn't, the crash happens first, then the game stops and shows a replay of it, and gives you back the boulder where you left it. A tap or Space skips either
 - You get **one boulder**. The go ends when everything has stopped moving
 - The mountain is steep open hillside, with a river down the middle and hills to either side. Rocks run off the hills and settle toward the river
 - **Loose rocks** sit in stacks and scattered about. Hit one hard enough and it starts rolling, and can start more

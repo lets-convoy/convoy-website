@@ -10,7 +10,7 @@
 <link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
 <link rel="stylesheet" href="../../assets/travel.css">
 <script src="../../assets/travel.js"></script>
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 <link rel="stylesheet" href="../../assets/scores.css">
 <link rel="stylesheet" href="../../assets/together.css?v=1">
 <link rel="stylesheet" href="../../assets/music.css">
@@ -19,6 +19,7 @@
 <main id="game" class="menu">
   <canvas id="view" tabindex="0" aria-label="The mountain, from behind your boulder. Aim with A and D or by dragging. Space lets the boulder go, then A and D steer it."></canvas>
   <div id="floats" aria-hidden="true"></div>
+  <p id="replay" role="status" hidden><b><i></i>Replay</b><span id="replay-what"></span><small id="replay-skip"></small></p>
   <span id="yours" hidden><svg viewBox="0 0 24 18" width="30" height="23" aria-hidden="true"><path d="M2 2h20L12 16Z" fill="#A3352A" stroke="#FBF6EA" stroke-width="2.4" stroke-linejoin="round"/></svg></span>
   <div id="hud" hidden>
     <div class="plate" id="damage"><b id="score">$0</b><span id="count"></span><span id="who"></span></div>
@@ -75,22 +76,23 @@
   </section>
 </main>
 <script src="../../assets/stats.js"></script>
-<script src="land.js?v=12"></script>
-<script src="sim.js?v=12"></script>
-<script src="daily.js?v=12"></script>
-<script src="days.js?v=12"></script>
-<script src="packs.js?v=12"></script>
+<script src="land.js?v=13"></script>
+<script src="sim.js?v=13"></script>
+<script src="daily.js?v=13"></script>
+<script src="days.js?v=13"></script>
+<script src="packs.js?v=13"></script>
 <script src="../../assets/3d/models.js"></script>
 <script src="../../assets/3d/gl.js"></script>
-<script src="draw.js?v=12"></script>
+<script src="draw.js?v=13"></script>
+<script src="replay.js?v=13"></script>
 <script src="../../assets/pad.js"></script>
 <script src="../../assets/music.js"></script>
-<script src="sound.js?v=12"></script>
+<script src="sound.js?v=13"></script>
 <script src="../../assets/server.js"></script>
 <script src="../../assets/scores.js"></script>
 <script src="../../assets/end.js"></script>
 <script src="../../assets/together.js?v=2"></script>
-<script src="game.js?v=12"></script>
+<script src="game.js?v=13"></script>
 <script src="../../assets/offline.js" data-keep="../../assets/sounds.js"></script>
 </body>
 </html>
