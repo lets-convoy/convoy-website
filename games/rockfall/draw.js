@@ -345,17 +345,22 @@ window.ROCKFALL_DRAW = (function () {
       var b = s.ball, tall = o.h > o.w, fov = tall ? 1.12 : 0.88, fit = tall ? 1.15 : 1, want, to, quick = 5;
       if (!cam) cam = {};
       var dt = o.dt || 0.016;
-      if (o.fly) { var p = o.fly, far = p.far || (p.near ? 0.62 : 1); want = [p.x * 0.85, p.y + 74 * far * fit, p.z + 70 * far * fit]; to = [p.x * 0.95, p.y, p.z - 10]; quick = 3.5; }
+      // Close in on a group as it's hit, from a little to one side
+      if (o.shot) { var g = o.shot, round = (g.x > SIM.river(s.map, g.z) ? -1 : 1) * (15 + g.age * 3); want = [g.x + round, g.y + 17 * fit, g.z + 26 * fit]; to = [g.x, g.y + 1, g.z - 3]; quick = 8; }
+      else if (o.fly) { var p = o.fly, far = p.far || (p.near ? 0.62 : 1); want = [p.x * 0.85, p.y + 74 * far * fit, p.z + 70 * far * fit]; to = [p.x * 0.95, p.y, p.z - 10]; quick = 3.5; }
       else if (o.watch) { var y = h(0, 120); want = [0, y + 80 * fit, 120 + 90 * fit]; to = [0, y - 14, 60]; }
       else if (s.phase === 'aim') {
         // High behind the boulder, looking down the way it's pointed
         var ax = b.x + Math.sin(s.aim) * 110, az = b.z - 110; want = [b.x - Math.sin(s.aim) * 30, b.y + 95 * fit, b.z + 66 * fit]; to = [b.x * 0.4 + ax * 0.6, h(ax, az - 30), az - 30]; quick = 4;
+      } else if (b.state === 'roll' && b.z > SIM.BOTTOM + 15) {
+        // Right behind your boulder while you're steering it
+        front(s, dt); want = [b.x, b.y + 34 * fit, b.z + 46 * fit]; to = [b.x, h(b.x, b.z - 45), b.z - 45]; quick = 7;
       } else {
         var f = front(s, dt), back = fit * (50 + f.spread * 0.7), side = SIM.trail(s.map, f.z - 24), x = f.x * 0.62 + side * 0.38, gy = h(x, f.z);
         want = [x, gy + back * 0.95, f.z + back * 0.8]; to = [x, gy - 6, f.z - 24]; quick = b.resting || s.phase === 'over' ? 1.5 : 3.2;
       }
       want[1] = Math.max(want[1], h(want[0], want[2]) + 10);
-      if (!cam.eye) { cam.eye = want.slice(); cam.at = to.slice(); }
+      if (!cam.eye || o.cut) { cam.eye = want.slice(); cam.at = to.slice(); }
       var ke = 1 - Math.exp(-dt * quick);
       for (var i = 0; i < 3; i++) { cam.eye[i] += (want[i] - cam.eye[i]) * ke; cam.at[i] += (to[i] - cam.at[i]) * ke; }
       var eye = cam.eye.slice(), j = shake * shake * 1.2; eye[0] += (Math.random() - 0.5) * j; eye[1] += (Math.random() - 0.5) * j; eye[2] += (Math.random() - 0.5) * j;

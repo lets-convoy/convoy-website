@@ -4,21 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rockfall</title>
-<meta name="claude:search" content="Rockfall, a 3D destruction game where you are a boulder. Side-by-sides keep leaving the trail and tearing up the mountain. Watch the flyover, then time your run down a cliffside chute to catch every group: gather boulders, hit the jumps, slam down on them, and set off rock slides. Three Colorado mountain passes: Imogene, Black Bear and Ophir. High score for damage done. Take turns on one device or play online with friends.">
+<meta name="claude:search" content="Rockfall, a 3D destruction game where you are a boulder. Side-by-sides keep leaving the trail and tearing up the mountain. Aim, let go and steer down a river valley, setting off an avalanche of rocks and trees to catch every group, with slow motion on the hits. Three Colorado mountain passes: Ophir, Imogene and Black Bear. High score for damage done. Take turns on one device or play online with friends.">
 <meta name="description" content="You are the boulder. Side by sides are tearing up the mountain. Take out as many as you can.">
 <meta name="theme-color" content="#F3E6CB">
 <link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
 <link rel="stylesheet" href="../../assets/travel.css">
 <script src="../../assets/travel.js"></script>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <link rel="stylesheet" href="../../assets/scores.css">
 <link rel="stylesheet" href="../../assets/together.css">
 <link rel="stylesheet" href="../../assets/music.css">
 </head>
 <body>
 <main id="game" class="menu">
-  <canvas id="view" tabindex="0" aria-label="The mountain, from behind your boulder. Aim with A and D or by dragging. Space lets the boulder go."></canvas>
+  <canvas id="view" tabindex="0" aria-label="The mountain, from behind your boulder. Aim with A and D or by dragging. Space lets the boulder go, then A and D steer it."></canvas>
   <div id="floats" aria-hidden="true"></div>
+  <span id="yours" hidden><svg viewBox="0 0 24 18" width="30" height="23" aria-hidden="true"><path d="M2 2h20L12 16Z" fill="#A3352A" stroke="#FBF6EA" stroke-width="2.4" stroke-linejoin="round"/></svg></span>
   <div id="hud" hidden>
     <div class="plate" id="damage"><b id="score">$0</b><span id="count"></span><span id="who"></span></div>
     <canvas id="mini" aria-hidden="true"></canvas>
@@ -33,8 +34,8 @@
     </button>
   </span>
   <div id="touch" hidden>
-    <button id="t-left" type="button" aria-label="Aim left"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M16 4 6 12l10 8Z"/></svg></button>
-    <button id="t-right" type="button" aria-label="Aim right"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="m8 4 10 8-10 8Z"/></svg></button>
+    <button id="t-left" type="button" aria-label="Left"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M16 4 6 12l10 8Z"/></svg></button>
+    <button id="t-right" type="button" aria-label="Right"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="m8 4 10 8-10 8Z"/></svg></button>
     <button id="t-go" type="button"><span>Let go</span></button>
   </div>
   <p id="tip" aria-live="polite" hidden></p>
@@ -54,24 +55,24 @@
       <a id="games" class="quiet" href="../../index.html">All games</a>
     </div>
     <div id="share" hidden></div>
-    <p id="keys"><kbd>A</kbd> <kbd>D</kbd> (or arrows, or drag) aim, <kbd>Space</kbd> lets go, <kbd>P</kbd> pause, <kbd>M</kbd> mute, <kbd>V</kbd> volume</p>
-    <p class="pad">Stick to aim, <kbd data-pad="0"></kbd> lets go, <kbd data-pad="9"></kbd> pause.</p>
+    <p id="keys"><kbd>A</kbd> <kbd>D</kbd> (or arrows) aim and steer, <kbd>Space</kbd> lets go, <kbd>P</kbd> pause, <kbd>M</kbd> mute, <kbd>V</kbd> volume</p>
+    <p class="pad">Stick to aim and steer, <kbd data-pad="0"></kbd> lets go, <kbd data-pad="9"></kbd> pause.</p>
   </section>
 </main>
 <script src="../../assets/stats.js"></script>
-<script src="land.js?v=3"></script>
-<script src="sim.js?v=3"></script>
+<script src="land.js?v=4"></script>
+<script src="sim.js?v=4"></script>
 <script src="../../assets/3d/models.js"></script>
 <script src="../../assets/3d/gl.js"></script>
-<script src="draw.js?v=3"></script>
+<script src="draw.js?v=4"></script>
 <script src="../../assets/pad.js"></script>
 <script src="../../assets/music.js"></script>
-<script src="sound.js?v=3"></script>
+<script src="sound.js?v=4"></script>
 <script src="../../assets/server.js"></script>
 <script src="../../assets/scores.js"></script>
 <script src="../../assets/end.js"></script>
 <script src="../../assets/together.js"></script>
-<script src="game.js?v=3"></script>
+<script src="game.js?v=4"></script>
 <script src="../../assets/offline.js" data-keep="../../assets/sounds.js"></script>
 </body>
 </html>

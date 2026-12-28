@@ -1,6 +1,6 @@
 # Rockfall
 
-Side by sides keep leaving the trail and tearing up the mountain. You've got three boulders at the top of the valley. Aim one, let go, and watch it set off rocks that set off more rocks and trees, until the whole hillside is coming down on them.
+Side by sides keep leaving the trail and tearing up the mountain. You've got three boulders at the top of the valley. Aim one, let go, steer it down, and watch it set off rocks that set off more rocks and trees, until the whole hillside is coming down on them.
 
 For 1 to 4 people, taking turns on one device or online, each on their own.
 
@@ -16,7 +16,9 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 ## The rules
 
 - **A flyover comes first.** It opens on the whole mountain, then goes down it, numbering the groups. A tap or Space skips it
-- **Aim, then let go.** That's your only say: from then on it's gravity. After 30 seconds it goes by itself
+- **Aim, then let go.** After 30 seconds it goes by itself
+- **Steer it** across the hill on the way down. A red marker shows which boulder is yours, and it never slows to a stop before the bottom
+- **The first hit on each group plays in slow motion**, close up. A tap or Space skips it
 - You get **three boulders**. Wrecks stay down, so send each one somewhere new. The go ends early if you've caught everything
 - The mountain is steep open hillside, with a river down the middle and hills to either side. Rocks run off the hills and settle toward the river
 - **Loose rocks** sit in stacks and scattered about. Hit one hard enough and it starts rolling, and can start more
@@ -26,7 +28,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - One more camp is hidden. The flyover doesn't show it
 - Each wreck is damage in dollars: $8,000 for a dirt bike, $10,000 for a four-wheeler, $12,000 for a two-seat side by side, $18,000 for a four-seater and $25,000 for one hauling gas. Bikes fly furthest. Drums are $30,000. Wrecks close together count for more, up to four times, and one your boulder hits itself counts triple
 
-There is no chance in the rules. The same aim always gives the same avalanche.
+There is no chance in the rules. The same aim and steering always give the same avalanche.
 
 To change a mountain, edit its `hills`, `nests` (stacks of rocks), `woods`, `crags`, `tanks` and `groups` in `sim.js`, then run the bot. Sideways positions are measured from the river.
 
@@ -38,10 +40,10 @@ To change a mountain, edit its `hills`, `nests` (stacks of rocks), `woods`, `cra
 
 ## Controls
 
-| | Aim | Let go | Pause |
+| | Aim, then steer | Let go | Pause |
 | --- | --- | --- | --- |
-| Keyboard | A and D, left and right, or drag with the mouse | Space | P or Escape |
-| Touch | Swipe, or the two arrows | Let go | The button at the top |
+| Keyboard | A and D, or left and right. Dragging with the mouse aims too | Space | P or Escape |
+| Touch | The two arrows. Swiping aims too | Let go | The button at the top |
 | Controller | Left stick or arrow pad | A | Menu |
 
 M mutes and V opens the volume window.
@@ -56,6 +58,6 @@ Each mountain has its own high score table, for the most damage.
 
 ## Tests
 
-- `node tests/bot.js`: tries every aim in plain Node, for tuning. The best aim for each boulder in turn should catch every group on every mountain, and Black Bear shouldn't fall to aiming straight
+- `node tests/bot.js`: scripted players in plain Node, for tuning. One only aims, and one also steers. Steering should catch every group on every mountain, Black Bear should be the hardest, and aiming alone should miss some
 - `node tests/play.js [folder for screenshots]`: the real page at seven sizes, with keys, touch and a controller
 - `node tests/online.js`: three browsers. Needs `peer`, or `PLAY=` the address of our server

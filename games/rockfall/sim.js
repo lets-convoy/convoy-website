@@ -13,6 +13,9 @@ window.ROCKFALL = (function () {
   // aim: as far either side of straight down as you can point, in radians. After wait seconds it goes by itself
   var AIM = { most: 0.55, turn: 0.45, wait: 30 };
   var BALL = { r: 3.8, speed: 34 };
+  // Once it's rolling you can lean your own boulder across the hill. across: the speed it works up to sideways, and quick: how fast.
+  // least: it never rolls downhill slower than this until it's at the bottom, so there's always something to steer
+  var STEER = { across: 22, quick: 3, least: 18 };
   // Every rock that's moving, yours too. pull: how much of gravity the slope gives it. flat: what slows one that's run out.
   // wake: how fast a hit has to be to start one, and kick: the least speed it starts with. That's what makes an avalanche
   var ROCK = { pull: 0.75, flat: 14, wake: 6, kick: 19, spring: 0.6, hurt: 6, most: 44, fall: 24, };
@@ -213,7 +216,7 @@ window.ROCKFALL = (function () {
     s.fuses.push({ t: LINE.next, line: c, at: { x: c.x, z: c.z } });
     if (!c.group.hit) {
       c.group.hit = true;
-      if (c.group.secret) { s.found = true; s.events.push({ type: 'secret' }); }
+      if (c.group.secret) { s.found = true; s.events.push({ type: 'secret', x: c.x, y: c.y, z: c.z }); }
       else { s.hits++; s.events.push({ type: 'hit', n: s.hits, x: c.x, y: c.y, z: c.z }); if (s.hits === s.crossings) { s.score += LINE.sweep; s.events.push({ type: 'sweep' }); } }
     }
     s.events.push({ type: 'wreck', x: c.x, y: c.y, z: c.z, worth: worth, combo: s.combo, by: by, kind: c.kind });
@@ -420,7 +423,14 @@ window.ROCKFALL = (function () {
       s.aim = Math.max(-AIM.most, Math.min(AIM.most, s.aim));
       if (input.watch) s.rt += DT; else s.waited += DT; // Behind the menu they drive about while it waits
       if (input.go || s.waited >= AIM.wait) { s.phase = 'roll'; wake(s, b, Math.sin(s.aim) * BALL.speed, -Math.cos(s.aim) * BALL.speed); s.events.push({ type: 'go' }); }
-    } else { s.rt += DT; s.rolled += DT; }
+    } else {
+      s.rt += DT; s.rolled += DT;
+      if (b.state === 'roll' && !b.air && b.z > BOTTOM) {
+        var lean = Math.max(-1, Math.min(1, input.turn || 0));
+        if (lean) b.vx += (lean * STEER.across - b.vx) * STEER.quick * DT;
+        if (b.vz > -STEER.least) b.vz += (-STEER.least - b.vz) * 2 * DT;
+      }
+    }
     if (s.comboT > 0) { s.comboT -= DT; if (s.comboT <= 0) s.combo = 0; }
 
     var cars = s.cars, i, j, c, o, dx, dz, d, moving = 0, front = TOP;
@@ -454,7 +464,7 @@ window.ROCKFALL = (function () {
     }
     // A boulder is done when nothing's moving. The go is over when there are none left, or nothing left to hit
     if (s.phase === 'roll' && !moving && !s.fuses.length) s.quiet += DT; else s.quiet = 0;
-    if (s.quiet > 1 || s.rolled > 36) {
+    if (s.quiet > 1 || s.rolled > 48) {
       var clean = s.hits === s.crossings;
       if (s.turn < s.throws && !(clean && (s.found || s.wrecked === s.total))) next(s);
       else { s.spare = s.throws - s.turn; if (clean) s.score += s.spare * LINE.spare; s.over = true; s.phase = 'over'; s.events.push({ type: 'over' }); }
@@ -462,5 +472,5 @@ window.ROCKFALL = (function () {
     return s;
   }
 
-  return { DT: DT, THROWS: THROWS, AIM: AIM, BALL: BALL, ROCK: ROCK, TANK: TANK, CRASH: CRASH, FUEL: FUEL, LINE: LINE, KINDS: KINDS, TREE: TREE, CRAG: CRAG, HILL: HILL, TOP: TOP, BOTTOM: BOTTOM, WIDE: WIDE, MAPS: MAPS, ORDER: ORDER, river: river, trail: trail, create: create, step: step, ground: ground, height: height, routes: routes, place: place, multiplier: multiplier };
+  return { DT: DT, THROWS: THROWS, AIM: AIM, BALL: BALL, STEER: STEER, ROCK: ROCK, TANK: TANK, CRASH: CRASH, FUEL: FUEL, LINE: LINE, KINDS: KINDS, TREE: TREE, CRAG: CRAG, HILL: HILL, TOP: TOP, BOTTOM: BOTTOM, WIDE: WIDE, MAPS: MAPS, ORDER: ORDER, river: river, trail: trail, create: create, step: step, ground: ground, height: height, routes: routes, place: place, multiplier: multiplier };
 })();

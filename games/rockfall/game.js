@@ -12,6 +12,8 @@
   var slot = 0, last = 0, owed = 0, floats = [], view = null, moment = null, overAt = 0, tipFor = 0, told = {}, fps = 60, sharp = 2, endIn = 0;
   // fly: the flyover, rt seconds into the run it's showing. marks: the numbered places to be
   var fly = null, marks = [];
+  // Slow motion on a group as it's first hit. shot: the one showing. queue: any hit while it was. cut: jump the view, don't swing it
+  var shot = null, queue = [], cut = false, SLOW = { pace: 0.22, time: 2.4, ease: 0.4 };
 
   // Anonymous counts, to learn where people stop. See the README.
   function stats(what, a, b) { var c = window.CONVOY_STATS; if (c && c[what]) c[what](a, b); }
@@ -40,7 +42,7 @@
     map = id; save('map', id); chosen();
     if (state === 'menu' || state === 'lobby') { show(id); if (state === 'menu') text($('note'), intro()); }
   }
-  function intro() { return SIM.MAPS[map].about + ' Side by sides keep tearing up the mountain. Aim your boulders, let go, and start an avalanche that catches every group.'; }
+  function intro() { return SIM.MAPS[map].about + ' Side by sides keep tearing up the mountain. Aim a boulder, let go, then steer it down and start an avalanche that catches every group.'; }
   // The mountain behind the menu, with the traffic going about
   function show(id) { if (!D) return; D.map(id); s = SIM.create(id); D.reset(); view = null; }
   function menu() {
@@ -57,7 +59,7 @@
   }
 
   function begin(id) {
-    state = 'playing'; map = id; show(id); owed = 0; last = 0; moment = null; drag = null; aimed = null; told = {}; floats = []; $('floats').textContent = ''; pressed.go = false;
+    state = 'playing'; map = id; show(id); owed = 0; last = 0; moment = null; drag = null; aimed = null; told = {}; floats = []; shot = null; queue = []; $('floats').textContent = ''; pressed.go = false;
     $('room').hidden = true; panel('', '', {}); $('panel').hidden = true; $('pause').hidden = false; $('touch').hidden = !touch.matches;
     var players = net ? net.people : many;
     stats('start', { level: mapNo(id), map: id, players: players });
@@ -203,16 +205,26 @@
   function release() { keys = {}; drag = null; ['left', 'right'].forEach(function (k) { held[k] = false; $('t-' + k).classList.remove('on'); }); }
   function act() {
     if (state === 'preview') { if (fly.age > 0.4) ready(); return; }
+    if (state === 'playing' && shot) { if (shot.age > 0.4) unshot(); return; }
     if (state !== 'playing' || !s || s.phase !== 'aim') return;
     pressed.go = true;
   }
+  function unshot() { shot = queue.shift() || null; cut = true; $('tip').hidden = true; }
+  // How fast the game runs: slow during a shot, easing back to normal at the end of it
+  function pace(dt) {
+    if (!shot) return 1;
+    shot.age += dt;
+    if (shot.age >= SLOW.time) { unshot(); return 1; }
+    return SLOW.pace + (1 - SLOW.pace) * Math.max(0, 1 - (SLOW.time - shot.age) / SLOW.ease);
+  }
+  function watch(e, words) { var next = { x: e.x, y: e.y, z: e.z, age: 0, words: words }; if (shot) queue.push(next); else { shot = next; cut = true; } }
   function say(words, time) { var t = $('tip'); t.textContent = words; t.hidden = false; tipFor = time; }
   function once(key, words) { if (!told[key]) { told[key] = 1; say(words, 4.5); } }
   function float(x, y, z, words, big) { if (floats.length > 2) { floats.shift().e.remove(); } var e = document.createElement('span'); e.textContent = words; if (big) e.className = 'big'; // each on its own line, so two at once can both be read
     slot = (slot + 1) % 3; e.style.marginTop = -slot * 28 + 'px'; $('floats').appendChild(e); floats.push({ e: e, x: x, y: y + 4, z: z, age: 0 }); }
 
   function step() {
-    var input = { turn: steer(), go: pressed.go }; pressed.go = false;
+    var input = { turn: shot ? 0 : steer(), go: pressed.go }; pressed.go = false;
     if (aimed !== null) { input.aim = aimed; aimed = null; }
     SIM.step(s, input);
     s.events.forEach(function (e) {
@@ -223,10 +235,10 @@
       else if (e.type === 'clack') SOUND.clack(e.hard);
       else if (e.type === 'thud') SOUND.thud(e.hard);
       else if (e.type === 'go') { SOUND.go(); $('tip').hidden = true; }
-      else if (e.type === 'next') say('Boulder ' + e.turn + ' of ' + s.throws + '. Aim again', 4);
-      else if (e.type === 'hit') float(e.x, e.y + 11, e.z, e.n + ' of ' + s.crossings + ' groups', true);
+      else if (e.type === 'next') { shot = null; queue = []; cut = true; say('Boulder ' + e.turn + ' of ' + s.throws + '. Aim again', 4); }
+      else if (e.type === 'hit') { float(e.x, e.y + 5, e.z, e.n + ' of ' + s.crossings + ' groups', true); watch(e); }
       else if (e.type === 'sweep') { SOUND.full(); say('Every group! Clean sweep, +' + money(SIM.LINE.sweep), 4); }
-      else if (e.type === 'secret') say('You found their hidden camp!', 3);
+      else if (e.type === 'secret') { say('You found their hidden camp!', 3); if (e.x !== undefined) watch(e); }
       else if (e.type === 'crack') SOUND.thud(9);
       else if (e.type === 'crunch') SOUND.thud(16);
     });
@@ -238,6 +250,7 @@
     if (!s) return;
     text($('score'), money(s.score)); text($('count'), 'Boulder ' + s.turn + ' of ' + s.throws + ' · ' + s.wrecked + ' of ' + s.total + ' wrecked');
     root.classList.toggle('rolling', s.phase !== 'aim');
+    if (s.phase === 'roll' && !shot && s.ball.state === 'roll') once('steer', touch.matches ? 'Now steer it with the arrows' : 'Now steer it with A and D');
     var others = $('others'); others.hidden = !net || state !== 'playing';
     if (net && !others.hidden) { var rows = everyone().filter(function (r) { return r.n !== net.me; }); while (others.children.length > rows.length) others.lastChild.remove(); rows.forEach(function (r, i) { var li = others.children[i]; if (!li) { li = others.appendChild(document.createElement('li')); li.appendChild(document.createElement('i')); li.appendChild(document.createTextNode('')); } li.firstChild.style.background = COLORS[r.n]; text(li.lastChild, r.name + ' ' + money(r.score)); }); }
   }
@@ -281,11 +294,11 @@
     if (room) room.beat(dt);
     wire(dt);
     if (!D || !s) return;
-    var scale = 1;
+    var scale = state === 'playing' ? pace(dt) : 1;
     if (state === 'preview') flying(dt);
     else if (state === 'playing') {
       for (owed += dt * scale; owed >= SIM.DT && !s.over; owed -= SIM.DT) step();
-      if (s.over) finish();
+      if (s.over) { shot = null; queue = []; finish(); }
     } else if (state === 'menu' || state === 'lobby') {
       // The traffic goes about behind the menu
       for (owed += dt; owed >= SIM.DT; owed -= SIM.DT) SIM.step(s, { watch: true });
@@ -297,9 +310,13 @@
     // Draw fewer pixels if a device can't keep up
     fps += (1 / Math.max(0.001, dt) - fps) * 0.05; if (++frames > 60 && fps < 45 && sharp > 0.75) { sharp = Math.max(0.75, Math.min(sharp, window.devicePixelRatio || 1) - 0.35); frames = 0; }
     var ghosts = net ? Object.keys(net.all).filter(function (n) { return +n !== net.me && net.all[n].y > -900; }).map(function (n) { return { x: net.all[n].x, y: net.all[n].y, z: net.all[n].z, color: COLORS[n] }; }) : [];
-    view = D.draw(s, { watch: state === 'menu' || state === 'lobby', w: w, h: h, ratio: Math.min(sharp, window.devicePixelRatio || 1), dt: moving ? dt : 0.0001, ghosts: ghosts, fly: fly ? over() : null });
+    view = D.draw(s, { watch: state === 'menu' || state === 'lobby', w: w, h: h, ratio: Math.min(sharp, window.devicePixelRatio || 1), dt: moving ? dt : 0.0001, ghosts: ghosts, fly: fly ? over() : null, shot: state === 'playing' || state === 'paused' ? shot : null, cut: cut });
+    cut = false; root.classList.toggle('slow', !!shot && state === 'playing');
     // The numbers in the flyover, and again while you aim
     marks.forEach(function (m) { var p = view.spot(m.x, m.y, m.z), on = (state === 'preview' ? fly.wait > 0 || m.t > fly.rt - 0.6 && m.t < fly.rt + 2.5 : state === 'playing' && s.phase === 'aim' && !s.groups[m.i].hit) && p && p[0] > 0 && p[0] < w && p[1] > 0 && p[1] < h; m.e.hidden = !on; if (on) m.e.style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px) translate(-50%,-100%)'; });
+    // Yours is marked, so you don't lose it among the others it sets off
+    var yours = state === 'playing' && !shot && s.phase === 'roll' && s.ball.state === 'roll' && view.spot(s.ball.x, s.ball.y + 5, s.ball.z);
+    $('yours').hidden = !yours; if (yours) $('yours').style.transform = 'translate(' + yours[0] + 'px,' + yours[1] + 'px) translate(-50%,-100%)';
     // The picture to share is the busiest moment, taken just after it happens, while the canvas still has it
     if (moment && moment.shot && state === 'playing') { moment.wait = (moment.wait || 0) + dt; if (moment.wait > 0.25) { moment.shot = false; moment.picture = snap(); } }
     floats = floats.filter(function (f) {
@@ -370,7 +387,7 @@
   });
   map = SIM.MAPS.hasOwnProperty(load('map')) ? load('map') : 'ophir';
   if (window.CONVOY_ROOM) room = window.CONVOY_ROOM({
-    game: 'rockfall', name: 'Rockfall', version: 3, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
+    game: 'rockfall', name: 'Rockfall', version: 4, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
     show: function (v) { if (v.part === 'lobby' || v.part === 'choose' || v.title) { if (state === 'preview' || state === 'playing' || state === 'paused') stats('end', 'left'); if (!room.hosting || v.part === 'lobby') net = null; lobby(v); } },
     message: hear, took: function (n) { if (net && net.all[n]) { net.all[n].done = false; net.heard[n] = 0; } }, left: gone, away: function () {},
     hostAway: function () { say('The host’s page is in the background', 4); },
@@ -384,7 +401,7 @@
     press: function (button) { SOUND.wake(); if (state === 'playing' || state === 'preview') { if (button === 0 || button === 7) act(); if (button === 9) pause(); return true; } if (button === 9 && state === 'paused') { resume(); return true; } return false; }
   });
   window.addEventListener('pointerdown', function () { SOUND.wake(); }, { once: true });
-  window.ROCKFALL_GAME = { get state() { return state; }, get sim() { return s; }, get net() { return net; }, get results() { return results; }, act: act, step: function (n) { ready(); while (n-- && s && !s.over) step(); if (state === 'playing' && s.over) finish(); } };
+  window.ROCKFALL_GAME = { get state() { return state; }, get sim() { return s; }, get net() { return net; }, get results() { return results; }, act: act, step: function (n) { ready(); while (n-- && s && !s.over) step(); shot = null; queue = []; if (state === 'playing' && s.over) finish(); } };
 
   menu(); requestAnimationFrame(frame); if (room) room.enter();
 })();

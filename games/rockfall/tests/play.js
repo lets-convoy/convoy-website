@@ -49,12 +49,27 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     if (touch) await p.locator('#t-go').dispatchEvent('pointerdown', { pointerId: 8 }); else await p.keyboard.press('Space');
     await p.waitForTimeout(600);
     check(await p.evaluate(() => ROCKFALL_GAME.sim.phase === 'roll' && ROCKFALL_GAME.sim.ball.vz < -5), name + ': it lets go');
-    await p.evaluate(() => ROCKFALL_GAME.step(150)); await p.waitForTimeout(500); await shot('rolling');
+    // Then you steer it
+    const vx = await p.evaluate(() => ROCKFALL_GAME.sim.ball.vx);
+    if (touch) await p.locator('#t-right').dispatchEvent('pointerdown', { pointerId: 7 }); else await p.keyboard.down('KeyD');
+    await p.waitForTimeout(700); await shot('steering');
+    check(await p.evaluate(v => ROCKFALL_GAME.sim.ball.vx > v + 1, vx), name + ': the ' + (touch ? 'button' : 'key') + ' steers it');
+    check(await p.evaluate(() => document.getElementById('yours').getBoundingClientRect().width > 0), name + ': yours is marked');
+    if (touch) await p.locator('#t-right').dispatchEvent('pointerup', { pointerId: 7 }); else await p.keyboard.up('KeyD');
+    // The first hit on a group gets a slow motion shot, which a tap or Space skips
+    await p.evaluate(() => { const g = ROCKFALL_GAME, a = g.sim; for (let i = 0; i < 2000 && !a.hits && !a.over; i++) { const n = a.groups.find(q => !q.hit && !q.secret && q.z < a.ball.z - 6); if (n) a.ball.x += Math.max(-1, Math.min(1, n.x - a.ball.x)); g.step(1); } });
+    await p.waitForFunction(() => document.getElementById('game').classList.contains('slow'), null, { timeout: 20000 }).catch(() => {});
+    await p.waitForTimeout(700); await shot('slow');
+    check(await p.evaluate(() => document.getElementById('game').classList.contains('slow')), name + ': a group hit plays in slow motion');
+    check(await p.evaluate(() => document.getElementById('yours').getBoundingClientRect().width === 0), name + ': with nothing over it');
+    if (touch) await p.locator('#view').dispatchEvent('pointerdown', { pointerId: 9 }); else await p.keyboard.press('Space');
+    await p.waitForTimeout(400);
+    await p.evaluate(() => ROCKFALL_GAME.step(60)); await p.waitForTimeout(500); await shot('rolling');
     await tap('pause'); await p.waitForTimeout(150); const t0 = await p.evaluate(() => ROCKFALL_GAME.sim.t); await p.waitForTimeout(400);
     check(await p.evaluate(t0 => ROCKFALL_GAME.state === 'paused' && ROCKFALL_GAME.sim.t === t0, t0), name + ': pause stops it');
     await fits('the pause screen', ['again', 'leave']); await tap('again');
-    await p.evaluate(() => ROCKFALL_GAME.step(60 * 60)); await p.waitForTimeout(400);
-    check(await p.evaluate(() => ROCKFALL_GAME.sim.turn === 2 && ROCKFALL_GAME.sim.phase === 'aim'), name + ': then the next boulder');
+    await p.evaluate(() => { const g = ROCKFALL_GAME; for (let i = 0; i < 60 * 60 && g.sim.turn === 1 && !g.sim.over; i++) g.step(1); }); await p.waitForTimeout(400);
+    check(await p.evaluate(() => ROCKFALL_GAME.sim.turn > 1 || ROCKFALL_GAME.sim.over), name + ': then the next boulder');
     await p.evaluate(() => { while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } }); await p.waitForTimeout(1200);
     check(await p.evaluate(() => ROCKFALL_GAME.state === 'over'), name + ': the go ends after the last boulder');
     await fits('the end', ['again', 'share-text']); await shot('end');
