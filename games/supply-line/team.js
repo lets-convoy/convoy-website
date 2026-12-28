@@ -13,7 +13,7 @@
 (function () {
   'use strict';
   var DATA = window.SUPPLY_DATA, SIM = window.SUPPLY_SIM, NEAR = window.SUPPLY_NEAR, GOODS = DATA.GOODS, KINDS = DATA.BUILDINGS, P = SIM.Sim.prototype, STEP = SIM.STEP;
-  var VERSION = 1, MOST = 3, COLORS = ['#C9602B', '#3C6E8A', '#6F9A5B'], INK = '#22333F', CREAM = '#FBF6EA', KEY = 'supply-line-together-';
+  var VERSION = 2, MOST = 3, COLORS = ['#C9602B', '#3C6E8A', '#6F9A5B'], INK = '#22333F', CREAM = '#FBF6EA', KEY = 'supply-line-together-';
   var CHUNK = 9000, BIG = 3e6;       // Long texts go in pieces, because one message holds about 16,000 characters.
   var TURN = 0.1, NEWS = 0.5, SAVE = 6, CHECK = 120; // Seconds between messages, between copies of a map, and ticks between checks.
   var api, room, $, on = false, quiet = false;
@@ -466,7 +466,6 @@
     var g = KINDS[s.buildings[c].kind].makes, m = NEAR.SPECIAL.indexOf(g); if (!g || !all[m] || s.trade.ask[g] || stock(s, m) >= NEAR.FULL) return [];
     return [['Ask for ' + NEAR.ASK + ' ' + low(g), function () { return NEAR.ask(s, g); }]];
   }
-  function lacks(s, spot) { if (!s.region.near) return ''; var g = { seam: 'steel', dune: 'glass' }[spot], k = { seam: 'mine', dune: 'sandpit' }[spot]; return g && s.region.banned.indexOf(k) >= 0 ? GOODS[g].name + ' comes from your neighbors, so you don’t need this.' : ''; }
   function told(e) {
     if (e.type === 'traded') {
       var mineToo = e.who === mine.region.near - 1, n = whoHas(e.who); api.sound.stage();
@@ -500,7 +499,7 @@
   window.SUPPLY_TEAM = {
     game: made, menu: menu, go: function () { if (on) resume(); else if (room.hosting && room.on === 'lobby' && room.ready()) room.count(start); }, on: function () { return on; }, away: function () { return !!visiting && !!visiting.shown; },
     leave: function () { stop(); if (room) room.leave(); }, pause: pause, resume: resume, faster: faster, store: store, run: go, frame: function (dt) { room.beat(dt); talk(); }, did: function (was) { if (mode === 'team' && !was.after) was.after = after; }, tap: tap,
-    status: status, actions: actions, lacks: lacks, news: told, under: under, above: above, rail: function (s) { var o = s.region.near && on && all[s.region.near - 1]; return o ? o.part : 0; },
+    status: status, actions: actions, news: told, under: under, above: above, rail: function (s) { var o = s.region.near && on && all[s.region.near - 1]; return o ? o.part : 0; },
     // For testing.
     look: function () { return { room: room, mode: mode, mine: mine, all: all, players: players, held: held, clock: clock, known: known, speed: speed, lost: lost, stand: stand, visiting: visiting, pings: pings, cursors: cursors, sums: sums, sum: sum, me: me, visit: visit, run: run }; }
   };

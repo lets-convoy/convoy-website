@@ -14,6 +14,7 @@
   // The trading post, for when nobody sends anything: seconds for each load, and how many it keeps there. With a neighbor, then without one.
   var POST = [[10, 4], [3.5, 15]];
   var RAIL = { stone: 40, special: 30 }; // What each map's part of the railway takes: stone, and some of every specialty.
+  var MARKS = { seam: 'O', dune: 'S' }; // How those two spots are written in a map.
   // Where the depots stand, along edges that never get more land. Column and row on the first tile.
   var PLACES = [
     { border: [0, 4], plank: [0, 7], glass: [0, 9], rail: [0, 11] },
@@ -35,6 +36,8 @@
     home.map = rows.map(function (row) { return row.join(''); });
     // The neighbors' kinds of building are never opened, and your own are there from the start.
     var first = ['road', 'remove', 'oneway', 'logging', 'quarry'].concat(CHAIN[own], others.map(function (g) { return 'in-' + g; })), had = {};
+    // Anything else the region starts with comes too, or it would never come at all.
+    home.stages[0].unlock.forEach(function (u) { if (banned.indexOf(u) < 0 && first.indexOf(u) < 0) first.push(u); });
     tiles.forEach(function (t, i) { t.stages.concat(t.anew ? t.anew.stages || [] : []).forEach(function (g) { g.unlock = (g === home.stages[0] ? first : g.unlock).filter(function (u) { return banned.indexOf(u) < 0 && (g === home.stages[0] || first.indexOf(u) < 0); }); }); });
     function spot(mark) { for (var y = 0; y < h; y++) { var x = home.map[y].indexOf(mark); if (x >= 0) return [x + ox, y + oy]; } return null; }
     function lessons() {
@@ -68,6 +71,41 @@
     var was = {};
     region.banned.forEach(function (k) { was[k] = K[k].from; if (K[k].from) K[k].from = {}; });
     try { return make(region, tiles, seed); } finally { region.banned.forEach(function (k) { if (was[k]) K[k].from = was[k]; }); }
+  };
+
+  // Ore seams and dunes are bare ground on a map that can never use them. Done here so it covers new land and saved games.
+  var lay = P.lay;
+  P.lay = function () {
+    var s = this;
+    if (s.region.near) {
+      var marks = Object.keys(MARKS).filter(function (spot) { return s.region.banned.some(function (k) { return K[k].on === spot; }); });
+      s.region.tiles = s.region.tiles.map(function (t) {
+        if (!t.map) return t;
+        var map = t.map.map(function (row) { return marks.reduce(function (r, spot) { return r.split(MARKS[spot]).join('.'); }, row); });
+        return map.join() === t.map.join() ? t : Object.assign({}, t, { map: map });
+      });
+    }
+    return lay.apply(s, arguments);
+  };
+
+  // The stages were written for one player with every building, so neighbors would want planks all day and hardly ever
+  // glass. What a stage takes from next door is split again between the two neighbors. The share is the first one's.
+  var SHARE = [{ plank: 0.45 }, { steel: 0.45 }, { steel: 0.55 }];
+  function evened(n, needs) {
+    var first = Object.keys(SHARE[n])[0], second = SPECIAL.filter(function (g) { return g !== first && g !== SPECIAL[n]; })[0];
+    var all = (needs[first] || 0) + (needs[second] || 0), a = Math.round(all * SHARE[n][first] / 2) * 2, out = Object.assign({}, needs);
+    delete out[first]; delete out[second];
+    if (a) out[first] = a;
+    if (all - a) out[second] = all - a;
+    return out;
+  }
+  var fit = P.fit;
+  P.fit = function (t, i) {
+    var s = this, n = s.region.near - 1;
+    t = fit.call(s, t, i);
+    if (!(n >= 0) || i < s.uncut) return t;
+    // The first two stages teach where things come from, so they stay as written.
+    return Object.assign({}, t, { stages: t.stages.map(function (g, k) { return i === 0 && k < 2 ? g : Object.assign({}, g, { needs: evened(n, g.needs) }); }) });
   };
 
   // ---------- The rules of a depot ----------

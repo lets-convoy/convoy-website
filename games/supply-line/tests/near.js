@@ -48,4 +48,41 @@ NEAR.MAPS.forEach((r, n) => { const s = NEAR.start(n, 1); check(Object.keys(r.sp
 // Nonsense
 check(NEAR.clean('x') === null && JSON.stringify(NEAR.clean({ tile: -4, people: 'a', sent: 'b', ask: { steel: 5, gold: 1 }, part: 1e9 })).indexOf('gold') < 0, 'nonsense from another device is cleaned');
 const s = NEAR.start(0, 3), d = NEAR.cell(s, 'border'); check(!s.clear(d) && !!s.buildings[d], 'a depot can’t be removed'); check(s.choices(NEAR.cell(s, 'rail')).length === 0, 'or built on');
+// No ore seam or dune on a map that can never use it, on new land too.
+NEAR.MAPS.forEach((region, n) => {
+  let s = NEAR.start(n, seed);
+  for (let tile = 0; tile < 8; tile++) { let k = -1; s.region.stages.forEach((g, i) => { if (g.tile === s.tile()) k = i; }); s.stage = k + 1; s.advance(s.sites[tile]); }
+  const dead = x => [...x.ground].some((mark, c) => (mark === 'O' && region.banned.includes('mine')) || (mark === 'S' && region.banned.includes('sandpit')));
+  check(!dead(s) && !dead(SIM.load(s.save())), 'no unbuildable spots on ' + region.name + ', through 8 new tiles');
+});
+
+// The rivers go right across, so it takes a bridge to get over them.
+const build = (s, tiles) => { for (let tile = 0; tile < tiles; tile++) { let k = -1; s.region.stages.forEach((g, i) => { if (g.tile === s.tile()) k = i; }); s.stage = k + 1; s.advance(s.sites[tile]); } return s; };
+function dry(s, from, to) {
+  const seen = new Set([from]), todo = [from];
+  while (todo.length) { const c = todo.pop(); [c % s.W ? c - 1 : -1, c % s.W < s.W - 1 ? c + 1 : -1, c - s.W, c + s.W].forEach(n => { if (n >= 0 && n < s.size && !seen.has(n) && !'~ '.includes(s.ground[n])) { seen.add(n); todo.push(n); } }); }
+  return seen.has(to);
+}
+DATA.REGIONS.slice(1, 3).forEach(region => { const s = new SIM.Sim(region, 1); check(!dry(s, s.sites[0], s.sites[2]), 'the river on ' + region.name + ' can’t be driven around'); });
+// A game saved before the rivers got longer keeps the land it had open, and gets the new river on land it hasn't seen.
+DATA.REGIONS.slice(1, 3).forEach(region => {
+  const water = (s, i) => { return s.region.tiles[i].map.join('').split('~').length - 1; };
+  [1, 2].forEach(open => {
+    const old = build(new SIM.Sim(region, 1, null, 0, 0, 4), open), d = JSON.parse(old.save()); delete d.uncut;
+    const back = SIM.load(JSON.stringify(d));
+    check(back && Array.from(old.ground).every((g, c) => old.locked(c) || back.ground[c] === g) && (water(back, 2) > water(old, 2)) === (open < 2), 'an old ' + region.name + ' save with ' + (open + 1) + ' tiles open ' + (open < 2 ? 'gets the longer river later' : 'keeps its river'));
+  });
+});
+// Neighbors want much the same from each other.
+const wanted = { steel: 0, plank: 0, glass: 0 };
+NEAR.MAPS.forEach((region, n) => NEAR.start(n, 1).region.stages.forEach(g => Object.keys(g.needs).forEach(k => { if (k in wanted && k !== region.special) wanted[k] += g.needs[k]; })));
+check(Math.max(...Object.values(wanted)) < Math.min(...Object.values(wanted)) * 1.4, 'no neighbor’s goods are wanted much more than another’s ' + JSON.stringify(wanted));
+
+// Every tool the region has when played alone, neighbors get too.
+NEAR.MAPS.forEach((region, n) => {
+  const tools = r => r.tiles.flatMap(t => t.stages.flatMap(g => g.unlock)), mine = tools(region);
+  const missing = tools(DATA.REGIONS[n]).filter(u => !region.banned.includes(u) && !mine.includes(u));
+  check(!missing.length, 'every tool arrives on ' + region.name + ' ' + missing.join());
+});
+
 console.log(bad ? bad + ' problems' : 'all ok'); process.exit(bad ? 1 : 0);

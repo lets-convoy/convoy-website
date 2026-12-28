@@ -23,7 +23,7 @@
   ];
   var tool = 'road', picked = null, hover = -1, keys = false, stroke = null, undo = [], lesson = 0, seen = {}, speed = 1;
   var view = { x: 0, y: 0, k: 1, dpr: 1 }, room = null, low = 1, high = 2, glide = null, back = 0, settle = 0;
-  var clock = 0, last = 0, owed = 0, endedAt = 0, bannerFor = 0, note = '', noteFor = 0, savedAt = 0, crossing = -1, crossed = 0, wonAt = 0, unseen = false, newsAt = 0, fresh = null, up = 0;
+  var clock = 0, last = 0, owed = 0, endedAt = 0, bannerFor = 0, note = '', noteFor = 0, savedAt = 0, crossing = -1, crossed = 0, wonAt = 0, unseen = false, newsAt = 0, fresh = null, up = 0, waiting = [];
   var bodies = {}, puffs = [], pops = [], stopped = {}, jams = [], queues = {}, drops = [], infoKey = '', goalKey = '';
 
   // Controllers: the names of the bottom, right, left and top buttons, the shoulders, the triggers and the two in the middle.
@@ -123,7 +123,7 @@
     g.events.length = 0;
     return g;
   }
-  function clean() { bodies = {}; puffs = []; pops = []; stopped = {}; jams = []; queues = {}; drops = []; undo = []; picked = null; stroke = null; hover = -1; aim = null; grip = -1; keys = false; glide = null; owed = 0; note = ''; noteFor = 0; crossing = -1; wonAt = 0; unseen = false; newsAt = 0; fresh = null; infoKey = goalKey = ''; }
+  function clean() { bodies = {}; puffs = []; pops = []; stopped = {}; jams = []; queues = {}; drops = []; undo = []; picked = null; stroke = null; hover = -1; aim = null; grip = -1; keys = false; glide = null; owed = 0; note = ''; noteFor = 0; crossing = -1; wonAt = 0; unseen = false; newsAt = 0; waiting = []; fresh = null; infoKey = goalKey = ''; }
   function begin(old) {
     stats('end', 'restarted'); clean();
     s = old && SIM.load(old.sim) || new SIM.Sim(region, 1 + Math.floor(Math.random() * 1e9));
@@ -139,7 +139,7 @@
     $('share').hidden = $('more').hidden = $('restart').hidden = $('leave').hidden = $('maps').hidden = $('news').hidden = $('tally').hidden = true;
     $('volume').hidden = state !== 'paused';
     $('restart').textContent = 'Start over'; $('restart').sure = false; panel.classList.remove('brief');
-    $('keys').hidden = state === 'over'; $('banner').hidden = true; bannerFor = 0;
+    $('keys').hidden = state === 'over'; unsay();
     panel.hidden = false; panel.scrollTop = 0; $('again').focus({ preventScroll: true });
   }
   // Each map keeps its own roads. The first one's are under the plain name, from when it was the only one.
@@ -277,8 +277,16 @@
     if (state !== 'over' && !b.sure) { b.sure = true; b.textContent = 'Clear all roads?'; return; }
     SOUND.wake(); write(saveKey(), null); begin(null);
   }
-  function say(title, words, time) { $('banner').firstChild.textContent = title; $('banner').lastChild.textContent = words; $('banner').hidden = false; bannerFor = time || 3.5; }
-  function tell(words, time) { note = words; noteFor = time || 3.5; info(); }
+  // Online, others are doing things while you read, so a message stays long enough to finish.
+  function lasting(words, time) { time = time || 3.5; return online() ? Math.max(time + 3, 3 + words.length * 0.08) : time; }
+  function say(title, words, time) {
+    var m = [title, words, lasting(title + words, time)];
+    if (online() && bannerFor > 0 && $('banner').firstChild.textContent !== title) { waiting = waiting.filter(function (o) { return o[0] !== title; }).concat([m]).slice(-3); return; }
+    banner(m);
+  }
+  function banner(m) { $('banner').firstChild.textContent = m[0]; $('banner').lastChild.textContent = m[1]; $('banner').hidden = false; bannerFor = m[2]; }
+  function unsay() { $('banner').hidden = true; bannerFor = 0; waiting = []; }
+  function tell(words, time) { note = words; noteFor = lasting(words, time); info(); }
 
   // ---------- Heads-up display ----------
 
@@ -418,6 +426,18 @@
     return ways.list;
   }
   function carries() { var g = {}; routes().forEach(function (w) { g[w.good] = 1; }); g = Object.keys(g).map(function (k) { return GOODS[k].name.toLowerCase(); }); return g.length ? ' Carries ' + (g.length > 1 ? g.slice(0, -1).join(', ') + ' and ' : '') + g[g.length - 1] + '.' : ''; }
+  // Trucks working from each building.
+  function crews() {
+    var n = {};
+    s.trucks.forEach(function (t) { if (!t.quit) n[t.from] = (n[t.from] || 0) + 1; });
+    return Object.keys(n).map(function (c) { return { cell: +c, n: n[c] }; });
+  }
+  // What the box says about the trucks that belong to a building, and those that bring it things.
+  function working(c) {
+    var out = 0, into = 0;
+    s.trucks.forEach(function (t) { if (t.quit) return; if (t.from === c) out++; if (t.to === c) into++; });
+    return (out ? ' ' + plural(out, 'truck') + (out > 1 ? ' work' : ' works') + ' from here.' : '') + (into ? ' ' + plural(into, 'truck') + (into > 1 ? ' bring' : ' brings') + ' things here.' : '');
+  }
   function cost(needs) { var g = Object.keys(needs).map(function (k) { return needs[k] + ' ' + GOODS[k].name.toLowerCase(); }); return g.slice(0, -1).join(', ') + ' and ' + g[g.length - 1]; }
   // Full because it isn't needed, not because of the roads.
   function enough(c) { return s.trucks.some(function (t) { return t.from === c && t.why === 'room'; }); }
@@ -462,7 +482,7 @@
     }
     if (picked && !picked.truck) {
       var j = jams.filter(function (j) { return j.cell === c; })[0] || s.jams().filter(function (j) { return j.cell === c; })[0];
-      if (s.buildings[c]) { title = nameOf(c); words = j && j.why === 'gate' && j.count > 2 ? reason(j) : status(c); rows = s.options(c).filter(function (o) { return !s.buildings[o.to].order || o.trucks || o.road; }).sort(function (a, b) { return (b.to === s.site) - (a.to === s.site); }); if (!rows.length && KINDS[s.buildings[c].kind].makes) words += ' Nothing takes ' + GOODS[KINDS[s.buildings[c].kind].makes].name.toLowerCase() + ' yet.'; }
+      if (s.buildings[c]) { title = nameOf(c); words = j && j.why === 'gate' && j.count > 2 ? reason(j) : status(c) + working(c); rows = s.options(c).filter(function (o) { return !s.buildings[o.to].order || o.trucks || o.road; }).sort(function (a, b) { return (b.to === s.site) - (a.to === s.site); }); if (!rows.length && KINDS[s.buildings[c].kind].makes) words += ' Nothing takes ' + GOODS[KINDS[s.buildings[c].kind].makes].name.toLowerCase() + ' yet.'; }
       else if (s.spot(c)) { title = SPOTS[s.spot(c)].name; builds = s.choices(c); words = s.spot(c) === 'site' ? later(c) : builds.length ? (s.rich(c) && KINDS[builds[0]].makes === s.rich(c) ? 'Good land for it, so it works faster here:' : 'Build here:') : { rock: 'Stone, once the ' + job().thing + ' needs it.', seam: 'Ore, once something needs steel.', dune: 'Sand, once something needs glass.', clay: 'Clay, once something needs brick.', field: 'Wheat, once something needs bread.' }[s.spot(c)] || ''; }
       else if (s.water(c)) {
         title = 'Water'; plan = s.canBridge() && s.crossing(c);
@@ -482,7 +502,6 @@
     }
     if (!picked && noteFor <= 0 && (send = s.moveOn()).n) send = 'Send ' + plural(send.n, 'truck') + (send.goods.length < 2 ? ' for ' + GOODS[send.goods[0]].name.toLowerCase() : ' to the ' + job().thing); else send = '';
     if (picked && s.buildings[c] && KINDS[s.buildings[c].kind].fixed && !away()) more = TEAM.actions(s, c);
-    if (picked && !picked.truck && !s.buildings[c] && TEAM && noteFor <= 0) words = TEAM.lacks(s, s.spot(c)) || words;
     words = wording(words);
     key = [pad, title, words, ok, pave, send, plan && plan.join(), wide, !!down, more.map(function (m) { return m[0]; }).join(), builds.join(), c, rows.map(function (o) { return o.to + ' ' + o.trucks + o.there + o.back; }).join(), s.free() > 0].join('|');
     if (key === infoKey) return;
@@ -600,7 +619,7 @@
     if (c < 0 || !n && !s.passable(c)) return;
     if (!n) { line.push(c); return; }
     if (c === line[n - 1]) return;
-    if (!stroke.moved) { $('banner').hidden = true; bannerFor = 0; }
+    if (!stroke.moved && !online()) unsay();
     stroke.moved = true;
     var back = line.indexOf(c);
     if (back >= 0) { line.length = back + 1; return; }
@@ -691,7 +710,7 @@
     if ((watched += dt) > 0.25) { watched = 0; if (state !== 'menu') { watch(); teach(); } else s.events.length = 0; }
     if (state === 'menu') return;
     SOUND.frame(s.trucks.filter(function (t) { return t.q.length; }).length);
-    if (bannerFor > 0 && (bannerFor -= dt) <= 0) $('banner').hidden = true;
+    if (bannerFor > 0 && (bannerFor -= dt) <= 0) { if (waiting.length) banner(waiting.shift()); else $('banner').hidden = true; }
     if (noteFor > 0 && (noteFor -= dt) <= 0) info();
     if (clock - savedAt > 5) store();
     if (wonAt > 0 && (wonAt -= dt) <= 0) { wonAt = 0; finish(); }
@@ -723,6 +742,7 @@
     D.frame(target, s, {
       view: view, clock: clock, rail: TEAM ? TEAM.rail(s) : 0, still: still.matches, trucks: list, puffs: plain ? [] : puffs, pops: pops, picked: picked, built: parts, lock: !plain, horizon: horizon(), high: plain ? 108 : peaks(),
       jams: plain || state === 'menu' ? [] : jams,
+      crews: plain || state === 'menu' ? [] : crews(),
       signs: plain || state === 'menu' ? [] : Object.keys(stopped).filter(function (c) { return s.buildings[c] && /empty|full/.test(stopped[c].state) && s.time - stopped[c].since > 2.5; }).map(function (c) { return { cell: +c, state: stopped[c].state, good: stopped[c].good, high: 1.05 }; }),
       under: plain ? null : function (c) {
         c.lineCap = c.lineJoin = 'round';
