@@ -395,7 +395,8 @@
     dusty: ['Can’t see for dust? Pull out to one side'], flags: ['Flags on a crest show which side of the road is still there'],
     two: ['Left: W A S D, Space to boost. Right: arrows, Enter to boost']
   };
-  function tip(name) { if (told[name]) return; told[name] = true; tips.push(name); if (tips.length > 3) tips.splice(1, 1); }
+  var URGENT = { thin: true, tower: true }; // These can't wait for the tip before them
+  function tip(name) { if (told[name]) return; told[name] = true; if (URGENT[name]) { say(name); return; } tips.push(name); if (tips.length > 3) tips.splice(1, 1); }
   function tell(dt) {
     if (tipFor > 0 && (tipFor -= dt) <= 0) $('tip').hidden = true;
     if (tipFor <= 0 && tips.length) { var n = tips.shift(), t = TIPS[n]; text($('tip'), t ? (touch.matches && t[1]) || t[0] : n); $('tip').hidden = false; tipFor = 4.2; SOUND.call(); }
