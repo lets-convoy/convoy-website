@@ -71,7 +71,7 @@ window.HOT_SIM = (function () {
     var count = Math.max(0, Math.ceil(-this.time)); if (this.time <= STEP && count !== this.counted) { this.counted = count; this.tell('count', { n: count }); }
     this.players.forEach(function (p) { p.honk = Math.max(0, p.honk - STEP); });
     this.animals(); this.crumble();
-    this.trucks.forEach(function (t) { if (t.out) { t.v *= 0.95; return; } self.drive(t, self.input(t)); });
+    this.trucks.forEach(function (t) { if (t.out) { t.v *= 0.95; return; } self.drive(t, t.does = self.input(t)); });
     this.touch(); this.caught();
     // It's over a moment after the last person is home or gone. Whoever is still out there keeps their place.
     var some = this.trucks.some(function (t) { return t.driver >= 0; }), busy = this.trucks.some(function (t) { return !t.home && !t.out && (t.driver >= 0 || !some); });

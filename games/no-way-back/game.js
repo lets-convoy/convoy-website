@@ -136,7 +136,7 @@
   function speed(v) { return Math.round(v * (miles() ? 2.23694 : 3.6)); }
   function short(m, to) { return miles() ? Math.round(m * 3.28084 / (to * 4)) * to * 4 + ' ft' : Math.round(m / to) * to + ' m'; }
   function long(m) { return m >= (miles() ? 320 : 1000) ? (m / (miles() ? 1609.34 : 1000)).toFixed(1) + (miles() ? ' mi' : ' km') : short(m, 10); }
-  function units() { text($('units'), miles() ? 'Units: mph' : 'Units: km/h'); text($('initials'), 'Initials: ' + (SCORES && SCORES.initials() || 'off')); }
+  function units() { text($('units'), miles() ? 'Units: mph' : 'Units: km/h'); text($('engines'), 'Engines: ' + SOUND.engines()); text($('initials'), 'Initials: ' + (SCORES && SCORES.initials() || 'off')); }
 
   // ---------- The screen ----------
 
@@ -257,7 +257,7 @@
 
   // ---------- Screens ----------
 
-  var ROW = ['again', 'today', 'campaign', 'together', 'restart', 'past', 'best', 'units', 'initials', 'leave', 'games'], FIXED_WORDS = ['today', 'campaign', 'past', 'best', 'units', 'initials', 'games'];
+  var ROW = ['again', 'today', 'campaign', 'together', 'restart', 'past', 'best', 'units', 'engines', 'initials', 'leave', 'games'], FIXED_WORDS = ['today', 'campaign', 'past', 'best', 'units', 'engines', 'initials', 'games'];
   // buttons: { again: 'words', ... }. The rest are hidden.
   function show(title, note, buttons, part) {
     text($('title'), title); text($('note'), note); ROW.forEach(function (id) { $(id).hidden = !buttons[id]; if (buttons[id] && FIXED_WORDS.indexOf(id) < 0) text($(id), buttons[id]); });
@@ -307,7 +307,7 @@
   function front() {
     fresh = DAY ? DAY.today() : ''; if (tab) return { day: dayFront, past: pastFront, campaign: campFront, stage: stageFront }[tab]();
     var on = !!DAY && DAY.real(fresh), k = on && kept(fresh); if (on) text($('today').lastChild, k.n >= TRIES && k.best ? 'Best ' + minutes(k.best / 100, true) : when(fresh, true) + ', ' + (k.n < TRIES ? tries(TRIES - k.n) : 'raced'));
-    choices(); show('No Way Back', 'Five trucks race home on a road that’s falling apart behind them.', { again: 'Race', today: on, campaign: PATH.length > 0, together: 'Play together', units: true, initials: !!SCORES && window.CONVOY_SERVER.on, games: true });
+    choices(); show('No Way Back', 'Five trucks race home on a road that’s falling apart behind them.', { again: 'Race', today: on, campaign: PATH.length > 0, together: 'Play together', units: true, engines: true, initials: !!SCORES && window.CONVOY_SERVER.on, games: true });
   }
   function menu(stay) {
     if (state === 'playing' || state === 'paused' || state === 'done') stats('end', 'left'); END.drop(); room.leave(); line.stop(); state = 'menu'; two = false; net = null; peek = false; daily = null; seen = -1; hosted(''); SOUND.quiet(); turn(); front();
@@ -336,8 +336,8 @@
   // Online, the panel opens but the rally goes on: pausing mustn't stop it for everyone else.
   function pause() {
     if (state !== 'playing' || s.over || peek) return; letGo();
-    if (net) { peek = true; show('Still driving', 'The rally goes on while this is open.', { again: 'Back to it', units: true, leave: 'Leave game' }); return; }
-    state = 'paused'; SOUND.quiet(); show('Paused', (racing() ? 'Campaign, stage ' + (camp + 1) + ' of ' + PATH.length : 'Stage ' + (leg + 1) + ' of ' + order.length) + ', ' + s.stage.name + '. You’re ' + NTH[s.place(0)] + ' of 5.' + (daily && daily.n ? '\nLeaving or starting over ends this try. ' + tries(left(daily.date)) + ' after it.' : ''), { again: 'Keep driving', restart: daily ? 'Start over' : 'Start stage over', units: true, leave: 'Menu' });
+    if (net) { peek = true; show('Still driving', 'The rally goes on while this is open.', { again: 'Back to it', units: true, engines: true, leave: 'Leave game' }); return; }
+    state = 'paused'; SOUND.quiet(); show('Paused', (racing() ? 'Campaign, stage ' + (camp + 1) + ' of ' + PATH.length : 'Stage ' + (leg + 1) + ' of ' + order.length) + ', ' + s.stage.name + '. You’re ' + NTH[s.place(0)] + ' of 5.' + (daily && daily.n ? '\nLeaving or starting over ends this try. ' + tries(left(daily.date)) + ' after it.' : ''), { again: 'Keep driving', restart: daily ? 'Start over' : 'Start stage over', units: true, engines: true, leave: 'Menu' });
   }
   // A stage has ended, one way or the other.
   function finish() {
@@ -419,6 +419,13 @@
     if (PAD.using()) PAD.shake(strong, weak, ms); else if (touch.matches && strong >= 0.4 && Math.abs(s.time - buzzed) > 0.4) try { buzzed = s.time; navigator.vibrate(Math.round(ms * 0.35)); } catch (e) {} // iPhones have no vibrate
   }
   // Between those, a controller hums along with the road
+  // Every truck's engine, for the sound. A truck driven elsewhere says what its driver is doing
+  function engines(me) {
+    return s.trucks.map(function (o) {
+      if (o.out) return null; var how = !o.far && o.does || o.input || {}, up = !(o.down > 0), mine = o === me;
+      return { truck: o.kind.id, own: mine, gas: up && how.gas, brake: how.brake, push: up && o.push, air: o.air > 0, speed: o.v / 25, gap: mine || two && o === s.trucks[views[1].truck] ? 0 : Math.hypot(o.s - me.s, o.x - me.x), side: mine ? 0 : side(o.i) };
+    });
+  }
   function hum(t) {
     if (felt > s.time + 1) felt = 0; // A new race starts its clock again
     if (!PAD.using() || still.matches || !driving() || t.home || t.out || t.down > 0 || t.air > 0 || s.time < felt) return;
@@ -465,6 +472,7 @@
   $('today').addEventListener('click', function () { SOUND.wake(); toDay(DAY.today()); }); $('campaign').addEventListener('click', function () { SOUND.wake(); tab = 'campaign'; camp = onward(); turn(); front(); }); $('past').addEventListener('click', function () { tab = 'past'; front(); });
   $('best').addEventListener('click', function () { SCORES.look('no-way-back-daily-' + day); });
   $('units').addEventListener('click', function () { save('units', miles() ? 'kmh' : 'mph'); units(); dials(); });
+  $('engines').addEventListener('click', function () { SOUND.engines(SOUND.engines() === 'new' ? 'old' : 'new'); units(); });
   $('initials').addEventListener('click', function () { SCORES.ask(function () { units(); $('again').focus({ preventScroll: true }); }); });
   $('restart').addEventListener('click', function () { SOUND.wake(); fullScreen(); if (daily || racing() && state === 'over') begin(order[0], { players: begin.players, kinds: kinds, paints: paints, coats: coats }); else enter(leg); });
   $('leave').addEventListener('click', function () { SOUND.wake(); if (state === 'menu') { tab = { past: 'day', stage: 'campaign' }[tab] || ''; if (!tab) turn(); front(); return; } if ((state === 'over' || state === 'done') && performance.now() - endedAt < 700) return; menu(); });
@@ -601,7 +609,7 @@
     owed += line.pace(dt); drive(); var n = 0; while (owed >= SIM.STEP && n++ < 60) { owed -= SIM.STEP; step(); trace(); react(); } if (n >= 60) owed = 0;
     D.tick(s, dt, still.matches); dials(); tell(dt); teach(); watch(dt);
     var t = s.trucks[views[0].truck], by = null, close = s.trucks.reduce(function (a, o) { var k = 1 - Math.abs(o.s - t.s) / 40; if (o === t || o.out || k <= a) return a; by = o.i; return k; }, 0); hum(t);
-    if (!document.hidden) SOUND.frame({ speed: t.v / 25, rumble: t.home ? 0 : Math.max(0, 1 - (t.s - s.front) / 190) * (s.rush > 1 ? 1 : 0), push: t.push, heat: t.heat * 0.9, boiling: false, slip: Math.min(1, Math.abs(t.slip) * 3), ground: t.ground === 'rock' ? 'gravel' : t.ground, air: t.air > 0, truck: t.kind.id, near: close, side: by === null ? 0 : side(by), wind: Math.min(1, t.v / 36) }, dt);
+    if (!document.hidden) SOUND.frame({ speed: t.v / 25, rumble: t.home ? 0 : Math.max(0, 1 - (t.s - s.front) / 190) * (s.rush > 1 ? 1 : 0), push: t.push, heat: t.heat * 0.9, boiling: false, slip: Math.min(1, Math.abs(t.slip) * 3), ground: t.ground === 'rock' ? 'gravel' : t.ground, air: t.air > 0, truck: t.kind.id, near: close, cars: engines(t), side: by === null ? 0 : side(by), wind: Math.min(1, t.v / 36) }, dt);
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
   }
   // Between stages. Online, the next one starts by itself.
