@@ -1,8 +1,8 @@
 // The country around a road: the hills, the road itself, the trees and the mountains behind. Made once for each stage.
 // It's only looks. The rules never ask about anything here, so it can differ a little between devices.
-window.CONVOY_LAND = (function () {
+window.HOT_LAND = (function () {
   'use strict';
-  var GL = window.CONVOY_GL, M = GL.M, CELL = 5, TILE = 80, REACH = 130, NEAR = 6; // NEAR: how far past the edge the ground stays level
+  var GL = window.HOT_GL, M = GL.M, CELL = 5, TILE = 80, REACH = 130, NEAR = 6; // NEAR: how far past the edge the ground stays level
 
   // The colors come from Convoy's own landscapes (levels/themes.js). far, mid and near are the mountains, a, b and c the ground, steep what's too steep for grass.
   // stuff: what a, b, c and the road are made of (see STUFF in gl.js). hill: how lumpy. trees: [what, how many out of a hundred spots], low: small things near the road
@@ -77,14 +77,14 @@ window.CONVOY_LAND = (function () {
     Object.keys(STONE).forEach(thing);
     // Some boulders are other rocks, in the color of the land. The gray ones on the road are the ones that matter
     function stone(x, z) {
-      var P = window.CONVOY_PROPS, k = hash(x, z); if (!P || k < 0.3) return null; var name = ['slab', 'tooth', 'split', 'stones'][Math.floor((k - 0.3) / 0.7 * 4)], key = 'prop:' + name; if (things[key]) return things[key];
+      var P = window.HOT_PROPS, k = hash(x, z); if (!P || k < 0.3) return null; var name = ['slab', 'tooth', 'split', 'stones'][Math.floor((k - 0.3) / 0.7 * 4)], key = 'prop:' + name; if (things[key]) return things[key];
       var m = P.get(name, { rock: L.steep, top: shade(L.steep, 1.12) }); if (!m.ready) { m.stuff = {}; m.c.forEach(function (h) { m.stuff[h] = GL.STUFF.rock; }); } return (things[key] = m);
     }
 
     // No wood is all one tree: about half are another shape of the same kind. Dead ones stand where the air is bad
     var KIN = { pine: ['pineslim', 'pineslim', 'pineold', /lava|eruption|storm|cinder/.test(stage.look) ? 'snag' : 'pineslim'], aspen: ['aspentall', 'aspenpair'], oak: ['oakwide', 'oakwind'] };
     function kin(name, x, z) {
-      var P = window.CONVOY_PROPS, list = KIN[name], k = hash(z, x); if (!P || !list || k < 0.45) return null; var n = name === 'pine' && k > 0.985 ? 'fallen' : list[Math.floor((k - 0.45) / 0.55 * list.length)], key = 'prop:' + n;
+      var P = window.HOT_PROPS, list = KIN[name], k = hash(z, x); if (!P || !list || k < 0.45) return null; var n = name === 'pine' && k > 0.985 ? 'fallen' : list[Math.floor((k - 0.45) / 0.55 * list.length)], key = 'prop:' + n;
       if (!things[key]) { things[key] = P.get(n); things[key].lies = n === 'fallen'; } return things[key];
     }
 

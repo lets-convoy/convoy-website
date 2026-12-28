@@ -1,8 +1,9 @@
 // Checks every model: node games/no-way-back/tests/models.js
 global.window = global;
 require('../../../assets/3d/models.js');
-require('../../../assets/3d/props.js');
-var M = window.CONVOY_MODELS, failed = 0, counts = [];
+require('../look/models.js');
+require('../look/props.js');
+var M = window.HOT_MODELS, failed = 0, counts = [];
 function ok(pass, what) { if (!pass) { failed++; console.log('FAIL ' + what); } }
 
 function bounds(m) {
@@ -127,8 +128,9 @@ things.forEach(function (name) {
 var log = bounds(M.thing('log'));
 ok(Math.abs(log.hi[0] - log.lo[0] - 4) < 0.15, 'log: 4 m along x');
 
-window.CONVOY_PROPS.names.forEach(function (name) {
-  var m = window.CONVOY_PROPS.get(name); check(name, m, { camper: 700, headframe: 700, lookout: 700, minetower: 700, gate: 600, ruin: 500, lavaspire: 400, fan: 360, fanup: 360, tires: 360, flagstand: 360, mineshed: 400, canopy: 280, icecracks: 280, forksign: 280 }[name] || 240);
+check('mirror', M.rearview(0.24, 0.09, 0.012, 0.09), 200);
+window.HOT_PROPS.names.forEach(function (name) {
+  var m = window.HOT_PROPS.get(name); check(name, m, { camper: 700, headframe: 700, lookout: 700, minetower: 700, gate: 600, ruin: 500, lavaspire: 400, fan: 360, fanup: 360, tires: 360, flagstand: 360, mineshed: 400, canopy: 280, icecracks: 280, forksign: 280 }[name] || 240);
   ok(Math.abs(bounds(m).lo[1]) < 0.01, name + ': stands on the ground');
 });
 

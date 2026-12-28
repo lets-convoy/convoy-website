@@ -1,8 +1,8 @@
 // More solids for the 3D games, built in code like models.js, and in the same format: metres, +x right, +y up, -z forward,
 // { v: 9 numbers a triangle, c: one color a triangle }, counter-clockwise from outside, standing on y = 0.
-//   CONVOY_PROPS.names            every prop
-//   CONVOY_PROPS.get(name, look)  its mesh. look swaps colors: { rock, top, jacket, cap, cloth, paint, leaf, shade, mirror }
-window.CONVOY_PROPS = (function () {
+//   HOT_PROPS.names            every prop
+//   HOT_PROPS.get(name, look)  its mesh. look swaps colors: { rock, top, jacket, cap, cloth, paint, leaf, shade, mirror }
+window.HOT_PROPS = (function () {
   'use strict';
   var STONE = '#6F7B80', PALE = '#FBF6EA', NIGHT = '#22333F', DARK = '#111B22', SLATE = '#3C5361', MIST = '#8FA3AB',
     OCHRE = '#E0A23A', RUST = '#A9672F', CREAM = '#F3E6CB', RED = '#A3352A', SAGE = '#6F8F72', WOOD = '#6B4A25', SKIN = '#B27B52';

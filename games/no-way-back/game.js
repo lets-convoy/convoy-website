@@ -1,7 +1,7 @@
 // No Way Back: input, screens and the frame loop. The rules are in sim.js, the pictures in draw.js.
 (function () {
   'use strict';
-  var SIM = window.HOT_SIM, ROAD = window.CONVOY_ROAD, STAGES = window.HOT_STAGES.slice(), CIRCUITS = window.HOT_CIRCUITS.slice(), DAY = window.HOT_DAILY, LOOKS = window.CONVOY_LAND.LOOKS, SOUND = window.HOT_SOUND, SCORES = window.CONVOY_SCORES, PAD = window.CONVOY_PAD, CREW = window.HOT_CREW, $ = function (id) { return document.getElementById(id); };
+  var SIM = window.HOT_SIM, ROAD = window.CONVOY_ROAD, STAGES = window.HOT_STAGES.slice(), CIRCUITS = window.HOT_CIRCUITS.slice(), DAY = window.HOT_DAILY, LOOKS = window.HOT_LAND.LOOKS, SOUND = window.HOT_SOUND, SCORES = window.CONVOY_SCORES, PAD = window.CONVOY_PAD, CREW = window.HOT_CREW, $ = function (id) { return document.getElementById(id); };
   // The campaign: 20 stages, each a race of its own, after all the usual stages and circuits. PLAIN and CYCLE: how many usual ones there are. PATH: the campaign's stages in order, with the leg each is on
   var PLAIN = STAGES.length, CYCLE = CIRCUITS.length, LEGS = (window.HOT_CAMPAIGN || { legs: [] }).legs, PATH = [];
   LEGS.forEach(function (leg, l) { leg.stages.forEach(function (id) { var st = window.HOT_CAMPAIGN.stages.filter(function (s) { return s.id === id; })[0]; CIRCUITS.push({ id: id, camp: true, name: st.name, about: st.about, stages: [id], real: st.trail }); PATH.push({ id: id, name: st.name, leg: l }); STAGES.push(st); }); });
@@ -13,7 +13,7 @@
   var s = null, state = 'menu', at = 0, round = 0, order = [], leg = 0, got = {}, homes = {}, times = {}, kinds = [0, 1, 2, 3, 4], paints = [0, 1, 2, 3, 4], coats = [0, 0, 0, 0, 0], homeHere = 0, two = false, net = null, peek = false, views = [], notes = [], last = 0, owed = 0, clock = 0, endIn = 0, endedAt = 0, next = 0, moment = null, lookIn = 0, tips = [], told = {}, tipFor = 0, fps = 60, sharp = 2;
   // The first five are the colors the five vehicles are known by, in the same order. Racers go by their color.
   var PAINTS = [['Rust', '#A9672F'], ['Slate', '#3C5361'], ['Ochre', '#E0A23A'], ['Mist', '#8FA3AB'], ['Sage', '#6F8F72'], ['Cream', '#EAD9B4'], ['Lake', '#5F8FA6'], ['Night', '#22333F']];
-  // What the paint is like. The second word is what assets/3d/gl.js calls it
+  // What the paint is like. The second word is what look/gl.js calls it
   var FINISHES = [['Matte', ''], ['Gloss', 'gloss'], ['Metallic', 'metallic'], ['Brushed', 'brushed'], ['Muddy', 'muddy']];
   var NTH = ['', '1st', '2nd', '3rd', '4th', '5th'];
 

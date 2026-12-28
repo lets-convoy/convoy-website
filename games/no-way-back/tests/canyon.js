@@ -2,15 +2,15 @@
 // node games/no-way-back/tests/canyon.js [days] [first day, as 2027-01-01]
 global.window = global;
 var A = '../../../assets/3d/';
-[A + 'road', A + 'drive', '../sim', '../stages', A + 'models', A + 'gl', A + 'land'].forEach(function (f) { require(f + '.js'); });
+[A + 'road', A + 'drive', '../sim', '../stages', A + 'models', '../look/models', '../look/gl', '../look/land'].forEach(function (f) { require(f + '.js'); });
 if (require('fs').existsSync(__dirname + '/../daily.js')) require('../daily.js'); // The daily roads, once there are any
-var ROAD = window.CONVOY_ROAD, LAND = window.CONVOY_LAND, DAILY = window.HOT_DAILY, failed = 0, seen = 0;
+var ROAD = window.CONVOY_ROAD, LAND = window.HOT_LAND, DAILY = window.HOT_DAILY, failed = 0, seen = 0;
 function ok(pass, what) { if (!pass) { failed++; console.log('FAIL ' + what); } }
 
 function check(stage, name) {
   var road = ROAD.build(stage), walls = [], i; for (i = 0; i < road.n; i++) if (road.wall[i] === 1) walls.push(i);
   if (!walls.length) return; seen++;
-  var land = LAND.build(stage, road, window.CONVOY_MODELS), wrong = 0, faces = 0, poking = 0;
+  var land = LAND.build(stage, road, window.HOT_MODELS), wrong = 0, faces = 0, poking = 0;
   // The walls are the only plain pieces. Each upright triangle has to face the nearest bit of road
   land.items.forEach(function (o) {
     if (!o.mesh || !o.mesh.plain) return; var v = o.mesh.v;

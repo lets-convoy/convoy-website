@@ -5,7 +5,7 @@
 //   D.draw(sim, views, o)      views: [{ player, truck, x, y, w, h }] in CSS pixels. o: { calm, time, mirror, kmh }. Leaves v.dial: where to write the speed
 window.HOT_DRAW = (function () {
   'use strict';
-  var GL = window.CONVOY_GL, M = GL.M, SIM = window.HOT_SIM, LAND = window.CONVOY_LAND, MODELS = window.CONVOY_MODELS, FLY = 0.5;
+  var GL = window.HOT_GL, M = GL.M, SIM = window.HOT_SIM, LAND = window.HOT_LAND, MODELS = window.HOT_MODELS, FLY = 0.5;
   function mix(a, b, t) { return a + (b - a) * t; }
   function ease(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -23,7 +23,7 @@ window.HOT_DRAW = (function () {
 
     function build(st, rd) {
       if (land) { land.items.concat(land.foam).forEach(function (i) { R.free(i.mesh); }); Object.keys(land.slabs).forEach(function (k) { R.free(land.slabs[k].mesh); R.free(land.slabs[k].pit); }); Object.keys(land.shards).forEach(function (k) { land.shards[k].forEach(function (p) { R.free(p.mesh); }); }); Object.keys(land.holes).forEach(function (k) { R.free(land.holes[k].lid); R.free(land.holes[k].walls); }); } // Six stages of hills would fill a phone
-      stage = st; road = rd; land = LAND.build(st, rd, MODELS, { poster: R.dressed() }); country++; herd = window.CONVOY_ELK.herd(rd, land, MODELS); Object.keys(MODELS.elk()).forEach(function (k) { var m = MODELS.elk()[k]; if (m.v) solid(m); }); puffs = []; looks = []; tracks.clear(); R.night(!!land.look.night); R.edge(land.look.edge); R.shines(land.look.haze, land.look.edge);
+      stage = st; road = rd; land = LAND.build(st, rd, MODELS, { poster: R.dressed() }); country++; herd = window.HOT_ELK.herd(rd, land, MODELS); Object.keys(MODELS.elk()).forEach(function (k) { var m = MODELS.elk()[k]; if (m.v) solid(m); }); puffs = []; looks = []; tracks.clear(); R.night(!!land.look.night); R.edge(land.look.edge); R.shines(land.look.haze, land.look.edge);
       faces = faces || { heat: solid(MODELS.gauge()), mph: solid(MODELS.gauge(10)), kmh: solid(MODELS.gauge(8)), lamp: solid(MODELS.lamp()) };
       arch = solid(MODELS.arch()); needle = needle || { v: [-0.09, -1, 0, 0.09, -1, 0, 0, 1, 0], c: ['#22333F'], plain: true };
       extra = [place(arch, rd.finish, 0, 0)]; if (!gate(st, rd)) [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), rd.start, side * (rd.get('w', rd.start) + 0.7), 0); f.s = rd.start; extra.push(f); });
@@ -35,7 +35,7 @@ window.HOT_DRAW = (function () {
     // The same stage always has the same crowd. The Scenic Route has none, since nothing there may look like a race
     // The timber arch you start under, as wide as the road
     function gate(st, rd) {
-      var P = window.CONVOY_PROPS; if (!P || st.road.some(function (p) { return p[3] && p[3].gag; })) return false;
+      var P = window.HOT_PROPS; if (!P || st.road.some(function (p) { return p[3] && p[3].gag; })) return false;
       var g = place(timber(P.get('gate')), rd.start, 0, 0), k = Math.max(1, (rd.get('w', rd.start) + 0.4) / 5.7); g.s = rd.start; g.r = 10; g.at = g.at.slice(); for (var n = 0; n < 3; n++) g.at[n] *= k; extra.push(g); return true;
     }
     // Something to steer by, a good way off the road: one or two a stage, where the ground lets it stand
@@ -48,7 +48,7 @@ window.HOT_DRAW = (function () {
           var x = at.x + Math.cos(at.th) * side * far, z = at.z + Math.sin(at.th) * side * far, low = 1e9, high = -1e9, ok = !rd.walled(s) && !rd.over(s);
           for (var q = 0; q < 9 && ok; q++) { var a = q * Math.PI / 4, f = land.floor(x + (q < 8 ? Math.cos(a) * r : 0), z + (q < 8 ? Math.sin(a) * r : 0)); if (!f || f.wet || f.out < 9) ok = false; else { low = Math.min(low, f.h); high = Math.max(high, f.h); } }
           if (!ok || high - low > r * 0.3 || low < at.y - 7) continue;
-          var wear = name === 'stonearch' ? { rock: land.look.steep } : {}, raw = window.CONVOY_PROPS.get(name, wear), mesh;
+          var wear = name === 'stonearch' ? { rock: land.look.steep } : {}, raw = window.HOT_PROPS.get(name, wear), mesh;
           if (/headframe|lookout/.test(name)) mesh = timber(raw); else { if (!raw.ready) { raw.stuff = {}; raw.c.forEach(function (h) { raw.stuff[h] = GL.STUFF.rock; }); } mesh = solid(raw); }
           extra.push({ mesh: mesh, at: M.pose(x, low - 0.15, z, at.th + (name === 'stonearch' ? side * (0.5 + roll()) : roll() * 6.28), 0, 0), x: x, z: z, r: r + 8 }); return;
         }
@@ -56,7 +56,7 @@ window.HOT_DRAW = (function () {
     }
     var CAMP = { hills: 1, forest: 1, aspens: 1, mesa: 1, badlands: 1, creek: 1, redrock: 1, dusk: 1, slickrock: 1 }, WEARS = [{}, { jacket: '#A3352A', cap: '#22333F' }, { jacket: '#3C5361', cap: '#E0A23A' }, { jacket: '#6F8F72', cap: '#FBF6EA' }];
     function crowd(st, rd) {
-      var P = window.CONVOY_PROPS, seed = 7, who = 0; rests.clear(); rested = []; if (!P || st.road.some(function (p) { return p[3] && p[3].gag; })) return;
+      var P = window.HOT_PROPS, seed = 7, who = 0; rests.clear(); rested = []; if (!P || st.road.some(function (p) { return p[3] && p[3].gag; })) return;
       for (var i = 0; i < st.id.length; i++) seed = (seed * 31 + st.id.charCodeAt(i)) % 65521;
       function roll() { seed = (seed * 75 + 74) % 65537; return seed / 65537; }
       // Flat, dry ground level with the road, `r` meters around, or nothing goes there. x: how far past the road's edge
