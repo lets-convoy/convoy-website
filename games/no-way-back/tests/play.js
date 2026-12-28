@@ -22,13 +22,13 @@ const BEST = { pace: 1, bend: 0.8, alone: true };
     const shot = n => p.screenshot({ path: `${out}/${name}-${n}.png` }), state = () => E(() => HOT_GAME.state()), rest = ms => p.waitForTimeout(ms);
     const press = async s => { const r = await p.locator(s).boundingBox(); if (!r) return say(name + ' no ' + s); const x = r.x + r.width / 2, y = r.y + r.height / 2; await (touch ? p.touchscreen.tap(x, y) : p.mouse.click(x, y)); };
     const finger = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) });
-    // Nothing cut off, too small to press, or on top of something else
-    const fits = async what => { const wrong = await E(() => {
+    // Nothing cut off, too small to press, or on top of something else. Mid-stage, a jolt can dip the dash for a moment, so only a lasting fault counts
+    const fits = async (what, again) => { const wrong = await E(() => {
       const all = [...document.querySelectorAll('#game button, #game a, #tip, #huds *, #title, #note, #table')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden'; }), box = e => e.getBoundingClientRect(), list = document.documentElement.scrollWidth > innerWidth ? ['page scrolls sideways'] : [];
       for (const e of all) { const r = box(e), id = e.id || e.className.baseVal || e.className || e.tagName, panel = e.closest('#panel'); if (r.left < -1 || r.right > innerWidth + 1 || !panel && (r.top < -1 || r.bottom > innerHeight + 1)) list.push(id + ' cut off'); if (e.tagName === 'BUTTON' && (r.width < 43 || r.height < 43)) list.push(id + ' small'); }
       const main = document.querySelector('#again'); if (!document.querySelector('#panel').hidden && main && main.getClientRects().length && box(main).bottom > innerHeight) list.push('main button needs scrolling');
       const press = all.filter(e => e.tagName === 'BUTTON' && !e.closest('#panel')); if (document.querySelector('#panel').hidden) press.forEach((a, i) => press.slice(i + 1).forEach(z => { const p = box(a), q = box(z); if (Math.hypot(p.left + p.width / 2 - q.left - q.width / 2, p.top + p.height / 2 - q.top - q.height / 2) < (Math.min(p.width, p.height) + Math.min(q.width, q.height)) / 2 - 1) list.push(a.id + ' covers ' + z.id); }));
-      return list; }); if (wrong.length) say(`${name} ${what}: ${wrong.join(', ')}`); };
+      return list; }); if (wrong.length && /^stage/.test(what) && !again) { await rest(500); return fits(what, true); } if (wrong.length) say(`${name} ${what}: ${wrong.join(', ')}`); };
     await p.goto(page); await rest(500); await shot('menu'); await fits('menu');
     // The arrows go round every circuit, and each fits
     const rounds = await E(() => HOT_CIRCUITS.length); for (let i = 0; i < rounds; i++) { await press('#stages button:last-child'); await rest(120); await fits('circuit picker ' + i); if (i === 3) await shot('picker'); } if (await E(() => HOT_GAME.stage())) say(name + ' the circuit picker should come back round');

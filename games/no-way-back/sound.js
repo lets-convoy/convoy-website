@@ -95,7 +95,7 @@ window.HOT_SOUND = (function () {
   // Four files for each kind of engine: the kind this player drives first, then the other. The files can come before the first tap, but
   // turning them into sound has to wait for it. Nothing is fetched while muted, or for someone who picked the old engines.
   function fetchSets() {
-    if (!modern() || muted || !window.fetch) return;
+    if (!modern() || muted || !window.fetch || location.protocol === 'file:') return; // Straight from a folder, browsers won't fetch: the old engines play
     var mine = truck(first).engine, one = files[mine] || (files[mine] = get(mine));
     one.then(function () { var other = mine === 'v8' ? 'four' : 'v8'; if (modern() && !muted && !files[other]) files[other] = get(other); });
     if (ctx) Object.keys(files).forEach(decode);

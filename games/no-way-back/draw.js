@@ -22,7 +22,7 @@ window.HOT_DRAW = (function () {
     function timber(mesh) { if (!mesh.ready) { mesh.stuff = {}; ['#6B4A25', '#5A4630', '#8A6238', '#9C7347'].forEach(function (h) { mesh.stuff[h] = GL.STUFF.planks; }); } return solid(mesh); }
 
     function build(st, rd) {
-      if (land) { land.items.concat(land.foam).forEach(function (i) { R.free(i.mesh); }); Object.keys(land.slabs).forEach(function (k) { R.free(land.slabs[k].mesh); R.free(land.slabs[k].pit); }); Object.keys(land.shards).forEach(function (k) { land.shards[k].forEach(function (p) { R.free(p.mesh); }); }); Object.keys(land.holes).forEach(function (k) { R.free(land.holes[k].lid); R.free(land.holes[k].walls); }); } // Six stages of hills would fill a phone
+      if (land) { land.items.concat(land.foam, land.wet).forEach(function (i) { R.free(i.mesh); }); Object.keys(land.slabs).forEach(function (k) { R.free(land.slabs[k].mesh); R.free(land.slabs[k].pit); }); Object.keys(land.shards).forEach(function (k) { land.shards[k].forEach(function (p) { R.free(p.mesh); }); }); Object.keys(land.holes).forEach(function (k) { R.free(land.holes[k].lid); R.free(land.holes[k].walls); }); } // Six stages of hills would fill a phone
       stage = st; road = rd; land = LAND.build(st, rd, MODELS, { poster: R.dressed() }); country++; herd = window.HOT_ELK.herd(rd, land, MODELS); Object.keys(MODELS.elk()).forEach(function (k) { var m = MODELS.elk()[k]; if (m.v) solid(m); }); puffs = []; looks = []; tracks.clear(); R.night(!!land.look.night); R.edge(land.look.edge); R.shines(land.look.haze, land.look.edge);
       faces = faces || { heat: solid(MODELS.gauge()), mph: solid(MODELS.gauge(10)), kmh: solid(MODELS.gauge(8)), lamp: solid(MODELS.lamp()) };
       arch = solid(MODELS.arch()); needle = needle || { v: [-0.09, -1, 0, 0.09, -1, 0, 0, 1, 0], c: ['#22333F'], plain: true };
@@ -282,6 +282,13 @@ window.HOT_DRAW = (function () {
       var m = pale(g.kind), a = M.pose(x, y, z, at.th + g.head, Math.atan(at.g), 0); solid(m.body); solid(m.wheel);
       R.faint([{ mesh: m.body, at: a }].concat(m.wheels.map(function (w) { return { mesh: m.wheel, at: M.mul(a, M.pose(w[0], w[1], w[2], 0, o.calm ? 0 : -g.s / 0.5, 0)) }; })), c, much);
     }
+    // Rivers, fords and what's under the bridges. A piece over the road goes when the road under it does
+    var wades = new Float32Array(18);
+    function waters(s, c, o, who) {
+      if (!R.dressed() || !land.wet.length) return; var list = land.wet.filter(function (w) { return shows(c, w.x, w.y || c.eye[1], w.z, w.r) && (w.s == null || w.s > s.front - 6 && !s.falls.some(function (f) { return f.side === w.side && w.end > f.s && w.s < f.to && age(s, f, who) >= 0; })); }); if (!list.length) return;
+      wades.fill(0); s.trucks.forEach(function (t, i) { if (i > 5 || t.out || t.air > 0 || !/water|deep/.test(t.ground)) return; road.at(t.s, at); wades[i * 3] = at.x + Math.cos(at.th) * t.x; wades[i * 3 + 1] = at.z + Math.sin(at.th) * t.x; wades[i * 3 + 2] = 1; });
+      R.wet(list, c, (o.time || 0) * (o.calm ? 0.2 : 1) % 3600, wades, land.tone);
+    }
     // Everything that moves, or can be knocked over
     function moving(s, c, mine, o) {
       var list = [], time = o.time || 0;
@@ -364,7 +371,7 @@ window.HOT_DRAW = (function () {
       for (var i = 0; i < n; i++) { var t = land.items[i]; if (o.small && t.line && Math.hypot(t.x - c.eye[0], t.z - c.eye[2]) > c.far * 0.5 || t.small && Math.hypot(t.x - c.eye[0], t.z - c.eye[2]) > 150 || !shows(c, t.x, c.eye[1], t.z, t.r)) continue; if (t.road) pave(s, t, ground, under, who); else if (t.crack == null || t.crack > s.front && cracking(s, t.crack, who)) (t.line ? put : ground).push(t); }
       // Near things first, so far ones hidden behind them cost nothing
       put.sort(function (a, b) { return Math.hypot(a.x - c.eye[0], a.z - c.eye[2]) - Math.hypot(b.x - c.eye[0], b.z - c.eye[2]); });
-      R.solid(moving(s, c, mine, o), c); var line = c.line; if (o.small) c.line = ''; R.solid(put, c); R.solid(ground, c); c.line = line; R.lay(tracks, c); if (R.dressed() && !land.look.night) pressed(s, c, o); else { R.lay(shade, c); R.lay(rests, c); }
+      R.solid(moving(s, c, mine, o), c); var line = c.line; if (o.small) c.line = ''; R.solid(put, c); R.solid(ground, c); c.line = line; waters(s, c, o, who); R.lay(tracks, c); if (R.dressed() && !land.look.night) pressed(s, c, o); else { R.lay(shade, c); R.lay(rests, c); }
       var holes = under.falls.map(function (f) { return land.hole(f); });
       R.under(holes.map(function (h) { return { mesh: h.lid, line: false }; }), holes.map(function (h) { return { mesh: h.walls, line: false }; }).concat(under.inside), c);
       if (o.ghost) ghost(o.ghost, c, o);
