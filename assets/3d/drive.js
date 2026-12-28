@@ -36,7 +36,7 @@ window.CONVOY_DRIVE = (function () {
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   function truck(kind, about) {
-    var t = { kind: kind, s: 0, x: 0, y: 0, vy: 0, v: 0, head: 0, course: 0, steer: 0, slip: 0, heat: 0, boil: 0, air: 0, down: 0, safe: 0, home: 0, push: false, brake: false, tow: false, ground: 'gravel', wade: 0, stuck: 0, loose: false, swung: 0, bump: 0, lost: '', input: { steer: 0, gas: false, push: false, brake: false } };
+    var t = { kind: kind, s: 0, x: 0, y: 0, vy: 0, v: 0, head: 0, course: 0, steer: 0, slip: 0, heat: 0, boil: 0, air: 0, down: 0, safe: 0, home: 0, push: false, brake: false, tow: false, ground: 'gravel', wade: 0, stuck: 0, kick: 0, loose: false, swung: 0, bump: 0, lost: '', input: { steer: 0, gas: false, push: false, brake: false } };
     Object.keys(about || {}).forEach(function (k) { t[k] = about[k]; }); return t;
   }
 
@@ -49,6 +49,9 @@ window.CONVOY_DRIVE = (function () {
     if (name !== 'deep') { t.wade = 0; t.loose = false; return; } if (t.air > 0 || t.loose || sim.time < 0) return;
     t.wade += dt * (t.push ? RIVER.boost : 1); if (t.v < RIVER.bog) { t.stuck = RIVER.stuck; t.swung = 0; t.push = false; sim.tell('stuck', { truck: t.i }); }
   }
+  // A small shove of speed from hitting something worth hitting. For a moment the rough doesn't slow it.
+  var KICK = { time: 1.5, jolt: 4, top: 1.1 };
+  function kick(t) { t.kick = KICK.time; t.v = Math.min(t.v + KICK.jolt, Math.max(t.v, t.kind.boost * KICK.top)); }
   function free(sim, t) { t.stuck = 0; t.wade = 0; t.loose = true; t.v = Math.max(t.v, 7); sim.tell('free', { truck: t.i }); }
   function shove(sim, t) { if (t.stuck) free(sim, t); }
 
@@ -56,13 +59,13 @@ window.CONVOY_DRIVE = (function () {
   // sim: { road, time, tell(type, about), roll(truck, why), right(truck), sheltered(truck) }
   function move(sim, t, input) {
     var r = sim.road, K = t.kind, go = sim.time >= 0, dt = STEP;
-    t.safe = Math.max(0, t.safe - dt); t.bump = Math.max(0, t.bump - dt * 3); 
+    t.safe = Math.max(0, t.safe - dt); t.kick = Math.max(0, t.kick - dt); t.bump = Math.max(0, t.bump - dt * 3); 
     if (t.down > 0) { t.down -= dt * K.tough; t.v *= 0.97; t.heat = Math.max(0, t.heat - REST * dt); if (t.down <= 0) sim.right(t); return false; }
 
     var k = r.get('k', t.s), w = r.get('w', t.s), name = Math.abs(t.x) > w + 0.3 ? 'rough' : r.ground(t.s, t.x), gr = GROUNDS[name] || GROUNDS.gravel, grade = r.get('g', t.s);
     if (name !== t.ground) { if ((name === 'water' || name === 'deep') && t.ground !== 'water' && t.ground !== 'deep' && !t.air) sim.tell('splash', { truck: t.i }); t.ground = name; }
     var climb = r.haul; bog(sim, t, input, name, dt);
-    t.push = !!input.push && go && !t.boil && !t.home; t.gas = !!(input.gas || t.push) && go; t.brake = !!input.brake || !go;
+    t.push = !!input.push && go && !t.boil && !t.home; t.gas = !!(input.gas || t.push || t.kick) && go; t.brake = !!input.brake || !go;
     t.steer += clamp((input.steer || 0) - t.steer, -dt * 6, dt * 6);
 
     // Heat only pays for boost. Overdo it and the boost is gone for a while, but the race isn't.
@@ -74,7 +77,7 @@ window.CONVOY_DRIVE = (function () {
     if (t.heat > 0.78 && !t.warned && t.push) { t.warned = true; sim.tell('hot', { truck: t.i }); } if (t.heat < 0.6) t.warned = false;
     t.heat = clamp(t.heat, 0, 1);
 
-    var kept = gr.speed + (1 - gr.speed) * (gr.speed < 0.9 ? K.soft * 0.7 : 0), top = (t.push ? K.boost : K.top) * (t.pace || 1) * kept * (tow ? TOW.speed : 1);
+    var kept = t.kick ? 1 : gr.speed + (1 - gr.speed) * (gr.speed < 0.9 ? K.soft * 0.7 : 0), top = (t.push || t.kick ? K.boost : K.top) * (t.pace || 1) * kept * (tow ? TOW.speed : 1) * (t.kick ? KICK.top : 1);
     if (t.wade) top *= Math.max(RIVER.least, 1 - t.wade * RIVER.drag); if (climb) top *= 1 + clamp(-grade * 0.6, 0, 0.14); // Water drags, and going down a mountain is quick
     var pull = K.gas * (t.push ? 1.5 : 1) * (climb ? Math.min(1, 0.3 + gr.grip * 0.75) : 1); // Wheels spin when it's slippery and steep
     if (t.air <= 0) {
@@ -111,5 +114,5 @@ window.CONVOY_DRIVE = (function () {
     else { t.vy = down; t.y = h; }
     return true;
   }
-  return { STEP: STEP, G: G, TRUCKS: TRUCKS, GROUNDS: GROUNDS, WALL: WALL, REST: REST, TOW: TOW, BOIL: BOIL, RIVER: RIVER, truck: truck, move: move, shove: shove, clamp: clamp };
+  return { STEP: STEP, G: G, TRUCKS: TRUCKS, GROUNDS: GROUNDS, WALL: WALL, REST: REST, TOW: TOW, BOIL: BOIL, RIVER: RIVER, truck: truck, move: move, shove: shove, kick: kick, clamp: clamp };
 })();
