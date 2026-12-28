@@ -25,6 +25,8 @@ function checkRoad(st, r) {
     st.falls.forEach(function (f) { check(f[0] + SIM.FALL.long < from || f[0] > to + 40, name + ' has a fall near it'); }); solid.forEach(function (t) { check(t[0] < from || t[0] > to, name + ' has a ' + t[1] + ' near it'); });
     for (var m = from; m < to; m += 2) if (Math.abs(r.get('k', r.start + m)) > 1 / 80) { check(false, name + ' is on a bend'); break; }
   });
+  // Always the same order: tree, cabin, washing, and round again
+  st.things.filter(function (t) { return SIM.THINGS[t[1]].secret; }).sort(function (a, b) { return a[0] - b[0]; }).forEach(function (g, i, all) { check(g[1] === ['bigtree', 'drivethru', 'washing'][i % 3] && all.length % 3 === 0, st.id + ': the ' + g[1] + ' is out of order'); });
   // The road mustn't run into itself
   var worst = 1e9, where = ''; for (var i = 0; i < r.n; i += 3) for (var j = i + 35; j < r.n; j += 3) { var d = Math.hypot(r.x[i] - r.x[j], r.z[i] - r.z[j]) - Math.abs(r.y[i] - r.y[j]) * 0.3; if (d < worst) { worst = d; where = Math.round(i * 2 - 40) + ' and ' + Math.round(j * 2 - 40); } }
   if (process.env.WHY) say('  closest to itself: ' + worst.toFixed(0) + ' m, at ' + where + ', highest ' + Math.max.apply(null, r.y).toFixed(0) + ', lowest ' + Math.min.apply(null, r.y).toFixed(0) + ', falls ' + st.falls.length + ', things ' + st.things.length); if (st.haul) check(worst > 22, st.id + ': the road comes within ' + worst.toFixed(0) + ' m of itself at ' + where);

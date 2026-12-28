@@ -275,6 +275,7 @@ window.HOT_STAGES = (function () {
 
   // ---------- The Scenic Route: a quiet drive that isn't ----------
   // Its names say nothing about what's out there, and the drive behind the menu leaves it out (see `demo` in game.js). Keep it that way.
+  // They always come in the same order, because that's the joke: tree, cabin, washing, and at the very end the river.
   // gag: [what, where across: -1 to 1, which side of the washing is safe], put near the middle of that piece, with nothing else in the way near it
   function outing(id, name, about, look, o, road) {
     var from = 0; o.things = []; o.bare = o.bare || [];
@@ -285,12 +286,12 @@ window.HOT_STAGES = (function () {
     more(id, name, about, look, o, road);
   }
   outing('sunday', 'Sunday Drive', 'Green hills, gentle bends, and somebody brought a guitar.', 'hills', { haul: 1.2, calm: 0.9, bare: [815], crumble: 17.5, litter: ['hay', 'rock'], fallen: 4 }, [
-    S(140,4,{wide:6}), B(90,50,2), S(100,-6), B(70,-70,2), S(90,6), S(150,-4,{gag:['bigtree',0.15]}), B(80,60,0), S(80,-8), S(24,0,{on:'water'}), S(60,8), B(60,-80,4), S(150,-6,{gag:['washing',0,1]}), S(100,0),
-    B(70,65,-4), S(90,8), B(50,-90,-2), S(150,-6,{gag:['bigtree',-0.15]}), B(90,50,0), S(110,-4), B(60,-60,0), S(130,0)
+    S(140,4,{wide:6}), B(90,50,2), S(100,-6), B(70,-70,2), S(90,6), S(150,-4,{gag:['bigtree',0.15]}), B(80,60,0), S(80,-8), S(24,0,{on:'water'}), S(60,8), B(60,-80,4), S(150,-6,{gag:['drivethru',-0.1]}), S(100,0),
+    B(70,65,-4), S(90,8), B(50,-90,-2), S(150,-6,{gag:['washing',0,1]}), S(80,0), B(90,50,0), S(110,-4), B(60,-60,0), S(130,0)
   ]);
   outing('leftfork', 'Left at the Fork', 'It looked shorter on the map. The map was upside down.', 'aspens', { calm: 0.9, crumble: 15.5, litter: ['log', 'rock'], fallen: 4 }, [
-    S(130,6,{wide:6}), B(60,-75,6), S(110,14), B(45,85,6), S(150,4,{gag:['drivethru',0.1]}), B(70,-60,-4), S(100,-18), B(50,90,-6), S(80,0,{on:'mud',half:1}), S(60,2), S(150,-4,{gag:['washing',0,-1]}), S(110,-4),
-    B(60,-80,2), S(90,16), B(45,70,4), S(150,-4,{gag:['bigtree',0.2]}), S(90,-16), B(60,-85,-4), S(140,-4,{gag:['drivethru',-0.12]}), B(80,60,0), S(140,0)
+    S(130,6,{wide:6}), B(60,-75,6), S(110,14), B(45,85,6), S(150,4,{gag:['bigtree',0.2]}), B(70,-60,-4), S(100,-18), B(50,90,-6), S(80,0,{on:'mud',half:1}), S(60,2), S(150,-4,{gag:['drivethru',0.1]}), S(110,-4),
+    B(60,-80,2), S(90,16), B(45,70,4), S(150,-4,{gag:['washing',0,-1]}), S(90,-16), B(60,-85,-4), S(140,-4), B(80,60,0), S(140,0)
   ]);
   outing('shortcut', 'The Short Cut', 'All downhill from here.', 'forest', { calm: 0.9, crumble: 17, litter: ['log', 'rock'], fallen: 4, after: [[14, 0, -1, { drop: 0, wall: 0 }], [100, 0, 0, { on: 'river', flow: 0.8 }], [36, 0, 1]] }, [
     S(120,8,{wide:6}), B(60,60,4), S(100,-10), B(50,-80,-6), S(150,-22,{gag:['bigtree',0.15]}), B(80,50,-6), S(160,-24,{gag:['drivethru',0]}), S(60,-6), S(150,-14,{gag:['washing',0,1]}), S(120,-14), B(70,-70,-8), S(110,-26),

@@ -88,7 +88,7 @@ It looks like the dullest circuit in the game, and it has to stay that way until
 - **Washing lines.** On one side of the road there are only socks. Anywhere else, somebody's pants cover your windscreen for 2.4 seconds, less if you swing the wheel. Rivals wear theirs on the roof. A line never runs out, so nobody online has to agree on who took what
 - **The river.** The Short Cut finishes on a steep hill with a river at the bottom, and everybody drives into it. The time stops at the arch, before the water
 
-`gag` in `stages.js` puts one in the middle of a road piece, and `outing` keeps falls and rocks well away from it. `race.js` checks that.
+They come in the same order on every stage: tree, cabin, washing. `gag` in `stages.js` puts one in the middle of a road piece, and `outing` keeps falls and rocks well away from it. `race.js` checks that.
 
 ## Today's race
 

@@ -314,7 +314,7 @@
     front: ['The road’s breaking up behind you. Don’t let it catch you'], fall: ['Cracks mean half the road is going. Get to the other side'], tow: ['Tucked in behind someone, you go faster. Then pull out and pass'],
     elk: ['Elk! Press H to honk', 'Elk! Tap Honk'], water: ['Fords slow you down, but cool your engine'], roll: ['Back on the road. Mind what’s behind you'], river: ['Dark water is deep. Keep to the pale side'], stuck: ['Swing the wheel from side to side to rock free', 'Slide your thumb left and right to rock free'], jump: ['Red flags mean the road stops for a bit. Fly over it'], short: ['Too slow for that one. Boost up the ramp'],
     up: ['Get a run at steep hills, and boost up them'], down: ['It runs away with you downhill. Brake early'],
-    'big-bigtree': ['Mirrors in! Straight through the middle'], 'big-drivethru': ['In the front door and out the back. Wipe your feet'], 'big-washing': ['Low washing! Swing the wheel to shake off anything you catch', 'Low washing! Slide left and right to shake off anything you catch'], 'big-river': ['Forget the brakes, Bob. Aim for the river!'],
+    'big-bigtree': ['Mirrors in! Straight through the middle'], 'big-drivethru': ['In the front door and out the back. Wipe your feet'], 'big-washing': ['Low washing! Swing the wheel to shake off anything you catch', 'Low washing! Slide left and right to shake off anything you catch'], 'big-river': ['Drive into the river, Bob!'],
     two: ['Left: W A S D, Space to boost. Right: arrows, Enter to boost']
   };
   function tip(name) { if (told[name]) return; told[name] = true; tips.push(name); if (tips.length > 3) tips.splice(1, 1); }
@@ -473,7 +473,7 @@
     net = { me: 0, next: NEXT }; two = false; line.start(players.map(function (p) { return !!p && !p.away; })); begin(order[0], { players: people, kinds: all.kinds, paints: all.paints });
   }
   room = window.CONVOY_ROOM({
-    game: 'no-way-back', name: 'No Way Back', version: 7, most: 5, box: $('room'), go: $('again'), colors: ['#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB'], place: 'truck', here: function () { SOUND.wake(); here(); },
+    game: 'no-way-back', name: 'No Way Back', version: 8, most: 5, box: $('room'), go: $('again'), colors: ['#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB'], place: 'truck', here: function () { SOUND.wake(); here(); },
     show: lobby, look: look,
     // Everyone in the lobby sees the circuit the host has picked
     about: function () { return { n: round, day: CIRCUITS[round].date || '' }; },
