@@ -1,7 +1,7 @@
 // More solids for the 3D games, built in code like models.js, and in the same format: metres, +x right, +y up, -z forward,
 // { v: 9 numbers a triangle, c: one color a triangle }, counter-clockwise from outside, standing on y = 0.
 //   CONVOY_PROPS.names            every prop
-//   CONVOY_PROPS.get(name, look)  its mesh. look swaps colors: { rock, top, jacket, cap, cloth, paint }
+//   CONVOY_PROPS.get(name, look)  its mesh. look swaps colors: { rock, top, jacket, cap, cloth, paint, leaf, shade }
 window.CONVOY_PROPS = (function () {
   'use strict';
   var STONE = '#6F7B80', PALE = '#FBF6EA', NIGHT = '#22333F', DARK = '#111B22', SLATE = '#3C5361', MIST = '#8FA3AB',
@@ -68,6 +68,14 @@ window.CONVOY_PROPS = (function () {
     var s = unit(cross(u, ref), w / 2), t = unit(cross(u, s), (d || w) / 2);
     function at(p, i, j) { return [p[0] + s[0] * i + t[0] * j, p[1] + s[1] * i + t[1] * j, p[2] + s[2] * i + t[2] * j]; }
     return hexa([at(a, -1, -1), at(a, 1, -1), at(a, 1, 1), at(a, -1, 1), at(b, -1, -1), at(b, 1, -1), at(b, 1, 1), at(b, -1, 1)], col);
+  }
+
+  // A three-sided point from a to b.
+  function spike(a, b, w, col) {
+    var p = [[a[0], a[1] + w / 2, a[2]], [a[0], a[1] - w / 2, a[2] + w / 2], [a[0], a[1] - w / 2, a[2] - w / 2]], m = mesh();
+    for (var i = 0; i < 3; i++) tri(m, p[i], p[(i + 1) % 3], b, col);
+    tri(m, p[2], p[1], p[0], col);
+    return solid(m);
   }
 
   // Ear clipping, for side profiles with wheel arches in them.
@@ -323,14 +331,192 @@ window.CONVOY_PROPS = (function () {
     }
   };
 
+  // A bent, tapering bar through a row of points, for trunks, limbs and arched rock. r is the radius at each point, or [across, front to back].
+  // `rough` pushes corners in and out by a fixed amount. `cols` can give each stretch its own color
+  function tube(p, r, sides, cols, rough, seed) {
+    var m = mesh(), n = p.length, unit = function (q) { var l = Math.hypot(q[0], q[1], q[2]) || 1; return q.map(function (k) { return k / l; }); };
+    var rings = p.map(function (o, i) {
+      var a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)], t = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
+      if (!i && o[1] === 0) t = [0, 1, 0]; if (i === n - 1 && o[1] === 0) t = [0, -1, 0]; // Stands flat on the ground
+      var f = Math.abs(t[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1], u = unit([t[1] * f[2] - t[2] * f[1], t[2] * f[0] - t[0] * f[2], t[0] * f[1] - t[1] * f[0]]);
+      var w = [u[1] * t[2] - u[2] * t[1], u[2] * t[0] - u[0] * t[2], u[0] * t[1] - u[1] * t[0]], ru = r[i][0] || r[i], rw = r[i][1] || r[i], out = [];
+      for (var s = 0; s < sides; s++) {
+        var g = (s + 0.5) / sides * Math.PI * 2, k = 1 + (rough || 0) * Math.sin((seed || 1) * 7.3 + i * 12.9 + s * 4.7), x = Math.cos(g) * ru * k, y = Math.sin(g) * rw * k;
+        out.push([0, 1, 2].map(function (q) { return o[q] + u[q] * x + w[q] * y; }));
+      }
+      return out;
+    });
+    for (var i = 0; i + 1 < n; i++) for (var s = 0; s < sides; s++) { var t = (s + 1) % sides; quad(m, rings[i][s], rings[i][t], rings[i + 1][t], rings[i + 1][s], cols.pop ? cols[i % cols.length] : cols); }
+    for (s = 1; s + 1 < sides; s++) { tri(m, rings[0][0], rings[0][s + 1], rings[0][s], cols.pop ? cols[0] : cols); tri(m, rings[n - 1][0], rings[n - 1][s], rings[n - 1][s + 1], cols.pop ? cols[(n - 2) % cols.length] : cols); }
+    return solid(m);
+  }
+  function grounded(m) { return map(m, function (x, y, z) { return [x, Math.max(0, y), z]; }); } // Cuts slanting feet off level with the ground
+  function clump(x, y, z, r, h, col, seed) { return move(ball(r, h, 7, col, 0.1, seed), x, y, z); }
+
+  // ---- Trees. look can change leaf (the main color) and shade (the second) ----
+  var BARK = '#5A4630', PINE = '#2F5446', BIRCH = '#E4E0D4';
+  var TREES = {
+    // 2 x 7.4 x 2 m. Narrow and tall, for thick forest
+    pineslim: function (c) {
+      var g = c.leaf || PINE, d = c.shade || g, out = cyl(0.17, 1.2, 5, BARK);
+      [[0.9, 1.02, 2.2], [2.1, 0.92, 2], [3.3, 0.76, 1.8], [4.4, 0.6, 1.6], [5.4, 0.42, 2]].forEach(function (t, i) {
+        out = merge(out, move(turnY(lathe([[0, t[1]], [t[2] * 0.4, t[1] * 0.5], [t[2], 0]], 7, i % 2 ? d : g), i * 0.7), i % 2 ? 0.05 : -0.04, t[0], 0));
+      });
+      return out;
+    },
+    // 4.4 x 8.5 x 2.4 m. An old one: a bare, leaning trunk with flat boughs near the top. Ridges, canyon rims, high country
+    pineold: function (c) {
+      var g = c.leaf || PINE, d = c.shade || '#46583A';
+      return merge(tube([[0, 0, 0], [0.1, 2, 0], [-0.1, 4.6, 0.05], [0.25, 7.4, 0]], [0.36, 0.27, 0.2, 0.09], 6, RUST),
+        tube([[0, 3.9, 0], [-0.9, 4.5, 0.1], [-1.4, 4.7, 0.15]], [0.1, 0.08, 0.05], 4, RUST), tube([[0, 4.6, 0], [0.8, 5.3, -0.2], [1.3, 5.5, -0.25]], [0.1, 0.08, 0.05], 4, RUST),
+        clump(-1.35, 4.95, 0.2, 1, 0.42, d, 1), clump(1.25, 5.75, -0.3, 1.05, 0.45, g, 2), clump(-0.45, 6.4, -0.1, 1.2, 0.5, g, 3), clump(0.5, 7.2, 0.2, 0.95, 0.5, d, 4), clump(0.2, 7.95, 0, 0.6, 0.55, g, 5));
+    },
+    // 1.8 x 6.8 x 1.6 m. Slender, with dark marks on a pale trunk
+    aspentall: function (c) {
+      var g = c.leaf || OCHRE, d = c.shade || '#EDBE68';
+      return merge(tube([[0, 0, 0], [0.06, 1.8, 0], [-0.04, 3.6, 0], [0.04, 5.6, 0]], [0.16, 0.13, 0.11, 0.06], 5, BIRCH),
+        box(-0.1, 0.18, 0.9, 1.0, -0.17, 0.14, BARK), box(0, 0.21, 1.7, 1.77, -0.15, 0.14, BARK), box(-0.13, 0.08, 2.4, 2.48, -0.14, 0.13, BARK),
+        clump(0.15, 3.7, 0.05, 0.85, 0.85, g, 2), clump(-0.2, 4.8, -0.05, 0.8, 0.95, d, 4), clump(0.1, 5.9, 0.05, 0.52, 0.85, g, 7));
+    },
+    // 3.3 x 5.6 x 1.8 m. Two trunks from one root, leaning apart
+    aspenpair: function (c) {
+      var g = c.leaf || OCHRE, d = c.shade || '#EDBE68';
+      return merge(tube([[-0.08, 0, 0], [-0.25, 1.3, 0.05], [-0.75, 3.6, 0.1]], [0.17, 0.12, 0.08], 5, BIRCH), tube([[0.12, 0, 0.06], [0.35, 1.2, -0.05], [0.85, 2.9, -0.15]], [0.14, 0.1, 0.07], 5, BIRCH),
+        clump(-0.75, 3.7, 0.1, 0.98, 1, g, 1), clump(-0.95, 4.75, 0.05, 0.62, 0.8, d, 3), clump(0.9, 3.1, -0.15, 0.85, 0.85, d, 5), clump(1.05, 3.95, -0.1, 0.5, 0.62, g, 6));
+    },
+    // 6.3 x 4.9 x 3.8 m. Low and wide on a forked trunk. Meadows
+    oakwide: function (c) {
+      var g = c.leaf || '#5F7A3C', d = c.shade || '#46583A';
+      return merge(tube([[0, 0, 0], [0.02, 0.6, 0], [-0.1, 1.5, 0]], [0.5, 0.36, 0.34], 6, BARK),
+        tube([[-0.1, 1.2, 0], [-0.9, 2.1, 0.1], [-1.8, 2.8, 0.2]], [0.26, 0.2, 0.12], 5, BARK), tube([[0, 1.2, 0], [0.8, 2, -0.1], [1.7, 2.7, -0.2]], [0.26, 0.2, 0.12], 5, BARK),
+        clump(-1.95, 3, 0.25, 1.35, 0.9, d, 1), clump(1.95, 2.95, -0.25, 1.4, 0.9, g, 2), clump(-0.6, 3.6, -0.5, 1.5, 1, g, 3), clump(0.75, 3.85, 0.45, 1.4, 1, d, 4), clump(0, 3.1, 0.75, 1.15, 0.7, g, 9));
+    },
+    // 4.2 x 5 x 2.5 m. Bent by years of wind toward +x. Ridges, coasts, open ground
+    oakwind: function (c) {
+      var g = c.leaf || '#5F7A3C', d = c.shade || '#46583A';
+      return merge(tube([[-0.9, 0, 0], [-0.8, 0.9, 0], [-0.25, 2.1, 0], [0.8, 3.2, 0.05]], [0.38, 0.28, 0.22, 0.13], 6, BARK), tube([[-0.4, 1.9, 0], [-0.6, 2.7, -0.2], [-0.35, 3.3, -0.3]], [0.13, 0.1, 0.06], 4, BARK),
+        clump(-0.15, 3.65, -0.25, 1, 0.75, d, 2), clump(0.95, 3.75, 0.15, 1.3, 0.9, g, 4), clump(1.95, 3.35, 0, 1.15, 0.65, d, 6), clump(0.7, 4.4, 0, 0.9, 0.55, g, 8));
+    },
+    // 2.5 x 6.2 x 0.9 m. Dead and silver, its top snapped off. Burned ground, high country, canyon floors
+    snag: function (c) {
+      var g = c.leaf || MIST;
+      return merge(tube([[0, 0, 0], [0.05, 0.5, 0], [-0.08, 2.6, 0], [0.1, 4.9, 0]], [0.42, 0.27, 0.21, 0.15], 6, g), tube([[0.03, 4.7, 0], [0, 5.4, 0], [-0.05, 6.2, 0.02]], [0.13, 0.09, 0.03], 4, g), tube([[0.17, 4.7, 0.03], [0.24, 5.5, 0.05]], [0.09, 0.03], 4, g),
+        tube([[0, 2.5, 0], [0.75, 3.1, 0.15], [1, 3.9, 0.2]], [0.11, 0.08, 0.03], 4, g), tube([[0, 3.3, 0], [-0.8, 3.7, -0.2], [-1.45, 4.5, -0.25]], [0.11, 0.08, 0.03], 4, g), tube([[-0.7, 3.65, -0.18], [-1.1, 3.7, 0.05], [-1.5, 3.55, 0.2]], [0.06, 0.05, 0.02], 4, g),
+        tube([[0, 4.1, 0], [0.55, 4.6, -0.3], [0.75, 5.2, -0.45]], [0.09, 0.06, 0.02], 4, g), tube([[0, 1.7, 0], [-0.4, 1.95, 0.3], [-0.55, 2.05, 0.42]], [0.09, 0.07, 0.05], 4, g));
+    },
+    // 6.5 x 2.2 x 2.2 m. Blown over, its roots in the air at -x. Lies across x, like the log, and is too tall to drive over
+    fallen: function () {
+      var out = merge(tube([[-2.5, 0.62, 0], [-1, 0.5, 0], [1.2, 0.42, 0.05], [3.4, 0.3, 0.12]], [0.45, 0.38, 0.33, 0.24], 7, BARK), move(cylX(0.18, 0.06, 7, OCHRE), 3.4, 0.3, 0.12),
+        hull([[-2.85, 0, -0.7], [-2.75, 0, 0.75], [-2.4, 0, -0.45], [-2.35, 0, 0.5], [-2.95, 0.9, -1], [-2.9, 1.1, 0.95], [-2.95, 1.75, 0.2], [-2.9, 1.6, -0.55], [-2.35, 1.1, 0.45], [-2.35, 1.1, -0.45]], RUST));
+      [[1.75, 1.1], [2.15, 0.15], [1.95, -0.75], [0.8, -1.05], [0.75, 1.1]].forEach(function (r, i) { out = merge(out, tube([[-2.7, 0.9, 0], [-2.85, (r[0] + 0.9) / 2, r[1] * 0.6], [-2.95 - i % 2 * 0.12, r[0], r[1]]], [0.16, 0.11, 0.04], 4, BARK)); });
+      return merge(out, tube([[0.3, 0.5, 0], [0.55, 1, 0.25], [0.6, 1.25, 0.4]], [0.12, 0.09, 0.05], 4, BARK), tube([[1.8, 0.4, 0], [2.1, 0.8, -0.35], [2.15, 1.05, -0.5]], [0.1, 0.07, 0.04], 4, BARK));
+    }
+  };
+
+  // ---- Landmarks and the start and finish. Big, still, and made to be seen from far away ----
+  var LANDMARKS = {
+    // 15.4 x 8.4 x 1.7 m. The start and finish: a timber gate on stone footings, elk antlers on top. The way through is 5.7 m to each side and 3.9 m high. cloth colors the pennants
+    gate: function (c) {
+      var foot = hull([[5.75, 0, -0.8], [5.7, 0, 0.75], [7.6, 0, 0.85], [7.7, 0, -0.7], [5.85, 0.9, 0.6], [5.9, 1, -0.6], [7.4, 1.05, 0.6], [7.35, 0.85, -0.6], [6.2, 1.35, -0.4], [6.95, 1.4, 0.35]], STONE);
+      var out = merge(both(foot), both(box(6.35, 6.87, 0.8, 6.5, -0.26, 0.26, WOOD)), both(beam([6.5, 3.2, 0], [5.45, 4.6, 0], 0.24, BARK)),
+        move(cylX(0.2, 14.4, 6, BARK), 0, 4.72, 0), both(beam([-0.15, 6.72, 0], [7.35, 6.02, 0], 0.4, BARK)));
+      for (var i = 0; i < 12; i++) for (var j = 0; j < 2; j++) out = merge(out, box(-5.1 + i * 0.85, -4.25 + i * 0.85, 4.87 + j * 0.5, 5.37 + j * 0.5, -0.12, 0.12, (i + j) % 2 ? NIGHT : PALE));
+      for (i = 0; i < 8; i++) { var x = -4.55 + i * 1.3; out = merge(out, turnY(prism([[x - 0.32, 4.6], [x + 0.32, 4.6], [x, 3.9]], -0.03, 0.03, i % 2 ? CREAM : c.cloth), Math.PI / 2)); }
+      return merge(out, box(-0.28, 0.28, 6.45, 7.05, -0.28, 0.28, RUST),
+        both(merge(beam([0.12, 6.95, 0], [0.95, 7.35, -0.1], 0.13, CREAM), beam([0.9, 7.28, -0.1], [1.35, 8.35, 0], 0.11, CREAM), beam([0.5, 7.1, -0.05], [0.5, 7.85, -0.15], 0.09, CREAM), beam([1.02, 7.6, -0.08], [0.88, 8.2, -0.12], 0.08, CREAM))));
+    },
+    // 9.7 x 14.8 x 13.1 m. A mine's winding tower, its raking legs to +z, with the shed at its foot. Red rock, high country, desert
+    headframe: function () {
+      function at(y, sx, sz) { var k = 2.1 - y * 0.075; return [sx * k, y, sz * k]; }
+      var out = mesh(), L = [0, 4.2, 8.4, 12.4];
+      [[1, 1], [1, -1], [-1, -1], [-1, 1]].forEach(function (a, i, all) {
+        var b = all[(i + 1) % 4]; out = merge(out, beam(at(0, a[0], a[1]), at(12.6, a[0], a[1]), 0.36, WOOD));
+        [1, 2].forEach(function (n) { out = merge(out, beam(at(L[n], a[0], a[1]), at(L[n], b[0], b[1]), 0.24, BARK)); });
+        [0, 1, 2].forEach(function (n) { if (n || a[0] !== b[0]) out = merge(out, beam(at(L[n + (i % 2 ? 1 : 0)] + 0.1, a[0], a[1]), at(L[n + (i % 2 ? 0 : 1)] - 0.1 * (n < 2), b[0], b[1]), 0.18, BARK)); });
+      });
+      // The two wheels the cables ran over
+      function wheel(x) {
+        var m = mesh(), n = 10, p = [[1.02, -0.09], [1.3, -0.09], [1.3, 0.09], [1.02, 0.09]];
+        for (var i = 0; i < n; i++) for (var j = 0; j < 4; j++) {
+          var q = function (e, s) { var a = s / n * Math.PI * 2; return [x + e[1], 13.6 + Math.sin(a) * e[0], Math.cos(a) * e[0]]; }, f = p[(j + 1) % 4];
+          quad(m, q(p[j], i), q(f, i), q(f, i + 1), q(p[j], i + 1), NIGHT);
+        }
+        return merge(solid(m), box(x - 0.05, x + 0.05, 12.5, 14.7, -0.06, 0.06, NIGHT), box(x - 0.045, x + 0.045, 13.54, 13.66, -1.1, 1.1, NIGHT));
+      }
+      return merge(grounded(out), box(-1.5, 1.5, 12.4, 12.7, -1.5, 1.5, WOOD), wheel(-0.55), wheel(0.55), box(-0.95, 0.95, 13.5, 13.7, -0.1, 0.1, SLATE), both(beam([0.85, 12.6, 0], [0.85, 13.6, 0], 0.2, WOOD)),
+        grounded(both(beam([2.9, 0, 7.4], [1, 12.5, 1], 0.38, WOOD))), beam([-2.25, 4.3, 5.2], [2.25, 4.3, 5.2], 0.26, BARK), beam([-1.65, 8.2, 3.2], [1.65, 8.2, 3.2], 0.24, BARK),
+        both(beam([0.55, 14.6, 0.9], [0.55, 2.6, 9.6], 0.07, DARK)),
+        // The winding shed
+        box(-2.6, 2.6, 0, 2.7, 6.4, 10.4, RUST), turnY(prism([[-3, 2.55], [3, 2.55], [0, 4.4]], -10.7, -6.1, NIGHT), Math.PI / 2), box(-1, 0.6, 0, 2.1, 10.3, 10.46, DARK), box(2.55, 2.68, 1.1, 2, 7.4, 8.8, OCHRE), box(-2.68, -2.55, 1.1, 2, 7.4, 8.8, OCHRE),
+        // Spoil tipped down one side
+        hull([[2, 0, -2.4], [6.4, 0, -2], [6.6, 0, 2.4], [2.4, 0, 3], [2.2, 1.9, -0.8], [2.6, 1.8, 1.3], [4, 1.1, 0.4]], STONE));
+    },
+    // 6.2 x 16.8 x 6.2 m. A fire lookout on legs, its stairs folding up inside. Forest, high country
+    lookout: function () {
+      function at(y, sx, sz) { var k = 2.7 - y * 0.075; return [sx * k, y, sz * k]; }
+      var out = mesh(), L = [0, 3.4, 6.8, 10.2];
+      [[1, 1], [1, -1], [-1, -1], [-1, 1]].forEach(function (a, i, all) {
+        var b = all[(i + 1) % 4]; out = merge(out, beam(at(0, a[0], a[1]), at(10.4, a[0], a[1]), 0.3, WOOD));
+        [1, 2].forEach(function (n) { out = merge(out, beam(at(L[n], a[0], a[1]), at(L[n], b[0], b[1]), 0.2, BARK)); });
+        [0, 1, 2].forEach(function (n) { var f = (i + n) % 2; out = merge(out, beam(at(L[n + f], a[0], a[1]), at(L[n + 1 - f], b[0], b[1]), 0.14, BARK)); });
+        // Railing round the walkway, and a window post at each corner
+        out = merge(out, box(a[0] * 2.95 - 0.06, a[0] * 2.95 + 0.06, 10.6, 11.75, a[1] * 2.95 - 0.06, a[1] * 2.95 + 0.06, WOOD), beam([a[0] * 2.95, 11.7, a[1] * 2.95], [b[0] * 2.95, 11.7, b[1] * 2.95], 0.1, WOOD), beam([a[0] * 2.95, 11.2, a[1] * 2.95], [b[0] * 2.95, 11.2, b[1] * 2.95], 0.07, WOOD),
+          box(a[0] * 1.95 - 0.13, a[0] * 1.95 + 0.13, 11.5, 13.3, a[1] * 1.95 - 0.13, a[1] * 1.95 + 0.13, RUST));
+      });
+      [0, 1, 2].forEach(function (n) { var s = n % 2 ? -1 : 1, z = s * 0.55; out = merge(out, beam([-1.5 * s, L[n] + 0.05 + (n ? 0 : 0.03), z], [1.5 * s, L[n + 1], z], 0.7, WOOD, 0.14)); });
+      return merge(grounded(out), box(-3.1, 3.1, 10.35, 10.62, -3.1, 3.1, BARK), box(-2, 2, 10.6, 11.6, -2, 2, RUST), box(-1.93, 1.93, 11.55, 13.2, -1.93, 1.93, PALE),
+        both(box(1.88, 1.98, 11.55, 13.2, -0.06, 0.06, RUST)), box(-0.06, 0.06, 11.55, 13.2, -1.98, 1.98, RUST), box(-2.03, 2.03, 12.95, 13.2, -2.03, 2.03, RUST),
+        lathe([[13.15, 4.1], [13.4, 4], [14.9, 0.25], [15, 0]], 4, NIGHT), box(-0.04, 0.04, 14.8, 16.8, -0.04, 0.04, MIST), box(-0.45, 0.45, 10.6, 12.5, 1.95, 2.08, NIGHT));
+    },
+    // 27.3 x 14.6 x 7.8 m. A natural arch, thin on one shoulder. The way through is at least 6.5 m to each side up to 4 m high. Red rock, desert
+    stonearch: function (c) {
+      var a = c.rock === STONE ? '#B8623A' : c.rock, b = c.rock === STONE ? '#C9774B' : c.top, d = c.rock === STONE ? '#7E3B27' : c.top;
+      return merge(tube([[-10.6, 0, 0.3], [-10.5, 2.4, 0.2], [-9.9, 6, 0], [-8.6, 9.6, -0.3], [-5.6, 12, -0.5], [-1.4, 12.5, -0.3], [2.6, 11.7, 0.1], [5.9, 10, 0.4], [8.4, 7.4, 0.4], [9.6, 4, 0.2], [9.9, 0, 0.1]],
+        [[3.4, 3.7], [2.7, 3], [2.8, 2.9], [2.5, 2.6], [2.6, 2.5], [1.9, 2.2], [1.15, 1.6], [0.95, 1.4], [1.5, 1.8], [2.3, 2.7], [3.2, 3.4]], 8, [d, a, b, a, b, a, b, a, a, d], 0.15, 5),
+        hull([[-13, 0, 1], [-12, 0, 3.6], [-9, 0, 3.7], [-8.4, 0, 1.6], [-12, 1.6, 1.8], [-10.6, 2.3, 2.4], [-9.2, 1.4, 2.8]], b),
+        hull([[8.2, 0, -1.6], [9, 0, -3.6], [12, 0, -3.3], [13.2, 0, -0.8], [9.6, 1.8, -2.4], [11.6, 2.6, -1.8], [12, 1.2, -1]], b),
+        hull([[12.2, 0, 1.6], [13.4, 0, 2.2], [12.8, 0, 3.4], [11.6, 0, 2.9], [12.6, 1.1, 2.4]], d));
+    },
+    // 10 x 19 x 10.7 m. The core of an old volcano: a leaning blade inside a ring of six-sided columns. Lava fields, high country
+    lavaspire: function () {
+      var out = tube([[0, 0, 0], [0.1, 5, 0], [0.5, 10, 0.1], [0.2, 15, 0], [0.9, 19, 0]], [[3.2, 2.9], [2.5, 2.2], [1.7, 1.5], [1.1, 0.9], [0.12, 0.12]], 7, [NIGHT, SLATE, NIGHT, SLATE], 0.1, 2);
+      [[0.2, 3, 9.6], [0.9, 3.3, 6.2], [1.45, 2.9, 11.4], [2.1, 3.4, 7.4], [2.75, 3.1, 4.6], [3.35, 3.2, 8.6], [4, 2.9, 12.2], [4.6, 3.4, 5.4], [5.2, 3, 7.8], [5.8, 3.4, 4.2], [0.5, 4.5, 2.4], [1.9, 4.6, 3.1], [3.1, 4.5, 1.8], [4.3, 4.6, 2.8], [5.5, 4.5, 1.6]].forEach(function (p, i) {
+        var r = 0.85 + i % 3 * 0.14, h = p[2], x = Math.cos(p[0]) * p[1], z = Math.sin(p[0]) * p[1], col = lathe([[0, r], [h, r * 0.86]], 6, [NIGHT, SLATE, DARK][i % 3]);
+        // Broken off at a slant, and leaning in
+        out = merge(out, map(col, function (a, y, b) { var k = y / h, n = y + (y > 0 ? (a * Math.cos(p[0]) + b * Math.sin(p[0])) * -0.55 : 0); return [a + x * (1 - 0.035 * h * k), n, b + z * (1 - 0.035 * h * k)]; }));
+      });
+      return out;
+    },
+    // 7.1 x 4.6 x 6.3 m. What is left of a stone cabin: broken walls, the chimney, fallen roof beams. Anywhere
+    ruin: function (c) {
+      var a = c.rock, b = c.rock === STONE ? '#8FA3AB' : c.top;
+      function wall(p, z0, z1, col) { return turnY(prism(p, -z1, -z0, col), Math.PI / 2); } // Seen from the front: [x, y] points
+      var out = merge(
+        // Front, either side of the doorway, with its lintel still up
+        wall([[-2.8, 0], [-0.55, 0], [-0.55, 2.05], [-1.2, 2.3], [-1.7, 1.95], [-2.3, 1.7], [-2.8, 1.15]], -2.25, -1.8, a), wall([[0.55, 0], [2.8, 0], [2.8, 2.5], [2.1, 2.75], [1.4, 2.35], [0.55, 2.05]], -2.25, -1.8, a), box(-0.85, 0.95, 2, 2.25, -2.32, -1.75, WOOD),
+        // Back wall, low in the middle
+        wall([[-2.8, 0], [2.8, 0], [2.8, 2.2], [2.2, 1.6], [1.5, 1.5], [0.9, 0.7], [-0.4, 0.55], [-1.1, 1.2], [-1.8, 1.35], [-2.8, 1.9]], 1.8, 2.25, a),
+        // -x side, with a window gap
+        prism([[-1.9, 0], [1.9, 0], [1.9, 1.75], [0.7, 1.9], [0.7, 0.95], [-0.4, 0.95], [-0.4, 1.4], [-1.9, 1.1]], -2.78, -2.35, a), prism([[-1.9, 0], [1.9, 0], [1.9, 2.1], [1.1, 2.6], [-0.2, 3.1], [-1.1, 2.7], [-1.9, 2.45]], 2.35, 2.78, a),
+        // Chimney
+        hull([[2.5, 0, -0.85], [3.6, 0, -0.8], [3.6, 0, 0.8], [2.5, 0, 0.85], [2.6, 2, -0.7], [3.45, 2, -0.65], [3.45, 2, 0.65], [2.6, 2, 0.7]], b), hull([[2.65, 1.9, -0.45], [3.35, 1.9, -0.45], [3.35, 1.9, 0.45], [2.65, 1.9, 0.45], [2.7, 4.2, -0.4], [3.3, 4.55, -0.4], [3.3, 4.6, 0.4], [2.7, 4.05, 0.4]], a),
+        beam([-2.4, 1.35, 0.9], [1.6, 0.12, -0.6], 0.2, BARK), beam([2.4, 2.65, 0.6], [-1.1, 0.12, 1.2], 0.2, WOOD), beam([0.6, 0.12, -1.3], [2.45, 2.3, -1.2], 0.17, BARK));
+      // Single stones, standing just proud of the walls
+      [[-2.2, 0.35], [-1.2, 1.35], [-1.75, 0.95], [1.1, 0.5], [2, 1.75], [1.5, 1.25], [2.25, 0.8]].forEach(function (p) { out = merge(out, box(p[0] - 0.27, p[0] + 0.27, p[1] - 0.13, p[1] + 0.13, -2.31, -1.74, b)); });
+      [[-1.9, 0.7], [1.7, 0.55], [0.3, 0.25], [2.3, 1.3]].forEach(function (p) { out = merge(out, box(p[0] - 0.27, p[0] + 0.27, p[1] - 0.13, p[1] + 0.13, 1.74, 2.31, b)); });
+      [[-3.1, -1.5, 0.45], [-3, 0.7, 0.35], [-1.9, -2.7, 0.38], [0.3, 2.75, 0.45], [-0.8, 0.2, 0.32], [1.5, -2.75, 0.3]].forEach(function (p, i) { out = merge(out, move(lathe([[0, p[2]], [p[2] * 0.7, p[2] * 0.8], [p[2] * 1.05, p[2] * 0.3]], 5, i % 2 ? a : b, 0.16, i + 2), p[0], 0, p[1])); });
+      return out;
+    }
+  };
+
   // Start colors for each part a look can change. `top` follows `rock` unless it is given.
   var ALL = {}, START = { rock: STONE, jacket: OCHRE, cap: CREAM, cloth: RED, paint: SAGE }, cache = {};
-  [ROCKS, ROADSIDE].forEach(function (g) { Object.keys(g).forEach(function (n) { ALL[n] = g[n]; }); });
+  [ROCKS, ROADSIDE, TREES, LANDMARKS].forEach(function (g) { Object.keys(g).forEach(function (n) { ALL[n] = g[n]; }); });
   function get(name, look) {
     var c = {}; look = look || {};
     if (!ALL[name]) throw new Error('No prop called ' + name);
     Object.keys(START).forEach(function (k) { c[k] = look[k] || START[k]; });
-    c.top = look.top || c.rock;
+    c.top = look.top || c.rock; c.leaf = look.leaf; c.shade = look.shade || look.leaf;
     var key = name + JSON.stringify(c);
     return cache[key] || (cache[key] = ALL[name](c));
   }
