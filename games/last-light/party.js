@@ -2,7 +2,7 @@
 // pictures in draw.js. game.js runs the game for one, and hands over the screen through LIGHT_SHELL.
 window.LIGHT_PARTY = (function () {
   'use strict';
-  var SIM = window.LIGHT_SIM, CREW = window.LIGHT_CREW, D = window.LIGHT_DRAW, SOUND = window.LIGHT_SOUND, PAD = window.CONVOY_PAD, NET = window.LIGHT_NET;
+  var SIM = window.LIGHT_SIM, CREW = window.LIGHT_CREW, D = window.LIGHT_DRAW, SOUND = window.LIGHT_SOUND, PAD = window.CONVOY_PAD, NET = window.CONVOY_NET && window.CONVOY_NET({ game: 'last-light', name: 'Last Light', version: 2, most: 3 });
   var $ = function (id) { return document.getElementById(id); };
   var root = $('game'), views = $('views'), box = $('party-panel'), bar = $('party-bar');
   var touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -53,7 +53,7 @@ window.LIGHT_PARTY = (function () {
     views.textContent = ''; views.hidden = true; bar.hidden = true; counted = 0;
   }
   function leave() {
-    countEnd('left'); on = false; state = 'off'; mode = ''; crew = null; if (NET) NET.close(); net = null; stopWorker(); SOUND.quiet();
+    countEnd('left'); on = false; state = 'off'; mode = ''; crew = null; if (NET) { NET.close(); READY.shut(); } net = null; stopWorker(); SOUND.quiet();
     box.hidden = true; views.hidden = true; bar.hidden = true; views.textContent = ''; address('');
     window.LIGHT_SHELL.leave();
   }
@@ -86,20 +86,24 @@ window.LIGHT_PARTY = (function () {
     service: 'Couldn’t reach the service that connects players. Check your connection and try again.',
     nobody: 'No game has that code. Check it with whoever is hosting.',
     unreachable: 'Couldn’t connect to that game. Some mobile, work and school networks block direct connections, so try another network.',
-    full: 'That game is full.', busy: 'That game has already started. Try again when it’s over.',
+    ended: 'The host ended the game.', full: 'That game is full.', busy: 'That game has already started. Try again when it’s over.',
     version: 'You have different versions of the game. Both of you: reload the page.',
     gone: 'The connection to the host was lost, so the night is over.'
   };
   function address(hash) { try { history.replaceState(null, '', location.pathname + location.search + hash); } catch (e) {} }
+  var READY = NET && window.CONVOY_READY({
+    net: NET, box: $('lobby-ready'), go: $('party-go'), seat: function (id) { return net ? whose(id) : -1; }, name: function (i) { return NAMES[i]; },
+    can: function () { return !!net && net.mates.length > 1; }, changed: function () { if (net && state === 'lobby') cast(); }
+  });
   function online(note, code) {
     if (!on) open();
-    if (NET) NET.close();
+    if (NET) { NET.close(); READY.shut(); }
     countEnd('left'); net = null; crew = null; mode = 'online'; state = 'lobby'; stopWorker(); SOUND.quiet(); address('');
     views.hidden = true; bar.hidden = true; views.textContent = '';
     if (code) $('code').value = code;
-    panel(note ? (code ? 'Couldn’t join' : note === WHY.gone ? 'The night is over' : 'Something went wrong') : 'Play online', note || (canSplit() ? 'Everyone plays on their own device. One person hosts and invites up to three friends.' : 'On a phone, each player uses their own. One person hosts and invites up to three friends.'), { choose: true, wrong: !!note });
+    panel(note ? (code ? 'Couldn’t join' : note === WHY.ended ? 'The night is over' : 'Something went wrong') : 'Play online', note || (canSplit() ? 'Everyone plays on their own device. One person hosts and invites up to three friends.' : 'On a phone, each player uses their own. One person hosts and invites up to three friends.'), { choose: true, wrong: !!note });
   }
-  function hostGame() {
+  function hostGame(was) {
     online(); panel('One moment', 'Setting up your game.', {});
     net = { host: true, code: '', mates: [{ id: null, key: '' }], you: 0 };
     NET.host({
@@ -114,7 +118,7 @@ window.LIGHT_PARTY = (function () {
         var i = whose(id);
         if (i > 0 && crew && m.t === 'r' && m.r === round && m.p && state !== 'lobby') crew.hear(i, m.p);
       }
-    });
+    }, was);
   }
   function whose(id) { for (var i = 1; i < net.mates.length; i++) if (net.mates[i] && net.mates[i].id === id) return i; return -1; }
   function seatOf(key) { for (var i = 1; i < net.mates.length; i++) if (net.mates[i] && net.mates[i].key === key) return i; return 0; }
@@ -141,11 +145,13 @@ window.LIGHT_PARTY = (function () {
     if (net.host) {
       panel('Invite friends', 'Send them the link, or tell them the code. Then come back here: friends can’t join while you’re in another app.', { invite: true, drivers: true, go: 'Start' });
       $('the-code').textContent = net.code; show('copy-link', !!NET.link());
-      $('party-go').disabled = net.mates.length < 2;
       tellLobby();
-    } else panel('You’re in', 'Waiting for the host to start.', { drivers: true });
+    } else panel('You’re in', 'The host starts once everyone’s ready.', { drivers: true });
+    cast(); READY.open(net.host);
+  }
+  function cast() {
     var n = net.host ? net.mates.length : net.n;
-    crewList(NAMES.slice(0, n).map(function (name, i) { return { name: name, color: COLORS[i], words: i === net.you ? 'You' : i ? 'Friend' : 'Host' }; }));
+    crewList(NAMES.slice(0, n).map(function (name, i) { return { name: name, color: COLORS[i], words: (i === net.you ? 'You' : i ? 'Friend' : 'Host') + (READY.is(i) ? ', ready' : '') }; }));
   }
   function tellLobby() { for (var i = 1; i < net.mates.length; i++) if (net.mates[i].id) NET.tell(net.mates[i].id, { t: 'lobby', n: net.mates.length, you: i }); }
 
@@ -156,8 +162,8 @@ window.LIGHT_PARTY = (function () {
     address('#join-' + code); state = 'joining'; panel('Joining ' + code, 'Looking for the game.', {});
     net = { host: false, code: code, you: -1, n: 0, mates: [] };
     NET.join(code, {
-      // Losing the host before the night starts usually means their page is reloading, so wait for them.
-      lost: function (why) { if (why === 'gone' && !crew) joinGame(code); else online(WHY[why] || WHY.unreachable, crew ? '' : code); },
+      // Losing the host usually means their page is reloading, or on its way to another game, so wait for them.
+      lost: function (why) { if (why === 'gone') { countEnd('left'); crew = null; views.hidden = bar.hidden = true; joinGame(code); } else online(WHY[why] || WHY.unreachable, crew ? '' : code); },
       stale: function () { panel('Different versions', 'You and the host have different versions of the game. Reload the page, and ask them to do the same.', {}); },
       missing: function () { if (!crew) panel('Waiting for the host', 'They may have switched apps to send the link. You’ll join as soon as they’re back in the game. This code is ' + code + '.', {}); },
       message: function (id, m) { fromHost(m); },
@@ -210,6 +216,7 @@ window.LIGHT_PARTY = (function () {
   }
 
   function start() {
+    if (net) READY.shut(true);
     state = 'playing'; puffs = []; pops = []; keys = {}; owed = 0; endIn = 0; dawn = 0; hidePanel(); SOUND.quiet();
     build();
     var n = crew.present().length;
@@ -586,6 +593,8 @@ window.LIGHT_PARTY = (function () {
     else { state = 'menu'; panel('Still driving', 'This doesn’t stop the others. ' + (net.host ? 'If you leave, the game ends for everyone.' : 'If you leave, what you’re towing stays out there.'), { go: 'Keep driving', back: 'Leave' }); }
   }
   function resume() { state = 'playing'; hidePanel(); last = 0; }
+  // The host brings everyone back to the lobby. Whoever dropped out for good gives up their place.
+  function regroup() { countEnd('left'); crew = null; stopWorker(); views.hidden = true; bar.hidden = true; net.mates = net.mates.filter(function (m, i) { return !i || m.id; }); lobby(); }
   function over() {
     var won = crew.phase === 'won', w = crew.w, left = SIM.TRUCKS - w.delivered;
     state = 'over'; endedAt = performance.now(); countEnd(won ? 'won' : 'lost'); SOUND.quiet(); keys = {};
@@ -593,7 +602,8 @@ window.LIGHT_PARTY = (function () {
     var note = won ? 'All ' + SIM.TRUCKS + ' trucks made it back to camp, and the sun is up. Your crew scored ' + w.score.toLocaleString() + '.'
       : 'Everyone ran dry, with ' + left + (left === 1 ? ' truck' : ' trucks') + ' still out there. Your crew scored ' + w.score.toLocaleString() + '.';
     var boss = mode === 'split' || net.host;
-    panel(won ? 'Everyone’s home' : 'Lights out', note + (boss ? '' : ' Waiting for the host.'), { go: boss && (won ? 'Next night' : 'Play again'), again: boss && won && 'New game', back: 'Leave' });
+    panel(won ? 'Everyone’s home' : 'Lights out', note + (boss ? '' : ' Waiting for the host.'), { go: boss && (won ? 'Next night' : net ? 'Back to the crew' : 'Play again'), again: boss && won && (net ? 'Back to the crew' : 'New game'), back: 'Leave' });
+    if (net && won) { var said = $('party-note').textContent; READY.next(function (n) { $('party-note').textContent = said + ' ' + (n ? 'The next night starts in ' + n + '.' : 'Here we go.'); }, net.host && function () { if (state === 'over') deal(true); }); }
   }
 
   // ---------- Input ----------
@@ -632,10 +642,10 @@ window.LIGHT_PARTY = (function () {
     SOUND.wake();
     if (state === 'setup') deal();
     else if (state === 'paused' || state === 'menu') resume();
-    else if (state === 'lobby' && net && net.host && net.mates.length > 1) deal();
-    else if (state === 'over' && performance.now() - endedAt > 600) deal(crew.phase === 'won');
+    else if (state === 'lobby' && net && net.host && net.mates.length > 1) READY.start(function () { deal(); });
+    else if (state === 'over' && performance.now() - endedAt > 600) { if (net && crew.phase !== 'won') regroup(); else deal(crew.phase === 'won'); }
   });
-  $('party-again').addEventListener('click', function () { if (state === 'over' && performance.now() - endedAt > 600) deal(); });
+  $('party-again').addEventListener('click', function () { if (state === 'over' && performance.now() - endedAt > 600) { if (net) regroup(); else deal(); } });
   $('host').addEventListener('click', function () { SOUND.wake(); hostGame(); });
   $('join').addEventListener('submit', function (e) { e.preventDefault(); SOUND.wake(); joinGame($('code').value); });
   $('copy-link').addEventListener('click', function () {
@@ -646,9 +656,9 @@ window.LIGHT_PARTY = (function () {
   });
 
   // A link with a code goes straight to joining. game.js has to have set up first.
-  function fromLink() { var m = /^#join-([A-Za-z]{6})$/.exec(location.hash); if (m && NET && !framed()) { open(); mode = 'online'; joinGame(m[1]); return true; } return false; }
+  function fromLink() { var m = /^#join-([A-Za-z]{6})$/.exec(location.hash); if (m && NET && !framed()) { open(); mode = 'online'; joinGame(m[1]); return true; } var was = !m && NET && !framed() && NET.kept(); if (was) { open(); hostGame(was); return true; } return false; }
   window.addEventListener('load', fromLink);
-  window.addEventListener('hashchange', function () { if (!net || net.code !== location.hash.slice(6).toUpperCase()) fromLink(); });
+  window.addEventListener('hashchange', function () { if (/^#join-/.test(location.hash) && (!net || net.code !== location.hash.slice(6).toUpperCase())) fromLink(); });
   requestAnimationFrame(tick);
 
   window.LIGHT_GAME_PARTY = { crew: function () { return crew; }, state: function () { return state; }, mode: function () { return mode; }, quality: function () { return quality; } }; // For testing.

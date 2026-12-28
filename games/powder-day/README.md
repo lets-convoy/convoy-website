@@ -8,7 +8,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - `bots.js`: computer skiers and builders, using the same controls as a person. Each leans to its own side and fancies its own pieces, so they spread out. The expert sets a run's par time
 - `draw.js`: the mountain, the skiers and the pieces
 - `game.js`: input, screens and the frame loop
-- `net.js`: connects players' devices for online play, copied from Mind the Gap, with `assets/peerjs.min.js`. The game's side of it is under "Online" in `game.js`
+- Online play is under "Online" in `game.js`. Hosting and joining are in `../../assets/together.js`
 - `share.js`, `sound.js`: the recap, and sounds made in code
 
 ## Rules worth knowing
@@ -20,14 +20,14 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 
 ## Playing online
 
-"Play online" on the menu gives Host and Join. The host gets a four-letter code and a link to send. Up to five play: the host and four guests.
+"Play online" on the menu gives Host and Join. The host gets a six-letter code and a link to send. Up to five play: the host and four guests.
 
 - Everyone builds at the same time, then everyone skis each run at the same time and sees the others live.
 - Each device moves its own skier. The host deals the pieces, checks every course, runs the computer skiers and the clocks, and keeps the scores.
 - Nothing waits forever: building, skiing and the score screens all move on by themselves.
 - Pausing only covers your own screen. The run carries on.
 - If a guest leaves, a computer takes over, and reloading gets the seat back. If the host leaves, the game ends.
-- Raise `VERSION` in `net.js` when the messages change, and every `?v=` in `index.html` with each release.
+- Raise `version` at the top of `game.js` when the messages change, and every `?v=` in `index.html` with each release.
 
 ## Controls
 

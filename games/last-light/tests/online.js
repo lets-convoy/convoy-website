@@ -8,7 +8,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 (async function () {
   var web = http.createServer(function (q, r) { var f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); fs.readFile(f, function (e, d) { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); }).listen(+process.env.PORT || 0);
-  var url = 'http://localhost:' + web.address().port + '/games/last-light/', port = 9125;
+  var url = 'http://localhost:' + web.address().port + '/games/last-light/', port = +process.env.PEER || 9125;
   if (!real) require('peer').PeerServer({ port: port, host: '127.0.0.1', path: '/' });
   var b = await chromium.launch({ proxy: process.env.PUBLIC && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } : undefined, args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
   async function device(name, phone, at) {
@@ -19,7 +19,7 @@ function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
       window.CONVOY_PLAY_SERVER = a[0]; var RTC = window.RTCPeerConnection;
       if (a[1]) window.RTCPeerConnection = function (c) { return new RTC(Object.assign({}, c, { iceTransportPolicy: 'relay' })); };
     }, [process.env.PLAY, process.env.RELAY]);
-    if (!real) await p.addInitScript(function (port) { window.LIGHT_SERVICE = { host: '127.0.0.1', port: port, path: '/', config: { iceServers: [] } }; }, port);
+    if (!real) await p.addInitScript(function (port) { window.CONVOY_ONLINE_SERVICE = { host: '127.0.0.1', port: port, path: '/', config: { iceServers: [] } }; }, port);
     if (process.env.LOSE) await p.addInitScript(function (share) { var send = window.RTCDataChannel.prototype.send; window.RTCDataChannel.prototype.send = function (d) { if (/"t":"(lobby|s|r)"/.test(new TextDecoder().decode(d)) && Math.random() < share) return; send.call(this, d); }; }, +process.env.LOSE);
     await p.goto(at || url); return p;
   }
@@ -36,7 +36,7 @@ function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   var host = await device('host'); await host.click('#online'); await snap(host, 'choose'); await host.click('#host');
   if (!await until('host is ready', function () { return host.innerText('#the-code').then(function (t) { return t.length === 6; }); }, 25000)) { console.log(await note(host)); await b.close(); process.exit(1); }
   var code = await host.innerText('#the-code');
-  check(await peek(host, function () { return window.LIGHT_NET.link(); }) === url + '#join-' + code, 'the invite link has the code');
+  check(await peek(host, function () { return window.CONVOY_NET.now.link(); }) === url + '#join-' + code, 'the invite link has the code');
   var lost = await device('lost'); await lost.click('#online'); await lost.fill('#code', 'zzzzzz'); await lost.click('#join button');
   var pair = await Promise.all([device('link', false, url + '#join-' + code), device('phone', true)]), one = pair[0], two = pair[1];
   await until('the link joins', async function () { return (await title(one)) === 'You’re in'; }, 25000);
@@ -46,7 +46,9 @@ function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   await until('everyone sees three players', async function () { return (await Promise.all([host, one, two].map(function (p) { return p.locator('#drivers li').count(); }))).join() === '3,3,3'; });
   await snap(host, 'lobby'); await snap(two, 'lobby-phone');
   var devices = [host, one, two];
-  await host.click('#party-go');
+  // Every guest says they're ready, and then the host can start.
+  async function ready(host, start, guests) { for (var k = 0; k < guests.length; k++) if ((await guests[k].innerText('#ready')) === 'Ready') await guests[k].click('#ready'); await host.waitForFunction(function (s) { return !document.querySelector(s).disabled; }, start); await host.click(start); }
+  await ready(host, '#party-go', [one, two]);
   await until('everyone starts in the same desert', async function () { var l = await Promise.all(devices.map(crew)); return l.every(function (c) { return c && c.seed === l[0].seed && c.players.length === 3; }); }, 20000);
   await sleep(600); await snap(host, 'start'); await snap(two, 'start-phone');
   // Which seat the phone and the link guest got depends on who arrived first.
@@ -127,7 +129,7 @@ function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   await until('the next night starts for both', function () { return all([host, one], function (c) { return c.night === 2 && c.done === 0; }); });
 
   await host.keyboard.press('Escape'); await host.click('#party-back');
-  await until('the host leaving ends it, with a message', async function () { return /host was lost|night is over/.test(await note(one)); }, 30000);
+  await until('the host leaving takes everyone back to the front page', async function () { return !/games/.test(one.url()) && await one.locator('#crew li').count() === 2; }, 30000);
   await snap(one, 'host-gone');
   console.log(bad ? bad + ' FAILED' : 'all passed'); await b.close(); process.exit(bad ? 1 : 0);
 })();

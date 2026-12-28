@@ -1,6 +1,6 @@
 // Lost messages, dead lines, reloads and late arrivals: node tests/dropped.js
 // Takes the same settings as online.js.
-const { device, start, check, until, wait, finish } = require('./online-lib');
+const { device, start, check, until, wait, ready, finish } = require('./online-lib');
 
 (async function () {
   const { url } = await start();
@@ -15,7 +15,7 @@ const { device, start, check, until, wait, finish } = require('./online-lib');
 
   const one = await device('one', link);
   await until(one, () => document.querySelectorAll('#crew li').length === 2, 'a guest joins', 25000);
-  await host.evaluate(() => window.lose('s', 15)); await host.click('#main');
+  await host.evaluate(() => window.lose('s', 15)); await ready(host, [one]);
   await until(one, playing, 'the start gets lost, and the guest still gets in', 6000);
 
   // One message in four goes missing, both ways.
@@ -43,21 +43,23 @@ const { device, start, check, until, wait, finish } = require('./online-lib');
 
   // The guest's line dies without a word, with their foot on the gas.
   await late.keyboard.down('ArrowRight'); await wait(300);
+  const line = p => p.evaluate(() => (window.WINCH_GAME.team().seats[2] || {}).id), old = await line(host);
   await late.evaluate(() => window.deaden());
   await wait(1500);
   check(await host.evaluate(() => window.WINCH_GAME.team().seats.every(o => !o.input.gas)), 'a guest who goes silent lets go of the pedals');
-  await until(late, () => /Waiting for the host/.test(document.getElementById('tip').textContent) || window.WINCH_GAME.state() !== 'playing', 'the silent guest isn’t left driving alone', 30000);
+  await until(host, old => { const o = window.WINCH_GAME.team().seats[2]; return !!o && o.id !== old; }, 'the silent guest comes back by themselves, on a new line', 40000, old);
+  await until(late, () => window.WINCH_GAME.state() === 'playing' && window.WINCH_GAME.team().seats.length === 3, 'and is driving again');
 
   // Back to the lobby and off again.
   await host.click('#pause'); await host.click('#pick');
   await until(one, () => window.WINCH_GAME.state() === 'lobby', 'the host picks another trail, and guests come back to the lobby', 8000);
-  await host.click('#trails button >> nth=3'); await host.click('#main');
+  await host.click('#trails button >> nth=3'); await ready(host, [one, late]);
   await until(one, () => window.WINCH_GAME.state() === 'playing' && /Drop/.test(window.WINCH_GAME.sim().trail.name), 'and everyone starts the new one', 8000);
 
   await one.click('#pause'); await one.click('#leave');
   await one.reload();
   check(await one.locator('#main').innerText() === 'Start', 'a guest who leaves really leaves');
-  await host.click('#pause'); await host.click('#leave'); await host.reload();
-  check(await host.locator('#main').innerText() === 'Start', 'and so does the host');
+  await host.click('#pause'); await host.click('#leave'); await host.waitForURL(u => !/games/.test(u.pathname)); await until(late, () => !/games/.test(location.pathname), 'the host leaves, and whoever is left goes along', 15000); await host.click('#group-leave'); await host.reload(); await host.goto(url);
+  await host.waitForTimeout(500); check(!/join/.test(host.url()) && await host.evaluate(() => { const c = document.getElementById('the-code'); return !c || !c.offsetWidth || document.location.pathname === '/index.html'; }), 'and so does the host: ' + host.url());
   await finish();
 })().catch(e => { console.log(e); process.exit(1); });

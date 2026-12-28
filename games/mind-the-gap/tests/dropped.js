@@ -1,15 +1,15 @@
 // Lost messages, dead lines and reloads around the start of a game: node tests/dropped.js. Needs Playwright and `npm install peer`.
 var http = require('http'), fs = require('fs'), path = require('path'), chromium = require('playwright').chromium;
-var root = path.join(__dirname, '..'), bad = 0, TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' }, PORT = 9126;
+var root = path.join(__dirname, '../../..'), bad = 0, TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' }, PORT = +process.env.PEER || 9126;
 function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words); }
 (async function () {
   var web = http.createServer(function (q, r) { var f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); fs.readFile(f, function (e, d) { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); }).listen(0);
-  var url = 'http://localhost:' + web.address().port + '/'; require('peer').PeerServer({ port: PORT, host: '127.0.0.1', path: '/' });
+  var url = 'http://localhost:' + web.address().port + '/games/mind-the-gap/'; require('peer').PeerServer({ port: PORT, host: '127.0.0.1', path: '/' });
   var b = await chromium.launch();
   async function device(at, tablet) {
     var p = await (await b.newContext(tablet ? { viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true } : {})).newPage(); p.on('pageerror', function (e) { bad++; console.log('ERROR', e.stack); });
     await p.addInitScript(function (port) {
-      window.BAD_ROAD_SERVICE = { host: '127.0.0.1', port: port, path: '/', config: { iceServers: [] } };
+      window.CONVOY_ONLINE_SERVICE = { host: '127.0.0.1', port: port, path: '/', config: { iceServers: [] } };
       // `deaden` makes every line open so far go quiet, without either end being told. `lose` drops messages of one type, once each.
       var send = RTCDataChannel.prototype.send, all = [], dead = [], losing = {};
       RTCDataChannel.prototype.send = function (d) { if (all.indexOf(this) < 0) all.push(this); if (dead.indexOf(this) >= 0) return; var t = (/"t":"(\w+)"/.exec(new TextDecoder().decode(d)) || [])[1]; if (losing[t] > 0) { losing[t]--; return; } send.call(this, d); };
@@ -24,15 +24,18 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     var h = await device(); await h.click('#go-online'); await h.click('#host'); await h.waitForFunction(function () { return document.getElementById('the-code').textContent.length === 6; }, null, { timeout: 20000 });
     var g = await device(url + '#join-' + (await h.innerText('#the-code')), true); await g.waitForFunction(IN, null, { timeout: 15000 }); return [h, g];
   }
+  // Every guest says they're ready, and then the host can start.
+  async function ready(host, start, guests) { for (var k = 0; k < guests.length; k++) if ((await guests[k].innerText('#ready')) === 'Ready') await guests[k].click('#ready'); await host.waitForFunction(function (s) { return !document.querySelector(s).disabled; }, start); await host.click(start); }
   async function lost() {
     var p = await party(), h = p[0], g = p[1];
-    await h.evaluate(function () { window.lose('begin', 1); window.lose('round', 1); }); await h.click('#online-start');
+    await h.evaluate(function () { window.lose('begin', 1); window.lose('round', 1); }); await ready(h, '#online-start', [g]);
     await until(g, PICKING, 'the start of the game gets lost, and the tablet still gets in', 6000);
     await h.waitForTimeout(3000); check(await h.evaluate(function () { var k = window.BAD_ROAD.peek(); return k.state !== 'pick' || k.game.here[1] === 1; }), 'the host knows they’re in');
     await h.close(); await g.close();
   }
   async function dead() {
     var p = await party(), h = p[0], g = p[1];
+    await g.click('#ready'); await h.waitForFunction(function () { return !document.getElementById('online-start').disabled; });
     await h.evaluate(function () { window.deaden(); }); await g.evaluate(function () { window.deaden(); });
     await h.click('#online-start'); await until(g, PICKING, 'the line dies in the lobby and the host starts, and the tablet still gets in', 40000);
     check(await h.evaluate(function () { return window.BAD_ROAD.peek().net.seats.join(); }) === 'person,person,computer,off', 'in their own seat');
@@ -40,7 +43,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   }
   async function reload() {
     var p = await party(), h = p[0], g = p[1];
-    await h.click('#online-start'); await until(g, PICKING, 'a normal start');
+    await ready(h, '#online-start', [g]); await until(g, PICKING, 'a normal start');
     await g.reload(); await until(g, PICKING, 'reloading while picking gets you back at once');
     check(await g.evaluate(function () { return window.BAD_ROAD.peek().net.me; }) === 1, 'in the same seat');
     var hurry = function () { window.HURRY = setInterval(function () { var k = window.BAD_ROAD.peek(), g = k.game; if (!g) return; if (k.state === 'pick' || k.state === 'place') g.left = Math.min(g.left, 0.3); if (k.state === 'drive') g.limit = Math.min(g.limit, 1); var n = document.getElementById('next'); if (k.state === 'scores' && window.GO && !n.disabled) n.click(); }, 50); };

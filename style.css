@@ -82,3 +82,23 @@
   h1 { font-size: 4rem; }
   .logo { width: 4.5rem; }
 }
+
+/* Playing together: a code to join with, or the group that's here. It stays in one row where there's room */
+#group { width: 100%; margin-top: 1.5rem; padding: 0.9rem 1.25rem; border-radius: 20px; background: #FBF6EA; box-shadow: 0 0 0 5px var(--night); --room-back: #FBF6EA; --room-on-main: #FBF6EA; }
+#group[hidden] { display: none; }
+#group h2 { font-size: clamp(1.5rem, 1.25rem + 1vw, 1.875rem); font-weight: 800; line-height: 1; }
+#group p { margin-top: 0.35rem; font-size: 1.125rem; line-height: 1.2; }
+#group .room-small { font-size: 1rem; }
+#group-leave { margin-top: 0.6rem; background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); }
+#group-leave[hidden] { display: none; }
+.games .not a { opacity: 0.45; }
+@media (min-width: 761px) {
+  #group { grid-column: 1 / -1; margin-top: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 34rem); gap: 0 2rem; align-items: center; }
+  #group h2, #group-note { grid-column: 1; }
+  #group-box { grid-column: 2; grid-row: 1 / span 3; }
+  #group-leave { justify-self: start; }
+  #group .room-row { justify-content: end; margin-top: 0; }
+  #group .room #crew { justify-content: end; }
+  #group #choose { display: flex; flex-wrap: wrap; justify-content: end; gap: 0.5rem 1rem; }
+  #group #choose .room-small { flex-basis: 100%; max-width: 34rem; margin: 0; text-align: right; }
+}

@@ -73,7 +73,7 @@ const { device, start, check, until, wait, ready, go, finish } = require('./onli
 
   // Another game, then the host goes
   await wait(800); await host.click('#again'); await until(host, () => !document.getElementById('lobby').hidden, 'the host is back with the others'); for (const p of [one, two]) { await p.click('#again'); await ready(p); } await go(host); await until(two, () => BADGES_GAME.state === 'playing' && BADGES_GAME.view.round === 1, 'a second game starts for everyone', 15000);
-  await host.close(); await until(two, () => /lost/.test(document.getElementById('note').textContent), 'guests hear that the host has gone', 30000); await snap(two, 'lost-phone');
+  await host.close(); await until(two, () => document.getElementById('title').textContent === 'Waiting for the host', 'guests wait for a host whose page is gone', 30000); await snap(two, 'lost-phone');
   // Pass and play from the choices on a computer
   const pair = await device('keyboard'); await pair.click('#together'); await pair.click('#here'); await pair.click('#two'); await until(pair, () => BADGES_GAME.state === 'pass', 'the choices offer passing one screen around');
   await finish();

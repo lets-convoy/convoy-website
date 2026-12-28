@@ -5,14 +5,14 @@ var root = path.join(__dirname, '../../../..'), out = process.argv[2], real = !!
 function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words); }
 (async function () {
   var web = http.createServer(function (q, r) { var f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); fs.readFile(f, function (e, d) { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); }).listen(0);
-  var url = 'http://localhost:' + web.address().port + '/games/trail-crew/long/', port = 9148;
+  var url = 'http://localhost:' + web.address().port + '/games/trail-crew/long/', port = +process.env.PEER || 9148;
   if (!real) require('peer').PeerServer({ port: port, host: '127.0.0.1', path: '/' });
   var b = await chromium.launch({ proxy: real && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } : undefined, args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
   async function device(name, phone, at) {
     var c = await b.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1000, height: 640 }, hasTouch: !!phone, isMobile: !!phone }), p = await c.newPage();
     p.on('pageerror', function (e) { bad++; console.log('ERROR', name, e.stack); });
     p.on('console', function (m) { if (/skipped/.test(m.text())) { bad++; console.log('MESSAGE', name, m.text()); } });
-    if (!real) await p.addInitScript(function (port) { window.CREW_SERVICE = window.BAD_ROAD_SERVICE = { host: '127.0.0.1', port: port, path: '/', config: { iceServers: [] } }; }, port);
+    if (!real) await p.addInitScript(function (port) { window.CONVOY_ONLINE_SERVICE = { host: '127.0.0.1', port: port, path: '/', config: { iceServers: [] } }; }, port);
     await p.goto(at || url); return p;
   }
   async function until(what, f, ms) { for (var end = Date.now() + (ms || 15000); Date.now() < end;) { try { if (await f()) { console.log('ok   ' + what); return true; } } catch (e) {} await new Promise(function (r) { setTimeout(r, 60); }); } check(false, 'timed out: ' + what); return false; }
@@ -37,6 +37,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     await until(level + ': the other player is taken into the same game', async function () {
       return await other.locator('#visit iframe').count() === 1 && (await peek(other, function () { var n = BAD_ROAD.peek().net; return !!n && !n.host && n.me > 0; })) && (await peek(starter, function () { return Object.keys(BAD_ROAD.peek().net.ids).length === 1; }));
     }, 30000);
+    await peek(other, function () { document.getElementById('ready').click(); }); await until(level + ': they’re ready', function () { return peek(starter, function () { return !document.getElementById('online-start').disabled; }); });
     await peek(starter, function () { document.getElementById('online-start').click(); });
     await until(level + ': both are playing it', async function () { return (await peek(starter, function () { return !!BAD_ROAD.peek().game; })) && (await peek(other, function () { return !!BAD_ROAD.peek().game; })); });
     await snap(starter, level + '-starter'); await snap(other, level + '-joined');

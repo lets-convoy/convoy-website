@@ -11,13 +11,20 @@
 <link rel="stylesheet" href="assets/travel.css">
 <script src="assets/travel.js"></script>
 <link rel="stylesheet" href="assets/base.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="assets/together.css?v=1">
+<link rel="stylesheet" href="style.css?v=1">
 <link rel="expect" href="#ready" blocking="render">
 </head>
 <body>
 <main>
   <div class="words">
     <h1>Convoy</h1>
+    <section id="group" aria-labelledby="group-title" hidden>
+      <h2 id="group-title">Play together</h2>
+      <p id="group-note" role="status"></p>
+      <div id="group-box"></div>
+      <button id="group-leave" type="button" hidden>Leave group</button>
+    </section>
     <ul id="games" class="games" aria-label="Games"></ul>
     <noscript><a class="button" href="games/convoy/index.html">Play Convoy</a></noscript>
     <nav class="links"><a id="scores-link" href="scores.html" hidden>High scores</a><a href="privacy.html">Privacy</a></nav>
@@ -27,9 +34,11 @@
 <script src="assets/stats.js"></script>
 <script src="assets/server.js"></script>
 <script src="assets/scores.js"></script>
-<script src="games.js"></script>
+<script src="assets/end.js"></script>
+<script src="assets/together.js?v=1"></script>
+<script src="games.js?v=1"></script>
 <script src="assets/pad.js"></script>
-<script src="portal.js"></script>
+<script src="portal.js?v=1"></script>
 <i id="ready" hidden></i><!-- The first look waits for the cards, so a game has one to shrink back into. -->
 <script src="assets/scene.js"></script>
 <script src="assets/offline.js"></script>
