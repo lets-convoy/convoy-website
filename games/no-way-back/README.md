@@ -30,7 +30,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - Boost is fast and heats the engine. Overheat it and there's no boost for 6 seconds, but the truck drives as fast as ever
 - Close behind another truck you go 7% faster, and cool faster
 - Hitting a rock, falling in a hole or going over the edge costs about 3 seconds, and the road behind doesn't wait
-- Honking moves elk
+- Honking moves elk. They stand, look up, walk or trot off, and stay on ground they could stand on
 - On Cottonwood Creek, four side-by-sides drive back and forth across the road, about 1,200 m in. Clip one for a small boost: no heat, and the rough doesn't slow you for a moment. Only people can clip them: rivals drive on through, or the ones in front would take them all. A knocked-over one is back 4 seconds later. Online, each device knocks over its own
 - Bridges have rails that a truck can go through. Canyon walls and snow sheds only slow you down
 - Rivers have a pale, shallow side and a dark, deep one. The deep side pulls you along and gets you stuck if you go too slowly. Swinging the wheel from side to side rocks you free, a push from behind does too, and it lets go by itself after a few seconds. Boosting through is quickest of all
@@ -124,6 +124,7 @@ Four new stages for every date, the same for everyone. The day changes at midnig
 - The score is the time for all four stages. If the road catches you on any of them, there's no time
 - The vehicle is picked before each try and kept for all four stages
 - Each date has a table of its own, `no-way-back-daily-2027-01-15`, which shows the vehicle and which try it was
+- From the second try on, a pale truck drives your best run of that day beside you. It's only a picture: nothing can hit it, and it fades as you catch it. After each stage, a line says how you did against it. The browser keeps the last seven days' runs, and nothing is sent. `ghost()` in `game.js` plays it back. Friends' races have none
 - Past days, back to the first, can be raced as often as you like and keep your own best. `?day=2027-01-15` opens one, and it's in the shared link. A date that isn't there opens today
 - Friends, online or on one keyboard, can race a day once the host has reached its results or used all three tries. Those races use no tries and go on no table. Guests don't need to have raced it
 - Online, only the date is sent, and everyone builds the roads from it
@@ -132,7 +133,7 @@ Four new stages for every date, the same for everyone. The day changes at midnig
 
 ## The vehicles
 
-Pick any vehicle in any of eight colors. Rivals drive the others, and never share your color.
+Pick any vehicle in any of eight colors and five finishes: matte, gloss, metallic, brushed and muddy. A finish is only for looks. Rivals drive the others, and never share your color.
 
 | | Good | Bad |
 | --- | --- | --- |
@@ -166,6 +167,7 @@ Speeds are in mph, and distances in feet and miles. The Units button on the star
 ## What you see and feel
 
 - **Shadows** are flat dark patches: one under every truck and thing in the road, laid fresh each frame by `draw.js`, and one under each tree and rock, built into the ground by `land.js`. A truck's shrinks as it jumps.
+- **Textures** on the ground, rock and trucks are painted detail over the poster colors. Kinds of ground mix where they meet, and ruts, rocks and water fade in and out over several meters. [Shared files](../../docs/shared-files.md#driving-in-3d) explains them, and [`textures-credits.md`](../../assets/3d/textures/textures-credits.md) says where they came from.
 - **Tire tracks** stay in snow, sand and mud until the road under them falls. `SOFT` in `draw.js` has their colors.
 - **Speed lines** run along the edges of the view while boosting.
 - **Sides:** the nearest rival's engine, and other trucks' horns and crashes, come from the side they're on. With two people on one screen, everything stays in the middle.
@@ -203,6 +205,7 @@ With less motion set, there are no speed lines, shaking or buzzing.
 - `canyon.js [days]`: canyon walls face the road and nothing shows through them, on every stage and a year of daily ones (20 seconds)
 - `edges.js [days] [first day]`: the country never looks hollow. Its ground stops 130 m from the road, and must go down to a valley before that, on every stage and 20 daily ones (30 seconds)
 - `models.js`, `sound.js`: every model is solid and faces the right way, and every sound plays and stops
+- `elk.js`: elk keep their feet on the ground and never walk off a cliff
 - `feel.js`: shadows, tire tracks, speed lines, a shaking controller and a buzzing phone (15 seconds)
 - `picture.js`: makes the front page's `picture.png` from real play
 
