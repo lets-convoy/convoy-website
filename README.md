@@ -106,7 +106,7 @@ Shared files save each game from writing these again: `assets/together.js` for h
 
 ## Playing offline
 
-`sw.js` keeps a copy of each page you open and its files. The internet always comes first, so there's nothing to update or clear when the site changes. Every page loads `assets/offline.js`, last. Name anything a game loads later, such as the sounds, in its `data-keep`. It's off on localhost. `node assets/tests/offline.js` opens every game, takes the website away and plays them again.
+`sw.js` keeps a copy of each page you open and its files. The internet always comes first, so there's nothing to update or clear when the site changes. Every page loads `assets/offline.js`, last. Name anything a game loads later, such as the sounds, in its `data-keep`, with spaces between them. It's off on localhost. `node assets/tests/offline.js` opens every game, takes the website away and plays them again.
 
 ## Counting visits
 
