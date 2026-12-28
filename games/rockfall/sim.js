@@ -38,13 +38,15 @@ window.ROCKFALL = (function () {
 
   var DT = 1 / 60, G = 9.8;
   // Their ovals: how much wider than a group's swing, and how far up and down the hill
-  var OVAL = { wider: 4, deep: 8 };
+  var OVAL = { wider: 7, deep: 17 };
   // aim: as far either side of straight down as you can point, in radians. After wait seconds it goes by itself
   var AIM = { most: 0.55, turn: 0.45, wait: 30 };
-  var BALL = { r: 3.8, speed: 34 };
+  // It's far heavier than anything it meets: heft is how many times the weight of a loose rock its size. keep: the speed it
+  // holds on to going through a side by side, or a tree. most: its top speed, over the loose rocks'
+  var BALL = { r: 3.8, speed: 44, heft: 6, keep: 0.995, most: 60 };
   // Once it's rolling you can lean your own boulder across the hill. across: the speed it works up to sideways, and quick: how fast.
   // most: nor faster than this, so it can be steered. least: it never rolls downhill slower than this until it's at the bottom, so there's always something to steer
-  var STEER = { across: 24, quick: 5, least: 18, most: 30 };
+  var STEER = { across: 30, quick: 2.8, least: 27, most: 42 };
   // Every rock that's moving, yours too. pull: how much of gravity the slope gives it. flat: what slows one that's run out.
   // wake: how fast a hit has to be to start one, and kick: the least speed it starts with. That's what makes an avalanche
   var ROCK = { pull: 0.75, flat: 14, wake: 6, kick: 19, spring: 0.6, hurt: 6, most: 44, fall: 24, };
@@ -61,9 +63,8 @@ window.ROCKFALL = (function () {
   var FUEL = { fuse: 0.7, reach: 13, speed: 17 };
   var TANK = { r: 2.2, reach: 20, speed: 21, worth: 30000 };
   var CRASH = { wide: 4.2, springy: 0.75, grip: 7, hard: 7, fresh: 1.0, links: 3 };
-  // Side by sides run nose to tail: hit one and it goes right down the line
-  var LINE = { gap: 6.8, lane: 2.8, next: 0.09, reach: 10.5, sweep: 500000 };
-  var FUEL = { fuse: 0.7, reach: 13, speed: 17 };
+  // gap: how far apart a group drives. Each is only wrecked by what touches it, like a pin
+  var LINE = { gap: 10, sweep: 500000 };
   var COMBO = { time: 2.5, step: 0.2, most: 4 };
   // A tree goes over when a rock hits it, and takes out what's under it. A crag doesn't move
   var TREE = { r: 1.6, keep: 0.93, nudge: 3, tall: 10 }, CRAG = { r: 4.5, spring: 0.7 };
@@ -189,7 +190,7 @@ window.ROCKFALL = (function () {
     [map.camp, map.secret].forEach(function (c) { var pts = [], cx = river(id, c[1]) + c[0]; for (var i = 0; i <= 24; i++) { var a = i / 24 * Math.PI * 2; pts.push([cx + cos(a) * ringSize(c[2]), c[1] + sin(a) * ringSize(c[2])]); } out.push(path(pts)); });
     return out;
   }
-  function ringSize(n) { return n * 7 / (Math.PI * 2); }
+  function ringSize(n) { return n * LINE.gap / (Math.PI * 2); }
 
   // ---------- A go ----------
 
@@ -248,7 +249,7 @@ window.ROCKFALL = (function () {
   function race(s, front) {
     s.crew.forEach(function (c) {
       var want = Math.max(BOTTOM - 40 + c.k * 11, front - 8 - (2 - c.k) * 13);
-      c.speed = Math.max(0, Math.min(46, c.speed + (Math.min(46, (c.z - want) * 2) - c.speed) * 2 * DT));
+      c.speed = Math.max(0, Math.min(62, c.speed + (Math.min(62, (c.z - want) * 2) - c.speed) * 2 * DT));
       if (c.speed > 0.2) truck(s, c, c.z - c.speed * DT);
     });
   }
@@ -265,7 +266,6 @@ window.ROCKFALL = (function () {
     // The one you sent counts triple
     var worth = Math.round(KINDS[c.kind].value * (by === 'boulder' ? 3 : 1) * multiplier(s.combo) / 100) * 100; s.score += worth;
     if (c.kind === 'hauler') s.fuses.push({ t: FUEL.fuse, car: c });
-    s.fuses.push({ t: LINE.next, line: c, at: { x: c.x, z: c.z } });
     if (!c.group.hit) {
       c.group.hit = true;
       if (c.group.secret) { s.found = true; s.events.push({ type: 'secret', x: c.x, y: c.y, z: c.z }); }
@@ -285,7 +285,7 @@ window.ROCKFALL = (function () {
   function wake(s, p, vx, vz) {
     if (p.state === 'sit') { p.age = 0; s.events.push({ type: 'loose', x: p.x, y: p.y, z: p.z }); }
     p.state = 'roll'; p.vx = vx; p.vz = vz;
-    var sp = hypot(vx, vz); if (sp > ROCK.most) { p.vx *= ROCK.most / sp; p.vz *= ROCK.most / sp; }
+    var sp = hypot(vx, vz), most = p.ball ? BALL.most : ROCK.most; if (sp > most) { p.vx *= most / sp; p.vz *= most / sp; }
   }
   function ignite(s, p) {
     if (p.state !== 'sit') return;
@@ -300,7 +300,7 @@ window.ROCKFALL = (function () {
       slope(g, p.x, p.z, tilt); p.vx -= tilt.x * G * ROCK.pull * DT; p.vz -= tilt.z * G * ROCK.pull * DT;
       sp = hypot(p.vx, p.vz);
       // It runs out at the bottom, and nothing rolls for ever
-      var slow = (p.z < BOTTOM || p.age > MAPS[s.map].life[p.ball ? 1 : 0] ? ROCK.flat : MAPS[s.map].drag) * DT, k = sp > slow ? (sp - slow) / sp : 0, top = sp * k > ROCK.most ? ROCK.most / (sp * k) : 1;
+      var slow = (p.z < BOTTOM || p.age > MAPS[s.map].life[p.ball ? 1 : 0] ? ROCK.flat : MAPS[s.map].drag) * DT, k = sp > slow ? (sp - slow) / sp : 0, most = p.ball ? BALL.most : ROCK.most, top = sp * k > most ? most / (sp * k) : 1;
       p.vx *= k * top; p.vz *= k * top; sp *= k * top;
     }
     var off = p.x - river(s.map, p.z);
@@ -329,7 +329,8 @@ window.ROCKFALL = (function () {
         return;
       }
       if (sp < 6) return;
-      t.down = true; p.vx = p.vx * TREE.keep + nx * TREE.nudge; p.vz = p.vz * TREE.keep + nz * TREE.nudge;
+      var held = p.ball ? BALL.keep : TREE.keep, nudge = p.ball ? TREE.nudge / BALL.heft : TREE.nudge;
+      t.down = true; p.vx = p.vx * held + nx * nudge; p.vz = p.vz * held + nz * nudge;
       var fx = p.vx / (sp || 1), fz = p.vz / (sp || 1);
       s.events.push({ type: 'crack', x: t.x, y: t.y, z: t.z, way: atan2(fx, -fz) });
       // Down it goes, onto whatever's there
@@ -346,20 +347,20 @@ window.ROCKFALL = (function () {
       var dx = c.x - p.x, dz = c.z - p.z, reach = p.r + 2; if (dx * dx + dz * dz > reach * reach || Math.abs(c.y + 1 - p.y) > p.r + 2) return;
       var d = hypot(dx, dz) || 1, nx = dx / d, nz = dz / d, into = p.vx * nx + p.vz * nz;
       if (sp > ROCK.hurt && (c.state === 'drive' || into > 4)) {
-        wreck(s, c, p.vx * 0.8 + nx * 9, 4 + sp * 0.08, p.vz * 0.8 + nz * 9, 1, p.ball ? 'boulder' : 'rock');
-        var keep = p.ball ? 0.97 : 0.92; p.vx *= keep; p.vz *= keep;
+        wreck(s, c, p.vx * 0.7 + nx * 12, 4 + sp * 0.08, p.vz * 0.7 + nz * 12, 1, p.ball ? 'boulder' : 'rock');
+        var keep = p.ball ? BALL.keep : 0.92; p.vx *= keep; p.vz *= keep;
       } else if (c.state === 'drive') wreck(s, c, nx * 7, 3, nz * 7, 2, 'pileup');
     });
 
     // Each other
-    var mass = p.r * p.r * p.r;
+    var weigh = function (q) { return q.r * q.r * q.r * (q.ball ? BALL.heft : 1); }, mass = weigh(p);
     rocks.forEach(function (q) {
       if (q === p || q.state === 'gone') return;
       var dx = q.x - p.x, dz = q.z - p.z, near = p.r + q.r; if (Math.abs(dx) > near || Math.abs(dz) > near || Math.abs(q.y - p.y) > near) return;
       var d = hypot(dx, dz) || 0.01; if (d > near) return;
       if (q.type === 'tank') { if (sp > 3) ignite(s, q); return; }
       var nx = dx / d, nz = dz / d, into = (p.vx - q.vx) * nx + (p.vz - q.vz) * nz; if (into <= 0.5) return;
-      var other = q.r * q.r * q.r, j = (1 + ROCK.spring) * into / (1 / mass + 1 / other);
+      var other = weigh(q), j = (1 + ROCK.spring) * into / (1 / mass + 1 / other);
       p.vx -= nx * j / mass; p.vz -= nz * j / mass;
       if (q.state === 'sit') {
         if (into < ROCK.wake) return;
@@ -375,7 +376,7 @@ window.ROCKFALL = (function () {
       var dx = p.x - c.x, dz = p.z - c.z, near = p.r + 4; if (Math.abs(dx) > near || Math.abs(dz) > near) return;
       var d = hypot(dx, dz) || 0.01; if (d > near) return;
       var nx = dx / d, nz = dz / d, into = -(p.vx * nx + p.vz * nz); p.x = c.x + nx * near; p.z = c.z + nz * near;
-      if (into > 0) { p.vx += nx * into * 1.5; p.vz += nz * into * 1.5; }
+      var bounce = p.ball ? 1.1 : 1.5; if (into > 0) { p.vx += nx * into * bounce; p.vz += nz * into * bounce; }
     });
 
     if (sp < 1.5 && !p.air && p.age > 0.5 && !(p.ball && p.z > BOTTOM)) { p.state = 'sit'; p.vx = p.vy = p.vz = 0; if (p.ball) { p.resting = true; s.events.push({ type: 'stop' }); } }
@@ -400,20 +401,13 @@ window.ROCKFALL = (function () {
     s.props.concat(s.ball).forEach(function (p) {
       if (p.state === 'gone') return;
       var dx = p.x - x, dz = p.z - z, d = hypot(dx, dz); if (d > reach) return;
-      if (p.type === 'tank') ignite(s, p); else wake(s, p, p.vx + dx / (d || 1) * speed, p.vz + dz / (d || 1) * speed);
+      var push = p.ball ? speed / BALL.heft : speed;
+      if (p.type === 'tank') ignite(s, p); else wake(s, p, p.vx + dx / (d || 1) * push, p.vz + dz / (d || 1) * push);
     });
     s.cars.forEach(function (c) {
       if (c === but || c.state === 'gone') return;
       var dx = c.x - x, dz = c.z - z, d = hypot(dx, dz); if (d > reach) return;
       var k = speed * (1 - d / reach * 0.45) / (d || 1); wreck(s, c, dx * k, 7, dz * k, 1, 'blast');
-    });
-  }
-
-  function domino(s, c, at) {
-    c.group.cars.forEach(function (n) {
-      if (n === c || n.state !== 'drive') return;
-      var dx = n.x - at.x, dz = n.z - at.z, d = hypot(dx, dz); if (d > LINE.reach) return;
-      wreck(s, n, dx / (d || 1) * 9 + c.vx * 0.3, 3.5 + (n.i % 3), dz / (d || 1) * 9 + (n.i % 2 ? 5 : -5), 1, 'domino');
     });
   }
 
@@ -484,7 +478,6 @@ window.ROCKFALL = (function () {
     for (i = s.fuses.length - 1; i >= 0; i--) {
       var f = s.fuses[i]; if ((f.t -= DT) > 0) continue;
       s.fuses.splice(i, 1);
-      if (f.line) { domino(s, f.line, f.at); continue; }
       var at = f.car || f.tank; s.events.push({ type: 'blast', x: at.x, y: at.y, z: at.z, big: !!f.tank });
       if (f.tank) blast(s, at.x, at.z, TANK.reach, TANK.speed);
       else { shove(at, at.vx, 10, at.vz); blast(s, at.x, at.z, FUEL.reach, FUEL.speed, at); }

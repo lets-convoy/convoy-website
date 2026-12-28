@@ -50,7 +50,7 @@ function hunter(slow, rough, seed, all) {
     let need = null;
     for (const c of next.cars) {
       if (c.state !== 'drive') continue;
-      const when = Math.max(0.25, (b.z - c.z) / Math.max(12, -b.vz)), there = ahead(s, c, when), lean = (there.x + miss - b.x) / when / SIM.STEER.across;
+      const when = Math.max(0.25, (b.z - c.z) / Math.max(12, -b.vz)), there = ahead(s, c, when), lag = 1 / SIM.STEER.quick, lean = (there.x + miss - b.x - b.vx * lag) / Math.max(0.3, when - lag * 0.6) / SIM.STEER.across; // It's heavy, so allow for the way it's already going
       if (b.z > there.z && (need === null || Math.abs(lean) < Math.abs(need))) need = lean;
     }
     return (held = Math.max(-1, Math.min(1, (need || 0) * 1.3)));
