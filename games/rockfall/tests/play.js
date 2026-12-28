@@ -33,7 +33,7 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     await fits('the start', ['again']); await shot('menu');
     await tap('again'); await p.waitForTimeout(400);
     // The flyover shows the way first, and a tap skips it
-    check(await p.evaluate(() => ROCKFALL_GAME.state === 'preview' && document.querySelectorAll('.mark').length === 12), name + ': it starts with a flyover');
+    check(await p.evaluate(() => ROCKFALL_GAME.state === 'preview' && document.querySelectorAll('.mark').length === 11), name + ': it starts with a flyover');
     await fits('the flyover', ['mute']); await shot('flyover'); await p.waitForTimeout(100);
     if (touch) await p.locator('#view').dispatchEvent('pointerdown', { pointerId: 5 }); else await p.keyboard.press('Space');
     await p.waitForTimeout(250); check(await p.evaluate(() => ROCKFALL_GAME.state === 'playing' && ROCKFALL_GAME.sim.rt === 0), name + ': and skips to the start');
@@ -43,7 +43,7 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     if (touch) { await p.locator('#t-right').dispatchEvent('pointerdown', { pointerId: 7 }); await p.waitForTimeout(500); await p.locator('#t-right').dispatchEvent('pointerup', { pointerId: 7 }); await p.locator('#t-go').dispatchEvent('pointerdown', { pointerId: 8 }); }
     else { await p.keyboard.down('KeyD'); await p.waitForTimeout(500); await p.keyboard.up('KeyD'); await p.keyboard.press('Space'); }
     await p.waitForTimeout(600);
-    check(await p.evaluate(x0 => ROCKFALL_GAME.sim.ball.x > x0 + 1 && ROCKFALL_GAME.sim.phase === 'roll' && ROCKFALL_GAME.sim.ball.ledge, x0), name + ': leaning moves it, and it lets go');
+    check(await p.evaluate(x0 => ROCKFALL_GAME.sim.ball.x > x0 + 1 && ROCKFALL_GAME.sim.phase === 'roll' && ROCKFALL_GAME.sim.ball.vz < -10, x0), name + ': leaning moves it, and it lets go');
     // Off the lip, and slam with the same button
     await p.evaluate(() => { const s = ROCKFALL_GAME.sim; for (let i = 0; i < 1800 && !s.leap; i++) ROCKFALL_GAME.step(1); ROCKFALL_GAME.step(30); });
     if (touch) await p.locator('#t-go').dispatchEvent('pointerdown', { pointerId: 6 }); else await p.keyboard.press('Space');
