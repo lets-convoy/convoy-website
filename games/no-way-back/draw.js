@@ -162,7 +162,7 @@ window.HOT_DRAW = (function () {
         // Between canyon walls there's only room for small bend signs, right at the edge
         road.at(g.s, at); var narrow = g.what === 'chevron' && road.walled(g.s) === 1, side = narrow ? Math.sign(g.x) * (at.w + 0.15) : g.x, x = at.x + Math.cos(at.th) * side, z = at.z + Math.sin(at.th) * side; if (!shows(c, x, at.y, z, 4)) return;
         var kind = SIM.THINGS[g.what], y = at.y - (Math.abs(side) > at.w + 0.6 ? 0.3 : 0), yaw = at.th + (g.turn || 0), pitch = 0, roll = 0;
-        if (g.what === 'utv') yaw += 0.9; // Parked side on, so you can see what it is
+        if (kind.drives) yaw += (g.face || 0) * Math.PI / 2; // Side on as it crosses, so you can see what it is
         if (kind.alive) { yaw = at.th + (g.way > 0 ? 0 : Math.PI); if (g.gone) y += Math.abs(Math.sin(time * 11)) * 0.25; }
         else if (out) { x += Math.sin(at.th) * out * 9 + Math.cos(at.th) * g.way * out * 5; z += -Math.cos(at.th) * out * 9 + Math.sin(at.th) * g.way * out * 5; y += Math.max(-0.2, out * 6 - out * out * 7); roll = -g.way * out * 5; pitch = -out * 3; }
         list.push({ mesh: solid(g.left ? lefty() : MODELS.thing(g.what === 'utv' ? ['utv', 'utvred', 'utvblue'][g.i % 3] : g.what)), at: narrow ? M.mul(M.pose(x, y, z, yaw, pitch, roll), scale(0.6)) : M.pose(x, y, z, yaw, pitch, roll) });

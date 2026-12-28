@@ -306,7 +306,7 @@
   var TIPS = {
     start: ['Hold W to drive. A and D steer', 'Slide your left thumb to steer. The gas is automatic'], boost: ['Straight road! Hold Space to boost', 'Straight road! Hold Boost'], hot: ['Too hot to boost. It’ll cool while you drive'],
     front: ['The road’s breaking up behind you. Don’t let it catch you'], fall: ['Cracks mean half the road is going. Get to the other side'], tow: ['Tucked in behind someone, you go faster. Then pull out and pass'],
-    elk: ['Elk! Press H to honk', 'Elk! Tap Honk'], water: ['Fords slow you down, but cool your engine'], roll: ['Back on the road. Mind what’s behind you'], river: ['Dark water is deep. Keep to the pale side'], stuck: ['Swing the wheel from side to side to rock free', 'Slide your thumb left and right to rock free'], jump: ['Red flags mean the road stops for a bit. Fly over it'], short: ['Too slow for that one. Boost up the ramp'], utv: ['Side-by-sides off the trail! Clip one for a boost'],
+    elk: ['Elk! Press H to honk', 'Elk! Tap Honk'], water: ['Fords slow you down, but cool your engine'], roll: ['Back on the road. Mind what’s behind you'], river: ['Dark water is deep. Keep to the pale side'], stuck: ['Swing the wheel from side to side to rock free', 'Slide your thumb left and right to rock free'], jump: ['Red flags mean the road stops for a bit. Fly over it'], short: ['Too slow for that one. Boost up the ramp'], utv: ['Side-by-sides crossing! Clip one for a boost'],
     up: ['Get a run at steep hills, and boost up them'], down: ['It runs away with you downhill. Brake early'], two: ['Left: W A S D, Space to boost. Right: arrows, Enter to boost']
   };
   function tip(name) { if (told[name]) return; told[name] = true; tips.push(name); if (tips.length > 3) tips.splice(1, 1); }

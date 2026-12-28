@@ -7,8 +7,8 @@ window.HOT_SIM = (function () {
   // ---------- Tuning ----------
 
   // Things on the road. r: how big. stop: hitting it fast rolls the truck. Otherwise it's knocked over, and costs a little speed.
-  // boost: a side-by-side parked off the trail. Knocking it over gives speed instead.
-  var THINGS = { rock: { r: 0.95, stop: true }, log: { r: 0.7, long: 2, stop: true }, elk: { r: 1, stop: true, alive: true }, hay: { r: 0.8 }, cone: { r: 0.4 }, post: { r: 0.3 }, chevron: { r: 0.6 }, utv: { r: 1.1, boost: true } };
+  // boost: a side-by-side. Knocking it over gives speed instead. drives: back and forth across the road, and back again a moment after it's knocked over.
+  var THINGS = { rock: { r: 0.95, stop: true }, log: { r: 0.7, long: 2, stop: true }, elk: { r: 1, stop: true, alive: true }, hay: { r: 0.8 }, cone: { r: 0.4 }, post: { r: 0.3 }, chevron: { r: 0.6 }, utv: { r: 1.1, long: 1.4, boost: true, drives: true } };
   var HARD = 13;          // faster than this into something solid, and it rolls
   var CLIP = 0.55;        // metres of overlap that only count as a scrape
   var ROLL = 2.6, SAFE = 2; // seconds rolling, and seconds nothing can hurt it after
@@ -137,10 +137,16 @@ window.HOT_SIM = (function () {
     return this.trucks.some(function (o) { var d = o.s - t.s; return o !== t && !o.out && d > TOW.near && d < TOW.far && Math.abs(o.x - t.x) < 1.8 && !o.down; });
   };
 
-  // Elk wander about on the road until someone honks. Where they are depends only on the clock, so every screen agrees.
+  // Elk wander about on the road until someone honks, and side-by-sides drive from one side of the trail to the other.
+  // Where they are depends only on the clock, so every screen agrees.
   P.animals = function () {
-    var time = this.time;
+    var time = this.time, road = this.road;
     this.things.forEach(function (o) {
+      if (THINGS[o.what].drives) {
+        if (o.gone && time < o.gone) return; o.gone = 0;
+        var b = time * 0.8 + o.i * 1.9; o.x = Math.sin(b) * road.get('w', o.s) * 1.05; o.face = clamp(Math.cos(b) * 3, -1, 1); // It swings round at each side
+        return;
+      }
       if (!THINGS[o.what].alive) return;
       if (o.gone) { o.x += o.way * 7 * STEP; return; }
       var a = time * 0.35 + o.i * 2.1; o.x = o.x0 + Math.sin(a) * 2.2; o.way = Math.cos(a) < 0 ? -1 : 1;
@@ -156,6 +162,7 @@ window.HOT_SIM = (function () {
         var o = self.things[n], A = THINGS[o.what]; if (o.s < t.s - 6) continue; if (o.s > t.s + 6) break;
         if (o.gone) continue;
         var ds = Math.abs(o.s - t.s) - 1.9, dx = Math.abs(o.x - t.x) - 0.85 - (A.long || A.r); if (ds > (A.long ? 0.4 : A.r) || dx > 0) continue;
+        if (A.boost && t.driver < 0) continue; // Only people can clip one, or the rivals out in front would take them all
         if (A.boost) { o.gone = self.time + 4; o.way = Math.sign(o.x - t.x) || 1; DRIVE.kick(t); t.bump = 0.6; self.tell('kick', { truck: t.i, thing: n }); continue; }
         if (!A.stop) { o.gone = self.time + 4; o.way = Math.sign(o.x - t.x) || 1; t.v *= 0.9; t.bump = 0.5; self.tell('knock', { truck: t.i, thing: n }); continue; }
         if (t.safe > 0) continue;
