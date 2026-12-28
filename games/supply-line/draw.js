@@ -240,6 +240,9 @@ window.SUPPLY_DRAW = (function () {
   ART['in-steel'] = function () { shed('#6F8894', 'steel'); };
   ART['in-plank'] = function () { shed('#D6962F', 'plank'); };
   ART['in-glass'] = function () { shed('#5FA6A5', 'glass'); };
+  ART['in-engine'] = function () { shed('#4F7F86', 'engine'); };
+  ART['in-brick'] = function () { shed('#C4633C', 'brick'); };
+  ART['in-bread'] = function () { shed('#B5793A', 'bread'); };
   // One map's part of the railway: the bed, the rails, then a platform and the train.
   ART.rail = function (done) {
     var f = Math.min(1, done * 2), g = Math.max(0, done * 2 - 1), n;

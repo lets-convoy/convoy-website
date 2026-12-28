@@ -230,7 +230,7 @@
   var run = null, photo = null;
   // The grand project is done. That is the win, and the map can still grow.
   function finish() {
-    if (online()) { say(region.grand.won, 'Every truck goes faster now, and there is more land to build on.', 8); visit(); return; }
+    if (online()) { say(region.grand.won, 'Every truck goes faster now, and there is more land to build on.' + (region.near ? ' Keep trading until your neighbors finish too.' : ''), 8); visit(); return; }
     stats('end', 'won');
     state = 'over'; endedAt = performance.now(); SOUND.quiet(); picked = stroke = null; hover = -1; noteFor = 0; info();
     unseen = true;
@@ -483,7 +483,7 @@
     if (picked && !picked.truck) {
       var j = jams.filter(function (j) { return j.cell === c; })[0] || s.jams().filter(function (j) { return j.cell === c; })[0];
       if (s.buildings[c]) { title = nameOf(c); words = j && j.why === 'gate' && j.count > 2 ? reason(j) : status(c) + working(c); rows = s.options(c).filter(function (o) { return !s.buildings[o.to].order || o.trucks || o.road; }).sort(function (a, b) { return (b.to === s.site) - (a.to === s.site); }); if (!rows.length && KINDS[s.buildings[c].kind].makes) words += ' Nothing takes ' + GOODS[KINDS[s.buildings[c].kind].makes].name.toLowerCase() + ' yet.'; }
-      else if (s.spot(c)) { title = SPOTS[s.spot(c)].name; builds = s.choices(c); words = s.spot(c) === 'site' ? later(c) : builds.length ? (s.rich(c) && KINDS[builds[0]].makes === s.rich(c) ? 'Good land for it, so it works faster here:' : 'Build here:') : { rock: 'Stone, once the ' + job().thing + ' needs it.', seam: 'Ore, once something needs steel.', dune: 'Sand, once something needs glass.', clay: 'Clay, once something needs brick.', field: 'Wheat, once something needs bread.' }[s.spot(c)] || ''; }
+      else if (s.spot(c)) { title = SPOTS[s.spot(c)].name; builds = s.choices(c); words = s.spot(c) === 'site' ? later(c) : builds.length ? (s.rich(c) && KINDS[builds[0]].makes === s.rich(c) ? 'Good land for it, so it works faster here:' : 'Build here:') : { rock: 'Stone, once the ' + job().thing + ' needs it.', seam: 'Ore, once something needs steel.', dune: 'Sand, once something needs glass.', clay: 'Clay, once something needs brick.', field: 'Wheat, once something needs bread.', depot: 'A depot goes up here later.' }[s.spot(c)] || ''; }
       else if (s.water(c)) {
         title = 'Water'; plan = s.canBridge() && s.crossing(c);
         words = !s.canBridge() ? 'Finish a bridge for the map first. After that you can build your own.' : plan ? 'A bridge fits here. It takes ' + cost(s.price()) + ', brought by truck.' : 'Too wide for a bridge here. It can cross 3 tiles of water, straight from bank to bank.';
@@ -667,7 +667,7 @@
         up = e.trucks || 0; if (done) return;
         changed(); newsAt = 2.4;
       }
-      else if (e.type === 'traded' || e.type === 'rail') TEAM.news(e);
+      else if (e.type === 'traded' || e.type === 'rail' || e.type === 'depots' || e.type === 'finale') TEAM.news(e);
       else if (e.type === 'won') {
         wonAt = 4.5; changed(); store();
       }
