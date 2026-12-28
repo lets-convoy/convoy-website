@@ -4,6 +4,7 @@
 //     level: function () { return 1; },      // how much music right now: 1 while playing, about 0.5 between rounds, 0 when paused or on the start screen
 //     muted: SOUND.muted, mute: toggleSound, // the game's own mute
 //     pause: pause,                          // V pauses the game, then opens the window
+//     off: function () { return false; },   // optional: true while the player has other music on, so none plays at all
 //     pace: function () { return 1; },       // optional: how fast to play it, about 0.95 to 1.2. The notes stay the same
 //     hurry: function () { return false; }   // optional: true while time is nearly up, for a game with a `hurry` track
 //   })
@@ -100,7 +101,7 @@ window.CONVOY_MUSIC = (function () {
   ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (n) { window.addEventListener(n, wake, true); });
 
   function wanted() {
-    if (!page || !volume.music || document.hidden || page.muted()) return 0;
+    if (!page || !volume.music || document.hidden || page.muted() || page.off && safe(page.off)) return 0;
     return shown() ? 1 : safe(page.level) || 0;
   }
   function missed() {

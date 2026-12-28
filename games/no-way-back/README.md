@@ -13,6 +13,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - `daily.js`: makes Today's race from the date
 - `draw.js`: the view from the seat, the mirror, falling slabs, dust, snow and ash
 - `crew.js`: what's sent when people race online, and how what arrives is checked
+- `radio.js`: Laura Radio
 - `game.js`: input, screens and the frame loop. `sound.js`: engines, horns and the rest
 - The road, driving, trucks, scenery and renderer are shared, in `../../assets/3d/`. [Shared files](../../docs/shared-files.md#driving-in-3d) explains them
 
@@ -129,6 +130,12 @@ Play together, then Host a game, gives a join code and an invite link. Everyone 
 - Friends can join a race that's already going, by taking over a rival. A time the computer helped with isn't a best time, and can't go on the high score tables
 - Between stages, the host presses Next stage, or it starts by itself after 20 seconds
 - Raise `version` in `game.js` if the messages change
+
+### Laura Radio
+
+Online, the host can put their Spotify on for everyone. They start a Jam in Spotify, tap Share link, and paste it into **Laura Radio**, in the lobby or the pause screen. Friends get the same button, which opens the Jam in their Spotify. The game's music stops for anyone on the radio, and the engines and horns carry on.
+
+The game never plays Spotify itself and doesn't use its API: [Spotify's rules](https://developer.spotify.com/policy) don't allow either a game or playing one person's music to others. It only passes the link on, and only `spotify.link` and Jam links on `open.spotify.com`. Spotify asks for Premium to join a Jam from somewhere else.
 
 ## Clock and units
 

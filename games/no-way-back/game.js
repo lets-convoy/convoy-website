@@ -1,7 +1,7 @@
 // No Way Back: input, screens and the frame loop. The rules are in sim.js, the pictures in draw.js.
 (function () {
   'use strict';
-  var SIM = window.HOT_SIM, ROAD = window.CONVOY_ROAD, STAGES = window.HOT_STAGES.slice(), CIRCUITS = window.HOT_CIRCUITS.slice(), DAY = window.HOT_DAILY, LOOKS = window.CONVOY_LAND.LOOKS, SOUND = window.HOT_SOUND, SCORES = window.CONVOY_SCORES, PAD = window.CONVOY_PAD, CREW = window.HOT_CREW, $ = function (id) { return document.getElementById(id); };
+  var SIM = window.HOT_SIM, ROAD = window.CONVOY_ROAD, STAGES = window.HOT_STAGES.slice(), CIRCUITS = window.HOT_CIRCUITS.slice(), DAY = window.HOT_DAILY, LOOKS = window.CONVOY_LAND.LOOKS, SOUND = window.HOT_SOUND, SCORES = window.CONVOY_SCORES, PAD = window.CONVOY_PAD, RADIO = window.HOT_RADIO, CREW = window.HOT_CREW, $ = function (id) { return document.getElementById(id); };
   var root = $('game'), canvas = $('view'), touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
   // In Trail Crew's frame the picture has to stay readable after it's drawn, because Trail Crew photographs it.
   var D = window.HOT_DRAW.create(canvas, { keep: /[?&]crew=/.test(location.search) }), END = null, room = null, line = null, roads = {};
@@ -205,13 +205,18 @@
 
   // ---------- Screens ----------
 
-  var ROW = ['again', 'today', 'together', 'restart', 'past', 'best', 'units', 'initials', 'leave', 'games'], FIXED_WORDS = ['today', 'past', 'best', 'units', 'initials', 'games'];
+  var ROW = ['again', 'today', 'together', 'restart', 'past', 'best', 'units', 'initials', 'radio', 'leave', 'games'], FIXED_WORDS = ['today', 'past', 'best', 'units', 'initials', 'games'];
   // buttons: { again: 'words', ... }. The rest are hidden.
   function show(title, note, buttons, part) {
     text($('title'), title); text($('note'), note); ROW.forEach(function (id) { $(id).hidden = !buttons[id]; if (buttons[id] && FIXED_WORDS.indexOf(id) < 0) text($(id), buttons[id]); });
-    $('room').hidden = part !== 'choose' && part !== 'lobby'; $('share').hidden = part !== 'over' && part !== 'done'; $('share').classList.toggle('stage', part === 'done'); $('panel').classList.toggle('crew', part === 'lobby'); $('pick').hidden = $('paint').hidden = state !== 'menu' && part !== 'lobby'; $('traits').hidden = state !== 'menu'; $('stages').hidden = state !== 'menu' && !(part === 'lobby' && (room.hosting || seen >= 0)); $('days').hidden = true; $('panel').classList.remove('past'); units(); $('table').hidden = part !== 'done'; $('keys').hidden = (state !== 'menu' || !!tab) && state !== 'paused'; $('volume').hidden = state !== 'paused' && !peek;
+    $('room').hidden = part !== 'choose' && part !== 'lobby'; $('share').hidden = part !== 'over' && part !== 'done'; $('share').classList.toggle('stage', part === 'done'); $('panel').classList.toggle('crew', part === 'lobby'); $('pick').hidden = $('paint').hidden = state !== 'menu' && part !== 'lobby'; $('traits').hidden = state !== 'menu'; $('stages').hidden = state !== 'menu' && !(part === 'lobby' && (room.hosting || seen >= 0)); $('days').hidden = true; $('panel').classList.remove('past'); units(); $('table').hidden = part !== 'done'; $('keys').hidden = (state !== 'menu' || !!tab) && state !== 'paused'; $('volume').hidden = state !== 'paused' && !peek; tuner(part === 'lobby' || !!net);
     $('panel').hidden = false; $('panel').scrollTop = 0; root.classList.add('busy'); var first = ROW.filter(function (id) { return !$(id).hidden; })[0]; if (first && part !== 'choose') $(first).focus({ preventScroll: true });
   }
+  // Laura Radio is for playing online: in the lobby, between stages and when paused
+  function tuner(here) { if (here !== undefined) $('radio').hidden = !here; text($('radio'), RADIO.url && !RADIO.tuned ? 'Laura Radio is on' : 'Laura Radio'); $('radio').classList.toggle('on', !!RADIO.url && !RADIO.tuned); }
+  // The host says what's on every second or so, so a friend who joins late or missed it still hears
+  var aired = 0;
+  function air(dt) { if (room.hosting && room.online() && (aired -= dt) <= 0) { aired = 1; room.send({ t: 'radio', url: RADIO.url }); } }
   function road(i) { return roads[i] || (roads[i] = ROAD.build(STAGES[i])); }
   function scenery(i) { if (scenery.on === i) { D.clear(); return; } D.stage(STAGES[i], road(i)); scenery.on = i; root.classList.toggle('dark', !!LOOKS[STAGES[i].look].night); }
   // Behind the menu, the computer drives the chosen stage by itself. Surprises are left out, so nobody sees them before they race.
@@ -250,7 +255,7 @@
     choices(); show('No Way Back', 'Five trucks race home on a road that’s falling apart behind them.', { again: 'Race', today: on, together: 'Play together', units: true, initials: !!SCORES && window.CONVOY_SERVER.on, games: true });
   }
   function menu(stay) {
-    if (state === 'playing' || state === 'paused' || state === 'done') stats('end', 'left'); END.drop(); room.leave(); line.stop(); state = 'menu'; two = false; net = null; peek = false; daily = null; seen = -1; hosted(''); SOUND.quiet(); turn(); front();
+    if (state === 'playing' || state === 'paused' || state === 'done') stats('end', 'left'); END.drop(); room.leave(); if (booted) RADIO.reset(); line.stop(); state = 'menu'; two = false; net = null; peek = false; daily = null; seen = -1; hosted(''); SOUND.quiet(); turn(); front();
   }
   // Racing begins, from stage i, on the circuit it belongs to. o: { players, kinds, paints }, and for someone joining online { leg, done, who, late }
   function begin(i, o) {
@@ -367,11 +372,13 @@
     });
   }
   function mute() { SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
-  if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({ game: 'no-way-back', muted: SOUND.muted, mute: mute, pause: pause, level: function () { return state === 'playing' ? (peek ? 0.5 : 1) : state === 'done' || state === 'over' ? 0.5 : 0; }, pace: function () { return state === 'playing' && !s.over && s.trucks[my()].s - s.front < 85 && s.time > 8 ? 1.08 : 1; } });
+  if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({ game: 'no-way-back', muted: SOUND.muted, mute: mute, pause: pause, off: function () { return RADIO.tuned; }, level: function () { return state === 'playing' ? (peek ? 0.5 : 1) : state === 'done' || state === 'over' ? 0.5 : 0; }, pace: function () { return state === 'playing' && !s.over && s.trucks[my()].s - s.front < 85 && s.time > 8 ? 1.08 : 1; } });
   $('mute').setAttribute('aria-pressed', SOUND.muted()); ['mute', 'pause'].forEach(function (id) { $(id).addEventListener('mousedown', function (e) { e.preventDefault(); }); });
   $('mute').addEventListener('click', mute); $('pause').addEventListener('click', pause); $('again').addEventListener('click', go); $('together').addEventListener('click', function () { SOUND.wake(); if (state === 'over' && performance.now() - endedAt < 700) return; if (state === 'menu' || state === 'over' && !net) room.choose(); });
   $('today').addEventListener('click', function () { SOUND.wake(); toDay(DAY.today()); }); $('past').addEventListener('click', function () { tab = 'past'; front(); });
   $('best').addEventListener('click', function () { SCORES.look('no-way-back-daily-' + day); });
+  RADIO.changed = function () { tuner(); aired = 0; };
+  $('radio').addEventListener('click', function () { SOUND.wake(); RADIO.open(room.hosting); });
   $('units').addEventListener('click', function () { save('units', miles() ? 'kmh' : 'mph'); units(); dials(); });
   $('initials').addEventListener('click', function () { SCORES.ask(function () { units(); $('again').focus({ preventScroll: true }); }); });
   $('restart').addEventListener('click', function () { SOUND.wake(); fullScreen(); if (daily) begin(order[0], { players: begin.players, kinds: kinds, paints: paints }); else enter(leg); });
@@ -401,8 +408,8 @@
   document.addEventListener('visibilitychange', function () { if (net && room.hosting && (state === 'playing' || state === 'done')) line.hand(0, !document.hidden); if (document.hidden) { if (!net) pause(); letGo(); SOUND.quiet(); } else last = 0; });
   window.addEventListener('resize', layout); if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
   PAD.start({
-    choices: function () { return driving() ? null : [].filter.call($('panel').querySelectorAll('button, a'), function (b) { return !b.disabled && b.getClientRects().length; }); }, first: function () { return ROW.map($).filter(function (b) { return !b.hidden; })[0]; }, lost: pause,
-    press: function (i) { SOUND.wake(); if (i === 9) { if (state === 'playing' && !peek) pause(); else if (state === 'paused' || peek) resume(); return true; } if (i === 8) { mute(); return true; } if (i === 1 && (state === 'paused' || peek)) { resume(); return true; } if (!driving()) return false; if (i === 2 || i === 1) honk(views[0]); if (i === 14 || i === 15) return true; return i < 6; }
+    choices: function () { return RADIO.choices() || (driving() ? null : [].filter.call($('panel').querySelectorAll('button, a'), function (b) { return !b.disabled && b.getClientRects().length; })); }, first: function () { return ROW.map($).filter(function (b) { return !b.hidden; })[0]; }, lost: pause,
+    press: function (i) { SOUND.wake(); if (RADIO.choices()) { if (i === 1 || i === 9) RADIO.close(); else if (i === 0 && document.activeElement.click) document.activeElement.click(); return true; } if (i === 9) { if (state === 'playing' && !peek) pause(); else if (state === 'paused' || peek) resume(); return true; } if (i === 8) { mute(); return true; } if (i === 1 && (state === 'paused' || peek)) { resume(); return true; } if (!driving()) return false; if (i === 2 || i === 1) honk(views[0]); if (i === 14 || i === 15) return true; return i < 6; }
   });
 
   // ---------- The end screen, and playing together ----------
@@ -458,13 +465,14 @@
   });
   // At the start line until everyone's device is ready
   function holding() { return !!net && s.time < -2.99 && (room.hosting ? line.waiting() : net.hold); }
-  var asked = false; // For initials, once
+  var asked = false, booted = false; // asked: for initials, once
   // A host whose page reloads comes back to the same day's race
   function hosted(date) { try { if (date) sessionStorage.setItem('hot-seat-day', date); else sessionStorage.removeItem('hot-seat-day'); } catch (e) {} }
   function lobby(v) {
     if (room.hosting) hosted(CIRCUITS[round].date || '');
     SOUND.wake(); if (state === 'playing' || state === 'paused' || state === 'done') stats('end', 'left'); END.drop(); line.stop(); net = daily = null; two = false; peek = false; SOUND.quiet();
     if (state !== 'lobby') { state = 'lobby'; circuit(round); demo(order[0]); } if (v.part === 'lobby') choices(); if (v.part === 'lobby' && SCORES && !asked && SCORES.ask.wanted()) { asked = true; SCORES.ask(function () {}); }
+    if (v.part === 'choose') RADIO.reset();
     show(v.title, v.note, { again: v.start && 'Start', leave: v.back }, v.part || 'room');
   }
   function startCrew() {
@@ -473,7 +481,7 @@
     net = { me: 0, next: NEXT }; two = false; line.start(players.map(function (p) { return !!p && !p.away; })); begin(order[0], { players: people, kinds: all.kinds, paints: all.paints });
   }
   room = window.CONVOY_ROOM({
-    game: 'no-way-back', name: 'No Way Back', version: 8, most: 5, box: $('room'), go: $('again'), colors: ['#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB'], place: 'truck', here: function () { SOUND.wake(); here(); },
+    game: 'no-way-back', name: 'No Way Back', version: 9, most: 5, box: $('room'), go: $('again'), colors: ['#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB'], place: 'truck', here: function () { SOUND.wake(); here(); },
     show: lobby, look: look,
     // Everyone in the lobby sees the circuit the host has picked
     about: function () { return { n: round, day: CIRCUITS[round].date || '' }; },
@@ -481,8 +489,8 @@
     joined: function () { SOUND.call(); },
     took: function (n) { line.hand(n, true); }, left: function (n) { line.hand(n, false); }, away: function (n, is) { line.hand(n, !is); },
     hostAway: function () { say('The host has stepped away. The race goes on'); },
-    background: function (dt) { if (state === 'playing') advance(dt); else if (state === 'done') wait(dt); line.wire(dt, state !== 'playing'); },
-    message: function (n, m) { line.message(n, m); }
+    background: function (dt) { if (state === 'playing') advance(dt); else if (state === 'done') wait(dt); line.wire(dt, state !== 'playing'); air(dt); },
+    message: function (n, m) { if (m.t !== 'radio') line.message(n, m); else if (n < 0) RADIO.hear(m.url); }
   });
   // For Trail Crew's campsites: how many trucks this visit has brought home
   room.hook({ view: '#view', begin: function () { homeHere = 0; }, progress: function () { return homeHere; } });
@@ -491,7 +499,7 @@
 
   function frame(now) {
     requestAnimationFrame(frame); var dt = last ? Math.min(net ? 0.5 : 0.1, (now - last) / 1000) : 0; last = now; clock += dt;
-    room.beat(dt); if (state === 'playing') advance(dt); else if (state === 'done') wait(dt); else if (state === 'menu' || state === 'lobby') play(dt);
+    room.beat(dt); air(dt); if (state === 'playing') advance(dt); else if (state === 'done') wait(dt); else if (state === 'menu' || state === 'lobby') play(dt);
     line.wire(dt, state !== 'playing'); views.forEach(function (v) { if (s.players[v.player]) v.truck = s.players[v.player].truck; });
     if (state !== 'paused' || layout.stale) between(owed / SIM.STEP, function () { line.smooth(function () { D.draw(s, views, { calm: still.matches, time: s.time, dt: dt, kmh: !miles() }); }); views.forEach(function (v) { if (v.mirrorBox && v.mirrorBox.hidden === !!v.inside) v.mirrorBox.hidden = !v.inside; dial(v); lights(v); }); }); measure(dt);
   }
@@ -530,5 +538,5 @@
     if (!DAY || !DAY.real(DAY.today())) return; var asked = new URLSearchParams(location.search).get('day'); if (!asked) try { asked = sessionStorage.getItem('hot-seat-day'); } catch (e) {}
     if (asked) { tab = 'day'; day = DAY.real(asked) ? asked : DAY.today(); }
   })();
-  menu(); room.enter(); requestAnimationFrame(frame);
+  menu(); booted = true; if (!room.enter()) RADIO.reset(); requestAnimationFrame(frame);
 })();
