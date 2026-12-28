@@ -1,4 +1,4 @@
-// Lost messages, dead lines and reloads around the start of a game: node tests/dropped.js. Needs Playwright and `npm install peer`.
+// Lost messages, dead lines, reloads and frozen pages around the start of a game: node tests/dropped.js. Needs Playwright and `npm install peer`.
 var http = require('http'), fs = require('fs'), path = require('path'), chromium = require('playwright').chromium;
 var root = path.join(__dirname, '..'), bad = 0, TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' }, PORT = 9126;
 function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words); }
@@ -50,6 +50,28 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     await until(g, PICKING, 'and the next round brings you back'); check(/person,person/.test(await state(h)) && (await g.evaluate(function () { return window.BAD_ROAD.peek().game.round; })) === 2, 'in round 2, driving your own truck');
     var stranger = await device(url + '#join-' + (await h.evaluate(function () { return window.BAD_ROAD.peek().net.code; }))); await until(stranger, function () { return /already started/.test(document.getElementById('online-note').textContent); }, 'strangers still can’t join halfway');
   }
+  // A debugger stops the page's scripts, so nothing is sent or answered until it's let go.
+  async function freeze(p, ms) {
+    var cdp = await p.context().newCDPSession(p); await cdp.send('Debugger.enable'); await cdp.send('Debugger.pause');
+    p.evaluate(function () { return 1; }).catch(function () {}); // Something to stop on.
+    await new Promise(function (done) { setTimeout(done, ms); }); await cdp.send('Debugger.resume'); await cdp.send('Debugger.disable'); await cdp.detach();
+  }
+  async function frozen(who, ms) {
+    var p = await party(), h = p[0], g = p[1], name = who ? 'guest' : 'host';
+    await h.click('#online-start'); await until(g, PICKING, name + ' freezes: a normal start');
+    await freeze(p[who], ms); await h.waitForTimeout(6000); // Time for whatever was dropped to show.
+    await until(h, function () { var k = window.BAD_ROAD.peek(); return k.net.seats.join() === 'person,person,computer,off' && Object.keys(k.net.ids).join() === '1'; }, 'the ' + name + ' was frozen ' + ms / 1000 + ' s, and the friend is back in their seat', 30000);
+    await until(g, function () { var k = window.BAD_ROAD.peek(), t = document.getElementById('online-title').textContent; return k.net && k.net.me === 1 && (!!k.game || /back in/.test(t)); }, 'without pressing anything', 30000);
+    await h.close(); await g.close();
+  }
+  async function leaves() {
+    var p = await party(), h = p[0], g = p[1];
+    await h.click('#online-start'); await until(g, PICKING, 'a game to leave');
+    await h.click('#pause'); await h.click('#quit');
+    await until(g, function () { return /host left/.test(document.getElementById('online-note').textContent); }, 'the host leaves on purpose, and the friend is told', 5000);
+    await h.close(); await g.close();
+  }
   await Promise.all([lost(), dead()]); await reload();
+  await frozen(0, 8000); await frozen(0, 25000); await frozen(0, 75000); await frozen(1, 25000); await leaves();
   await b.close(); process.exit(bad ? 1 : 0);
 })().catch(function (e) { console.log(e); process.exit(1); });

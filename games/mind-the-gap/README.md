@@ -56,6 +56,8 @@ The host deals, checks placements, runs the computer drivers and keeps score. Ea
 
 A phone loses its line to PeerJS while the host is in another app, usually sending the link. So a friend's device keeps trying for ten minutes, and the host reconnects under the same code on return, even after a reload.
 
+A friend whose line to the host drops tries again by itself for ten minutes, and gets their seat back: at once while pieces are being picked, or at the next round. A device that was frozen (a debugger, or a computer asleep) does not blame the others for the silence. A host who leaves on purpose says so, and nobody waits.
+
 Raise every `?v=` number in `index.html` with each release. Open copies look for a higher number when they open, return to the menu or meet another version, and then reload themselves.
 
 People have 20 seconds to pick and 30 to place (`PICK` and `PLACE` in `rules.js`). When time runs out a piece is picked at random, or goes down where it's held, or is skipped if it can't go there.
