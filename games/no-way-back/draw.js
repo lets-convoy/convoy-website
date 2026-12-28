@@ -11,14 +11,17 @@ window.HOT_DRAW = (function () {
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   function create(canvas, how) {
-    var R = GL.create(canvas, how && how.keep), land = null, road = null, stage = null, W = 1, H = 1, ratio = 1, puffs = [], looks = [], at = {}, models = {}, needle = null, faces = null, arch = null, extra = [];
+    var R = GL.create(canvas, how && how.keep), land = null, road = null, stage = null, W = 1, H = 1, ratio = 1, puffs = [], looks = [], at = {}, models = {}, needle = null, faces = null, arch = null, extra = [], herd = null;
+    // Painted textures for the ground. They come when they come: until then, offline or straight from a folder, it's flat color
+    if (R && !(how && how.flat)) GL.load(R, window.matchMedia('(hover: none) and (pointer: coarse)').matches ? 256 : 512);
     if (!R) return null;
-        function model(t) { var k = t.kind.id + (t.paint || ''); return models[k] || (models[k] = MODELS.truck(t.kind.id, t.paint)); }
+    var coats = []; // Each truck's finish
+    function model(t) { var k = t.kind.id + (t.paint || ''); return models[k] || (models[k] = MODELS.truck(t.kind.id, t.paint)); }
     function solid(mesh) { GL.prepare(mesh, LAND.GLOW); return mesh; }
 
     function build(st, rd) {
       if (land) { land.items.concat(land.foam).forEach(function (i) { R.free(i.mesh); }); Object.keys(land.slabs).forEach(function (k) { R.free(land.slabs[k].mesh); R.free(land.slabs[k].pit); }); Object.keys(land.shards).forEach(function (k) { land.shards[k].forEach(function (p) { R.free(p.mesh); }); }); Object.keys(land.holes).forEach(function (k) { R.free(land.holes[k].lid); R.free(land.holes[k].walls); }); } // Six stages of hills would fill a phone
-      stage = st; road = rd; land = LAND.build(st, rd, MODELS); puffs = []; looks = []; tracks.clear(); R.night(!!land.look.night);
+      stage = st; road = rd; land = LAND.build(st, rd, MODELS); herd = window.CONVOY_ELK.herd(rd, land, MODELS); Object.keys(MODELS.elk()).forEach(function (k) { var m = MODELS.elk()[k]; if (m.v) solid(m); }); puffs = []; looks = []; tracks.clear(); R.night(!!land.look.night); R.edge(land.look.edge); R.shines(land.look.haze, land.look.edge);
       faces = faces || { heat: solid(MODELS.gauge()), mph: solid(MODELS.gauge(10)), kmh: solid(MODELS.gauge(8)), lamp: solid(MODELS.lamp()) };
       arch = solid(MODELS.arch()); needle = needle || { v: [-0.09, -1, 0, 0.09, -1, 0, 0, 1, 0], c: ['#22333F'], plain: true };
       extra = [place(arch, rd.finish, 0, 0)]; [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), rd.start, side * (rd.get('w', rd.start) + 0.7), 0); f.s = rd.start; extra.push(f); });
@@ -38,7 +41,7 @@ window.HOT_DRAW = (function () {
 
     // ---------- Where a truck is, and how it's leaning ----------
 
-    function look(i) { return looks[i] || (looks[i] = { bob: 0, lean: 0, nod: 0, dip: 0, spin: 0, dust: 0, wheel: 0, seen: 0, sunk: 0, drift: 0 }); }
+    function look(i) { return looks[i] || (looks[i] = { bob: 0, lean: 0, nod: 0, dip: 0, spin: 0, dust: 0, wheel: 0, seen: 0, sunk: 0, drift: 0, sway: 0, swing: 0, tip: 0, tips: 0 }); }
     function pose(t, calm) {
       var l = look(t.i), x = t.x, y = t.y, roll = l.lean, pitch, yaw; road.at(t.s, at);
       if (Math.abs(x) > at.w + 0.5) y -= Math.min(0.3, (Math.abs(x) - at.w - 0.5) * 0.3);
@@ -58,13 +61,24 @@ window.HOT_DRAW = (function () {
     function burst(t, n, color, r, up) { var p = pose(t); for (var i = 0; i < n; i++) puff(p.x + (Math.random() - 0.5) * 2, p.y + 0.3, p.z + (Math.random() - 0.5) * 2, r * (0.6 + Math.random() * 0.7), color, 0.75, (Math.random() - 0.5) * 6, up * (0.4 + Math.random() * 0.6), (Math.random() - 0.5) * 6, 0.7 + Math.random() * 0.5); }
     // Splinters or leaves, thrown up in front
     function bits(t, colors) { var p = pose(t); for (var i = 0; i < 26; i++) { var before = puffs.length; puff(p.x + Math.sin(p.yaw) * 3 + (Math.random() - 0.5) * 4, p.y + 0.6 + Math.random() * 2, p.z - Math.cos(p.yaw) * 3 + (Math.random() - 0.5) * 4, 0.08 + Math.random() * 0.16, colors[i % colors.length], 1, (Math.random() - 0.5) * 9 + Math.sin(p.yaw) * t.v, 3 + Math.random() * 6, (Math.random() - 0.5) * 9 - Math.cos(p.yaw) * t.v, 1); if (puffs.length > before) puffs[before].stone = true; } }
+    // Elk run when they're honked at or bumped. Once everyone is past, the road coming apart behind them will do it too
+    function elk(s, dt) {
+      s.things.forEach(function (g) {
+        if (g.what !== 'elk') return; var was = herd.where(g.i), late = g.gone && g.gone - s.time < 3.5; if (!was && late) return; // Long gone when you joined
+        if (!was && Math.abs(g.s - s.trucks[0].s) > 400 && !s.trucks.some(function (t) { return Math.abs(g.s - t.s) < 400; })) return;
+        var near = null, least = 1e9; s.trucks.forEach(function (t) { var d = Math.abs(t.s - g.s); if (!t.out && d < least) { least = d; near = t; } }); if (near) { road.at(near.s, at); near = { x: at.x + Math.cos(at.th) * near.x, z: at.z + Math.sin(at.th) * near.x }; }
+        herd.tick(g.i, { s: g.s, x: g.x, way: g.way, run: !!g.gone || s.front > g.s - 24 && !s.trucks.some(function (t) { return !t.out && t.s < g.s + 3; }), eye: near }, dt);
+      });
+    }
     function tick(s, dt, calm) {
-      if (!land) return; falling(s, dt);
+      if (!land) return; falling(s, dt); elk(s, dt);
       s.trucks.forEach(function (t) {
         var l = look(t.i); track(s, t, l); l.drift += dt * 1.7; if (t.out) l.sunk = Math.min(3, l.sunk + dt); var g = t.ground, rough = g === 'rough' ? 1 : g === 'scree' ? 0.75 : g === 'mud' || g === 'deep' ? 0.6 : g === 'gravel' ? 0.32 : 0.18, k = Math.min(1, t.v / 22), worn = SIM.FACES[road.worn(t.s)]; if (worn && Math.abs(t.x) < road.get('w', t.s)) rough += worn.shake; l.wheel += t.v * dt / 0.4;
         l.bob = t.air > 0 ? 0 : (Math.sin(t.s * 0.9) * 0.6 + Math.sin(t.s * 2.3 + t.i) * 0.4) * 0.05 * (rough + clamp(1 - (t.s - s.front) / 70, 0, 1) * 0.8) * k; l.dip = Math.max(0, l.dip - dt * 3);
         var lean = clamp(-t.steer * t.v * 0.0022 - t.slip * 0.1, -0.09, 0.09), nod = (t.brake && t.v > 2 ? -0.035 : t.push || t.kick ? 0.018 : 0) - l.dip * 0.05;
         l.lean += (lean - l.lean) * Math.min(1, dt * 7); l.nod += (nod - l.nod) * Math.min(1, dt * 7);
+        // The charm on the mirror is a weight on a string: bends and brakes throw it, and it swings back
+        for (var left = Math.min(0.1, dt); left > 0; left -= 0.017) { var bit = Math.min(0.017, left); l.swing += ((clamp(-t.steer * t.v * 0.022, -0.6, 0.6) + l.lean * 1.5 + l.bob * 2 - l.sway) * 46 - l.swing * 2.6) * bit; l.sway = clamp(l.sway + l.swing * bit, -1, 1); l.tips += ((clamp((t.brake && t.v > 2 ? -0.45 : t.push || t.kick ? 0.35 : 0) + l.bob * 3, -0.6, 0.6) - l.tip) * 46 - l.tips * 2.6) * bit; l.tip = clamp(l.tip + l.tips * bit, -0.8, 0.8); }
         if (!t.out && (t.down > 0 || t.v > 7 && t.air <= 0)) {
           l.dust -= dt * (t.down > 0 ? 2.2 : (0.5 + k) * (Math.abs(t.slip) > 0.12 || t.push ? 1.7 : 1));
           while (l.dust < 0) {
@@ -118,6 +132,7 @@ window.HOT_DRAW = (function () {
       if (k.last && back > k.last.s && back - k.last.s < 9) { var n = k.to % KEEP; if (k.to - k.from >= KEEP) k.from++; k.to++; k.s[n] = k.last.s; now.at.forEach(function (p, j) { var q = k.last.at[j]; tracks.set((t.i * KEEP + n) * 2 + j, q[0].concat(q[1], p[1], p[0]), sort[0], sort[1]); }); }
       k.last = now;
     }
+    function around(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
     function lift(i, n) { tracks.set((i * KEEP + n) * 2); tracks.set((i * KEEP + n) * 2 + 1); }
     // Under every truck, and whatever stands in the road
     function shadows(s) {
@@ -127,7 +142,7 @@ window.HOT_DRAW = (function () {
         [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (q) { var f = q[1] * long, r = q[0] * wide; p.push.apply(p, on(Math.max(0, d + f * c - r * k), x + f * k + r * c, 0.06)); }); shaded = n + 1; shade.set(n++, p, '#111B22', a, true);
       }
       s.trucks.forEach(function (t) { if (t.out || t.down > 0 || t.home && t.ground === 'deep' || s.falls.some(function (f) { return f.open && t.s > f.s && t.s < f.to && t.x * f.side > 0; })) return; var m = model(t).size, high = Math.max(0, t.y - road.get('y', t.s)), k = 1 / (1 + high * 0.35); put(t.s, t.x, m.l * 0.62 * k, m.w * 0.66 * k, t.head, 0.42 * k); });
-      s.things.forEach(function (g) { var kind = SIM.THINGS[g.what]; if (g.gone || kind.dip || kind.secret || g.what === 'post' || g.what === 'cone' && n > 25 || !s.trucks.some(function (t) { return s.players[t.i] && g.s > t.s - 40 && g.s < t.s + 120; })) return; put(g.s, g.x, kind.long && !kind.drives ? kind.r * 1.3 : (kind.long || kind.r) * 1.12, kind.long && !kind.drives ? kind.long * 1.1 : kind.r * 1.12, g.turn || 0, 0.36); });
+      s.things.forEach(function (g) { var kind = SIM.THINGS[g.what]; if (g.what === 'elk') { var e = herd.where(g.i); if (e && !e.off) put(e.s, e.side, 0.4, 1.1, around(e.face - road.get('th', e.s)), 0.36); return; } if (g.gone || kind.dip || kind.secret || g.what === 'post' || g.what === 'cone' && n > 25 || !s.trucks.some(function (t) { return s.players[t.i] && g.s > t.s - 40 && g.s < t.s + 120; })) return; put(g.s, g.x, kind.long && !kind.drives ? kind.r * 1.3 : (kind.long || kind.r) * 1.12, kind.long && !kind.drives ? kind.long * 1.1 : kind.r * 1.12, g.turn || 0, 0.36); });
     }
 
     // Boosting, the air goes past in thin lines. They keep to the edges, so the road ahead stays clear
@@ -202,28 +217,39 @@ window.HOT_DRAW = (function () {
         [-1, 1].forEach(function (side) { list.push({ mesh: solid(MODELS.thing('door')), at: M.mul(a, M.pose(side * 2.66, 0, end, side < 0 ? -open : Math.PI + open, 0, 0)) }); });
       });
     }
+    function pale(kind) {
+      var m = models['pale ' + kind], t; if (m) return m; t = model({ kind: { id: kind }, paint: '' }); function wash(mesh) { return { v: mesh.v, c: mesh.c.map(function (c) { return c === t.wheel.c[0] ? '#8FA3AB' : '#FBF6EA'; }) }; }
+      return (models['pale ' + kind] = { body: wash(t.body), wheel: wash(t.wheel), wheels: t.wheels });
+    }
+    // Your best run, driving beside you: pale, and see-through. It fades as you catch it, so it never hides the road. g: { kind, s, x, up, head }
+    function ghost(g, c, o) {
+      road.at(g.s, at); var x = at.x + Math.cos(at.th) * g.x, y = at.y + g.up, z = at.z + Math.sin(at.th) * g.x, far = Math.hypot(x - c.eye[0], z - c.eye[2]), much = 0.62 * clamp((far - 5) / 9, 0, 1); if (much < 0.02 || !shows(c, x, y, z, 5)) return;
+      var m = pale(g.kind), a = M.pose(x, y, z, at.th + g.head, Math.atan(at.g), 0); solid(m.body); solid(m.wheel);
+      R.faint([{ mesh: m.body, at: a }].concat(m.wheels.map(function (w) { return { mesh: m.wheel, at: M.mul(a, M.pose(w[0], w[1], w[2], 0, o.calm ? 0 : -g.s / 0.5, 0)) }; })), c, much);
+    }
     // Everything that moves, or can be knocked over
     function moving(s, c, mine, o) {
       var list = [], time = o.time || 0;
       s.trucks.forEach(function (t) {
         if (t.i === mine || look(t.i).sunk > 1.7) return; var p = pose(t, o.calm), m = model(t); if (!shows(c, p.x, p.y, p.z, 5)) return;
-        var a = M.pose(p.x, p.y, p.z, p.yaw, p.pitch, p.roll); solid(m.body); solid(m.wheel); list.push({ mesh: m.body, at: a });
+        var a = M.pose(p.x, p.y, p.z, p.yaw, p.pitch, p.roll); solid(m.body); solid(m.wheel); list.push({ mesh: m.body, at: a, coat: coats[t.i] });
         if (t.pants > 0) list.push({ mesh: solid(MODELS.thing('pants')), at: M.mul(a, M.pose(0, m.size.h + 0.72, 0.3, 0, -0.35, o.calm ? 0 : Math.sin(time * 13 + t.i) * 0.12)) }); // Caught on the roof, where everyone can see
         m.wheels.forEach(function (w, n) { list.push({ mesh: m.wheel, at: M.mul(a, M.pose(w[0], w[1] - look(t.i).bob, w[2], n < 2 ? t.steer * 0.4 : 0, -look(t.i).wheel, 0)) }); });
       });
       s.things.forEach(function (g) {
+        if (g.what === 'elk') { var e = herd.where(g.i); if (e && (e.off || e.s > s.front + 3) && shows(c, e.x, e.y, e.z, 3)) herd.parts(g.i).forEach(function (p) { list.push(p); }); return; }
         var out = g.gone ? 4 - (g.gone - s.time) : 0; if (out > 4 || out < 0) return; if (g.s < road.start - 10 || g.s < s.front + 3) return;
         if (SIM.THINGS[g.what].secret) { big(s, c, g, list, time, o); return; }
         // Between canyon walls there's only room for small bend signs, right at the edge
         road.at(g.s, at); var narrow = g.what === 'chevron' && road.walled(g.s) === 1, side = narrow ? Math.sign(g.x) * (at.w + 0.15) : g.x, x = at.x + Math.cos(at.th) * side, z = at.z + Math.sin(at.th) * side; if (!shows(c, x, at.y, z, 4)) return;
         var kind = SIM.THINGS[g.what], y = at.y - (Math.abs(side) > at.w + 0.6 ? 0.3 : 0), yaw = at.th + (g.turn || 0), pitch = 0, roll = 0;
         if (kind.drives) yaw += (g.face || 0) * Math.PI / 2; // Side on as it crosses, so you can see what it is
-        if (kind.alive) { yaw = at.th + (g.way > 0 ? 0 : Math.PI); if (g.gone) y += Math.abs(Math.sin(time * 11)) * 0.25; }
-        else if (out) { x += Math.sin(at.th) * out * 9 + Math.cos(at.th) * g.way * out * 5; z += -Math.cos(at.th) * out * 9 + Math.sin(at.th) * g.way * out * 5; y += Math.max(-0.2, out * 6 - out * out * 7); roll = -g.way * out * 5; pitch = -out * 3; }
+        if (out) { x += Math.sin(at.th) * out * 9 + Math.cos(at.th) * g.way * out * 5; z += -Math.cos(at.th) * out * 9 + Math.sin(at.th) * g.way * out * 5; y += Math.max(-0.2, out * 6 - out * out * 7); roll = -g.way * out * 5; pitch = -out * 3; }
         if (kind.dip) { list.push({ mesh: solid(MODELS.thing(g.what)), line: false, at: M.pose(x, y, z, g.i * 1.7, 0, 0) }); return; }
         list.push({ mesh: solid(g.left ? lefty() : MODELS.thing(g.what === 'utv' ? ['utv', 'utvred', 'utvblue'][g.i % 3] : g.what)), at: narrow ? M.mul(M.pose(x, y, z, yaw, pitch, roll), scale(0.6)) : M.pose(x, y, z, yaw, pitch, roll) });
       });
-      land.foam.forEach(function (f) { if (f.from > s.front && shows(c, f.x, 0, f.z, f.r)) { var o = ((time * f.flow) % 6 + 6) % 6; list.push({ mesh: f.mesh, line: false, at: M.pose(f.c * o, 0, f.s * o, 0, 0, 0) }); } });
+      R.flow(o.calm ? 0 : time);
+      land.foam.forEach(function (f) { if (f.from > s.front && shows(c, f.x, f.y, f.z, f.r)) { var o = ((time * f.flow) % 12 + 12) % 12; list.push({ mesh: f.mesh, line: false, at: M.pose(f.c * o, 0, f.s * o, 0, 0, 0) }); } });
       extra.forEach(function (e) { if ((e.s == null || e.s > s.front) && shows(c, e.x, 0, e.z, e.r + 6)) list.push(e); });
       return list;
     }
@@ -266,6 +292,7 @@ window.HOT_DRAW = (function () {
       R.solid(moving(s, c, mine, o), c); var line = c.line; if (o.small) c.line = ''; R.solid(put, c); R.solid(ground, c); c.line = line; R.lay(tracks, c); R.lay(shade, c);
       var holes = under.falls.map(function (f) { return land.hole(f); });
       R.under(holes.map(function (h) { return { mesh: h.lid, line: false }; }), holes.map(function (h) { return { mesh: h.walls, line: false }; }).concat(under.inside), c);
+      if (o.ghost) ghost(o.ghost, c, o);
       // One right in front of the eye would cover the whole windscreen
       R.puffs(puffs.filter(function (p) { return shows(c, p.x, p.y, p.z, p.r) && Math.hypot(p.x - c.eye[0], p.y - c.eye[1], p.z - c.eye[2]) > (o.small ? 16 : 2.2 + p.r * 2); }), c); // Your own dust would fill the mirror
       var fire = flames(s, c, mine, o); if (fire.length) R.solid(fire, c);
@@ -281,7 +308,7 @@ window.HOT_DRAW = (function () {
       // The truck moves around the driver's steadier head
       var a = M.pose(0, l.bob * 0.35 * tilt, 0, t.head * 0 + 0, l.nod * 0.4 * tilt, l.lean * 0.35 * tilt), yaw = (e.yaw - pose(t, o.calm).yaw) * (h > w ? 0.2 : 1); // An upright screen is so narrow that a full glance into a bend would hide the speed
       var c = camera({ x: m.eye[0], y: m.eye[1], z: m.eye[2], yaw: yaw, pitch: -0.03, roll: 0, near: 0.06 }, w, h, fov, 20); c.from = -1; c.over = 0.01; c.haze = GL.rgb('#111B22'); c.thick = L.night ? 0.42 : 0; c.line = '#FBF6EA'; if (L.line === '#7390A0') c.line = L.line; c.wide = 1.5;
-      R.night(false); solid(m.cab); solid(m.steer.mesh); items.push({ mesh: m.cab, at: a });
+      R.night(false); solid(m.cab); solid(m.steer.mesh); var way = pose(t, o.calm).yaw, cs = Math.cos(way), sn = Math.sin(way); items.push({ mesh: m.cab, at: a, coat: coats[t.i], sun: [SUN[0] * cs + SUN[2] * sn, SUN[1], SUN[2] * cs - SUN[0] * sn] });
       // Each kind of screen has room for the dials in a different place. Down is measured as a slope from the driver's eye.
       var fit = h > w ? { wheel: 0.85, hub: 0.27, lamps: 0.25, down: 0.4 } : v.snug ? { wheel: 1, hub: 0.309, lamps: 0.335, down: 0.452 } : { wheel: 1, hub: 0.325, lamps: 0.31, down: 0.482 };
       // It turns far enough to see, but not so far that a spoke hides the warning lights
@@ -291,6 +318,11 @@ window.HOT_DRAW = (function () {
       if (t.pants > 0) {
         var off = ease(1 - t.pants / 0.45), flap = o.calm ? 0 : o.time, wide2 = h > w ? 0.62 : 0.88;
         items.push({ mesh: solid(MODELS.thing('pants')), at: M.mul(a, M.mul(M.pose(m.eye[0] + 0.06 + off * 0.5, m.eye[1] + 0.3 + off * 0.8 + Math.sin(flap * 21) * 0.008, m.eye[2] - 0.86, Math.sin(flap * 17) * 0.05, -0.25 + Math.sin(flap * 24) * 0.05, 0.13 + off * 1.1 + Math.sin(flap * 9) * 0.03), scale(wide2, wide2 * 0.72, 1))) });
+      }
+      // A charm on a string, hanging from the mirror
+      if (v.mirror) {
+        var off = 0.62, tan = Math.tan(fov / 2) * off, drop = v.mirror, hang = (1 - 2 * (drop.y + drop.h - v.y) / v.h) * tan - off * 0.03 + 0.012, over = drop.w * 0.42 / v.h * 2 * tan, small = Math.min(0.62, drop.w / 420);
+        items.push({ mesh: solid(MODELS.thing('charm')), at: M.mul(a, M.mul(M.pose(m.eye[0] + over, m.eye[1] + hang, m.eye[2] - off, 0, l.tip * tilt, l.sway * tilt), scale(small))) });
       }
       // Speed on the left, heat on the right, as big as the part of the dash in view allows
       var g = m.gauge, away = m.eye[2] - g.at[2], half = angle(w, h) / 2, sees = Math.tan(half) * w / h * away, top = -0.21, low = -Math.tan(half + 0.03) * away + 0.008;
@@ -334,7 +366,7 @@ window.HOT_DRAW = (function () {
           var q = v.mirror, back = pose(t, true), mw = Math.round(q.w * ratio), mh = Math.round(q.h * ratio);
           R.window(Math.round(q.x * ratio), Math.round(q.y * ratio), mw, mh, land.look.sky);
           var mc = camera({ x: back.x - Math.sin(back.yaw) * 2.3, y: back.y + 1.9, z: back.z + Math.cos(back.yaw) * 2.3, yaw: back.yaw + Math.PI, pitch: -Math.atan(road.get('g', t.s)) * 0.8 - 0.06, roll: 0 }, mw, mh, 0.42, 190, true); mc.wide = 1;
-          scene(s, mc, v.truck, { calm: o.calm, time: o.time, small: true }, v.truck);
+          scene(s, mc, v.truck, { calm: o.calm, time: o.time, small: true, ghost: o.ghost }, v.truck);
         }
       });
       R.gl.disable(R.gl.SCISSOR_TEST);
@@ -348,8 +380,15 @@ window.HOT_DRAW = (function () {
       road.at(back, at); var e = { x: at.x + Math.cos(at.th) * (t.x + side), y: at.y + 3.1, z: at.z + Math.sin(at.th) * (t.x + side) }, p = pose(t, true); e.yaw = Math.atan2(p.x - e.x, -(p.z - e.z)) + 0.046 * side; e.pitch = Math.max(-0.35, Math.min(0.3, Math.atan2(p.y + 1 - e.y, Math.hypot(p.x - e.x, p.z - e.z)) + 0.1)); e.roll = 0;
       shadows(s); lamps(s, o.truck); cam = camera(e, w, h, 0.72, 520); cam.wide = 2; R.window(0, 0, w, h, land.look.sky); scene(s, cam, -1, { calm: true, time: 0 }, o.truck); R.gl.disable(R.gl.SCISSOR_TEST); c.getContext('2d').drawImage(canvas, 0, 0); size(was[0], was[1], was[2]); return c;
     }
+    // One truck on its own, for choosing. kind: its id. paint: as the rules have it. coat: its finish
+    function portrait(kind, paint, coat, back, w, h) {
+      var was = [W, H, ratio], c = document.createElement('canvas'), m = model({ kind: { id: kind }, paint: paint }), one = M.make(); c.width = w; c.height = h; size(w, h, 1);
+      var e = { x: 5.9, y: 2.7, z: -6.6, yaw: 0, pitch: -0.185, roll: 0, near: 0.5 }; e.yaw = Math.atan2(-e.x, e.z); var cam = camera(e, w, h, 0.35 + (m.wheels[2][2] - 0.99) * 0.14, 60); cam.from = -1; cam.over = 1000; cam.thick = 0; cam.wide = 1.5 * h / 150;
+      R.window(0, 0, w, h, back); R.night(false); solid(m.body); solid(m.wheel); R.solid([{ mesh: m.body, at: one, coat: coat }].concat(m.wheels.map(function (p) { return { mesh: m.wheel, at: M.pose(p[0], p[1], p[2], 0, 0, 0) }; })), cam);
+      R.night(!!land.look.night); R.gl.disable(R.gl.SCISSOR_TEST); c.getContext('2d').drawImage(canvas, 0, 0); size(was[0], was[1], was[2]); return c;
+    }
     function size(w, h, r) { W = w; H = h; ratio = r; R.size(w, h, r); }
-    return { stage: build, tick: tick, event: event, draw: draw, size: size, photo: photo, land: function () { return land; }, count: function () { return [R.draws, R.triangles]; }, marks: function () { return { tracks: looks.reduce(function (a, l) { return a + (l && l.tracks ? l.tracks.to - l.tracks.from : 0); }, 0), shadows: shaded, lines: streaked }; }, clear: function () { puffs = []; looks = []; tracks.clear(); }, lost: function () { return R.lost; } };
+    return { stage: build, tick: tick, event: event, draw: draw, size: size, photo: photo, portrait: portrait, ready: function (f) { R.ready = f; }, coats: function (list) { coats = list || []; }, land: function () { return land; }, herd: function () { return herd; }, count: function () { return [R.draws, R.triangles]; }, marks: function () { return { tracks: looks.reduce(function (a, l) { return a + (l && l.tracks ? l.tracks.to - l.tracks.from : 0); }, 0), shadows: shaded, lines: streaked }; }, clear: function () { puffs = []; looks = []; tracks.clear(); }, lost: function () { return R.lost; } };
   }
   return { create: create };
 })();

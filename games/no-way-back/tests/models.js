@@ -1,6 +1,7 @@
 // Checks every model: node games/no-way-back/tests/models.js
 global.window = global;
 require('../../../assets/3d/models.js');
+require('../../../assets/3d/props.js');
 var M = window.CONVOY_MODELS, failed = 0, counts = [];
 function ok(pass, what) { if (!pass) { failed++; console.log('FAIL ' + what); } }
 
@@ -105,10 +106,10 @@ var length = { rust: 3.6, slate: 4.7, ochre: 5.0 };
 
 var trees = ['pine', 'pinesnow', 'aspen', 'oak', 'cactus'];
 var things = ['rock', 'boulder', 'log', 'elk', 'hay', 'cone', 'chevron', 'flag', 'tent', 'campfire', 'bush', 'grass', 'butte', 'post', 'cabin', 'crate', 'puff'].concat(trees);
-var tall = { rock: [1, 1.8], boulder: [3, 4.5], elk: [2, 3], butte: [23, 27], post: [1.4, 2] };
+var tall = { rock: [1, 1.8], boulder: [3, 4.5], elk: [2, 3.2], butte: [23, 27], post: [1.4, 2] };
 things.forEach(function (name) {
   var m = M.thing(name), b = bounds(m);
-  check(name, m, trees.indexOf(name) >= 0 ? 60 : 120);
+  check(name, m, trees.indexOf(name) >= 0 ? 60 : name === 'elk' ? 700 : 120);
   ok(Math.abs(b.lo[1]) < 0.01, name + ': stands on the ground (' + b.lo[1].toFixed(3) + ')');
   if (tall[name]) ok(b.hi[1] >= tall[name][0] && b.hi[1] <= tall[name][1], name + ': height ' + b.hi[1]);
 });
@@ -125,6 +126,11 @@ things.forEach(function (name) {
 ['door', 'washing', 'washingleft', 'pants'].forEach(function (name) { check(name, M.thing(name), 600); });
 var log = bounds(M.thing('log'));
 ok(Math.abs(log.hi[0] - log.lo[0] - 4) < 0.15, 'log: 4 m along x');
+
+window.CONVOY_PROPS.names.forEach(function (name) {
+  var m = window.CONVOY_PROPS.get(name); check(name, m, 120);
+  ok(Math.abs(bounds(m).lo[1]) < 0.01, name + ': stands on the ground');
+});
 
 check('flame', M.flame(), 200);
 var arch = M.arch('Finish'), a = bounds(arch);

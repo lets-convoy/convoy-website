@@ -4,6 +4,13 @@ A small arcade of off-road games at https://letsconvoy.dev. Plain HTML, CSS and 
 
 **Pushing to `main` puts it live, and this repo is public.** Work on a branch, and merge when the owner says so. Never commit private details.
 
+**Building something? Get the detailed guidelines first, if you have access.** They're in a private repository, `lets-convoy/build-guidelines`, with the steps, numbers and reasons behind the rules here. Check with `gh repo view lets-convoy/build-guidelines`. If that works, clone it beside this repository, not inside it, or pull if it's already there, and start with its README:
+
+    gh repo clone lets-convoy/build-guidelines ../build-guidelines
+    git -C ../build-guidelines pull
+
+If you don't have access, carry on without it: this file, `README.md` and `docs/` are enough. Never copy anything from it into this repository, a commit or a pull request.
+
 ## The idea
 
 Trucks travel together, and you get all of them home. Usually it's three, driven by one person. When people play together, each has their own. Every game keeps the trucks, the trails and the look, and changes what you do. A new game needs its own answer to "what does being a convoy mean here?": following your exact line, towing each other, being pushed into a trap, or being the mountain that stops them.
@@ -28,7 +35,7 @@ Everything comes from `assets/convoy-logo.svg`: three trucks climbing a mountain
 
 Red (`#A3352A`) is for danger, plus small props that are red in real life, such as flags and fuel cans.
 
-- **Flat color only.** No gradients, blurs, soft shadows or textures on objects. The one exception is light and weather, such as headlights, darkness and fog. Depth comes from layers: far mountains pale, near ones dark, then two or three bands of ground.
+- **Flat color only.** No gradients, blurs, soft shadows or textures on objects. The one exception is light and weather, such as headlights, darkness and fog. Depth comes from layers: far mountains pale, near ones dark, then two or three bands of ground. No Way Back is the exception: painted textures over the poster colors, with the same palette and outlines.
 - **One outline.** Every solid object has the same thin pale outline: trucks, rocks, trees, animals, cans, signs. Sky, mountains, ground, water and holes have none. Use the `outlined(paint)` helper in a game's `draw.js` (in `game.js` for Convoy). It draws the shape twice, so the outline sits around the whole object and stays the same width at any scale. Never outline shapes by hand. That is how some ended up with outlines and others without.
 - **On snow** the pale outline disappears, so it turns blue-gray (`#7390A0`).
 - **The trucks** are Rust (a short jeep), Slate (a long wagon) and Ochre (a dark pickup with an ochre rack). Keep their shapes and colors so people know them from game to game. A game can add trucks, such as Switchback's long flatbed, and the party games let players choose a truck and color, but never the same color twice. The original art is in `assets/scene.js`.

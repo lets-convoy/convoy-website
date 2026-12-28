@@ -232,12 +232,20 @@ One game at a time, on its own branch.
 | `road.js` | `CONVOY_ROAD` | Turns a list of straights, bends and jumps into a road: where its middle is, how steep and wide it is, and what the ground is |
 | `drive.js` | `CONVOY_DRIVE` | The five vehicles, every kind of ground, and one step of driving: grip, hills, rivers, jumps and boost |
 | `models.js` | `CONVOY_MODELS` | The trucks, their cabs, and trees, rocks, elk and signs, all built in code |
-| `gl.js` | `CONVOY_GL` | The renderer: flat colors, the pale outline, haze and headlights. `create` gives null where there's no WebGL, so say so kindly |
+| `props.js` | `CONVOY_PROPS` | More rocks, in any color: `get(name, { rock, top })`. Without it, the scenery has only the plain boulder |
+| `elk.js` | `CONVOY_ELK` | The elk's legs and how it walks, trots and stands on the ground under it |
+| `gl.js` | `CONVOY_GL` | The renderer: poster colors with painted detail, the pale outline, haze and headlights. `create` gives null where there's no WebGL, so say so kindly |
 | `land.js` | `CONVOY_LAND` | The country around a road, in any of its `LOOKS`: hills, dunes, canyon, snow, frozen lake, volcano and more |
 
 - `road.js` and `drive.js` never touch the page and have no chance in them, so scripts in Node can drive too.
 - The game owns the race. `CONVOY_DRIVE.move(sim, truck, input)` asks your `sim` for its road and tells it what happened. No Way Back's `sim.js` is the example, and its `draw.js` shows how the pieces are drawn.
 - A road can be worn. `faces: [[from, to, how]]`, in shares of the stage, lays `cracked`, `washboard`, `ruts`, `stones` or `ledges` over the ground that's there, and `step` is how high the ledges are, in meters. `FACES` in `drive.js` says what each does to grip and speed, `road.worn(s)` says what's at a place, and `land.js` draws it. Without `faces`, nothing changes.
+- **A new look is off until a game turns it on.** Rockfall draws with these files too, and it's flat because it never calls `CONVOY_GL.load`. Textures, truck finishes, light and effects must each need a call or an option like that. Don't redraw a shape another game uses: add a new one, or an option. After any change to `gl.js` or `models.js`, check that the other games look the same.
+- **Textures** are painted detail in gray that multiplies the color underneath, so every landscape keeps its palette. `STUFF` in `gl.js` lists them, and a look's `stuff` in `land.js` picks four: two for the ground, one for its patches and one for the road. Where two surfaces meet, the high parts of one stand out of the other, so there's no hard line. `CONVOY_GL.load(R, size)` fetches them. Without them, or when opened straight from a folder, everything is flat colors.
+- To add a texture, put it last in `TEXTURES` in `gl.js` and as the last row of `ground.webp`, and raise the `?v=` it's loaded with. There's room for 14. Some old phones hold only eight at once: they skip everything after `blend`, and `STANDIN` says what each of those becomes instead. `STONE` in `land.js` gives a texture to a thing.
+- Water is two copies of one texture sliding different ways. Call `R.flow(seconds)` before drawing, or `R.flow(0)` to keep it still.
+- **Finishes** are how a truck's paint shines: gloss, metallic, brushed or muddy, and matte for none. `COATS` in `gl.js` has them. Only painted parts take one, which `models.js` marks as `paint`.
+- `R.faint(items, view, much)` draws things see-through as one shape, such as No Way Back's ghost.
 - For flat, see-through marks on the ground, such as shadows and tire tracks, make room with `flats(n)`, fill places with `set`, and draw them all at once with `lay`. Do it after the ground and before anything on it.
 - A new landscape is a new entry in `LOOKS`, made from one that's there with `like(base, changes)`.
 - A look's `air: air(color, from, over, options)` is fog or falling snow: everything is clear up to `from` meters, then fades to `color` in flat steps over the next `over`. `hide` (0 to 1) takes away the far mountains. `bank: [from, to]`, as shares of the stage, makes it a cloud that's driven into and out of again. It's only looks, so the rules never know.

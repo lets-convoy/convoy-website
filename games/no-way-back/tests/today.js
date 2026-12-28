@@ -42,6 +42,14 @@ const server = http.createServer((q, w) => {
       await press(p, '#leave'); await press(p, '#together'); if (await p.isVisible('#here')) { await p.click('#here'); await p.clock.runFor(300); check(await state(p) === 'playing' && await day(p) === DAY && (await kept(p)).n === 3, 'two on one keyboard race the same day'); await stage(p); await p.snap('two'); }
       await p.reload(); await p.clock.runFor(600); check(/best/i.test(await p.innerText('#today')), 'it’s all remembered after a reload', await p.innerText('#today'));
     })(),
+    // Your best run drives beside you next time
+    (async () => {
+      const p = await open('ghost', { q: '?day=' + DAY }), look = () => p.evaluate(() => { HOT_GAME.advance(12); const g = HOT_GAME.ghost(), t = HOT_GAME.sim().trucks[0]; return g && { kind: g.kind, off: Math.abs(g.s - t.s), up: Math.abs(g.up) }; });
+      await press(p, '#again'); check(!await p.evaluate(() => HOT_GAME.ghost()), 'no ghost before there’s a best run'); await race(p); await press(p, '#again');
+      await p.evaluate(() => HOT_GAME.drive({ pace: 1, bend: 0.8, alone: true })); const g = await look(); check(g && g.kind === 'rust' && g.off < 60 && g.up < 5, 'the best run drives beside you', g); await p.clock.runFor(100); await p.snap('ghost');
+      await stage(p); check(/your best run/.test(await note(p)), 'and the stage is set against it', await note(p)); const size = await p.evaluate(() => localStorage.getItem('hot-seat-ghosts').length); check(size < 60000, 'it takes little room', size);
+      await p.evaluate(() => { const all = {}; for (let i = 1; i < 9; i++) all['2026-01-0' + i] = { by: 0, homes: [1], legs: ['x', null] }; localStorage.setItem('hot-seat-ghosts', JSON.stringify(all)); }); await p.reload(); await p.clock.runFor(600); await press(p, '#again'); check(!await look(), 'other days’ ghosts stay away');
+    })(),
     // Starting over from the first stage ends the try
     (async () => { const p = await open('again', { q: '?day=' + DAY }); await press(p, '#again'); await stage(p); await press(p, '#restart'); check((await kept(p)).n === 2 && await p.evaluate(() => HOT_GAME.leg()) === 0 && await state(p) === 'playing', 'starting over is a new try, from the first stage', await kept(p)); })(),
     // Midnight in New York is five in the morning in Greenwich
