@@ -9,7 +9,7 @@ A party platformer with the Convoy trucks. Each round everyone picks a piece and
 - `bots.js`: the computer drivers. They plan with copies of the real physics, then sometimes fluff a jump. The same planner tells whether a trail can still be finished
 - `draw.js`: all the pictures
 - `game.js`: the screens, controls, camera and the order of play
-- `net.js`: connects devices for online play. What the messages mean is in `game.js`, under "Playing online"
+- Online play is in `game.js`, under "Playing online". Hosting and joining are in `../../assets/together.js`
 - `sound.js`, `share.js`: sound, and the end screen's Share buttons
 - `assets/`: font and sounds, copied from the main game so this folder stands alone, and PeerJS 1.5.5 (MIT license alongside). Sources are in `assets/sounds-credits.md`
 
@@ -52,9 +52,11 @@ Four trucks and eight colors, listed at the top of `draw.js`. A driver is named 
 
 One device hosts, and up to three others join with a link (`#join-CODE`) or the code. They connect directly over WebRTC. Our own server introduces them and relays for them, or, if it's down, PeerJS's free public service does, along with the public STUN and TURN servers in PeerJS's defaults.
 
-The host deals, checks placements, runs the computer drivers and keeps score. Each device drives its own truck and reports its position 20 times a second, so nobody's controls lag. If a guest leaves, a computer takes over. If the host leaves, the game ends. Raise `VERSION` in `net.js` whenever the messages change.
+The host deals, checks placements, runs the computer drivers and keeps score. Each device drives its own truck and reports its position 20 times a second, so nobody's controls lag. If a guest leaves, a computer takes over. If the host leaves, the game ends, and everyone follows them or waits for them. The next round starts by itself after 20 seconds. Raise `version` at the top of `game.js` whenever the messages change.
 
 A phone loses its line to PeerJS while the host is in another app, usually sending the link. So a friend's device keeps trying for ten minutes, and the host reconnects under the same code on return, even after a reload.
+
+A friend whose line to the host drops tries again by itself for ten minutes, and gets their seat back: at once while pieces are being picked, or at the next round. A device that was frozen (a debugger, or a computer asleep) does not blame the others for the silence. A host who leaves in the middle of a game takes everyone to the front page, to pick another. One who leaves the lobby ends the group, and says so.
 
 Raise every `?v=` number in `index.html` with each release. Open copies look for a higher number when they open, return to the menu or meet another version, and then reload themselves.
 

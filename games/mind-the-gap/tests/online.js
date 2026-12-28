@@ -6,7 +6,7 @@ var root = path.join(__dirname, '../../..'), out = process.argv[2], real = !!(pr
 function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words); }
 (async function () {
   var web = http.createServer(function (q, r) { var f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); fs.readFile(f, function (e, d) { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); }).listen(+process.env.PORT || 0);
-  var url = 'http://localhost:' + web.address().port + '/games/mind-the-gap/', port = 9123, service;
+  var url = 'http://localhost:' + web.address().port + '/games/mind-the-gap/', port = +process.env.PEER || 9123, service;
   if (!real) service = require('peer').PeerServer({ port: port, host: '127.0.0.1', path: '/' });
   var b = await chromium.launch({ proxy: process.env.PUBLIC && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } : undefined, args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
   async function device(name, phone, at) {
@@ -18,7 +18,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
       window.CONVOY_PLAY_SERVER = a[0]; var RTC = window.RTCPeerConnection;
       if (a[1]) window.RTCPeerConnection = function (c) { return new RTC(Object.assign({}, c, { iceTransportPolicy: 'relay' })); };
     }, [process.env.PLAY, process.env.RELAY]);
-    if (!real) await p.addInitScript(function (port) { window.BAD_ROAD_SERVICE = { host: '127.0.0.1', port: port, path: '/', config: { iceServers: [] } }; }, port);
+    if (!real) await p.addInitScript(function (port) { window.CONVOY_ONLINE_SERVICE = { host: '127.0.0.1', port: port, path: '/', config: { iceServers: [] } }; }, port);
     await p.goto(at || url); return p;
   }
   var peek = function (p, f) { return p.evaluate(f); }, state = function (p) { return p.evaluate(function () { return window.BAD_ROAD.peek().state; }); };
@@ -27,7 +27,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
 
   var host = await device('host'); await host.click('#go-online'); await snap(host, 'choose'); await host.click('#host');
   if (!await until('host is ready', function () { return host.locator('#the-code').innerText().then(function (t) { return t.length === 6; }); }, 25000)) { console.log(await host.innerText('#online-note')); await b.close(); process.exit(1); }
-  var code = await host.innerText('#the-code'), link = await peek(host, function () { return window.BAD_ROAD_NET.link(); });
+  var code = await host.innerText('#the-code'), link = await peek(host, function () { return window.CONVOY_NET.now.link(); });
   check(link === url + '#join-' + code, 'the invite link has the code: ' + link);
   var lost = await device('lost'); await lost.click('#go-online'); await lost.fill('#code', 'zzzzzz'); await lost.click('#join button');
   var pair = await Promise.all([device('link', false, link), device('phone', true)]), one = pair[0], two = pair[1];
@@ -42,16 +42,18 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   await two.locator('#crew .look').nth(2).tap();
   await one.locator('#crew .look').nth(1).click(); await one.click('#paints-4'); await until('a guest gets plum', async function () { return /Plum/.test(await looks(two)); }); await one.click('#cars-2');
   check(await two.locator('#paints-4').isDisabled() && await two.locator('#garage').isVisible(), 'plum is taken for the others, and their garage stays open'); await snap(two, 'garage-phone');
-  await peek(two, function () { window.BAD_ROAD_NET.send({ t: 'look', car: 2, paint: 4 }); }); // As if both pressed at once.
+  await peek(two, function () { window.CONVOY_NET.now.send({ t: 'look', car: 2, paint: 4 }); }); // As if both pressed at once.
   await until('the same truck in another color is fine', async function () { return (await looks(host)) === '["Rust","Plum","Ochre","Sage"]0223'; });
   await two.tap('#paints-3'); await until('a computer gives up its color', async function () { return (await looks(host)) === '["Rust","Plum","Sage","Ochre"]0223'; });
   await until('all three agree on trucks', async function () { var l = await Promise.all([host, one, two].map(looks)); return l[0] === l[1] && l[1] === l[2]; });
-  check(await one.locator('#crew .look').nth(0).isDisabled(), 'guests can only change their own truck'); await one.click('#garage-done');
+  check(await one.locator('#crew .look').nth(0).isDisabled(), 'guests can only change their own truck'); await one.click('#garage-done'); await two.tap('#garage-done');
    await snap(host, 'lobby'); await snap(two, 'lobby-phone');
   await host.locator('#lobby .stage button').last().click(); await host.locator('#lobby .stage button').last().click();
   await until('guests see the host’s stage', async function () { return (await one.innerText('#lobby .stage b')) === 'Snowfields' && (await two.innerText('#lobby .stage b')) === 'Snowfields'; });
   check(await one.locator('#lobby .stage button:visible').count() === 0, 'only the host can change it');
-  await host.click('#online-start');
+  // Every guest says they're ready, and then the host can start.
+  async function ready(host, start, guests) { for (var k = 0; k < guests.length; k++) if ((await guests[k].innerText('#ready')) === 'Ready') await guests[k].click('#ready'); await host.waitForFunction(function (s) { return !document.querySelector(s).disabled; }, start); await host.click(start); }
+  await ready(host, '#online-start', [one, two]);
   await until('everyone is on that stage', async function () { return (await Promise.all([host, one, two].map(function (p) { return peek(p, function () { var g = window.BAD_ROAD.peek().game; return g && g.world.trail.name; }); }))).every(function (n) { return n === 'Snowfields'; }); });
   var all = [host, one, two];
   await until('everyone starts', async function () { return (await Promise.all(all.map(state))).every(function (s) { return s === 'pick'; }); });
@@ -100,7 +102,8 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   f = await Promise.all([host, two].map(facts)); check(f[0] === f[1], 'round 2 is the same after a guest closed their page'); if (f[0] !== f[1]) console.log(f.join('\n'));
   check(/Plum: (left|Trapped)/.test(await host.innerText('#bars')), 'the scores say who left'); check(await peek(host, function () { return window.BAD_ROAD.peek().game.kinds[1]; }) === 'computer', 'a computer took over');
   await host.close();
-  await until('the guest is told the host has gone', async function () { return /host was lost/.test(await two.innerText('#online-note')); }, 20000);
-  await snap(two, 'lost-phone'); check(await two.locator('#choose').isVisible(), 'and can start again');
+  // A closed page can't be told from a reloading one, so the guest keeps trying until they give up.
+  await until('the guest tries to get back to a host who has gone', async function () { return (await two.innerText('#online-title')) === 'Reconnecting'; }, 20000);
+  await snap(two, 'lost-phone'); await two.click('#online-back'); check(await two.locator('#choose').isVisible(), 'and can give up and start again');
   await b.close(); process.exit(bad ? 1 : 0);
 })().catch(function (e) { console.log(e); process.exit(1); });

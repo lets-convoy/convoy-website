@@ -1,0 +1,92 @@
+// Plays the real page at seven sizes, with keys, touches and a pretend controller: every mountain to the end, turns on one
+// device, and the screens in between. Needs Playwright: node games/rockfall/tests/play.js [folder for pictures]
+const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright');
+const root = path.join(__dirname, '../../..'), shots = process.argv[2], TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
+let bad = 0;
+const check = (ok, words) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words); };
+const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet upright', 768, 1024, true], ['phone', 390, 844, true], ['phone sideways', 844, 390, true], ['small phone', 320, 568, true], ['small phone sideways', 568, 320, true]];
+
+(async () => {
+  const web = http.createServer((q, r) => { const f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'application/octet-stream' }); r.end(d); }); });
+  await new Promise(done => web.listen(0, done));
+  const url = 'http://localhost:' + web.address().port + '/games/rockfall/';
+  const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+
+  for (const [name, w, h, touch] of SIZES) {
+    const c = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: !!touch, isMobile: !!touch }), p = await c.newPage(), errors = [];
+    p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await p.goto(url); await p.waitForTimeout(600);
+    const shot = async n => { if (shots) await p.screenshot({ path: path.join(shots, name.replace(/ /g, '-') + '-' + n + '.png') }); };
+    // Nothing runs off the side, buttons are big enough, and what's needed is in sight
+    const fits = async (what, ids) => {
+      const found = await p.evaluate(ids => {
+        const out = [], shown = e => e && e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden';
+        for (const b of document.querySelectorAll('#game button, #game a')) { if (!shown(b)) continue; const r = b.getBoundingClientRect(); if (r.width < 44 || r.height < 43.5) out.push((b.id || b.textContent) + ' is small'); if (r.left < -1 || r.right > innerWidth + 1) out.push((b.id || b.textContent) + ' is off the side'); }
+        for (const id of ids) { const e = document.getElementById(id); if (!shown(e)) { out.push(id + ' is hidden'); continue; } const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (r.bottom > innerHeight + 1 || r.top < -1) out.push(id + ' is out of sight'); else if (!e.contains(at)) out.push(id + ' is covered by ' + (at && (at.id || at.tagName))); }
+        const panel = document.getElementById('panel'); if (shown(panel) && panel.scrollWidth > panel.clientWidth + 1) out.push('the panel scrolls sideways');
+        return out;
+      }, ids);
+      check(!found.length, name + ', ' + what + ' fits ' + found.join(', '));
+    };
+    const tap = async id => { if (touch) await p.tap('#' + id); else await p.click('#' + id); };
+
+    await fits('the start', ['again']); await shot('menu');
+    await tap('again'); await p.waitForTimeout(400);
+    // The flyover shows the way first, and a tap skips it
+    check(await p.evaluate(() => ROCKFALL_GAME.state === 'preview' && document.querySelectorAll('.mark').length === 12), name + ': it starts with a flyover');
+    await fits('the flyover', ['mute']); await shot('flyover'); await p.waitForTimeout(100);
+    if (touch) await p.locator('#view').dispatchEvent('pointerdown', { pointerId: 5 }); else await p.keyboard.press('Space');
+    await p.waitForTimeout(250); check(await p.evaluate(() => ROCKFALL_GAME.state === 'playing' && ROCKFALL_GAME.sim.rt === 0), name + ': and skips to the start');
+    await fits('the hill', touch ? ['t-left', 't-right', 't-fast', 't-slow', 't-go', 'pause', 'mute'] : ['pause', 'mute']); await shot('aim');
+    // Lean, then let go
+    const x0 = await p.evaluate(() => ROCKFALL_GAME.sim.ball.x);
+    if (touch) { await p.locator('#t-right').dispatchEvent('pointerdown', { pointerId: 7 }); await p.waitForTimeout(500); await p.locator('#t-right').dispatchEvent('pointerup', { pointerId: 7 }); await p.locator('#t-go').dispatchEvent('pointerdown', { pointerId: 8 }); }
+    else { await p.keyboard.down('KeyD'); await p.waitForTimeout(500); await p.keyboard.up('KeyD'); await p.keyboard.press('Space'); }
+    await p.waitForTimeout(600);
+    check(await p.evaluate(x0 => ROCKFALL_GAME.sim.ball.x > x0 + 1 && ROCKFALL_GAME.sim.phase === 'roll' && ROCKFALL_GAME.sim.ball.ledge, x0), name + ': leaning moves it, and it lets go');
+    // Off the lip, and slam with the same button
+    await p.evaluate(() => { const s = ROCKFALL_GAME.sim; for (let i = 0; i < 1800 && !s.leap; i++) ROCKFALL_GAME.step(1); ROCKFALL_GAME.step(30); });
+    if (touch) await p.locator('#t-go').dispatchEvent('pointerdown', { pointerId: 6 }); else await p.keyboard.press('Space');
+    await p.waitForTimeout(250); check(await p.evaluate(() => ROCKFALL_GAME.sim.slams === 1), name + ': it slams when you say');
+    // Keep driving the plan: it sets off slides, and runs out of puff with some still going
+    await p.evaluate(() => { const s = ROCKFALL_GAME.sim; for (let i = 0; i < 5400 && !(s.ball.resting && s.slides.some(q => q.state === 'go')); i++) ROCKFALL.step(s, ROCKFALL.follow(s)); }); await p.waitForTimeout(700);
+    check(await p.evaluate(() => ROCKFALL_GAME.sim.slides.some(q => q.state !== 'set') && document.getElementById('game').classList.contains('watching')), name + ': once you stop it watches the slides'); await shot('watching');
+    await tap('pause'); await p.waitForTimeout(150); const t0 = await p.evaluate(() => ROCKFALL_GAME.sim.t); await p.waitForTimeout(400);
+    check(await p.evaluate(t0 => ROCKFALL_GAME.state === 'paused' && ROCKFALL_GAME.sim.t === t0, t0), name + ': pause stops it');
+    await fits('the pause screen', ['again', 'leave']); await tap('again');
+    await p.evaluate(() => ROCKFALL_GAME.step(60 * 200)); await p.waitForTimeout(1200);
+    check(await p.evaluate(() => ROCKFALL_GAME.state === 'over'), name + ': the run ends at the bottom');
+    await fits('the end', ['again', 'share-text']); await shot('end');
+    // Six figures and more, saved bests, and the longest words
+    await p.evaluate(() => { for (const id of ['imogene', 'blackbear', 'ophir']) localStorage.setItem('rockfall-best-' + id, '5888800'); });
+    await p.reload(); await p.waitForTimeout(400); await fits('the start with bests', ['again']);
+    // Two taking turns
+    await p.locator('#players button').nth(1).click(); await tap('again');
+    await p.evaluate(() => { ROCKFALL_GAME.step(0); ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 200); }); await p.waitForTimeout(1100);
+    check(await p.evaluate(() => ROCKFALL_GAME.state === 'handover'), name + ': it passes to the second player'); await fits('passing it on', ['again']);
+    await tap('again'); await p.evaluate(() => { ROCKFALL_GAME.step(0); ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 200); }); await p.waitForTimeout(1100);
+    check(await p.evaluate(() => ROCKFALL_GAME.state === 'over' && ROCKFALL_GAME.results.length === 2), name + ': both have a score'); await fits('the winner', ['again', 'share-text']); await shot('turns');
+    check(!errors.length, name + ': no errors ' + errors.slice(0, 3).join(' | '));
+    await c.close();
+  }
+
+  // Every mountain, and a controller
+  const p = await browser.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
+  await p.addInitScript(() => { window.PRETEND = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), connected: true, index: 0, id: 'Xbox' }; navigator.getGamepads = () => [window.PRETEND]; });
+  await p.goto(url); await p.bringToFront(); await p.waitForTimeout(400);
+  // A press has to last a few frames, which are slow without a graphics card
+  const frames = () => p.evaluate(() => new Promise(done => { let n = 3; const next = () => --n ? requestAnimationFrame(next) : done(); requestAnimationFrame(next); }));
+  const press = async n => { await frames(); await p.evaluate(n => { PRETEND.buttons[n] = { pressed: true, value: 1 }; }, n); await frames(); await p.evaluate(n => { PRETEND.buttons[n] = { pressed: false, value: 0 }; }, n); await frames(); };
+  await press(0); check(await p.evaluate(() => ROCKFALL_GAME.state === 'preview'), 'controller: A starts');
+  await p.waitForTimeout(600); await press(0); check(await p.evaluate(() => ROCKFALL_GAME.state === 'playing'), 'controller: A skips the flyover');
+  await press(0); check(await p.evaluate(() => ROCKFALL_GAME.sim.phase === 'roll'), 'controller: A lets go');
+  await press(9); check(await p.evaluate(() => ROCKFALL_GAME.state === 'paused'), 'controller: Menu pauses');
+  await press(9); check(await p.evaluate(() => ROCKFALL_GAME.state === 'playing'), 'controller: and carries on');
+  for (const [i, id] of ['imogene', 'blackbear', 'ophir'].entries()) {
+    await p.goto(url); await p.waitForTimeout(300); await p.locator('#maps button').nth(i).click(); await p.click('#again');
+    await p.evaluate(() => { ROCKFALL_GAME.step(0); ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 200); }); await p.waitForTimeout(500);
+    check(await p.evaluate(id => ROCKFALL_GAME.state === 'over' && ROCKFALL_GAME.sim.map === id, id), id + ' plays to the end');
+  }
+  check(!errors.length, 'no errors ' + errors.join(' | '));
+  await browser.close(); web.close(); console.log(bad ? bad + ' problems' : 'all ok'); process.exit(bad ? 1 : 0);
+})();

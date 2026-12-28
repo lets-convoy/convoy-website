@@ -5,11 +5,11 @@ var now = path.join(__dirname, '../../..'), old = process.argv[2], root = now, b
 function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words); }
 (async function () {
   var web = http.createServer(function (q, r) { var f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); if (fs.existsSync(f) && fs.statSync(f).isDirectory()) { r.writeHead(301, { location: q.url + '/' }); r.end(); return; } fs.readFile(f, function (e, d) { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); }).listen(0);
-  var site = 'http://localhost:' + web.address().port + '/', port = 9128; require('peer').PeerServer({ port: port, host: '127.0.0.1', path: '/' });
+  var site = 'http://localhost:' + web.address().port + '/', port = +process.env.PEER || 9128; require('peer').PeerServer({ port: port, host: '127.0.0.1', path: '/' });
   var b = await chromium.launch();
   async function device(at, size) {
     var p = await (await b.newContext({ viewport: size || { width: 1280, height: 720 } })).newPage(); p.on('pageerror', function (e) { bad++; console.log('ERROR', e.stack); });
-    await p.addInitScript(function (port) { window.BAD_ROAD_SERVICE = { host: '127.0.0.1', port: port, path: '/', config: { iceServers: [] } }; }, port);
+    await p.addInitScript(function (port) { window.CONVOY_ONLINE_SERVICE = { host: '127.0.0.1', port: port, path: '/', config: { iceServers: [] } }; }, port);
     await p.goto(at); return p;
   }
   function there(p) { return p.waitForURL(/\/games\/mind-the-gap\//, { timeout: 15000 }).then(function () { return true; }, function () { return false; }); }
@@ -25,7 +25,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     var mixed = await device(site + 'games/bad-road/#join-' + oldCode); check(await joined(mixed), 'someone on the new game joins a host still on the old one');
   }
   var h = await device(site + 'games/mind-the-gap/'), code = await hosting(h);
-  check((await h.evaluate(function () { return window.BAD_ROAD_NET.link(); })) === site + 'games/mind-the-gap/#join-' + code, 'invites use the new address');
+  check((await h.evaluate(function () { return window.CONVOY_NET.now.link(); })) === site + 'games/mind-the-gap/#join-' + code, 'invites use the new address');
   var g = await device(site + 'games/bad-road/#join-' + code, { width: 390, height: 844 }); check(await there(g) && await joined(g), 'an old invite link still joins the game');
   var plain = await device(site + 'games/bad-road'); check(await there(plain) && await plain.innerText('h1') === 'Mind the Gap' && await plain.title() === 'Mind the Gap', 'the old address leads to the new game');
   var sizes = [[320, 568], [390, 844], [844, 390], [1280, 720]];

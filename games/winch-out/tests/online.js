@@ -2,7 +2,7 @@
 // Needs Playwright and `npm install peer`. PUBLIC=1 uses PeerJS's public service instead.
 // PLAY=http://localhost:8099 uses a play server from the convoy-scores repository, and RELAY=1 sends everything through its relay.
 // DELAY=200 holds every message back that many milliseconds, each way.
-const { device, start, check, until, wait, finish } = require('./online-lib');
+const { device, start, check, until, wait, ready, finish } = require('./online-lib');
 const delay = +process.env.DELAY || 0;
 
 (async function () {
@@ -12,7 +12,7 @@ const delay = +process.env.DELAY || 0;
   await host.click('#together'); await host.click('#host');
   await until(host, () => document.getElementById('the-code').textContent.length === 6, 'the host gets a code', 25000);
   const code = await host.innerText('#the-code');
-  check((await host.evaluate(() => window.WINCH_NET.link())) === url + '#join-' + code, 'the invite link has the code');
+  check((await host.evaluate(() => window.CONVOY_NET.now.link())) === url + '#join-' + code, 'the invite link has the code');
 
   const lost = await device('lost'); await lost.click('#together'); await lost.fill('#code', 'zzzzzz'); await lost.click('#join button');
   const one = await device('link', url + '#join-' + code), two = await device('phone', url, { phone: true });
@@ -25,7 +25,7 @@ const delay = +process.env.DELAY || 0;
   await host.click('#trails button >> nth=1');
   await until(one, () => /Mud/.test(document.querySelector('#trails [aria-pressed=true]').textContent), 'guests see the host’s trail');
   await host.click('#trails button >> nth=0');
-  await host.click('#main');
+  await ready(host, [one, two]);
   for (const p of all) await until(p, () => window.WINCH_GAME.state() === 'playing', p.label + ' starts');
   const trucks = await Promise.all(all.map(p => p.evaluate(() => window.WINCH_GAME.team().seats[window.WINCH_GAME.team().me].truck)));
   check(new Set(trucks).size === 3, 'everyone has a truck of their own: ' + trucks.join());
@@ -79,6 +79,13 @@ const delay = +process.env.DELAY || 0;
   await one.click('#pause'); t = await clock(two); await wait(700);
   check((await clock(two)) - t > 0.4, 'nor does a guest’s');
   await one.click('#main');
+  // Going on from the end screen, everyone goes to the next trail too.
+  const where = p => p.evaluate(() => window.WINCH_GAME.sim().trail.id);
+  await host.evaluate(() => { const s = window.WINCH_GAME.sim(); s.over = 'won'; s.events.push({ type: 'won' }); });
+  for (const p of all) await until(p, () => window.WINCH_GAME.state() === 'over', p.label + ' sees the trail finished', 8000);
+  await wait(700); await host.click('#main');
+  for (const p of all) await until(p, () => window.WINCH_GAME.state() === 'playing' && window.WINCH_GAME.sim().trail.id === 'mud', p.label + ' goes on to the next trail', 8000);
+  check(new Set(await Promise.all(all.map(where))).size === 1, 'all three are on the same trail: ' + (await Promise.all(all.map(where))).join());
   await host.evaluate(() => {
     Object.defineProperty(document, 'hidden', { get: () => true, configurable: true });
     window.requestAnimationFrame = () => 0;
@@ -93,6 +100,6 @@ const delay = +process.env.DELAY || 0;
   await one.keyboard.press('Digit' + (trucks[2] + 1));
   await until(one, t => window.WINCH_GAME.team().seats[window.WINCH_GAME.team().me].truck === t, 'and another guest can take it', 6000, trucks[2]);
   await host.close();
-  await until(one, () => /host has left/.test(document.getElementById('note').textContent), 'when the host leaves, the guest is told the game is over', 30000);
+  await until(one, () => document.getElementById('title').textContent === 'Waiting for the host', 'when the host’s page is gone, the guest waits for them', 30000);
   await finish();
 })().catch(e => { console.log(e); process.exit(1); });

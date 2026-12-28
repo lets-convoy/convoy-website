@@ -46,13 +46,15 @@ var server = http.createServer(function (q, r) {
   await flick(p, 0.15, 0.12); check(!await p.locator('.using-pad').count(), 'nor does a worn stick');
   await flick(p, 0, 1); check(/^Convoy/.test(await on(p)), 'the stick picks the first card'); check(/Press A to play/.test(await text(p, '.hint')), 'the hint says A'); await snap(p, 'front');
   var games = await p.locator('#games a').count(), seen = {};
-  // Along each row and back, then down, however many columns there are.
+  // Along each row and back, then down. There are three columns at this size, and going on past the last leads up to Play together.
   for (var i = 0; i < games; i++) {
-    for (var x of [1, 1, 1, -1, -1, -1]) { await flick(p, x, 0); seen[await on(p)] = 1; }
+    seen[await on(p)] = 1;
+    for (var x of [1, 1, -1, -1]) { await flick(p, x, 0); if (await p.evaluate(function () { return !!document.activeElement.closest('#games'); })) seen[await on(p)] = 1; }
     var was = await on(p); await flick(p, 0, 1); if (await on(p) === was) break;
   }
-  check(Object.keys(seen).length === games, 'it reaches all ' + games + ' cards');
+  check(Object.keys(seen).length === games, 'it reaches all ' + games + ' cards'); if (Object.keys(seen).length !== games) console.log(Object.keys(seen).map(function (s) { return s.slice(0, 14); }));
   for (i = 0; i < games; i++) await flick(p, 0, -1);
+  check(await p.evaluate(function () { return !!document.activeElement.closest('#group'); }), 'and Play together, above them'); await flick(p, 0, 1); for (i = 0; i < 3; i++) await flick(p, -1, 0);
   await p.evaluate(function () { sessionStorage.holdA = 1; }); await set(p, 0, true); await p.waitForURL(/games\/convoy/); await p.waitForTimeout(700);
   check(!await p.locator('#game').isVisible(), 'A opens Convoy, and still holding it doesn’t start the game'); await set(p, 0, false); await p.evaluate(function () { delete sessionStorage.holdA; });
 

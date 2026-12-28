@@ -21,3 +21,8 @@
 .room #crew-ready { margin: 0 0 0.6rem; }
 .room-go:disabled { opacity: 0.4; cursor: default; }
 @media (max-height: 520px) and (orientation: landscape) { .room #crew-ready { margin: 0 0 0.3rem; } }
+/* Ready in a lobby of the game's own (CONVOY_READY) */
+.room-own { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6rem; margin: 0.6rem 0; }
+.room.room-own #crew-ready { flex-basis: 100%; margin: 0; text-align: center; }
+/* No room for it on a small phone on its side. All games does the same */
+@media (max-height: 340px) and (orientation: landscape) { .room #other-game { display: none; } }

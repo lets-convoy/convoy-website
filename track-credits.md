@@ -1,6 +1,6 @@
 # Where the real trails come from
 
-The stages in No Way Back whose `id` ends in `-trail` follow real ones. Their routes and heights are public map data, fetched on December 26, 2026.
+The stages in No Way Back whose `id` ends in `-trail` follow real ones, and so do those marked `trail` in its campaign, on other stretches of the same trails. Their routes and heights are public map data, fetched on December 26, 2026.
 
 > Real routes from the U.S. Geological Survey, National Geospatial Program (The National Map and 3DEP), the U.S. Forest Service and the National Park Service. Utah routes: UGRC SGID (data modified), CC BY 4.0. Simplified and rescaled for a game. Not for navigation, and not endorsed by any agency.
 
@@ -16,6 +16,10 @@ Every height is from the USGS [3D Elevation Program](https://www.usgs.gov/3d-ele
 ## What we changed
 
 Each stage is a stretch of about two miles, redrawn as straights and round bends at its real size. The tightest hairpins are opened up so a truck gets round. Gentle trails have their hills made up to twice as tall. Rivers, jumps, weather, narrow places and everything lying on the road are made up, and some trails run in the direction that makes the better race.
+
+## Rockfall's mountains
+
+The ground in Rockfall (`games/rockfall/land.js`) is real: heights around Imogene Pass, Black Bear Pass and Ophir Pass, Colorado, from the U.S. Geological Survey's [3D Elevation Program](https://www.usgs.gov/3d-elevation-program), by way of the [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS (Mapzen), fetched on December 27, 2026. Only the mountain far to either side uses them. The slope you roll down, the chute, the jumps, the trail the three trucks are on, the side by sides, their tracks and the trees are made up.
 
 ## The Utah data
 

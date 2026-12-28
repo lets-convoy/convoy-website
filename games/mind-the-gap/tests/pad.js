@@ -11,7 +11,7 @@ async function open(b, size, touch, seats, at, port) {
     window.PADS = []; navigator.getGamepads = function () { return window.PADS; };
     window.plug = function (i, id) { var g = { id: id, index: i, connected: true, mapping: 'standard', axes: [0.1, -0.12, 0, 0], buttons: [] }; for (var n = 0; n < 17; n++) g.buttons.push({ pressed: false, value: 0 }); PADS[i] = g; };
   }, seats);
-  if (port) await p.addInitScript(function (port) { window.BAD_ROAD_SERVICE = { host: '127.0.0.1', port: port, path: '/', config: { iceServers: [] } }; }, port);
+  if (port) await p.addInitScript(function (port) { window.CONVOY_ONLINE_SERVICE = { host: '127.0.0.1', port: port, path: '/', config: { iceServers: [] } }; }, port);
   await p.goto(at || url); await p.waitForTimeout(300);
   var t = { p: p,
     plug: async function (i, id) { await p.evaluate(function (a) { plug(a[0], a[1]); }, [i, id]); await p.waitForTimeout(80); },
@@ -112,8 +112,8 @@ async function phone(b, size, name) {
 // A host and a guest, each with a controller, over real WebRTC.
 async function online(b) {
   var http = require('http'), fs = require('fs'), TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
-  var web = http.createServer(function (q, r) { var f = path.join(__dirname, '..', q.url.split('?')[0].replace(/\/$/, '/index.html')); fs.readFile(f, function (e, d) { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); }).listen(0);
-  var port = 9124, at = 'http://localhost:' + web.address().port + '/', seats = ['person', 'computer', 'off', 'off']; require('peer').PeerServer({ port: port, host: '127.0.0.1', path: '/' });
+  var web = http.createServer(function (q, r) { var f = path.join(__dirname, '../../..', q.url.split('?')[0].replace(/\/$/, '/index.html')); fs.readFile(f, function (e, d) { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); }).listen(0);
+  var port = +process.env.PEER || 9124, at = 'http://localhost:' + web.address().port + '/games/mind-the-gap/', seats = ['person', 'computer', 'off', 'off']; require('peer').PeerServer({ port: port, host: '127.0.0.1', path: '/' });
   var h = await open(b, [1100, 640], false, seats, at, port), s;
   await h.plug(0, XBOX); await h.hit(0, 3); await h.p.locator('#go-online').focus(); await h.hit(0, 0); await h.p.waitForTimeout(100); await h.hit(0, 0);
   await h.p.waitForFunction(function () { return document.getElementById('the-code').innerText.length === 6; }, null, { timeout: 25000 }); var code = await h.p.innerText('#the-code');
@@ -121,7 +121,7 @@ async function online(b) {
   var q = await open(b, [1100, 640], false, seats, at + '#join-' + code, port);
   await q.p.waitForFunction(function () { return /in$/.test(document.getElementById('online-title').innerText); }, null, { timeout: 25000 }); await q.plug(0, SONY); await q.hit(0, 3);
   await q.hit(0, 1); await q.p.waitForTimeout(200); check(/in$/.test(await q.p.innerText('#online-title')), 'online: B in the lobby doesn’t leave (' + await q.at() + ')');
-  await h.p.waitForTimeout(300); await h.snap('online-lobby'); check(await h.go(0, 'online-start'), 'online: the stick reaches Start'); await h.hit(0, 0);
+  await h.p.waitForTimeout(300); await h.snap('online-lobby'); await q.flick(0, 0, -1); check(await q.at() === 'ready', 'online: the stick reaches Ready, not ' + await q.at()); await q.hit(0, 0); await h.p.waitForFunction(function () { return !document.getElementById('online-start').disabled; }); check(await h.go(0, 'online-start'), 'online: the stick reaches Start'); await h.hit(0, 0);
   check(!!await q.until(function (s) { return s.state === 'pick'; }), 'online: both start');
   var both = [h, q];
   await Promise.all(both.map(async function (t, n) { await t.until(function (s) { return s.state === 'pick' && s.queue[0] === n; }); await t.p.waitForTimeout(80); await t.hit(0, 0); }));

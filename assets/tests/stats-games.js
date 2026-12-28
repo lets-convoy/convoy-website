@@ -71,6 +71,9 @@ var GAMES = {
     await p.evaluate(function () { var s = HOT_GAME.sim(); s.time = 60; s.front = s.trucks[0].s + 1; HOT_GAME.advance(4); }); await t('going down with the road', 'run-ended', { how: 'lost', level: 3 });
     await p.waitForTimeout(800); await p.click('#again'); await t('racing again', 'game-started', { level: 1 });
   } },
+  'rockfall': { key: 'Space', first: { level: 1, players: 1 }, play: async function (p, t) {
+    await p.keyboard.press('Space'); await p.evaluate(function () { ROCKFALL_GAME.step(60 * 200); }); await t('the last one gone', 'run-ended', { how: 'won', level: 1 });
+  } },
   'trail-crew': { key: 'Space', first: { level: 1 }, play: crew(function () {
     var w = CREW_GAME.world(); w.left = w.left.map(function (n, i) { return i < w.left.length / 5 + 1 ? 0 : n; }); w.changed(); w.tell('open', { x: 0, y: 0, i: 0 });
   }, { level: 3 }) },

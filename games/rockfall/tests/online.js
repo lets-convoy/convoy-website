@@ -1,0 +1,80 @@
+// Three devices play a round together over real connections: hosting, joining, everyone rolling at once, lost messages,
+// nonsense, someone leaving, and a second round. Needs Playwright and peer: node games/rockfall/tests/online.js
+// PLAY=http://localhost:8099 uses our own server instead, and RELAY=1 sends everything through it.
+const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright');
+const root = path.join(__dirname, '../../..'), TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
+const PEER = +process.env.PEER || 9134;
+let bad = 0;
+const check = (ok, words) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words); return ok; };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function until(p, test, words, ms) {
+  for (const end = Date.now() + (ms || 20000); Date.now() < end;) { if (await p.evaluate(test).catch(() => false)) return check(true, words); await wait(100); }
+  return check(false, words + ': ' + await p.evaluate(() => ROCKFALL_GAME.state + ' "' + document.getElementById('title').textContent + '" ' + document.getElementById('note').textContent).catch(e => e.message));
+}
+
+(async () => {
+  const web = http.createServer((q, r) => { const f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'application/octet-stream' }); r.end(d); }); });
+  await new Promise(done => web.listen(+process.env.PORT || 0, done));
+  const url = 'http://localhost:' + web.address().port + '/games/rockfall/';
+  if (!process.env.PLAY) require('peer').PeerServer({ port: PEER, host: '127.0.0.1', path: '/' });
+  const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+
+  async function device(name) {
+    const c = await browser.newContext({ viewport: { width: 640, height: 480 } }), p = await c.newPage();
+    p.on('pageerror', e => check(false, name + ' error: ' + e.stack));
+    if (process.env.PLAY) await p.addInitScript(a => {
+      window.CONVOY_PLAY_SERVER = a[0];
+      const RTC = window.RTCPeerConnection;
+      if (a[1]) window.RTCPeerConnection = function (cfg) { return new RTC(Object.assign({}, cfg, { iceTransportPolicy: 'relay' })); };
+    }, [process.env.PLAY, process.env.RELAY]);
+    else await p.addInitScript(port => { window.CONVOY_ONLINE_SERVICE = { host: '127.0.0.1', port: port, path: '/', secure: false, config: { iceServers: [] } }; }, PEER);
+    // Every third message can be lost, and nonsense can be sent
+    await p.addInitScript(() => {
+      const send = RTCDataChannel.prototype.send; let n = 0;
+      RTCDataChannel.prototype.send = function (d) { window.LINE = this; if (window.FLAKY && ++n % window.FLAKY === 0) return; send.call(this, d); };
+      window.rubbish = list => list.forEach(m => send.call(window.LINE, new TextEncoder().encode(JSON.stringify(m))));
+    });
+    await p.goto(url);
+    return p;
+  }
+
+  const host = await device('host'), a = await device('A'), b = await device('B');
+  await host.click('#together'); await host.click('#host');
+  await until(host, () => document.getElementById('the-code') && document.getElementById('the-code').textContent.length === 6, 'the host has a code');
+  const code = await host.textContent('#the-code');
+  for (const g of [a, b]) { await g.click('#together'); await g.fill('#code', code); await g.press('#code', 'Enter'); }
+  await until(host, () => document.querySelectorAll('#crew li').length === 3, 'both join');
+  await host.locator('#maps button').nth(2).click();
+  await a.evaluate(() => { window.FLAKY = 3; });
+  // Guests say they're ready, then the host can start
+  const ready = async g => { await until(g, () => !!document.getElementById('ready') && document.getElementById('ready').offsetWidth > 0 && document.getElementById('ready').textContent === 'Ready', 'a guest can say they’re ready'); await g.click('#ready'); };
+  const go = async () => { await until(host, () => !document.getElementById('again').disabled, 'the host can start once everyone’s ready'); await host.click('#again'); };
+  check(await host.evaluate(() => document.getElementById('again').disabled), 'the guests hold up the start');
+  for (const g of [a, b]) await ready(g);
+  await a.setViewportSize({ width: 320, height: 568 }); await host.setViewportSize({ width: 568, height: 320 }); await wait(300);
+  for (const [g, n] of [[a, 'a guest’s small phone'], [host, 'the host’s small phone sideways']]) { check(await g.evaluate(() => document.documentElement.scrollWidth <= innerWidth), n + ': the lobby fits'); if (process.argv[2]) await g.screenshot({ path: process.argv[2] + '/lobby-' + g.viewportSize().width + '.png' }); }
+  check(await host.evaluate(() => document.getElementById('again').getBoundingClientRect().bottom <= innerHeight), 'Start needs no scrolling');
+  await go();
+  for (const [g, n] of [[host, 'host'], [a, 'A'], [b, 'B']]) await until(g, () => ROCKFALL_GAME.state === 'preview' && ROCKFALL_GAME.sim.map === 'ophir', n + ' gets the flyover of the host’s mountain');
+  for (const g of [host, a, b]) await g.evaluate(() => { ROCKFALL_GAME.step(0); ROCKFALL_GAME.act(); });
+  await until(a, () => { const n = ROCKFALL_GAME.net; return Object.keys(n.all).length === 3 && Object.values(n.all).every(p => p.y > -900); }, 'a guest sees all three boulders');
+  await until(host, () => [1, 2].every(i => ROCKFALL_GAME.net.all[i].y > -900), 'the host hears both guests');
+  await a.evaluate(() => rubbish([{ t: 'me' }, { t: 'me', run: 1, x: 'x', y: {}, z: null, score: -5 }, { t: 'me', run: 1, x: 1, y: 1, z: 1, score: 1e99 }, { t: 'nope' }, { t: 'all', map: '__proto__' }]));
+  await host.evaluate(() => rubbish([{ t: 'all', run: 9, you: 1, map: 'nowhere', all: {} }, { t: 'all' }]));
+  await wait(600);
+  check(await host.evaluate(() => Object.values(ROCKFALL_GAME.net.all).every(p => isFinite(p.score) && p.score >= 0 && p.score < 2e7)), 'nonsense changes nothing');
+  await host.evaluate(() => ROCKFALL_GAME.step(60 * 200));
+  await until(host, () => /Waiting/.test(document.getElementById('note').textContent), 'the host waits for the others');
+  await a.evaluate(() => ROCKFALL_GAME.step(60 * 200));
+  await b.close(); // and one gives up
+  for (const [g, n] of [[host, 'host'], [a, 'A']]) await until(g, () => /win|tie/i.test(document.getElementById('title').textContent) && document.querySelectorAll('#results li').length === 3, n + ' sees who won, with one gone', 30000);
+  const scores = g => g.evaluate(() => [...document.querySelectorAll('#results li')].map(li => li.textContent.replace(/You|Rust|Slate|Ochre|Red/, '')).join());
+  check(await scores(host) === await scores(a), 'they agree on the scores: ' + await scores(host));
+  await wait(1100); await host.click('#again');
+  await until(host, () => document.querySelectorAll('#crew li').length === 2, 'back to the crew');
+  await a.click('#again'); await ready(a); await go();
+  for (const [g, n] of [[host, 'host'], [a, 'A']]) await until(g, () => ROCKFALL_GAME.state === 'preview' && ROCKFALL_GAME.sim.wrecked === 0 && ROCKFALL_GAME.sim.phase === 'aim', n + ' starts a second round');
+  await host.close();
+  await until(a, () => ROCKFALL_GAME.state === 'lobby', 'the guest is told the host has gone', 40000);
+  await browser.close(); web.close(); console.log(bad ? bad + ' problems' : 'all ok'); process.exit(bad ? 1 : 0);
+})();

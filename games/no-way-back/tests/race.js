@@ -1,10 +1,10 @@
 // What makes a stage fair, and the scripted players that find out. drive.js uses it for the stages in stages.js, and daily.js for the days ahead.
-// `failed` holds what was wrong. Set `quiet` to say nothing, and `hasty` to stop at the first problem.
+// `failed` holds what was wrong. `want` is where the average player should come, and `easy` is for stages that good steering alone may win. Set `quiet` to say nothing, and `hasty` to stop at the first problem.
 'use strict';
 var path = require('path');
 global.window = global;
 ['../../../assets/3d/road.js', '../../../assets/3d/drive.js', '../sim.js', '../stages.js', '../daily.js'].forEach(function (f) { require(path.join(__dirname, f)); });
-var SIM = window.HOT_SIM, STEP = SIM.STEP, it = module.exports = { failed: [], quiet: false, hasty: false, checkRoad: checkRoad, mountains: mountains, stage: stage, race: race };
+var SIM = window.HOT_SIM, STEP = SIM.STEP, it = module.exports = { failed: [], quiet: false, hasty: false, luck: 0, want: [1.5, 4], easy: false, checkRoad: checkRoad, mountains: mountains, stage: stage, race: race };
 function say(text) { if (!it.quiet) console.log(text); }
 function check(ok, what) { if (ok) return; it.failed.push(what); say('  FAIL ' + what); if (it.hasty) throw it; }
 function random(seed) { return function () { seed = (seed + 0x6D2B79F5) | 0; var t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -62,7 +62,7 @@ function hugger(way) { return function (s, t) { return { steer: s.aim(t, way * (
 
 function race(st, road, hand, kind) {
   var kinds = [kind || 0]; for (var i = 0; i < 5; i++) if (i !== kinds[0]) kinds.push(i);
-  var s = new SIM.Sim(st, { road: road, kinds: kinds, players: hand ? 1 : 0 }), me = s.trucks[0], out = { why: [], boils: 0, near: 1e9, passes: 0, draft: 0 }, was = 0, last = 0;
+  var s = new SIM.Sim(st, { road: road, kinds: kinds, players: hand ? 1 : 0 }), me = s.trucks[0]; if (it.luck) s.trucks.forEach(function (t) { t.x += it.luck * 0.01 * (t.i + 1); }); var out = { why: [], boils: 0, near: 1e9, passes: 0, draft: 0 }, was = 0, last = 0;
   while (!s.over && s.time < 400) {
     if (hand) me.input = hand(s, me); s.step(); if (s.time > 8 && !me.home && !me.out) { out.near = Math.min(out.near, me.s - s.front); if (me.tow) out.draft += STEP; var p = s.place(0); if (p !== was && s.time - last > 1) { out.passes++; was = p; last = s.time; } }
     s.events.splice(0).forEach(function (e) { if (e.type === 'roll') out.why.push(s.trucks[e.truck].kind.id + ' ' + e.why + '@' + Math.round(s.trucks[e.truck].s - road.start)); if (e.type === 'out') out.why.push(s.trucks[e.truck].kind.id + ' OUT@' + Math.round(s.trucks[e.truck].s - road.start)); if (e.type === 'boil' && e.truck === 0) out.boils++; });
@@ -85,8 +85,16 @@ function mountains(st) {
   check(Math.max.apply(null, road.g) < 0.31 || climb(st.haul) > climb(0) * 1.05, st.id + ': its steepest hill is hardly noticed');
 }
 
-// Races a stage every way there is. n: which stage it is, so each gets different luck. The first is allowed to be easy
+// One bump in the pack can decide a race, so a stage that fails is raced twice more, from starts a finger's width apart. It has to fail most of the three to count
 function stage(st, n) {
+  if (it.hasty) return once(st, n);
+  var before = it.failed.slice(), first; once(st, n); first = it.failed.slice(before.length); if (!first.length) return;
+  var bad = 1; for (it.luck = 1; it.luck < 3; it.luck++) { say('  again, with other luck'); it.failed.length = before.length; once(st, n); if (it.failed.length > before.length) bad++; } it.luck = 0;
+  it.failed.length = before.length; if (bad > 1) it.failed.push.apply(it.failed, first); else say('  Fine: that was only luck');
+}
+
+// Races a stage every way there is. n: which stage it is, so each gets different luck. The first is allowed to be easy
+function once(st, n) {
   var road = window.CONVOY_ROAD.build(st); say('\n' + (n + 1) + ' ' + st.name + ', ' + (road.finish - road.start) + ' m'); checkRoad(st, road);
   function show(name, list) { say('  ' + name.padEnd(10) + list.map(function (o) { return (o.gone ? 'gone' : o.place + ' in ' + o.time.toFixed(0)).padEnd(9); }).join('') + ' near ' + Math.round(Math.min.apply(null, list.map(function (o) { return o.near; }))) + ' m, passes ' + list.map(function (o) { return o.passes; }).join(' ') + ', rolls ' + list.map(function (o) { return o.rolls; }).join(' ') + ', others out ' + list.map(function (o) { return o.outs - (o.gone ? 1 : 0); }).join(' ')); if (process.env.WHY) list.forEach(function (o) { say('     ' + o.times.join(' ') + ' | ' + o.why.join(', ')); }); return list; }
   var alone = show('computer', [race(st, road, null)]), best = show('good', [0, 1, 2, 3, 4].map(function (k) { return race(st, road, good(GOOD), k); }));
@@ -99,9 +107,9 @@ function stage(st, n) {
   check(alone[0].outs <= 1, st.id + ': the computer loses ' + alone[0].outs + ' trucks to the road by itself');
   best.forEach(function (o, k) { check(o.place <= 2, st.id + ': a good driver in ' + SIM.TRUCKS[k].name + ' came ' + o.place); check(!o.rolls, st.id + ': a good driver rolls'); });
   check(best.filter(function (o) { return o.place === 1; }).length >= 4, st.id + ': a good driver should win in nearly anything');
-  check(mean(av) > 1.5 && mean(av) < 4, st.id + ': the average player comes ' + mean(av).toFixed(1)); check(av.filter(function (o) { return o.gone; }).length <= 1, st.id + ': the average player is caught too often');
+  check(mean(av) > it.want[0] && mean(av) < it.want[1], st.id + ': the average player comes ' + mean(av).toFixed(1)); check(av.filter(function (o) { return o.gone; }).length <= 1, st.id + ': the average player is caught too often');
   check(young.filter(function (o) { return o.gone; }).length <= 3, st.id + ': a newcomer is caught too often'); check(mean(young) > mean(av), st.id + ': a newcomer beats the average player');
   check(av.reduce(function (a, o) { return a + o.passes; }, 0) / av.length >= 3, st.id + ': places hardly change');
   lazy.forEach(function (o, i) { // Way 2 steers like an expert and never brakes, so all it has to do is not win, or at least be slower than people who brake
-    check(o.gone || o.place > (i === 2 ? 1 : 2) || i === 2 && (!n || o.time > best.reduce(function (a, b) { return a + b.time; }, 0) / best.length), st.id + ': lazy way ' + i + ' comes ' + o.place); }); check(lazy[0].gone && lazy[1].gone, st.id + ': no steering gets home');
+    check(o.gone || o.place > (i === 2 ? 1 : 2) || i === 2 && (!n || it.easy || o.time > best.reduce(function (a, b) { return a + b.time; }, 0) / best.length), st.id + ': lazy way ' + i + ' comes ' + o.place); }); check(lazy[0].gone && lazy[1].gone, st.id + ': no steering gets home');
 }

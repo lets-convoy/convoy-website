@@ -1,0 +1,46 @@
+/* Only for together.html: who's playing, and choosing what to play. The rest of the look is in style.css. */
+#room { --room-main: #A9672F; --room-on-main: #FBF6EA; }
+#names { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.3rem 0.7rem; margin-top: 0.9rem; font-weight: 600; }
+#names input { width: 13rem; min-height: 44px; padding: 0 0.7rem; border: 3px solid var(--night); border-radius: 12px; background: #FBF6EA; color: var(--night); font: inherit; user-select: text; -webkit-user-select: text; }
+#ways, #which { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 0.7rem; }
+#ways button, #which button { background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); }
+#which button { padding: 0.3rem 0.8rem; font-size: 1.0625rem; }
+#ways button[aria-pressed="true"], #which button[aria-pressed="true"] { background: #E0A23A; }
+#lobby-set p { margin-top: 0.6rem; font-size: 1.125rem; line-height: 1.2; text-wrap: balance; }
+#old { margin-top: 0.6rem; padding: 0.3rem 0.9rem; font-size: 1.0625rem; }
+
+/* Start is always in sight, however small the screen */
+#panel .actions { position: sticky; bottom: -0.8rem; z-index: 1; margin-bottom: -0.8rem; padding: 0.5rem 0 1.3rem; background: var(--sky); }
+#panel { padding-bottom: 0.8rem; }
+
+/* One button for each player, below the buttons at the top right */
+#crewbar { position: absolute; top: 5rem; right: max(1rem, env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: flex-end; gap: 0.4rem; }
+.menu #crewbar { display: none; }
+#crewbar button { display: flex; align-items: center; gap: 0.5rem; max-width: 15rem; min-height: 44px; padding: 0.2rem 0.8rem 0.25rem 0.6rem; background: var(--sky); color: var(--night); box-shadow: inset 0 0 0 3px var(--night); font-size: 1.0625rem; line-height: 1.05; text-align: left; }
+#crewbar i { flex: none; width: 18px; height: 18px; border: 2px solid #FBF6EA; border-radius: 50%; box-shadow: 0 0 0 2px var(--night); }
+#crewbar span { min-width: 0; }
+#crewbar strong, #crewbar small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: inherit; }
+#crewbar small { font-size: 0.9375rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+#crewbar .now { background: #E0A23A; }
+#crewbar .away { opacity: 0.65; }
+#crewbar .home { background: var(--rust); color: #FBF6EA; box-shadow: none; padding-left: 0.8rem; }
+#crewbar .point { padding-left: 0.8rem; }
+#crewbar .point.on { background: var(--night); color: var(--sky); }
+
+/* On someone else's map there's nothing to build with */
+.visiting #tools, .visiting #rows button, .visiting #scrap { visibility: hidden; }
+
+@media (max-width: 560px) and (orientation: portrait) {
+  #crewbar button { max-width: 9.5rem; padding: 0.15rem 0.6rem 0.2rem 0.5rem; font-size: 1rem; }
+  #crewbar small { font-size: 0.875rem; }
+  /* Beside the names, not over them */
+  #banner { left: 0.6rem; right: auto; margin: 0; width: auto; max-width: calc(100% - 11.2rem); padding: 0.4rem 0.7rem 0.5rem; font-size: 1rem; line-height: 1.12; text-align: left; }
+  #banner strong { font-size: 1.125rem; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #crewbar { flex-flow: row wrap; justify-content: flex-end; max-width: 60%; gap: 0.3rem; }
+  #crewbar button { max-width: 9rem; padding: 0.1rem 0.6rem 0.15rem 0.5rem; font-size: 0.9375rem; }
+  #crewbar small { display: none; }
+  #banner { top: 7rem; }
+  #lobby-set p { margin-top: 0.3rem; font-size: 1rem; } #ways, #which { margin-top: 0.4rem; }
+}

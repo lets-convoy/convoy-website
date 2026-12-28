@@ -57,11 +57,11 @@ Copy the structure of `games/hold-the-pass/`. Most later games did. Don't copy C
 
 `docs/shared-files.md` explains what's in `assets/` and how to use it. **Read it before adding online play, an end screen, sharing or high scores to a game, and before changing anything in `assets/`.**
 
-- `assets/together.js`: hosting, join codes, invite links, the lobby, and people leaving and coming back. It also lets Trail Crew bring its whole crew into the game.
+- `assets/together.js`: hosting, join codes, invite links, the lobby, Ready and the countdown, people leaving and coming back, and groups that go from game to game with one code. It also lets Trail Crew bring its whole crew into the game.
 - `assets/drivers.js`: on top of `together.js`, for games where everyone drives their own truck at once. It keeps the trucks and clocks together, and lets the computer drive for whoever leaves.
 - `assets/end.js`: the recap, Share, the picture and the high score tables.
 
-New games use both. Copy from Camp Kitchen, the first to use them, or from No Way Back if everyone drives at once. The older games still have their own `net.js` and `share.js`, and move over one at a time, Trail Crew last. Don't copy those files into anything new.
+New games use both. Copy from Camp Kitchen, the first to use them, or from No Way Back if everyone drives at once. The older games still have their own lobbies and `share.js`. Don't copy those into anything new.
 
 A change to a shared file reaches every game that uses it, so run each of those games' tests.
 
@@ -136,6 +136,7 @@ Every game has background music of its own, because engines and effects alone ge
 | Camp Kitchen | A cheerful scramble around a campfire | Quick acoustic guitar and country, and frantic banjo when someone is almost out of patience |
 | Trail Badges | A card game with friends around the fire | Warm, slow campfire acoustic |
 | No Way Back | A race at full tilt, with the road falling apart behind you | Rock and country guitar, a little faster when the broken road gets close |
+| Rockfall | Lining up a shot, then happy destruction | Lively bluegrass, country and rock guitar |
 
 **The house sound is the mountains:** acoustic guitar, folk, bluegrass and country, at a pace that fits the game. Go easy on the banjo: a lot of it sounds southern, not outdoors. We tried funk and jazz on Convoy, and they were wrong for it. Hold the Pass, Supply Line, Trail Boss and Trail Crew are the laid-back ones, so they get lofi or warm acoustic. Mind the Gap is a party, so it gets ukulele and fairground tunes. Powder Day is about speed, so it gets drums.
 
@@ -202,7 +203,8 @@ To add it to a game:
 1. Use `assets/together.js`, as `docs/shared-files.md` explains. It does the connecting, the lobby and coming back. You write what the game sends. If everyone drives at once, `assets/drivers.js` does most of that too: No Way Back is the example.
 2. Never write a server address, a relay or its password into a game. The password is made fresh for each visitor.
 3. Offer it on the start screen, next to playing on one device.
-4. Send `played-online` from every player ([Counting visits](README.md#counting-visits)). Update the game's README, its line in the main one and its card.
+4. Give it `online: <most players>` in `games.js`, so a group on the front page can open it. Every game that waits for a start has the same Ready button and countdown, which `together.js` does.
+5. Send `played-online` from every player ([Counting visits](README.md#counting-visits)). Update the game's README, its line in the main one and its card.
 
 What we learned:
 
@@ -210,7 +212,7 @@ What we learned:
 - **Do things at the same time online.** Turns are for sharing one device. With a screen each, everyone builds, picks or races together.
 - **Expect lost messages and dropped connections,** above all when someone switches apps. Guests confirm important messages, and the host repeats them until they do. Sending "start" once left players stuck in the lobby.
 - Give each guest a random key in `sessionStorage`, so they get their seat back after a reload.
-- Decide what happens when someone leaves: the computer takes over for a guest, and the game ends if the host goes.
+- Decide what happens when someone leaves: the computer takes over for a guest. If the host goes, the game ends, and everyone follows them to the front page or waits for them.
 - Pausing, or a page in the background, must not stop the game for everyone else.
 - Never fail silently. Show the player what went wrong, and don't let extras such as sound or full screen stop a game from starting.
 - Treat everything another player sends as untrusted: check numbers, and never put their text into the page as HTML.
@@ -239,7 +241,7 @@ Both are explained in `README.md`, and the server in the README of [convoy-score
 1. Run the game's own checks (in its `tests/` or `tools/` folder, listed in its README).
 2. Play the real page in a browser at computer size, on a tablet, on an upright and a sideways phone, and on a small phone both ways (320 × 568 and 568 × 320). Repeat with the longest names, six-digit scores and saved bests. Look for page errors, missing files, sideways scrolling and covered buttons.
 3. Look at screenshots, including with buttons held down. Tests don't notice ugly: one passed on 480 screens with the top bar at the bottom.
-4. Changed something in `assets/`? Check every game, and the front page. For `together.js` and `end.js`, run `tests/online.js` and `tests/scores.js` in each game that uses them. For `drivers.js`, run No Way Back's `tests/online.js`.
+4. Changed something in `assets/`? Check every game, and the front page. For `together.js` and `end.js`, run `tests/online.js` and `tests/scores.js` in each game that uses them, and `node assets/tests/group.js`, which takes a group through every online game. For `drivers.js`, run No Way Back's `tests/online.js`.
 5. New game? Add it to `games.js`, the lists in `README.md`, `GAMES` in `assets/music.js`, and `GAMES` in `assets/tests/stats-games.js` and `offline.js`. Its card needs a 4:3 picture of real play with no buttons or scores in it. Space on the front page must still open Convoy.
 6. New game, or changed how one starts, pauses or ends? Run `node assets/tests/stats-games.js <folder>` and `node assets/tests/music.js <folder>`.
 7. After pushing, check the live site. It takes a minute or so to update.

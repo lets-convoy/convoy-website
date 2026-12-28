@@ -292,7 +292,7 @@ window.WINCH_DRAW = (function () {
     backdrop(w, h, cam.x, Math.min(h * 0.9, cam.cy + (cam.y - sim.ground.height(cam.x)) * cam.k * 0.4 + 40));
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, (w / 2 - cam.x * cam.k) * dpr, (cam.cy + cam.y * cam.k) * dpr);
     behind(trail, x0, x1);
-    if (x0 < 26) sign(trail);
+    if (x0 < 26 && !more.plain) sign(trail); // On a small picture the name is underneath already.
     ground(trail, x0, x1);
     if (Math.abs(trail.finish - cam.x) < wide + 4) flag(trail);
     sim.cables.forEach(function (c) { if (c) cable(sim, c); });

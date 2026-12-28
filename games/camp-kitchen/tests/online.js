@@ -62,7 +62,7 @@ const G = () => window.KITCHEN_GAME;
 
   // Another round, then the host goes
   await wait(800); await host.click('#again'); await until(host, () => !document.getElementById('lobby').hidden, 'the host is back with the crew'); for (const p of [one, two, late]) { await p.click('#again'); await ready(p); } await go(host); await until(two, () => KITCHEN_GAME.state() === 'playing' && KITCHEN_GAME.sim().time < 5, 'a second evening starts for everyone', 15000);
-  await host.close(); await until(two, () => /lost/.test(document.getElementById('note').textContent), 'guests hear that the host has gone', 30000); await snap(two, 'lost-phone'); await two.waitForTimeout(100);
+  await host.close(); await until(two, () => document.getElementById('title').textContent === 'Waiting for the host', 'guests wait for a host whose page is gone', 30000); await snap(two, 'lost-phone'); await two.waitForTimeout(100);
   // Trail Crew opens the game in a frame, hosts through the hook, and a crewmate joins with the code it's given
   const camp = await device('camp'); await camp.evaluate(() => { TRAIL_CREW_HOOK.begin(1); TRAIL_CREW_HOOK.host(); }); await until(camp, () => TRAIL_CREW_HOOK.code().length === 6, 'the Trail Crew hook hosts and gives a code', 25000);
   const mate = await device('mate', url + '?crew=1#join-' + await camp.evaluate(() => TRAIL_CREW_HOOK.code())); await until(camp, () => document.querySelectorAll('#crew li').length === 2, 'a crewmate joins with it', 25000); await ready(mate); await go(camp); await until(mate, () => KITCHEN_GAME.state() === 'playing', 'and they cook together');

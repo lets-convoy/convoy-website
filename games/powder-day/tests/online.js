@@ -8,7 +8,7 @@ function check(ok, words, more) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'F
 function nap(ms) { return new Promise(function (go) { setTimeout(go, ms); }); }
 (async function () {
   var web = http.createServer(function (q, r) { var f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); fs.readFile(f, function (e, d) { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); }).listen(+process.env.PORT || 0);
-  var url = 'http://localhost:' + web.address().port + '/games/powder-day/', port = 9131, service;
+  var url = 'http://localhost:' + web.address().port + '/games/powder-day/', port = +process.env.PEER || 9131, service;
   if (!real) service = require('peer').PeerServer({ port: port, host: '127.0.0.1', path: '/' });
   var b = await chromium.launch({ proxy: process.env.PUBLIC && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } : undefined, args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
   var SIZES = { desk: [1100, 700], phone: [390, 844, true], small: [320, 568, true], wide: [568, 320, true], tablet: [1024, 768, true] };
@@ -23,7 +23,7 @@ function nap(ms) { return new Promise(function (go) { setTimeout(go, ms); }); }
     }, [process.env.PLAY, process.env.RELAY]);
     // `lose` drops messages of one type, once each.
     await p.addInitScript(function (a) {
-      if (!a[1]) window.POWDER_SERVICE = { host: '127.0.0.1', port: a[0], path: '/', config: { iceServers: [] } };
+      if (!a[1]) window.CONVOY_ONLINE_SERVICE = { host: '127.0.0.1', port: a[0], path: '/', config: { iceServers: [] } };
       var send = RTCDataChannel.prototype.send, losing = {};
       RTCDataChannel.prototype.send = function (d) { var t = (/"t":"(\w+)"/.exec(new TextDecoder().decode(d)) || [])[1]; if (losing[t] > 0) { losing[t]--; return; } send.call(this, d); };
       window.lose = function (t, n) { losing[t] = n; };
@@ -43,7 +43,7 @@ function nap(ms) { return new Promise(function (go) { setTimeout(go, ms); }); }
   await press(host, '#online'); check(/internet address/.test(await host.innerText('#note')), 'the address warning comes before connecting'); await snap(host, 'choose');
   await nap(500); await press(host, '#next');
   if (!await until('host is ready', function () { return host.locator('#the-code').innerText({ timeout: 500 }).then(function (t) { return t.length === 6; }); }, 25000)) { console.log(await host.innerText('#note')); await b.close(); process.exit(1); }
-  var code = await host.innerText('#the-code'), link = await host.evaluate(function () { return POWDER_NET.link(); });
+  var code = await host.innerText('#the-code'), link = await host.evaluate(function () { return window.CONVOY_NET.now.link(); });
   check(link === url + '#join-' + code, 'the invite link has the code: ' + link);
 
   var lost = await device('lost'); await press(lost, '#online'); await lost.fill('#code', 'zzzzzz'); await press(lost, '#join button');
@@ -65,9 +65,11 @@ function nap(ms) { return new Promise(function (go) { setTimeout(go, ms); }); }
   var taken = lobbies[0].split(',').filter(function (n) { return n !== 'Empty seat'; }); check(new Set(taken).size === taken.length, 'no two skiers look the same', taken);
   await snap(host, 'lobby'); await snap(two, 'lobby-small'); await snap(one, 'lobby-phone'); if (five) { await snap(guests[2], 'lobby-wide'); }
 
+  // Every guest says they're ready, and then the host can start.
+  async function ready(host, guests) { for (var g of guests) if ((await g.innerText('#ready')) === 'Ready') await press(g, '#ready'); await host.waitForFunction(function () { return !document.getElementById('next').disabled; }); await press(host, '#next'); }
   // The start gets lost once, and the next repeat makes up for it.
   await host.evaluate(function () { lose('state', 1); });
-  await press(host, '#next');
+  await ready(host, guests);
   await until('everyone is building', everyone(all, function (s) { return s.state === 'build'; }));
   var late = await device('late'); await press(late, '#online'); await late.fill('#code', code); await press(late, '#join button');
   await until('a late joiner is told', async function () { return (five ? /game is full/ : /already started/).test(await late.innerText('#note')); }, 20000);
@@ -131,14 +133,14 @@ function nap(ms) { return new Promise(function (go) { setTimeout(go, ms); }); }
   await until('Play again brings everyone back to the lobby', everyone(all, function (s) { return s.state === 'lobby'; }));
   await host.close();
   await until('the guest is told the host has gone', async function () { return /host was lost|No game|Waiting for the host/.test((await one.innerText('#note')) + (await title(one))); }, 30000);
-  // Mid-game, losing the host ends the game.
+  // Losing the host in the middle of a game, too: they may be on their way to another one.
   var h2 = await device('host2'); await press(h2, '#online'); await nap(500); await press(h2, '#next');
   await until('a second game', function () { return h2.locator('#the-code').innerText({ timeout: 500 }).then(function (t) { return t.length === 6; }); }, 25000);
   var g2 = await device('guest2', 'wide'); await press(g2, '#online'); await g2.fill('#code', await h2.innerText('#the-code')); await press(g2, '#join button');
-  await until('joins', is(g2, 'You’re in'), 25000); await nap(600); await press(h2, '#next');
+  await until('joins', is(g2, 'You’re in'), 25000); await nap(600); await ready(h2, [g2]);
   await until('building', everyone([h2, g2], function (s) { return s.state === 'build'; }));
   await h2.close();
-  await until('losing the host mid-game ends it with a message', async function () { return /host was lost/.test(await g2.innerText('#note')); }, 30000);
+  await until('losing the host mid-game says to wait', async function () { return (await title(g2)) === 'Waiting for the host'; }, 30000);
   await snap(g2, 'lost-wide');
   await b.close(); web.close(); console.log(bad ? bad + ' wrong' : 'all fine'); process.exit(bad ? 1 : 0);
 })().catch(function (e) { console.log(e); process.exit(1); });
