@@ -79,6 +79,13 @@ const delay = +process.env.DELAY || 0;
   await one.click('#pause'); t = await clock(two); await wait(700);
   check((await clock(two)) - t > 0.4, 'nor does a guest’s');
   await one.click('#main');
+  // Going on from the end screen, everyone goes to the next trail too.
+  const where = p => p.evaluate(() => window.WINCH_GAME.sim().trail.id);
+  await host.evaluate(() => { const s = window.WINCH_GAME.sim(); s.over = 'won'; s.events.push({ type: 'won' }); });
+  for (const p of all) await until(p, () => window.WINCH_GAME.state() === 'over', p.label + ' sees the trail finished', 8000);
+  await wait(700); await host.click('#main');
+  for (const p of all) await until(p, () => window.WINCH_GAME.state() === 'playing' && window.WINCH_GAME.sim().trail.id === 'mud', p.label + ' goes on to the next trail', 8000);
+  check(new Set(await Promise.all(all.map(where))).size === 1, 'all three are on the same trail: ' + (await Promise.all(all.map(where))).join());
   await host.evaluate(() => {
     Object.defineProperty(document, 'hidden', { get: () => true, configurable: true });
     window.requestAnimationFrame = () => 0;
