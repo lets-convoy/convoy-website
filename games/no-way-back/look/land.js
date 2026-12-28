@@ -68,8 +68,24 @@ window.HOT_LAND = (function () {
   function shade(hex, by) { var to = '#' + [1, 3, 5].map(function (n) { return ('0' + Math.min(255, Math.round(parseInt(hex.substr(n, 2), 16) * by)).toString(16)).slice(-2); }).join(''); KIN[to] = hex; return to; }
   function blend(a, b, k) { a = GL.rgb(a); b = GL.rgb(b); return '#' + [0, 1, 2].map(function (i) { return (256 + Math.round(a[i] + (b[i] - a[i]) * k)).toString(16).slice(1); }).join(''); }
   // how.poster: for the poster look in gl.js, where things throw their own shadows by day, and the sky has clouds
-  function build(stage, road, models, how) {
-    var POSTER = !!(how && how.poster), L = LOOKS[stage.look] || LOOKS.hills, rand = dice(stage.id.length * 7919 + stage.road.length), items = [], things = {}, dark = {}, i, j;
+  // Building takes a while, so it can be done a little at a time: work(ms) does some and says whether it's finished, and what it made is in `made`.
+  // It comes out the same however it's cut up.
+  function start(stage, road, models, how) {
+    var go = steps(stage, road, models, how), job = { made: null, work: function (ms) { var end = performance.now() + ms, was; if (!job.made) do { was = go.next(); if (was.done) job.made = was.value; } while (!job.made && performance.now() < end); return !!job.made; } }; return job;
+  }
+  function build(stage, road, models, how) { var go = steps(stage, road, models, how), was; do was = go.next(); while (!was.done); return was.value; }
+  // Points of a road by square: how far is the nearest one? Out of reach, it's very far
+  function field(roads) {
+    var B = 65, bins = {}; roads.forEach(function (o) { for (var i = o.from; i <= o.to; i += 3) { var k = Math.floor(o.road.x[i] / B) + ',' + Math.floor(o.road.z[i] / B); (bins[k] || (bins[k] = [])).push(o.road.x[i], o.road.z[i]); } });
+    return function (x, z) { var bx = Math.floor(x / B), bz = Math.floor(z / B), least = 1e9; for (var a = -2; a <= 2; a++) for (var b = -2; b <= 2; b++) { var l = bins[(bx + a) + ',' + (bz + b)]; if (l) for (var n = 0; n < l.length; n += 2) least = Math.min(least, (x - l[n]) * (x - l[n]) + (z - l[n + 1]) * (z - l[n + 1])); } return Math.sqrt(least); };
+  }
+  // how: { poster, and where roads are joined end to end (see joined.js): look: use this one, from, to: only this part of the road, in points,
+  //   others: [{ road, from, to }] roads whose ground isn't ours, turn: how far round the stage has been turned, portal: a cliff at the end,
+  //   bands: the layers of its walls at each point, where they change along the way,
+  //   level: { from, wide }: a village stands from here on, so the ground is flat that far past the road, and nothing grows there
+  //   cap: keep the ground that isn't ours, but mark it, so it can go when what belongs there turns up }
+  function* steps(stage, road, models, how) {
+    how = how || {}; var POSTER = !!how.poster, L = how.look || LOOKS[stage.look] || LOOKS.hills, FROM = how.from || 0, TO = how.to || road.n, taken = how.others && field(how.others), rand = dice(stage.id.length * 7919 + stage.road.length), items = [], things = {}, dark = {}, i, j;
     function shine(mesh) { if (L.vein) GL.prepare(mesh, GLOW); return mesh; } // Lava lights itself
     function thing(name) {
       if (things[name]) return things[name]; var m = models.thing(name), t = STONE[name]; if (t && !m.ready) { m.stuff = {}; m.c.forEach(function (h) { m.stuff[h] = GL.STUFF[t]; }); }
@@ -129,12 +145,12 @@ window.HOT_LAND = (function () {
         sum += h * k; all += k;
       } }
       if (!near) return null;
-      var dist = Math.sqrt(least), out = dist - near.w - NEAR, fx = x - near.x, fz = z - near.z, along = fx * near.s - fz * near.c, g = road.g[near.i], level = near.y + along * g - 0.35;
+      var dist = Math.sqrt(least), town = how.level ? how.level.wide * ease((near.i * road.ds - how.level.from) / 14) : 0, out = dist - near.w - NEAR - town, fx = x - near.x, fz = z - near.z, along = fx * near.s - fz * near.c, g = road.g[near.i], level = near.y + along * g - 0.35;
       if (near.d === 2 || near.d && (fx * near.c + fz * near.s) * near.d > 0) out += NEAR - 2.5;
       if (near.b) out = Math.max(out, 0.01);
       var cut = gorge(x, z, near.b ? 0 : out);
       var rim = near.b ? 99 : dist - near.w * 1.225; // How far past where the road's edge goes into the ground
-      if (out <= 0) return { h: level, rim: rim, lake: near.lake, d: dist - near.w, near: near, far: dist };
+      if (out <= 0) return { h: level, rim: rim, lake: near.lake, d: town ? Math.min(dist - near.w, 2) : dist - near.w, near: near, far: dist };
       // Behind canyon walls the country is as high as they are. It starts well back: its squares are big, and a slope between two of them would stick out through the rock
       if (tall[near.i] > 0.5) { var past = dist - near.w; return { h: level + tall[near.i] * ease(past - 12) + Math.max(0, noise(x / 30, z / 30) - 0.3) * 9 * ease((past - 20) / 14), rim: rim, d: past < 21 ? 0 : past, near: near, far: dist }; }
       var lump = (noise(x / 38, z / 38) - 0.42) * L.hill * 1.8 + (noise(x / 13 + 9, z / 13) - 0.5) * L.hill * 0.35, far = ease(out / 45);
@@ -155,9 +171,13 @@ window.HOT_LAND = (function () {
       var h = drawn(x, z), o = ground(x, z); if (h == null || !o) return null;
       return { h: h, out: o.far - o.near.w, x: o.near.x, z: o.near.z, wet: o.far - o.near.w > 3 && (o.d === 0 || !!o.lake) };
     }
+    if (how.to) { least = [1e9, 1e9]; most = [-1e9, -1e9]; pts.forEach(function (p) { if (p.i < FROM || p.i > TO) return; least[0] = Math.min(least[0], p.x); most[0] = Math.max(most[0], p.x); least[1] = Math.min(least[1], p.z); most[1] = Math.max(most[1], p.z); }); }
+    yield;
+    // Is this square ours, or does it lie nearer to a road next to this one? A few meters are drawn by both, so there's never a gap
+    function ours(P, x, z) { return P.near.i >= FROM - 2 && P.near.i < TO + 2 && (!taken || P.far <= taken(x, z) + 5); }
     var slides = (stage.traps || []).filter(function (f) { return f[1] === 'slide'; }).map(function (f) { var i = Math.round((road.start + f[0] + 7.5) / road.ds), off = f[2] * (road.w[i] + 8); return { x: road.x[i] + Math.cos(road.th[i]) * off, z: road.z[i] + Math.sin(road.th[i]) * off }; });
     var tiles = {}, x0 = Math.floor((least[0] - REACH) / CELL), x1 = Math.ceil((most[0] + REACH) / CELL), z0 = Math.floor((least[1] - REACH) / CELL), z1 = Math.ceil((most[1] + REACH) / CELL), per = TILE / CELL;
-    function tile(x, z) { var k = Math.floor(x / TILE) + ',' + Math.floor(z / TILE); return tiles[k] || (tiles[k] = { x: (Math.floor(x / TILE) + 0.5) * TILE, z: (Math.floor(z / TILE) + 0.5) * TILE, y: 0, v: ground0(), c: [], put: [], small: [] }); }
+    function tile(x, z, cap) { var k = Math.floor(x / TILE) + ',' + Math.floor(z / TILE) + (cap ? ' cap' : ''); return tiles[k] || (tiles[k] = { cap: !!cap, x: (Math.floor(x / TILE) + 0.5) * TILE, z: (Math.floor(z / TILE) + 0.5) * TILE, y: 0, v: ground0(), c: [], put: [], small: [] }); }
     function ground0() { var v = []; v.stuff = SOIL; v.e = []; v.two = []; return v; }
     // The kind of ground at one corner. Rock shows where it's steep
     var ORDER = [L.a, L.b, L.c, L.steep];
@@ -166,9 +186,10 @@ window.HOT_LAND = (function () {
       return (o.kind = Math.max(Math.abs(r.h - l.h), Math.abs(d.h - u.h)) / 2 / CELL + (noise(x / 17, z / 17) - 0.5) * 0.5 > 1 ? L.steep : n > 0.62 ? L.b : n < (L.patch ? 0.4 : 0.3) ? L.c : L.a);
     }
     for (var a = x0; a < x1; a++) for (var b = z0; b < z1; b++) {
+      if (!(b & 15)) yield;
       // Whole tiles with no road near are skipped at once
-      var P = at(a, b), Q = at(a + 1, b), R = at(a + 1, b + 1), S = at(a, b + 1); if (!P || !Q || !R || !S) continue;
-      var t = tile((a + 0.5) * CELL, (b + 0.5) * CELL), X = a * CELL, Z = b * CELL; t.y = P.h;
+      var P = at(a, b), Q = at(a + 1, b), R = at(a + 1, b + 1), S = at(a, b + 1); if (!P || !Q || !R || !S) continue; var cap = false; if ((taken || how.to) && !ours(P, a * CELL, b * CELL)) { if (!how.cap) continue; cap = true; }
+      var t = tile((a + 0.5) * CELL, (b + 0.5) * CELL, cap), X = a * CELL, Z = b * CELL; t.y = P.h;
       // Rock shows where it's steep. Judged by the whole square, or slopes come out checkered
       var rise = Math.max(Math.abs(P.h + S.h - Q.h - R.h), Math.abs(P.h + Q.h - S.h - R.h)) / 2 / CELL + (noise(X / 17, Z / 17) - 0.5) * 0.5;
       function face(ax, az, A, bx, bz, B, cx, cz, C) {
@@ -189,7 +210,7 @@ window.HOT_LAND = (function () {
         for (n = 1; n < sides - 1; n++) { t.v.push(p[0][0], p[0][1], p[0][2], p[n + 1][0], p[n + 1][1], p[n + 1][2], p[n][0], p[n][1], p[n][2]); var bits = [p[0], p[n + 1], p[n]]; bits.forEach(function (q) { t.v.e.push(share(q, e)); }); if (two) t.v.two[t.c.length] = { c: dark[mark], w: bits.map(function (q) { return Math.min(1, share(q, two.w)); }), flip: two.flip }; t.c.push(dark[key]); }
       }
       // A dark patch where something stands, so it isn't floating. It leans away from the sun by day
-      function shadow(t, r) { if (how && how.poster && !L.night) return; var away = L.night ? 0 : r * 0.35; patch(t, jx, jz, 8, 0.74, 0.09, function (n) { return [away * 0.67 + Math.cos(n * Math.PI / 4) * r, Math.sin(n * Math.PI / 4) * r - away * 0.74]; }); }
+      function shadow(t, r) { if (how.poster && !L.night) return; var away = L.night ? 0 : r * 0.35; patch(t, jx, jz, 8, 0.74, 0.09, function (n) { return [away * 0.67 + Math.cos(n * Math.PI / 4) * r, Math.sin(n * Math.PI / 4) * r - away * 0.74]; }); }
       // Worn spots and pebbles beside the road, so the ground going by has something on it. Each stays inside one triangle, or it would hang over the fold
       function litter(t) {
         for (var k = 0; k < 2; k++) {
@@ -210,17 +231,17 @@ window.HOT_LAND = (function () {
     // Nothing grows where rocks keep coming down
     function bare(x, z) { return slides.some(function (p) { return Math.hypot(p.x - x, p.z - z) < 19; }); }
     // Reflective posts: pale on the left, amber on the right. They show which way the road goes when little else does
-    if (L.marks) { var reflectors = [marker('#FFF4C4'), marker('#F0A03C')], poles = (stage.things || []).filter(function (t) { return t[1] === 'post'; }); for (i = Math.ceil(road.start / road.ds); i < road.n - 1; i += 8) {
+    if (L.marks && !how.to) { var reflectors = [marker('#FFF4C4'), marker('#F0A03C')], poles = (stage.things || []).filter(function (t) { return t[1] === 'post'; }); for (i = Math.ceil(road.start / road.ds); i < road.n - 1; i += 8) {
       if (road.gap[i] || road.gap[i + 1] || road.bridge[i] || road.wall[i] || road.on[i] === 'river') continue;
       for (j = 0; j < 2; j++) { var side = j ? 1 : -1; if (poles.some(function (p) { return p[2] * side > 0 && Math.abs(road.start + p[0] - i * road.ds) < 8; })) continue; // A snow pole already stands there
         var off = side * (road.w[i] * 1.1 + 0.2), mx = road.x[i] + Math.cos(road.th[i]) * off, mz = road.z[i] + Math.sin(road.th[i]) * off; tile(mx, mz).put.push({ mesh: reflectors[j], at: M.pose(mx, road.y[i] - 0.15, mz, road.th[i], 0, 0) }); }
     } }
-    Object.keys(tiles).forEach(function (k) {
-      var t = tiles[k]; if (!t.c.length) return;
-      items.push({ x: t.x, z: t.z, r: TILE * 0.75, mesh: shine({ v: t.v, c: t.c, plain: true }), line: false, ground: true });
-      if (t.put.length) items.push({ x: t.x, z: t.z, r: TILE * 0.8, mesh: GL.bake(t.put, GLOW), line: true });
-      if (t.small.length) items.push({ x: t.x, z: t.z, r: TILE * 0.8, mesh: GL.bake(t.small, GLOW), line: true, small: true }); // Only drawn up close
-    });
+    for (var order = Object.keys(tiles), nth = 0; nth < order.length; nth++) {
+      yield; var t = tiles[order[nth]]; if (!t.c.length) continue;
+      items.push({ cap: t.cap, x: t.x, z: t.z, r: TILE * 0.75, mesh: shine({ v: t.v, c: t.c, plain: true }), line: false, ground: true });
+      if (t.put.length) items.push({ cap: t.cap, x: t.x, z: t.z, r: TILE * 0.8, mesh: GL.bake(t.put, GLOW), line: true });
+      if (t.small.length) items.push({ cap: t.cap, x: t.x, z: t.z, r: TILE * 0.8, mesh: GL.bake(t.small, GLOW), line: true, small: true }); // Only drawn up close
+    }
 
     // ---------- The road ----------
 
@@ -353,7 +374,8 @@ window.HOT_LAND = (function () {
     }
     function dip(i) { var on = road.on[i]; return on === 'water' ? -0.12 : on === 'river' ? -0.2 : 0; }
     function high(u, y, skirt) { u = Math.abs(u); return u > 1.3 ? -skirt : u > 1.1 ? -0.08 : u > 1.01 ? (y < -0.15 ? y : 0) : y; }
-    for (var from = 0; from < road.n - 1; from += LONG) {
+    for (var from = FROM; from < Math.min(TO, road.n - 1); from += LONG) {
+      yield;
       v = []; c = []; var to = Math.min(road.n - 1, from + LONG); for (i = from; i < to; i++) strip(i, [-1.35, -1.35], [1.35, 1.35], 0);
       var mid = Math.round((from + to) / 2); items.push({ x: road.x[mid], z: road.z[mid], r: LONG * road.ds * 0.7, mesh: { v: v, c: c, plain: true }, line: false, road: true, from: from / SLAB, to: Math.ceil(to / SLAB), s: from * road.ds, end: to * road.ds });
     }
@@ -409,18 +431,22 @@ window.HOT_LAND = (function () {
     }
     // Canyon walls: ledges of rock in bands, close on both sides, with a cap that reaches back to the country behind
     var BANDS = L.bands || [L.steep, L.a, L.near, L.b, L.steep], LEDGE = [[0, 0], [0.26, 0.5], [0.3, 1.1], [0.55, 1.3], [0.6, 2.1], [0.82, 2.2], [1, 2.9]];
-    for (from = 0; from < road.n - 2; from += LONG) {
+    for (from = FROM; from < Math.min(TO, road.n - 2); from += LONG) {
+      yield;
       v = []; v.stuff = WALLS; v.e = { push: function () {} }; v.two = []; c = []; to = Math.min(road.n - 3, from + LONG);
-      for (i = from; i < to; i += 2) if (tall[i] > 0.6 || tall[i + 2] > 0.6) [-1, 1].forEach(function (side) {
+      for (i = from; i < to; i += 2) { if (how.bands) { BANDS = how.bands(i); BANDS.forEach(function (h) { WALLS[h] = GL.STUFF.strata; }); } if (tall[i] > 0.6 || tall[i + 2] > 0.6) [-1, 1].forEach(function (side) {
         function rim(i, n) { var e = LEDGE[n], w = road.w[i] + 0.7, bulge = (noise(i / 3.1 + side * 40, e[0] * 5) - 0.3) * 1.5; return put(i, side * (w + e[1] + Math.max(0, bulge)), e[0] * tall[i] - (n ? 0 : 1)); }
         function wallquad(a, b, cc, d, color) { if (side < 0) quad(a, b, cc, d, color); else quad(b, a, d, cc, color); } // Facing the road. The other way round, you look straight into the rock
-        for (var n = 0; n < LEDGE.length - 1; n++) wallquad(rim(i, n), rim(i + 2, n), rim(i + 2, n + 1), rim(i, n + 1), shelf(BANDS[(n + (hash(Math.floor(i / 10), 2) > 0.8 ? 1 : 0)) % BANDS.length], n));
+        for (var n = 0; n < LEDGE.length - 1; n++) wallquad(rim(i, n), rim(i + 2, n), rim(i + 2, n + 1), rim(i, n + 1), shelf(BANDS[(n + (!how.bands && hash(Math.floor(i / 10), 2) > 0.8 ? 1 : 0)) % BANDS.length], n));
         function shelf(hex, n) { if (n % 2 === 0) return hex; var to = shade(hex, 1.015); WALLS[to] = GL.STUFF.strata; return to; } // Layers show on the upright faces. The ledges between them lie flat
         function cap(i, x, y) { return put(i, side * (road.w[i] + x), tall[i] + y); }
         wallquad(rim(i, 6), rim(i + 2, 6), cap(i + 2, 7, 0.5), cap(i, 7, 0.5), L.a); wallquad(cap(i, 7, 0.5), cap(i + 2, 7, 0.5), cap(i + 2, 19, 0.4), cap(i, 19, 0.4), L.b); wallquad(cap(i, 19, 0.4), cap(i + 2, 19, 0.4), cap(i + 2, 23, -4), cap(i, 23, -4), L.b);
-      });
+      }); }
       v.e = null; if (c.length) { mid = Math.round((from + to) / 2); items.push({ x: road.x[mid], z: road.z[mid], r: LONG * road.ds * 0.8 + 23, mesh: { v: v, c: c, plain: true }, line: false, casts: true }); }
     }
+    // Where a cutting comes out onto other ground, the hill above it ends in a cliff
+    if (how.portal) { v = []; c = []; var brink = how.to; [-1, 1].forEach(function (side) { for (var x = road.w[brink] + 0.6; x < 100; x += 6) { var near = put(brink, side * x, 0), far = put(brink, side * (x + 6), 0), h0 = height(near[0], near[2]), h1 = height(far[0], far[2]); if (!h0 || !h1) return; [[-6, 0.45, L.near], [0.45, 0.8, L.steep], [0.8, 1, L.b]].forEach(function (b) { function up(p, h, k) { return [p[0], k < 0 ? road.y[brink] + k : road.y[brink] + (h.h + 0.6 - road.y[brink]) * k, p[2]]; } var A = up(near, h0, b[0]), B = up(far, h1, b[0]), C = up(far, h1, b[1]), D = up(near, h0, b[1]); if (side > 0) quad(A, B, C, D, b[2]); else quad(B, A, D, C, b[2]); quad(B, A, D, C, b[2]); }); } }); if (c.length) items.push({ x: road.x[brink], z: road.z[brink], r: 100, mesh: { v: v, c: c, plain: true }, line: false, casts: true }); }
+    yield;
     // The water under each bridge, and lava on a volcano. Most gaps are dry
     var foam = [], wet = L.vein || !POSTER ? [] : waters();
     gorges.forEach(function (o) {
@@ -474,9 +500,9 @@ window.HOT_LAND = (function () {
           for (i = from; i < to; i += TWO) { rows = []; for (j = i; j <= Math.min(to, i + TWO); j++) rows.push(row(j, [0, 0.12, 0.3, 0.6, 1.12].map(function (u) { return u * side * road.w[j]; }))); sheet(rows, { s: i * road.ds, end: Math.min(to, i + TWO) * road.ds, side: side }); }
         });
       }
-      for (i = 1; i < road.n; i++) if (/^(water|river)$/.test(road.on[i]) && road.on[i] !== road.on[i - 1]) { for (j = i; road.on[j] === road.on[i]; j++); var next = j, was = i; crossing(i, j, road.on[i] === 'river'); i = next - 1; if (i < was) i = was; }
+      for (i = 1; i < road.n; i++) if (/^(water|river)$/.test(road.on[i]) && road.on[i] !== road.on[i - 1]) { for (j = i; road.on[j] === road.on[i]; j++); var next = j, was = i; if (i >= FROM && i < TO) crossing(i, j, road.on[i] === 'river'); i = next - 1; if (i < was) i = was; }
       gorges.forEach(function (o) {
-        if (o.sort === 2 || o.sort && o.deep === DEEP) return; var ice = o.deep < DEEP, wide = ice ? o.half + 5 : 6.5, up = o.y - o.deep + 1.3, rows = [];
+        if (o.from < FROM || o.from >= TO || o.sort === 2 || o.sort && o.deep === DEEP) return; var ice = o.deep < DEEP, wide = ice ? o.half + 5 : 6.5, up = o.y - o.deep + 1.3, rows = [];
         for (var a = -110; a <= 110; a += 5) { var r = []; for (var b = -4; b <= 4; b++) { var bx = b / 4 * wide + (ice ? 0 : Math.sin(a / 24) * 3), X = o.x + o.c * a - o.s * bx, Z = o.z + o.s * a + o.c * bx; r.push([X, up, Z, wide - Math.abs(b) / 4 * wide, ice ? 1 : 0.7, o.c * 1.8, o.s * 1.8]); } rows.push(r); } sheet(rows, {});
       });
       return list;
@@ -488,7 +514,7 @@ window.HOT_LAND = (function () {
       v.push(a[0], a[1], a[2], b[0], b[1], b[2], cc[0], cc[1], cc[2], a[0], a[1], a[2], cc[0], cc[1], cc[2], d[0], d[1], d[2]); c.push(color, color);
     }
 
-    var above = sky(L, stage, how && how.poster); if (L.air) above.air = weather(L.air, road);
+    var above = how.sky || heaven(L, stage, road, how); yield;
     return { look: L, items: items, foam: foam, wet: wet, tone: { pale: /snow|frozen|powder|blizzard/.test(stage.look) ? '#A9D3DC' : '#9CCBCF', deep: '#2A5D72', bed: /snow|frozen|powder|blizzard/.test(stage.look) ? '#9AA9A8' : L.night ? '#A89878' : blend(L.road, '#A9B5A6', 0.55), wetted: L.ridge === 'peak' && L.line === '#7390A0' ? '#7F9FB2' : '#3A2C1E', sky: L.night ? '#A9C0CC' : L.sky }, gorges: gorges, deep: DEEP, slab: slab, slabs: slabs, shard: shard, shards: shards, hole: hole, holes: holes, sky: above, low: low, glow: GLOW, thing: thing, height: function (x, z) { return height(x, z).h; }, floor: floor };
   }
 
@@ -513,8 +539,17 @@ window.HOT_LAND = (function () {
     };
   }
 
+  function heaven(L, stage, road, how) { var above = sky(L, stage, how.poster, how.turn); if (L.air) above.air = weather(L.air, road); return above; }
+  // A look part of the way from one to another. The colors are mixed. Whatever can't be is one or the other
+  function layers(A, B, t) { var p = A.bands || [A.steep, A.a, A.near, A.b, A.steep], q = B.bands || [B.steep, B.a, B.near, B.b, B.steep]; return [0, 1, 2, 3, 4].map(function (n) { return blend(p[n % p.length], q[n % q.length], t); }); }
+  function between(A, B, t) {
+    var to = t < 0.5 ? A : B, l = {}; Object.keys(to).forEach(function (k) { l[k] = to[k]; }); if (t <= 0 || t >= 1) return to;
+    'sky sun far mid near haze a b c steep road rut edge dust line'.split(' ').forEach(function (k) { if (!/^#/.test(A[k]) || !/^#/.test(B[k])) return; l[k] = blend(A[k], B[k], t); });
+    ['hill', 'wall'].forEach(function (k) { if (A[k] != null && B[k] != null) l[k] = mix(A[k], B[k], t); }); return l;
+  }
+
   // Everything too far away to ever reach: a sun, and three rows of mountains, the farthest palest. They turn with you but never come closer.
-  function sky(L, stage, poster) {
+  function sky(L, stage, poster, turn) {
     var t = [], N = 90, seed = stage.id.length * 3.7 + stage.id.charCodeAt(0);
     // Weather that's there all along greys the mountains out, or takes them altogether
     var hide = L.air && !L.air.bank ? L.air.hide : 0, sun = hide ? blend(L.sun, L.haze, hide * 0.55) : L.sun;
@@ -553,7 +588,7 @@ window.HOT_LAND = (function () {
     // A volcano, always in the same corner of the sky: slopes that steepen toward a broken rim, one side in shade.
     // Erupting, the crater glows, lava winds down it, and smoke billows up and leans with the wind
     if (L.cone) {
-      var cy = 0.7, TOP = 0.3, U = function (x, y) { return [Math.sin(cy + x), y, -Math.cos(cy + x)]; }, tri = function (color, a, b, c) { [a, b, c].forEach(function (p) { t.push([p[0], p[1], p[2], color]); }); }, four = function (color, a, b, c, d) { tri(color, a, b, c); tri(color, a, c, d); };
+      var cy = 0.7 + (turn || 0), TOP = 0.3, U = function (x, y) { return [Math.sin(cy + x), y, -Math.cos(cy + x)]; }, tri = function (color, a, b, c) { [a, b, c].forEach(function (p) { t.push([p[0], p[1], p[2], color]); }); }, four = function (color, a, b, c, d) { tri(color, a, b, c); tri(color, a, c, d); };
       var hot = L.cone > 1, body = hide ? blend(L.peak, L.haze, hide) : L.peak, shady = blend(body, L.near, hot ? 0.3 : 0.35), lit = blend(body, hot ? LAVA[0] : L.sun, 0.16), RIM = [0.012, -0.004, 0.006, -0.012, -0.006, 0.008, 0.002];
       // How far out the slope is, `k` of the way up. Each side has shoulders of its own
       var out = function (k, side) { return 0.075 + 0.5 * Math.pow(1 - k, 1.9) + (k > 0.02 && k < 0.98 ? (hash(Math.round(k * 12), side + 5) - 0.5) * 0.022 : 0); }, puff = function (color, x, y, r) { for (var n = 0; n < 18; n++) { var a = n / 18 * 6.2832, d = (n + 1) / 18 * 6.2832; tri(color, U(x, y), U(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.86), U(x + Math.cos(d) * r, y + Math.sin(d) * r * 0.86)); } };
@@ -584,5 +619,5 @@ window.HOT_LAND = (function () {
     for (i = 0; i < 24; i++) { var b0 = i / 24 * 6.2832, b1 = (i + 1) / 24 * 6.2832; t.push([0, -1, 0, L.haze], [Math.sin(b0), under, -Math.cos(b0), L.haze], [Math.sin(b1), under, -Math.cos(b1), L.haze]); }
     return GL.paint(t);
   }
-  return { build: build, LOOKS: LOOKS, GLOW: GLOW };
+  return { build: build, start: start, between: between, layers: layers, sky: function (stage, road, how) { return heaven(LOOKS[stage.look] || LOOKS.hills, stage, road, how); }, LOOKS: LOOKS, GLOW: GLOW };
 })();

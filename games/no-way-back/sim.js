@@ -92,11 +92,12 @@ window.HOT_SIM = (function () {
     var some = this.trucks.some(function (t) { return t.driver >= 0; }), busy = this.trucks.some(function (t) { return !t.home && !t.out && (t.driver >= 0 || !some); });
     if (busy || this.guest) this.wait = 0; else if ((this.wait = (this.wait || 0) + STEP) > 1.6) this.end();
   };
-  P.input = function (t) { if (t.home || t.driver < 0 || t.quiet) return this.mate(t, t.how || RIVALS[1]); t.pace = 1; return t.input; };
+  // onward: the road carries on to the next stage, so whoever is home keeps the wheel, unless they'd be waiting for someone else at the end of it
+  P.input = function (t) { if (t.home && !(this.onward && t.driver >= 0 && t.s < this.road.finish + (this.wait || this.over ? 140 : 45)) || t.driver < 0 || t.quiet) return this.mate(t, t.how || RIVALS[1]); t.pace = 1; return t.input; };
   // One truck, a few steps on by itself: news from another device is always a moment old
   P.ahead = function (t, steps) { var n = this.events.length; while (steps-- > 0 && !t.out) this.drive(t, this.input(t)); this.events.length = n; };
   // Once it's over, everyone rolls to a stop.
-  P.after = function () { var self = this; this.time += STEP; this.trucks.forEach(function (t) { if (!t.out) self.drive(t, self.mate(t, t.how || RIVALS[1])); }); };
+  P.after = function () { var self = this; this.time += STEP; this.trucks.forEach(function (t) { if (!t.out) self.drive(t, self.onward ? self.input(t) : self.mate(t, t.how || RIVALS[1])); }); };
   P.end = function () { if (this.over) return; this.over = 'done'; this.order = this.places(); this.tell('over'); };
   // Truck n's place, from 1, and what it's worth. Every screen that shows either gets it from here.
   P.place = function (n) { return (this.order || this.places()).indexOf(n) + 1; };

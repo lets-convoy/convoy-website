@@ -13,6 +13,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - `campaign.js`: the campaign's 20 stages, and the legs they're in
 - `daily.js`: makes Today's race from the date
 - `draw.js`: the view from the seat, the mirror, falling slabs, dust, snow and ash
+- `joined.js`: the road from one stage's finish to the next one's start, and the drive along it. `trip.js` gets the next stage ready while you race. See [One long trip](#one-long-trip)
 - `crew.js`: what's sent when people race online, and how what arrives is checked
 - `game.js`: input, screens and the frame loop. `sound.js`: horns, tires and the rest. `engine-sound.js`: one truck's engine, from the loops in `sounds/`. The menu's Engines button switches between those and the old recordings, and `NEW` in `sound.js` is what people get until they choose
 - The road, driving and trucks are shared, in `../../assets/3d/`: [Shared files](../../docs/shared-files.md#driving-in-3d) explains them. The scenery and renderer are this game's own, in `look/`: see [The look folder](#the-look-folder)
@@ -40,11 +41,12 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - Rivals boost too, and overheat like you do. Fire out of the exhausts shows who's boosting. On the real trails (`keen` in `stages.js`) they also boost out of bends and up hills, because there are few long straights
 - Rivals ease off a little when they're ahead of you, and try a little harder when they're behind
 
-### Towers, rock slides, thin ice, forks and dust
+### Towers, rock slides, avalanches, thin ice, forks and dust
 
-These are in The Old Diggings, Thin Ice and Loose Ground, and any stage can ask for them. The top of `stages.js` says how.
+These are in The Old Diggings, Thin Ice, Loose Ground and Deep Trouble, and any stage can ask for them. The top of `stages.js` says how.
 
 - **Mine towers** come down across the road as the first truck gets near, and always leave a gap at one side. Drive into one and you roll
+- **Avalanches** are rock slides on snow: the same rules and timing, with a loaded slope, blocks of snow and powder.
 - **Rock slides** start when the first truck is about two and a half seconds away. Pebbles come first, then rocks, then a heap that covers the uphill half of the road for the rest of the race. A quick leader gets by before it lands. Everyone else goes round the outside, next to the drop. Clip the heap and you lose speed and the engine heats up. Hit it fast and you roll. Two yellow signs and a bare cliff show where one can happen
 - **Thin ice** is a dark patch over half the road. It cracks under the first truck to reach it, gives way about a second later, and stays open. The leader gets across, and whoever follows on that side doesn't
 - **Forks** put an island in the road. One side is shorter, but narrow and twisty. The sign shows which
@@ -93,11 +95,23 @@ There is no chance in the rules. The same driving always gives the same race.
 | The Old Diggings | Quiet Canary Gulch, Argument Junction, Eat My Dust | Mine towers that fall across the road, a road that splits in two, and dust you can’t see through |
 | Thin Ice | Second Gear Snowfield, Don’t Stop Lake, Breakup Season | One packed track through deep snow, ice that breaks, and flags on blind crests |
 | Loose Ground | Heads Up Hollow, Loose Change Canyon, Gravity Always Wins | Shelf roads under hills that slide down onto them. Whoever gets there first has the whole road |
+| Deep Trouble | Heavy Lid, Bring a Shovel, See You in Spring | Snowy shelf roads under slopes that avalanche onto them |
 | The Scenic Route | Sunday Drive, Left at the Fork, The Short Cut | It has a secret. See below |
 
 Canyon Country, The San Juans, Snow Line, and Granite and Sand follow the real trails, bend for bend, from public survey maps. [`track-credits.md`](../../track-credits.md) says where they come from and what we changed. Their `id`s end in `-trail`, and the campaign's start with `camp-`. The older stages that used those names were made up, and have new names but the same `id`s and score tables.
 
 A stage is a list of straights `S` and bends `B` in `stages.js`. `assets/3d/road.js` explains what a piece can have: its ground, width, bridge, gap, walls or drops. Its `look` is one of the landscapes in `look/land.js`. Saved bests and score tables go by a stage's `id`, so never change one, or the road of a stage that's live. `sharp: 2` makes crests that trucks fly off.
+
+### One long trip
+
+A circuit is one drive. Past each finish, the road runs on through a cutting with a double bend and comes out at the next start. The cutting hides both landscapes from each other, so that's where the colors, sky, weather and light change over. The last stage ends on a village street (`look/town.js`).
+
+- **Nothing about a stage changes.** Its road, clock, ghost, rules and score table are the same as when it's raced alone. For drawing, the next stage is moved and turned as one piece to meet the cutting. The rules never see that
+- **The drive between isn't timed**, and the road doesn't fall. Everyone lines up at the next arch, and the usual countdown starts. Let go for 3 seconds and the truck drives itself, everyone does after 30, and nobody waits longer than 60. Skip, or N, goes straight there. Online, only the host has it
+- **A small card shows the result** while you drive. Pausing shows all of it, with the high scores and starting over
+- **The land is built a few milliseconds at a time**, from 900 m before the finish. All in one go it froze a phone for up to 3 seconds. Only two or three pieces of country are kept at once, and each is dropped once it's out of sight
+- `HOT_JOINED.can` says which stages join. The Short Cut leads nowhere, because it ends in a river, and has no village for the same reason
+- The campaign's stages are raced one at a time, and each leg's last one ends in a village
 
 ### The Scenic Route (spoilers)
 
@@ -170,7 +184,7 @@ Play together, then Host a game, gives a join code and an invite link. Everyone 
 - Everyone drives their own truck on their own device, so steering never waits for the network. The host decides the rest: the breaking road, the rivals, what's been knocked over, who is home, and points
 - Pausing doesn't stop the race for anyone else. If someone leaves, or the host's page is hidden, the computer drives for them until they're back
 - Friends can join a race that's already going, by taking over a rival. A time the computer helped with isn't a best time, and can't go on the high score tables
-- Between stages, the host presses Next stage, or it starts by itself after 20 seconds
+- Between stages everyone drives on together, and the host can skip ahead. The host says when the next stage starts, and someone who joins or comes back on the way lands on the same road, or at the next start
 - Raise `version` in `game.js` if the messages change
 
 ## Clock and units
@@ -230,9 +244,11 @@ A new test needs its line in `all.js`, or it won't be run. `drive.js`, `campaign
 - `campaign.js`: the same checks for the campaign, and that it gets harder from leg to leg. `campaign.js poison` runs one stage and `campaign.js 3` one leg. All of it takes several minutes. `race.js` is what this and `drive.js` run on
 - `campaign-screens.js`: the campaign on the real page: opening stages, losing, the end, blocked storage, all 20 stages and every size
 - `same.js`: prints one line for each stage from a scripted race. If a line changes, so has the stage, and its high scores are no longer fair
+- `joined.js`: every road between two stages meets both of them, keeps clear of their land, and gets everyone in line, whatever they do (2 seconds)
+- `trip.js [folder] [size]`: a whole circuit on the real page as one drive, with how long the frames take. The top of the file lists the sizes
 - `play.js`: plays a circuit on the real page at seven sizes, with keys and touches, and then every circuit from start to finish. `play.js [folder] phone` runs one size, and `play.js [folder] circuits` only the circuits
 - `online.js`: four devices race a whole circuit over real connections, with a slow phone, lost messages, nonsense, and people leaving, coming back and joining late. Add `DELAY=150` for a slow network. `online-lib.js` is what it runs on
-- `online-traps.js`: two devices on a stage with falling towers, which must come down at the same moment on both. `CIRCUIT=loose-ground` does the same for rock slides
+- `online-traps.js`: two devices on a stage with falling towers, which must come down at the same moment on both. `CIRCUIT=loose-ground` does the same for rock slides, and `CIRCUIT=deep-trouble` for avalanches
 - `today.js`: Today's race on the real page with a pretend clock: tries, midnight, past days, bad links, blocked storage and every size
 - `today-online.js`: friends on a day's race, with a late joiner and reloads
 - `daily.js`: the dates, and that no past day has changed. The top of the file says how to race days ahead
@@ -261,7 +277,10 @@ Recordings come from `../../assets/sounds.js` (sources in `../../assets/sounds-c
 | `gl.js` | `HOT_GL` | The renderer: poster colors, shadows, layered haze, outlines and truck finishes |
 | `props.js` | `HOT_PROPS` | More rocks, in any color: `get(name, { rock, top })`. Without it, the scenery has only the plain boulder. Also people and things for the roadside: `fan`, `fanup`, `chair`, `canopy`, `camper`, `tires` and `flagstand`, with their own `jacket`, `cap`, `cloth` or `paint`. `crowd()` in No Way Back's `draw.js` shows how to find room for them. Trees (`pineslim`, `pineold`, `aspentall`, `aspenpair`, `oakwide`, `oakwind`, `snag`, `fallen`), landmarks (`headframe`, `lookout`, `stonearch`, `lavaspire`, `ruin`) and the start `gate`. Not used yet: `minetower`, `mineshed`, `forksign`, `puffsmall`, `puff`, `puffbig`, `floe1` to `floe4`, `icecracks` |
 | `elk.js` | `HOT_ELK` | The elk's legs and how it walks, trots and stands on the ground under it |
+| `village.js` | `HOT_VILLAGE` | Houses, a chapel, a water tower and street things: `get(name, look)`. Without it, the village is plain boxes |
+| `town.js` | `HOT_TOWN` | Puts them along the road where a circuit ends, with room to drive, and lit windows at night |
 | `hazards.js` | `HOT_HAZARDS` | Falling towers, rock slides, thin ice, forks, packed tracks and dust |
+| `avalanche.js` | `HOT_AVALANCHE` | The same as `slide.js`, in snow, for snowy stages |
 | `slide.js` | `HOT_SLIDE` | The rock slide's cliff, rocks, heap and sign, in each landscape's colors. `fall(t)` says where every rock is, seconds after it starts |
 | `land.js` | `HOT_LAND` | The country around a road, in any of its `LOOKS`: hills, dunes, canyon, snow, frozen lake, volcano and more |
 

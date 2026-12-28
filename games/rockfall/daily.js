@@ -23,8 +23,10 @@ window.ROCKFALL_DAILY = (function () {
   // A small seeded generator, all in whole numbers
   function dice(a) { return function () { a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-  function make(n) {
-    var R = dice(Math.imul(n + 1, 0x9E3779B1)), base = BASES[n % BASES.length], k = KIN[base], i, side;
+  // packs.js makes its mountains here too, with a base and pieces of its own
+  function make(n, base, k) {
+    var R = dice(Math.imul(n + 1, 0x9E3779B1)), i, side;
+    base = base || BASES[n % BASES.length]; k = k || KIN[base];
     function int(a, b) { return Math.floor(a + (b - a + 1) * R()); }
     function flip() { return R() < 0.5 ? -1 : 1; }
     // Spread down the hill, the i'th of so many
@@ -73,5 +75,5 @@ window.ROCKFALL_DAILY = (function () {
     return key;
   }
 
-  return { FIRST: FIRST, TRIES: TRIES, BASES: BASES, make: make, today: today, count: count, date: date, real: real, id: id, dateOf: dateOf, add: add };
+  return { FIRST: FIRST, TRIES: TRIES, BASES: BASES, KIN: KIN, make: make, today: today, count: count, date: date, real: real, id: id, dateOf: dateOf, add: add };
 })();

@@ -21,9 +21,9 @@ const fast = p => p.evaluate(() => HOT_GAME.drive({ pace: 1, bend: 0.8, alone: t
   const late = await device('late', link, { now: NOW }); await until(late, () => HOT_GAME.state() === 'playing' && HOT_GAME.my() === 3, 'a friend joins late', 25000);
   const mine = await one.evaluate(() => HOT_GAME.my()); await one.reload(); await until(one, n => HOT_GAME.state() === 'playing' && HOT_GAME.my() === n, 'a guest reloads and is back in their own truck', 25000, mine); // 1 or 2: after the host's reload, guests come back in either order
   const four = [host, one, two, late], roads = await Promise.all(four.map(same)); check(new Set(roads).size === 1, 'all four on the same road', roads);
-  for (const p of four) await fast(p); await hurry(four, true); for (const p of four) await until(p, () => HOT_GAME.state() === 'done', p.label + ' finishes the stage', 180000); await hurry(four, false);
+  for (const p of four) await fast(p); await hurry(four, true); for (const p of four) await until(p, () => !!HOT_GAME.sim().link, p.label + ' finishes the stage', 180000); await hurry(four, false);
   const kepts = await Promise.all([host, one, two, late].map(kept)); check(kepts[0].n === 1 && !kepts.slice(1).some(k => k && k.n), 'no tries used', kepts); check(!await host.isVisible('#scores-open'), 'and nothing for the table');
-  await wait(800); await host.click('#again'); for (const p of four) await until(p, () => HOT_GAME.state() === 'playing' && HOT_GAME.leg() === 1, p.label + ' goes on to the second stage', 25000); check(new Set(await Promise.all(four.map(same))).size === 1, 'the same one again');
+  await wait(800); await host.click('#skip'); for (const p of four) await until(p, () => HOT_GAME.state() === 'playing' && HOT_GAME.leg() === 1 && !HOT_GAME.sim().link, p.label + ' goes on to the second stage', 25000); check(new Set(await Promise.all(four.map(same))).size === 1, 'the same one again');
   await host.close(); await until(one, () => HOT_GAME.state() !== 'playing', 'when the host goes, the race ends', 40000);
   await finish();
 })();
