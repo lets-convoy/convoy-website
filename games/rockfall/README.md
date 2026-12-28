@@ -9,6 +9,7 @@ For 1 to 4 people, taking turns on one device or online, each on their own.
 Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browser. The 3D is our own small renderer in `../../assets/3d/`, which No Way Back uses too.
 
 - `sim.js`: the rules, with no drawing in them. The boulder, the rocks, the trees, what a wreck is worth and each mountain are the tables at the top
+- `packs.js`: the map packs, each mountain made by `daily.js`'s generator from a number
 - `daily.js`: Today's Mountain, made from a number. `days.js` has the number for each date
 - `land.js`: real heights around each pass, used for the mountain far to either side ([where it came from](../../track-credits.md#rockfalls-mountains))
 - `draw.js`: the mountain, the boulder, the river and trail, the dirt bikes, four-wheelers and side by sides, and what comes off them
@@ -41,6 +42,14 @@ To change a mountain, edit its `hills`, `nests` (stacks of rocks), `woods`, `cra
 | Black Bear Pass | Snow and knuckled hills |
 | Poughkeepsie Gulch | Red rock, and a river that won't sit still, so neither will your line |
 
+## Map packs
+
+Eleven packs, picked with the arrows above the mountains. All are open from the start.
+
+The first is The San Juans, the five passes above. The other ten follow [No Way Back's circuits](../no-way-back/README.md#the-circuits), with a mountain for each stage: Home Roads, High Country, High Water, Big Air, Deep Winter, Fire Mountain, The Long Haul, Canyon Country, Snow Line, and Granite and Sand. The San Juans stands in for that circuit, and The Scenic Route is left out, so it stays a secret.
+
+A pack mountain is the same rules with its own look and mix of pieces: how many trees, crags, drums and hills, how the river swings, and how far rocks roll. The lava, the ice and the falling snow are only looks. `packs.js` lists them, and `daily.js` explains what can be changed. **After adding or changing one, run `node tests/packs.js make`,** which finds it a number that can be beaten. Don't change one that's live, or its scores stop being fair.
+
 ## Today's Mountain
 
 A new mountain every day, at midnight in New York, the same for everyone. It takes its look and pieces from one of the five passes, in turn, with its own river, hills, groups and name.
@@ -71,10 +80,11 @@ The host says whose turn it is. A turn is skipped after 20 seconds with no moves
 
 ## Scores
 
-Each pass has its own high score table, for the most damage, and each day's mountain has one of its own.
+Each mountain has its own high score table, for the most damage, and each day's mountain has one of its own.
 
 ## Tests
 
+- `node tests/packs.js`: checks every pack mountain can be beaten
 - `node tests/daily.js`: checks the next month of Today's Mountain still passes, and warns when the list runs short
 - `node tests/bot.js`: scripted players in plain Node, for tuning. One only aims, and one also steers. The steering one is simple, so it can miss a group or two on the harder mountains, but each mountain should still have a run that catches all seven
 - `node tests/play.js [folder for screenshots]`: the real page at seven sizes, with keys, touch and a controller
