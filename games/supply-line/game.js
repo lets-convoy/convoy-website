@@ -7,6 +7,10 @@
   var DATA = window.SUPPLY_DATA, SIM = window.SUPPLY_SIM, D = window.SUPPLY_DRAW, SOUND = window.SUPPLY_SOUND, SHARE = window.SUPPLY_SHARE;
   var GOODS = DATA.GOODS, KINDS = DATA.BUILDINGS, SPOTS = DATA.SPOTS, STEP = SIM.STEP, INK = '#22333F', RED = '#A3352A', CREAM = '#FBF6EA';
   var $ = function (id) { return document.getElementById(id); };
+  // Playing together online (together.html). team.js decides, and this file asks it. Without it, nothing here changes.
+  var TEAM = window.SUPPLY_TEAM || null;
+  function online() { return !!TEAM && TEAM.on(); }
+  function away() { return online() && TEAM.away(); } // Looking at a neighbor's map.
   var root = $('game'), canvas = $('view'), ctx = canvas.getContext('2d'), panel = $('panel');
   var touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
   var region = DATA.REGIONS[0], s = null, state = 'menu', saved = null;
@@ -156,11 +160,14 @@
     });
   }
   function menu() {
+    if (TEAM && TEAM.on()) TEAM.leave();
+    if (region.near) region = DATA.REGIONS[region.near - 1];
     stats('end', 'left');
     SCORES.drop();
     state = 'menu'; root.classList.add('menu'); clean(); s = demo(); room = null; resize();
     saved = kept();
     show('Supply Line', region.goal, saved ? 'Continue' : 'Start');
+    if (TEAM) { TEAM.menu(); return; }
     $('restart').hidden = !saved; maps();
   }
   function count() { return s.tile() + ' built'; }
@@ -172,6 +179,7 @@
   function pips(box) { var n = s.grandAt(); if (n < 0) return; var line = make('div', '', box); line.className = 'pips'; line.setAttribute('aria-hidden', 'true'); for (var i = 0; i <= n; i++) make('i', '', line).className = i < s.tile() ? 'on' : ''; }
   function pause() {
     if (state !== 'playing') return;
+    if (online()) { TEAM.pause(); return; }
     state = 'paused'; SOUND.quiet(); stroke = null; store();
     show('Paused', region.name + ', ' + s.rank().toLowerCase() + ', ' + count() + '. ' + ahead() + ' Your roads are saved.', 'Keep playing'); tally();
     $('restart').hidden = $('leave').hidden = false;
@@ -199,6 +207,7 @@
     if (!now.grand && !s.grand) { pips(box); make('p', ahead(), box).className = 'far'; }
   }
   function resume() {
+    if (online()) { TEAM.resume(); return; }
     if (fresh) { if (performance.now() - fresh.at < 600) return; fresh = null; visit(); } // So a tap meant for the map doesn't skip it.
     state = 'playing'; panel.hidden = true; last = 0; canvas.focus({ preventScroll: true });
     if (unseen) { unseen = false; welcome(); }
@@ -215,12 +224,13 @@
     one(s.people(), 'people', most); one(s.peak, 'loads in the busiest minute', peak);
   }
   function result(more) { return Object.assign({ grown: s.tile(), rank: s.rank(), people: people(s.people()), peak: people(s.peak), map: region.name, done: s.grand && region.grand.done }, more); }
-  function store() { if (s && state !== 'menu') { best('people', s.people()); best('busiest', s.peak); } putAway(); }
+  function store() { if (TEAM) { TEAM.store(); return; } if (s && state !== 'menu') { best('people', s.people()); best('busiest', s.peak); } putAway(); }
   function putAway() { if (s && (state === 'playing' || state === 'paused' || state === 'over')) write(saveKey(), JSON.stringify({ sim: s.save(), lesson: lesson, seen: seen, drops: drops.slice(-60) })); savedAt = clock; }
 
   var run = null, photo = null;
   // The grand project is done. That is the win, and the map can still grow.
   function finish() {
+    if (online()) { say(region.grand.won, 'Every truck goes faster now, and there is more land to build on.', 8); visit(); return; }
     stats('end', 'won');
     state = 'over'; endedAt = performance.now(); SOUND.quiet(); picked = stroke = null; hover = -1; noteFor = 0; info();
     unseen = true;
@@ -251,6 +261,7 @@
   }
   function go() {
     SOUND.wake();
+    if (TEAM) { TEAM.go(); return; }
     if (state === 'paused') { resume(); return; }
     if (state === 'over') { if (performance.now() - endedAt < 500) return; started(true); resume(); return; }
     // Phones get the whole screen. A mouse needs no such thing.
@@ -278,7 +289,7 @@
   function hud() {
     var g = s.stageNow(), site = s.buildings[s.site], key = s.stage;
     if (key !== goalKey) {
-      goalKey = key; stats('reach', { level: key + 1, map: region.id }); $('needs').textContent = '';
+      goalKey = key; if (!away()) stats('reach', { level: key + 1, map: region.id }); $('needs').textContent = '';
       $('stage-name').textContent = (g.tile + 1) + ' ' + cap(job().thing) + ': ' + g.name.toLowerCase();
       Object.keys(g.needs).forEach(function (n) { var e = make('span', '', $('needs')); picto(n, e); make('b', '', e); e.title = GOODS[n].name; e.dataset.good = n; });
     }
@@ -316,7 +327,7 @@
     });
   }
   function choose(id, quiet) {
-    if (state !== 'playing' || $('tool-' + id).hidden) return;
+    if (state !== 'playing' || $('tool-' + id).hidden || away() && id !== 'look') return;
     tool = id; stroke = null;
     TOOLS.forEach(function (t) { $('tool-' + t.id).setAttribute('aria-pressed', t.id === id); });
     if (!quiet) { picked = null; var l = current(); if (l && !l.ok) { noteFor = 0; info(); } else tell(TOOLS.filter(function (t) { return t.id === id; })[0].tip, 6); }
@@ -332,7 +343,7 @@
     if (l.trucks) return !s.free() || pairs(l.trucks[0], l.trucks[1]).reduce(function (n, o) { return n + o.trucks; }, 0) >= l.trucks[2];
     return !!l.read;
   }
-  function lessons() { return !wonAt && !newsAt && s.stageNow().lessons || []; }
+  function lessons() { return !away() && !wonAt && !newsAt && s.stageNow().lessons || []; }
   function current() { return lessons()[lesson] || null; }
   function teach() {
     var l = current(), was = lesson;
@@ -412,6 +423,7 @@
   function enough(c) { return s.trucks.some(function (t) { return t.from === c && t.why === 'room'; }); }
   function status(c) {
     var b = s.buildings[c], K = KINDS[b.kind], st = s.status(b), stock = K.makes ? b.stock[K.makes] : 0;
+    if (K.fixed) return TEAM.status(s, c);
     if (K.site) return c === s.site ? progress() : s.region.tiles[s.siteOf(c)].won + '. ' + purpose(c);
     if (K.cross) return 'Your own bridge. It has ' + Object.keys(b.needs).map(function (g) { return b.stock[g] + ' of ' + b.needs[g] + ' ' + GOODS[g].name.toLowerCase(); }).join(', ') + '.';
     var has = Object.keys(K.from || {}).map(function (g) { return b.stock[g] + ' ' + GOODS[g].name.toLowerCase(); }), out = stock + ' ' + GOODS[K.makes].name.toLowerCase() + ' ready.';
@@ -443,7 +455,7 @@
   function addTruck(o) { if (s.addTruck(o.from, o.to, o.good)) { SOUND.truck(); changed(); } else { SOUND.no(); tell(s.free() ? 'It needs a road first.' : 'No free trucks. Take one off another haul.'); } }
   function info() {
     if (state === 'menu') return;
-    var l = current(), title = '', words = '', c = picked && picked.cell, rows = [], builds = [], key, pave = '', send = '', plan = null, wide = null, down = null;
+    var l = current(), title = '', words = '', c = picked && picked.cell, rows = [], builds = [], key, pave = '', send = '', plan = null, wide = null, down = null, more = [];
     if (picked && picked.truck) {
       var t = s.trucks.filter(function (t) { return t.id === picked.truck; })[0];
       if (!t) { picked = null; } else { title = 'Truck'; words = truckNews(t); }
@@ -469,8 +481,10 @@
       else if (lacks.length && noteFor <= 0) words += s.free() ? ' Nowhere that makes ' + GOODS[lacks[0]].name.toLowerCase() + ' has a road here and back yet.' : ' No free trucks. Take some off another haul.';
     }
     if (!picked && noteFor <= 0 && (send = s.moveOn()).n) send = 'Send ' + plural(send.n, 'truck') + (send.goods.length < 2 ? ' for ' + GOODS[send.goods[0]].name.toLowerCase() : ' to the ' + job().thing); else send = '';
+    if (picked && s.buildings[c] && KINDS[s.buildings[c].kind].fixed && !away()) more = TEAM.actions(s, c);
+    if (picked && !picked.truck && !s.buildings[c] && TEAM && noteFor <= 0) words = TEAM.lacks(s, s.spot(c)) || words;
     words = wording(words);
-    key = [pad, title, words, ok, pave, send, plan && plan.join(), wide, !!down, builds.join(), c, rows.map(function (o) { return o.to + ' ' + o.trucks + o.there + o.back; }).join(), s.free() > 0].join('|');
+    key = [pad, title, words, ok, pave, send, plan && plan.join(), wide, !!down, more.map(function (m) { return m[0]; }).join(), builds.join(), c, rows.map(function (o) { return o.to + ' ' + o.trucks + o.there + o.back; }).join(), s.free() > 0].join('|');
     if (key === infoKey) return;
     infoKey = key;
     // Rebuilding the buttons would lose the keyboard's place.
@@ -487,9 +501,10 @@
     if (plan) act('Build a bridge', function () { if (did(s.bridge(plan))) { SOUND.build(); buzz(); picked = { cell: plan[1] }; noteFor = 0; changed(); } });
     if (wide) act(wide, function () { var was = s.design(); if (s.supply(c, true)) { did(was); SOUND.truck(); buzz(); changed(); } });
     if (down) act('Take down the bridge', function () { var was = s.design(); s.unbridge(down); s.mend(); did(was); SOUND.remove(); picked = null; changed(); cutOff(); });
+    more.forEach(function (m) { act(m[0], function () { if (m[1]()) { SOUND.tool(); buzz(); } else SOUND.no(); changed(); }); });
     if (send) act(send, function () { var was = s.design(); if (s.moveOn(true).n) { did(was); SOUND.truck(); buzz(); changed(); } });
     if (ok) { var b = make('button', 'Got it', box); if (pad) make('kbd', PADS[pad][1], b); b.type = 'button'; b.className = 'build'; b.addEventListener('click', function () { l.read = true; teach(); infoKey = ''; info(); }); }
-    $('scrap').hidden = !picked || !s.buildings[c] || s.buildings[c].kind === 'site';
+    $('scrap').hidden = !picked || !s.buildings[c] || s.buildings[c].kind === 'site' || !!KINDS[s.buildings[c].kind].fixed;
     if (at >= 0) { var list = box.querySelectorAll('button'), next = list[Math.min(at, list.length - 1)]; if (next && next.disabled && pad) next = next.parentElement.querySelector('button:not(:disabled)') || $('close'); if (next && !next.disabled) next.focus(); else canvas.focus({ preventScroll: true }); }
     // The box closed, or its last button went: back to the map.
     else if (pad && inside && state === 'playing' && !document.activeElement.getClientRects().length) canvas.focus({ preventScroll: true });
@@ -498,9 +513,9 @@
   // ---------- Playing ----------
 
   function changed() { teach(); infoKey = ''; info(); hud(); store(); }
-  function did(before) { if (!before) return false; undo.push(before); if (undo.length > 60) undo.shift(); return true; }
+  function did(before) { if (!before) return false; if (online()) TEAM.did(before); undo.push(before); if (undo.length > 60) undo.shift(); return true; }
   function takeBack() {
-    if (!undo.length || state !== 'playing') return;
+    if (!undo.length || state !== 'playing' || away()) return;
     s.restore(undo.pop()); SOUND.remove(); stroke = null; changed();
   }
   function build(kind, c) {
@@ -527,6 +542,7 @@
 
   // One tap, or Enter on the keyboard.
   function tap(c, x, y) {
+    if (online() && TEAM.tap(c)) return;
     if (c >= 0 && s.locked(c)) { picked = null; tell(s.zone[c] === s.tile() + 1 ? 'This land opens when the ' + job().thing + ' is done.' : 'This land opens later.', 4); return; }
     if (c < 0) { picked = null; noteFor = 0; info(); return; }
     if (tool === 'oneway' && s.isRoad(c)) {
@@ -632,6 +648,7 @@
         up = e.trucks || 0; if (done) return;
         changed(); newsAt = 2.4;
       }
+      else if (e.type === 'traded' || e.type === 'rail') TEAM.news(e);
       else if (e.type === 'won') {
         wonAt = 4.5; changed(); store();
       }
@@ -664,9 +681,13 @@
 
   var watched = 0;
   function update(dt) {
-    owed += dt * speed;
-    for (var n = 0; owed > STEP && n < 12; n++) { s.step(); owed -= STEP; news(); }
-    if (n === 12) owed = 0;
+    if (online()) TEAM.run(dt);
+    else {
+      owed += dt * speed;
+      for (var n = 0; owed > STEP && n < 12; n++) { s.step(); owed -= STEP; news(); }
+      if (n === 12) owed = 0;
+    }
+    if (state !== 'playing' && state !== 'menu') return;
     if ((watched += dt) > 0.25) { watched = 0; if (state !== 'menu') { watch(); teach(); } else s.events.length = 0; }
     if (state === 'menu') return;
     SOUND.frame(s.trucks.filter(function (t) { return t.q.length; }).length);
@@ -674,7 +695,7 @@
     if (noteFor > 0 && (noteFor -= dt) <= 0) info();
     if (clock - savedAt > 5) store();
     if (wonAt > 0 && (wonAt -= dt) <= 0) { wonAt = 0; finish(); }
-    if (newsAt > 0 && (newsAt -= dt) <= 0) { if (stroke || pan) newsAt = 0.2; else { newsAt = 0; milestone(); } }
+    if (newsAt > 0 && (newsAt -= dt) <= 0) { if (stroke || pan) newsAt = 0.2; else { newsAt = 0; if (online()) welcome(s.region.tiles[s.tile() - 1].won); else milestone(); } }
     hud();
     // Drawing near the edge of a zoomed map moves it along.
     if (stroke && stroke.x !== undefined && stroke.moved) {
@@ -700,7 +721,7 @@
     // Nothing can get to what is being built until a road does, so show where it is.
     if (!at && state === 'playing' && !plain && !stroke && !s.ways(s.site)) at = [middle(s.site)];
     D.frame(target, s, {
-      view: view, clock: clock, still: still.matches, trucks: list, puffs: plain ? [] : puffs, pops: pops, picked: picked, built: parts, lock: !plain, horizon: horizon(), high: plain ? 108 : peaks(),
+      view: view, clock: clock, rail: TEAM ? TEAM.rail(s) : 0, still: still.matches, trucks: list, puffs: plain ? [] : puffs, pops: pops, picked: picked, built: parts, lock: !plain, horizon: horizon(), high: plain ? 108 : peaks(),
       jams: plain || state === 'menu' ? [] : jams,
       signs: plain || state === 'menu' ? [] : Object.keys(stopped).filter(function (c) { return s.buildings[c] && /empty|full/.test(stopped[c].state) && s.time - stopped[c].since > 2.5; }).map(function (c) { return { cell: +c, state: stopped[c].state, good: stopped[c].good, high: 1.05 }; }),
       under: plain ? null : function (c) {
@@ -718,6 +739,7 @@
           });
           c.globalAlpha = 1;
         });
+        if (online()) TEAM.under(c);
         var plan = picked && s.water(picked.cell) && s.canBridge() && s.crossing(picked.cell);
         if (plan) { rounded(c, plan); c.strokeStyle = INK; c.lineWidth = 0.7; c.stroke(); rounded(c, plan); c.strokeStyle = '#E0A23A'; c.lineWidth = 0.54; c.stroke(); }
         if (stroke && stroke.cells.length && stroke.tool !== 'remove') {
@@ -730,6 +752,7 @@
         if (hover >= 0 && state === 'playing' && (keys || !stroke)) { fill(c, hover, 'rgba(251,246,234,.22)'); c.strokeStyle = tool === 'remove' ? RED : INK; c.lineWidth = 2; c.stroke(); }
         if (aim && state === 'playing' && !inBox()) { var q = D.project(aim[0], aim[1]), z = Math.max(1, 0.8 / view.k); c.fillStyle = CREAM; c.strokeStyle = tool === 'remove' ? RED : INK; c.lineWidth = 3 * z; c.beginPath(); c.arc(q[0], q[1], (grip >= 0 ? 6 : 8) * z, 0, 7); c.fill(); c.stroke(); }
         if (stroke && stroke.cells.length > 1 && stroke.tool !== 'remove') { fill(c, stroke.cells[stroke.cells.length - 1], 'rgba(251,246,234,.35)'); c.strokeStyle = INK; c.lineWidth = 2.5; c.stroke(); }
+        if (online()) TEAM.above(c);
         if (at) pointer(c, at, l);
       }
     });
@@ -780,6 +803,7 @@
   function tick(now) {
     var dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now;
+    if (TEAM) TEAM.frame(dt);
     if (state === 'playing' || state === 'menu') { update(dt); follow(dt); }
     if (state !== 'paused') {
       clock += dt;
@@ -928,7 +952,7 @@
     else if (e.code === 'KeyF') faster();
   });
 
-  function faster() { speed = speed % 3 + 1; $('fast').textContent = speed + '×'; $('fast').classList.toggle('on', speed > 1); }
+  function faster() { if (online()) { TEAM.faster(); return; } speed = speed % 3 + 1; $('fast').textContent = speed + '×'; $('fast').classList.toggle('on', speed > 1); }
   function toggleSound() { SOUND.mute(!SOUND.muted()); $('mute').setAttribute('aria-pressed', SOUND.muted()); }
   if (window.CONVOY_MUSIC) CONVOY_MUSIC.start({
     game: 'supply-line', muted: SOUND.muted, mute: toggleSound, pause: pause,
@@ -1101,12 +1125,30 @@
   shareWith('share-text', function () { return SHARE.shareText(run, touch.matches); });
   shareWith('share-picture', function () { return (photo || (photo = picture())).then(function (blob) { return SHARE.sharePicture(blob, run, touch.matches); }); });
 
-  document.addEventListener('visibilitychange', function () { if (document.hidden) { pause(); SOUND.quiet(); } });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { if (!online()) pause(); SOUND.quiet(); } });
   window.addEventListener('pagehide', store);
-  document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement) pause(); });
+  document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && !online()) pause(); });
   window.addEventListener('resize', resize);
   if (window.ResizeObserver) new ResizeObserver(resize).observe($('stage'));
   if (document.fonts) document.fonts.load('700 20px Rokkitt').then(function () {}, function () {});
+  // What team.js needs of this file.
+  if (TEAM) TEAM.game({
+    $: $, make: make, say: say, tell: tell, show: show, menu: menu, changed: function () { teach(); infoKey = goalKey = ''; info(); hud(); }, fresh: function () { infoKey = ''; info(); hud(); }, news: news, stats: stats, sound: SOUND, project: D.project, tile: D.tile, touch: touch, names: { nameOf: nameOf, plural: plural },
+    sim: function () { return s; }, state: function () { return state; }, tile2: fill, stroke: function () { return stroke; }, hover: function () { return hover; }, goTo: goTo, scale: function () { return view.k; }, speed: function (n, words) { speed = n; $('fast').textContent = words; $('fast').classList.toggle('on', n > 1); },
+    memory: function () { return { lesson: lesson, seen: seen, undo: undo, view: { x: view.x, y: view.y, k: view.k, tool: tool } }; },
+    // Puts a map on the screen: a new game, a fresh copy from the host, or a neighbor's.
+    open: function (sim, o) {
+      var m = o.memory || {}, was = m.view || o.keep && room && { x: view.x, y: view.y, k: view.k, tool: tool };
+      clean(); s = sim; region = DATA.REGIONS.filter(function (r) { return r.id === sim.region.id; })[0]; saved = null;
+      if (!o.visiting) { undo = m.undo || []; lesson = m.lesson || 0; seen = m.seen || {}; }
+      state = o.paused ? 'paused' : 'playing'; root.classList.remove('menu'); root.classList.toggle('visiting', !!o.visiting); panel.hidden = !o.paused; if (!was) room = null; last = 0;
+      tools(); tool = 'look'; TOOLS.forEach(function (t) { $('tool-' + t.id).setAttribute('aria-pressed', false); }); if (state === 'playing') choose(o.visiting ? 'look' : was && was.tool || 'road', true); else tool = 'road';
+      if (was) { view.x = was.x; view.y = was.y; view.k = was.k; span(); keep(); } resize(); hud(); infoKey = ''; info();
+      if (state === 'playing') canvas.focus({ preventScroll: true });
+    },
+    halt: function (words) { if (state === 'playing') SOUND.quiet(); state = 'paused'; stroke = null; show(words[0], words[1], 'Keep playing'); $('again').hidden = $('again').disabled = false; $('names').hidden = $('room').hidden = $('lobby-set').hidden = $('alone').hidden = true; $('again').focus({ preventScroll: true }); $('leave').textContent = 'Leave game'; $('leave').hidden = false; },
+    carryOn: function () { if (state !== 'paused') return; state = 'playing'; panel.hidden = true; last = 0; choose(tool, true); canvas.focus({ preventScroll: true }); info(); }
+  });
   DATA.REGIONS.forEach(function (r) { if (r.id === read('map')) region = r; }); // Back to the map played last.
   menu();
   requestAnimationFrame(tick);

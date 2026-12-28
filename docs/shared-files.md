@@ -30,7 +30,8 @@ Who uses what:
 | No Way Back | Yes, with `drivers.js` | Yes |
 | Rockfall | Yes | Yes |
 | Mind the Gap, Winch Out, Last Light, Powder Day, both Trail Crews | Not yet: their own `net.js` | Not yet: their own `share.js` |
-| Convoy, Hold the Pass, Switchback, Trail Boss, Supply Line | Not played online | Not yet: their own `share.js` |
+| Convoy, Hold the Pass, Switchback, Trail Boss | Not played online | Not yet: their own `share.js` |
+| Supply Line | Only on its test page, `together.html` | Not yet: its own `share.js` |
 
 ## Loading them
 
