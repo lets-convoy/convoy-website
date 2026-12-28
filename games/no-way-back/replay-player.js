@@ -44,7 +44,9 @@ window.HOT_PLAYER = { create: function (g) {
   function legAt(t) { var n = 0; legs.forEach(function (l, i) { if (t >= l.at) n = i; }); return n; }
   function load(n) {
     var l = legs[n], st = g.stages[l.index], road = g.road(l.index), c = g.circuits.filter(function (q) { return q.id === data.circuit; })[0]; on = n;
-    g.scenery(l.index, legs.length > 1 && !st.after && (data.date ? n === legs.length - 1 : !!c && c.stages[c.stages.length - 1] === st.id)); // A circuit ends in a village, as it did in the race tape = R.tape(l.leg, { road: road, stage: st, kinds: data.kinds, paints: g.dress(data), who: data.who }); seat(); g.stage(tape.sim, truck); g.view().outside = outside;
+    // A circuit ends in a village, as it did in the race
+    g.scenery(l.index, legs.length > 1 && !st.after && (data.date ? n === legs.length - 1 : !!c && c.stages[c.stages.length - 1] === st.id));
+    tape = R.tape(l.leg, { road: road, stage: st, kinds: data.kinds, paints: g.dress(data), who: data.who }); seat(); g.stage(tape.sim, truck); g.view().outside = outside;
   }
   // Rain, dust and the shadows on the road are only drawn around players, so the truck we're with is the one player
   function seat() { tape.sim.players = []; tape.sim.players[truck] = { truck: truck, honk: 0 }; }

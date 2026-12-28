@@ -27,5 +27,7 @@
 /* Four things to press now, so they pair up on a small phone, and share one line on a low one */
 @media (max-width: 480px) and (orientation: portrait) { #share:not(.stage) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem; } #share:not(.stage) button { min-width: 0; padding: 0 0.4rem; font-size: 1rem; } #share-note { grid-column: 1 / -1; } }
 @media (max-height: 420px) and (orientation: landscape) { #share:not(.stage) { gap: 0.4rem; } #share:not(.stage) button { min-width: 0; padding: 0 0.7rem; font-size: 1rem; } }
+/* With that fourth button, a small phone needs a little less air to show the whole end screen */
+@media (max-width: 360px) and (max-height: 600px), (max-height: 360px) and (orientation: landscape) { #panel:has(#share:not(.stage) #share-replay:not([hidden])) { padding-block: 0.5rem; } #share:not(.stage) { margin-top: 0.4rem; } }
 /* The start screen hides its note on small phones, but here it's all there is to say */
 .asking.menu #note { display: block; }

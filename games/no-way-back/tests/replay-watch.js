@@ -24,7 +24,8 @@ const server = http.createServer((q, w) => {
   const asked = p => p.waitForFunction(() => !/ready/.test(document.getElementById('note').textContent)), move = (p, t) => p.evaluate(t => HOT_GAME.player().seek(t), t);
   const race = async p => { // The whole circuit, keeping what the trucks really did
     await p.click('#again'); await p.waitForFunction(() => HOT_GAME.state() === 'playing');
-    const truth = await p.evaluate(() => { const all = []; HOT_GAME.drive({ pace: 1, bend: 0.8 }); for (let n = 0; n < HOT_GAME.order().length; n++) { if (n) HOT_GAME.enter(n); const rows = []; for (let k = 0; k < 40; k++) { HOT_GAME.advance(3); const s = HOT_GAME.sim(); if (HOT_GAME.state() !== 'playing') break; rows.push({ time: s.time, trucks: s.trucks.map(t => [t.s, t.x, t.y, t.home, t.out]) }); } HOT_GAME.advance(300); all.push({ id: HOT_GAME.sim().stage.id, rows, homes: HOT_GAME.sim().trucks.map(t => t.home) }); } return all; });
+    // A circuit's road leads straight on, so each stage is followed only until the game moves off it
+    const truth = await p.evaluate(() => { const all = []; HOT_GAME.drive({ pace: 1, bend: 0.8 }); for (let n = 0; n < HOT_GAME.order().length; n++) { if (n) HOT_GAME.enter(n); const s = HOT_GAME.sim(), rows = []; let homes; for (let k = 0; k < 1600 && HOT_GAME.sim() === s && HOT_GAME.state() === 'playing'; k++) { if (k && !(k % 12)) rows.push({ time: s.time, trucks: s.trucks.map(t => [t.s, t.x, t.y, t.home, t.out]) }); homes = s.trucks.map(t => t.home); HOT_GAME.advance(0.25); } if (HOT_GAME.state() !== 'playing') homes = s.trucks.map(t => t.home); all.push({ id: s.stage.id, rows: rows.slice(0, -1), homes }); } return all; });
     await p.waitForFunction(() => HOT_GAME.state() === 'over'); await p.waitForTimeout(900); return truth;
   };
 
