@@ -75,7 +75,7 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     check(await p.evaluate(() => ROCKFALL_GAME.state === 'over'), name + ': the go ends with its boulder');
     await fits('the end', ['again', 'share-text']); await shot('end');
     // Six figures and more, saved bests, and the longest words
-    await p.evaluate(() => { for (const id of ['ophir', 'engineer', 'imogene', 'blackbear', 'poughkeepsie']) localStorage.setItem('rockfall-best-' + id, '5888800'); });
+    await p.evaluate(() => { for (const id of ['ophir', 'engineer', 'imogene', 'blackbear', 'poughkeepsie']) localStorage.setItem('rockfall-best2-' + id, '5888800'); });
     await p.reload(); await p.waitForTimeout(400); await fits('the start with bests', ['again']);
     // Two taking turns
     await p.locator('#players button').nth(1).click(); await tap('again');
