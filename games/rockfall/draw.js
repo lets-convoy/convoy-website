@@ -16,6 +16,31 @@ window.ROCKFALL_DRAW = (function () {
     redrock: { deep: '#7E4630', sky: '#F0DFC2', sun: '#FBF6EA', far: '#C9A08A', mid: '#A9674A', near: '#6E3B2C', haze: '#DDC0A2', a: '#BC7446', b: '#C78352', c: '#A8643C', steep: '#8B4A32', road: '#E4BE86', scar: '#5A2F1E', line: PALE, dust: '#E0B48C', boulder: '#6B3F33', trees: ['boulder', 'pine', 'boulder'], tree: 'pine', scrub: '#7A6438', water: '#54808E', bank: '#D3A477', woods: 0.4 },
     talus: { deep: '#655D55', sky: '#EFE3CB', sun: '#FBF6EA', far: '#B7B4AA', mid: '#7C7A75', near: '#4B4C4E', haze: '#CFC6B2', a: '#B0A894', b: '#BBB3A0', c: '#8F8A72', steep: '#766D64', road: '#DCC79F', scar: '#6B4A34', line: PALE, dust: '#D8CBB0', boulder: '#585250', trees: ['boulder', 'boulder', 'pine'], tree: 'pine', scrub: '#6E6A45', water: '#5E8C9C', bank: '#C9BFA5', woods: 0.5 }
   };
+  // The map packs' own, each a change to one of those. from and over: where the haze starts and how far it takes. falls: what's coming down
+  function like(name, o) { return Object.assign({}, LOOKS[name], o); }
+  LOOKS.meadow = like('alpine', { sky: '#F3E6CB', far: '#8FA3AB', mid: '#5E7482', haze: '#C9CDB9', a: '#C9A85A', b: '#BC9F4E', c: '#8F9A5C', steep: '#A9672F', road: '#E0A23A', trees: ['aspen', 'oak', 'pine'], tree: 'aspen', woods: 0.7 });
+  LOOKS.mesa = like('redrock', { deep: '#7E3B27', sky: '#F4D29C', far: '#DC9C6B', mid: '#B8623A', haze: '#E9B583', a: '#C9774B', b: '#BD6A40', c: '#C4803F', road: '#E8B874', dust: '#F4D29C', trees: ['cactus', 'boulder', 'cactus'], tree: 'cactus' });
+  LOOKS.slickrock = like('mesa', { sky: '#D6E2DA', far: '#E0B08C', haze: '#E3C3A0', a: '#D98E5F', b: '#CF8152', c: '#E0A578', steep: '#B2633C', road: '#F2CFA2', trees: ['boulder', 'oak'], tree: 'oak', woods: 0.3 });
+  LOOKS.dusk = like('mesa', { sky: '#EDB184', sun: '#FBE9C0', far: '#B06C66', mid: '#75485A', near: '#3A2C40', haze: '#D99474', a: '#9A5440', b: '#8C4B3A', c: '#A8654C', steep: '#5E2F2C', road: '#E0A577', dust: '#E9B98F' });
+  LOOKS.badlands = like('redrock', { deep: '#5F4130', sky: '#F6DDB5', far: '#CDA680', mid: '#A06F4D', near: '#5F4130', haze: '#DDBB8F', a: '#C39A68', b: '#B88C5A', c: '#CDA878', steep: '#8A5C3C', road: '#E3C08E', dust: '#EFD7AE', trees: ['boulder', 'cactus'], tree: 'cactus', woods: 0.3 });
+  LOOKS.dunes = like('badlands', { deep: '#B78A45', sky: '#CFE0E2', far: '#7FA9B8', mid: '#E3C585', near: '#CFA45C', haze: '#E0D5B8', a: '#E3C585', b: '#D9B877', c: '#CFA45C', steep: '#C99C52', road: '#F1DDAE', scar: '#9A7434', dust: '#F6E5BD', trees: ['grass', 'grass', 'boulder'], tree: 'grass', scrub: '#A69A55', bank: '#E8D3A0', woods: 0.25 });
+  LOOKS.creek = like('dunes', { a: '#E3C48A', b: '#D9B87C', c: '#B9AE6A', trees: ['aspen', 'oak', 'bush'], tree: 'aspen', scrub: '#7C8A46', water: '#5C8FA8', woods: 0.4 });
+  LOOKS.summit = like('tundra', { deep: '#736859', sky: '#D9E3E2', far: '#B4C3C9', mid: '#728A96', near: '#4A606C', haze: '#CBD4CF', a: '#A8A27E', b: '#EEF1EC', c: '#B5AE8C', steep: '#857C70', trees: ['boulder'], tree: 'pine' });
+  LOOKS.summitcloud = like('summit', { sky: '#D6DBD8', haze: '#D6DBD8', from: 170, over: 520 });
+  LOOKS.granite = like('talus', { deep: '#6F7276', sky: '#D9E6E8', haze: '#D2D8D3', a: '#C6C3BA', b: '#D3D0C6', c: '#9FA47C', steep: '#8A8D90', boulder: '#8F9296', trees: ['pine', 'boulder', 'pine'], woods: 0.7 });
+  LOOKS.aspens = like('meadow', { a: '#B7A24F', b: '#C9AC55', c: '#97934E', road: '#D99B45', trees: ['aspen', 'aspen', 'pine'], woods: 1 });
+  LOOKS.forestfog = like('alpine', { sky: '#D3D6BF', haze: '#D3D6BF', far: '#B9BE90', mid: '#7F9058', near: '#46583A', a: '#7F9058', b: '#73844F', c: '#7C6040', steep: '#5A4630', road: '#B98A5A', trees: ['pine', 'pine', 'oak'], from: 160, over: 420 });
+  LOOKS.aspenfog = like('aspens', { sky: '#DDDDCD', haze: '#DDDDCD', tree: 'aspen', from: 160, over: 430 });
+  LOOKS.storm = like('badlands', { deep: '#3F454B', sky: '#A9B8BB', sun: '#DDE2DC', far: '#8296A0', mid: '#566C78', near: '#33454F', haze: '#97A6AA', a: '#8D8A78', b: '#7E7C6C', c: '#9A957F', steep: '#55504D', road: '#CDAE80', dust: '#C9BFA9', boulder: '#4B5056', trees: ['pine', 'boulder'], tree: 'pine' });
+  LOOKS.powder = like('snow', { sky: '#BFD6E1', haze: '#CADAE1', woods: 1 });
+  LOOKS.snowfall = like('snow', { falls: 'snow', from: 190, over: 600 });
+  LOOKS.frozen = like('snow', { sky: '#F1DDC9', far: '#CDC4CB', mid: '#8E94A6', haze: '#E3DAD6', a: '#F0EEEA', b: '#E0E2E6', c: '#E8E6E6', water: '#BFDCE6' });
+  LOOKS.night = like('alpine', { deep: '#2A2620', sky: '#16232D', sun: '#F3E6CB', far: '#34495A', mid: '#22333F', near: '#111B22', haze: '#16232D', a: '#6E6338', b: '#786C3D', c: '#5C5440', steep: '#5E4030', road: '#C9933A', scar: '#3A2A1E', line: '#F3E6CB', dust: '#8A7450', water: '#2F5266', bank: '#6E6650', trees: ['pine', 'pine', 'aspen', 'boulder'], from: 200, over: 640 });
+  LOOKS.talusnight = like('night', { a: '#5E5A54', b: '#69645C', c: '#514E48', steep: '#46423E', boulder: '#585250', trees: ['boulder', 'boulder', 'pine'] });
+  LOOKS.blizzard = like('snow', { sky: '#1D2C38', sun: '#C9D6DC', far: '#34495A', mid: '#26394A', near: '#16232D', haze: '#1D2C38', a: '#A9BAC4', b: '#98ABB6', c: '#A1B3BD', steep: '#5E7482', deep: '#4A606C', water: '#3F6478', bank: '#B9C8D0', falls: 'snow', from: 170, over: 520 });
+  LOOKS.cinder = like('badlands', { deep: '#40343A', sky: '#F0DCBC', far: '#B79A86', mid: '#7B5648', near: '#40343A', haze: '#D5BC9F', a: '#514F52', b: '#48464A', c: '#7B4636', steep: '#6E3A2E', road: '#C79F78', dust: '#8D8078', boulder: '#35333A', trees: ['boulder', 'pine'], tree: 'pine', scrub: '#6E5A3A', bank: '#6E3A2E' });
+  LOOKS.lavanight = like('cinder', { sky: '#2B1B26', sun: '#F0A03C', far: '#4A2A32', mid: '#331F29', near: '#1A141C', haze: '#331E27', a: '#5E5558', b: '#534B4F', c: '#6E4A40', steep: '#2E2C31', road: '#BFA08A', water: '#E8622C', bank: '#2E2C31', from: 210, over: 700 });
+  LOOKS.eruption = like('lavanight', { a: '#6B5E5C', b: '#5E5352', c: '#785F56', steep: '#7A4636', road: '#D0AC8C', falls: 'ash' });
   var SXS = ['#A3352A', '#E8622C', '#2F7F86', '#E0A23A', '#6F4E8C', '#FBF6EA', '#4C7A3D'];
   var CREW = { rust: '#A9672F', slate: '#3C5361', ochre: '#E0A23A' };
 
@@ -368,9 +393,24 @@ window.ROCKFALL_DRAW = (function () {
       var eye = cam.eye.slice(), j = shake * shake * 1.2; eye[0] += (Math.random() - 0.5) * j; eye[1] += (Math.random() - 0.5) * j; eye[2] += (Math.random() - 0.5) * j;
       var dx = cam.at[0] - eye[0], dz = cam.at[2] - eye[2], face = Math.atan2(dx, -dz), pitch = Math.atan2(cam.at[1] - eye[1], Math.hypot(dx, dz));
       var a = M.pose(eye[0], eye[1], eye[2], face, pitch, 0), view = M.undo(a), lens = M.lens(fov, o.w / o.h, 2, 2600), turn = view.slice(); turn[12] = turn[13] = turn[14] = 0;
-      return { see: M.mul(lens, view), turn: M.mul(M.lens(fov, o.w / o.h, 0.01, 10), turn), view: view, eye: eye, right: [a[0], a[1], a[2]], up: [a[4], a[5], a[6]], haze: GL.rgb(L.haze), thick: 0.8, from: 260, over: 900, steps: 7, sun: [-0.42, 0.78, 0.46], line: L.line, wide: 1.6, tan: Math.tan(fov / 2) * o.w / o.h };
+      return { see: M.mul(lens, view), turn: M.mul(M.lens(fov, o.w / o.h, 0.01, 10), turn), view: view, eye: eye, right: [a[0], a[1], a[2]], up: [a[4], a[5], a[6]], haze: GL.rgb(L.haze), thick: L.from ? 0.9 : 0.8, from: L.from || 260, over: L.over || 900, steps: 7, sun: [-0.42, 0.78, 0.46], line: L.line, wide: 1.6, tan: Math.tan(fov / 2) * o.w / o.h };
     }
     function shows(c, x, y, z, r) { var p = M.point(c.view, x, y, z), d = -p[2]; return d > -r && Math.abs(p[0]) < d * c.tan + r * 1.6; }
+
+    // Snow or ash coming down in a box around wherever you're looking from. It's only looks
+    var flakes = [], fell = 0;
+    function weather(v, dt) {
+      var ash = L.falls === 'ash', BOX = 110, i; fell += dt * (ash ? 5 : 9);
+      function wrap(n) { return ((n % BOX) + BOX) % BOX - BOX / 2; }
+      // Ahead of the eye, where it can be seen
+      var cx = v.eye[0], cy = v.eye[1] - 30, cz = v.eye[2] - 65;
+      for (i = 0; i < 90; i++) {
+        var f = flakes[i] || (flakes[i] = { r: 0, color: '', a: 0.85 });
+        f.x = cx + wrap(i * 37.7 + Math.sin(fell / 6 + i) * 3 - cx); f.y = cy + wrap(i * 61.3 - fell * (1 + i % 3 * 0.25) - cy); f.z = cz + wrap(i * 83.9 - cz);
+        f.r = ash ? 0.3 : 0.38; f.color = ash ? (i % 6 ? '#8D8078' : '#F0A03C') : PALE;
+      }
+      return flakes;
+    }
 
     function draw(s, o) {
       if (o.w !== W || o.h !== H || o.ratio !== ratio) { W = o.w; H = o.h; ratio = o.ratio; R.size(W, H, ratio); }
@@ -415,6 +455,7 @@ window.ROCKFALL_DRAW = (function () {
       waves.forEach(function (w) { lie(waveMesh, w.x, w.z, 4 + w.age * 70, 0, 2); });
       R.solid(flat.concat(things), v);
       R.puffs(puffs.filter(function (p) { var dx = p.x - v.eye[0], dy = p.y - v.eye[1], dz = p.z - v.eye[2]; return dx * dx + dy * dy + dz * dz > 500; }), v);
+      if (L.falls && !o.still) R.puffs(weather(v, o.dt || 0), v);
       return {
         // Where a place on the mountain is on the screen, in CSS pixels, or null if it's behind the eye
         spot: function (x, y, z) { var p = M.point(v.see, x, y, z); return p[3] > 1 ? [(p[0] / p[3] + 1) / 2 * o.w, (1 - p[1] / p[3]) / 2 * o.h] : null; }

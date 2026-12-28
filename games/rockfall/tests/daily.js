@@ -10,20 +10,22 @@ const B = require('./bot.js'), SIM = global.ROCKFALL, DAILY = global.ROCKFALL_DA
 function wrong(n) {
   const id = 'try-' + n, m = DAILY.make(n);
   SIM.MAPS[id] = m; window.ROCKFALL_LAND[id] = window.ROCKFALL_LAND[m.base];
-  try {
-    if (B.game(id, [0]).hits > 5) return 'too easy: letting it go straight is enough';
-    // Late and rough steering, which is nearer to a person's
-    let got = 0, every = false;
-    for (let k = 1; k <= 6; k++) { const s = B.steered(id, 0.3, 7, k * 97); got += s.hits; every = every || s.hits === s.crossings && s.found; }
-    if (got / 6 < 4.5) return 'too hard: rough steering catches ' + (got / 6).toFixed(1) + ' groups';
-    // Every group can be caught by one boulder, the hidden camp too
-    const whole = s => s.hits === s.crossings && s.found;
-    if (!every && !whole(B.steered(id, 0, 0, 1, true)) && !whole(B.steered(id)) && ![1, 2, 3, 4, 5, 6].some(k => whole(B.steered(id, 0.15, 5, k * 31, true)))) return 'nothing caught every group';
-    return '';
-  } finally { delete SIM.MAPS[id]; delete window.ROCKFALL_LAND[id]; }
+  try { return judge(id); } finally { delete SIM.MAPS[id]; delete window.ROCKFALL_LAND[id]; }
+}
+// The same for any mountain that's in SIM.MAPS. packs.js checks its own this way
+function judge(id) {
+  if (B.game(id, [0]).hits > 5) return 'too easy: letting it go straight is enough';
+  // Late and rough steering, which is nearer to a person's
+  let got = 0, every = false;
+  for (let k = 1; k <= 6; k++) { const s = B.steered(id, 0.3, 7, k * 97); got += s.hits; every = every || s.hits === s.crossings && s.found; }
+  if (got / 6 < 4.5) return 'too hard: rough steering catches ' + (got / 6).toFixed(1) + ' groups';
+  // Every group can be caught by one boulder, the hidden camp too
+  const whole = s => s.hits === s.crossings && s.found;
+  if (!every && !whole(B.steered(id, 0, 0, 1, true)) && !whole(B.steered(id)) && ![1, 2, 3, 4, 5, 6].some(k => whole(B.steered(id, 0.15, 5, k * 31, true)))) return 'nothing caught every group';
+  return '';
 }
 const list = () => { global.ROCKFALL_DAYS = []; if (fs.existsSync(FILE)) require(FILE); return global.ROCKFALL_DAYS.slice(); };
-module.exports = { wrong, list };
+module.exports = { wrong, judge, list };
 
 if (process.argv[2] === 'worker') {
   // Day i takes its pieces from pass i % 5, so it only tries numbers that do
