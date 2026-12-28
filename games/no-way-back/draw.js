@@ -18,6 +18,8 @@ window.HOT_DRAW = (function () {
     var coats = []; // Each truck's finish
     function model(t) { var k = t.kind.id + (t.paint || ''); return models[k] || (models[k] = MODELS.truck(t.kind.id, t.paint)); }
     function solid(mesh) { GL.prepare(mesh, LAND.GLOW); return mesh; }
+    // The same, for things built of wood, which get a grain
+    function timber(mesh) { if (!mesh.ready) { mesh.stuff = {}; ['#6B4A25', '#5A4630', '#8A6238', '#9C7347'].forEach(function (h) { mesh.stuff[h] = GL.STUFF.planks; }); } return solid(mesh); }
 
     function build(st, rd) {
       if (land) { land.items.concat(land.foam).forEach(function (i) { R.free(i.mesh); }); Object.keys(land.slabs).forEach(function (k) { R.free(land.slabs[k].mesh); R.free(land.slabs[k].pit); }); Object.keys(land.shards).forEach(function (k) { land.shards[k].forEach(function (p) { R.free(p.mesh); }); }); Object.keys(land.holes).forEach(function (k) { R.free(land.holes[k].lid); R.free(land.holes[k].walls); }); } // Six stages of hills would fill a phone
@@ -25,15 +27,43 @@ window.HOT_DRAW = (function () {
       faces = faces || { heat: solid(MODELS.gauge()), mph: solid(MODELS.gauge(10)), kmh: solid(MODELS.gauge(8)), lamp: solid(MODELS.lamp()) };
       arch = solid(MODELS.arch()); needle = needle || { v: [-0.09, -1, 0, 0.09, -1, 0, 0, 1, 0], c: ['#22333F'], plain: true };
       extra = [place(arch, rd.finish, 0, 0)]; [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), rd.start, side * (rd.get('w', rd.start) + 0.7), 0); f.s = rd.start; extra.push(f); });
-      [[-14, 'tent'], [-11.5, 'campfire'], [15, 'tent'], [-19, 'cabin']].forEach(function (c, i) { extra.push(place(solid(MODELS.thing(c[1])), rd.finish + (st.after ? 117 + i * 5 : 30 + i * 12), c[0], c[0] < 0 ? 1.2 : -1.2)); });
+      [[-14, 'tent'], [-11.5, 'campfire'], [15, 'tent'], [-19, 'cabin']].forEach(function (c, i) { extra.push(place((c[1] === 'cabin' ? timber : solid)(MODELS.thing(c[1])), rd.finish + (st.after ? 117 + i * 5 : 30 + i * 12), c[0], c[0] < 0 ? 1.2 : -1.2)); });
       rd.gaps.forEach(function (g) { [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), g.s - 2, side * (rd.get('w', g.s) + 0.5), 0); f.s = g.s - 2; extra.push(f); }); }); // Flags where the road ends in the air
-      built(st, rd);
+      built(st, rd); crowd(st, rd);
+    }
+    // People who came to watch, and what they brought. They're only for looks: they stand well off the road, and only where there's room.
+    // The same stage always has the same crowd. The Scenic Route has none, since nothing there may look like a race
+    var CAMP = { hills: 1, forest: 1, aspens: 1, mesa: 1, badlands: 1, creek: 1, redrock: 1, dusk: 1, slickrock: 1 }, WEARS = [{}, { jacket: '#A3352A', cap: '#22333F' }, { jacket: '#3C5361', cap: '#E0A23A' }, { jacket: '#6F8F72', cap: '#FBF6EA' }];
+    function crowd(st, rd) {
+      var P = window.CONVOY_PROPS, seed = 7, who = 0; rests.clear(); rested = []; if (!P || st.road.some(function (p) { return p[3] && p[3].gag; })) return;
+      for (var i = 0; i < st.id.length; i++) seed = (seed * 31 + st.id.charCodeAt(i)) % 65521;
+      function roll() { seed = (seed * 75 + 74) % 65537; return seed / 65537; }
+      // Flat, dry ground level with the road, `r` meters around, or nothing goes there. x: how far past the road's edge
+      function put(name, s, side, past, turn, r, wear) {
+        if (s < 4 || s > rd.len - 20 || rd.walled(s) || rd.over(s)) return false; rd.at(s, at); var x = side * (at.w + past), cx = Math.cos(at.th), sx = Math.sin(at.th), px = at.x + cx * x, pz = at.z + sx * x, low = 1e9, high = -1e9, d = r * 0.7;
+        for (var q = 0; q < 5; q++) { var f = land.floor(px + (q ? (q % 2 ? d : -d) : 0), pz + (q ? (q > 2 ? d : -d) : 0)); if (!f || f.wet || f.out < Math.min(past, 1.2)) return false; low = Math.min(low, f.h); high = Math.max(high, f.h); }
+        if (high - low > 0.25 + r * 0.22 || Math.abs(low - at.y) > 1.6) return false;
+        var e = { mesh: (name === 'flagstand' ? timber : solid)(P.get(name, wear)), at: M.pose(px, low - 0.03, pz, at.th + turn, 0, 0), x: px, z: pz, r: r + 2, s: s }; if (name === 'fanup') { e.hop = who; e.y = e.at[13]; } extra.push(e);
+        if (rested.length < rests.n) { var p = [], w = r * (name === 'camper' ? 0.6 : 0.8); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (c) { var X = px + (c[0] * cx - c[1] * sx) * w, Z = pz + (c[0] * sx + c[1] * cx) * w, g = land.floor(X, Z); p.push(X, (g ? g.h : low) + 0.08, Z); }); rests.set(rested.length, p, '#111B22', 0.3, true); rested.push(s); }
+        return true;
+      }
+      // Half turned toward whoever is coming
+      function fans(s, side, n, past) { for (var i = 0; i < n; i++) { put(roll() < 0.4 ? 'fanup' : 'fan', s + i * 1.3 + roll() * 0.5, side, past + roll() * 1.4, -side * (1.8 + roll() * 0.6), 0.45, WEARS[who++ % 4]); } }
+      var end = rd.finish, lively = !land.look.weather;
+      [-1, 1].forEach(function (side) { fans(rd.start + 14, side, 2, 2.8); fans(rd.start + 24, side, 2, 3.2); fans(end - 9, side, 4, 2.8); fans(end + 3, side, 2, 3); });
+      put('flagstand', rd.start + 19, 1, 2.6, -2.2, 1) || put('flagstand', rd.start + 19, -1, 2.6, 2.2, 1); put('flagstand', end - 3, -1, 3, 2.2, 1) || put('flagstand', end - 3, 1, 3, -2.2, 1);
+      if (lively) [-1, 1].forEach(function (side) { if (put('canopy', end - 18, side, 5.5, 0, 1.8, side < 0 ? { cloth: '#E0A23A' } : {})) { put('chair', end - 18.6, side, 5, -side * 1.9, 0.4); put('chair', end - 17.2, side, 5.1, -side * 1.7, 0.4, { cloth: '#3C5361' }); } });
+      if (CAMP[st.look]) put('camper', end - 32, -1, 6, 0, 3.4) || put('camper', end - 32, 1, 6, Math.PI, 3.4);
+      rd.gaps.forEach(function (g) { [-1, 1].forEach(function (side) { fans(g.s - 16, side, 3, 3); fans(g.to + 14, side, 2, 3); }); });
+      // Old tires around the outside of the sharpest bends, and somebody who knows where to stand
+      var tight = [], n = Math.round(24 / rd.ds); for (i = Math.round((rd.start + 60) / rd.ds); i < Math.round((end - 60) / rd.ds); i++) { var k = Math.abs(rd.k[i]), top = k > 0.028; for (var j = i - n; top && j <= i + n; j++) if (Math.abs(rd.k[j]) > k || Math.abs(rd.k[j]) === k && j < i) top = false; if (top) tight.push(i); }
+      tight.forEach(function (i) { var s = i * rd.ds, side = -Math.sign(rd.k[i]); for (var j = -2; j < 3; j++) put('tires', s + j * 3.2, side, 1.5, j, 0.45, j % 2 ? { cloth: '#FBF6EA' } : {}); if (roll() < 0.6) fans(s + 9, -side, 2, 3.2); });
     }
     // Bridges, snow sheds and rock arches stand over the road, a module every 8 m, until the road under them goes
     function built(st, rd) {
       for (var i = 0; i < rd.n - 4; i += 4) {
         var name = rd.bridge[i + 2] && rd.bridge[i] ? 'bridge' : rd.wall[i] === 2 && rd.wall[i + 4] === 2 ? 'shed' : ''; if (!name) continue;
-        var s = (i + 2) * rd.ds, w = rd.get('w', s), e = { mesh: solid(MODELS.thing(name)), s: s, r: 9 }; rd.at(s, at); var a = M.pose(at.x, at.y, at.z, at.th, Math.atan(at.g), 0); for (var n = 0; n < 3; n++) a[n] *= w / 5; e.at = a; e.x = at.x; e.z = at.z; extra.push(e);
+        var s = (i + 2) * rd.ds, w = rd.get('w', s), e = { mesh: timber(MODELS.thing(name)), s: s, r: 9 }; rd.at(s, at); var a = M.pose(at.x, at.y, at.z, at.th, Math.atan(at.g), 0); for (var n = 0; n < 3; n++) a[n] *= w / 5; e.at = a; e.x = at.x; e.z = at.z; extra.push(e);
       }
       (st.arches || []).forEach(function (m, n) { var a = place(solid(MODELS.thing('rockarch')), rd.start + m, 0, n % 2 ? 0.12 : -0.1); a.r = 16; extra.push(a); });
     }
@@ -119,7 +149,7 @@ window.HOT_DRAW = (function () {
     // ---------- On the ground: shadows and tire tracks ----------
 
     // What tires leave behind on soft ground: a color, and how strong
-    var SOFT = { snow: ['#7390A0', 0.5], powder: ['#7390A0', 0.6], sand: ['#7E5A2C', 0.38], mud: ['#22150E', 0.5] }, LONG = 2, KEEP = 220, tracks = R.flats(5 * KEEP * 2), shade = R.flats(40), streaks = R.flats(22), shaded = 0, streaked = false;
+    var SOFT = { snow: ['#7390A0', 0.5], powder: ['#7390A0', 0.6], sand: ['#7E5A2C', 0.38], mud: ['#22150E', 0.5] }, LONG = 2, KEEP = 220, tracks = R.flats(5 * KEEP * 2), shade = R.flats(40), rests = R.flats(90), rested = [], streaks = R.flats(22), shaded = 0, streaked = false;
     // A point on top of the road, or just off it
     function on(s, x, up) { road.at(s, at); return [at.x + Math.cos(at.th) * x, at.y + up - Math.max(0, Math.min(0.3, (Math.abs(x) - at.w - 0.5) * 0.3)), at.z + Math.sin(at.th) * x]; }
     function track(s, t, l) {
@@ -136,7 +166,7 @@ window.HOT_DRAW = (function () {
     function lift(i, n) { tracks.set((i * KEEP + n) * 2); tracks.set((i * KEEP + n) * 2 + 1); }
     // Under every truck, and whatever stands in the road
     function shadows(s) {
-      var n = 0; shade.clear(); shaded = 0;
+      var n = 0; shade.clear(); shaded = 0; rested.forEach(function (d, i) { if (d != null && d < s.front + 4) { rests.set(i); rested[i] = null; } });
       function put(d, x, long, wide, turn, a) {
         if (n >= shade.n || d < s.front + 4 || road.missing(d)) return; var c = Math.cos(turn), k = Math.sin(turn), p = [];
         [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (q) { var f = q[1] * long, r = q[0] * wide; p.push.apply(p, on(Math.max(0, d + f * c - r * k), x + f * k + r * c, 0.06)); }); shaded = n + 1; shade.set(n++, p, '#111B22', a, true);
@@ -250,7 +280,7 @@ window.HOT_DRAW = (function () {
       });
       R.flow(o.calm ? 0 : time);
       land.foam.forEach(function (f) { if (f.from > s.front && shows(c, f.x, f.y, f.z, f.r)) { var o = ((time * f.flow) % 12 + 12) % 12; list.push({ mesh: f.mesh, line: false, at: M.pose(f.c * o, 0, f.s * o, 0, 0, 0) }); } });
-      extra.forEach(function (e) { if ((e.s == null || e.s > s.front) && shows(c, e.x, 0, e.z, e.r + 6)) list.push(e); });
+      extra.forEach(function (e) { if ((e.s == null || e.s > s.front) && shows(c, e.x, 0, e.z, e.r + 6)) { if (e.hop != null) e.at[13] = e.y + (o.calm ? 0 : Math.abs(Math.sin(time * 5 + e.hop * 1.7)) * 0.16); list.push(e); } });
       return list;
     }
     // How long ago truck `who` saw a fall start to go, or -1 while it still looks like road. Someone coming up behind
@@ -289,7 +319,7 @@ window.HOT_DRAW = (function () {
       for (var i = 0; i < n; i++) { var t = land.items[i]; if (o.small && t.line && Math.hypot(t.x - c.eye[0], t.z - c.eye[2]) > c.far * 0.5 || t.small && Math.hypot(t.x - c.eye[0], t.z - c.eye[2]) > 150 || !shows(c, t.x, c.eye[1], t.z, t.r)) continue; if (t.road) pave(s, t, ground, under, who); else if (t.crack == null || t.crack > s.front && cracking(s, t.crack, who)) (t.line ? put : ground).push(t); }
       // Near things first, so far ones hidden behind them cost nothing
       put.sort(function (a, b) { return Math.hypot(a.x - c.eye[0], a.z - c.eye[2]) - Math.hypot(b.x - c.eye[0], b.z - c.eye[2]); });
-      R.solid(moving(s, c, mine, o), c); var line = c.line; if (o.small) c.line = ''; R.solid(put, c); R.solid(ground, c); c.line = line; R.lay(tracks, c); R.lay(shade, c);
+      R.solid(moving(s, c, mine, o), c); var line = c.line; if (o.small) c.line = ''; R.solid(put, c); R.solid(ground, c); c.line = line; R.lay(tracks, c); R.lay(shade, c); R.lay(rests, c);
       var holes = under.falls.map(function (f) { return land.hole(f); });
       R.under(holes.map(function (h) { return { mesh: h.lid, line: false }; }), holes.map(function (h) { return { mesh: h.walls, line: false }; }).concat(under.inside), c);
       if (o.ghost) ghost(o.ghost, c, o);

@@ -117,13 +117,13 @@ window.CONVOY_GL = (function () {
     ' c *= 1.0 + (texture2D(uMap[7], vUv / 47.0).r - 0.5) * 0.3; }' +
     ' gl_FragColor = vec4(light(c * vShade, vWorld, vColor.a), 1.0); }'];
   // In the order they come in the picture (see textures/textures-credits.md): how many metres one covers, how strong its detail is, and how strongly it catches the light
-  var TEXTURES = [['dirt', 4, 1, 0.5], ['gravel', 3.2, 1.2, 0.6], ['rock', 6.5, 1.3, 0.6], ['grass', 4, 1.4, 0.5], ['snow', 8, 1, 0.35], ['sand', 5, 1.2, 0.45], ['mud', 4, 1.2, 0.6], ['blend'], ['strata', 8, 1.2, 0.6], ['cracked', 4, 1.3, 0.6], ['water', 6, 1.5, 0.6]], STUFF = {};
+  var TEXTURES = [['dirt', 4, 1, 0.5], ['gravel', 3.2, 1.2, 0.6], ['rock', 6.5, 1.3, 0.6], ['grass', 4, 1.4, 0.5], ['snow', 8, 1, 0.35], ['sand', 5, 1.2, 0.45], ['mud', 4, 1.2, 0.6], ['blend'], ['strata', 8, 1.2, 0.6], ['cracked', 4, 1.3, 0.6], ['water', 6, 1.5, 0.6], ['ice', 6, 1.2, 0.35], ['cinder', 4, 1.2, 0.7], ['planks', 2, 1.1, 0.5]], STUFF = {};
   TEXTURES.forEach(function (t, i) { if (i !== 7) STUFF[t[0]] = i < 7 ? i + 1 : i; }); // Up to 14: a triangle's second one shares a byte with its glow
-  // Every card can hold eight at once, and nearly all can hold more. With eight, the last three make do with one of the first
-  var STANDIN = { strata: 'rock', cracked: 'dirt' };
+  // Every card can hold eight at once, and nearly all can hold more. With eight, the later ones make do with one of the first, or with plain color
+  var STANDIN = { strata: 'rock', cracked: 'dirt', ice: 'snow', cinder: 'gravel' };
   function lookup(id) {
     var n = STUFF[TEXTURES[id][0]], t = TEXTURES[id], at = 'vUv / ' + t[1].toFixed(1), get = 'texture2D(uMap[' + id + '], ';
-    return 'if (id < ' + n + '.5) { t = ' + (t[0] === 'water' ? '(' + get + at + ' + uFlow.xy) + ' + get + 'vUv.yx / 7.3 + uFlow.zw)) * 0.5' : t[0] === 'strata' ? get + at + ' * vec2(1.0, -1.0)); t.a = 1.0 - t.a' : get + at + ')') + '; k = vec2(' + t[2].toFixed(2) + ', ' + t[3].toFixed(2) + '); }';
+    return 'if (id < ' + n + '.5) { t = ' + (t[0] === 'water' ? '(' + get + at + ' + uFlow.xy) + ' + get + 'vUv.yx / 7.3 + uFlow.zw)) * 0.5' : t[0] === 'ice' ? 'mix(' + get + at + '), ' + get + 'vUv.yx / 13.7 + 0.31), 0.5)' : t[0] === 'strata' ? get + at + ' * vec2(1.0, -1.0)); t.a = 1.0 - t.a' : get + at + ')') + '; k = vec2(' + t[2].toFixed(2) + ', ' + t[3].toFixed(2) + '); }';
   }
   function richer(slots) {
     var list = TEXTURES.map(function (t, i) { return i; }).filter(function (i) { return i !== 7 && i < slots; }), less = slots > 8 ? '' : Object.keys(STANDIN).map(function (k) { return 'if (abs(id - ' + STUFF[k] + '.0) < 0.5) id = ' + STUFF[STANDIN[k]] + '.0; '; }).join('') + 'if (id > 7.5) return vec4(c, 0.5); ';
@@ -324,7 +324,7 @@ window.CONVOY_GL = (function () {
   function load(R, size) {
     if (!HERE || !/^http/.test(HERE)) return;
     [['ground', function (p) { R.textures(p, size); }], ['trucks', function (p) { R.finishes(p); }]].forEach(function (w) {
-      var p = pictures[w[0]]; if (!p) { p = pictures[w[0]] = new Image(); p.src = new URL('textures/' + w[0] + '.webp?v=2', HERE).href; }
+      var p = pictures[w[0]]; if (!p) { p = pictures[w[0]] = new Image(); p.src = new URL('textures/' + w[0] + '.webp?v=3', HERE).href; }
       if (p.complete && p.naturalWidth) w[1](p); else p.addEventListener('load', function () { w[1](p); });
     });
   }

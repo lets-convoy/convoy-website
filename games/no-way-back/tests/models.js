@@ -128,7 +128,7 @@ var log = bounds(M.thing('log'));
 ok(Math.abs(log.hi[0] - log.lo[0] - 4) < 0.15, 'log: 4 m along x');
 
 window.CONVOY_PROPS.names.forEach(function (name) {
-  var m = window.CONVOY_PROPS.get(name); check(name, m, 120);
+  var m = window.CONVOY_PROPS.get(name); check(name, m, { camper: 700, fan: 360, fanup: 360, chair: 160, canopy: 280, tires: 360, flagstand: 360 }[name] || 120);
   ok(Math.abs(bounds(m).lo[1]) < 0.01, name + ': stands on the ground');
 });
 

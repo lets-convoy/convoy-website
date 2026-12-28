@@ -168,6 +168,7 @@ Speeds are in mph, and distances in feet and miles. The Units button on the star
 
 - **Shadows** are flat dark patches: one under every truck and thing in the road, laid fresh each frame by `draw.js`, and one under each tree and rock, built into the ground by `land.js`. A truck's shrinks as it jumps.
 - **Textures** on the ground, rock and trucks are painted detail over the poster colors. Canyons and buttes show their layers, old roads and falling pieces are cracked, and water moves unless motion is reduced. Kinds of ground mix where they meet, and ruts, rocks and water fade in and out over several meters. [Shared files](../../docs/shared-files.md#driving-in-3d) explains them, and [`textures-credits.md`](../../assets/3d/textures/textures-credits.md) says where they came from.
+- **People** watch from the start, the finish, the jumps and the sharpest bends, with chairs, canopies, a camper and old tires. They're only for looks, and nothing can hit them. They stand well off the road, only on flat, dry ground, and a stage always has the same crowd. The Scenic Route has none, to keep its secret.
 - **Tire tracks** stay in snow, sand and mud until the road under them falls. `SOFT` in `draw.js` has their colors.
 - **Speed lines** run along the edges of the view while boosting.
 - **Sides:** the nearest rival's engine, and other trucks' horns and crashes, come from the side they're on. With two people on one screen, everything stays in the middle.
