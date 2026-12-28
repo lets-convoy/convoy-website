@@ -29,17 +29,27 @@
 
   // ---------- Today's Mountain ----------
 
+  // real: the next roll on today's mountain is one of the counted ones. Practice until it's asked for, so a try is never used by accident
+  var real = false;
   // day: the date on the menu. picked: what today was when it was chosen, to notice midnight. counted: which of today's tries is rolling, or 0
   var day = DAILY.today(), picked = day, counted = 0;
   // What this browser remembers of a day. n: tries used. best: the most damage
   function kept(date) { var all = load('days', {}), d = all && all[date] || {}; return { n: Math.max(0, Math.min(DAILY.TRIES, d.n | 0)), best: d.best > 0 ? +d.best : 0 }; }
   function keep(date, what) { var all = Object.assign({}, load('days', {})); all[date] = Object.assign(kept(date), what); save('days', all); }
   function left(date) { return date === DAILY.today() ? DAILY.TRIES - kept(date).n : 0; }
-  function tries(n) { return n === 1 ? '1 try left' : (n || 'No') + ' tries left'; }
+  function runs(n) { return n === 1 ? '1 real run left' : (n || 'No') + ' real runs left'; }
   function when(date) { return new Date(date + 'T00:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }); }
-  function toDay(date) { day = date; picked = DAILY.today(); return DAILY.add(date); }
-  // Only a solo roll on today's mountain counts
-  function counts() { return !net && many === 1 && left(DAILY.dateOf(map)) > 0; }
+  function toDay(date) { day = date; picked = DAILY.today(); real = false; return DAILY.add(date); }
+  // Only a solo roll on today's mountain can count, and only as a real run
+  function mayCount() { return !net && many === 1 && left(DAILY.dateOf(map)) > 0; }
+  function counts() { return real && mayCount(); }
+  // Practice or a real run, offered beside the mountains when there's a choice to make
+  function kinds() {
+    var on = !$('maps').hidden && state !== 'lobby' && mayCount();
+    $('kinds').hidden = !on; if (!on) return;
+    $('practice').setAttribute('aria-checked', !real); $('real').setAttribute('aria-checked', real);
+    text($('real'), 'Real run · ' + left(DAILY.dateOf(map)) + ' left');
+  }
 
   // ---------- Screens ----------
 
@@ -48,7 +58,7 @@
     $('panel').hidden = false; text($('title'), title); text($('note'), note || ''); $('note').hidden = !note;
     $('maps').hidden = !o.maps; $('players').hidden = !o.players; $('again').hidden = !o.again; if (o.again) text($('again'), o.again);
     $('together').hidden = !o.together; $('restart').hidden = !o.restart; $('leave').hidden = !o.leave; if (o.leave) text($('leave'), o.leave); $('games').hidden = !o.games; $('volume').hidden = !o.volume;
-    $('results').hidden = !o.results; $('share').hidden = !o.share; $('keys').hidden = !!o.share; document.querySelector('#panel .pad').hidden = !!o.share;
+    kinds(); $('results').hidden = !o.results; $('share').hidden = !o.share; $('keys').hidden = !!o.share; document.querySelector('#panel .pad').hidden = !!o.share;
     root.classList.toggle('menu', !!o.menu); $('hud').hidden = !!o.menu; $('pause').hidden = state !== 'playing'; $('touch').hidden = !(touch.matches && state === 'playing'); $('tip').hidden = true; if (state !== 'paused') unmark(); root.classList.remove('flying');
   }
   function chosen() {
@@ -56,7 +66,7 @@
     [].forEach.call($('maps').children, function (b) {
       var daily = b.dataset.map === 'daily', id = daily ? DAILY.add(date || today) : b.dataset.map, words = best(id) ? 'Best ' + money(best(id)) : 'Not yet rolled';
       b.setAttribute('aria-checked', daily ? !!date : b.dataset.map === map);
-      if (daily) { var d = date || today; b.firstChild.textContent = d === today ? 'Today’s Mountain' : when(d) + '’s mountain'; words = SIM.MAPS[id].name + ' · ' + (d === today && left(d) ? tries(left(d)) : best(id) ? words : 'for fun'); }
+      if (daily) { var d = date || today; b.firstChild.textContent = d === today ? 'Today’s Mountain' : when(d) + '’s mountain'; words = SIM.MAPS[id].name + ' · ' + (d === today && left(d) ? runs(left(d)) : best(id) ? words : 'for fun'); }
       b.querySelector('small').textContent = words;
     });
     // Other days, and the day's high scores
@@ -64,14 +74,15 @@
     $('days').hidden = $('maps').hidden || !date || !(table || past);
     $('day-back').hidden = $('day-on').hidden = $('day-name').hidden = !past; $('day-scores').hidden = !table;
     if (date) { $('day-back').disabled = date <= DAILY.FIRST; $('day-on').disabled = date >= today; text($('day-name'), when(date)); }
-    [].forEach.call($('players').querySelectorAll('button'), function (b) { b.setAttribute('aria-checked', +b.textContent === many); }); }
+    [].forEach.call($('players').querySelectorAll('button'), function (b) { b.setAttribute('aria-checked', +b.textContent === many); });
+    kinds(); }
   function pick(id) {
     map = id === 'daily' ? toDay(DAILY.today()) : id; save('map', id); chosen();
     if (state === 'menu' || state === 'lobby') { show(map); if (state === 'menu') text($('note'), intro()); }
   }
   function intro() {
     var date = DAILY.dateOf(map);
-    if (date) return SIM.MAPS[map].name + ', ' + when(date) + '. ' + (date === DAILY.today() ? 'A new mountain every day, and your first three solo rolls go for the high scores. ' : 'A past day, just for fun. ') + 'Aim, let go, then steer your one boulder into every group.';
+    if (date) return SIM.MAPS[map].name + ', ' + when(date) + '. ' + (date === DAILY.today() ? 'A new mountain every day. Practice all you like, then take up to three real runs for the high scores. ' : 'A past day, just for fun. ') + 'Aim, let go, then steer your one boulder into every group.';
     return SIM.MAPS[map].about + ' Side by sides keep tearing up the mountain. You get one boulder. Aim it, let go, then steer it down and start an avalanche that catches every group.'; }
   // The mountain behind the menu, with the traffic going about
   function show(id) { if (!D) return; D.map(id); s = SIM.create(id); D.reset(); view = null; }
@@ -97,7 +108,7 @@
   // Today's boulder is away: that's one of the tries
   function spend() {
     var date = DAILY.dateOf(map), sim = s; if (!date || !counts()) return;
-    counted = DAILY.TRIES + 1 - left(date); keep(date, { n: counted });
+    counted = DAILY.TRIES + 1 - left(date); keep(date, { n: counted }); real = false; // Another one has to be asked for
     if (END) END.start({ board: 'rockfall-daily-' + date, attempt: counted, read: function () { return sim.score; } });
   }
 
@@ -109,7 +120,7 @@
     if (net) stats('event', 'played-online', { players: players });
     if (END) { if (many > 1 && !net) END.start(); else if (mine()) record(); else END.drop(); }
     var scores = $('scores-open'); if (scores) scores.hidden = true; // The last roll's, which this one may not replace
-    text($('who'), net ? rolling() : many > 1 ? NAMES[turn] + '’s turn' : '');
+    text($('who'), net ? rolling() : many > 1 ? NAMES[turn] + '’s turn' : !mayCount() ? '' : real ? 'Real run ' + (DAILY.TRIES + 1 - left(DAILY.dateOf(id))) + ' of ' + DAILY.TRIES : 'Practice');
     canvas.focus({ preventScroll: true }); hud(); drawMini(); preview();
   }
 
@@ -165,7 +176,7 @@
   function fullScreen() { var el = document.documentElement; if (touch.matches && el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(function () {}); }
   function pause() {
     if (state !== 'playing') return; state = 'paused'; SOUND.quiet(); release();
-    panel('Paused', net ? (mine() ? 'Your turn is skipped if you’re away for 20 seconds.' : 'The others carry on without you.') : counted ? 'This try is used, even if you leave or start over.' : '', { again: 'Keep rolling', restart: !net, leave: net ? 'Leave game' : 'Menu', volume: true });
+    panel('Paused', net ? (mine() ? 'Your turn is skipped if you’re away for 20 seconds.' : 'The others carry on without you.') : counted ? 'This real run is used, even if you leave or start over.' : '', { again: 'Keep rolling', restart: !net, leave: net ? 'Leave game' : 'Menu', volume: true });
   }
   function resume() { if (state !== 'paused') return; state = 'playing'; last = 0; $('panel').hidden = true; $('pause').hidden = false; $('touch').hidden = !touch.matches; canvas.focus({ preventScroll: true }); }
 
@@ -185,8 +196,8 @@
       if (END) END.show({ score: results[order[0]].score, wrecked: results[order[0]].wrecked, total: got.total, map: map, record: false });
     } else {
       state = 'over';
-      var more = date ? left(date) : 0, after = !date || date !== DAILY.today() ? '' : counted ? ' ' + tries(more) + ' today.' : ' Just for fun, so it isn’t on the table.';
-      panel(money(got.score) + (record ? '!' : ''), note + (record ? ' A new best.' : '') + after, { again: date && more ? 'Try again' : 'Roll again', leave: 'Menu', maps: true, games: true, share: !!END }); chosen();
+      var more = date ? left(date) : 0, after = !date || date !== DAILY.today() ? '' : counted ? ' ' + runs(more) + ' today.' : more ? ' Practice, so it isn’t on the table.' : ' Just for fun, so it isn’t on the table.';
+      panel(money(got.score) + (record ? '!' : ''), note + (record ? ' A new best.' : '') + after, { again: 'Roll again', leave: 'Menu', maps: true, games: true, share: !!END }); chosen();
       if (END) END.show({ score: got.score, wrecked: got.wrecked, total: got.total, map: map, record: record });
     }
   }
@@ -511,6 +522,7 @@
   [].forEach.call(document.querySelectorAll('button'), function (b) { b.addEventListener('mousedown', function (e) { e.preventDefault(); }); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) { if (!net) pause(); SOUND.quiet(); release(); } else last = 0; });
 
+  ['practice', 'real'].forEach(function (id) { $(id).addEventListener('click', function () { SOUND.wake(); real = id === 'real'; kinds(); }); });
   $('day-back').addEventListener('click', function () { SOUND.wake(); turnDay(-1); });
   $('day-on').addEventListener('click', function () { SOUND.wake(); turnDay(1); });
   $('day-scores').addEventListener('click', function () { SOUND.wake(); SCORES.look('rockfall-daily-' + DAILY.dateOf(map)); });
