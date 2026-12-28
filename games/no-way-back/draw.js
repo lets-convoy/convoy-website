@@ -248,6 +248,7 @@ window.HOT_DRAW = (function () {
         if (kind.dip) { list.push({ mesh: solid(MODELS.thing(g.what)), line: false, at: M.pose(x, y, z, g.i * 1.7, 0, 0) }); return; }
         list.push({ mesh: solid(g.left ? lefty() : MODELS.thing(g.what === 'utv' ? ['utv', 'utvred', 'utvblue'][g.i % 3] : g.what)), at: narrow ? M.mul(M.pose(x, y, z, yaw, pitch, roll), scale(0.6)) : M.pose(x, y, z, yaw, pitch, roll) });
       });
+      R.flow(o.calm ? 0 : time);
       land.foam.forEach(function (f) { if (f.from > s.front && shows(c, f.x, f.y, f.z, f.r)) { var o = ((time * f.flow) % 12 + 12) % 12; list.push({ mesh: f.mesh, line: false, at: M.pose(f.c * o, 0, f.s * o, 0, 0, 0) }); } });
       extra.forEach(function (e) { if ((e.s == null || e.s > s.front) && shows(c, e.x, 0, e.z, e.r + 6)) list.push(e); });
       return list;

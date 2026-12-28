@@ -50,7 +50,8 @@ window.CONVOY_LAND = (function () {
   LOOKS.lavanight = dark('lava', { sky: '#241A28', sun: '#F0A03C', far: '#4A2A32', mid: '#331F29', near: '#1A141C', haze: '#241A28' });
   // Pale water is shallow and dark water is deep, everywhere
   var WATER = ['#5F8FA6', '#6F9DB3'], SHALLOW = ['#A3C8D2', '#B8D6DD'], ON = { river: ['#2F6178', '#3A6E86'], powder: ['#BCD0DE', '#CDDDE7'], scree: ['#B9AE9C', '#A2988B'], gravel: ['#D9B87C', '#E4C894'], wood: ['#8A6238', '#9C7347'], mud: ['#6B4632', '#5A3A29'], water: ['#5F8FA6', '#6F9DB3'], ice: ['#BFD9E4', '#D8E8EE'], sand: ['#EBD09A', '#DDB27C'], snow: ['#F4F1E8', '#C6D5DC'], rock: ['#C9B79A', '#B9A587'] };
-  var PIT = '#1B2A35', FEELS = { powder: 'snow', scree: 'gravel' }; // Grounds that share another's texture
+  var STONE = { rock: 'rock', boulder: 'rock', butte: 'strata' }; // Things with a texture, and which
+  var PIT = '#1B2A35', FEELS = { powder: 'snow', scree: 'gravel', river: 'water' }; // Grounds that share another's texture
   // How wide a shadow each thing has, in metres from its middle. Grass has none
   var SHADE = { pine: 1.7, pinesnow: 1.7, oak: 2, aspen: 1.4, cactus: 0.9, boulder: 1.9, butte: 0, hay: 1.2, bush: 0.95 };
   // Colors that shine by themselves in the dark: lamps, tail lights and flags
@@ -68,13 +69,25 @@ window.CONVOY_LAND = (function () {
   function build(stage, road, models) {
     var L = LOOKS[stage.look] || LOOKS.hills, rand = dice(stage.id.length * 7919 + stage.road.length), items = [], things = {}, dark = {}, i, j;
     function shine(mesh) { if (L.vein) GL.prepare(mesh, GLOW); return mesh; } // Lava lights itself
-    function thing(name) { return things[name] || (things[name] = models.thing(name)); }
+    function thing(name) {
+      if (things[name]) return things[name]; var m = models.thing(name), t = STONE[name]; if (t && !m.ready) { m.stuff = {}; m.c.forEach(function (h) { m.stuff[h] = GL.STUFF[t]; }); }
+      return (things[name] = m);
+    }
+    Object.keys(STONE).forEach(thing);
+    // Some boulders are other rocks, in the color of the land. The gray ones on the road are the ones that matter
+    function stone(x, z) {
+      var P = window.CONVOY_PROPS, k = hash(x, z); if (!P || k < 0.3) return null; var name = ['slab', 'tooth', 'split', 'stones'][Math.floor((k - 0.3) / 0.7 * 4)], key = 'prop:' + name; if (things[key]) return things[key];
+      var m = P.get(name, { rock: L.steep, top: shade(L.steep, 1.12) }); if (!m.ready) { m.stuff = {}; m.c.forEach(function (h) { m.stuff[h] = GL.STUFF.rock; }); } return (things[key] = m);
+    }
 
     // Which texture each color is made of. The ground, the road and the canyon walls each have a list, because they share some colors
     var MADE = L.stuff.map(function (n) { return GL.STUFF[n]; }), SOIL = {}, PAVED = {}, WALLS = {};
     SOIL[L.c] = MADE[2]; SOIL[L.b] = MADE[1]; SOIL[L.a] = MADE[0]; SOIL[L.steep] = GL.STUFF.rock;
-    PAVED[L.a] = MADE[0]; PAVED[L.steep] = PAVED[L.edge] = GL.STUFF.gravel; Object.keys(ON).forEach(function (k) { if (GL.STUFF[k] || FEELS[k]) (L.on && L.on[k] || ON[k]).forEach(function (h) { PAVED[h] = GL.STUFF[FEELS[k] || k]; }); }); PAVED[L.road] = PAVED[L.rut] = MADE[3];
-    [L.steep, L.a, L.near, L.b].concat(L.bands || []).forEach(function (h) { WALLS[h] = GL.STUFF.rock; });
+    PAVED[L.a] = MADE[0]; PAVED[L.steep] = PAVED[L.edge] = GL.STUFF.gravel; Object.keys(ON).forEach(function (k) { if (GL.STUFF[k] || FEELS[k]) (L.on && L.on[k] || ON[k]).forEach(function (h) { PAVED[h] = GL.STUFF[FEELS[k] || k]; }); }); PAVED[L.road] = PAVED[L.rut] = MADE[3]; SHALLOW.forEach(function (h) { PAVED[h] = GL.STUFF.water; });
+    [L.steep, L.a, L.near, L.b].concat(L.bands || []).forEach(function (h) { WALLS[h] = GL.STUFF.strata; });
+    // An old road that has cracked, and one that's about to give way, look the same but for their texture
+    var BROKEN = Object.assign({}, PAVED); Object.keys(BROKEN).forEach(function (h) { if (BROKEN[h] !== GL.STUFF.water && BROKEN[h] !== GL.STUFF.snow) BROKEN[h] = GL.STUFF.cracked; });
+    function crazed(hex) { var to = shade(hex, 0.985); PAVED[to] = GL.STUFF.cracked; return to; }
     // A color made from another has its texture
     function stuff(map, hex) { for (var k = hex, n = 0; !(k in map) && KIN[k] && n < 4; n++) k = KIN[k]; if (k in map) map[hex] = map[k]; }
 
@@ -179,7 +192,7 @@ window.CONVOY_LAND = (function () {
       if (!list || P.lake || Math.max(P.h, Q.h, R.h, S.h) - Math.min(P.h, Q.h, R.h, S.h) > CELL * 0.8 || P.near.i * road.ds < road.start - 60) continue;
       // They stand in clumps, with clearings between
       var thick = list === L.trees ? Math.max(0, noise(jx / 45 + 50, jz / 45) * 2.4 - 0.45) : 1;
-      for (j = 0; j < list.length; j++) { sum += list[j][1] * thick; if (roll < sum) { var big = list[j][0] === 'butte' || list[j][0] === 'boulder'; if (big && d < (list[j][0] === 'butte' ? 45 : 10)) break; var y = Math.min(P.h, Q.h, R.h, S.h); t[/grass|bush/.test(list[j][0]) ? 'small' : 'put'].push({ mesh: thing(list[j][0]), at: M.pose(jx, y - (big ? 0.5 : 0.1), jz, turn, 0, 0, size) }); if (SHADE[list[j][0]]) shadow(t, SHADE[list[j][0]] * size); break; } }
+      for (j = 0; j < list.length; j++) { sum += list[j][1] * thick; if (roll < sum) { var big = list[j][0] === 'butte' || list[j][0] === 'boulder'; if (big && d < (list[j][0] === 'butte' ? 45 : 10)) break; var y = Math.min(P.h, Q.h, R.h, S.h), other = list[j][0] === 'boulder' && stone(jx, jz); t[/grass|bush/.test(list[j][0]) ? 'small' : 'put'].push({ mesh: other || thing(list[j][0]), at: M.pose(jx, y - (other ? 0.2 : big ? 0.5 : 0.1), jz, turn, 0, 0, other ? size * 1.5 : size) }); if (SHADE[list[j][0]]) shadow(t, SHADE[list[j][0]] * size); break; } }
     }
     // Reflective posts: pale on the left, amber on the right. They show which way the road goes when little else does
     if (L.marks) { var reflectors = [marker('#FFF4C4'), marker('#F0A03C')], poles = (stage.things || []).filter(function (t) { return t[1] === 'post'; }); for (i = Math.ceil(road.start / road.ds); i < road.n - 1; i += 8) {
@@ -261,7 +274,7 @@ window.CONVOY_LAND = (function () {
       if (on === 'river') { if (n === 0 || n === 8) return !half || (n - 4) * half > 0 ? ON.river[0] : SHALLOW[0]; return (good ? SHALLOW : col)[0]; }
       if (n === 0 || n === 8) return L.edge; if (good) return L.road;
       if (road.face[i] === 'ledges') { for (var j = i; j > i - 20 && j > 0 && !road.step[j]; j--); return [col[0], shade(col[0], 0.9), shade(col[0], 1.07), col[1]][Math.floor(hash(j, 6) * 4)]; }
-      return col[0];
+      return road.face[i] === 'cracked' ? crazed(col[0]) : col[0];
     }
     // Where one kind of road turns into another, each mixes into the next over some metres on both sides. It's only looks: the grip changes where it always did
     var SPAN = 5;
@@ -315,7 +328,7 @@ window.CONVOY_LAND = (function () {
       var t0 = ruts && grooves(i), t1 = ruts && grooves(i + 1); function rut(n) { if (!ruts || n < 3 || n > 9 || !(t0 + t1)) return null; var l = n === 3 || n === 7 ? 1 : 0, r = n === 5 || n === 9 ? 1 : 0; return { c: col[0], w: [Math.max(l, 1 - t0), Math.max(r, 1 - t0), Math.max(r, 1 - t1), Math.max(l, 1 - t1)], flip: false }; }
       rows.forEach(function (row, m) {
         for (var n = 0; n < cuts.length - 1; n++) {
-          var edge = n < 2 || n > cuts.length - 4, color = n === 0 || n === cuts.length - 2 ? side : edge ? L.edge : ruts && !(t0 + t1) ? col[0] : ruts ? n === 4 || n === 8 ? DARK : n === 6 ? L.a : n === 3 || n === 5 || n === 7 || n === 9 ? DEEP : col[0] : face === 'ledges' ? tone : col[(n - 2) % 2]; if (up && !edge && (step < 0 ? m : !m)) color = DEEP;
+          var edge = n < 2 || n > cuts.length - 4, color = n === 0 || n === cuts.length - 2 ? side : edge ? L.edge : ruts && !(t0 + t1) ? col[0] : ruts ? n === 4 || n === 8 ? DARK : n === 6 ? L.a : n === 3 || n === 5 || n === 7 || n === 9 ? DEEP : col[0] : face === 'ledges' ? tone : face === 'cracked' ? crazed(col[(n - 2) % 2]) : col[(n - 2) % 2]; if (up && !edge && (step < 0 ? m : !m)) color = DEEP;
           function spot(f, u) { var e = Math.max(a[0] + (a[1] - a[0]) * f, Math.min(b[0] + (b[1] - b[0]) * f, cuts[u])), p = put(i, e * road.w[i], high(e, y0, skirt) + (ruts ? RUTS.high[u] * first : 0)), q = put(i + 1, e * road.w[i + 1], high(e, y1, skirt) + (ruts ? RUTS.high[u] * last : 0)), y = p[1] + (q[1] - p[1]) * f; if (up && f > 0 && f < 1) y = step < 0 ? p[1] : q[1]; return [p[0] + (q[0] - p[0]) * f, y, p[2] + (q[2] - p[2]) * f, e, p[4] + (q[4] - p[4]) * f]; }
           var A = spot(row[0], n), B = spot(row[0], n + 1), C = spot(row[1], n + 1), D = spot(row[1], n); if (B[3] - A[3] < 1e-6 && C[3] - D[3] < 1e-6) continue; quad(A, B, C, D, color, rows.length === 1 && (rut(n) || two((cuts[n] + cuts[n + 1]) / 2, 0, 0, 0, 0, color)));
         }
@@ -351,7 +364,7 @@ window.CONVOY_LAND = (function () {
         function mid(i) { return side * (0.52 + (hash(i, 11) - 0.5) * 0.34); }
         var a = [split(i), split(i + 1)], b = [mid(i), mid(i + 1)], rim = [side * 1.35, side * 1.35];
         var from = side > 0 ? (outer ? b : a) : (outer ? rim : b), to = side > 0 ? (outer ? rim : b) : (outer ? b : a);
-        v = []; c = []; strip(i, from, to, 0);
+        v = []; v.stuff = BROKEN; v.e = []; v.two = []; c = []; strip(i, from, to, 0);
         var w0 = road.w[i], w1 = road.w[i + 1], l0 = Math.max(-1.18, from[0]) * w0, l1 = Math.max(-1.18, from[1]) * w1, r0 = Math.min(1.18, to[0]) * w0, r1 = Math.min(1.18, to[1]) * w1;
         quad(put(i, l0, DOWN), put(i, l0, 0), put(i + 1, l1, 0), put(i + 1, l1, DOWN), L.steep); quad(put(i, r0, 0), put(i, r0, DOWN), put(i + 1, r1, DOWN), put(i + 1, r1, 0), L.steep);
         quad(put(i, l0, DOWN), put(i, r0, DOWN), put(i, r0, 0), put(i, l0, 0), L.edge); quad(put(i + 1, r1, DOWN), put(i + 1, l1, DOWN), put(i + 1, l1, 0), put(i + 1, r1, 0), L.edge);
@@ -384,7 +397,8 @@ window.CONVOY_LAND = (function () {
       for (i = from; i < to; i += 2) if (tall[i] > 0.6 || tall[i + 2] > 0.6) [-1, 1].forEach(function (side) {
         function rim(i, n) { var e = LEDGE[n], w = road.w[i] + 0.7, bulge = (noise(i / 3.1 + side * 40, e[0] * 5) - 0.3) * 1.5; return put(i, side * (w + e[1] + Math.max(0, bulge)), e[0] * tall[i] - (n ? 0 : 1)); }
         function wallquad(a, b, cc, d, color) { if (side < 0) quad(a, b, cc, d, color); else quad(b, a, d, cc, color); } // Facing the road. The other way round, you look straight into the rock
-        for (var n = 0; n < LEDGE.length - 1; n++) wallquad(rim(i, n), rim(i + 2, n), rim(i + 2, n + 1), rim(i, n + 1), BANDS[(n + (hash(Math.floor(i / 10), 2) > 0.8 ? 1 : 0)) % BANDS.length]);
+        for (var n = 0; n < LEDGE.length - 1; n++) wallquad(rim(i, n), rim(i + 2, n), rim(i + 2, n + 1), rim(i, n + 1), shelf(BANDS[(n + (hash(Math.floor(i / 10), 2) > 0.8 ? 1 : 0)) % BANDS.length], n));
+        function shelf(hex, n) { if (n % 2 === 0) return hex; var to = shade(hex, 1.015); WALLS[to] = GL.STUFF.rock; return to; } // Layers show on the upright faces. The ledges between them lie flat
         function cap(i, x, y) { return put(i, side * (road.w[i] + x), tall[i] + y); }
         wallquad(rim(i, 6), rim(i + 2, 6), cap(i + 2, 7, 0.5), cap(i, 7, 0.5), L.a); wallquad(cap(i, 7, 0.5), cap(i + 2, 7, 0.5), cap(i + 2, 19, 0.4), cap(i, 19, 0.4), L.b); wallquad(cap(i, 19, 0.4), cap(i + 2, 19, 0.4), cap(i + 2, 23, -4), cap(i, 23, -4), L.b);
       });

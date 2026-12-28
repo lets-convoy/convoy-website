@@ -1,6 +1,7 @@
 // Checks every model: node games/no-way-back/tests/models.js
 global.window = global;
 require('../../../assets/3d/models.js');
+require('../../../assets/3d/props.js');
 var M = window.CONVOY_MODELS, failed = 0, counts = [];
 function ok(pass, what) { if (!pass) { failed++; console.log('FAIL ' + what); } }
 
@@ -125,6 +126,11 @@ things.forEach(function (name) {
 ['door', 'washing', 'washingleft', 'pants'].forEach(function (name) { check(name, M.thing(name), 600); });
 var log = bounds(M.thing('log'));
 ok(Math.abs(log.hi[0] - log.lo[0] - 4) < 0.15, 'log: 4 m along x');
+
+window.CONVOY_PROPS.names.forEach(function (name) {
+  var m = window.CONVOY_PROPS.get(name); check(name, m, 120);
+  ok(Math.abs(bounds(m).lo[1]) < 0.01, name + ': stands on the ground');
+});
 
 check('flame', M.flame(), 200);
 var arch = M.arch('Finish'), a = bounds(arch);

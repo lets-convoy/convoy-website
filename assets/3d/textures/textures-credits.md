@@ -15,6 +15,9 @@ Each surface has two seamless 512 x 512 grayscale pictures. The plain one is lig
 | `snow.png`, `snow-height.png` | 8 m | Stretched noise cut into soft, wind-packed shelves |
 | `sand.png`, `sand-height.png` | 8 m | Ripples that split and join, over gentle drifts |
 | `mud.png`, `mud-height.png` | 4 m | Bent noise for clods and smears, with flat wet hollows |
+| `strata.png`, `strata-height.png` | 8 m wide, 8 m tall | Twelve uneven beds that swell and pinch, some standing out as ledges, with a few upright cracks |
+| `cracked.png`, `cracked-height.png` | 4 m | Large cell-shaped plates, tilted a little, with finer cracks inside most of them |
+| `water.png`, `water-height.png` | 6 m | A loose net of pale lines over soft patches, with small foam patches. It has no main direction, so it can slide any way |
 | `blend.png` | 40 m | Large and small soft patches, to vary the edge between two surfaces |
 
 ## Truck finishes
