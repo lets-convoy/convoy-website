@@ -152,6 +152,7 @@ Speeds are in mph, and distances in feet and miles. The Units button on the star
 - `pad.js`: the same page with a pretend controller
 - `scores.js`: being asked for initials once, races that end on the high score tables, and the tables' limits. A new or changed stage needs its line in `boards.json` in convoy-scores, with a `least` about 12% under the fastest scripted time
 - `canyon.js [days]`: canyon walls face the road and nothing shows through them, on every stage and a year of daily ones (20 seconds)
+- `edges.js [days] [first day]`: the country never looks hollow. Its ground stops 130 m from the road, and must go down to a valley before that, on every stage and 20 daily ones (30 seconds)
 - `models.js`, `sound.js`: every model is solid and faces the right way, and every sound plays and stops
 - `picture.js`: makes the front page's `picture.png` from real play
 
