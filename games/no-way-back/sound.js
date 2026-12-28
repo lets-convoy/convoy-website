@@ -192,6 +192,8 @@ window.HOT_SOUND = (function () {
     },
     fall: function (near) { if (!may('fall', 0.8)) return; var n = num(near); burst(n * 0.45, 0.09, 1900); burst(n * 0.35, 0.12, 1100, 0.12); burst(0.2 + n * 0.5, 1.1, 140, 0.15); play('rock1', 0.15 + n * 0.4, 0.55); play('thud1', 0.1 + n * 0.4, 0.5, 0.25); play('rock1', n * 0.3, 0.75, 0.5); },
     land: function (hard) { if (!may('land', 0.25)) return; var h = num(hard); play('thud1', 0.25 + h * 0.4, 0.85 - h * 0.2); play('spring', 0.08 + h * 0.14, 0.8); if (h > 0.6) play('metal1', h * 0.3, 0.8); },
+    // Clipping a side-by-side: a crunch and a rush of air
+    kick: function () { if (!may('kick', 0.3)) return; play('metal1', 0.3, 1.1); play('thud2', 0.3, 1); burst(0.3, 0.7, 1500, 0.05); },
     splash: function () { if (may('splash', 0.5)) play(Math.random() < 0.5 ? 'splash1' : 'splash2', 0.45); },
     hot: function () { if (may('hot', 1.2)) tune([[740], [740], [740]], 0.12, 0.035, 0, 'square'); },
     boil: function () { if (!may('boil', 1.5)) return; burst(0.45, 1.6, 4200); burst(0.3, 0.9, 1100); play('metal2', 0.3, 0.7); play('thud2', 0.35, 0.7); },
