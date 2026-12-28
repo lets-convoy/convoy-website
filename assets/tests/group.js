@@ -1,6 +1,7 @@
 // A group that stays together: joining on the front page, following the host from game to game, Ready, and the countdown.
 //   node assets/tests/group.js [folder for pictures]
 // Needs Playwright and `npm install peer`.
+// PLAY=http://localhost:8099 PORT=8123 uses our own server. Its limits for one household are real, so this also shows whether a group keeps within them.
 const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright'), out = process.argv[2];
 const root = path.join(__dirname, '../..'), TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2', png: 'image/png' };
 let bad = 0; const check = (ok, words) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words); return ok; }, wait = ms => new Promise(r => setTimeout(r, ms));
@@ -12,12 +13,12 @@ const GAMES = {
 };
 (async function () {
   const web = http.createServer((q, r) => { let f = path.join(root, q.url.split('?')[0]); if (f.endsWith('/')) f += 'index.html'; fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); });
-  await new Promise(done => web.listen(0, done)); const url = 'http://localhost:' + web.address().port + '/', PEER = 20000 + Math.floor(Math.random() * 20000); require('peer').PeerServer({ port: PEER, host: '127.0.0.1', path: '/' });
+  await new Promise(done => web.listen(+process.env.PORT || 0, done)); const url = 'http://localhost:' + web.address().port + '/', PEER = 20000 + Math.floor(Math.random() * 20000); require('peer').PeerServer({ port: PEER, host: '127.0.0.1', path: '/' });
   const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
   async function device(name, at, size) {
     const c = await browser.newContext(size ? { viewport: size, hasTouch: true, isMobile: true } : { viewport: { width: 1200, height: 800 } }), p = await c.newPage(); p.label = name;
     p.on('pageerror', e => check(false, name + ' error: ' + e.stack)); p.on('console', m => { if (/skipped/.test(m.text())) check(false, name + ': ' + m.text()); });
-    await p.addInitScript(port => { window.CONVOY_ONLINE_SERVICE = { host: '127.0.0.1', port, path: '/', secure: false, config: { iceServers: [] } }; try { localStorage.setItem('high-scores-auto', 'false'); } catch (e) {} }, PEER);
+    if (process.env.PLAY) await p.addInitScript(at => { window.CONVOY_PLAY_SERVER = at; try { localStorage.setItem('high-scores-auto', 'false'); } catch (e) {} }, process.env.PLAY); else await p.addInitScript(port => { window.CONVOY_ONLINE_SERVICE = { host: '127.0.0.1', port, path: '/', secure: false, config: { iceServers: [] } }; try { localStorage.setItem('high-scores-auto', 'false'); } catch (e) {} }, PEER);
     await p.goto(at || url); return p;
   }
   async function until(p, test, words, arg) { for (const end = Date.now() + 25000; Date.now() < end;) { if (await p.evaluate(test, arg).catch(() => false)) return check(true, words); await wait(60); } if (out) await p.screenshot({ path: out + '/failed-' + bad + '.png' }); return check(false, words + ': ' + p.url() + ' ' + (await p.evaluate(() => document.body.innerText.slice(0, 300)).catch(e => e.message)).replace(/\n+/g, ' / ')); }
@@ -41,7 +42,7 @@ const GAMES = {
     await until(host, s => document.querySelector(s).disabled && /^Waiting for .+ and .+\.$/.test(document.getElementById('crew-ready').textContent), folder + ': the host waits for both', start);
     await one.click('#ready'); await until(host, () => /^Waiting for (?!.* and )/.test(document.getElementById('crew-ready').textContent), folder + ': then for one'); await snap(host, folder + '-lobby'); await snap(one, folder + '-guest');
     await two.click('#ready'); await until(host, s => !document.querySelector(s).disabled && /Everyone/.test(document.getElementById('crew-ready').textContent), folder + ': then for nobody', start);
-    await host.click(start);
+    await wait(1000); await host.click(start); // Games ignore a press in the first second or so after a page or panel opens, in case it's a slip
     if (folder !== 'no-way-back') {
       await until(one, () => /Starting in [123]/.test(document.getElementById('crew-ready').textContent), folder + ': guests see the countdown'); await snap(one, folder + '-count');
       if (folder === list[0]) { await two.click('#ready'); await until(host, () => /^Waiting/.test(document.getElementById('crew-ready').textContent), folder + ': someone not ready stops it'); await wait(3500); check(!await host.evaluate(playing), folder + ': and it stays stopped'); await two.click('#ready'); await until(host, s => !document.querySelector(s).disabled, folder + ': ready again', start); await host.click(start); }
