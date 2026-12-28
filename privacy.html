@@ -25,7 +25,8 @@
   <p>We count visits and how games go, so we can find the levels that are too hard and fix them. We don’t try to find out who you are.</p>
 
   <h2>What we count</h2>
-  <p>Which pages are opened, and which site sent you here. In the games: when a run starts, the map and level it reaches, how long it lasts and how it ends, upgrades and campsites you choose, how much of the traffic you wrecked in Rockfall, how many are playing and whether it’s online, whether Share was pressed, and whether you play by touch, keyboard or controller.</p>
+  <p>Which pages are opened, and which site sent you here. In the games: when a run starts, which game it is, the map and level it reaches, how long it lasts and how it ends, upgrades and campsites you choose, how much of the traffic you wrecked in Rockfall, how many are playing and whether it’s online, whether Share was pressed, and whether you play by touch, keyboard or controller.</p>
+  <p id="heatmap" hidden>On the front page, also where on the page you press and how far down you scroll, to see what people notice and what they miss. We get the places, not what’s written there. We never film the screen. We keep this until we delete it.</p>
   <p>Also your browser, kind of device, screen size, language and rough location, such as the city.</p>
 
   <h2>What we don’t</h2>
@@ -56,6 +57,7 @@
     var button = document.getElementById('opt-out'), answer = document.getElementById('answer'), stats = window.CONVOY_STATS;
     // An ad blocker has already removed the counting.
     if (!stats) { button.hidden = true; answer.textContent = 'Your browser is already blocking the counting, so you aren’t counted.'; return; }
+    document.getElementById('heatmap').hidden = !stats.heatmap;
     function label() { button.textContent = stats.optedOut() ? 'Count me again' : 'Don’t count me'; }
     label();
     button.addEventListener('click', function () {

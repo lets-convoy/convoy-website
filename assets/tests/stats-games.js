@@ -32,7 +32,7 @@ var GAMES = {
     await p.keyboard.press('KeyP'); await p.click('#leave'); await t('leaving', 'run-ended', { how: 'left' });
   } },
   'switchback': { key: 'Space', first: { level: 1 }, play: async function (p, t) {
-    await p.click('#retry'); await t('trying again', 'run-ended', { how: 'restarted', level: 1, home: 3 });
+    await p.click('#retry'); await t('trying again', 'run-ended', { how: 'restarted', level: 1, home: 3 }); await t('which', 'game-started', { level: 1 });
     await p.evaluate(function () { var s = SWITCHBACK_GAME.sim(); s.over = 'clean'; s.events.push({ type: 'end' }); }); await t('getting everyone down', 'run-ended', { how: 'won', home: 3 });
     await p.click('#next'); await t('the next road', 'game-started', { level: 2 });
     await p.keyboard.down('KeyD'); await p.keyboard.down('KeyW'); await t('driving off the edge', 'run-ended', { how: 'lost', level: 2, home: 0, by: 'lead' }, 25000);
@@ -119,6 +119,7 @@ async function slopes(p) {
   var site = await pretend(), box = { window: {} };
   vm.runInNewContext(fs.readFileSync(path.join(pretend.root, 'games.js'), 'utf8'), box);
   var folders = box.window.CONVOY_GAMES.map(function (g) { return g.folder; }).concat('trail-crew/long');
+  var names = { 'trail-crew/long': 'Trail Crew (long)' }; box.window.CONVOY_GAMES.forEach(function (g) { names[g.folder] = g.name; }); // As the reports say them
   if (process.argv[2]) folders = folders.filter(function (f) { return f === process.argv[2]; });
 
   async function until(f, ms) { for (var end = Date.now() + ms; Date.now() < end; await new Promise(function (r) { setTimeout(r, 50); })) if (f()) return true; return false; }
@@ -135,7 +136,7 @@ async function slopes(p) {
     await p.waitForTimeout(500); await p.evaluate(function () { history.replaceState(null, '', location.pathname); }); await p.reload(); await p.waitForTimeout(1000); // Nobody has that code, so back to the menu.
     check(!p.sent.some(function (s) { return s.body.name; }), name + 'the menu, and trucks driving behind it, aren’t a run');
     var viewed = p.sent.filter(function (s) { return !s.body.name; }); check(viewed.length && viewed.every(function (s) { return s.body.url === '/games/' + folder + '/'; }), name + 'the visit is counted');
-    await p.keyboard.press(G.key); await t('starting', 'game-started', Object.assign({ input: 'keyboard' }, G.first));
+    await p.keyboard.press(G.key); await t('starting', 'game-started', Object.assign({ input: 'keyboard', game: names[folder] }, G.first));
     try { await G.play(p, t); } catch (e) { check(false, name + e.message.split('\n')[0]); }
     // Closing the page ends a run that's on, and only that.
     p = await site.open(at); before = {}; await p.waitForTimeout(500); await p.keyboard.press(G.key); await t('starting again', 'game-started', {});
@@ -156,14 +157,21 @@ async function slopes(p) {
     await p.locator('#card button', { hasText: 'Play ' }).first().click(); await p.waitForTimeout(1500);
     check(has(events(p, 'camp-started')[0], { level: 1 }), name + 'opening it sends camp-started: ' + JSON.stringify(events(p, 'camp-started')[0]));
     await p.frames()[1].evaluate(function () { var b = ['#play', '#start', '#again', '#main'].map(function (s) { return document.querySelector(s); }).filter(Boolean)[0]; if (b && b.offsetParent) b.click(); }); await p.waitForTimeout(700);
-    var starts = events(p, 'game-started'); check(starts.length === 2 && !starts[0].inside && starts[1].inside === 'trail-crew', name + 'the game inside is marked: ' + JSON.stringify(starts[1]));
+    var starts = events(p, 'game-started'); check(starts.length === 2 && !starts[0].inside && starts[1].inside === 'trail-crew' && starts[0].game === 'Trail Crew (long)' && / \(in Trail Crew\)$/.test(starts[1].game), name + 'the game inside is marked: ' + JSON.stringify(starts[1]));
     check(p.sent.filter(function (s) { return !s.body.name; }).length === 1, name + 'and isn’t a visit');
     await p.click('#visit header button'); await p.waitForTimeout(400);
     check(events(p, 'camp-left').length === 1 && !events(p, 'camp-done').length && !events(p, 'run-ended').length, name + 'going back sends camp-left, and the trails carry on'); quiet(p, name);
   }
+  // The page of Supply Line for playing together has its own name, as its levels are its own.
+  async function together() {
+    var p = await site.open(SITE + 'games/supply-line/together.html'); await p.evaluate(function () { CONVOY_STATS.event('played-online', { players: 2 }); });
+    await until(function () { return events(p, 'played-online').length; }, 5000);
+    check(has(events(p, 'played-online')[0], { game: 'Supply Line (together)' }), 'supply-line/together.html: has its own name'); quiet(p, 'supply-line/together.html: ');
+  }
   // Three at once. Nothing here depends on speed: every step waits for what it expects.
   var jobs = folders.map(function (f) { return function () { return game(f); }; });
   if (!process.argv[2] || process.argv[2] === 'trail-crew/long') jobs.unshift(camp);
+  if (!process.argv[2] || process.argv[2] === 'supply-line') jobs.unshift(together);
   await Promise.all([0, 1, 2].map(async function () { while (jobs.length) await jobs.shift()(); }));
   await site.close(); console.log(bad ? bad + ' failed' : 'All good'); process.exit(bad ? 1 : 0);
 })();

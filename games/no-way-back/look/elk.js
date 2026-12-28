@@ -1,11 +1,11 @@
 // Elk: how they stand, walk, gallop and get out of the way. Only for show: where one can be hit is up to the game's rules.
-//   var herd = CONVOY_ELK.herd(road, land, MODELS)
+//   var herd = HOT_ELK.herd(road, land, MODELS)
 //   herd.tick(id, o, dt)      once a frame. o: { s, x: where the rules have it on the road, way: which side it faces (-1 or 1),
 //                             run: it's been scared, eye: { x, z } what it watches, or null }
 //   herd.parts(id)            [{ mesh, at }] to draw, or nothing. herd.where(id): { x, y, z, off } or null
 // A scared elk makes for the nearest side with ground to stand on, never over a drop, off a bridge or into a canyon wall. Where
 // neither side will do, it runs along the edge of the road until one does. Then it stops a little way off and watches.
-window.CONVOY_ELK = (function () {
+window.HOT_ELK = (function () {
   'use strict';
   var TURN = Math.PI * 2;
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -16,7 +16,7 @@ window.CONVOY_ELK = (function () {
   var WALK = [0, 0.5, 0.25, 0.75], RUN = [0, 0.11, 0.5, 0.62];
 
   function herd(road, land, MODELS) {
-    var M = window.CONVOY_GL.M, all = {}, at = {}, kit = null;
+    var M = window.HOT_GL.M, all = {}, at = {}, kit = null;
     function turned(a, x, y, z) { var c = Math.cos(a), s = Math.sin(a), m = M.make(); m[0] = c; m[1] = s; m[4] = -s; m[5] = c; m[12] = x || 0; m[13] = y || 0; m[14] = z || 0; return m; }
 
     // Can it leave the road here, and keep its feet for a while?

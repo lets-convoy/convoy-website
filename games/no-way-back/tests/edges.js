@@ -2,12 +2,12 @@
 // node games/no-way-back/tests/edges.js [days] [first day, as 2027-01-01] (about 30 seconds)
 global.window = global;
 var A = '../../../assets/3d/';
-[A + 'road', A + 'drive', '../sim', '../stages', '../daily', A + 'models', A + 'gl', A + 'land'].forEach(function (f) { require(f + '.js'); });
-var ROAD = window.CONVOY_ROAD, LAND = window.CONVOY_LAND, DAILY = window.HOT_DAILY, CELL = 5, FAR = 520, failed = 0, seen = 0;
+[A + 'road', A + 'drive', '../sim', '../stages', '../daily', A + 'models', '../look/models', '../look/gl', '../look/land'].forEach(function (f) { require(f + '.js'); });
+var ROAD = window.CONVOY_ROAD, LAND = window.HOT_LAND, DAILY = window.HOT_DAILY, CELL = 5, FAR = 520, failed = 0, seen = 0;
 
 // Look round from the driver's seat all along the road, and follow each look over the ground. It's hollow if it comes in from beyond the edge and is under the ground at once
 function check(stage, name) {
-  var road = ROAD.build(stage), land = LAND.build(stage, road, window.CONVOY_MODELS), high = new Map(), i, bad = 0, where = '', looks = 0; seen++;
+  var road = ROAD.build(stage), land = LAND.build(stage, road, window.HOT_MODELS), high = new Map(), i, bad = 0, where = '', looks = 0; seen++;
   function key(a, b) { return (a + 5000) * 10000 + b + 5000; }
   land.items.forEach(function (o) { if (!o.ground) return; var v = o.mesh.v; for (var n = 0; n < v.length; n += 3) high.set(key(Math.round(v[n] / CELL), Math.round(v[n + 2] / CELL)), v[n + 1]); });
   function at(x, z) {

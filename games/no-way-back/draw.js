@@ -5,35 +5,86 @@
 //   D.draw(sim, views, o)      views: [{ player, truck, x, y, w, h }] in CSS pixels. o: { calm, time, mirror, kmh }. Leaves v.dial: where to write the speed
 window.HOT_DRAW = (function () {
   'use strict';
-  var GL = window.CONVOY_GL, M = GL.M, SIM = window.HOT_SIM, LAND = window.CONVOY_LAND, MODELS = window.CONVOY_MODELS, FLY = 0.5;
+  var GL = window.HOT_GL, M = GL.M, SIM = window.HOT_SIM, LAND = window.HOT_LAND, MODELS = window.HOT_MODELS, FLY = 0.5;
   function mix(a, b, t) { return a + (b - a) * t; }
   function ease(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   function create(canvas, how) {
     var R = GL.create(canvas, how && how.keep), land = null, road = null, stage = null, W = 1, H = 1, ratio = 1, puffs = [], looks = [], at = {}, models = {}, needle = null, faces = null, arch = null, extra = [], herd = null;
-    // Painted textures for the ground. They come when they come: until then, offline or straight from a folder, it's flat color
-    if (R && !(how && how.flat)) GL.load(R, window.matchMedia('(hover: none) and (pointer: coarse)').matches ? 256 : 512);
+    // The poster look: colors that meet in clean steps, crisp shadows, and truck finishes once their picture has loaded
+    if (R && !(how && how.flat)) GL.load(R, window.matchMedia('(hover: none) and (pointer: coarse)').matches ? 1024 : 2048);
     if (!R) return null;
     var coats = []; // Each truck's finish
     function model(t) { var k = t.kind.id + (t.paint || ''); return models[k] || (models[k] = MODELS.truck(t.kind.id, t.paint)); }
     function solid(mesh) { GL.prepare(mesh, LAND.GLOW); return mesh; }
+    // The same, for things built of wood, which get a grain
+    function timber(mesh) { if (!mesh.ready) { mesh.stuff = {}; ['#6B4A25', '#5A4630', '#8A6238', '#9C7347'].forEach(function (h) { mesh.stuff[h] = GL.STUFF.planks; }); } return solid(mesh); }
 
     function build(st, rd) {
       if (land) { land.items.concat(land.foam).forEach(function (i) { R.free(i.mesh); }); Object.keys(land.slabs).forEach(function (k) { R.free(land.slabs[k].mesh); R.free(land.slabs[k].pit); }); Object.keys(land.shards).forEach(function (k) { land.shards[k].forEach(function (p) { R.free(p.mesh); }); }); Object.keys(land.holes).forEach(function (k) { R.free(land.holes[k].lid); R.free(land.holes[k].walls); }); } // Six stages of hills would fill a phone
-      stage = st; road = rd; land = LAND.build(st, rd, MODELS); herd = window.CONVOY_ELK.herd(rd, land, MODELS); Object.keys(MODELS.elk()).forEach(function (k) { var m = MODELS.elk()[k]; if (m.v) solid(m); }); puffs = []; looks = []; tracks.clear(); R.night(!!land.look.night); R.edge(land.look.edge); R.shines(land.look.haze, land.look.edge);
+      stage = st; road = rd; land = LAND.build(st, rd, MODELS, { poster: R.dressed() }); country++; herd = window.HOT_ELK.herd(rd, land, MODELS); Object.keys(MODELS.elk()).forEach(function (k) { var m = MODELS.elk()[k]; if (m.v) solid(m); }); puffs = []; looks = []; tracks.clear(); R.night(!!land.look.night); R.edge(land.look.edge); R.shines(land.look.haze, land.look.edge);
       faces = faces || { heat: solid(MODELS.gauge()), mph: solid(MODELS.gauge(10)), kmh: solid(MODELS.gauge(8)), lamp: solid(MODELS.lamp()) };
       arch = solid(MODELS.arch()); needle = needle || { v: [-0.09, -1, 0, 0.09, -1, 0, 0, 1, 0], c: ['#22333F'], plain: true };
-      extra = [place(arch, rd.finish, 0, 0)]; [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), rd.start, side * (rd.get('w', rd.start) + 0.7), 0); f.s = rd.start; extra.push(f); });
-      [[-14, 'tent'], [-11.5, 'campfire'], [15, 'tent'], [-19, 'cabin']].forEach(function (c, i) { extra.push(place(solid(MODELS.thing(c[1])), rd.finish + (st.after ? 117 + i * 5 : 30 + i * 12), c[0], c[0] < 0 ? 1.2 : -1.2)); });
+      extra = [place(arch, rd.finish, 0, 0)]; if (!gate(st, rd)) [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), rd.start, side * (rd.get('w', rd.start) + 0.7), 0); f.s = rd.start; extra.push(f); });
+      [[-14, 'tent'], [-11.5, 'campfire'], [15, 'tent'], [-19, 'cabin']].forEach(function (c, i) { extra.push(place((c[1] === 'cabin' ? timber : solid)(MODELS.thing(c[1])), rd.finish + (st.after ? 117 + i * 5 : 30 + i * 12), c[0], c[0] < 0 ? 1.2 : -1.2)); });
       rd.gaps.forEach(function (g) { [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), g.s - 2, side * (rd.get('w', g.s) + 0.5), 0); f.s = g.s - 2; extra.push(f); }); }); // Flags where the road ends in the air
-      built(st, rd);
+      built(st, rd); crowd(st, rd);
+    }
+    // People who came to watch, and what they brought. They're only for looks: they stand well off the road, and only where there's room.
+    // The same stage always has the same crowd. The Scenic Route has none, since nothing there may look like a race
+    // The timber arch you start under, as wide as the road
+    function gate(st, rd) {
+      var P = window.HOT_PROPS; if (!P || st.road.some(function (p) { return p[3] && p[3].gag; })) return false;
+      var g = place(timber(P.get('gate')), rd.start, 0, 0), k = Math.max(1, (rd.get('w', rd.start) + 0.4) / 5.7); g.s = rd.start; g.r = 10; g.at = g.at.slice(); for (var n = 0; n < 3; n++) g.at[n] *= k; extra.push(g); return true;
+    }
+    // Something to steer by, a good way off the road: one or two a stage, where the ground lets it stand
+    var SIGHTS = { hills: ['lookout', 'ruin'], forest: ['lookout', 'ruin'], forestfog: ['ruin'], aspens: ['ruin', 'headframe'], aspenfog: ['ruin'], alpine: ['headframe', 'lookout'], summitcloud: ['ruin'], talus: ['headframe', 'ruin'], talusnight: ['headframe'], mesa: ['stonearch', 'headframe'], redrock: ['stonearch', 'headframe'], slickrock: ['stonearch', 'ruin'], dusk: ['stonearch', 'ruin'], badlands: ['headframe', 'ruin'], storm: ['headframe', 'ruin'], creek: ['ruin'], dunes: ['ruin'], night: ['lookout'], snow: ['lookout', 'headframe'], powder: ['lookout'], frozen: ['ruin'], cinder: ['lavaspire', 'headframe'], lava: ['lavaspire', 'lavaspire'], lavanight: ['lavaspire'], eruption: ['lavaspire', 'lavaspire'] }, WIDE = { stonearch: 13, headframe: 7, lookout: 4, lavaspire: 6, ruin: 4 };
+    function sights(st, rd, roll) {
+      (SIGHTS[st.look] || []).forEach(function (name, n) {
+        var r = WIDE[name], many = SIGHTS[st.look].length;
+        for (var go = 0; go < 60; go++) {
+          var s = rd.start + (rd.finish - rd.start) * (n + 0.15 + roll() * 0.7) / many, side = roll() < 0.5 ? -1 : 1, far = r + 16 + roll() * 34; rd.at(s, at);
+          var x = at.x + Math.cos(at.th) * side * far, z = at.z + Math.sin(at.th) * side * far, low = 1e9, high = -1e9, ok = !rd.walled(s) && !rd.over(s);
+          for (var q = 0; q < 9 && ok; q++) { var a = q * Math.PI / 4, f = land.floor(x + (q < 8 ? Math.cos(a) * r : 0), z + (q < 8 ? Math.sin(a) * r : 0)); if (!f || f.wet || f.out < 9) ok = false; else { low = Math.min(low, f.h); high = Math.max(high, f.h); } }
+          if (!ok || high - low > r * 0.3 || low < at.y - 7) continue;
+          var wear = name === 'stonearch' ? { rock: land.look.steep } : {}, raw = window.HOT_PROPS.get(name, wear), mesh;
+          if (/headframe|lookout/.test(name)) mesh = timber(raw); else { if (!raw.ready) { raw.stuff = {}; raw.c.forEach(function (h) { raw.stuff[h] = GL.STUFF.rock; }); } mesh = solid(raw); }
+          extra.push({ mesh: mesh, at: M.pose(x, low - 0.15, z, at.th + (name === 'stonearch' ? side * (0.5 + roll()) : roll() * 6.28), 0, 0), x: x, z: z, r: r + 8 }); return;
+        }
+      });
+    }
+    var CAMP = { hills: 1, forest: 1, aspens: 1, mesa: 1, badlands: 1, creek: 1, redrock: 1, dusk: 1, slickrock: 1 }, WEARS = [{}, { jacket: '#A3352A', cap: '#22333F' }, { jacket: '#3C5361', cap: '#E0A23A' }, { jacket: '#6F8F72', cap: '#FBF6EA' }];
+    function crowd(st, rd) {
+      var P = window.HOT_PROPS, seed = 7, who = 0; rests.clear(); rested = []; if (!P || st.road.some(function (p) { return p[3] && p[3].gag; })) return;
+      for (var i = 0; i < st.id.length; i++) seed = (seed * 31 + st.id.charCodeAt(i)) % 65521;
+      function roll() { seed = (seed * 75 + 74) % 65537; return seed / 65537; }
+      // Flat, dry ground level with the road, `r` meters around, or nothing goes there. x: how far past the road's edge
+      function put(name, s, side, past, turn, r, wear) {
+        if (s < 4 || s > rd.len - 20 || rd.walled(s) || rd.over(s)) return false; rd.at(s, at); var x = side * (at.w + past), cx = Math.cos(at.th), sx = Math.sin(at.th), px = at.x + cx * x, pz = at.z + sx * x, low = 1e9, high = -1e9, d = r * 0.7;
+        for (var q = 0; q < 5; q++) { var f = land.floor(px + (q ? (q % 2 ? d : -d) : 0), pz + (q ? (q > 2 ? d : -d) : 0)); if (!f || f.wet || f.out < Math.min(past, 1.2)) return false; low = Math.min(low, f.h); high = Math.max(high, f.h); }
+        if (high - low > 0.25 + r * 0.22 || Math.abs(low - at.y) > 1.6) return false;
+        var e = { mesh: (name === 'flagstand' ? timber : solid)(P.get(name, wear)), at: M.pose(px, low - 0.03, pz, at.th + turn, 0, 0), x: px, z: pz, r: r + 2, s: s }; if (name === 'fanup') { e.hop = who; e.y = e.at[13]; } extra.push(e);
+        if (rested.length < rests.n) { var p = [], w = r * (name === 'camper' ? 0.6 : 0.8); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (c) { var X = px + (c[0] * cx - c[1] * sx) * w, Z = pz + (c[0] * sx + c[1] * cx) * w, g = land.floor(X, Z); p.push(X, (g ? g.h : low) + 0.08, Z); }); rests.set(rested.length, p, '#111B22', 0.3, true); rested.push(s); }
+        return true;
+      }
+      // Half turned toward whoever is coming
+      function fans(s, side, n, past) { for (var i = 0; i < n; i++) { put(roll() < 0.4 ? 'fanup' : 'fan', s + i * 1.3 + roll() * 0.5, side, past + roll() * 1.4, -side * (1.8 + roll() * 0.6), 0.45, WEARS[who++ % 4]); } }
+      sights(st, rd, roll); var end = rd.finish, lively = !land.look.weather;
+      [-1, 1].forEach(function (side) { fans(rd.start + 14, side, 2, 2.8); fans(rd.start + 24, side, 2, 3.2); fans(end - 9, side, 4, 2.8); fans(end + 3, side, 2, 3); });
+      put('flagstand', rd.start + 19, 1, 2.6, -2.2, 1) || put('flagstand', rd.start + 19, -1, 2.6, 2.2, 1); put('flagstand', end - 3, -1, 3, 2.2, 1) || put('flagstand', end - 3, 1, 3, -2.2, 1);
+      if (lively) [-1, 1].forEach(function (side) { if (put('canopy', end - 18, side, 5.5, 0, 1.8, side < 0 ? { cloth: '#E0A23A' } : {})) { put('chair', end - 18.6, side, 5, -side * 1.9, 0.4); put('chair', end - 17.2, side, 5.1, -side * 1.7, 0.4, { cloth: '#3C5361' }); } });
+      if (CAMP[st.look]) put('camper', end - 32, -1, 6, 0, 3.4) || put('camper', end - 32, 1, 6, Math.PI, 3.4);
+      rd.gaps.forEach(function (g) { [-1, 1].forEach(function (side) { fans(g.s - 16, side, 3, 3); fans(g.to + 14, side, 2, 3); }); });
+      // Old tires around the outside of the sharpest bends, and somebody who knows where to stand
+      var tight = [], n = Math.round(24 / rd.ds); for (i = Math.round((rd.start + 60) / rd.ds); i < Math.round((end - 60) / rd.ds); i++) { var k = Math.abs(rd.k[i]), top = k > 0.028; for (var j = i - n; top && j <= i + n; j++) if (Math.abs(rd.k[j]) > k || Math.abs(rd.k[j]) === k && j < i) top = false; if (top) tight.push(i); }
+      tight.forEach(function (i) { var s = i * rd.ds, side = -Math.sign(rd.k[i]); for (var j = -2; j < 3; j++) put('tires', s + j * 3.2, side, 1.5, j, 0.45, j % 2 ? { cloth: '#FBF6EA' } : {}); if (roll() < 0.6) fans(s + 9, -side, 2, 3.2); });
     }
     // Bridges, snow sheds and rock arches stand over the road, a module every 8 m, until the road under them goes
     function built(st, rd) {
       for (var i = 0; i < rd.n - 4; i += 4) {
         var name = rd.bridge[i + 2] && rd.bridge[i] ? 'bridge' : rd.wall[i] === 2 && rd.wall[i + 4] === 2 ? 'shed' : ''; if (!name) continue;
-        var s = (i + 2) * rd.ds, w = rd.get('w', s), e = { mesh: solid(MODELS.thing(name)), s: s, r: 9 }; rd.at(s, at); var a = M.pose(at.x, at.y, at.z, at.th, Math.atan(at.g), 0); for (var n = 0; n < 3; n++) a[n] *= w / 5; e.at = a; e.x = at.x; e.z = at.z; extra.push(e);
+        var s = (i + 2) * rd.ds, w = rd.get('w', s), e = { mesh: timber(MODELS.thing(name)), s: s, r: 9 }; rd.at(s, at); var a = M.pose(at.x, at.y, at.z, at.th, Math.atan(at.g), 0); for (var n = 0; n < 3; n++) a[n] *= w / 5; e.at = a; e.x = at.x; e.z = at.z; extra.push(e);
       }
       (st.arches || []).forEach(function (m, n) { var a = place(solid(MODELS.thing('rockarch')), rd.start + m, 0, n % 2 ? 0.12 : -0.1); a.r = 16; extra.push(a); });
     }
@@ -119,7 +170,7 @@ window.HOT_DRAW = (function () {
     // ---------- On the ground: shadows and tire tracks ----------
 
     // What tires leave behind on soft ground: a color, and how strong
-    var SOFT = { snow: ['#7390A0', 0.5], powder: ['#7390A0', 0.6], sand: ['#7E5A2C', 0.38], mud: ['#22150E', 0.5] }, LONG = 2, KEEP = 220, tracks = R.flats(5 * KEEP * 2), shade = R.flats(40), streaks = R.flats(22), shaded = 0, streaked = false;
+    var SOFT = { snow: ['#7390A0', 0.5], powder: ['#7390A0', 0.6], sand: ['#7E5A2C', 0.38], mud: ['#22150E', 0.5] }, LONG = 2, KEEP = 220, tracks = R.flats(5 * KEEP * 2), shade = R.flats(40), rests = R.flats(90), rested = [], streaks = R.flats(22), shaded = 0, streaked = false;
     // A point on top of the road, or just off it
     function on(s, x, up) { road.at(s, at); return [at.x + Math.cos(at.th) * x, at.y + up - Math.max(0, Math.min(0.3, (Math.abs(x) - at.w - 0.5) * 0.3)), at.z + Math.sin(at.th) * x]; }
     function track(s, t, l) {
@@ -136,7 +187,7 @@ window.HOT_DRAW = (function () {
     function lift(i, n) { tracks.set((i * KEEP + n) * 2); tracks.set((i * KEEP + n) * 2 + 1); }
     // Under every truck, and whatever stands in the road
     function shadows(s) {
-      var n = 0; shade.clear(); shaded = 0;
+      var n = 0; shade.clear(); shaded = 0; rested.forEach(function (d, i) { if (d != null && d < s.front + 4) { rests.set(i); rested[i] = null; } });
       function put(d, x, long, wide, turn, a) {
         if (n >= shade.n || d < s.front + 4 || road.missing(d)) return; var c = Math.cos(turn), k = Math.sin(turn), p = [];
         [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (q) { var f = q[1] * long, r = q[0] * wide; p.push.apply(p, on(Math.max(0, d + f * c - r * k), x + f * k + r * c, 0.06)); }); shaded = n + 1; shade.set(n++, p, '#111B22', a, true);
@@ -183,10 +234,14 @@ window.HOT_DRAW = (function () {
     }
     function camera(e, w, h, fov, far, mirrored) {
       var L = land.look, a = M.pose(e.x, e.y, e.z, e.yaw, e.pitch, e.roll), view = M.undo(a), lens = M.lens(fov, w / h, e.near || 0.12, far + 200, mirrored), c = GL.rgb(L.haze);
+      // The haze passes through the color of the middle mountains on its way out, so each distance has a tone of its own
+      var mids = GL.rgb(L.mid), tint = [0, 1, 2].map(function (i) { return c[i] + (mids[i] - c[i]) * 0.38; }), low = [SUN[0], EVENING[stage.look] || 0.4, SUN[2]];
       var turn = view.slice(); turn[12] = turn[13] = turn[14] = 0;
-      return { see: M.mul(lens, view), turn: M.mul(M.lens(fov, w / h, 0.01, 10, mirrored), turn), view: view, eye: [e.x, e.y, e.z], right: [a[0], a[1], a[2]], up: [a[4], a[5], a[6]], tan: Math.tan(fov / 2) * w / h, far: far, haze: c, thick: L.night ? 1 : 0.94, from: L.night ? 45 : 70, over: L.night ? 170 : far - 100, steps: L.night ? 5 : 7, sun: SUN, line: L.line, wide: 1.5, mirrored: mirrored, lamps: v0.lamps, beams: v0.beams };
+      return { see: M.mul(lens, view), turn: M.mul(M.lens(fov, w / h, 0.01, 10, mirrored), turn), view: view, eye: [e.x, e.y, e.z], right: [a[0], a[1], a[2]], up: [a[4], a[5], a[6]], tan: Math.tan(fov / 2) * w / h, far: far, haze: c, thick: L.night ? 1 : 0.94, from: L.night ? 45 : 70, over: L.night ? 170 : far - 100, steps: L.night ? 5 : 7, sun: SUN, line: L.line, wide: 1.5, mirrored: mirrored, lamps: v0.lamps, beams: v0.beams,
+        mid: L.night || L.air ? null : tint, low: low, cool: L.line === '#7390A0' ? [0.72, 0.81, 0.93] : L.ridge === 'mesa' ? [0.72, 0.68, 0.74] : [0.66, 0.70, 0.80] };
     }
-    var SUN = [-0.42, 0.78, 0.46], v0 = { lamps: new Float32Array(18), beams: new Float32Array(18) };
+    // The sun you see, ahead and to the left at the start. For shadows it is lower, and lower still toward evening, so they stretch. Inside the truck, light falls on the dials
+    var SUN = [-0.55, 0.78, -0.3], INSIDE = [-0.42, 0.78, 0.46], EVENING = { dusk: 0.28, frozen: 0.3 }, REACH = 130, GRID = 26, country = 0, v0 = { lamps: new Float32Array(18), beams: new Float32Array(18) };
     function shows(c, x, y, z, r) { var p = M.point(c.view, x, y, z), d = -p[2]; return d > -r && d < c.far + r && Math.abs(p[0]) < d * c.tan + r * 1.4; }
 
     function lamps(s, first) {
@@ -248,9 +303,8 @@ window.HOT_DRAW = (function () {
         if (kind.dip) { list.push({ mesh: solid(MODELS.thing(g.what)), line: false, at: M.pose(x, y, z, g.i * 1.7, 0, 0) }); return; }
         list.push({ mesh: solid(g.left ? lefty() : MODELS.thing(g.what === 'utv' ? ['utv', 'utvred', 'utvblue'][g.i % 3] : g.what)), at: narrow ? M.mul(M.pose(x, y, z, yaw, pitch, roll), scale(0.6)) : M.pose(x, y, z, yaw, pitch, roll) });
       });
-      R.flow(o.calm ? 0 : time);
       land.foam.forEach(function (f) { if (f.from > s.front && shows(c, f.x, f.y, f.z, f.r)) { var o = ((time * f.flow) % 12 + 12) % 12; list.push({ mesh: f.mesh, line: false, at: M.pose(f.c * o, 0, f.s * o, 0, 0, 0) }); } });
-      extra.forEach(function (e) { if ((e.s == null || e.s > s.front) && shows(c, e.x, 0, e.z, e.r + 6)) list.push(e); });
+      extra.forEach(function (e) { if ((e.s == null || e.s > s.front) && shows(c, e.x, 0, e.z, e.r + 6)) { if (e.hop != null) e.at[13] = e.y + (o.calm ? 0 : Math.abs(Math.sin(time * 5 + e.hop * 1.7)) * 0.16); list.push(e); } });
       return list;
     }
     // How long ago truck `who` saw a fall start to go, or -1 while it still looks like road. Someone coming up behind
@@ -283,13 +337,34 @@ window.HOT_DRAW = (function () {
         var a = b.at; out.push({ mesh: b.mesh, line: false, at: M.mul(M.pose(a[0], a[1] - p * p * 11, a[2], 0, h * p * 0.7, side * p * (0.4 + h * 0.3)), M.pose(-a[0], -a[1], -a[2], 0, 0, 0)) });
       });
     }
+    // What stands still throws its shadow through a map of what the sun sees, worked out again only every few metres. slot: whose view it's for
+    function sunlight(slot, e, c) {
+      if (land.look.night || !R.dressed()) return; var x = Math.round((e.x + Math.sin(e.yaw) * 62) / GRID) * GRID, z = Math.round((e.z - Math.cos(e.yaw) * 62) / GRID) * GRID, y = Math.round(e.y / GRID) * GRID;
+      R.shadows(slot, [country, x, y, z].join(), c.low, [x, y, z], REACH, function () { return land.items.filter(function (t) { return (t.line && !t.small || t.casts) && Math.hypot(t.x - x, t.z - z) < REACH + t.r + 20; }).concat(extra.filter(function (t) { return Math.hypot(t.x - x, t.z - z) < REACH + 40; })); });
+    }
+    // Whatever moves throws a flat one of its own, on the slope of the road under it
+    function pressed(s, c, o) {
+      var list = [];
+      function put(d, x, z, y, parts) { if (d < s.front + 3 || road.missing(d)) return; road.at(d, at); var g = [x, y == null ? at.y : y, z, at.g, at.th]; parts.forEach(function (p) { p.under = g; list.push(p); }); }
+      s.trucks.forEach(function (t) {
+        if (t.out || t.down > 0 || t.home && t.ground === 'deep' || s.falls.some(function (f) { return f.open && t.s > f.s && t.s < f.to && t.x * f.side > 0; })) return; var p = pose(t, o.calm), m = model(t); if (!shows(c, p.x, p.y, p.z, 9)) return;
+        var a = M.pose(p.x, p.y, p.z, p.yaw, p.pitch, p.roll); put(t.s, p.x, p.z, null, [{ mesh: solid(m.body), at: a }].concat(m.wheels.map(function (w) { return { mesh: solid(m.wheel), at: M.mul(a, M.pose(w[0], w[1] - look(t.i).bob, w[2], 0, 0, 0)) }; })));
+      });
+      s.things.forEach(function (g) {
+        if (g.what === 'elk') { var e = herd.where(g.i); if (e && !e.off && shows(c, e.x, e.y, e.z, 5)) put(e.s, e.x, e.z, e.y, herd.parts(g.i).map(function (p) { return { mesh: p.mesh, at: p.at }; })); return; }
+        var kind = SIM.THINGS[g.what]; if (g.gone || kind.dip || kind.secret) return; road.at(g.s, at); var narrow = g.what === 'chevron' && road.walled(g.s) === 1; if (narrow) return;
+        var x = at.x + Math.cos(at.th) * g.x, z = at.z + Math.sin(at.th) * g.x, y = at.y - (Math.abs(g.x) > at.w + 0.6 ? 0.3 : 0); if (!shows(c, x, y, z, 5) || Math.hypot(x - c.eye[0], z - c.eye[2]) > 140) return;
+        put(g.s, x, z, y, [{ mesh: solid(g.left ? lefty() : MODELS.thing(g.what === 'utv' ? ['utv', 'utvred', 'utvblue'][g.i % 3] : g.what)), at: M.pose(x, y, z, at.th + (g.turn || 0) + (kind.drives ? (g.face || 0) * Math.PI / 2 : 0), 0, 0) }]);
+      });
+      R.pressed(list, c);
+    }
     function scene(s, c, mine, o, who) {
       R.flat(land.sky, c.turn);
       var ground = [], put = [], under = { falls: [], inside: [] }, n = land.items.length;
       for (var i = 0; i < n; i++) { var t = land.items[i]; if (o.small && t.line && Math.hypot(t.x - c.eye[0], t.z - c.eye[2]) > c.far * 0.5 || t.small && Math.hypot(t.x - c.eye[0], t.z - c.eye[2]) > 150 || !shows(c, t.x, c.eye[1], t.z, t.r)) continue; if (t.road) pave(s, t, ground, under, who); else if (t.crack == null || t.crack > s.front && cracking(s, t.crack, who)) (t.line ? put : ground).push(t); }
       // Near things first, so far ones hidden behind them cost nothing
       put.sort(function (a, b) { return Math.hypot(a.x - c.eye[0], a.z - c.eye[2]) - Math.hypot(b.x - c.eye[0], b.z - c.eye[2]); });
-      R.solid(moving(s, c, mine, o), c); var line = c.line; if (o.small) c.line = ''; R.solid(put, c); R.solid(ground, c); c.line = line; R.lay(tracks, c); R.lay(shade, c);
+      R.solid(moving(s, c, mine, o), c); var line = c.line; if (o.small) c.line = ''; R.solid(put, c); R.solid(ground, c); c.line = line; R.lay(tracks, c); if (R.dressed() && !land.look.night) pressed(s, c, o); else { R.lay(shade, c); R.lay(rests, c); }
       var holes = under.falls.map(function (f) { return land.hole(f); });
       R.under(holes.map(function (h) { return { mesh: h.lid, line: false }; }), holes.map(function (h) { return { mesh: h.walls, line: false }; }).concat(under.inside), c);
       if (o.ghost) ghost(o.ghost, c, o);
@@ -307,8 +382,8 @@ window.HOT_DRAW = (function () {
       var t = e.truck, m = model(t), l = look(t.i), tilt = o.calm ? 0 : 1, items = [], L = land.look; R.nearer();
       // The truck moves around the driver's steadier head
       var a = M.pose(0, l.bob * 0.35 * tilt, 0, t.head * 0 + 0, l.nod * 0.4 * tilt, l.lean * 0.35 * tilt), yaw = (e.yaw - pose(t, o.calm).yaw) * (h > w ? 0.2 : 1); // An upright screen is so narrow that a full glance into a bend would hide the speed
-      var c = camera({ x: m.eye[0], y: m.eye[1], z: m.eye[2], yaw: yaw, pitch: -0.03, roll: 0, near: 0.06 }, w, h, fov, 20); c.from = -1; c.over = 0.01; c.haze = GL.rgb('#111B22'); c.thick = L.night ? 0.42 : 0; c.line = '#FBF6EA'; if (L.line === '#7390A0') c.line = L.line; c.wide = 1.5;
-      R.night(false); solid(m.cab); solid(m.steer.mesh); var way = pose(t, o.calm).yaw, cs = Math.cos(way), sn = Math.sin(way); items.push({ mesh: m.cab, at: a, coat: coats[t.i], sun: [SUN[0] * cs + SUN[2] * sn, SUN[1], SUN[2] * cs - SUN[0] * sn] });
+      var c = camera({ x: m.eye[0], y: m.eye[1], z: m.eye[2], yaw: yaw, pitch: -0.03, roll: 0, near: 0.06 }, w, h, fov, 20); c.from = -1; c.over = 0.01; c.haze = GL.rgb('#111B22'); c.thick = L.night ? 0.42 : 0; c.line = '#FBF6EA'; if (L.line === '#7390A0') c.line = L.line; c.wide = 1.5; c.sun = INSIDE;
+      R.night(false); solid(m.cab); solid(m.steer.mesh); var way = pose(t, o.calm).yaw, cs = Math.cos(way), sn = Math.sin(way); items.push({ mesh: m.cab, at: a, coat: coats[t.i], sun: [INSIDE[0] * cs + INSIDE[2] * sn, INSIDE[1], INSIDE[2] * cs - INSIDE[0] * sn] });
       // Each kind of screen has room for the dials in a different place. Down is measured as a slope from the driver's eye.
       var fit = h > w ? { wheel: 0.85, hub: 0.27, lamps: 0.25, down: 0.4 } : v.snug ? { wheel: 1, hub: 0.309, lamps: 0.335, down: 0.452 } : { wheel: 1, hub: 0.325, lamps: 0.31, down: 0.482 };
       // It turns far enough to see, but not so far that a spoke hides the warning lights
@@ -319,10 +394,15 @@ window.HOT_DRAW = (function () {
         var off = ease(1 - t.pants / 0.45), flap = o.calm ? 0 : o.time, wide2 = h > w ? 0.62 : 0.88;
         items.push({ mesh: solid(MODELS.thing('pants')), at: M.mul(a, M.mul(M.pose(m.eye[0] + 0.06 + off * 0.5, m.eye[1] + 0.3 + off * 0.8 + Math.sin(flap * 21) * 0.008, m.eye[2] - 0.86, Math.sin(flap * 17) * 0.05, -0.25 + Math.sin(flap * 24) * 0.05, 0.13 + off * 1.1 + Math.sin(flap * 9) * 0.03), scale(wide2, wide2 * 0.72, 1))) });
       }
-      // A charm on a string, hanging from the mirror
+      // The mirror hangs from the roof and moves with the truck, and an air freshener hangs from the mirror. v.mirror: where the page has room for the glass
+      v.glass = null;
       if (v.mirror) {
-        var off = 0.62, tan = Math.tan(fov / 2) * off, drop = v.mirror, hang = (1 - 2 * (drop.y + drop.h - v.y) / v.h) * tan - off * 0.03 + 0.012, over = drop.w * 0.42 / v.h * 2 * tan, small = Math.min(0.62, drop.w / 420);
-        items.push({ mesh: solid(MODELS.thing('charm')), at: M.mul(a, M.mul(M.pose(m.eye[0] + over, m.eye[1] + hang, m.eye[2] - off, 0, l.tip * tilt, l.sway * tilt), scale(small))) });
+        var off = 0.62, q = v.mirror, px = 2 * Math.tan(angle(w, h) / 2) / v.h * off, gw = q.w * px, gh = q.h * px, rim = 5 * px, up = (v.h / 2 - (q.y - v.y + q.h / 2)) * px - 0.03 * off, key = [q.w, q.h, q.y - v.y, v.h].join();
+        if (v.hung !== key) { if (v.rear) R.free(v.rear); v.hung = key; v.rear = solid(MODELS.rearview(gw, gh, rim, 0.39 - up)); } // 0.39: the roof, above the driver's eye
+        var hung = M.mul(a, M.pose(m.eye[0], m.eye[1] + up, m.eye[2] - off)); items.push({ mesh: v.rear, at: hung });
+        items.push({ mesh: solid(MODELS.thing('charm')), at: M.mul(hung, M.mul(M.pose(0, -gh / 2 - rim, -0.01, 0, l.tip * tilt, l.sway * tilt), scale(gh * 0.85 / 0.15))) });
+        var see = M.mul(c.see, hung), xs = [], ys = []; v.rear.pane.forEach(function (p) { var f = M.point(see, p[0], p[1], p[2]); xs.push((f[0] / f[3] + 1) / 2 * v.w); ys.push((1 - f[1] / f[3]) / 2 * v.h); });
+        v.glass = { see: see, pane: v.rear.pane, x: v.x + Math.min.apply(null, xs), y: v.y + Math.min.apply(null, ys), r: v.x + Math.max.apply(null, xs), b: v.y + Math.max.apply(null, ys) };
       }
       // Speed on the left, heat on the right, as big as the part of the dash in view allows
       var g = m.gauge, away = m.eye[2] - g.at[2], half = angle(w, h) / 2, sees = Math.tan(half) * w / h * away, top = -0.21, low = -Math.tan(half + 0.03) * away + 0.008;
@@ -354,19 +434,20 @@ window.HOT_DRAW = (function () {
 
     function draw(s, views, o) {
       if (!land || R.lost) return; R.draws = R.triangles = 0; shadows(s);
-      views.forEach(function (v) {
+      views.forEach(function (v, slot) {
         var x = Math.round(v.x * ratio), y = Math.round(v.y * ratio), w = Math.max(2, Math.round(v.w * ratio)), h = Math.max(2, Math.round(v.h * ratio)), t = s.trucks[v.truck];
         if (v.fly == null) v.fly = 1; if (v.fly < 1) v.fly = Math.min(1, v.fly + o.dt / FLY);
         var rush = o.calm ? 0 : clamp((t.v - 23) / 12, 0, 1); v.rush = (v.rush || 0) + (rush - (v.rush || 0)) * Math.min(1, o.dt * 3);
         var fov = angle(w, h) * (1 + v.rush * 0.1), e = eye(s, v, o), c;
-        lamps(s, v.truck); c = camera(e, w, h, fov, o.far || 520); R.window(x, y, w, h, land.look.sky); scene(s, c, e.inside ? v.truck : -1, o, v.truck); v.air = clamp((v.air || 0) + (!o.calm && (t.push || t.kick > 0) && t.v > 14 ? 1 : -1) * o.dt * 4, 0, 1); streaked = v.air > 0 && e.inside; if (streaked) lines(e, c, v.air, o.time || 0); if (e.inside) cab(e, v, o, w, h, fov);
+        lamps(s, v.truck); c = camera(e, w, h, fov, o.far || 520); sunlight(slot, e, c); c.shade = [slot, land.look.night ? 0 : 1]; R.window(x, y, w, h, land.look.sky); scene(s, c, e.inside ? v.truck : -1, o, v.truck); v.air = clamp((v.air || 0) + (!o.calm && (t.push || t.kick > 0) && t.v > 14 ? 1 : -1) * o.dt * 4, 0, 1); streaked = v.air > 0 && e.inside; if (streaked) lines(e, c, v.air, o.time || 0); if (e.inside) cab(e, v, o, w, h, fov);
         v.inside = e.inside;
         // The mirror shows who's behind. It's the only place to see them.
         if (v.mirror && e.inside) {
-          var q = v.mirror, back = pose(t, true), mw = Math.round(q.w * ratio), mh = Math.round(q.h * ratio);
-          R.window(Math.round(q.x * ratio), Math.round(q.y * ratio), mw, mh, land.look.sky);
-          var mc = camera({ x: back.x - Math.sin(back.yaw) * 2.3, y: back.y + 1.9, z: back.z + Math.cos(back.yaw) * 2.3, yaw: back.yaw + Math.PI, pitch: -Math.atan(road.get('g', t.s)) * 0.8 - 0.06, roll: 0 }, mw, mh, 0.42, 190, true); mc.wide = 1;
-          scene(s, mc, v.truck, { calm: o.calm, time: o.time, small: true, ghost: o.ghost }, v.truck);
+          var g = v.glass, back = pose(t, true), left = Math.max(x, Math.floor(g.x * ratio) - 1), high = Math.max(y, Math.floor(g.y * ratio) - 1), mw = Math.min(x + w, Math.ceil(g.r * ratio) + 1) - left, mh = Math.min(y + h, Math.ceil(g.b * ratio) + 1) - high;
+          if (mw < 2 || mh < 2) return;
+          R.through(g.pane, g.see, left, high, mw, mh, land.look.sky);
+          var mc = camera({ x: back.x - Math.sin(back.yaw) * 2.3, y: back.y + 1.9, z: back.z + Math.cos(back.yaw) * 2.3, yaw: back.yaw + Math.PI, pitch: -Math.atan(road.get('g', t.s)) * 0.8 - 0.06, roll: 0 }, mw, mh, 2 * Math.atan(Math.tan(0.21) * mh / (v.mirror.h * ratio)), 190, true); mc.wide = 1; mc.shade = c.shade;
+          scene(s, mc, v.truck, { calm: o.calm, time: o.time, small: true, ghost: o.ghost }, v.truck); R.whole();
         }
       });
       R.gl.disable(R.gl.SCISSOR_TEST);
@@ -378,7 +459,7 @@ window.HOT_DRAW = (function () {
       // From whichever side has no other truck standing in front of the camera
       [[2.6, 10], [-2.6, 10], [2.6, 14], [-2.6, 14], [2.6, 7], [-2.6, 7]].forEach(function (c) { var room = Math.min.apply(null, s.trucks.map(function (q) { return q === t || q.out ? 9 : Math.min(9, Math.hypot(q.s - (t.s - c[1]) - 1, (q.x - t.x - c[0]) * 2)); })); if (room > best + 1 && t.s - c[1] >= 4) { best = room; side = c[0]; back = t.s - c[1]; } });
       road.at(back, at); var e = { x: at.x + Math.cos(at.th) * (t.x + side), y: at.y + 3.1, z: at.z + Math.sin(at.th) * (t.x + side) }, p = pose(t, true); e.yaw = Math.atan2(p.x - e.x, -(p.z - e.z)) + 0.046 * side; e.pitch = Math.max(-0.35, Math.min(0.3, Math.atan2(p.y + 1 - e.y, Math.hypot(p.x - e.x, p.z - e.z)) + 0.1)); e.roll = 0;
-      shadows(s); lamps(s, o.truck); cam = camera(e, w, h, 0.72, 520); cam.wide = 2; R.window(0, 0, w, h, land.look.sky); scene(s, cam, -1, { calm: true, time: 0 }, o.truck); R.gl.disable(R.gl.SCISSOR_TEST); c.getContext('2d').drawImage(canvas, 0, 0); size(was[0], was[1], was[2]); return c;
+      shadows(s); lamps(s, o.truck); cam = camera(e, w, h, 0.72, 520); cam.wide = 2; sunlight(0, e, cam); cam.shade = [0, land.look.night ? 0 : 1]; R.window(0, 0, w, h, land.look.sky); scene(s, cam, -1, { calm: true, time: 0 }, o.truck); R.gl.disable(R.gl.SCISSOR_TEST); c.getContext('2d').drawImage(canvas, 0, 0); size(was[0], was[1], was[2]); return c;
     }
     // One truck on its own, for choosing. kind: its id. paint: as the rules have it. coat: its finish
     function portrait(kind, paint, coat, back, w, h) {

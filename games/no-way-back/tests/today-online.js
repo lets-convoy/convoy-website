@@ -18,7 +18,8 @@ const fast = p => p.evaluate(() => HOT_GAME.drive({ pace: 1, bend: 0.8, alone: t
   for (const p of [one, two]) await ready(p); await go(host); for (const p of [host, one, two]) await until(p, () => HOT_GAME.state() === 'playing', p.label + ' starts', 25000);
   const all = await Promise.all([host, one, two].map(same)); check(new Set(all).size === 1 && all[0].includes(DAY), 'everyone is on the same road ' + all[0]);
   // Someone who has never opened the day joins late, and a guest reloads
-  const late = await device('late', link, { now: NOW }); await until(late, () => HOT_GAME.state() === 'playing' && HOT_GAME.my() === 3, 'a friend joins late', 25000); await one.reload(); await until(one, () => HOT_GAME.state() === 'playing' && HOT_GAME.my() === 1, 'a guest reloads and is back', 25000);
+  const late = await device('late', link, { now: NOW }); await until(late, () => HOT_GAME.state() === 'playing' && HOT_GAME.my() === 3, 'a friend joins late', 25000);
+  const mine = await one.evaluate(() => HOT_GAME.my()); await one.reload(); await until(one, n => HOT_GAME.state() === 'playing' && HOT_GAME.my() === n, 'a guest reloads and is back in their own truck', 25000, mine); // 1 or 2: after the host's reload, guests come back in either order
   const four = [host, one, two, late], roads = await Promise.all(four.map(same)); check(new Set(roads).size === 1, 'all four on the same road', roads);
   for (const p of four) await fast(p); for (const p of four) await until(p, () => HOT_GAME.state() === 'done', p.label + ' finishes the stage', 180000);
   const kepts = await Promise.all([host, one, two, late].map(kept)); check(kepts[0].n === 1 && !kepts.slice(1).some(k => k && k.n), 'no tries used', kepts); check(!await host.isVisible('#scores-open'), 'and nothing for the table');
