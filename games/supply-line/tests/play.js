@@ -136,7 +136,7 @@ var PLANS = {
     times.push(Math.round(st[1])); await p.waitForTimeout(700); await snap('done' + (n + 1));
   }
   check(await look(function () { return SUPPLY_GAME.sim().tile() === 1 && SUPPLY_GAME.state() === 'playing'; }), layout + ' at ' + where + ': bridge open, new land open. Stage ends: ' + times.join(' '));
-  await p.waitForTimeout(2500); await snap('newland');
+  await p.waitForSelector('#news:not([hidden])', { timeout: 9000 }); await p.waitForTimeout(700); await snap('milestone'); await press('#again'); await p.waitForTimeout(900); await snap('newland');
   await press('#pause'); await p.waitForTimeout(300); await snap('paused'); await press('#again');
   await p.reload(); await p.waitForTimeout(500); check(await p.textContent('#again') === 'Continue', '. offers to continue'); await press('#again'); await p.waitForTimeout(300);
   check(await look(function () { var s = SUPPLY_GAME.sim(); return s.tile() === 1 && s.trucks.length > 10; }), '. carries on after a reload');

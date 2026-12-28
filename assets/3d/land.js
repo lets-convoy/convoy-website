@@ -79,7 +79,12 @@ window.CONVOY_LAND = (function () {
       for (var n = 0; n < gorges.length; n++) { var o = gorges[n], dx = x - o.x, dz = z - o.z, along = Math.abs(dx * o.s - dz * o.c), across = Math.abs(dx * o.c + dz * o.s); if (across > o.wide + 40 || along > o.half + 12) continue; return { y: o.y, deep: o.deep, river: o.sort === 2, k: (1 - ease((along - o.half + 4) / 8)) * (1 - ease((across - o.wide) / (o.sort === 2 ? 22 : 40))) * (out ? ease(out / 6) : 1) }; }
       return null;
     }
+    // The ground stops REACH from the road. It goes down into a valley before that, or you could see in under it from another part of the road
+    var valley = Infinity; for (i = 0; i < road.n; i++) valley = Math.min(valley, road.y[i] - 12);
     function height(x, z) {
+      var o = ground(x, z); if (!o) return o; var gone = ease((o.far - 78 - noise(x / 25, z / 25) * 14) / 40); if (gone) o.h = mix(o.h, Math.min(o.h, valley), gone) - ease((o.far - 114) / 14) * 55; return o; // The very edge drops out of sight, for anyone looking down on it
+    }
+    function ground(x, z) {
       var bx = Math.floor(x / BIN), bz = Math.floor(z / BIN), sum = 0, all = 0, near = null, least = 1e9, r = REACH + 10;
       for (var a = -2; a <= 2; a++) for (var b = -2; b <= 2; b++) { var list = bins[(bx + a) + ',' + (bz + b)]; if (!list) continue; for (var n = 0; n < list.length; n++) {
         var p = list[n], dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz; if (d2 > r * r) continue; if (d2 < least) { least = d2; near = p; }
@@ -93,14 +98,14 @@ window.CONVOY_LAND = (function () {
       if (near.d === 2 || near.d && (fx * near.c + fz * near.s) * near.d > 0) out += NEAR - 2.5;
       if (near.b) out = Math.max(out, 0.01);
       var cut = gorge(x, z, near.b ? 0 : out);
-      if (out <= 0) return { h: level, lake: near.lake, d: dist - near.w, near: near };
+      if (out <= 0) return { h: level, lake: near.lake, d: dist - near.w, near: near, far: dist };
       // Behind canyon walls the country is as high as they are. It starts well back: its squares are big, and a slope between two of them would stick out through the rock
-      if (tall[near.i] > 0.5) { var past = dist - near.w; return { h: level + tall[near.i] * ease(past - 12) + Math.max(0, noise(x / 30, z / 30) - 0.3) * 9 * ease((past - 20) / 14), d: past < 21 ? 0 : past, near: near }; }
+      if (tall[near.i] > 0.5) { var past = dist - near.w; return { h: level + tall[near.i] * ease(past - 12) + Math.max(0, noise(x / 30, z / 30) - 0.3) * 9 * ease((past - 20) / 14), d: past < 21 ? 0 : past, near: near, far: dist }; }
       var lump = (noise(x / 38, z / 38) - 0.42) * L.hill * 1.8 + (noise(x / 13 + 9, z / 13) - 0.5) * L.hill * 0.35, far = ease(out / 45);
       if (near.lake) far *= ease((out - 45) / 40); // A frozen lake is flat a long way out
       var h1 = mix(level, sum / all - 0.35 + lump * far + Math.max(0, out - (near.lake ? 80 : 25)) * 0.1 * (near.d ? 0 : 1), ease(out / 14)); if (near.lake) h1 = mix(level, h1, ease((out - 30) / 40));
       var bed = cut && cut.y - cut.deep + (cut.river ? 0 : noise(x / 9, z / 9) * 1.2);
-      return { h: cut ? mix(h1, cut.river ? bed : Math.min(h1, bed), cut.k) : h1, lake: near.lake && out < 42, d: cut && cut.k > 0.02 ? 0 : dist - near.w, near: near };
+      return { h: cut ? mix(h1, cut.river ? bed : Math.min(h1, bed), cut.k) : h1, lake: near.lake && out < 42, d: cut && cut.k > 0.02 ? 0 : dist - near.w, near: near, far: dist };
     }
     var least = [1e9, 1e9], most = [-1e9, -1e9], low = 1e9; pts.forEach(function (p) { least[0] = Math.min(least[0], p.x); most[0] = Math.max(most[0], p.x); least[1] = Math.min(least[1], p.z); most[1] = Math.max(most[1], p.z); low = Math.min(low, p.y); });
     function at(a, b) { var k = a + ',' + b; if (k in gx) return gx[k]; return (gx[k] = height(a * CELL, b * CELL)); }
@@ -132,7 +137,7 @@ window.CONVOY_LAND = (function () {
     } }
     Object.keys(tiles).forEach(function (k) {
       var t = tiles[k]; if (!t.c.length) return;
-      items.push({ x: t.x, z: t.z, r: TILE * 0.75, mesh: shine({ v: t.v, c: t.c, plain: true }), line: false });
+      items.push({ x: t.x, z: t.z, r: TILE * 0.75, mesh: shine({ v: t.v, c: t.c, plain: true }), line: false, ground: true });
       if (t.put.length) items.push({ x: t.x, z: t.z, r: TILE * 0.8, mesh: GL.bake(t.put, GLOW), line: true });
       if (t.small.length) items.push({ x: t.x, z: t.z, r: TILE * 0.8, mesh: GL.bake(t.small, GLOW), line: true, small: true }); // Only drawn up close
     });

@@ -467,7 +467,27 @@
     return lathe([[-h * 0.45, r * 0.85], [h * 0.05, r], [h * 0.6, r * 0.62], [h, r * 0.18]], sides, col, 0.16, seed);
   }
 
+  // A parked side-by-side. What tells it from a small 4x4: no doors, an open roll cage, fat tires out past the body, and a flag on a whip.
+  function sideBySide(paint) {
+    var tire = merge(cylX(0.5, 0.42, 9, DARK), cylX(0.22, 0.46, 6, PALE));
+    var out = merge(
+      box(-0.62, 0.62, 0.5, 0.78, -1.15, 1.25, NIGHT),
+      prism([[-1.55, 0.72], [-1.5, 0.98], [-0.62, 1.22], [-0.55, 0.72]], -0.6, 0.6, paint),
+      box(-0.68, 0.68, 0.72, 1.12, 0.62, 1.45, paint), box(-0.56, 0.56, 1.12, 1.14, 0.72, 1.35, DARK),
+      box(-0.66, 0.66, 2.05, 2.17, -0.42, 0.66, paint),
+      both(box(0.6, 0.68, 0.72, 1.0, -0.6, 0.62, paint)),
+      both(beam([0.62, 1.1, -0.68], [0.6, 2.1, -0.36], 0.11, NIGHT)), both(beam([0.62, 0.9, 0.62], [0.6, 2.1, 0.6], 0.11, NIGHT)),
+      both(beam([0.6, 2.08, 0.6], [0.64, 1.1, 1.4], 0.09, NIGHT)), both(beam([0.66, 0.98, -0.6], [0.63, 1.52, 0.6], 0.07, NIGHT)),
+      both(box(0.1, 0.52, 0.78, 0.95, -0.05, 0.4, DARK)), both(box(0.12, 0.5, 0.9, 1.68, 0.36, 0.52, DARK)),
+      beam([0.55, 1.1, 1.42], [0.55, 3.1, 1.6], 0.045, DARK), box(0.55, 0.59, 2.72, 3.08, 1.6, 2.08, RED));
+    [[-0.9, -1.1], [0.9, -1.1], [-0.9, 1.05], [0.9, 1.05]].forEach(function (p) { out = merge(out, move(tire, p[0], 0.5, p[1])); });
+    return out;
+  }
+
   var THINGS = {
+    utv: function () { return sideBySide(OCHRE); },
+    utvred: function () { return sideBySide(RED); },
+    utvblue: function () { return sideBySide(MIST); },
     rock: function () { return drop(rockBall(0.8, 0.8, 7, '#6F7B80', 3)); },
     boulder: function () {
       return drop(merge(rockBall(1.9, 2.2, 7, '#6F7B80', 5), move(rockBall(1.1, 1.1, 6, MIST, 9), 1.5, -0.5, 0.9)));
@@ -610,6 +630,41 @@
     rockarch: function () {
       return prism3([[-13, -2], [-8.2, -2], [-7.8, 3.5], [-6, 7], [-2.5, 9], [2, 9.2], [5.5, 7.4], [7.6, 3.6], [8, -2], [14, -2], [13.2, 5], [10.5, 10.5], [5, 13.6], [-1, 13], [-7, 12.4], [-11.4, 8.5]], -2.4, 2.4, '#B27B52');
     },
+    // A tree so big the road goes through it. The way through is 2.7 m to each side, and rocks fill the rest of the road
+    bigtree: function () {
+      var trunk = function (k, z, col) { return prism3([[-6.4 * k, 0], [-5.1 * k, 1.3], [-4.5 * k, 4.5], [-3.9 * k, 17], [3.9 * k, 17], [4.5 * k, 4.5], [5.1 * k, 1.3], [6.4 * k, 0], [2.7, 0], [2.7, 3.3], [1.5, 4.7], [-1.5, 4.7], [-2.7, 3.3], [-2.7, 0]], -z, z, col); };
+      var out = merge(trunk(1, 1.7, '#8A5C3C'), trunk(0.8, 2.6, RUST));
+      [-2.9, -1.6, 0.3, 1.9, 3.0].forEach(function (x, i) { out = merge(out, box(x - 0.14, x + 0.14, 5.2 + i % 2 * 1.4, 12 + i % 3 * 1.5, 2.5, 2.72, BARK)); });
+      [[0, 19, 0, 8, 3.4], [-4.6, 16.4, 1.2, 4.6, 2.4], [4.8, 17, -0.8, 4.8, 2.5], [0.6, 23, 0, 5.4, 3]].forEach(function (b, i) { out = merge(out, move(ball(b[3], b[4], 8, i % 2 ? '#46583A' : '#5F7A3C', 0.09, i + 3), b[0], b[1], b[2])); });
+      [[-7.6, 1.5, 4], [-9.8, 1.3, 7], [7.7, 1.4, 5], [9.9, 1.5, 8]].forEach(function (r) { var b = drop(rockBall(r[1], r[1], 6, '#6F7B80', r[2])); out = merge(out, move(b, r[0], 0, 0)); });
+      return out;
+    },
+    // Somebody's house, built over the road with a door at each end. Its furniture keeps trucks 2.7 m from the middle
+    drivethru: function () {
+      var out = merge(both(box(5.6, 6, 0, 4.1, -5, 5, RUST)), prism3([[-6.9, 4], [6.9, 4], [0, 7.6]], -5.7, 5.7, NIGHT), box(3.2, 4.2, 5, 8.2, -2.5, -1.5, '#6F7B80'), box(3.05, 4.35, 8.1, 8.5, -2.65, -1.35, DARK));
+      [-5, 5].forEach(function (z) { var a = z < 0 ? z : z - 0.35, b = a + 0.35; out = merge(out, both(box(2.7, 5.7, 0, 4.1, a, b, RUST)), box(-2.75, 2.75, 3.1, 4.1, a, b, RUST), both(box(2.68, 2.95, 0, 3.3, a - 0.06, b + 0.06, CREAM)), box(-2.95, 2.95, 3.1, 3.35, a - 0.07, b + 0.07, CREAM)); });
+      [0.6, 1.2, 3.4].forEach(function (y) { out = merge(out, both(backPatch(3, 5.95, y, y + 0.08, 5, BARK))); });
+      out = merge(out, both(box(3.6, 5, 1.6, 2.9, 4.9, 5.06, CREAM)), both(backPatch(3.72, 4.88, 1.72, 2.78, 5.06, OCHRE)), patch([[-0.7, 5, 5.7], [0.7, 5, 5.7], [0.7, 6.2, 5.7], [-0.7, 6.2, 5.7]], [0, 0, 1], OCHRE));
+      // A bed, a table laid for dinner, a stove, shelves and an armchair
+      out = merge(out, box(-5.4, -3, 0, 0.6, 0.6, 3.9, WOOD), box(-5.3, -3.05, 0.55, 0.85, 0.7, 3.2, RED), box(-5.2, -3.1, 0.55, 1, 3.2, 3.8, PALE),
+        box(3, 5, 0.85, 1, 0.4, 3, LOW), both(box(3.1, 3.25, 0, 0.9, 0.5, 0.65, WOOD)), move(cyl(0.3, 0.06, 8, PALE), 3.5, 1, 1.2), move(cyl(0.3, 0.06, 8, PALE), 3.5, 1, 2.3), move(lathe([[0, 0.16], [0.35, 0.1]], 7, SAGE), 4.3, 1, 1.7),
+        box(3.4, 4.6, 0, 1.2, -3.8, -2.6, DARK), move(cyl(0.16, 3, 6, DARK), 4.1, 1.1, -3.2), box(-5.6, -4.7, 0, 2.6, -4, -1.6, WOOD));
+      [0.4, 1.2, 2].forEach(function (y, i) { out = merge(out, box(-4.72, -4.62, y, y + 0.5, -3.8 + i * 0.2, -1.9, [OCHRE, SLATE, SAGE][i])); });
+      out = merge(out, box(-4.2, -3.1, 0, 0.55, -1.3, -0.2, SAGE), box(-4.3, -4, 0.5, 1.3, -1.35, -0.15, SAGE));
+      // The garden fence, out to where nobody can drive
+      return merge(out, both(box(5.95, 11, 0.4, 0.6, 4.4, 4.5, CREAM)), both(box(5.95, 11, 0.95, 1.15, 4.4, 4.5, CREAM)), both(box(7.4, 7.65, 0, 1.4, 4.35, 4.55, CREAM)), both(box(9.1, 9.35, 0, 1.4, 4.35, 4.55, CREAM)), both(box(10.8, 11.05, 0, 1.4, 4.35, 4.55, CREAM)));
+    },
+    // One of its doors, hinged on the left
+    door: function () { return merge(box(0, 2.62, 0.05, 3.05, -0.06, 0.06, OCHRE), box(0.1, 2.5, 0.5, 0.75, -0.1, 0.1, CREAM), box(0.1, 2.5, 2.3, 2.55, -0.1, 0.1, CREAM), move(ball(0.09, 0.09, 6, DARK), 2.4, 1.45, 0.12)); },
+    // Washing day. The pants hang low on the left and in the middle, and only socks on the right. `washingleft` is the other way round
+    washing: function () {
+      var out = merge(both(cylAt(6.6, 3.9)), box(-6.6, 6.6, 3.62, 3.67, -0.03, 0.03, PALE));
+      [[-4.5, 0, 1], [-1.9, 1, 1.12], [0.5, 2, 0.86]].forEach(function (p) { out = merge(out, move(scaled(pants(p[1]), 2.1 * p[2]), p[0], 3.66, 0)); });
+      [[2.5, RED], [2.95, RED], [4, SLATE], [4.45, SLATE]].forEach(function (s) { out = merge(out, prism3([[s[0], 3.68], [s[0] + 0.24, 3.68], [s[0] + 0.24, 3.24], [s[0] + 0.46, 3.24], [s[0] + 0.46, 3.02], [s[0], 3.02]], -0.03, 0.03, s[1])); });
+      return out;
+    },
+    washingleft: function () { return mirror(THINGS.washing()); },
+    pants: function () { return pants(1); },
     crate: function () {
       var out = box(-0.4, 0.4, 0, 0.8, -0.4, 0.4, LOW);
       return merge(out, backPatch(-0.34, 0.34, 0.06, 0.16, 0.4, WOOD), backPatch(-0.34, 0.34, 0.64, 0.74, 0.4, WOOD),
@@ -620,6 +675,19 @@
       return drop(lathe([[-1, 0], [-0.6, 0.8], [0, 1], [0.6, 0.8], [1, 0]], 7, CREAM, 0.08, 3));
     }
   };
+  function cylAt(x, h) { return merge(move(cyl(0.12, h, 6, WOOD), x, 0, 0), box(x - 0.5, x + 0.5, h - 0.45, h - 0.3, -0.06, 0.06, WOOD)); }
+  function scaled(m, k) { return map(m, function (x, y, z) { return [x * k, y * k, z]; }); }
+  // A pair of underpants 1 m wide, hanging from y = 0. look: 0 plain with a stripe, 1 spotted, 2 small and blue
+  function pants(look) {
+    var cloth = [CREAM, PALE, '#5F8FA6'][look], spot = [SLATE, RED, PALE][look];
+    var out = merge(prism3([[-0.5, 0], [0.5, 0], [0.56, -0.86], [0.1, -0.86], [0, -0.42], [-0.1, -0.86], [-0.56, -0.86]], -0.04, 0.04, cloth), box(-0.515, 0.515, -0.12, 0.02, -0.055, 0.055, spot));
+    var at = look === 1 ? [[-0.32, -0.27], [0.03, -0.25], [0.34, -0.3], [-0.38, -0.62], [-0.2, -0.46], [0.2, -0.5], [0.4, -0.68], [0.22, -0.76], [-0.24, -0.76]] : [];
+    [-1, 1].forEach(function (side) {
+      at.forEach(function (p) { var ring = []; for (var i = 0; i < 7; i++) ring.push([p[0] + Math.cos(i / 7 * 6.2832) * 0.06, p[1] + Math.sin(i / 7 * 6.2832) * 0.06, side * 0.04]); out = merge(out, patch(ring, [0, 0, side], spot)); });
+      if (look !== 1) [-0.4, 0.26].forEach(function (x) { out = merge(out, patch([[x, -0.76, side * 0.04], [x + 0.14, -0.76, side * 0.04], [x + 0.14, -0.68, side * 0.04], [x, -0.68, side * 0.04]], [0, 0, side], spot)); });
+    });
+    return out;
+  }
   // A profile of [x, y] points, z0 to z1 deep, for things seen side on.
   function prism3(pts, z0, z1, col) {
     return turnY(prism(pts, z0, z1, col), Math.PI / 2);

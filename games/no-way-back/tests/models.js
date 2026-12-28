@@ -117,6 +117,12 @@ things.forEach(function (name) {
   var m = M.thing(name); check(name, m, 200);
   for (var i = 0; i < m.v.length; i += 3) if (Math.abs(m.v[i]) < 4.3 && m.v[i + 1] > 0 && m.v[i + 1] < 4) { ok(false, name + ': in the road'); break; }
 });
+// The road goes through these, 2.65 m either side of the middle
+['bigtree', 'drivethru'].forEach(function (name) {
+  var m = M.thing(name); check(name, m, 900);
+  for (var i = 0; i < m.v.length; i += 3) if (Math.abs(m.v[i]) < 2.6 && m.v[i + 1] > 0.05 && m.v[i + 1] < 3) { ok(false, name + ': in the way'); break; }
+});
+['door', 'washing', 'washingleft', 'pants'].forEach(function (name) { check(name, M.thing(name), 600); });
 var log = bounds(M.thing('log'));
 ok(Math.abs(log.hi[0] - log.lo[0] - 4) < 0.15, 'log: 4 m along x');
 

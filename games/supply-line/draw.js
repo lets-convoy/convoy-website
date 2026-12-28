@@ -222,6 +222,14 @@ window.SUPPLY_DRAW = (function () {
     }
   };
 
+  ART.crossing = function () {
+    shadow(0, 2, 26);
+    box(-0.4, -0.4, 0.4, 0.4, -0.2, 0.05, '#8FA3AB');
+    box(-0.32, 0.02, 0.04, 0.3, 0.05, 0.17, GOLD); box(0.12, 0.06, 0.34, 0.3, 0.05, 0.22, '#C3D0D6');
+    lines(INK, 3, [[-14, -8, -14, -44], [-14, -38, 12, -44], [-14, -44, -21, -37]]); lines(INK, 1.4, [[-14, -44, 12, -44], [9, -44, 9, -30]]);
+    shape('#C9602B', [5, -30, 13, -30, 13, -24, 5, -24]);
+  };
+
   // The bridge from the site to the far bank, as far as it has been built. done runs from 0 to 5. It goes back from the
   // site, or toward the player if down is set.
   function bridge(done, down) {
@@ -261,7 +269,7 @@ window.SUPPLY_DRAW = (function () {
   }
 
   // The other things to build stand on the site itself. While there is work left, so does a crane.
-  function parts(project) { return project === 'bridge' ? 5 : project === 'observatory' || project === 'lighthouse' ? 4 : 2; }
+  function parts(project) { return project === 'bridge' || GRANDS[project] ? 5 : project === 'observatory' || project === 'lighthouse' ? 4 : 2; }
   function crane() {
     box(-0.42, -0.42, 0.42, 0.42, 0, 0.06, '#8FA3AB');
     lines(INK, 3, [[-24, -4, -24, -92], [-24, -84, 12, -92], [-24, -92, -33, -82]]); lines(INK, 1.4, [[-24, -92, 12, -92], [8, -92, 8, -72]]);
@@ -424,6 +432,80 @@ window.SUPPLY_DRAW = (function () {
     disc('#5B3A1C', -12, 1, 6.5); disc('#5B3A1C', 12, 1, 6.5); disc('#B5793A', -12, 1, 2.6); disc('#B5793A', 12, 1, 2.6);
     ctx.restore();
   }
+  // The grand projects. They fill the plot behind the site, three cells wide and two deep, and done runs from 0 to 5.
+  function stagesOf(done) { return function (i) { return Math.max(0, Math.min(1, done - i)); }; }
+  function flag(u, v, h, color) { var p = at(u, v, h), q = at(u, v, h + 0.55); lines(INK, 1.6, [[p[0], p[1], q[0], q[1]]]); shape(color, [q[0], q[1], q[0] + 11, q[1] + 3.5, q[0], q[1] + 7]); }
+  function row(color, v, u0, n, gap, w, h0, h1) { for (var i = 0; i < n; i++) panes(color, [[u0 + i * gap, v, w, h0, h1]]); }
+  function railway(done) {
+    var f = stagesOf(done), n, k;
+    box(-1.46, -2.44, 1.46, -0.56, 0, 0.1 * f(0), '#B79A6C');
+    if (f(2)) { box(-1.4, -2.36, -0.5, -1.62, 0.1, 0.1 + 0.66 * f(2), RUST); if (f(2) === 1) { panes('#3A2418', [[-1.24, -1.62, 0.26, 0.1, 0.56], [-0.88, -1.62, 0.26, 0.1, 0.56]]); gable(-1.45, -2.42, -0.45, -1.55, 0.76, 1.16, INK, RUST); } }
+    if (f(3)) {
+      box(-0.3, -2.36, 1.36, -1.66, 0.1, 0.1 + 0.72 * f(3), CREAM);
+      if (f(3) === 1) {
+        row('#7CC0BE', -1.66, -0.2, 3, 0.2, 0.13, 0.28, 0.62); row('#7CC0BE', -1.66, 0.82, 3, 0.18, 0.12, 0.28, 0.62); panes('#3A2418', [[0.48, -1.66, 0.2, 0.1, 0.6]]);
+        gable(-0.36, -2.42, 1.42, -1.58, 0.82, 1.24, '#A3352A', CREAM);
+        box(0.42, -2.1, 0.74, -1.78, 0.9, 1.8, CREAM); box(0.38, -2.14, 0.78, -1.74, 1.8, 2.2, INK, 0.2);
+        var q = at(0.58, -1.78, 1.56); disc(INK, q[0], q[1], 5.4); disc(CREAM, q[0], q[1], 4.1); lines(INK, 1.3, [[q[0], q[1] - 2.8, q[0], q[1], q[0] + 2.2, q[1] + 1]]);
+      }
+    }
+    if (f(1)) {
+      if (f(3) === 1) box(-0.4, -1.5, 1.4, -1.3, 0.1, 0.2, '#C3D0D6');
+      for (n = 0; n < 16 * f(1); n++) box(-1.42 + n * 0.18, -1.2, -1.34 + n * 0.18, -0.68, 0.1, 0.13, '#5C3A1E');
+      [-1.08, -0.8].forEach(function (v) { box(-1.44, v - 0.025, -1.44 + 2.88 * f(1), v + 0.025, 0.13, 0.18, '#8FA3AB'); });
+    }
+    if (f(4)) for (n = 0, k = f(4); n < 3; n++) {
+      var u = -1.3 + n * 0.86 + (1 - k) * -0.2, last = n === 2;
+      box(u, -1.14, u + 0.74, -0.74, 0.2, 0.32, INK);
+      if (!last) { box(u + 0.02, -1.13, u + 0.72, -0.75, 0.32, 0.72, n ? GOLD : '#7CC0BE'); row(CREAM, -0.75, u + 0.08, 4, 0.16, 0.1, 0.46, 0.62); }
+      else { box(u, -1.13, u + 0.28, -0.75, 0.32, 0.86, '#A3352A'); box(u - 0.03, -1.16, u + 0.31, -0.72, 0.86, 0.93, INK); panes('#A6DAD7', [[u + 0.06, -0.75, 0.15, 0.56, 0.78]]); box(u + 0.28, -1.08, u + 0.76, -0.8, 0.32, 0.62, INK); box(u + 0.56, -1.0, u + 0.68, -0.88, 0.62, 0.9, INK); box(u + 0.36, -1.0, u + 0.46, -0.88, 0.62, 0.74, GOLD); }
+      [0.14, 0.4, 0.62].forEach(function (w) { var p = at(u + w, -0.74, 0.22); disc(INK, p[0], p[1], 3.4); disc('#8FA3AB', p[0], p[1], 1.5); });
+    }
+  }
+  function resort(done) {
+    var f = stagesOf(done), n, p, q, night = f(4) === 1;
+    box(-1.46, -2.44, 1.46, -0.56, 0, 0.14 * f(0), '#8FA3AB'); if (f(0) === 1) box(-1.38, -2.36, 1.38, -0.66, 0.14, 0.18, '#C3D0D6');
+    if (f(3)) { box(-1.24, -2.3, -1.16, -2.22, 0.18, 0.18 + 1.75 * f(3), INK); if (f(3) === 1) box(-1.34, -2.3, -1.06, -2.22, 1.86, 1.94, INK); } // The ski lift runs up beside the hotel.
+    if (f(1)) {
+      box(-0.62, -2.2, 1.24, -1.44, 0.18, 0.18 + 0.95 * f(1), '#A9672F'); box(-0.2, -1.5, 0.5, -1.1, 0.18, 0.18 + 1.15 * f(1), '#C98952');
+      if (f(1) === 1) [0.32, 0.72].forEach(function (h) { row(night ? '#F0C75E' : '#7CC0BE', -1.44, -0.56, 2, 0.2, 0.12, h, h + 0.22); row(night ? '#F0C75E' : '#7CC0BE', -1.44, 0.6, 3, 0.2, 0.12, h, h + 0.22); row(night ? '#F0C75E' : '#7CC0BE', -1.1, -0.12, 3, 0.21, 0.13, h + 0.12, h + 0.36); });
+      if (f(1) === 1) panes('#3A2418', [[0.06, -1.1, 0.18, 0.18, 0.42]]);
+    }
+    if (f(2)) {
+      gable(-0.7, -2.28, 1.32, -1.36, 1.13, 1.13 + 0.6 * f(2), INK, '#A9672F'); if (f(2) === 1) { box(0.86, -2.0, 1.02, -1.86, 1.4, 1.95, '#8FA3AB'); box(-0.26, -1.56, 0.56, -1.04, 1.33, 1.95, '#A3352A', 0.26); }
+    }
+    if (f(3)) {
+      box(-1.24, -0.88, -1.16, -0.8, 0.18, 0.18 + 0.85 * f(3), INK); if (f(3) === 1) box(-1.34, -0.88, -1.06, -0.8, 0.96, 1.04, INK);
+      if (f(3) === 1) {
+        p = at(-1.2, -2.26, 1.94); q = at(-1.2, -0.84, 1.04); lines(INK, 1.6, [[p[0], p[1], q[0], q[1]]]);
+        [0.3, 0.72].forEach(function (k, i) { var x = p[0] + (q[0] - p[0]) * k, y = p[1] + (q[1] - p[1]) * k; lines(INK, 1.4, [[x, y, x, y + 7]]); shape(i ? GOLD : '#C9602B', [x - 7, y + 7, x + 7, y + 7, x + 6, y + 17, x - 6, y + 17]); shape(CREAM, [x - 5, y + 9, x + 5, y + 9, x + 4.6, y + 13, x - 4.6, y + 13]); });
+      }
+    }
+    if (f(4)) { [-0.72, 0.84, 1.26].forEach(function (u, i) { p = at(u, -0.86, 0.18); pine(p[0], p[1], 0.42); if (night) for (n = 0; n < 3; n++) disc(n % 2 ? '#C9602B' : '#F0C75E', p[0] - 3 + n * 3, p[1] - 4 - n * 3.4, 1.5); }); flag(-0.2, -0.72, 0.18, '#C9602B'); flag(0.44, -0.72, 0.18, GOLD); }
+  }
+  function harbor(done) {
+    var f = stagesOf(done), n, p, q;
+    if (!done) return;
+    box(-1.46, -2.44, 1.46, -0.56, 0, 0.12 * f(0), '#8FA3AB');
+    if (f(0) === 1) { poly('#4E8397', [at(-1.36, -1.5, 0.12), at(1.36, -1.5, 0.12), at(1.36, -0.66, 0.12), at(-1.36, -0.66, 0.12)]); poly('#3C5361', [at(-1.36, -1.5, 0.12), at(1.36, -1.5, 0.12), at(1.36, -1.44, 0.12), at(-1.36, -1.44, 0.12)]); }
+    if (f(3)) {
+      box(-1.36, -2.36, -0.1, -1.74, 0.12, 0.12 + 0.62 * f(3), '#A3352A');
+      if (f(3) === 1) { panes('#3A2418', [[-1.2, -1.74, 0.26, 0.12, 0.52], [-0.8, -1.74, 0.26, 0.12, 0.52], [-0.4, -1.74, 0.18, 0.12, 0.52]]); gable(-1.42, -2.42, -0.04, -1.66, 0.74, 1.12, INK, '#A3352A'); }
+    }
+    if (f(1)) { for (n = 0; n < 14 * f(1); n++) box(-1.4 + n * 0.2, -1.66, -1.22 + n * 0.2, -1.4, 0.12, 0.2, n % 2 ? '#D6962F' : GOLD); if (f(1) === 1) [[0.1, '#C9602B'], [0.32, '#7CC0BE'], [1.1, GOLD]].forEach(function (b) { box(b[0], -2.2, b[0] + 0.18, -1.9, 0.12, 0.34, b[1]); }); }
+    if (f(2)) {
+      var h = 0.2 + 1.7 * f(2); [[0.5, -2.1], [0.9, -2.1], [0.5, -1.62], [0.9, -1.62]].forEach(function (c) { box(c[0], c[1], c[0] + 0.07, c[1] + 0.07, 0.12, h, '#C9602B'); });
+      if (f(2) === 1) { box(0.46, -2.3, 1.02, -1.5, 1.9, 2.04, '#C9602B'); box(0.66, -1.5, 0.8, -0.66, 1.92, 2.02, '#C9602B'); box(0.6, -2.0, 0.88, -1.72, 2.04, 2.3, INK); p = at(0.73, -1.0, 1.92); lines(INK, 1.5, [[p[0], p[1], p[0], p[1] + 20]]); shape(GOLD, [p[0] - 5, p[1] + 20, p[0] + 5, p[1] + 20, p[0] + 5, p[1] + 27, p[0] - 5, p[1] + 27]); }
+    }
+    if (f(4)) {
+      var x = -1.2 - (1 - f(4)) * 0.1;
+      poly(INK, [at(x, -1.24, 0.42), at(x + 1.75, -1.24, 0.42), at(x + 2.1, -1.0, 0.5), at(x + 1.75, -0.76, 0.42), at(x + 1.62, -0.78, 0.13), at(x + 0.08, -0.78, 0.13), at(x, -0.76, 0.42)]);
+      poly('#C98952', [at(x, -1.24, 0.43), at(x + 1.75, -1.24, 0.43), at(x + 2.1, -1.0, 0.51), at(x + 1.75, -0.76, 0.43), at(x, -0.76, 0.43)]);
+      box(x + 0.08, -1.18, x + 0.5, -0.82, 0.43, 0.86, CREAM); row('#7CC0BE', -0.82, x + 0.12, 3, 0.12, 0.08, 0.6, 0.76); box(x + 0.2, -1.08, x + 0.36, -0.92, 0.86, 1.2, '#A3352A');
+      [[0.62, '#7CC0BE'], [0.92, GOLD], [1.22, '#C9602B']].forEach(function (b, i) { box(x + b[0], -1.16, x + b[0] + 0.26, -0.84, 0.43, i === 1 ? 0.8 : 0.64, b[1]); });
+    }
+  }
+  var GRANDS = { railway: railway, resort: resort, harbor: harbor };
   var PROJECTS = {
     clocktower: clocktower, greenhouse: greenhouse, monument: monument,
     observatory: observatory, lighthouse: lighthouse, watertower: watertower, station: station, townhall: townhall, lodge: lodge, mast: mast, cableway: cableway, market: market, windmill: windmill, wheel: wheel
@@ -572,7 +654,7 @@ window.SUPPLY_DRAW = (function () {
       l.away = 0;
       if (l.rev !== rev || !l.key) { // Kept for each one, as some are out of sight when things change.
         l.rev = rev;
-        var p = plot(s, i), key = s.region.id + s.tile() + '/' + sharp + '/' + s.W + '/' + Object.keys(s.gravel).join();
+        var p = plot(s, i), key = s.region.id + s.tile() + '/' + sharp + '/' + s.W + '/' + Object.keys(s.gravel).join() + '/' + s.own.map(function (o) { return o.id + (o.done ? 'd' : ''); }).join();
         for (var y = p[1] - 1; y <= p[3]; y++) if (y >= 0 && y < s.H) key += s.links.slice((y * s.W + Math.max(0, p[0] - 1)) * 4, (y * s.W + Math.min(s.W, p[2] + 1)) * 4).join('');
         if (key !== l.key) { l.key = key; ground(s, i, l.canvas, b); }
       }
@@ -613,7 +695,7 @@ window.SUPPLY_DRAW = (function () {
         c = cells[n];
         if (s.locked(c)) continue;
         var x = c % N, y = (c / N) | 0, g = s.ground[c], right = x === N - 1 || s.locked(c + 1), under = y === M - 1 || s.locked(c + N);
-        ctx.fillStyle = g === '~' || s.decks[c] ? look.water : look.ground[(x + y) % 2];
+        ctx.fillStyle = g === '~' || g === 'x' || s.decks[c] ? look.water : look.ground[(x + y) % 2];
         ctx.fillRect(x - 0.01, y - 0.01, right ? 1.01 : 1.02, under ? 1.01 : 1.02);
       }
       // Mud, in overlapping blots so that a patch has no corners.
@@ -626,10 +708,11 @@ window.SUPPLY_DRAW = (function () {
       // The bank, on every side of the land that meets water.
       var shore = look.shore || 0.09;
       ctx.fillStyle = look.bank;
-      for (n = 0; n < cells.length; n++) if ((c = cells[n]) >= 0 && s.ground[c] !== '~' && !s.decks[c] && !s.locked(c)) for (var e = 0; e < 4; e++) {
+      for (n = 0; n < cells.length; n++) if ((c = cells[n]) >= 0 && s.ground[c] !== '~' && s.ground[c] !== 'x' && !s.decks[c] && !s.locked(c)) for (var e = 0; e < 4; e++) {
         var by = s.next(c, e), bx = c % N, bv = (c / N) | 0;
-        if (by >= 0 && !s.locked(by) && (s.ground[by] === '~' || s.decks[by])) ctx.fillRect(e ? bx : bx + 1 - shore, e === 1 ? bv + 1 - shore : bv, e % 2 ? 1 : shore, e % 2 ? shore : 1);
+        if (by >= 0 && !s.locked(by) && (s.ground[by] === '~' || s.ground[by] === 'x' || s.decks[by])) ctx.fillRect(e ? bx : bx + 1 - shore, e === 1 ? bv + 1 - shore : bv, e % 2 ? 1 : shore, e % 2 ? shore : 1);
       }
+      for (n = 0; n < cells.length; n++) if ((c = cells[n]) >= 0 && s.ground[c] === 'g' && !s.locked(c)) { ctx.fillStyle = look.pale; ctx.fillRect(c % N, (c / N) | 0, 1, 1); }
       // Where something will be built later on this land.
       for (n = 0; n < cells.length; n++) if ((c = cells[n]) >= 0 && s.spot(c) === 'site' && !s.buildings[c]) {
         ctx.fillStyle = look.pale; ctx.globalAlpha = 0.55; ctx.fillRect(c % N + 0.06, ((c / N) | 0) + 0.06, 0.88, 0.88); ctx.globalAlpha = 1;
@@ -698,6 +781,20 @@ window.SUPPLY_DRAW = (function () {
     });
   }
 
+  // One cell of a bridge the player built: planks on stone, with steel rails. way is -1 for both ways, or the heading.
+  function span(along, way) {
+    function p(f, w, h) { return along ? project(f, w, h) : project(w, f, h); }
+    function slab(f0, w0, f1, w1, h0, h1, color) { if (along) box(f0, w0, f1, w1, h0, h1, color); else box(w0, f0, w1, f1, h0, h1, color); }
+    var H = 0.18, n;
+    slab(-0.14, -0.4, 0.14, 0.4, -0.22, H - 0.05, '#8FA3AB');
+    for (n = 0; n < 6; n++) slab(-0.5 + n / 6, -0.45, -0.5 + (n + 1) / 6 - 0.012, 0.45, H - 0.05, H, n % 2 ? '#D6962F' : GOLD);
+    [-0.45, 0.42].forEach(function (w) {
+      [-0.3, 0.3].forEach(function (f) { slab(f - 0.02, w, f + 0.02, w + 0.03, H, H + 0.17, '#6F8894'); });
+      var a = p(-0.5, w + 0.015, H + 0.17), b = p(0.5, w + 0.015, H + 0.17); lines('#6F8894', 2, [[a[0], a[1], b[0], b[1]]]);
+    });
+    if (way >= 0) [-0.2, 0.2].forEach(function (w) { var k = way < 2 ? 1 : -1, a = p(-0.1 * k, w - 0.1, H), b = p(0.12 * k, w, H), c = p(-0.1 * k, w + 0.1, H); poly(INK, [a, b, c]); });
+  }
+
   // ---------- Signs over the map ----------
 
   function bubble(x, y, r, color, rim) {
@@ -753,8 +850,13 @@ window.SUPPLY_DRAW = (function () {
     var lit = null;
     s.region.tiles.forEach(function (t, i) {
       if (i > s.tile()) return;
-      if (!near(project(s.sites[i] % N, (s.sites[i] / N) | 0), 190)) return;
+      if (!near(project(s.sites[i] % N, (s.sites[i] / N) | 0), 260)) return;
       var x = s.sites[i] % N, y = (s.sites[i] / N) | 0, mark = Math.round(o.built[i] * 28) / 28, tower = PROJECTS[t.project];
+      if (GRANDS[t.project]) {
+        add(x + y - 0.7, function () { var p = project(x + 0.5, y + 0.5); ctx.save(); ctx.translate(p[0], p[1]); if (mark) sprite(t.project + mark, 142, 175, 24, function () { outlined(function () { GRANDS[t.project](mark); }); }); ctx.restore(); });
+        if (i === s.tile()) add(x + y + 1, function () { put(s.sites[i], 'depot', function () { ART.crossing(); }); });
+        return;
+      }
       add(tower ? x + y + 1 : t.down ? x + y + 1.1 : x + y - 0.5, function () {
         var p = project(x + 0.5, y + 0.5); ctx.save(); ctx.translate(p[0], p[1]);
         if (tower) sprite(t.project + mark, 50, 125, 40, function () { outlined(function () { tower(mark); }); });
@@ -763,11 +865,19 @@ window.SUPPLY_DRAW = (function () {
       });
       if (tower === lighthouse && mark === 4) lit = project(x + 0.5, y + 0.5, 2.22);
     });
+    s.own.forEach(function (o) {
+      if (!o.done) return;
+      o.cells.slice(1, -1).forEach(function (c) {
+        var x = c % N, y = (c / N) | 0, p = project(x + 0.5, y + 0.5), along = o.d % 2 === 0, way = s.oneway(c, o.d) ? s.link(c, o.d) === 1 ? o.d : (o.d + 2) % 4 : -1;
+        if (near(p, 60)) add(x + y + 0.5, function () { ctx.save(); ctx.translate(p[0], p[1]); sprite('span' + along + way, 48, 40, 34, function () { outlined(function () { span(along, way); }, 1.2); }); ctx.restore(); });
+      });
+    });
     Object.keys(s.over).forEach(function (c) { var x = c % N, y = (c / N) | 0; add(x + y + 1, function () { var p = project(x + 0.5, y + 0.5); ctx.save(); ctx.translate(p[0], p[1]); overpass(s, +c); ctx.restore(); }); });
     o.trucks.forEach(function (t) {
       if (!near(project(t.u, t.v), 40)) return;
       var h = t.h || 0, d = t.d || t.u + t.v, c = (t.v | 0) * N + (t.u | 0), top = s.over[c];
-      if (s.decks[c]) { var on = s.decks[c] - 1, pier = s.sites[on] % N + ((s.sites[on] / N) | 0); h = 0.18; d = pier + (s.region.tiles[on].down ? 1.15 : -0.45) + (t.v % N) * 0.001; }
+      if (s.decks[c] === -1) { h = 0.18; d = c % N + ((c / N) | 0) + 0.55 + (t.u % 1 + t.v % 1) * 0.2; }
+      else if (s.decks[c]) { var on = s.decks[c] - 1, pier = s.sites[on] % N + ((s.sites[on] / N) | 0); h = 0.18; d = pier + (s.region.tiles[on].down ? 1.15 : -0.45) + (t.v % N) * 0.001; }
       if (top) {
         var fu = t.u % 1 - 0.5, fv = t.v % 1 - 0.5, alongX = Math.abs(Math.cos(t.angle)) > 0.7, mid = c % N + ((c / N) | 0) + 1;
         if (alongX === (top === 1)) { h = hump(alongX ? fu : fv); d = mid + 0.05 + (fu + fv) * 0.1; }

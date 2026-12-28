@@ -30,10 +30,11 @@ window.HOT_CREW = (function () {
   }
 
   // What the host decides during a stage: the road, what's been knocked over, and who is home or gone
+  // Side-by-sides aren't sent: they come back after a moment, so each device knocks over its own
   function pack(s) {
     return {
       front: Math.round(s.front * 100) / 100, rush: Math.round(s.rush * 100) / 100, falls: s.falls.map(function (f) { return Math.round(f.open * 100) / 100; }),
-      gone: s.things.filter(function (o) { return o.gone; }).map(function (o) { return (o.i + 1) * (o.way < 0 ? -1 : 1); }), racers: s.trucks.map(function (t) { return [t.home, t.out]; }), order: s.over ? s.order : null
+      gone: s.things.filter(function (o) { return o.gone && o.what !== 'utv'; }).map(function (o) { return (o.i + 1) * (o.way < 0 ? -1 : 1); }), racers: s.trucks.map(function (t) { return [t.home, t.out]; }), order: s.over ? s.order : null
     };
   }
   function gone(s, v, old) {

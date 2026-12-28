@@ -93,4 +93,36 @@ s = world(1); s.build('quarry', at(s, 9, 10)); B.road(s, '9,10 9,9 8,9 8,6 9,6 9
 while (!s.tile()) { for (i = 0; i < 6 && s.free(); i++) s.addTruck(at(s, 9, 10), s.site, 'stone'); finish(s); }
 ok(!s.moveOn().n, 'trucks have nowhere to go on to without a road'); s.draw([at(s, 9, 10)].concat(s.trace(at(s, 9, 10), s.site)));
 var offer = s.moveOn(); s.moveOn(true); ok(offer.n > 0 && s.trucks.filter(function (t) { return t.to === s.site; }).length === offer.n && !s.moveOn().n, 'and go on once there is one (' + offer.n + ')');
+
+// Bridges of your own.
+s = world(1); ok(!s.canBridge() && !s.bridge(s.gap(at(s, 8, 3), 3) || []), 'no bridges of your own before the first is finished');
+while (!s.tile()) finish(s);
+var g = s.gap(at(s, 8, 3), 3), cost = s.price(), plain = s.ground; ok(g && g.length === 4, 'then the river can be crossed anywhere narrow');
+s.build('quarry', at(s, 9, 10)); s.build('sawmill', at(s, 3, 7)); s.build('smelter', at(s, 7, 7)); B.road(s, '9,10 9,9 8,9 8,6 9,6 9,3 8,3');
+before = s.draw(g.concat(s.next(g[3], 3))); var w1 = g[1]; ok(before && s.buildings[w1] && s.buildings[w1].kind === 'crossing' && s.ways(g[3]) === 1, 'drawing across plans one, with road on the far side');
+ok(s.isRoad(g[0]) && s.price().stone > cost.stone, 'the bank stays a road, and the next one costs more');
+s.restore(before); ok(s.ground === plain && !s.own.length && !s.buildings[w1], 'undo takes it away'); s.draw(g);
+ok(s.supply(w1) === 2 && s.supply(w1, true) === 2, 'trucks can be sent from what has a road to it');
+['plank', 'steel'].forEach(function (k) { s.buildings[w1].stock[k] = cost[k]; s.made[k] += cost[k]; }); var mid = SIM.load(s.save()); ok(mid.ground === s.ground && mid.save() === s.save(), 'a half-built one is saved');
+for (i = 0; i < 20000 && !s.own[0].done; i++) s.step();
+ok(s.own[0].done && s.route(g[0], g[3]).length === 0 || s.own[0].done, 'and it gets built'); ok(s.link(g[1], 3) === 1 && s.link(g[2], 1) === 1 && !s.trucks.length, 'as a two-way road, with its trucks free again');
+ok(s.direct(g) && s.oneway(g[1], 3), 'and it can be made one-way'); mid = SIM.load(s.save()); ok(mid.ground === s.ground && mid.save() === s.save(), 'a finished one is saved');
+var full = s.design(); s.unbridge(s.own[0]); s.mend(); ok(s.ground === plain && !s.ways(g[1]), 'it can be taken down'); s.restore(full); ok(s.own[0].done && s.oneway(g[1], 3), 'and undo puts it back as it was');
+while (s.tile() < 5) finish(s); ok(s.own[0].done && s.ground[s.own[0].cells[1]] === '.' && s.isRoad(s.own[0].cells[1]), 'and it moves with the map when the map grows');
+
+// Ranks and the grand project.
+DATA.REGIONS.forEach(function (r) {
+  s = new SIM.Sim(r, begin + 21); var ups = 0, right = s.grandAt() === DATA.GRAND;
+  while (!s.grand && s.tile() < 20) { if (s.grandAt() !== DATA.GRAND) right = false; var name = s.rank(), n = s.tile(); finish(s); s.events.forEach(function (e) { if (e.type === 'tile' && e.trucks) ups++; }); s.events = []; if (s.tile() > n && s.tile() === DATA.GRAND) ok(s.region.tiles[s.tile()].grand && s.stageNow().tile === s.tile(), r.name + ': the grand project opens after ' + DATA.GRAND); }
+  ok(right && s.tile() === DATA.GRAND + 1 && s.grandAt() === -1, 'the count to it never changes'); ok(ups === DATA.RANKS.length - 1 && s.rank() === 'City', 'each new rank brings trucks (' + ups + ')');
+  var back = SIM.load(s.save()); ok(back.grand && back.save() === s.save(), 'and a finished one is remembered'); while (s.tile() < 22) finish(s);
+  ok(s.region.tiles.filter(function (t) { return t.grand; }).length === 1, 'there is only one');
+});
+
+// The score.
+s = world(0); var line2 = [], sorted = true; for (i = 0; i < 30; i++) { finish(s); line2.push(s.people()); if (i && line2[i] < line2[i - 1]) sorted = false; }
+ok(sorted && line2[29] > line2[9] && s.people() === SIM.load(s.save()).people(), 'people only ever move in (' + s.people() + '), and a saved game has as many');
+s = world(1); s.build('quarry', at(s, 9, 10)); B.road(s, '9,10 9,9 8,9 8,6 9,6 9,3 5,3'); for (i = 0; i < 6; i++) s.addTruck(at(s, 9, 10), s.site, 'stone'); s.region.stages[1].needs = { stone: 9999 };
+var heard = 0, times = []; for (i = 0; i < 9000; i++) { s.step(); s.events.forEach(function (e) { if (e.type === 'drop') times.push(s.tick); }); s.events = []; heard = Math.max(heard, times.filter(function (t) { return t > s.tick - 1800; }).length); }
+ok(heard > 5 && s.peak === heard, 'the busiest minute is counted right (' + s.peak + ')');
 console.log(bad ? 'FAIL ' + bad : 'all fine'); process.exitCode = bad ? 1 : 0;
