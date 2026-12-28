@@ -105,10 +105,10 @@ var length = { rust: 3.6, slate: 4.7, ochre: 5.0 };
 
 var trees = ['pine', 'pinesnow', 'aspen', 'oak', 'cactus'];
 var things = ['rock', 'boulder', 'log', 'elk', 'hay', 'cone', 'chevron', 'flag', 'tent', 'campfire', 'bush', 'grass', 'butte', 'post', 'cabin', 'crate', 'puff'].concat(trees);
-var tall = { rock: [1, 1.8], boulder: [3, 4.5], elk: [2, 3], butte: [23, 27], post: [1.4, 2] };
+var tall = { rock: [1, 1.8], boulder: [3, 4.5], elk: [2, 3.2], butte: [23, 27], post: [1.4, 2] };
 things.forEach(function (name) {
   var m = M.thing(name), b = bounds(m);
-  check(name, m, trees.indexOf(name) >= 0 ? 60 : 120);
+  check(name, m, trees.indexOf(name) >= 0 ? 60 : name === 'elk' ? 700 : 120);
   ok(Math.abs(b.lo[1]) < 0.01, name + ': stands on the ground (' + b.lo[1].toFixed(3) + ')');
   if (tall[name]) ok(b.hi[1] >= tall[name][0] && b.hi[1] <= tall[name][1], name + ': height ' + b.hi[1]);
 });

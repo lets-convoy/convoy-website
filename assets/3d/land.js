@@ -123,6 +123,13 @@ window.CONVOY_LAND = (function () {
     }
     var least = [1e9, 1e9], most = [-1e9, -1e9], low = 1e9; pts.forEach(function (p) { least[0] = Math.min(least[0], p.x); most[0] = Math.max(most[0], p.x); least[1] = Math.min(least[1], p.z); most[1] = Math.max(most[1], p.z); low = Math.min(low, p.y); });
     function at(a, b) { var k = a + ',' + b; if (k in gx) return gx[k]; return (gx[k] = height(a * CELL, b * CELL)); }
+    // For something standing on the ground: how high it is as drawn, flat triangles and all, how far past the road's edge, the nearest
+    // point of the road, and whether it's over a river, a gorge or ice
+    function floor(x, z) {
+      var a = Math.floor(x / CELL), b = Math.floor(z / CELL), P = at(a, b), Q = at(a + 1, b), R = at(a + 1, b + 1), S = at(a, b + 1), u = x / CELL - a, w = z / CELL - b, o = ground(x, z); if (!P || !Q || !R || !S || !o) return null;
+      var h = (a + b) % 2 ? u + w > 1 ? R.h + (S.h - R.h) * (1 - u) + (Q.h - R.h) * (1 - w) : P.h + (Q.h - P.h) * u + (S.h - P.h) * w : u > w ? P.h + (Q.h - P.h) * u + (R.h - Q.h) * w : P.h + (R.h - S.h) * u + (S.h - P.h) * w;
+      return { h: h, out: o.far - o.near.w, x: o.near.x, z: o.near.z, wet: o.far - o.near.w > 3 && (o.d === 0 || !!o.lake) };
+    }
     var tiles = {}, x0 = Math.floor((least[0] - REACH) / CELL), x1 = Math.ceil((most[0] + REACH) / CELL), z0 = Math.floor((least[1] - REACH) / CELL), z1 = Math.ceil((most[1] + REACH) / CELL), per = TILE / CELL;
     function tile(x, z) { var k = Math.floor(x / TILE) + ',' + Math.floor(z / TILE); return tiles[k] || (tiles[k] = { x: (Math.floor(x / TILE) + 0.5) * TILE, z: (Math.floor(z / TILE) + 0.5) * TILE, y: 0, v: ground0(), c: [], put: [], small: [] }); }
     function ground0() { var v = []; v.stuff = SOIL; v.e = []; v.two = []; return v; }
@@ -421,7 +428,7 @@ window.CONVOY_LAND = (function () {
     }
 
     var above = sky(L, stage); if (L.air) above.air = weather(L.air, road);
-    return { look: L, items: items, foam: foam, gorges: gorges, deep: DEEP, slab: slab, slabs: slabs, shard: shard, shards: shards, hole: hole, holes: holes, sky: above, low: low, glow: GLOW, thing: thing, height: function (x, z) { return height(x, z).h; } };
+    return { look: L, items: items, foam: foam, gorges: gorges, deep: DEEP, slab: slab, slabs: slabs, shard: shard, shards: shards, hole: hole, holes: holes, sky: above, low: low, glow: GLOW, thing: thing, height: function (x, z) { return height(x, z).h; }, floor: floor };
   }
 
   // A thin post with a reflector toward drivers

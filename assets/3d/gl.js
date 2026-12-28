@@ -266,7 +266,7 @@ window.CONVOY_GL = (function () {
   // Triangles and their colors, for flat(). list: [[x, y, z, hex] x3, ...]
   function paint(list) { var f = new Float32Array(list.length * 6); list.forEach(function (p, i) { var c = rgb(p[3]); f.set([p[0], p[1], p[2], c[0] / 255, c[1] / 255, c[2] / 255], i * 6); }); return { data: f, count: list.length }; }
   // One picture for every canvas on the page, fetched the first time one is made
-  var HERE = document.currentScript && document.currentScript.src, picture = null;
+  var HERE = typeof document !== 'undefined' && document.currentScript && document.currentScript.src, picture = null;
   function load(R, size) {
     if (!HERE || !/^http/.test(HERE)) return;
     if (!picture) { picture = new Image(); picture.src = new URL('textures/ground.webp?v=1', HERE).href; }
