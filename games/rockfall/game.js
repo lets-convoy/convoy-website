@@ -23,7 +23,7 @@
   var memory = {};
   function load(k, or) { if (k in memory) return memory[k]; try { var v = JSON.parse(localStorage.getItem('rockfall-' + k)); if (v !== null) return (memory[k] = v); } catch (e) {} return or; }
   function save(k, v) { memory[k] = v; try { localStorage.setItem('rockfall-' + k, JSON.stringify(v)); } catch (e) {} }
-  function best(id) { var d = DAILY.dateOf(id); return d ? kept(d).best : +load('best-' + id, 0) || 0; }
+  function best(id) { var d = DAILY.dateOf(id); return d ? kept(d).best : +load('best2-' + id, 0) || 0; }
   function mapNo(id) { return DAILY.dateOf(id) ? SIM.ORDER.length + 1 : SIM.ORDER.indexOf(id) + 1; }
   function guest() { return !!net && !room.hosting; }
 
@@ -93,7 +93,7 @@
   function mine() { return !net || net.show === net.me; }
   function rolling() { return mine() ? 'Your turn' : 'Watching ' + NAMES[net.show]; }
   // The high score table takes the run that's about to be rolled here. A day's mountain waits for the let go, so looking costs no try
-  function record() { var sim = s; if (DAILY.dateOf(map)) END.start(); else END.start({ board: 'rockfall-' + map, read: function () { return sim.score; } }); }
+  function record() { var sim = s; if (DAILY.dateOf(map)) END.start(); else END.start({ board: 'rockfall-2-' + map, read: function () { return sim.score; } }); }
   // Today's boulder is away: that's one of the tries
   function spend() {
     var date = DAILY.dateOf(map), sim = s; if (!date || !counts()) return;
@@ -172,7 +172,7 @@
   // A run is over: the score is in, and whoever's next gets the mountain
   function finish() {
     var got = { score: s.score, wrecked: s.wrecked, total: s.total, combo: s.best }, hits = s.hits, was = best(map), record = got.score > was && (many === 1 || !!net), date = DAILY.dateOf(map);
-    if (record) { if (date) keep(date, { best: got.score }); else save('best-' + map, got.score); }
+    if (record) { if (date) keep(date, { best: got.score }); else save('best2-' + map, got.score); }
     stats('end', 'won', { wrecked: Math.min(10, Math.floor(got.wrecked / s.total * 10)) * 10 }); SOUND.done(); SOUND.quiet(); release(); overAt = performance.now();
     var note = 'You caught ' + hits + ' of ' + s.crossings + ' groups and wrecked ' + got.wrecked + ' of ' + got.total + ' side by sides.' + (s.found ? ' You found their hidden camp.' : '');
     if (net) { net.got = got; net.record = record; net.scores[net.me] = { score: got.score, wrecked: got.wrecked, done: true }; say('You got ' + money(got.score), 4); }
