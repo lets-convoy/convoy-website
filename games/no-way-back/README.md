@@ -40,6 +40,19 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - Rivals boost too, and overheat like you do. Fire out of the exhausts shows who's boosting. On the real trails (`keen` in `stages.js`) they also boost out of bends and up hills, because there are few long straights
 - Rivals ease off a little when they're ahead of you, and try a little harder when they're behind
 
+### Towers, thin ice, forks and dust
+
+These are in The Old Diggings and Thin Ice, and any stage can ask for them. The top of `stages.js` says how.
+
+- **Mine towers** come down across the road as the first truck gets near, and always leave a gap at one side. Drive into one and you roll
+- **Thin ice** is a dark patch over half the road. It cracks under the first truck to reach it, gives way about a second later, and stays open. The leader gets across, and whoever follows on that side doesn't
+- **Forks** put an island in the road. One side is shorter, but narrow and twisty. The sign shows which
+- **Packed tracks** are a line of pressed snow or sand, faster than the loose stuff beside it
+- **Dust** hangs behind every truck, so following close means driving blind. The computer's drivers pull out to one side of it
+- **Flags** stand on a crest that hides a hole in the road, on the side that's still there
+
+The numbers are `TRAPS` in `sim.js`, and the drawing is `look/hazards.js`. Online, the host decides when each one goes.
+
 ## Weather
 
 It only falls on mountain stages.
@@ -76,6 +89,8 @@ There is no chance in the rules. The same driving always gives the same race.
 | The San Juans | Imogene Pass, Engineer Pass, Ophir Pass, Black Bear Pass | Real passes in Colorado, mostly downhill, in sun, cloud, dark and snow |
 | Snow Line | Slate River, Red Cone, Hagerman Pass | Real Colorado roads: aspens and rivers, then deep snow, then a blizzard |
 | Granite and Sand | Medano Creek, Rubicon Springs, Dusy Ershim | Real trails: creek and sand by the dunes, a climb in fog, and the Sierra at night |
+| The Old Diggings | Quiet Canary Gulch, Argument Junction, Eat My Dust | Mine towers that fall across the road, a road that splits in two, and dust you can’t see through |
+| Thin Ice | Second Gear Snowfield, Don’t Stop Lake, Breakup Season | One packed track through deep snow, ice that breaks, and flags on blind crests |
 | The Scenic Route | Sunday Drive, Left at the Fork, The Short Cut | It has a secret. See below |
 
 Canyon Country, The San Juans, Snow Line, and Granite and Sand follow the real trails, bend for bend, from public survey maps. [`track-credits.md`](../../track-credits.md) says where they come from and what we changed. Their `id`s end in `-trail`, and the campaign's start with `camp-`. The older stages that used those names were made up, and have new names but the same `id`s and score tables.
@@ -243,6 +258,7 @@ Recordings come from `../../assets/sounds.js` (sources in `../../assets/sounds-c
 | `gl.js` | `HOT_GL` | The renderer: poster colors, shadows, layered haze, outlines and truck finishes |
 | `props.js` | `HOT_PROPS` | More rocks, in any color: `get(name, { rock, top })`. Without it, the scenery has only the plain boulder. Also people and things for the roadside: `fan`, `fanup`, `chair`, `canopy`, `camper`, `tires` and `flagstand`, with their own `jacket`, `cap`, `cloth` or `paint`. `crowd()` in No Way Back's `draw.js` shows how to find room for them. Trees (`pineslim`, `pineold`, `aspentall`, `aspenpair`, `oakwide`, `oakwind`, `snag`, `fallen`), landmarks (`headframe`, `lookout`, `stonearch`, `lavaspire`, `ruin`) and the start `gate`. Not used yet: `minetower`, `mineshed`, `forksign`, `puffsmall`, `puff`, `puffbig`, `floe1` to `floe4`, `icecracks` |
 | `elk.js` | `HOT_ELK` | The elk's legs and how it walks, trots and stands on the ground under it |
+| `hazards.js` | `HOT_HAZARDS` | Falling towers, thin ice, forks, packed tracks and dust |
 | `land.js` | `HOT_LAND` | The country around a road, in any of its `LOOKS`: hills, dunes, canyon, snow, frozen lake, volcano and more |
 
 - **A picture inside a picture**, such as a mirror or a screen: `R.through(pane, see, x, y, w, h, color)` makes everything drawn next show only inside the pane, whatever its shape or tilt, until `R.whole()`. `HOT_MODELS.rearview(w, h, rim, up)` makes a mirror and its pane.
