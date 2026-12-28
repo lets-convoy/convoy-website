@@ -33,6 +33,12 @@ window.CONVOY_DRIVE = (function () {
     scree: { speed: 0.92, grip: 0.74 }, powder: { speed: 0.66, grip: 0.62 }, deep: { speed: 0.6, grip: 0.62, cool: 0.4 }
   };
 
+  // How worn the road is, on top of what it's made of. slip: how much grip is lost at 30 metres a second, because the wheels are hardly touching. drag: of its speed.
+  // shake: how much it rattles the truck, for whoever draws it. `soft` trucks mind it less
+  var FACES = { cracked: { slip: 0.06, drag: 0, shake: 0.35 }, washboard: { slip: 0.24, drag: 0.02, shake: 0.8 }, ruts: { slip: 0.12, drag: 0.05, shake: 0.6 }, stones: { slip: 0.18, drag: 0.05, shake: 1 }, ledges: { slip: 0.04, drag: 0, shake: 0.3 } };
+  // The share of its grip a truck keeps at s, going v
+  function hold(r, s, v, K) { var f = FACES[r.worn(s)]; return f ? 1 - f.slip * Math.min(1.2, v / 30) * (1.2 - K.soft * 0.45) : 1; }
+
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   function truck(kind, about) {
@@ -63,6 +69,7 @@ window.CONVOY_DRIVE = (function () {
     if (t.down > 0) { t.down -= dt * K.tough; t.v *= 0.97; t.heat = Math.max(0, t.heat - REST * dt); if (t.down <= 0) sim.right(t); return false; }
 
     var k = r.get('k', t.s), w = r.get('w', t.s), name = Math.abs(t.x) > w + 0.3 ? 'rough' : r.ground(t.s, t.x), gr = GROUNDS[name] || GROUNDS.gravel, grade = r.get('g', t.s);
+    var face = Math.abs(t.x) > w ? null : FACES[r.worn(t.s)]; if (face) gr = { speed: gr.speed * (1 - face.drag * (1.2 - K.soft * 0.45)), grip: gr.grip * hold(r, t.s, t.v, K), cool: gr.cool };
     if (name !== t.ground) { if ((name === 'water' || name === 'deep') && t.ground !== 'water' && t.ground !== 'deep' && !t.air) sim.tell('splash', { truck: t.i }); t.ground = name; }
     var climb = r.haul; bog(sim, t, input, name, dt);
     t.push = !!input.push && go && !t.boil && !t.home; t.gas = !!(input.gas || t.push || t.kick) && go; t.brake = !!input.brake || !go;
@@ -90,10 +97,10 @@ window.CONVOY_DRIVE = (function () {
     t.v = Math.max(0, t.v); if (t.stuck) t.v = Math.min(t.v, 0.5);
 
     // The truck points one way and goes another. How well the tires hold decides how soon the two agree.
-    var hold = K.grip * gr.grip * (t.air > 0 ? 0 : 1), most = Math.min(K.turn, hold * (t.brake && t.v > 9 ? 1.75 : 1.3) / Math.max(4, t.v)) * Math.min(1, t.v / 5);
+    var held = K.grip * gr.grip * (t.air > 0 ? 0 : 1), most = Math.min(K.turn, held * (t.brake && t.v > 9 ? 1.75 : 1.3) / Math.max(4, t.v)) * Math.min(1, t.v / 5);
     var slip = t.head - t.course, along = t.v * Math.cos(t.course) / Math.max(0.35, 1 - k * t.x);
     t.head += (t.steer * most - slip * (Math.abs(t.steer) > 0.1 ? 0.6 : 3) * (t.air > 0 ? 0 : 1)) * dt - k * along * dt;
-    var side = hold / Math.max(3, t.v); t.course += clamp(slip * K.bite, -side, side) * dt - k * along * dt;
+    var side = held / Math.max(3, t.v); t.course += clamp(slip * K.bite, -side, side) * dt - k * along * dt;
     if (t.air <= 0) t.v -= t.v * Math.min(0.9, slip * slip * 1.6) * dt;
     t.slip = slip; t.head = clamp(t.head, -1.5, 1.5); t.course = clamp(t.course, -1.4, 1.4);
     if (go || t.v > 0) { t.s += along * dt; t.x += t.v * Math.sin(t.course) * dt; if (t.air <= 0 && !t.stuck) t.x += r.get('flow', t.s) * dt; }
@@ -114,5 +121,5 @@ window.CONVOY_DRIVE = (function () {
     else { t.vy = down; t.y = h; }
     return true;
   }
-  return { STEP: STEP, G: G, TRUCKS: TRUCKS, GROUNDS: GROUNDS, WALL: WALL, REST: REST, TOW: TOW, BOIL: BOIL, RIVER: RIVER, truck: truck, move: move, shove: shove, kick: kick, clamp: clamp };
+  return { STEP: STEP, G: G, TRUCKS: TRUCKS, GROUNDS: GROUNDS, FACES: FACES, hold: hold, WALL: WALL, REST: REST, TOW: TOW, BOIL: BOIL, RIVER: RIVER, truck: truck, move: move, shove: shove, kick: kick, clamp: clamp };
 })();

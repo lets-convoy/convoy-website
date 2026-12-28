@@ -109,7 +109,8 @@ window.HOT_STAGES = (function () {
 
   // The newer circuits are proper mountains: `haul` makes hills pull. Their rocks and falls are laid out by `strew`.
   function R(len, half, flow, climb) { return S(len, climb || 0, { on: 'river', half: half, flow: flow }); } // a river, deep on one half, that pushes you sideways
-  function more(id, name, about, look, o, road) { var st = { id: id, name: name, about: about, look: look, things: [], falls: [], haul: 1.9, sharp: 4, road: road }; Object.keys(o).forEach(function (k) { st[k] = o[k]; }); stages.push(strew(st)); }
+  function make(id, name, about, look, o, road) { var st = { id: id, name: name, about: about, look: look, things: [], falls: [], haul: 1.9, sharp: 4, road: road }; Object.keys(o).forEach(function (k) { st[k] = o[k]; }); return strew(st); }
+  function more(id, name, about, look, o, road) { stages.push(make(id, name, about, look, o, road)); }
 
   // ---------- High Country: up over the tundra, along the shelf, and straight down the other side ----------
   more('imogene', 'Nosebleed Notch', 'Straight up. Get a run at it.', 'alpine', { calm: 0.91, bare: [1938], crumble: 14, litter: ['rock', 'rock', 'log'], fallen: 5, elk: 1 }, [
@@ -307,9 +308,11 @@ window.HOT_STAGES = (function () {
       var o = p[3] || {}, R = p[1] ? p[0] * 135 / Math.abs(p[1]) / Math.PI : 999, near = [-2, -1, 1].some(function (d) { var q = st.road[i + d]; return q && q[3] && (q[3].gap || q[3].on === 'river' && d !== -2); });
       spans.push({ grade: (p[2] || 0) / p[0], from: from, to: from + p[0], fall: R > 80 && p[2] / p[0] > -0.24 && !o.bridge && !o.lip && !o.gap && !near && o.on !== 'river' && o.on !== 'ice' && !o.half, clear: !(R < 50 || o.bridge || o.lip || o.gap || near || o.on === 'river' || o.half) }); from += p[0];
     });
+    // A truck coming off a ledge has its wheels in the air, so nothing else to dodge there
+    function steps(a, b, room) { return (st.faces || []).some(function (f) { return f[2] === 'ledges' && b > f[0] * len && a < f[1] * len + room; }); }
     // Just past a crest nobody can see what's coming, and a truck may well be in the air
     function blind(m) { return spans.some(function (p, i) { return i && spans[i - 1].grade - p.grade > 0.15 && m > p.from - 12 && m < p.from + 60; }); }
-    function fits(a, b, what) { return spans.every(function (p) { return p[what] || p.to <= a || p.from >= b; }); }
+    function fits(a, b, what) { return !steps(a, b, what === 'fall' ? 42 : 55) && spans.every(function (p) { return p[what] || p.to <= a || p.from >= b; }); }
     for (i = 0; i < st.fallen; i++) for (var d = 0, want = 230 + (len - 480) * i / (st.fallen - 1 || 1); d < 260; d += 10) {
       var a = [want + d, want - d].filter(function (m) { return m > 170 && m < len - 190 && !blind(m) && (st.bare || []).every(function (b) { return m > b + 40 || m < b - 60; }) && fits(m - 6, m + 32, 'fall') && st.falls.every(function (f) { return Math.abs(f[0] - m) > 200; }); })[0];
       if (a) { a = Math.round(a); st.falls.push([a, side]); side = -side; break; }
@@ -317,10 +320,12 @@ window.HOT_STAGES = (function () {
     st.falls.sort(function (a, b) { return a[0] - b[0]; });
     function free(m) { return !blind(m) && (st.bare || []).every(function (b) { return Math.abs(b - m) > 40; }) && fits(m - 8, m + 8, 'clear') && st.falls.every(function (f) { return m < f[0] - 26 || m > f[0] + 50; }) && st.things.every(function (t) { return Math.abs(t[0] - m) > 60; }); }
     for (i = 0; i < (st.elk || 0); i++) for (d = 0; d < 300; d += 10) if (free(Math.round(len * (0.45 + i * 0.3)) + d)) { st.things.push([Math.round(len * (0.45 + i * 0.3)) + d, 'elk', 0]); break; }
-    for (var m = 250, n = 0; m < len - 90; m += 10) if (free(m)) { st.things.push([m, st.litter[n % st.litter.length], n % 2 ? -0.62 : 0.62]); n++; m += 70; }
+    for (var m = 250, n = 0; st.litter.length && m < len - 90; m += 10) if (free(m)) { st.things.push([m, st.litter[n % st.litter.length], n % 2 ? -0.62 : 0.62]); n++; m += 70; }
+    // `pits`: potholes, about this many metres apart, where the road is plain and nothing else is happening
+    if (st.pits) for (m = 130, n = 0; m < len - 60; m += st.pits + n * 7 % 19, n++) if (fits(m - 6, m + 6, 'clear') && st.things.every(function (t) { return Math.abs(t[0] - m) > 14; }) && st.falls.every(function (f) { return m < f[0] - 12 || m > f[0] + 36; })) st.things.push([m, 'pothole', [-0.3, 0.42, 0.05, -0.55, 0.25][n % 5]]);
     st.things.sort(function (a, b) { return a[0] - b[0]; }); return st;
   }
-  window.HOT_LAY = { strew: strew, posts: posts }; // for daily.js, which makes stages of its own
+  window.HOT_LAY = { strew: strew, posts: posts, make: make, river: R }; // for daily.js and campaign.js, which make stages of their own
   // Each circuit is a race of its own: these stages in this order, with one overall place
   window.HOT_CIRCUITS = [
     { id: 'home-roads', name: 'Home Roads', about: 'Hills, hairpins and fords. The friendly one.', stages: ['cottonwood', 'elephant', 'rubicon'] },

@@ -1,10 +1,10 @@
 // What makes a stage fair, and the scripted players that find out. drive.js uses it for the stages in stages.js, and daily.js for the days ahead.
-// `failed` holds what was wrong. Set `quiet` to say nothing, and `hasty` to stop at the first problem.
+// `failed` holds what was wrong. `want` is where the average player should come, and `easy` is for stages that good steering alone may win. Set `quiet` to say nothing, and `hasty` to stop at the first problem.
 'use strict';
 var path = require('path');
 global.window = global;
 ['../../../assets/3d/road.js', '../../../assets/3d/drive.js', '../sim.js', '../stages.js', '../daily.js'].forEach(function (f) { require(path.join(__dirname, f)); });
-var SIM = window.HOT_SIM, STEP = SIM.STEP, it = module.exports = { failed: [], quiet: false, hasty: false, luck: 0, checkRoad: checkRoad, mountains: mountains, stage: stage, race: race };
+var SIM = window.HOT_SIM, STEP = SIM.STEP, it = module.exports = { failed: [], quiet: false, hasty: false, luck: 0, want: [1.5, 4], easy: false, checkRoad: checkRoad, mountains: mountains, stage: stage, race: race };
 function say(text) { if (!it.quiet) console.log(text); }
 function check(ok, what) { if (ok) return; it.failed.push(what); say('  FAIL ' + what); if (it.hasty) throw it; }
 function random(seed) { return function () { seed = (seed + 0x6D2B79F5) | 0; var t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -107,9 +107,9 @@ function once(st, n) {
   check(alone[0].outs <= 1, st.id + ': the computer loses ' + alone[0].outs + ' trucks to the road by itself');
   best.forEach(function (o, k) { check(o.place <= 2, st.id + ': a good driver in ' + SIM.TRUCKS[k].name + ' came ' + o.place); check(!o.rolls, st.id + ': a good driver rolls'); });
   check(best.filter(function (o) { return o.place === 1; }).length >= 4, st.id + ': a good driver should win in nearly anything');
-  check(mean(av) > 1.5 && mean(av) < 4, st.id + ': the average player comes ' + mean(av).toFixed(1)); check(av.filter(function (o) { return o.gone; }).length <= 1, st.id + ': the average player is caught too often');
+  check(mean(av) > it.want[0] && mean(av) < it.want[1], st.id + ': the average player comes ' + mean(av).toFixed(1)); check(av.filter(function (o) { return o.gone; }).length <= 1, st.id + ': the average player is caught too often');
   check(young.filter(function (o) { return o.gone; }).length <= 3, st.id + ': a newcomer is caught too often'); check(mean(young) > mean(av), st.id + ': a newcomer beats the average player');
   check(av.reduce(function (a, o) { return a + o.passes; }, 0) / av.length >= 3, st.id + ': places hardly change');
   lazy.forEach(function (o, i) { // Way 2 steers like an expert and never brakes, so all it has to do is not win, or at least be slower than people who brake
-    check(o.gone || o.place > (i === 2 ? 1 : 2) || i === 2 && (!n || o.time > best.reduce(function (a, b) { return a + b.time; }, 0) / best.length), st.id + ': lazy way ' + i + ' comes ' + o.place); }); check(lazy[0].gone && lazy[1].gone, st.id + ': no steering gets home');
+    check(o.gone || o.place > (i === 2 ? 1 : 2) || i === 2 && (!n || it.easy || o.time > best.reduce(function (a, b) { return a + b.time; }, 0) / best.length), st.id + ': lazy way ' + i + ' comes ' + o.place); }); check(lazy[0].gone && lazy[1].gone, st.id + ': no steering gets home');
 }
