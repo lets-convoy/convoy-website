@@ -48,6 +48,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     await g.reload(); await until(g, function () { return /back in/.test(document.getElementById('online-title').textContent); }, 'reloading while driving says to wait');
     await h.waitForFunction(function () { return window.BAD_ROAD.peek().state === 'scores'; }, null, { timeout: 30000 }); await h.evaluate(function () { clearInterval(window.HURRY); }); await h.waitForTimeout(700); await h.click('#next');
     await until(g, PICKING, 'and the next round brings you back'); check(/person,person/.test(await state(h)) && (await g.evaluate(function () { return window.BAD_ROAD.peek().game.round; })) === 2, 'in round 2, driving your own truck');
+    await blownUp(h, g);
     var stranger = await device(url + '#join-' + (await h.evaluate(function () { return window.BAD_ROAD.peek().net.code; }))); await until(stranger, function () { return /already started/.test(document.getElementById('online-note').textContent); }, 'strangers still can’t join halfway');
   }
   // A debugger stops the page's scripts, so nothing is sent or answered until it's let go.
@@ -70,6 +71,19 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     await h.click('#pause'); await h.click('#quit');
     await until(g, function () { return /host left/.test(document.getElementById('online-note').textContent); }, 'the host leaves on purpose, and the friend is told', 5000);
     await h.close(); await g.close();
+  }
+  // Someone who came back must number new pieces as the host does, or dynamite misses them on their screen.
+  async function blownUp(h, g) {
+    await h.evaluate(function () { window.HURRY = setInterval(function () { var k = window.BAD_ROAD.peek(); if (k.state === 'pick') k.game.left = Math.min(k.game.left, 0.3); }, 50); });
+    var PLACING = function () { return window.BAD_ROAD.peek().state === 'place'; };
+    await h.waitForFunction(PLACING, null, { timeout: 30000 }); await g.waitForFunction(PLACING); await h.evaluate(function () { clearInterval(window.HURRY); });
+    function hold(who, kind, x, y) { return Promise.all([h, g].map(function (p) { return p.evaluate(function (a) { var o = window.BAD_ROAD.peek().game.hands.filter(function (o) { return o.who === a[0]; })[0]; o.kind = a[1]; o.x = a[2]; o.y = a[3]; o.turn = 0; }, [who, kind, x, y]); })); }
+    var LOG = function () { return window.BAD_ROAD.peek().game.pieces.some(function (p) { return p.kind === 'log' && p.x === 7 && p.y === 5; }); }, GONE = function () { return !window.BAD_ROAD.peek().game.pieces.some(function (p) { return p.kind === 'log' && p.x === 7 && p.y === 5; }); };
+    await hold(1, 'log', 7, 5); await g.keyboard.press('Space'); await until(h, LOG, 'a friend builds a log by the start'); await until(g, LOG, 'and sees it');
+    await hold(0, 'blast', 8, 4); await h.keyboard.press('Space'); await until(h, GONE, 'the host blows it up');
+    await until(g, GONE, 'and it’s gone for the friend too', 3000);
+    function pieces(p) { return p.evaluate(function () { return window.BAD_ROAD.peek().game.pieces.map(function (q) { return [q.id, q.kind, q.x, q.y].join(); }).join(' '); }); }
+    var a = await pieces(h), c = await pieces(g); check(a === c, 'both have the same trail, numbered alike' + (a === c ? '' : ': ' + a + ' / ' + c));
   }
   await Promise.all([lost(), dead()]); await reload();
   await frozen(0, 8000); await frozen(0, 25000); await frozen(0, 75000); await frozen(1, 25000); await leaves();

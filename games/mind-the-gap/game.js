@@ -475,7 +475,7 @@
     show('scores', false); show('driving', false); show('placing', false);
     g.offers = dealt ? dealt.offers : RULES.offers(g.seats.length, g.round, g.hopeless, Math.random, trail, g.pieces.length);
     g.queue = dealt ? dealt.queue : RULES.order(g.points).map(function (n) { return g.seats[n]; });
-    if (dealt) { g.round = dealt.round; g.points = dealt.points; g.pieces = dealt.pieces; g.world = PIECES.world(trail, g.pieces); }
+    if (dealt) { g.round = dealt.round; g.points = dealt.points; g.pieces = dealt.pieces; g.ids = dealt.ids; g.world = PIECES.world(trail, g.pieces); }
     else if (net) NET.send(dealing());
     g.wait = 0.9; state = 'pick'; shotAll = true;
     $('round').textContent = 'Round ' + g.round; countRound();
@@ -483,8 +483,9 @@
     if (dealt) { notice(''); NET.send({ t: 'here', round: g.round }); }
   }
   function hand(who, kind) { return { who: who, kind: kind, x: 0, y: 0, turn: 0, done: false, wait: 0 }; }
-  // The round so far, for the guests.
-  function dealing() { return { t: 'round', round: g.round, offers: g.offers, queue: g.queue, points: g.points, pieces: g.pieces, left: g.left, hands: g.hands.map(function (h) { return { who: h.who, kind: h.kind }; }) }; }
+  // The round so far, for the guests. `ids` numbers the next piece: dynamite names what it hits by number, and
+  // a guest who came back would otherwise start counting again.
+  function dealing() { return { t: 'round', round: g.round, offers: g.offers, queue: g.queue, points: g.points, pieces: g.pieces, ids: g.ids, left: g.left, hands: g.hands.map(function (h) { return { who: h.who, kind: h.kind }; }) }; }
   // Guests answer each round they're dealt. Whoever hasn't gets it again, from the beginning, for as long as pieces are being picked.
   function chase(dt) {
     var late = Object.keys(g.far).filter(function (w) { return g.far[w] && g.kinds[w] === 'person' && g.here[w] !== g.round; });
