@@ -13,7 +13,7 @@
 (function () {
   'use strict';
   var DATA = window.SUPPLY_DATA, SIM = window.SUPPLY_SIM, NEAR = window.SUPPLY_NEAR, GOODS = DATA.GOODS, KINDS = DATA.BUILDINGS, P = SIM.Sim.prototype, STEP = SIM.STEP;
-  var VERSION = 1, MOST = 3, COLORS = ['#C9602B', '#3C6E8A', '#6F9A5B'], INK = '#22333F', CREAM = '#FBF6EA', KEY = 'supply-line-together-';
+  var VERSION = 3, MOST = 3, COLORS = ['#C9602B', '#3C6E8A', '#6F9A5B'], INK = '#22333F', CREAM = '#FBF6EA', KEY = 'supply-line-together-';
   var CHUNK = 9000, BIG = 3e6;       // Long texts go in pieces, because one message holds about 16,000 characters.
   var TURN = 0.1, NEWS = 0.5, SAVE = 6, CHECK = 120; // Seconds between messages, between copies of a map, and ticks between checks.
   var api, room, $, on = false, quiet = false;
@@ -157,7 +157,7 @@
     api.speed(speed, speed + '×'); bar(); if (held) halt();
     if (again) return;
     api.stats('start', { level: mine.stage + 1, map: mine.region.id }); api.stats('event', 'played-online', { players: players.length });
-    if (!held) api.say(mine.region.name, mode === 'near' ? (mine.tick > 300 ? 'Welcome back. ' : '') + 'You make ' + low(mine.region.special) + ' for the neighbors.' : 'One map for all of you. Everyone can build anywhere.', 5);
+    if (!held) api.say(mine.region.name, mode === 'near' ? (mine.tick > 300 ? 'Welcome back. ' : '') + 'You make ' + low(mine.region.special) + (mine.tile() < NEAR.LATER ? ', and later ' : ' and ') + low(NEAR.SECOND[mine.region.near - 1]) + ', for the neighbors.' : 'One map for all of you. Everyone can build anywhere.', 5);
   }
   function store() {
     if (!on || !mine) return;
@@ -386,10 +386,13 @@
     return true;
   }
 
+  // How far a neighbor is toward the end, which is the grand project.
+  function reached(o) { return o.done ? 'finished' : Math.min(o.tile, DATA.GRAND) + 1 + ' of ' + (DATA.GRAND + 1); }
+
   // Everyone who's playing, down the side.
   function bar() {
     var box = $ && $('crewbar'); if (!box) return; box.hidden = !on; if (!on) { box.textContent = ''; box.key = ''; return; }
-    var list = players.map(function (p, n) { return { n: n, m: p.map, name: nameOf(n), here: p.here, what: !p.here ? 'Away' : mode === 'near' ? DATA.REGIONS[p.map].name + (all[p.map] ? ', ' + all[p.map].people.toLocaleString('en-US') : '') : '' }; });
+    var list = players.map(function (p, n) { return { n: n, m: p.map, name: nameOf(n), here: p.here, what: !p.here ? 'Away' : mode === 'near' ? DATA.REGIONS[p.map].name + (all[p.map] ? ', ' + reached(all[p.map]) : '') : '' }; });
     if (mode === 'near' && me >= 0) list.forEach(function (p) { p.now = viewed() === p.m; });
     var key = JSON.stringify([list, pointing, !!visiting, mode]); if (key === box.key) return; box.key = key;
     var at = [].indexOf.call(box.children, document.activeElement); box.textContent = '';
@@ -418,7 +421,7 @@
     [].forEach.call($('ways').children, function (b) { b.setAttribute('aria-pressed', b.dataset.mode === mode); });
     $('which').hidden = !host || mode !== 'team'; [].forEach.call($('which').children, function (b, i) { b.setAttribute('aria-pressed', i === map); });
     $('old').hidden = !old; if (old) $('old').textContent = fresh ? 'Starting fresh. Continue the last one?' : 'Continuing your last one. Start fresh?';
-    $('about').textContent = mode === 'near' ? 'A map each, side by side. One makes steel, one planks and one glass, and you trade at the border. Then you build a railway together.' : 'One map for everyone. You all build on it at once, and share the trucks.';
+    $('about').textContent = mode === 'near' ? 'A map each, side by side. Each makes things the others can’t, so you trade at the border and build a railway. It ends when all of you have built your grand project, number ' + (DATA.GRAND + 1) + '.' : 'One map for everyone. You all build on it at once, and share the trucks.';
     $('about').hidden = false;
   }
   function view(v) {
@@ -449,29 +452,34 @@
 
   // ---------- What the depots say ----------
 
-  function stock(s, m) { return s.buildings[NEAR.cell(s, NEAR.SPECIAL[m])].stock[NEAR.SPECIAL[m]]; }
   function name(m) { return DATA.REGIONS[m].name; }
   function status(s, c) {
     var b = s.buildings[c], K = KINDS[b.kind], t = s.trade, own = s.region.special, i = s.region.near - 1;
     if (K.out) {
-      var words = 'Bring ' + low(own) + ' here for your neighbors. ' + b.stock[own] + ' waiting.';
-      NEAR.others(s).forEach(function (m) { var o = all[m], q = o && o.ask[own]; if (q) words += ' ' + name(m) + ' asked for ' + q.need + ': ' + Math.min(q.need, q.have) + ' there.'; else if (o) words += ' ' + name(m) + ' has ' + (o.have[own] || 0) + '.'; });
-      return words;
+      var mine = [own].concat(s.tile() >= NEAR.LATER ? [NEAR.SECOND[i]] : []);
+      return 'Bring ' + mine.map(low).join(' and ') + ' here for your neighbors.' + mine.map(function (g) {
+        var words = ' ' + GOODS[g].name + ': ' + (b.stock[g] || 0) + ' waiting.';
+        NEAR.others(s).forEach(function (m) { var o = all[m], q = o && o.ask[g]; if (q) words += ' ' + name(m) + ' asked for ' + q.need + ': ' + Math.min(q.need, q.have) + ' there.'; else if (o && o.have[g] !== undefined) words += ' ' + name(m) + ' has ' + o.have[g] + '.'; });
+        return words;
+      }).join('');
     }
     if (K.rail) return t.won ? 'The railway runs across all your maps. Every truck goes faster.' : t.rail === 2 ? 'Your part is done. It opens once your neighbors finish theirs.' : t.rail ? 'Your part of the railway. It has ' + Object.keys(b.needs).map(function (g) { return b.stock[g] + ' of ' + b.needs[g] + ' ' + low(g); }).join(', ') + '.' : 'A railway to your neighbors starts here, once everyone has finished their first project.';
-    var g = K.makes, m = NEAR.SPECIAL.indexOf(g), q = t.ask[g], way = all[m] ? Math.max(0, all[m].sent[i] - t.got[m]) : 0;
+    var g = K.makes, at = NEAR.ALL.indexOf(g), m = at % 3, q = t.ask[g], way = all[m] ? Math.max(0, all[m].sent[i + at - m] - t.got[at]) : 0;
     return GOODS[g].name + ' from ' + (all[m] ? name(m) : 'the trading post') + '. ' + b.stock[g] + ' here' + (way ? ', ' + way + ' on the way' : '') + '.' + (q ? ' You asked for ' + q.need + ': ' + q.have + ' so far.' : '') + (all[m] ? ' If it runs out, the trading post brings a little.' : ' Nobody plays ' + name(m) + ', so traders bring it, slowly.');
   }
   function actions(s, c) {
-    var g = KINDS[s.buildings[c].kind].makes, m = NEAR.SPECIAL.indexOf(g); if (!g || !all[m] || s.trade.ask[g] || stock(s, m) >= NEAR.FULL) return [];
+    var g = KINDS[s.buildings[c].kind].makes, m = NEAR.ALL.indexOf(g) % 3; if (!g || !all[m] || s.trade.ask[g] || s.buildings[c].stock[g] >= NEAR.FULL) return [];
     return [['Ask for ' + NEAR.ASK + ' ' + low(g), function () { return NEAR.ask(s, g); }]];
   }
-  function lacks(s, spot) { if (!s.region.near) return ''; var g = { seam: 'steel', dune: 'glass' }[spot], k = { seam: 'mine', dune: 'sandpit' }[spot]; return g && s.region.banned.indexOf(k) >= 0 ? GOODS[g].name + ' comes from your neighbors, so you don’t need this.' : ''; }
   function told(e) {
     if (e.type === 'traded') {
       var mineToo = e.who === mine.region.near - 1, n = whoHas(e.who); api.sound.stage();
       api.say(mineToo ? 'Your ' + low(e.good) + ' is here' : (n < 0 ? 'They' : nameOf(n)) + ' got your ' + low(e.good), '+' + e.people + ' people' + (e.trucks ? ' and ' + api.names.plural(e.trucks, 'truck') : '') + ', for both of you.', 4);
-    } else if (e.what === 'open') { api.sound.stage(); api.say('A railway for everyone', 'Everyone has finished a project. Now each of you builds a part of the railway: look for the yard near your depots.', 9); }
+    } else if (e.type === 'depots') {
+      var from = NEAR.others(api.sim()).map(function (m) { return low(NEAR.SECOND[m]); });
+      api.sound.stage(); api.say('Two new depots', 'Your neighbors can send ' + from.join(' and ') + ' now. The new depots are by your left edge.', 9);
+    } else if (e.type === 'finale') { api.sound.won(); api.say('Every map is finished!', 'All the grand projects are built, with ' + total().toLocaleString('en-US') + ' people between you. That’s the game. Well done, everyone.', 15); }
+    else if (e.what === 'open') { api.sound.stage(); api.say('A railway for everyone', 'Everyone has finished a project. Now each of you builds a part of the railway: look for the yard near your depots.', 9); }
     else if (e.what === 'done') { api.sound.stage(); api.say('Your part is done', 'The railway opens once everyone’s is.', 6); }
     else { api.sound.won(); api.say('The railway is running!', 'It joins all your maps, and every truck goes faster now. Well done, everyone.', 10); }
     api.changed();
@@ -500,7 +508,7 @@
   window.SUPPLY_TEAM = {
     game: made, menu: menu, go: function () { if (on) resume(); else if (room.hosting && room.on === 'lobby' && room.ready()) room.count(start); }, on: function () { return on; }, away: function () { return !!visiting && !!visiting.shown; },
     leave: function () { stop(); if (room) room.leave(); }, pause: pause, resume: resume, faster: faster, store: store, run: go, frame: function (dt) { room.beat(dt); talk(); }, did: function (was) { if (mode === 'team' && !was.after) was.after = after; }, tap: tap,
-    status: status, actions: actions, lacks: lacks, news: told, under: under, above: above, rail: function (s) { var o = s.region.near && on && all[s.region.near - 1]; return o ? o.part : 0; },
+    status: status, actions: actions, news: told, under: under, above: above, rail: function (s) { var o = s.region.near && on && all[s.region.near - 1]; return o ? o.part : 0; },
     // For testing.
     look: function () { return { room: room, mode: mode, mine: mine, all: all, players: players, held: held, clock: clock, known: known, speed: speed, lost: lost, stand: stand, visiting: visiting, pings: pings, cursors: cursors, sums: sums, sum: sum, me: me, visit: visit, run: run }; }
   };

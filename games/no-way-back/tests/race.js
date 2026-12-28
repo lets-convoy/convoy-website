@@ -86,6 +86,12 @@ function mountains(st) {
   var plan = new SIM.Sim(st, { road: road, players: 1 });
   plan.traps.forEach(function (f) {
     var w = road.get('w', f.s), where = st.id + ': the ' + f.what + ' at ' + (f.s - 40), ends = f.to + 10, from = f.s - 60, tower = f.what === 'tower'; function on() { return f.side * w * 0.5; } function off(s) { return -f.side * plan.beside(f, s); }
+    // A slide only tips over anyone going fast. The rest lose time
+    if (f.what === 'slide') {
+      var room = 2 * w - SIM.TRAPS.slide.deep, slow = alone(from, ends, 11, on), clear = alone(from, ends, 11, off); check(room >= 7, where + ' leaves only ' + room.toFixed(1) + ' m open'); check(road.edge(f.s) !== f.side && road.edge(f.to) !== f.side, where + ' has no hill to come down');
+      [0, 2, 4].forEach(function (k) { check(!alone(from, ends, 24, off, k).why, where + ' has no safe side'); check(alone(from, ends, 22, on, k).why === 'slide', where + ' lets fast trucks through'); });
+      check(!slow.why && slow.time < clear.time + 6, where + ' stops slow trucks (' + (slow.why || (slow.time - clear.time).toFixed(1) + ' s') + ')'); check(slow.time > clear.time + 1, where + ' costs a slow truck nothing'); check(!alone(f.s - 40, ends, 32, on, 1).why, where + ' can’t be outrun'); return;
+    }
     [0, 2, 4].forEach(function (k) { check(!alone(from, ends, 18, off, k).why, where + ' has no safe side'); check(alone(from, ends, 13, on, k).why === f.what, where + ' lets slow trucks by'); });
     check(!alone(tower ? f.s - 40 : from, ends, 30, on, 1).why, where + ' can’t be outrun'); check(!tower || w + f.at >= 3.4, where + ' leaves less than 3 m open (' + (w + f.at).toFixed(1) + ')');
   });

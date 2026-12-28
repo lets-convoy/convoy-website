@@ -1,6 +1,6 @@
 // The rules of Rockfall, with no drawing and no page access, so scripts can play them.
 //   const s = ROCKFALL.create('ophir')
-//   ROCKFALL.step(s, { turn: -1 to 1 to aim, aim: or the angle itself, go: true once to let go })   one step of DT seconds
+//   ROCKFALL.step(s, { turn: -1 to 1 to aim, aim: or the angle itself, go: true once to let go, hold: your boulder waits })   one step of DT seconds
 // It's bowling down a mountain: you only pick the direction. There is no chance in it: the same aim always gives the same run.
 // On the map x is right and -z is downhill. Distances are meters.
 window.ROCKFALL = (function () {
@@ -398,7 +398,7 @@ window.ROCKFALL = (function () {
 
   // Everything within reach of (x, z) is thrown outward
   function blast(s, x, z, reach, speed, but) {
-    s.props.concat(s.ball).forEach(function (p) {
+    s.props.concat(s.held ? [] : s.ball).forEach(function (p) {
       if (p.state === 'gone') return;
       var dx = p.x - x, dz = p.z - z, d = hypot(dx, dz); if (d > reach) return;
       var push = p.ball ? speed / BALL.heft : speed;
@@ -456,6 +456,7 @@ window.ROCKFALL = (function () {
     input = input || {}; s.events.length = 0;
     if (s.over) return s;
     s.t += DT;
+    s.held = s.phase === 'roll' && !!input.hold;
     var b = s.ball;
     if (s.phase === 'aim') {
       if (typeof input.aim === 'number') s.aim = input.aim; else s.aim += (input.turn || 0) * AIM.turn * DT;
@@ -463,8 +464,8 @@ window.ROCKFALL = (function () {
       if (input.watch) s.rt += DT; else s.waited += DT; // Behind the menu they drive about while it waits
       if (input.go || s.waited >= AIM.wait) { s.phase = 'roll'; wake(s, b, sin(s.aim) * BALL.speed, -cos(s.aim) * BALL.speed); s.events.push({ type: 'go' }); }
     } else {
-      s.rt += DT; s.rolled += DT;
-      if (b.state === 'roll' && !b.air && b.z > BOTTOM) {
+      s.rt += DT; if (!input.hold) s.rolled += DT;
+      if (!input.hold && b.state === 'roll' && !b.air && b.z > BOTTOM) {
         var lean = Math.max(-1, Math.min(1, input.turn || 0));
         if (lean) b.vx += (lean * STEER.across - b.vx) * STEER.quick * DT;
         if (b.vz < -STEER.most) b.vz += (-STEER.most - b.vz) * 2 * DT;
@@ -483,7 +484,9 @@ window.ROCKFALL = (function () {
       else { shove(at, at.vx, 10, at.vz); blast(s, at.x, at.z, FUEL.reach, FUEL.speed, at); }
     }
     if (s.phase === 'roll') {
-      var rocks = s.props.concat(b);
+      // A held boulder stays just as it was, and nothing touches it
+      var rocks = s.held ? s.props : s.props.concat(b);
+      if (s.held && b.state === 'roll') { moving++; front = Math.min(front, b.z); }
       for (i = 0; i < rocks.length; i++) { o = rocks[i]; if (o.type !== 'rock' || o.state !== 'roll') continue; move(s, o, rocks); moving++; if (o.z < front && hypot(o.vx, o.vz) > 8) front = o.z; }
       race(s, front);
     }

@@ -1,8 +1,8 @@
-// What stands on the road in the newer stages: thin ice, mine towers, islands where the road forks, packed tracks and thick dust.
+// What stands on the road in the newer stages: thin ice, mine towers, rock slides, islands where the road forks, packed tracks and thick dust.
 // The rules for all of it are in sim.js. This only draws what they say, so a restart or news from the host shows at once.
 //   var H = HOT_HAZARDS.build(stage, road, land, { solid, puff })   null if the stage has none of it
 //   H.still          things that stand there: [{ mesh, at, x, z, r, s }]. The towers' `at` changes as they fall
-//   H.pose(sim)      puts the towers where they are now. True once after one lands, when its shadow has moved
+//   H.pose(sim)      puts the towers where they are now. True once after one lands, or a slide has settled, when its shadow has changed
 //   H.list(sim, time, calm, list, eye)   adds everything else to a list to draw
 //   H.tick(sim, dt)  dust, splinters and splashes
 window.HOT_HAZARDS = (function () {
@@ -15,7 +15,7 @@ window.HOT_HAZARDS = (function () {
 
   function build(stage, road, land, tool) {
     var P = window.HOT_PROPS; if (!P || !stage.traps && !stage.forks && !stage.track && !stage.dusty) return null;
-    var L = land.look, rules = new SIM.Sim(stage, { road: road, kinds: [0, 1, 2, 3, 4] }), still = [], towers = [], ices = [], packed = [], clouds = [], cold = /snow|frozen|powder|blizzard/.test(stage.look);
+    var L = land.look, rules = new SIM.Sim(stage, { road: road, kinds: [0, 1, 2, 3, 4] }), still = [], towers = [], slides = [], ices = [], packed = [], clouds = [], cold = /snow|frozen|powder|blizzard/.test(stage.look);
     function spot(s, x, up) { road.at(s, at); return [at.x + Math.cos(at.th) * x, at.y + (up || 0), at.z + Math.sin(at.th) * x]; }
     function floor(p, y) { var f = land.floor(p[0], p[2]); return f ? f.h : y; }
     function sheet() {
@@ -55,6 +55,16 @@ window.HOT_HAZARDS = (function () {
         still.push({ mesh: tool.solid(P.get('mineshed')), at: M.pose(p[0], base, p[2], th, 0, 0), x: p[0], z: p[2], r: 14, s: f.s });
         return;
       }
+      // ---------- Rock slides: a bare cliff, then rocks bouncing down it, then a heap over half the road. The pieces are in slide.js ----------
+      if (A.deep) {
+        var R = window.HOT_SLIDE, look = R.looks[R.places[stage.look]], w0 = road.get('w', mid), b = spot(mid, f.side * w0), turn = at.th + f.side * Math.PI / 2, tilt = size(1); tilt[1] = -f.side * at.g; // Leans with the hill the road is on
+        var from0 = M.mul(M.pose(b[0], b[1], b[2], turn, 0, 0), tilt), one0 = { f: f, at: from0, x: b[0], z: b[2], look: look, done: false, fan: { mesh: tool.solid(R.get('slidefan', look)), at: from0 }, mound: tool.solid(R.get('slidemound', look)), chunk: {}, stones: tool.solid(R.get('slidestones', look)) };
+        [1, 2, 3, 4].forEach(function (n) { one0.chunk['chunk' + n] = tool.solid(R.get('chunk' + n, look)); }); slides.push(one0);
+        still.push({ mesh: tool.solid(R.get('slidecliff', look)), at: from0, x: b[0], z: b[2], r: 24, s: f.s });
+        // Two signs on the way: one early, one just before it
+        [75, 28].forEach(function (d) { var s = f.s - d, p = spot(s, f.side * (road.get('w', s) + 1.3)); still.push({ mesh: tool.solid(R.get('slidesign')), at: M.pose(p[0], p[1] - 0.2, p[2], at.th, 0, 0), x: p[0], z: p[2], r: 5, s: s }); });
+        return;
+      }
       // ---------- Thin ice: a dark patch, then cracks, then open water with pieces of ice in it ----------
       var lo = Math.min(f.at, 0.4), wide = road.get('w', mid), one = { f: f, floes: [], cracks: [] };
       function inner(s) { return f.side * (lo + 0.35 * Math.sin(s * 1.3) + 0.25 * Math.sin(s * 2.9 + 1)); } function outer(s) { return f.side * (road.get('w', s) - 0.35 + 0.2 * Math.sin(s * 1.7)); }
@@ -81,11 +91,18 @@ window.HOT_HAZARDS = (function () {
         var f = s.traps[t.f.i], A = SIM.TRAPS.tower, a = f && f.open ? s.time - (f.open - A.drop) : -1, k = 0; if (a >= A.drop) { var b = a - A.drop; k = 1 - (b < 0.35 ? Math.sin(b / 0.35 * Math.PI) * 0.035 : 0); } else if (a > 0) { var u = a / A.drop; k = 0.05 * Math.min(1, u * 5) + Math.sin(a * 14) * 0.004 * (1 - u) + 0.95 * u * u * u; }
         t.item.at = M.pose(t.base[0], t.base[1], t.base[2], t.th, 0, t.flat * k); var down = a >= A.drop; if (down !== t.down) { t.down = down; moved = true; }
       });
+      slides.forEach(function (o) { var f = s.traps[o.f.i], done = !!f.open && s.time - (f.open - SIM.TRAPS.slide.drop) >= window.HOT_SLIDE.lasts; if (done !== o.done) { o.done = done; moved = true; } });
       return moved;
     };
     H.list = function (s, time, calm, list, shows, eye) {
       function lost(p) { return s.front > p.s - 2 || s.falls.some(function (f) { return f.open && p.end > f.s && p.s < f.to && p.x0 * f.side > -1.9; }); }
       packed.forEach(function (p) { if (Math.hypot(p.x - eye[0], p.z - eye[2]) < 260 && !lost(p) && shows(p.x, p.z, p.r)) list.push(p); });
+      slides.forEach(function (o) {
+        if (s.front > o.f.s - 2 || !shows(o.x, o.z, 14)) return; var f = s.traps[o.f.i], a = f.open ? s.time - (f.open - SIM.TRAPS.slide.drop) : -1; if (a < 0) return;
+        if (o.done) { list.push(o.fan); return; } var now = window.HOT_SLIDE.fall(a);
+        if (now.heap) { var up = size(1); up[5] = now.heap; list.push({ mesh: o.mound, at: M.mul(o.at, up) }); }
+        now.rocks.forEach(function (r) { list.push({ mesh: o.chunk[r.name], at: M.mul(o.at, M.pose(r.x, r.y, r.z, r.yaw, r.pitch, 0, r.size)) }); });
+      });
       ices.forEach(function (o) {
         if (s.front > o.f.s - 2 || !shows(o.x, o.z, 16)) return; var f = s.traps[o.f.i], a = f.open ? s.time - f.open : -9; list.push(o.rim, a < 0 ? o.thin : o.water);
         if (f.open && a < 0.12) o.cracks.forEach(function (c) { list.push(c); });
@@ -105,8 +122,13 @@ window.HOT_HAZARDS = (function () {
         for (var i = clouds.length - 1; i >= 0; i--) { var d = clouds[i]; d.age += dt; d.y += dt * 0.65; d.x += d.vx * dt; d.z += d.vz * dt; if (d.age >= d.life) clouds.splice(i, 1); }
       }
       s.traps.forEach(function (f) {
-        if (!f.open) { last[f.i] = -9; return; } var a = s.time - f.open, was = last[f.i]; last[f.i] = a; if (a > 0.5 || was == null) return;
+        if (!f.open) { last[f.i] = -9; return; } var a = s.time - f.open, was = last[f.i]; last[f.i] = a; if (a > (SIM.TRAPS[f.what].deep ? 2 : 0.5) || was == null) return;
         var A = SIM.TRAPS[f.what], mid = f.s + A.long / 2, w = road.get('w', mid), hit = was < 0 && a >= 0, n, p;
+        if (A.deep) { // Pebbles skip over the road first, then dust all along the front as the rocks arrive
+          var since = a + A.drop, near = f.side * w, m = since < 4.2 ? Math.random() < dt * (since < 1.8 ? 26 : 40) ? 1 : 0 : 0; if (was < -A.spill * 0.6 && a >= -A.spill * 0.6) m = 26;
+          for (; m > 0; m--) { var small = since < 1.8, d = small ? -Math.random() * 3 : Math.random() * A.deep; p = spot(f.s + Math.random() * A.long, near - f.side * d); var over = -f.side * (small ? 3 + Math.random() * 4 : Math.random() * 3), c = Math.cos(at.th), n1 = Math.sin(at.th), look1 = window.HOT_SLIDE.looks[window.HOT_SLIDE.places[stage.look]]; tool.puff(p[0], p[1] + (small ? 2.5 : 0.5), p[2], small ? 0.1 + Math.random() * 0.12 : 0.6 + Math.random() * 1.1, small ? look1.top : look1.dust, small ? 1.2 : 0.8, c * over, small ? 1.5 : 1 + Math.random() * 3, n1 * over, small ? 1.1 : 1 + Math.random() * 0.7); }
+          return;
+        }
         if (A.tall) { for (n = hit ? 34 : a < 0 && Math.random() < dt * 14 ? 1 : 0; n > 0; n--) { p = spot(mid + (Math.random() - 0.5) * 7, f.side * (hit ? f.foot - Math.random() * A.tall : f.foot)); tool.puff(p[0], (hit ? p[1] : Math.max(p[1], floor(p, p[1]))) + 0.4, p[2], 0.5 + Math.random() * 0.9, L.dust, 0.75, (Math.random() - 0.5) * 6, 1.5 + Math.random() * 4, (Math.random() - 0.5) * 6, 1 + Math.random() * 0.6); } }
         else for (n = hit ? 26 : a < 0 && Math.random() < dt * 30 ? 1 : 0; n > 0; n--) { p = spot(f.s + Math.random() * A.long, f.side * Math.random() * w); tool.puff(p[0], p[1] + 0.2, p[2], hit ? 0.35 + Math.random() * 0.4 : 0.2, hit ? '#CFE3EA' : '#F4F8F8', 0.8, (Math.random() - 0.5) * 4, 2 + Math.random() * (hit ? 5 : 2), (Math.random() - 0.5) * 4, 0.7); }
       });

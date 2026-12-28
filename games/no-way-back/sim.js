@@ -30,7 +30,9 @@ window.HOT_SIM = (function () {
   // What a stage can have besides falls. The other side is always safe.
   // ice: thin, on half the road. It cracks under the first truck across, and `drop` seconds later it's open water, so slow trucks and whoever follows go through.
   // tower: an old mine tower beside the road. It starts to topple when a person is `warn` seconds away, and lies across all but `open` metres `drop` seconds later. Someone quick gets under it. Its `foot` is where that puts it
-  var TRAPS = { ice: { long: 20, drop: 0.9 }, tower: { long: 5, drop: 2.3, warn: 2.5, near: 40, tall: 13, open: 4.6 } };
+  // slide: rocks come down the hill from the same moment, and pile up `deep` metres out from that edge for the rest of the race. They reach the road over the last `spill` seconds of `drop`.
+  //   A touch costs speed and heats the engine. At speed, it tips you over
+  var TRAPS = { ice: { long: 20, drop: 0.9 }, tower: { long: 5, drop: 2.3, warn: 2.5, near: 40, tall: 13, open: 4.6 }, slide: { long: 15, drop: 2.8, warn: 2.5, near: 40, deep: 4.9, spill: 0.9, heat: 0.22 } };
   var NOSE = 12; // metres an island in a forked road takes to reach its full width
   var POINTS = [10, 8, 6, 4, 2]; // by place. Nothing for a truck that went down with the road
   // The other racers. pace: of top speed, bend: of the grip they dare to use, lapse: how often they get a bend wrong, ease: how much they wait for people who are behind, block: get in the way
@@ -57,7 +59,7 @@ window.HOT_SIM = (function () {
     this.trucks = []; for (var i = 0; i < n; i++) { var is = who[i], before = who.slice(0, i).filter(function (w) { return w === is; }).length, row = is ? n - people + before : before; this.trucks.push(DRIVE.truck(TRUCKS[kinds[i]], { i: i, paint: (o.paints || [])[i], s: start - 2 - row * 8, x: row % 2 ? 2 : -2, out: 0, driver: is ? i : -1, how: is ? null : RIVALS[before % RIVALS.length], wait: 0, rolls: 0, honks: 0, saw: {}, clear: {}, past: {}, pants: 0, inside: -1, waved: 0 })); }
     this.front = start - FRONT.back; this.rush = 0;
     this.falls = (stage.falls || []).map(function (f, i) { var s = Math.round((start + f[0]) / FALL.piece) * FALL.piece; return { i: i, s: s, to: s + FALL.long, side: f[1], open: 0, from: self.crest(s) }; });
-    this.traps = (stage.traps || []).map(function (f, i) { var A = TRAPS[f[1]], s = start + f[0], w = self.road.get('w', s); return { i: i, what: f[1], s: s, to: s + A.long, side: f[2], open: 0, at: A.tall ? A.open - 1 - w : FALL.from, foot: A.tall ? A.tall + A.open - w : 0 }; });
+    this.traps = (stage.traps || []).map(function (f, i) { var A = TRAPS[f[1]], s = start + f[0], w = self.road.get('w', s); return { i: i, what: f[1], s: s, to: s + A.long, side: f[2], open: 0, at: A.deep ? w - A.deep : A.tall ? A.open - 1 - w : FALL.from, foot: A.tall ? A.tall + A.open - w : 0 }; });
     // Islands, where the road parts. short: the side that's quicker, and harder
     this.forks = (stage.forks || []).map(function (f) { return { s: start + f[0], to: start + f[0] + f[1], x: f[2], r: f[3], short: f[4] }; });
     this.things = (stage.things || []).map(function (t, i) { var s = start + t[0]; return { i: i, s: s, what: t[1], x: t[2] * self.road.get('w', s), x0: t[2] * self.road.get('w', s), gone: 0, way: 1, side: t[3] || 0 }; }).concat(signs(this.road), stage.flags ? this.flags() : []).sort(function (a, b) { return a.s - b.s; });
@@ -113,14 +115,14 @@ window.HOT_SIM = (function () {
     var self = this, people = this.trucks.filter(function (t) { return t.driver >= 0; }), some = people.length ? people : this.trucks;
     this.traps.forEach(function (f) {
       if (f.open) return; var A = TRAPS[f.what];
-      (A.tall ? some : self.trucks).forEach(function (t) {
+      (A.warn ? some : self.trucks).forEach(function (t) {
         if (f.open || t.home || t.out || t.down > 0 || self.guest && t.far || t.s >= f.to) return;
-        if (A.tall ? f.s - t.s > Math.max(A.near, t.v * A.warn) : t.s < f.s || t.air > 0 || t.x * f.side < f.at) return;
+        if (A.warn ? f.s - t.s > Math.max(A.near, t.v * A.warn) : t.s < f.s || t.air > 0 || t.x * f.side < f.at) return;
         f.open = self.time + A.drop; f.mine = self.guest; self.tell('trap', { trap: f.i, truck: t.i });
       });
     });
   };
-  P.trapped = function (t) { for (var i = 0; i < this.traps.length; i++) { var f = this.traps[i]; if (f.open && this.time >= f.open && t.s > f.s && t.s < f.to && t.x * f.side > f.at) return f; } return null; };
+  P.trapped = function (t) { for (var i = 0; i < this.traps.length; i++) { var f = this.traps[i]; if (!TRAPS[f.what].deep && f.open && this.time >= f.open && t.s > f.s && t.s < f.to && t.x * f.side > f.at) return f; } return null; };
   // How far ahead of a truck the road gives way, and how late the co-driver calls what's lying on it
   P.reach = function (t) { return Math.max(FALL.near, t.v * FALL.warn); };
   // The road gives way in front of people, so rivals who are ahead get over it. With nobody to watch, any truck will do.
@@ -149,6 +151,7 @@ window.HOT_SIM = (function () {
     var hole = t.air <= 0 && t.down <= 0 && this.hole(t.s); if (hole && !t.clear[hole.i] && t.x * hole.side > FALL.from && !t.home) { this.roll(t, 'hole'); return; }
     var trap = this.traps.length && t.air <= 0 && t.down <= 0 && !t.home && this.trapped(t); if (trap) { this.roll(t, trap.what); return; }
     if (this.forks.length && !this.parted(t)) return;
+    if (this.traps.length && !this.buried(t)) return;
     if (out > (r.over(t.s) ? RAIL : over ? DROP : OFF)) this.roll(t, over ? 'drop' : 'bushes');
     if (!t.home && !t.far && t.s >= r.finish && this.time >= 0) {
       t.home = this.time; t.x = clamp(t.x, -4, 4); this.homes++; this.tell('home', { truck: t.i, n: this.homes, time: t.home });
@@ -161,6 +164,24 @@ window.HOT_SIM = (function () {
       var f = this.forks[i]; if (t.s < f.s || t.s > f.to) continue; var side = Math.sign(t.x - f.x) || -f.short, room = this.island(f, t.s) + 0.85, deep = room - Math.abs(t.x - f.x); if (deep <= 0) continue;
       if (deep > CLIP && !t.safe && t.v > HARD) { this.roll(t, 'fork'); return false; }
       t.x = f.x + side * room; t.v -= t.v * 0.8 * STEP; if (t.course * side < 0) { if (t.course * side < -0.06) { t.bump = 0.5; this.tell('knock', { truck: t.i }); } t.course = side * 0.03; t.head = Math.max(t.head * side, -0.02) * side; }
+    }
+    return true;
+  };
+  // How far out from its edge a slide has got at s, in metres. It's deepest in the middle, and tapers off at both ends
+  P.rubble = function (f, s) {
+    var A = TRAPS.slide; if (!f.open || s < f.s || s > f.to) return 0;
+    return clamp((this.time - f.open + A.spill) / A.spill, 0, 1) * (A.deep - Math.max(0, Math.abs(s - f.s - A.long / 2) - 4.5) * 0.95);
+  };
+  // Past a slide. Says no if it tipped the truck over
+  P.buried = function (t) {
+    if (t.far || t.air > 0 || t.down > 0 || t.home) return true;
+    for (var i = 0; i < this.traps.length; i++) {
+      var f = this.traps[i], A = TRAPS[f.what]; if (!A.deep) continue; var out = this.rubble(f, t.s); if (!out) continue;
+      var edge = this.road.get('w', t.s) - out - 0.85, into = t.x * f.side - edge; if (into <= 0) continue;
+      if (into > CLIP && !t.safe && t.v > HARD) { this.roll(t, 'slide'); return false; }
+      if (!t.past['r' + i]) { t.past['r' + i] = true; if (!t.safe) { t.v *= t.v > HARD ? 0.7 : 0.5; t.heat = Math.min(0.97, t.heat + A.heat); t.bump = 1; this.tell('knock', { truck: t.i, rocks: true }); } }
+      // Shoved out of the way, and slow going until it is. A fast truck keeps its speed for longer, so one that turns into the heap still rolls
+      t.v -= Math.max(0, t.v - 2) * (t.v > HARD ? 1.5 : 5) * STEP; t.x -= f.side * Math.min(into, (0.7 + t.v * 0.2) * STEP); if (t.course * f.side > 0) { t.course = -f.side * 0.03; t.head = Math.min(t.head * f.side, 0.02) * f.side; }
     }
     return true;
   };
@@ -197,7 +218,7 @@ window.HOT_SIM = (function () {
     this.tell('back', { truck: t.i });
   };
   // How far over to be to pass a trap on its safe side
-  P.beside = function (f, s) { var w = this.road.get('w', s); return TRAPS[f.what].tall ? w - 1.5 : w * 0.5; };
+  P.beside = function (f, s) { var w = this.road.get('w', s); var A = TRAPS[f.what]; return A.tall ? w - 1.5 : A.deep ? A.deep / 2 : w * 0.5; };
   P.sheltered = function (t) {
     if (t.v < 12 || t.home) return false;
     return this.trucks.some(function (o) { var d = o.s - t.s; return o !== t && !o.out && d > TOW.near && d < TOW.far && Math.abs(o.x - t.x) < 1.8 && !o.down; });
@@ -298,7 +319,7 @@ window.HOT_SIM = (function () {
     for (i = 0; i < this.falls.length; i++) { o = this.falls[i]; if (o.to > t.s && o.from - t.s < this.reach(t)) { x = -o.side * clamp(-x * o.side, w * 0.42, w - 1.2); break; } }
     for (i = 0; i < this.traps.length; i++) {
       o = this.traps[i]; gap = o.s - t.s; if (o.to < t.s || gap > 20 + v * 1.8) continue; var late = false;
-      if (TRAPS[o.what].tall) { if (!o.open) continue; late = t.s + v * Math.max(0, o.open - this.time) < o.to + 3; if (late && Math.abs(t.x + o.side * this.beside(o, t.s)) > 2 && gap < 40) top = Math.min(top, 8 + gap * 0.5); }
+      if (TRAPS[o.what].warn) { if (!o.open) continue; late = t.s + v * Math.max(0, o.open - this.time) < o.to + 3; if (late && Math.abs(t.x + o.side * this.beside(o, t.s)) > 2 && gap < 40) top = Math.min(top, 8 + gap * 0.5); }
       else late = gap > 0 && (o.open || v < 22 || this.trucks.some(function (q) { return q !== t && !q.out && q.s > t.s && q.s < o.to && q.s > t.s + 2; }));
       if (late) x = -o.side * this.beside(o, t.s);
       break;

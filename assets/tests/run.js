@@ -25,11 +25,14 @@ module.exports = async function (game, tests) {
   let list = tests.filter(t => !only.length || only.some(o => t.name.startsWith(o))); if (!list.length) { console.log('No test is called that. There are: ' + tests.map(t => t.name).join(', ')); process.exit(1); }
   list.forEach(t => { t.mark = mark(t); }); const all = list.length; if (!every) list = list.filter(t => !passed[t.mark]); if (all > list.length) console.log(all - list.length + ' of ' + all + ' passed before with the same files. --all runs them too');
   const watch = setInterval(look, 3000); ['SIGINT', 'SIGTERM', 'SIGHUP'].forEach(s => process.on(s, () => { look(); [...running.keys()].forEach(pid => { try { process.kill(pid, 'SIGKILL'); } catch (e) {} sweep(pid); }); process.exit(130); }));
-  let ports = 0; const slow = [], failed = [];
-  function go(t, again) {
+  // A free port from the computer itself, because another session may be testing at the same time
+  const port = () => new Promise(done => { const s = require('net').createServer().listen(0, '127.0.0.1', () => { const n = s.address().port; s.close(() => done(n)); }); });
+  const slow = [], failed = [];
+  async function go(t, again) {
+    const peer = await port();
     return new Promise(done => {
-      const n = ++ports, file = path.join(out, t.name.replace(/\W+/g, '-') + (again ? '-again' : '') + '.txt'), to = fs.openSync(file, 'w'), at = Date.now(), pictures = path.join(out, t.name.replace(/\W+/g, '-')); fs.mkdirSync(pictures, { recursive: true });
-      const child = spawn(process.execPath, t.run.map(a => a === 'PICTURES' ? pictures : a), { cwd: root, stdio: ['ignore', to, to], env: Object.assign({}, process.env, { PEER: String(9200 + n) }, t.env) });
+      const file = path.join(out, t.name.replace(/\W+/g, '-') + (again ? '-again' : '') + '.txt'), to = fs.openSync(file, 'w'), at = Date.now(), pictures = path.join(out, t.name.replace(/\W+/g, '-')); fs.mkdirSync(pictures, { recursive: true });
+      const child = spawn(process.execPath, t.run.map(a => a === 'PICTURES' ? pictures : a), { cwd: root, stdio: ['ignore', to, to], env: Object.assign({}, process.env, { PEER: String(peer) }, t.env) });
       try { os.setPriority(child.pid, 10); } catch (e) {} // Give way to whatever else the computer is doing
       running.set(child.pid, new Map()); const late = setTimeout(() => { look(); child.kill(); }, 15 * 60000);
       child.on('close', async code => { clearTimeout(late); fs.closeSync(to); if ([...running.get(child.pid).keys()].length) await new Promise(r => setTimeout(r, 1000)); const left = sweep(child.pid); if (left) { console.log('      ' + t.name + ' left ' + left + ' programs running. They are closed now'); } const s = Math.round((Date.now() - at) / 1000); t.took = s; done({ code, s, file }); });
@@ -38,15 +41,19 @@ module.exports = async function (game, tests) {
   function keep(t) { let now = {}; try { now = JSON.parse(fs.readFileSync(store, 'utf8')); } catch (e) {} now[t.mark] = Date.now(); const keys = Object.keys(now).sort((a, b) => now[b] - now[a]).slice(0, 2000); fs.writeFileSync(store, JSON.stringify(Object.fromEntries(keys.map(k => [k, now[k]])))); }
   const last = f => fs.readFileSync(f, 'utf8').trim().split('\n').pop().slice(0, 110);
   async function one(t) { const r = await go(t); if (r.code === 0) { keep(t); console.log('ok    ' + t.name.padEnd(22) + String(r.s).padStart(4) + ' s  ' + last(r.file)); } else { console.log('...   ' + t.name.padEnd(22) + String(r.s).padStart(4) + ' s  failed, will try again alone'); slow.push(t); } }
+  // Another session's tests may be running too, so split the computer between them
+  const others = () => { try { return table().filter(p => p.pid !== process.pid && /^\S*node\S* \S*tests\/all\.js( |$)/.test(p.what)).length; } catch (e) { return 0; } }, share = () => Math.max(1, Math.floor(JOBS / (1 + others())));
+  // Timed tests want a quiet computer. Wait for one, but no longer than three minutes each
+  const quiet = async () => { for (let n = 0; n < 36 && os.loadavg()[0] > os.cpus().length * 1.2; n++) await new Promise(r => setTimeout(r, 5000)); };
   // The longest first, so none is left running by itself at the end
-  const line = list.filter(t => !t.alone).sort((a, b) => (b.size || 10) - (a.size || 10)); let free = JOBS;
+  const line = list.filter(t => !t.alone).sort((a, b) => (b.size || 10) - (a.size || 10)); let busy = 0;
   await new Promise(done => { (function more() {
-    if (!line.length && free === JOBS) return done();
-    for (let i = 0; i < line.length; i++) { const t = line[i], need = Math.min(JOBS, t.needs || 1); if (need <= free) { line.splice(i--, 1); free -= need; one(t).then(() => { free += need; more(); }); } else break; }
+    if (!line.length && !busy) return done(); const room = share();
+    for (let i = 0; i < line.length; i++) { const t = line[i], need = Math.min(room, t.needs || 1); if (busy + need <= room) { line.splice(i--, 1); busy += need; one(t).then(() => { busy -= need; more(); }); } else break; }
   })(); });
-  for (const t of list.filter(t => t.alone)) await one(t);
+  for (const t of list.filter(t => t.alone)) { await quiet(); await one(t); }
   // A crowded computer can fail a timed test, so a failure gets one more go by itself. It's still named, because a test that often needs this is worth a look
-  for (const t of slow) { const r = await go(t, true); if (r.code === 0) { keep(t); console.log('ok    ' + t.name.padEnd(22) + String(r.s).padStart(4) + ' s  only passed the second time, alone'); } else { failed.push(t); console.log('FAIL  ' + t.name + '\n' + fs.readFileSync(r.file, 'utf8').trim().split('\n').filter((l, i, a) => /FAIL|PROBLEM|rror/.test(l) || i > a.length - 6).slice(0, 25).map(l => '      ' + l.slice(0, 400)).join('\n')); } }
+  for (const t of slow) { await quiet(); const r = await go(t, true); if (r.code === 0) { keep(t); console.log('ok    ' + t.name.padEnd(22) + String(r.s).padStart(4) + ' s  only passed the second time, alone'); } else { failed.push(t); console.log('FAIL  ' + t.name + '\n' + fs.readFileSync(r.file, 'utf8').trim().split('\n').filter((l, i, a) => /FAIL|PROBLEM|rror/.test(l) || i > a.length - 6).slice(0, 25).map(l => '      ' + l.slice(0, 400)).join('\n')); } }
   clearInterval(watch); console.log('\n' + (failed.length ? failed.length + ' of ' + list.length + ' failed: ' + failed.map(t => t.name).join(', ') : 'All ' + list.length + ' passed') + ' in ' + Math.round((Date.now() - began) / 1000) + ' s, ' + list.reduce((a, t) => a + (t.took || 0), 0) + ' s of tests. Output and pictures: ' + out);
   process.exitCode = failed.length ? 1 : 0;
 };
