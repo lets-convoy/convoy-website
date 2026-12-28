@@ -11,8 +11,9 @@ window.CONVOY_ROAD = (function () {
   //   on: what the ground is. half: 1 or -1, only on the right or left half. bridge: a wooden one, over a gorge
   //   flow: metres a second a river pushes sideways, right is +. 'river' ground is deep on its `half`, and shallow on the other
   //   gap: no road at all here. lip: a ramp that keeps its slope to the very end, to jump from. `JUMP` makes both
+  // A stage's own `after` replaces the plain road past the finish. Its pieces have to add up to AFTER metres.
   function build(stage) {
-    var pieces = [[LEAD, 0, 0]].concat(stage.road, [[AFTER, 0, 0, { drop: 0, wall: 0 }]]), len = 0, wide = 5, drop = 0, wall = 0;
+    var pieces = [[LEAD, 0, 0]].concat(stage.road, stage.after || [[AFTER, 0, 0, { drop: 0, wall: 0 }]]), len = 0, wide = 5, drop = 0, wall = 0;
     pieces.forEach(function (p) { len += p[0]; });
     var n = Math.ceil(len / DS) + 1, a = function () { return new Float32Array(n); };
     var r = { n: n, ds: DS, len: len, start: LEAD, finish: len - AFTER, x: a(), y: a(), z: a(), th: a(), k: a(), g: a(), w: a(), drop: a(), wall: a(), bridge: a(), half: a(), flow: a(), gap: a(), haul: stage.haul || 0, on: new Array(n), base: stage.on || 'gravel' };

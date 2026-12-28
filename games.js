@@ -72,6 +72,6 @@ window.CONVOY_GAMES = [
   {
     folder: 'no-way-back',
     name: 'No Way Back',
-    about: 'A 3D rally from the driver’s seat. Eleven circuits over passes, rivers, ice and lava, four of them real trails, on a road that’s falling apart behind you. Pick a truck and don’t get caught. For 1 to 5 people online, or two on one keyboard.'
+    about: 'A 3D rally from the driver’s seat. Twelve circuits over passes, rivers, ice and lava, four of them real trails, on a road that’s falling apart behind you. Pick a truck and don’t get caught. For 1 to 5 people online, or two on one keyboard.'
   }
 ];
