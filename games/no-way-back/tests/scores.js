@@ -1,6 +1,6 @@
-// Real races end on the high score tables: node games/no-way-back/tests/scores.js [folder for pictures] (needs Playwright, PART=limits or PART=races does half of it)
+// Real races end on the high score tables: node games/no-way-back/tests/scores.js [folder for pictures] (needs Playwright, PART=limits or PART=races does half of it, and SHARE=1/4 a quarter of the limits)
 // Uses a small stand-in that believes times by the same rules as the real server (hear() in convoy-scores/scores.go). PLAY=http://localhost:8099 uses the real one, at normal speed. With the stand-in, its clock and the pages' all run five times as fast.
-const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright'), root = path.join(__dirname, '../../..'), out = process.argv[2], FAST = require('../../../assets/tests/fast.js'), PART = process.env.PART;
+const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright'), root = path.join(__dirname, '../../..'), out = process.argv[2], FAST = require('../../../assets/tests/fast.js'), PART = process.env.PART, SHARE = (process.env.SHARE || '1/1').split('/').map(Number), mine = i => i % SHARE[1] === SHARE[0] - 1;
 const SPEED = process.env.PLAY ? 1 : +process.env.SPEED || 5, began = Date.now(), clock = () => began + (Date.now() - began) * SPEED;
 global.window = global; ['assets/3d/road.js', 'assets/3d/drive.js', 'games/no-way-back/sim.js', 'games/no-way-back/stages.js', 'games/no-way-back/daily.js'].forEach(f => require(path.join(root, f)));
 // These belong in boards.json in the convoy-scores repository. least: hundredths of a second nobody can beat.
@@ -14,12 +14,12 @@ const DAILY = { id: 'no-way-back-daily', game: 'No Way Back', name: 'Today’s r
 if (process.env.LINES) { BOARDS.concat(DAILY).forEach(b => console.log('  ' + JSON.stringify(b).replace(/":/g, '": ').replace(/,"/g, ', "') + ',')); process.exit(); }
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' }, runs = {}, tables = {}; let bad = 0, made = 0;
 const check = (ok, w, more) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + w + (ok ? '' : ' ' + JSON.stringify(more))); }, wait = ms => new Promise(r => setTimeout(r, ms));
-if (PART !== 'races') { // The same for the daily race: all four stages, on days spread over two years
+if (PART !== 'races' && mine(0)) { // The same for the daily race: all four stages, on days spread over two years
   let best = 1e9; for (let i = 0; i < 24; i++) { const all = [0, 0, 0, 0, 0]; HOT_DAILY.circuit(HOT_DAILY.date(HOT_DAILY.count(HOT_DAILY.FIRST) + i * 29)).stages.forEach(st => { const road = CONVOY_ROAD.build(st); all.forEach((_, k) => { const s = new HOT_SIM.Sim(st, { road, kinds: [k], players: 1 }), t = s.trucks[0]; s.trucks.length = 1; s.hand(0, false); t.how = { pace: 1.3, bend: 1, alone: true }; while (!s.over && s.time < 300) s.step(); all[k] += t.home || 1e9; }); }); best = Math.min(best, ...all); }
   check(DAILY.least < best * 92 && DAILY.least > best * 75, 'the daily race’s limit is under the fastest time, ' + best.toFixed(1) + ' s', DAILY.least);
 }
 // The limits: a perfect driver with an empty road can't get near one
-if (PART !== 'races') HOT_STAGES.forEach(st => {
+if (PART !== 'races') HOT_STAGES.filter((_, i) => mine(i)).forEach(st => {
   const road = CONVOY_ROAD.build(st); let best = 1e9;
   for (let k = 0; k < 5; k++) for (const bend of [0.9, 1, 1.1]) { const s = new HOT_SIM.Sim(st, { road, kinds: [k], players: 1 }), t = s.trucks[0]; s.trucks.length = 1; s.hand(0, false); t.how = { pace: 1.3, bend, alone: true }; while (!s.over && s.time < 300) s.step(); if (t.home) best = Math.min(best, t.home); }
   const room = 1 - LEAST[st.id] / best / 100; check(room > 0.075 && room < 0.2, st.name + ': the fastest script takes ' + best.toFixed(1) + ' s, and the limit is ' + Math.round(room * 100) + '% under it');
