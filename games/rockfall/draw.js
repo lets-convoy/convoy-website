@@ -10,9 +10,11 @@ window.ROCKFALL_DRAW = (function () {
   var PALE = '#FBF6EA', NIGHT = '#22333F', DARK = '#111B22', MIST = '#8FA3AB', SLATE = '#3C5361', TAU = Math.PI * 2;
 
   var LOOKS = {
-    alpine: { deep: '#736859', sky: '#E6E6D4', sun: '#FBF6EA', far: '#A9BAC0', mid: '#5E7482', near: '#3C5361', haze: '#C6CFC0', a: '#8F9A5C', b: '#9FA768', c: '#7E8B56', steep: '#857A6B', road: '#D9A550', scar: '#7C5A38', line: PALE, dust: '#D9C49A', boulder: '#7D868A', trees: ['pine', 'pine', 'pine', 'aspen', 'boulder'], woods: 1 },
-    snow: { deep: '#7E939C', sky: '#CFDDE3', sun: '#FBF6EA', far: '#B3C5CE', mid: '#7390A0', near: '#3C5361', haze: '#C4D3DA', a: '#E6ECEB', b: '#D5E0E4', c: '#DCE5E7', steep: '#8FA3AB', road: '#C9B694', scar: '#8A6C4E', line: '#7390A0', dust: '#FBF6EA', boulder: '#66727A', trees: ['pinesnow', 'pinesnow', 'pinesnow', 'boulder'], woods: 0.8 },
-    talus: { deep: '#655D55', sky: '#EFE3CB', sun: '#FBF6EA', far: '#B7B4AA', mid: '#7C7A75', near: '#4B4C4E', haze: '#CFC6B2', a: '#A1998B', b: '#ADA596', c: '#8F8A72', steep: '#766D64', road: '#DCC79F', scar: '#6B4A34', line: PALE, dust: '#D8CBB0', boulder: '#6F6A66', trees: ['boulder', 'boulder', 'pine'], woods: 0.5 }
+    alpine: { deep: '#736859', sky: '#E6E6D4', sun: '#FBF6EA', far: '#A9BAC0', mid: '#5E7482', near: '#3C5361', haze: '#C6CFC0', a: '#8F9A5C', b: '#9FA768', c: '#7E8B56', steep: '#857A6B', road: '#D9A550', scar: '#7C5A38', line: PALE, dust: '#D9C49A', boulder: '#7D868A', trees: ['pine', 'pine', 'pine', 'aspen', 'boulder'], tree: 'pine', scrub: '#5F6E3F', water: '#5C8FA8', bank: '#B9AE86', woods: 1 },
+    snow: { deep: '#7E939C', sky: '#CFDDE3', sun: '#FBF6EA', far: '#B3C5CE', mid: '#7390A0', near: '#3C5361', haze: '#C4D3DA', a: '#E6ECEB', b: '#D5E0E4', c: '#DCE5E7', steep: '#8FA3AB', road: '#C9B694', scar: '#8A6C4E', line: '#7390A0', dust: '#FBF6EA', boulder: '#66727A', trees: ['pinesnow', 'pinesnow', 'pinesnow', 'boulder'], tree: 'pinesnow', scrub: '#8A7E62', water: '#6D97AE', bank: '#FBF6EA', woods: 0.8 },
+    tundra: { deep: '#76704F', sky: '#E9E7D0', sun: '#FBF6EA', far: '#AAB8B4', mid: '#6E8074', near: '#45574A', haze: '#CDD0BC', a: '#A9A45E', b: '#B6AE68', c: '#98934F', steep: '#8C8266', road: '#D9C08A', scar: '#6E4E30', line: PALE, dust: '#D9C79A', boulder: '#6E7274', trees: ['pine', 'aspen', 'boulder'], tree: 'aspen', scrub: '#7C7A3C', water: '#5C8FA8', bank: '#C7BC8C', woods: 0.4 },
+    redrock: { deep: '#7E4630', sky: '#F0DFC2', sun: '#FBF6EA', far: '#C9A08A', mid: '#A9674A', near: '#6E3B2C', haze: '#DDC0A2', a: '#BC7446', b: '#C78352', c: '#A8643C', steep: '#8B4A32', road: '#E4BE86', scar: '#5A2F1E', line: PALE, dust: '#E0B48C', boulder: '#6B3F33', trees: ['boulder', 'pine', 'boulder'], tree: 'pine', scrub: '#7A6438', water: '#54808E', bank: '#D3A477', woods: 0.4 },
+    talus: { deep: '#655D55', sky: '#EFE3CB', sun: '#FBF6EA', far: '#B7B4AA', mid: '#7C7A75', near: '#4B4C4E', haze: '#CFC6B2', a: '#B0A894', b: '#BBB3A0', c: '#8F8A72', steep: '#766D64', road: '#DCC79F', scar: '#6B4A34', line: PALE, dust: '#D8CBB0', boulder: '#585250', trees: ['boulder', 'boulder', 'pine'], tree: 'pine', scrub: '#6E6A45', water: '#5E8C9C', bank: '#C9BFA5', woods: 0.5 }
   };
   var SXS = ['#A3352A', '#E8622C', '#2F7F86', '#E0A23A', '#6F4E8C', '#FBF6EA', '#4C7A3D'];
   var CREW = { rust: '#A9672F', slate: '#3C5361', ochre: '#E0A23A' };
@@ -168,7 +170,7 @@ window.ROCKFALL_DRAW = (function () {
     var R = GL.create(canvas, how && how.keep); if (!R) return null;
     var id = '', g = null, L = null, ground = [], tiles = {}, sky = null, boulder = null, pole = null, ghostRocks = {}, cache = {}, puffs = [], fallen = [], debris = [], waves = [];
     var spin = [1, 0, 0, 0, 1, 0, 0, 0, 1], last = null, cam = null, ratio = 1, W = 1, H = 1, shake = 0, dustFor = 0;
-    var drumMesh = drums(), loose = null, ringMesh = ring('#A3352A'), waveMesh = ring(PALE), arrowMesh = arrow('#A3352A');
+    var drumMesh = drums(), LOOSE = 2.4, crag = null, loose = null, ringMesh = ring('#A3352A'), waveMesh = ring(PALE), arrowMesh = arrow('#A3352A');
 
     function model(kind, paint, broke) { var k = kind + paint + (broke ? 'x' : ''); return cache[k] || (cache[k] = ride(kind, paint, broke)); }
     function h(x, z) { return SIM.height(g, x, z); }
@@ -185,7 +187,8 @@ window.ROCKFALL_DRAW = (function () {
         for (var i = tx; i < Math.min(cells, tx + TILE); i++) for (var j = tz; j < Math.min(cells, tz + TILE); j++) {
           var x = i * g.cell - g.half, z = j * g.cell - g.half, a = [x, g.h[j * g.n + i], z], b = [x + g.cell, g.h[j * g.n + i + 1], z], c = [x, g.h[(j + 1) * g.n + i], z + g.cell], d = [x + g.cell, g.h[(j + 1) * g.n + i + 1], z + g.cell];
           var rise = Math.max(Math.abs(a[1] + c[1] - b[1] - d[1]), Math.abs(a[1] + b[1] - c[1] - d[1])) / 2 / g.cell + (noise(x / 30, z / 30) - 0.5) * 0.4;
-          var shade = function (px, pz) { var n = noise(px / 55, pz / 55); return rise > 0.95 ? L.steep : n > 0.62 ? L.b : n < 0.34 ? L.c : L.a; };
+          // Down the run, stripes go across the hill: they rush up at you, which is what makes it feel fast and steep
+          var shade = function (px, pz) { var n = noise(px / 55, pz / 55); return rise > 0.95 ? L.steep : Math.abs(px - SIM.river(map, pz)) < 105 ? (Math.floor((pz + noise(px / 26, pz / 90) * 16) / 16) % 2 ? L.a : n > 0.5 ? L.b : L.c) : n > 0.62 ? L.b : n < 0.34 ? L.c : L.a; };
           tri(m, a, c, b, shade(x + 3, z + 3)); tri(m, b, c, d, shade(x + 6, z + 6));
         }
         ground.push({ mesh: m, line: false, x: (tx + TILE / 2) * g.cell - g.half, z: (tz + TILE / 2) * g.cell - g.half });
@@ -201,19 +204,15 @@ window.ROCKFALL_DRAW = (function () {
         }
         ground.push({ mesh: m, line: false, always: true });
       }
-      // The last route is the hidden camp's. It leaves no tracks to give it away, and the trees crowd round it
-      var lines = SIM.routes(map).slice(0, -1), hide = SIM.MAPS[map].secret;
+      // The river, the trail beside it, and the scars where they've been tearing about. The last route is the hidden camp's
+      function course(at) { var pts = [], d = [0]; for (var z = SIM.TOP + 30; z >= SIM.BOTTOM - 60; z -= 8) { pts.push([at(map, z), z]); if (pts.length > 1) d.push(d[d.length - 1] + Math.hypot(pts[pts.length - 1][0] - pts[pts.length - 2][0], 8)); } return { pts: pts, at: d, len: d[d.length - 1] }; }
+      var lines = SIM.routes(map).slice(0, -1), hide = { x: SIM.river(map, SIM.MAPS[map].secret[1]) + SIM.MAPS[map].secret[0], z: SIM.MAPS[map].secret[1] }, water = course(SIM.river), road = course(SIM.trail);
       lines.forEach(function (line) { [-0.9, 0.9].forEach(function (side) { strip(offset(line, side), 0.45, L.scar, 0.45); }); });
-      strip(g.trail, 3.6, L.road, 0.6);
-      // Below each pile, the scree from the last time it went: which way it'll go
-      var gullies = SIM.timetable(map).beats.filter(function (b) { return b.pile; }).map(function (b) {
-        var pts = [], at = [0]; for (var i = 0; i <= 10; i++) { var k = 0.08 + i / 10 * 0.5; pts.push([b.pile.x + (b.x - b.pile.x) * k, b.pile.z + (b.z - b.pile.z) * k]); if (i) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); }
-        return { pts: pts, at: at, len: at[10] };
-      });
-      gullies.forEach(function (line) { strip(line, 2.6, L.steep, 0.35); });
-      cliff(map);
+      strip(water, 6.5, L.bank, 1); strip(water, 4.6, L.water, 1.6);
+      strip(road, 3.6, L.road, 0.6);
+      litter();
       // Trees stand in clumps, clear of the trail and the tracks
-      var clear = []; lines.concat(g.trail, gullies).forEach(function (line) { for (var d = 0; d < line.len; d += 9) clear.push(point(line, d)); });
+      var clear = []; lines.concat(road, water).forEach(function (line) { for (var d = 0; d < line.len; d += 9) clear.push(point(line, d)); });
       var seed = 7; function rand() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
       function plant(px, pz, kind, size, turn) {
         var t = { x: px, z: pz, y: h(px, pz) - (kind === 'boulder' ? 0.8 : 0.2), kind: kind, size: kind === 'boulder' ? size * 0.8 : size, turn: turn }, key = Math.floor(px / 112) + ',' + Math.floor(pz / 112);
@@ -224,46 +223,21 @@ window.ROCKFALL_DRAW = (function () {
         var px = (rand() - 0.5) * 2 * (g.half - 10), pz = (rand() - 0.5) * 2 * (g.half - 10), edge = Math.abs(px) > 300 || pz < -400 || pz > 370, kind = L.trees[Math.floor(rand() * L.trees.length)], size = 0.9 + rand() * 0.8, turn = rand() * TAU;
         if (noise(px / 70 + 9, pz / 70) < (edge ? 0.45 : 0.62) / L.woods) continue;
         if (Math.abs(h(px + 4, pz) - h(px - 4, pz)) > 9) continue;
-        if (Math.abs(px) < SIM.WIDE + 8 && pz > SIM.BOTTOM - 40 && pz < SIM.LEDGE.top + 40) continue;
+        if (Math.abs(px - SIM.river(map, pz)) < 96 && pz > SIM.BOTTOM - 40 && pz < SIM.TOP + 40) continue;
         if (Math.hypot(px - hide.x, pz - hide.z) < 14 || clear.some(function (c) { return Math.abs(c[0] - px) < 13 && Math.abs(c[1] - pz) < 13; })) continue;
         plant(px, pz, kind, size, turn);
       }
-      loose = rock(SIM.ROCK.r, L.boulder, MIST); boulder = rock(SIM.BALL.r, L.boulder, MIST); pole = flagpole(); ghostRocks = {}; sky = backdrop(); reset();
+      loose = rock(LOOSE, L.boulder, MIST); boulder = rock(SIM.BALL.r, L.boulder, MIST); crag = rock(SIM.CRAG.r, L.deep, L.steep); ghostRocks = {}; sky = backdrop(); reset();
     }
-    // The chute, along the top of a spur: its floor, a red lip where it drops away, the rock under it and the wall behind
-    function cliff(map) {
-      var c = SIM.MAPS[map].chute, half = c.half, m = mesh(), prev = null, first = null; m.plain = true;
-      var paint = [L.deep, L.steep, L.c, L.road, L.c, L.steep, L.deep];
-      for (var z = SIM.LEDGE.top + 30; z >= SIM.LEDGE.end; z -= 5) {
-        var mid = SIM.chute(map, z), H = SIM.chuteHeight(z), jag = z > SIM.LEDGE.end + 4 ? (noise(z / 14, 3) - 0.5) * 5 : 0;
-        var at = function (u, y) { var x = mid + u * c.side; return [x, y === null ? Math.min(H - 6, h(x, z) - 2) : y, z]; };
-        var cur = [at(half + 13 + jag, null), at(half + 3 + jag * 0.5, H - 15), at(half + 0.8, H), at(4, H + 0.1), at(-4, H + 0.1), at(-half - 0.8, H), at(-half - 4, H + 8 + jag), at(-half - 16 - jag, null)];
-        if (prev) {
-          for (var i = 0; i < 7; i++) { quad(m, prev[i], prev[i + 1], cur[i + 1], cur[i], paint[i]); quad(m, cur[i], cur[i + 1], prev[i + 1], prev[i], paint[i]); }
-          var lip = function (p, u) { return [p[2][0] + u * c.side, p[2][1] + 0.4, p[2][2]]; };
-          quad(m, lip(prev, -1.2), lip(prev, 0.2), lip(cur, 0.2), lip(cur, -1.2), '#A3352A'); quad(m, lip(cur, -1.2), lip(cur, 0.2), lip(prev, 0.2), lip(prev, -1.2), '#A3352A');
-        } else first = cur;
-        prev = cur;
+    // Loose stones and tufts all over the run, to go flashing past
+    function litter() {
+      var m = mesh(), seed = 5; m.plain = true; function rand() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+      for (var i = 0; i < 1500; i++) {
+        var z = SIM.BOTTOM + rand() * (SIM.TOP - SIM.BOTTOM + 30), x = SIM.river(id, z) + (rand() - 0.5) * 2 * SIM.WIDE, r = 0.35 + rand() * rand() * 0.9, y = h(x, z), stone = i % 3 === 0;
+        var a = [x - r, y + 0.1, z + r * 0.4], b = [x + r, y + 0.1, z + r * 0.4], c = [x, y + 0.1, z - r * 0.6], top = [x + (rand() - 0.5) * r, y + r * (stone ? 0.8 : 1.5), z], col = stone ? L.boulder : L.scrub;
+        tri(m, a, b, top, col); tri(m, b, c, top, stone ? L.steep : col); tri(m, c, a, top, col);
       }
-      for (var k = 1; k < 7; k++) { tri(m, prev[0], prev[k], prev[k + 1], L.deep); tri(m, prev[0], prev[k + 1], prev[k], L.deep); }
       ground.push({ mesh: m, line: false, always: true });
-      // The ramps further down, flagged so they can be seen coming
-      var r = mesh();
-      SIM.MAPS[map].jumps.forEach(function (j) {
-        if (!j.w) return;
-        var w = j.w / 2, a = j.z + SIM.RAMP.long, z = j.z, H = SIM.RAMP.high + 0.4;
-        var p = function (x, pz, up) { return [j.x + x, h(j.x + x, pz) + up, pz]; };
-        var face = function (p1, p2, p3, p4, col) { quad(r, p1, p2, p3, p4, col); quad(r, p4, p3, p2, p1, col); };
-        face(p(-w, a, 0.3), p(w, a, 0.3), p(w, z, H), p(-w, z, H), L.road);
-        face(p(-w, z + 2, H - 0.3), p(w, z + 2, H - 0.3), p(w, z, H + 0.15), p(-w, z, H + 0.15), '#A3352A');
-        face(p(-w, z, H), p(w, z, H), p(w, z, 0), p(-w, z, 0), L.boulder);
-        [-w, w].forEach(function (x) {
-          face(p(x, a, 0.3), p(x, z, H), p(x, z, 0), p(x, a, 0), L.deep);
-          face(p(x - 0.2, z, H), p(x + 0.2, z, H), p(x + 0.2, z, H + 7), p(x - 0.2, z, H + 7), NIGHT);
-          face(p(x, z, H + 7), p(x, z, H + 4.6), p(x + (x < 0 ? 3.4 : -3.4), z, H + 5.8), p(x + (x < 0 ? 3.4 : -3.4), z, H + 5.8), '#A3352A');
-        });
-      });
-      ground.push({ mesh: r, line: false, always: true });
     }
     function point(line, d) { var i = 0; d = Math.min(d, line.len - 0.01); while (line.at[i + 1] < d) i++; var a = line.pts[i], b = line.pts[i + 1], k = (d - line.at[i]) / (line.at[i + 1] - line.at[i] || 1); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; }
     function offset(line, side) {
@@ -277,6 +251,7 @@ window.ROCKFALL_DRAW = (function () {
       for (i = 0; i < 24; i++) { var b0 = i / 24 * TAU, b1 = (i + 1) / 24 * TAU; t.push([0, -1, 0, L.haze], [Math.sin(b0), 0, -Math.cos(b0), L.haze], [Math.sin(b1), 0, -Math.cos(b1), L.haze]); }
       for (i = 0; i < 28; i++) { var a0 = i / 28 * TAU, a1 = (i + 1) / 28 * TAU, cx = -0.45, cz = -0.89; t.push([cx, 0.18, cz, L.sun], [cx + Math.cos(a0) * 0.05, 0.18 + Math.sin(a0) * 0.05, cz, L.sun], [cx + Math.cos(a1) * 0.05, 0.18 + Math.sin(a1) * 0.05, cz, L.sun]); }
       function ridge(color, base, tall, rough, up) {
+        base -= 0.16; // You look out from high on a steep hill, so they sit well below eye level
         var pts = []; for (i = 0; i <= N; i++) { var a = i / N * TAU, w = i % N, v = noise(w / N * rough + up * 3, up) * 0.8 + (i % 2 ? 0.14 : 0) + noise(w / N * rough * 3, up * 5) * 0.25; if (w === 0) v = 0.45; pts.push([Math.sin(a), base + v * tall, -Math.cos(a)]); }
         for (i = 0; i < N; i++) { var p = pts[i], q = pts[i + 1], c = [q[0], q[1], q[2], color]; t.push([p[0], base, p[2], color], [q[0], base, q[2], color], c, [p[0], base, p[2], color], c, [p[0], p[1], p[2], color]); }
       }
@@ -304,15 +279,9 @@ window.ROCKFALL_DRAW = (function () {
     function bit(color) { return bits[color] || (bits[color] = color === 'wheel' ? wheel(0, 0, 0, 0.52, 0.4) : box(-0.3, 0.3, -0.1, 0.1, -0.45, 0.45, color)); }
     function event(s, e) {
       if (e.type === 'wreck') { burst(e.x, e.y, e.z, 10, L.dust, 1.4, 8, 1.1); burst(e.x, e.y + 1, e.z, 4, '#E8622C', 0.8, 6, 0.35); chunks(e.x, e.y, e.z, 4, 'wheel', 14); chunks(e.x, e.y, e.z, 4, SXS[Math.abs(Math.round(e.x)) % SXS.length], 16); shake = Math.min(1, shake + 0.25); }
-      else if (e.type === 'fine') { burst(e.x, e.y, e.z, 10, PALE, 1.2, 7, 1); shake = 0.6; }
       else if (e.type === 'thud') { burst(e.x, e.y - SIM.BALL.r, e.z, Math.min(16, Math.round(e.hard)), L.dust, 1.5, 9, 1); shake = Math.min(1, shake + e.hard / 40); }
-      else if (e.type === 'slide') { burst(e.x, e.y + 2, e.z, 26, L.dust, 3, 18, 1.4); chunks(e.x, e.y, e.z, 10, L.boulder, 18); shake = Math.min(1.2, shake + 0.8); }
-      else if (e.type === 'slam' && e.small) { burst(e.x, e.y - 2, e.z, 18, L.dust, 2.4, 18, 0.9); waves.push({ x: e.x, z: e.z, age: 0.2 }); shake = 0.7; }
-      else if (e.type === 'slam') { burst(e.x, e.y - 2, e.z, 22, '#F0A03C', 2, 30, 0.45); burst(e.x, e.y - 2, e.z, 14, L.dust, 2.4, 26, 1); chunks(e.x, e.y, e.z, 12, L.boulder, 26); waves.push({ x: e.x, z: e.z, age: 0 }); shake = 1.3; }
-      else if (e.type === 'grab') burst(e.x, e.y + 1, e.z, 12, L.dust, 2, 12, 0.8);
-      else if (e.type === 'scrape') { if (Math.random() < 0.3) burst(e.x, e.y - 2, e.z, 2, L.dust, 1.2, 6, 0.5); }
-      else if (e.type === 'jump' || e.type === 'dive') burst(e.x, e.y - 2, e.z, 12, L.dust, 2, 14, 0.8);
-      else if (e.type === 'drop') burst(e.x, e.y - 2, e.z, 14, L.dust, 2, 12, 0.9);
+      else if (e.type === 'crack') { fallen.push({ tr: { x: e.x, y: e.y, z: e.z, kind: L.tree, size: 1.5 }, way: e.way, age: 0 }); burst(e.x, e.y + 3, e.z, 12, L.dust, 1.8, 12, 0.8); chunks(e.x, e.y + 2, e.z, 5, '#6B4A34', 16); shake = Math.max(shake, 0.6); }
+      else if (e.type === 'crunch') { burst(e.x, e.y + 3, e.z, 12, L.dust, 2, 12, 0.8); chunks(e.x, e.y + 2, e.z, 6, L.deep, 16); shake = Math.max(shake, 0.8); }
       else if (e.type === 'loose') burst(e.x, e.y, e.z, 8, L.dust, 1.4, 8, 0.9);
       else if (e.type === 'blast') { if (e.big) { burst(e.x, e.y + 2, e.z, 24, '#F0A03C', 3, 24, 0.7); chunks(e.x, e.y, e.z, 8, '#A3352A', 24); } burst(e.x, e.y + 1, e.z, 16, '#F0A03C', 2, 18, 0.55); burst(e.x, e.y + 1, e.z, 12, '#E8622C', 1.6, 24, 0.45); burst(e.x, e.y + 2, e.z, 6, '#3C3A36', 2.4, 6, 2.2); waves.push({ x: e.x, z: e.z, age: 0.2 }); shake = Math.min(1.2, shake + 0.5); }
       else if (e.type === 'clack') { if (e.hard > 6) burst(e.x, e.y + 0.5, e.z, 3, L.dust, 1, 7, 0.7); }
@@ -320,15 +289,8 @@ window.ROCKFALL_DRAW = (function () {
     function tick(s, dt, calm) {
       if (!g) return; var b = s.ball, sp = Math.hypot(b.vx, b.vz), i;
       if (!b.air && sp > 6) for (dustFor += dt * sp * 0.4; dustFor > 1; dustFor--) puff(b.x + (Math.random() - 0.5) * 3, b.y - SIM.BALL.r + 0.6, b.z + (Math.random() - 0.5) * 3, 0.8 + Math.random() * 0.6, L.dust, 0.4, (Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 3, 1.3);
-      // A slide raises a cloud, and takes the trees with it
-      s.slides.forEach(function (slide) {
-        if (slide.state !== 'go') return;
-        slide.rocks.forEach(function (r) {
-          if (r.done || !r.u) return;
-          if (Math.random() < dt * 3) puff(r.x, r.y, r.z, 1.8 + Math.random() * 1.4, L.dust, 0.5, (Math.random() - 0.5) * 3, 2 + Math.random() * 3, (Math.random() - 0.5) * 3, 1.6);
-          Object.keys(tiles).forEach(function (k) { var t = tiles[k]; if (Math.abs(t.x - r.x) > 62 || Math.abs(t.z - r.z) > 62) return; t.trees.forEach(function (tr) { if (tr.down || Math.abs(tr.x - r.x) > 3.5 || Math.abs(tr.z - r.z) > 3.5 || r.y - tr.y > 8) return; tr.down = true; t.dirty = true; if (tr.kind !== 'boulder') fallen.push({ tr: tr, way: Math.atan2(slide.to[0] - slide.x, -(slide.to[1] - slide.z)), age: 0 }); }); });
-        });
-      });
+      // Rocks on the move raise dust
+      s.props.forEach(function (p) { if (p.type === 'rock' && p.state === 'roll' && !p.air && Math.random() < dt * 7) puff(p.x, p.y - p.r + 0.5, p.z, 1 + Math.random() * 1.2, L.dust, 0.45, (Math.random() - 0.5) * 3, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 3, 1.5); });
       // Smoke off what's left
       s.cars.forEach(function (c) { if ((c.state === 'rest' || c.state === 'fly') && Math.random() < dt * (c.state === 'fly' ? 6 : c.i % 4 ? 0 : 0.7)) puff(c.x, c.y + 1.5, c.z, 0.7, c.state === 'fly' ? L.dust : '#4A4C4E', 0.55, (Math.random() - 0.5), 2.4, (Math.random() - 0.5), 1.6); });
       // Anything in the boulder's way is flattened
@@ -369,22 +331,38 @@ window.ROCKFALL_DRAW = (function () {
     // ---------- The eye ----------
 
     // Behind the boulder all the way down. In the air it looks ahead to where you're coming down
+    // Where the action is: the rocks and wrecks nearest the bottom, and how spread out they are
+    var was = null;
+    function front(s, dt) {
+      var movers = s.props.filter(function (p) { return p.type === 'rock' && p.state === 'roll' && Math.hypot(p.vx, p.vz) > 8; });
+      if (s.ball.state === 'roll') movers.push(s.ball, s.ball);
+      movers = movers.concat(s.cars.filter(function (c) { return c.state === 'fly'; }));
+      if (!movers.length) return was || (was = { x: s.ball.x, z: s.ball.z, spread: 20 });
+      var lead = Math.min.apply(null, movers.map(function (p) { return p.z; })), near = movers.filter(function (p) { return p.z < lead + 75; }), x = 0, z = 0, spread = 0;
+      near.forEach(function (p) { x += p.x / near.length; z += p.z / near.length; });
+      near.forEach(function (p) { spread = Math.max(spread, Math.hypot(p.x - x, p.z - z)); });
+      return (was = { x: x, z: z * 0.5 + lead * 0.5, spread: Math.min(70, spread) });
+    }
     function look(s, o) {
-      var b = s.ball, tall = o.h > o.w, fov = tall ? 1.05 : 0.8, fit = tall ? 1.15 : 1, want, to, quick = 5;
+      var b = s.ball, tall = o.h > o.w, fov = tall ? 1.12 : 0.88, fit = tall ? 1.15 : 1, want, to, quick = 5;
       if (!cam) cam = {};
       var dt = o.dt || 0.016;
-      if (o.fly) { var p = o.fly, far = p.near ? 0.62 : 1; want = [p.x * 0.85, p.y + 74 * far * fit, p.z + 70 * far * fit]; to = [p.x * 0.95, p.y, p.z - 10]; quick = 3.5; }
-      else if (o.watch) { var y = h(0, 60); want = [0, y + 66 * fit, 60 + 80 * fit]; to = [0, y, 20]; }
-      else if (b.resting) { want = [b.x * 0.5, b.y + 62 * fit, b.z + 66 * fit]; to = [b.x * 0.5, b.y, b.z]; quick = 2; }
-      else if (!b.ledge && b.z > SIM.LEDGE.end - 40 && b.y < SIM.chuteHeight(b.z)) {
-        // Gone over the side: look in from out past the drop, so the spur isn't in the way
-        var way = b.x < SIM.chute(s.map, b.z) ? -1 : 1; want = [b.x + way * 30 * fit, b.y + 26 * fit, b.z + 34 * fit]; to = [b.x, b.y - 3, b.z - 12]; quick = 8;
+      // Close in on a group as it's hit, from a little to one side
+      if (o.shot) { var g = o.shot, round = (g.x > SIM.river(s.map, g.z) ? -1 : 1) * (15 + g.age * 3); want = [g.x + round, g.y + 17 * fit, g.z + 26 * fit]; to = [g.x, g.y + 1, g.z - 3]; quick = 8; }
+      else if (o.fly) { var p = o.fly, far = p.far || (p.near ? 0.62 : 1); want = [p.x * 0.85, p.y + 74 * far * fit, p.z + 70 * far * fit]; to = [p.x * 0.95, p.y, p.z - 10]; quick = 3.5; }
+      else if (o.watch) { var y = h(0, 120); want = [0, y + 80 * fit, 120 + 90 * fit]; to = [0, y - 14, 60]; }
+      else if (s.phase === 'aim') {
+        // High behind the boulder, looking down the way it's pointed
+        var ax = b.x + Math.sin(s.aim) * 110, az = b.z - 110; want = [b.x - Math.sin(s.aim) * 30, b.y + 95 * fit, b.z + 66 * fit]; to = [b.x * 0.4 + ax * 0.6, h(ax, az - 30), az - 30]; quick = 4;
+      } else if (b.state === 'roll' && b.z > SIM.BOTTOM + 15) {
+        // Right behind your boulder while you're steering it
+        front(s, dt); want = [b.x, b.y + 34 * fit, b.z + 46 * fit]; to = [b.x, h(b.x, b.z - 45), b.z - 45]; quick = 7;
+      } else {
+        var f = front(s, dt), back = fit * (50 + f.spread * 0.7), side = SIM.trail(s.map, f.z - 24), x = f.x * 0.62 + side * 0.38, gy = h(x, f.z);
+        want = [x, gy + back * 0.95, f.z + back * 0.8]; to = [x, gy - 6, f.z - 24]; quick = b.resting || s.phase === 'over' ? 1.5 : 3.2;
       }
-      else if (b.ledge) { want = [b.x, b.y + 30 * fit, b.z + 36 * fit]; to = [b.x, b.y - 9, b.z - 34]; quick = 12; }
-      else if (s.leap) { var mx = (b.x + s.leap.x) / 2; want = [b.x, b.y + 24 * fit, b.z + 34 * fit]; to = [mx, h(mx, b.z - 55), b.z - 55]; quick = 6; }
-      else { want = [b.x * 0.96, b.y + 26 * fit, b.z + 40 * fit]; to = [b.x * 0.96, b.y - 8, b.z - 38]; }
       want[1] = Math.max(want[1], h(want[0], want[2]) + 10);
-      if (!cam.eye) { cam.eye = want.slice(); cam.at = to.slice(); }
+      if (!cam.eye || o.cut) { cam.eye = want.slice(); cam.at = to.slice(); }
       var ke = 1 - Math.exp(-dt * quick);
       for (var i = 0; i < 3; i++) { cam.eye[i] += (want[i] - cam.eye[i]) * ke; cam.at[i] += (to[i] - cam.at[i]) * ke; }
       var eye = cam.eye.slice(), j = shake * shake * 1.2; eye[0] += (Math.random() - 0.5) * j; eye[1] += (Math.random() - 0.5) * j; eye[2] += (Math.random() - 0.5) * j;
@@ -411,9 +389,14 @@ window.ROCKFALL_DRAW = (function () {
       });
       s.props.forEach(function (p) {
         if (p.state === 'gone') return;
-        if (p.state === 'perch' || p.state === 'held') { things.push({ mesh: loose, at: M.pose(p.x, p.y + SIM.ROCK.r * 0.8, p.z, p.x * 0.3, p.state === 'held' ? p.x * 0.4 : 0, 0) }); return; }
         if (p.type === 'tank') things.push({ mesh: drumMesh, at: M.pose(p.x, p.y, p.z, 0.4, 0, 0, 1.25) });
-        else things.push({ mesh: loose, at: M.pose(p.x, p.y + SIM.ROCK.r * 0.8, p.z, p.x * 0.3, (p.x + p.z) * 0.35, p.z * 0.3) });
+        else if (shows(v, p.x, p.y, p.z, 6)) things.push({ mesh: loose, at: M.pose(p.x, p.y - p.r * 0.2, p.z, p.x * 0.3, (p.x + p.z) * 0.35, p.z * 0.3, p.r / LOOSE) });
+      });
+      // What's in your way: trees that'll go over, and rock that won't
+      s.trees.forEach(function (t, i) {
+        if (t.down || !shows(v, t.x, t.y, t.z, 14)) return;
+        if (t.hard) things.push({ mesh: crag, at: M.pose(t.x, t.y + SIM.CRAG.r * t.size * 0.55, t.z, i, 0, 0, t.size) });
+        else things.push({ mesh: MODELS.thing(L.tree), at: M.pose(t.x, t.y - 0.2, t.z, i, 0, 0, t.size * 1.5) });
       });
       s.crew.forEach(function (c) {
         var t = MODELS.truck(c.name), at = c.state === 'drive' ? sit(c, 1.5) : tumble(c.x, c.y, c.z, c.head, c.pitch, c.roll, 1.5, 1.2);
@@ -421,24 +404,14 @@ window.ROCKFALL_DRAW = (function () {
       });
       var ball = new Float32Array([spin[0], spin[1], spin[2], 0, spin[3], spin[4], spin[5], 0, spin[6], spin[7], spin[8], 0, b.x, b.y - 0.3, b.z, 1]);
       things.push({ mesh: boulder, at: ball });
-      s.slides.forEach(function (slide) {
-        if (slide.state === 'set') things.push({ mesh: pole, at: M.pose(slide.x + 5.5, slide.y, slide.z, 0, 0, 0) });
-        slide.rocks.forEach(function (r, k) { if (shows(v, r.x, r.y, r.z, 6)) things.push({ mesh: loose, at: M.pose(r.x, r.y, r.z, k + r.u * 7, k * 2 + r.u * 11 * (1 + k % 3 * 0.3), r.u * 5, 0.8 + (k % 4) * 0.14) }); });
-      });
       (o.ghosts || []).forEach(function (q) { var size = q.size || 0.8, key = q.color + size, m = ghostRocks[key] || (ghostRocks[key] = rock(SIM.BALL.r * size, q.color, PALE)); things.push({ mesh: m, at: M.pose(q.x, q.y, q.z, (q.x + q.z) / 3, (q.x - q.z) / 3, 0) }); });
       fallen.forEach(function (f) { var down = Math.min(1.5, f.age * f.age * 14 + f.age * 2), m = M.pose(f.tr.x, f.tr.y + 0.2, f.tr.z, f.way, -down, 0, f.tr.size); things.push({ mesh: MODELS.thing(f.tr.kind), at: m }); });
       debris.forEach(function (d) { things.push({ mesh: bit(d.mesh), at: M.pose(d.x, d.y, d.z, d.turn, d.turn * 1.3, d.turn * 0.7, 1.4) }); });
       // The mark under the boulder, the way it'll go, and how far a bang reaches
       var flat = [];
       function lie(m, x, z, r, yaw, lift) { var f = [Math.sin(yaw), -Math.cos(yaw)], right = [Math.cos(yaw), Math.sin(yaw)], e = r || 6; var at = M.pose(x, h(x, z) + lift, z, yaw, Math.atan((h(x + f[0] * e, z + f[1] * e) - h(x - f[0] * e, z - f[1] * e)) / e / 2), -Math.atan((h(x + right[0] * e, z + right[1] * e) - h(x - right[0] * e, z - right[1] * e)) / e / 2), r || 1); flat.push({ mesh: m, at: at, line: false }); }
-      if (b.ledge) {
-        // Where you'd come down off the lip, on your line as it is
-        if (s.phase !== 'aim' || !o.watch) { var at0 = SIM.landing(g, b.x, SIM.chuteHeight(SIM.LEDGE.end) + SIM.BALL.r, SIM.LEDGE.end, b.vx * 0.5, SIM.DROP.up, -SIM.DROP.speed); lie(waveMesh, at0.x, at0.z, SIM.DROP.soft, 0, 1.6); }
-      } else if (s.leap) {
-        // Where a slam would hit now, in red, and where you'd come down if you let it fly
-        lie(waveMesh, s.leap.x, s.leap.z, SIM.DROP.soft, 0, 1.4);
-        var now = SIM.slamSpot(s); if (!s.leap.slam) lie(ringMesh, now.x, now.z, SIM.DROP.reach, 0, 1.8);
-      }
+      // Which way it's pointed: a short run of chevrons, not the whole path
+      if (s.phase === 'aim' && !o.watch && !o.fly) for (var n = 0; n < 4; n++) lie(arrowMesh, b.x + Math.sin(s.aim) * (8 + n * 22), b.z - Math.cos(s.aim) * (8 + n * 22), 2.2, s.aim, 3.5);
       waves.forEach(function (w) { lie(waveMesh, w.x, w.z, 4 + w.age * 70, 0, 2); });
       R.solid(flat.concat(things), v);
       R.puffs(puffs.filter(function (p) { var dx = p.x - v.eye[0], dy = p.y - v.eye[1], dz = p.z - v.eye[2]; return dx * dx + dy * dy + dz * dz > 500; }), v);
