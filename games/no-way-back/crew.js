@@ -33,7 +33,7 @@ window.HOT_CREW = (function () {
   // Side-by-sides aren't sent: they come back after a moment, so each device knocks over its own
   function pack(s) {
     return {
-      front: Math.round(s.front * 100) / 100, rush: Math.round(s.rush * 100) / 100, falls: s.falls.map(function (f) { return Math.round(f.open * 100) / 100; }),
+      front: Math.round(s.front * 100) / 100, rush: Math.round(s.rush * 100) / 100, falls: s.falls.map(function (f) { return Math.round(f.open * 100) / 100; }), traps: s.traps.map(function (f) { return Math.round(f.open * 100) / 100; }),
       gone: s.things.filter(function (o) { return o.gone && o.what !== 'utv'; }).map(function (o) { return (o.i + 1) * (o.way < 0 ? -1 : 1); }), racers: s.trucks.map(function (t) { return [t.home, t.out]; }), order: s.over ? s.order : null
     };
   }
@@ -42,9 +42,10 @@ window.HOT_CREW = (function () {
   }
   // A guest hears it. old: just arrived, so it isn't news
   function take(s, m, age, old) {
-    var front = num(m.front, -500, s.road.finish), rush = num(m.rush, 0, 60), falls = list(m.falls, 100), racers = list(m.racers, 5), order = Array.isArray(m.order) ? m.order.slice(0, 5) : null; list(m.gone, 400);
-    if (falls.length !== s.falls.length || racers.length !== 5 || !racers.every(Array.isArray) || order && [0, 1, 2, 3, 4].some(function (n) { return order.indexOf(n) < 0; })) throw new Error('not this stage');
+    var front = num(m.front, -500, s.road.finish), rush = num(m.rush, 0, 60), falls = list(m.falls, 100), traps = list(m.traps, 40), racers = list(m.racers, 5), order = Array.isArray(m.order) ? m.order.slice(0, 5) : null; list(m.gone, 400);
+    if (falls.length !== s.falls.length || traps.length !== s.traps.length || racers.length !== 5 || !racers.every(Array.isArray) || order && [0, 1, 2, 3, 4].some(function (n) { return order.indexOf(n) < 0; })) throw new Error('not this stage');
     s.front = Math.min(s.road.finish - 14, front + rush * age); s.rush = rush;
+    s.traps.forEach(function (f, i) { var open = num(traps[i], 0, 1e5); if (open || !f.mine) f.open = open; });
     s.falls.forEach(function (f, i) { var open = num(falls[i], 0, 1e5); if (open || !f.mine) f.open = open; }); // One we opened ourselves stays open while the host catches up
     gone(s, m.gone, old); var said = [];
     s.trucks.forEach(function (t, i) {

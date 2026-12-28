@@ -240,6 +240,9 @@ window.SUPPLY_DRAW = (function () {
   ART['in-steel'] = function () { shed('#6F8894', 'steel'); };
   ART['in-plank'] = function () { shed('#D6962F', 'plank'); };
   ART['in-glass'] = function () { shed('#5FA6A5', 'glass'); };
+  ART['in-engine'] = function () { shed('#4F7F86', 'engine'); };
+  ART['in-brick'] = function () { shed('#C4633C', 'brick'); };
+  ART['in-bread'] = function () { shed('#B5793A', 'bread'); };
   // One map's part of the railway: the bed, the rails, then a platform and the train.
   ART.rail = function (done) {
     var f = Math.min(1, done * 2), g = Math.max(0, done * 2 - 1), n;
@@ -947,6 +950,19 @@ window.SUPPLY_DRAW = (function () {
       bubble(p[0], p[1], r, CREAM, INK);
       ctx.save(); ctx.translate(p[0], p[1] - r * 1.45); ctx.scale(sign, sign);
       if (g.good) { ctx.save(); ctx.scale(0.38, 0.38); sprite('icon' + g.good, 30, 30, 30, function () { outlined(ICON[g.good], 1.3); }); ctx.restore(); if (g.state === 'empty') { disc(RED, 8, -8, 5); lines(CREAM, 1.7, [[8, -10.6, 8, -8], [8, -5.7, 8, -5.6]]); } else if (g.state === 'full') { disc(GOLD, 8, -8, 5); lines(INK, 1.7, [[5.8, -8, 10.2, -8], [8, -10.2, 8, -5.8]]); } }
+      ctx.restore();
+    });
+    // How many trucks work from each building, on a tag at its front corner.
+    (o.crews || []).forEach(function (w) {
+      var p = project(w.cell % N + 0.8, ((w.cell / N) | 0) + 0.8), z = Math.max(1, 0.75 / v.k), wide = w.n > 9 ? 33 : 28;
+      if (!near(p, 40)) return;
+      ctx.save(); ctx.translate(p[0], p[1]); ctx.scale(z, z); ctx.lineJoin = 'round';
+      ctx.fillStyle = CREAM; ctx.strokeStyle = INK; ctx.lineWidth = 1.8; ctx.beginPath();
+      ctx.arc(-wide / 2 + 8, 0, 8, Math.PI / 2, Math.PI * 1.5); ctx.arc(wide / 2 - 8, 0, 8, -Math.PI / 2, Math.PI / 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      var x = 4 - wide / 2; // A little truck, so the number can't be read as anything else.
+      shape(INK, [x, -4, x + 8, -4, x + 8, -1.5, x + 11, -1.5, x + 13, 1, x + 13, 2.5, x, 2.5]); disc(INK, x + 3, 3, 2); disc(INK, x + 10, 3, 2);
+      ctx.fillStyle = INK; ctx.font = '800 13px Rokkitt, Rockwell, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(w.n, wide / 2 - 7.5, 0.8);
       ctx.restore();
     });
     // Jams, with how many are waiting. The front of the line is the cause.

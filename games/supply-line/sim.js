@@ -35,12 +35,13 @@
 
   // seed is for the land that opens once the region's own four tiles are built. extra is that land, from a saved game.
   // kept: how many tiles were open in a game from before some land lacked things. Those keep all they had.
-  // old: the same, for tiles that have become something else since.
-  function Sim(region, seed, extra, kept, old) {
+  // old: the same, for tiles that have become something else since. uncut: the same, for tiles that have only been
+  // touched up (a longer river, or other amounts), which a game in progress mustn't see change.
+  function Sim(region, seed, extra, kept, old, uncut) {
     var s = this;
     // Its own copy of the region, because the land grows.
-    s.region = Object.create(region); s.old = old || 0;
-    s.region.tiles = region.tiles.map(function (t, i) { return t.anew && i >= s.old ? Object.assign({}, t, t.anew) : t; }); s.region.stages = [];
+    s.region = Object.create(region); s.old = old || 0; s.uncut = uncut || 0;
+    s.region.tiles = region.tiles.map(function (t, i) { return s.fit(t.anew && i >= s.old ? Object.assign({}, t, t.anew) : t, i); }); s.region.stages = [];
     s.region.tiles.forEach(function (t, i) { t.stages.forEach(function (g) { g.tile = i; s.region.stages.push(g); }); });
     s.seed = seed || 1; s.kept = kept || 0; s.rev = 0; // rev goes up when there is something new to draw on the ground.
     s.over = {};       // Tiles where one road goes over another: 1 if the road along x is on top, 2 for y.
@@ -68,9 +69,12 @@
   P.siteOf = function (c) { return this.sites.indexOf(c); };
   P.annex = function (t) {
     var s = this, i = s.region.tiles.length;
+    t = s.fit(t, i);
     s.region.tiles.push(t);
     t.stages.forEach(function (g) { g.tile = i; s.region.stages.push(g); });
   };
+  // A tile as this game has it.
+  P.fit = function (t, i) { return t.recut && i >= this.uncut ? Object.assign({}, t, t.recut) : t; };
   // Joins the tiles into one map. When it gets wider every cell has a new number, so everything that has one moves with it.
   P.lay = function () {
     var s = this, w = s.region.tileW, h = s.region.tileH, was = s.W, old = s.ground, W = 0, H = 0;
@@ -732,15 +736,26 @@
   P.drive = function (t) {
     if (!t.q.length) { t.v = 0; return; }
     var s = this, a = s.place(t.cur), to = t.q[0], b = s.place(to), dx = b[0] - a[0], dy = b[1] - a[1], length = Math.sqrt(dx * dx + dy * dy); // Not hypot, which can differ in the last digit from one browser to another.
-    var top = SPEED * (t.cargo ? LOADED : 1) * (t.sq ? SQUEEZE : to.gate ? 1 : s.junction(to.c) ? CROSSING * s.perk(to.c, 'cross') : s.fast(to.c) ? FLOWING : 1) * (to.gate ? 1 : (s.mud(to.c) ? MIRE : 1) * s.perk(to.c, 'speed'));
+    var top = SPEED * (t.cargo ? LOADED : 1) * (t.sq && !(t.clear >= 2 && !s.junction(to.c)) ? SQUEEZE : to.gate ? 1 : s.junction(to.c) ? CROSSING * s.perk(to.c, 'cross') : s.fast(to.c) ? FLOWING : 1) * (to.gate ? 1 : (s.mud(to.c) ? MIRE : 1) * s.perk(to.c, 'speed'));
     if (t.q.length === 1 && t.since >= 0) top = Math.min(top, SPEED * (0.25 + (1 - t.p) * 0.9)); // Nowhere to go next: slow down.
     t.v = t.v < top ? Math.min(top, t.v + 3.6 * STEP) : Math.max(top, t.v - 9 * STEP);
     t.p += t.v * STEP / length;
     if (t.p > LET_GO && s.hold[t.cur.n] === t.id && !t.q.some(function (n) { return n.n === t.cur.n; })) delete s.hold[t.cur.n];
     if (t.p < 1) return;
+    var from = t.cur.c;
     t.cur = t.q.shift(); t.p = t.q.length ? Math.min(0.9, (t.p - 1)) : 0;
-    if (t.sq && !t.q.length && !t.plan && !t.cur.gate && !s.junction(t.cur.c)) t.sq = false;
+    if (t.sq) s.unsqueeze(t, from);
     if (t.cur.gate) { t.gate = GATE; t.at = t.cur.c; t.v = 0; t.since = -1; t.why = ''; }
+  };
+
+  // Squeezing lasts until a truck stops off a junction with nothing claimed. One that never has to stop, as on a
+  // one-way road, would crawl for good, so two tiles without waiting give it its speed back, except on a junction.
+  // It keeps its right to squeeze through, or the same ring forms again.
+  P.unsqueeze = function (t, from) {
+    var s = this, mid = s.junction(t.cur.c) || t.q.some(function (n) { return !n.gate && s.junction(n.c); });
+    if (!t.cur.gate && !t.q.length && !t.plan && !s.junction(t.cur.c)) t.sq = false;
+    if (!t.sq || t.since >= 0) t.clear = 0;
+    else if (t.cur.c !== from) t.clear = (t.clear || 0) + 1;
   };
 
   // Rings of trucks that all wait for each other.
@@ -758,7 +773,7 @@
       if (!road.length) return;
       // One in a yard can be part of it by being next in line. It holds nothing, so the others stop waiting for it.
       if (!ring.every(function (r) { return r.sq; })) {
-        ring.forEach(function (r) { r.sq = !!r.cur; });
+        ring.forEach(function (r) { r.sq = !!r.cur; r.clear = 0; });
         s.events.push({ type: 'gridlock', cell: road[0].cur.c, count: ring.length });
         return;
       }
@@ -924,20 +939,20 @@
   var KEEP = ['links', 'over', 'buildings', 'trucks', 'hauls', 'tick', 'time', 'stage', 'ids', 'won', 'delay', 'felt', 'hold', 'flow', 'made', 'used', 'scrapped', 'marks', 'gravel', 'bonus', 'crew', 'sent', 'own', 'recent', 'peak'];
   // The new land is saved whole, so a game keeps its map when the way land is made changes.
   P.save = function () {
-    var s = this, out = { v: 1, region: s.region.id, seed: s.seed, kept: s.kept, old: s.old, extra: s.region.tiles.slice(4) };
+    var s = this, out = { v: 1, region: s.region.id, seed: s.seed, kept: s.kept, old: s.old, uncut: s.uncut, extra: s.region.tiles.slice(4) };
     KEEP.forEach(function (k) { out[k] = s[k]; });
     return JSON.stringify(out);
   };
   function load(text) {
     var d = JSON.parse(text), region = DATA.REGIONS.filter(function (r) { return r.id === d.region; })[0];
     if (!region || d.v !== 1) return null;
-    if (d.links.length === region.tileW * region.tileH * 4) return grow(new Sim(region, d.seed, null, 1, 1), d);
+    if (d.links.length === region.tileW * region.tileH * 4) return grow(new Sim(region, d.seed, null, 1, 1, 1), d);
     // Saved before the land went on growing, with everything built: open the first new tile.
     var done = !d.extra && d.stage >= region.stages.length, all = region.stages.length, now = 4, extra = d.extra || [];
     if (d.stage < all) now = region.stages[d.stage].tile; else for (var i = 0, n = all; i < extra.length; i++) { if (d.stage < (n += extra[i].stages.length)) { now = 4 + i; break; } }
     // From before there were bridges and towns everywhere: land that hasn't opened yet is made again.
     if (d.old === undefined) extra = extra.slice(0, Math.max(0, now - 3));
-    var s = new Sim(region, d.seed, extra, d.kept === undefined ? now + 1 : d.kept, d.old === undefined ? now + 1 : d.old);
+    var s = new Sim(region, d.seed, extra, d.kept === undefined ? now + 1 : d.kept, d.old === undefined ? now + 1 : d.old, d.uncut === undefined ? now + 1 : d.uncut);
     if (d.old === undefined && d.extra && s.region.tiles.length < 4 + d.extra.length) { while (s.region.tiles.length < 4 + d.extra.length) s.annex(LAND.make(s.region, s.region.tiles, s.seed)); s.W = 0; s.links = []; s.delay = []; s.felt = []; s.buildings = {}; s.lay(); }
     if (d.links.length !== s.links.length) return null;
     KEEP.forEach(function (k) { if (['made', 'used', 'scrapped'].indexOf(k) >= 0) Object.keys(d[k]).forEach(function (g) { s[k][g] = d[k][g]; }); else if (d[k] !== undefined) s[k] = d[k]; });

@@ -1,7 +1,7 @@
 // No Way Back: input, screens and the frame loop. The rules are in sim.js, the pictures in draw.js.
 (function () {
   'use strict';
-  var SIM = window.HOT_SIM, ROAD = window.CONVOY_ROAD, STAGES = window.HOT_STAGES.slice(), CIRCUITS = window.HOT_CIRCUITS.slice(), DAY = window.HOT_DAILY, LOOKS = window.CONVOY_LAND.LOOKS, SOUND = window.HOT_SOUND, SCORES = window.CONVOY_SCORES, PAD = window.CONVOY_PAD, CREW = window.HOT_CREW, $ = function (id) { return document.getElementById(id); };
+  var SIM = window.HOT_SIM, ROAD = window.CONVOY_ROAD, STAGES = window.HOT_STAGES.slice(), CIRCUITS = window.HOT_CIRCUITS.slice(), DAY = window.HOT_DAILY, LOOKS = window.HOT_LAND.LOOKS, SOUND = window.HOT_SOUND, SCORES = window.CONVOY_SCORES, PAD = window.CONVOY_PAD, CREW = window.HOT_CREW, $ = function (id) { return document.getElementById(id); };
   // The campaign: 20 stages, each a race of its own, after all the usual stages and circuits. PLAIN and CYCLE: how many usual ones there are. PATH: the campaign's stages in order, with the leg each is on
   var PLAIN = STAGES.length, CYCLE = CIRCUITS.length, LEGS = (window.HOT_CAMPAIGN || { legs: [] }).legs, PATH = [];
   LEGS.forEach(function (leg, l) { leg.stages.forEach(function (id) { var st = window.HOT_CAMPAIGN.stages.filter(function (s) { return s.id === id; })[0]; CIRCUITS.push({ id: id, camp: true, name: st.name, about: st.about, stages: [id], real: st.trail }); PATH.push({ id: id, name: st.name, leg: l }); STAGES.push(st); }); });
@@ -13,7 +13,7 @@
   var s = null, state = 'menu', at = 0, round = 0, order = [], leg = 0, got = {}, homes = {}, times = {}, kinds = [0, 1, 2, 3, 4], paints = [0, 1, 2, 3, 4], coats = [0, 0, 0, 0, 0], homeHere = 0, two = false, net = null, peek = false, views = [], notes = [], last = 0, owed = 0, clock = 0, endIn = 0, endedAt = 0, next = 0, moment = null, lookIn = 0, tips = [], told = {}, tipFor = 0, fps = 60, sharp = 2;
   // The first five are the colors the five vehicles are known by, in the same order. Racers go by their color.
   var PAINTS = [['Rust', '#A9672F'], ['Slate', '#3C5361'], ['Ochre', '#E0A23A'], ['Mist', '#8FA3AB'], ['Sage', '#6F8F72'], ['Cream', '#EAD9B4'], ['Lake', '#5F8FA6'], ['Night', '#22333F']];
-  // What the paint is like. The second word is what assets/3d/gl.js calls it
+  // What the paint is like. The second word is what look/gl.js calls it
   var FINISHES = [['Matte', ''], ['Gloss', 'gloss'], ['Metallic', 'metallic'], ['Brushed', 'brushed'], ['Muddy', 'muddy']];
   var NTH = ['', '1st', '2nd', '3rd', '4th', '5th'];
 
@@ -136,7 +136,7 @@
   function speed(v) { return Math.round(v * (miles() ? 2.23694 : 3.6)); }
   function short(m, to) { return miles() ? Math.round(m * 3.28084 / (to * 4)) * to * 4 + ' ft' : Math.round(m / to) * to + ' m'; }
   function long(m) { return m >= (miles() ? 320 : 1000) ? (m / (miles() ? 1609.34 : 1000)).toFixed(1) + (miles() ? ' mi' : ' km') : short(m, 10); }
-  function units() { text($('units'), miles() ? 'Units: mph' : 'Units: km/h'); text($('initials'), 'Initials: ' + (SCORES && SCORES.initials() || 'off')); }
+  function units() { text($('units'), miles() ? 'Units: mph' : 'Units: km/h'); text($('engines'), 'Engines: ' + SOUND.engines()); text($('initials'), 'Initials: ' + (SCORES && SCORES.initials() || 'off')); }
 
   // ---------- The screen ----------
 
@@ -160,7 +160,10 @@
     water: '<path d="M5 15q5-6 10 0t10 0 10 0M5 26q5-6 10 0t10 0 10 0" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/>', river: '<path d="M4 11q5-6 10 0t10 0 10 0M4 21q5-6 10 0t10 0 10 0M4 31q5-6 10 0t10 0 10 0" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/>', jump: '<path d="M3 34 17 22V34ZM29 34V26H38V34Z" fill="currentColor"/><path d="M14 13Q24 3 34 16M35 7v10H25" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
     bigtree: '<path d="M16 37V25H24V37M20 3a10 10 0 0 1 9 14 7 7 0 0 1-5 8H16a7 7 0 0 1-5-8A10 10 0 0 1 20 3Z" fill="currentColor"/>', drivethru: '<path d="M2 20 20 5 38 20H34V36H26V23H14V36H6V20Z" fill="currentColor"/>', washing: '<path d="M6 8H34L36 32H24L20 20 16 32H4Z" fill="currentColor"/>',
     up: '<path d="M4 34H36V8Z" fill="currentColor"/>', down: '<path d="M4 34H36L4 8Z" fill="currentColor"/>', scree: '<path d="M4 33l4-9 8-1 4 10ZM22 33l3-12 9 1 3 11ZM13 18l4-9 8 1 2 8Z" fill="currentColor"/>', stuck: '<path d="M4 20H36M12 11 4 20l8 9M28 11l8 9-8 9" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
-    mud: '<path d="M4 30q3-10 11-9 3-8 11-4 9 1 10 13Z" fill="currentColor"/>', ice: '<path d="M20 5v30M7 12l26 16M33 12 7 28" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>', crest: '<path d="M4 31Q14 31 20 14 26 31 36 31" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>'
+    mud: '<path d="M4 30q3-10 11-9 3-8 11-4 9 1 10 13Z" fill="currentColor"/>', ice: '<path d="M20 5v30M7 12l26 16M33 12 7 28" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>', crest: '<path d="M4 31Q14 31 20 14 26 31 36 31" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
+    slide: '<path d="M4 6 34 36H4Z" fill="currentColor"/><circle cx="20" cy="9" r="4.5" fill="currentColor"/><circle cx="32" cy="18" r="5.5" fill="currentColor"/>',
+    tower: '<path d="M6 36 27 7M17 37 34 14M10 30l12 2M16 21l11 3" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="31" cy="9" r="6" fill="currentColor"/>', thin: '<path d="M3 24H15L20 31 26 24H37" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 4V15M12 10l5 6M28 10l-5 6" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
+    forkleft: '<path d="M20 37V26Q20 17 10 14M20 26Q20 13 31 6M9 21 7 13l8-3" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>', forkright: '<path d="M20 37V26Q20 17 30 14M20 26Q20 13 9 6M31 21l2-8-8-3" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>'
   };
   function sign(k) { return '<svg viewBox="0 0 40 40" aria-hidden="true">' + SIGNS[k] + '</svg>'; }
 
@@ -175,6 +178,8 @@
     // Hills steep enough to change how you drive
     if (r.haul) for (i = Math.round(r.start / r.ds); i * r.ds < r.finish - 60; i++) { var g = r.g[i], way = g > 0.24 ? 1 : g < -0.24 ? -1 : 0, n = i; if (!way) continue; while (r.g[n] * way > 0.2) n++; if (n - i > 22) list.push({ s: i * r.ds, to: i * r.ds + 8, hill: way, words: way > 0 ? 'Steep climb' : 'Steep way down', icon: sign(way > 0 ? 'up' : 'down') }); i = n; }
     sim.falls.forEach(function (f) { list.push({ s: f.s, to: f.to, fall: true, i: f.i, words: 'Road’s going, keep ' + (f.side > 0 ? 'left' : 'right'), icon: sign('fall') }); });
+    sim.traps.forEach(function (f) { var side = f.side > 0 ? 'left' : 'right'; list.push(f.what === 'ice' ? { s: f.s, to: f.to, thin: true, words: 'Thin ice, keep ' + side, icon: sign('thin') } : f.what === 'slide' ? { s: f.s, to: f.to, trap: f.i, slide: true, words: 'Rock slide, keep ' + side, icon: sign('slide') } : { s: f.s, to: f.to, trap: f.i, words: 'Tower coming down, keep ' + side, icon: sign('tower') }); });
+    sim.forks.forEach(function (f) { var side = f.short > 0 ? 'right' : 'left'; list.push({ s: f.s, to: f.s + 6, fork: true, words: 'Road splits, ' + side + ' is shorter', icon: sign('fork' + side) }); });
     sim.big.forEach(function (o) { list.push({ s: o.s - SIM.THINGS[o.what].deep / 2, to: o.s, big: o.what, words: CALLS[o.what], icon: sign(o.what) }); });
     if (sim.stage.after) list.push({ s: r.finish, to: r.finish + 14, big: 'river', words: CALLS.river, icon: sign('river') });
     sim.things.forEach(function (o) { if (SIM.THINGS[o.what].stop) list.push({ s: o.s, to: o.s + 2, thing: o, words: { rock: 'Rock', log: 'Log', elk: 'Elk! Honk' }[o.what] + (o.what === 'elk' ? '' : o.x < -0.8 ? ', keep right' : o.x > 0.8 ? ', keep left' : ''), icon: sign(o.what) }); });
@@ -190,7 +195,7 @@
   // One set of dials for each driver on this screen
   function hud(v) {
     var h = v.hud = make('div', 'hud'), q = function (c, html, in_) { var e = make('div', c, html); (in_ || h).appendChild(e); return e; };
-    v.clock = q('clock plate', '<b></b><time></time><span></span>'); v.mirrorBox = q('mirror'); v.lights = q('lights', '<i class="hazard">' + OFF.hazard + '</i><i class="way">' + OFF.way + '</i>'); v.big = q('big'); v.speed = q('speed', '<b></b><span></span>'); v.list = q('track');
+    v.clock = q('clock plate', '<b></b><time></time><span></span>'); v.lights = q('lights', '<i class="hazard">' + OFF.hazard + '</i><i class="way">' + OFF.way + '</i>'); v.big = q('big'); v.speed = q('speed', '<b></b><span></span>'); v.list = q('track');
     // The whole stage as a line: who's where, and how much of the road is gone
     v.gone = make('i', 'gone'); v.list.appendChild(v.gone);
     v.rows = s.trucks.map(function (t, i) { var e = make('b', i === v.truck ? 'mine' : ''); e.style.background = PAINTS[paints[i]][1]; v.list.appendChild(e); return e; });
@@ -207,10 +212,10 @@
       if (!v.hud) return;
       v.hud.style.cssText = 'left:' + v.x + 'px;top:' + v.y + 'px;width:' + v.w + 'px;height:' + v.h + 'px'; v.hud.classList.toggle('half', n > 1);
       // Between the clock and the buttons if there's room, or else under the row of trucks
-      var tall = v.h > v.w, mw = Math.round(Math.min(330, v.w * (tall ? 0.6 : 0.27))), mh = Math.round(mw * 0.25), box = v.clock.getBoundingClientRect(), top = tall ? v.list.getBoundingClientRect().bottom - v.y + 12 : Math.max(9, box.top - v.y + 3), room2 = v.w - 2 * (box.width + 26);
+      var tall = v.h > v.w, mw = Math.round(Math.min(330, v.w * (tall ? 0.6 : 0.27))), mh = Math.round(mw * 0.25), box = v.clock.getBoundingClientRect(), top = tall ? v.list.getBoundingClientRect().bottom - v.y + 12 : Math.max(14, box.top - v.y + 6), room2 = v.w - 2 * (box.width + 26);
       if (!tall && room2 < mw) mw = Math.max(110, room2), mh = Math.round(mw * 0.25);
-      var mx = Math.round((v.w - mw) / 2); v.mirror = { x: v.x + mx, y: v.y + top, w: mw, h: mh }; v.mirrorBox.style.cssText = 'left:' + mx + 'px;top:' + top + 'px;width:' + mw + 'px;height:' + mh + 'px';
-      if (!i) root.style.setProperty('--tip', v.y + Math.max(top + mh + 14, v.list.getBoundingClientRect().bottom - v.y + 12) + 'px');
+      var mx = Math.round((v.w - mw) / 2); v.mirror = { x: v.x + mx, y: v.y + top, w: mw, h: mh };
+      if (!i) root.style.setProperty('--tip', v.y + Math.max(top + mh * 1.85 + 12, v.list.getBoundingClientRect().bottom - v.y + 12) + 'px');
     });
   }
   // The number sits in the open bottom of the speed gauge, and shakes with the dash
@@ -244,7 +249,7 @@
       var hazard = null, way = null, reach = Math.max(70, t.v * 4.2), off = t.home || t.out || s.over || t.down > 0 || s.time < 0;
       for (var i = 0; !off && i < notes.length; i++) {
         var o = notes[i]; if (o.to < t.s || o.thing && o.thing.gone) continue;
-        if (o.bend) { if (!way && o.s - t.s < reach) way = o; } else if (o.fall) { if (t.saw[o.i] !== undefined && !(hazard && hazard.fall)) hazard = o; } else if (!hazard && o.s - t.s < (o.thing ? s.reach(t) : reach)) hazard = o;
+        if (o.bend) { if (!way && o.s - t.s < reach) way = o; } else if (o.fall) { if (t.saw[o.i] !== undefined && !(hazard && hazard.fall)) hazard = o; } else if (o.trap != null) { if (s.traps[o.trap].open && o.s - t.s < Math.max(120, reach)) hazard = hazard && hazard.fall ? hazard : o; } else if (!hazard && o.s - t.s < (o.thing ? s.reach(t) : reach)) hazard = o;
       }
       // Some things are worth shouting about
       if (!off) notes.forEach(function (o) { if (o.big && !(v.called || (v.called = [])).includes(o) && o.to > t.s && o.s - t.s < Math.max(75, t.v * (o.big === 'river' ? 4.6 : 3.4))) { v.called.push(o); if (o.big === 'river') { shout(o.words, 3.6, v.truck); if (tipFor > 0.2) tipFor = 0.2; } else { shout(o.words, 1.5, v.truck); tip('big-' + o.big); } } });
@@ -257,7 +262,7 @@
 
   // ---------- Screens ----------
 
-  var ROW = ['again', 'today', 'campaign', 'together', 'restart', 'past', 'best', 'units', 'initials', 'leave', 'games'], FIXED_WORDS = ['today', 'campaign', 'past', 'best', 'units', 'initials', 'games'];
+  var ROW = ['again', 'today', 'campaign', 'together', 'restart', 'past', 'best', 'units', 'engines', 'initials', 'leave', 'games'], FIXED_WORDS = ['today', 'campaign', 'past', 'best', 'units', 'engines', 'initials', 'games'];
   // buttons: { again: 'words', ... }. The rest are hidden.
   function show(title, note, buttons, part) {
     text($('title'), title); text($('note'), note); ROW.forEach(function (id) { $(id).hidden = !buttons[id]; if (buttons[id] && FIXED_WORDS.indexOf(id) < 0) text($(id), buttons[id]); });
@@ -295,7 +300,7 @@
     var tins = $('paint'); tins.textContent = ''; PAINTS.forEach(function (c, i) { choose(tins, i, i === color(), '<i style="background:' + c[1] + '"></i>', c[0], function () { save('paint', i); demo(order[0]); }); });
     var tin = make('button', ''); tin.type = 'button'; tin.id = 'finish'; tin.textContent = FINISHES[gloss()][0]; tin.setAttribute('aria-label', 'Finish: ' + FINISHES[gloss()][0] + '. Press for the next one');
     tin.addEventListener('click', function (e) { save('finish', (gloss() + 1) % FINISHES.length); wear(state === 'menu' ? null : coats); picked(); refocus(e, $('finish')); }); tins.appendChild(tin); portrait();
-    var k = SIM.TRUCKS[mine()]; $('traits').innerHTML = '<b>' + k.name + '</b><span class="plus">' + k.good + '</span><span class="minus">' + k.bad + '</span>';
+    var k = SIM.TRUCKS[mine()]; SOUND.prepare(k.id); $('traits').innerHTML = '<b>' + k.name + '</b><span class="plus">' + k.good + '</span><span class="minus">' + k.bad + '</span>';
   }
   // The vehicle you picked is a picture of the real one, so the finish shows
   function portrait() {
@@ -307,7 +312,7 @@
   function front() {
     fresh = DAY ? DAY.today() : ''; if (tab) return { day: dayFront, past: pastFront, campaign: campFront, stage: stageFront }[tab]();
     var on = !!DAY && DAY.real(fresh), k = on && kept(fresh); if (on) text($('today').lastChild, k.n >= TRIES && k.best ? 'Best ' + minutes(k.best / 100, true) : when(fresh, true) + ', ' + (k.n < TRIES ? tries(TRIES - k.n) : 'raced'));
-    choices(); show('No Way Back', 'Five trucks race home on a road that’s falling apart behind them.', { again: 'Race', today: on, campaign: PATH.length > 0, together: 'Play together', units: true, initials: !!SCORES && window.CONVOY_SERVER.on, games: true });
+    choices(); show('No Way Back', 'Five trucks race home on a road that’s falling apart behind them.', { again: 'Race', today: on, campaign: PATH.length > 0, together: 'Play together', units: true, engines: true, initials: !!SCORES && window.CONVOY_SERVER.on, games: true });
   }
   function menu(stay) {
     if (state === 'playing' || state === 'paused' || state === 'done') stats('end', 'left'); END.drop(); room.leave(); line.stop(); state = 'menu'; two = false; net = null; peek = false; daily = null; seen = -1; hosted(''); SOUND.quiet(); turn(); front();
@@ -336,8 +341,8 @@
   // Online, the panel opens but the rally goes on: pausing mustn't stop it for everyone else.
   function pause() {
     if (state !== 'playing' || s.over || peek) return; letGo();
-    if (net) { peek = true; show('Still driving', 'The rally goes on while this is open.', { again: 'Back to it', units: true, leave: 'Leave game' }); return; }
-    state = 'paused'; SOUND.quiet(); show('Paused', (racing() ? 'Campaign, stage ' + (camp + 1) + ' of ' + PATH.length : 'Stage ' + (leg + 1) + ' of ' + order.length) + ', ' + s.stage.name + '. You’re ' + NTH[s.place(0)] + ' of 5.' + (daily && daily.n ? '\nLeaving or starting over ends this try. ' + tries(left(daily.date)) + ' after it.' : ''), { again: 'Keep driving', restart: daily ? 'Start over' : 'Start stage over', units: true, leave: 'Menu' });
+    if (net) { peek = true; show('Still driving', 'The rally goes on while this is open.', { again: 'Back to it', units: true, engines: true, leave: 'Leave game' }); return; }
+    state = 'paused'; SOUND.quiet(); show('Paused', (racing() ? 'Campaign, stage ' + (camp + 1) + ' of ' + PATH.length : 'Stage ' + (leg + 1) + ' of ' + order.length) + ', ' + s.stage.name + '. You’re ' + NTH[s.place(0)] + ' of 5.' + (daily && daily.n ? '\nLeaving or starting over ends this try. ' + tries(left(daily.date)) + ' after it.' : ''), { again: 'Keep driving', restart: daily ? 'Start over' : 'Start stage over', units: true, engines: true, leave: 'Menu' });
   }
   // A stage has ended, one way or the other.
   function finish() {
@@ -387,9 +392,12 @@
     up: ['Get a run at steep hills, and boost up them'], down: ['It runs away with you downhill. Brake early'],
     'big-bigtree': ['Mirrors in! Straight through the middle'], 'big-drivethru': ['In the front door and out the back. Wipe your feet'], 'big-washing': ['Low washing! Swing the wheel to shake off anything you catch', 'Low washing! Slide left and right to shake off anything you catch'],
     'worn-cracked': ['Potholes ahead. Steer round them'], 'worn-washboard': ['Washboard! Go easy on the wheel, it slides'], 'worn-ruts': ['Deep ruts slow you down and tug at the wheel'], 'worn-stones': ['Loose stones. Brake before the bends, not in them'], 'worn-ledges': ['Rock ledges. Hit them straight, and not flat out'],
+    thin: ['Dark ice is thin. It cracks as soon as anyone drives on it'], slide: ['Rocks are coming down! Get past, or go round the outside'], tower: ['That old tower’s coming down across the road. Go round the end of it'], fork: ['The orange arrow is shorter, but narrow and twisty'], track: ['The dark line is packed snow. It’s faster and grips better'], tracksand: ['The dark line is packed sand. It’s faster and grips better'],
+    dusty: ['Can’t see for dust? Pull out to one side'], flags: ['Flags on a crest show which side of the road is still there'],
     two: ['Left: W A S D, Space to boost. Right: arrows, Enter to boost']
   };
-  function tip(name) { if (told[name]) return; told[name] = true; tips.push(name); if (tips.length > 3) tips.splice(1, 1); }
+  var URGENT = { thin: true, tower: true, slide: true }; // These can't wait for the tip before them
+  function tip(name) { if (told[name]) return; told[name] = true; if (URGENT[name]) { say(name); return; } tips.push(name); if (tips.length > 3) tips.splice(1, 1); }
   function tell(dt) {
     if (tipFor > 0 && (tipFor -= dt) <= 0) $('tip').hidden = true;
     if (tipFor <= 0 && tips.length) { var n = tips.shift(), t = TIPS[n]; text($('tip'), t ? (touch.matches && t[1]) || t[0] : n); $('tip').hidden = false; tipFor = 4.2; SOUND.call(); }
@@ -398,7 +406,7 @@
   function teach() {
     views.forEach(function (v) {
       var t = s.trucks[v.truck]; if (t.home || t.out) return; if (s.time > SIM.FRONT.wait + 1) tip('front'); if (!two && s.time > 12 && t.heat < 0.1 && t.v > 24 && !told.boosted) tip('boost'); if (t.push) told.boosted = true; if (t.tow && s.time > 18) tip('tow');
-      var worn = s.road.worn(t.s + t.v * 1.5); if (worn) tip('worn-' + worn); if (v.note && v.note.fall) tip('fall'); if (v.note && v.note.river) tip('river'); if (v.note && v.note.jump) tip('jump'); if (v.note && v.note.hill) tip(v.note.hill > 0 ? 'up' : 'down'); if (!told.utv && s.things.some(function (o) { return o.what === 'utv' && !o.gone && o.s > t.s && o.s - t.s < 160; })) { told.utv = true; say('utv'); } if (s.stage.after && s.road.finish - t.s < 300) { told.down = true; tips = []; } /* Nothing else to say on the way to the river */ if (v.note && v.note.thing && v.note.thing.what === 'elk') tip('elk');
+      var worn = s.road.worn(t.s + t.v * 1.5); if (worn) tip('worn-' + worn); if (v.note && v.note.thin) tip('thin'); if (v.note && v.note.trap != null) tip(v.note.slide ? 'slide' : 'tower'); if (v.note && v.note.fork) tip('fork'); if (s.time > 7 && s.stage.track) tip(s.stage.on === 'sand' ? 'tracksand' : 'track'); if (s.stage.dusty && s.trucks.some(function (o) { return o.s > t.s + 4 && o.s - t.s < 34 && !o.out; }) && s.time > 14) tip('dusty'); if (s.things.some(function (o) { return o.what === 'flag' && o.s > t.s && o.s - t.s < 80; })) tip('flags'); if (v.note && v.note.fall) tip('fall'); if (v.note && v.note.river) tip('river'); if (v.note && v.note.jump) tip('jump'); if (v.note && v.note.hill) tip(v.note.hill > 0 ? 'up' : 'down'); if (!told.utv && s.things.some(function (o) { return o.what === 'utv' && !o.gone && o.s > t.s && o.s - t.s < 160; })) { told.utv = true; say('utv'); } if (s.stage.after && s.road.finish - t.s < 300) { told.down = true; tips = []; } /* Nothing else to say on the way to the river */ if (v.note && v.note.thing && v.note.thing.what === 'elk') tip('elk');
     });
   }
 
@@ -419,6 +427,13 @@
     if (PAD.using()) PAD.shake(strong, weak, ms); else if (touch.matches && strong >= 0.4 && Math.abs(s.time - buzzed) > 0.4) try { buzzed = s.time; navigator.vibrate(Math.round(ms * 0.35)); } catch (e) {} // iPhones have no vibrate
   }
   // Between those, a controller hums along with the road
+  // Every truck's engine, for the sound. A truck driven elsewhere says what its driver is doing
+  function engines(me) {
+    return s.trucks.map(function (o) {
+      if (o.out) return null; var how = !o.far && o.does || o.input || {}, up = !(o.down > 0), mine = o === me;
+      return { truck: o.kind.id, own: mine, gas: up && how.gas, brake: how.brake, push: up && o.push, air: o.air > 0, speed: o.v / 25, gap: mine || two && o === s.trucks[views[1].truck] ? 0 : Math.hypot(o.s - me.s, o.x - me.x), side: mine ? 0 : side(o.i) };
+    });
+  }
   function hum(t) {
     if (felt > s.time + 1) felt = 0; // A new race starts its clock again
     if (!PAD.using() || still.matches || !driving() || t.home || t.out || t.down > 0 || t.air > 0 || s.time < felt) return;
@@ -432,11 +447,12 @@
       if (t === 'count') { SOUND.count(e.n); shout(e.n || 'Go!', e.n ? 0.95 : 0.8); }
       else if (t === 'through') { if (near(e.truck)) SOUND.smash(side(e.truck)); } else if (t === 'pants') { if (own) SOUND.flap(); }
       else if (t === 'splash') { if (near(e.truck)) SOUND.splash(side(e.truck)); if (own && s.trucks[e.truck].home) shout('Splash!', 2, e.truck); else if (own && s.trucks[e.truck].heat > 0.3) tip('water'); } else if (t === 'land') { if (own) SOUND.land(e.hard); }
-      else if (t === 'roll') { if (near(e.truck)) SOUND.tumble(side(e.truck)); if (own) tip(e.why === 'gap' ? 'short' : 'roll'); }
+      else if (t === 'roll') { if (near(e.truck)) SOUND.tumble(side(e.truck)); if (own) tip(e.why === 'gap' ? 'short' : e.why === 'ice' ? 'thin' : 'roll'); }
       else if (t === 'stuck') { if (near(e.truck)) SOUND.splash(side(e.truck)); if (own && !told.stuck && !s.trucks[e.truck].home) { told.stuck = true; say('stuck'); } } else if (t === 'rock') { if (own) SOUND.bump(0.35); } else if (t === 'free') { if (near(e.truck)) SOUND.splash(side(e.truck)); if (own && !s.trucks[e.truck].home) shout('Free!', 0.8, e.truck); }
       else if (t === 'knock') { if (own) SOUND.bump(0.6); } else if (t === 'kick') { if (own) { SOUND.kick(); shout('Boost!', 0.8, e.truck); } } else if (t === 'hot') { if (own) SOUND.hot(); } else if (t === 'boil') { if (own) { SOUND.boil(); tip('hot'); } } else if (t === 'cool') { if (own) SOUND.cool(); }
       else if (t === 'honk') { if (near(e.truck)) SOUND.honk(k.id, side(e.truck)); } else if (t === 'elk') SOUND.elk();
       else if (t === 'fall') { if (!own) return; var f = s.falls[e.fall], d = Math.min.apply(null, views.map(function (v) { return Math.abs(s.trucks[v.truck].s - f.s); })); SOUND.fall(1 - d / 260); }
+      else if (t === 'trap') { var p = s.traps[e.trap], far = Math.min.apply(null, views.map(function (v) { return Math.abs(s.trucks[v.truck].s - p.s); })); if (far < 200) { if (p.what === 'ice') SOUND.crack(1 - far / 200); else if (p.what === 'slide') SOUND.slide(1 - far / 200); else SOUND.creak(1 - far / 200); } }
       else if (t === 'home') { if (own) { SOUND.home(5 - e.n); shout(two ? NTH[e.n] : e.n === 1 ? 'First!' : NTH[e.n], 2.5, e.truck); if (e.n === 1) SOUND.best(); } }
       else if (t === 'out') { if (own) { SOUND.fall(1); SOUND.lost(); shout('Road’s gone!', 2.5, e.truck); tips = []; tipFor = 0; $('tip').hidden = true; } else if (!views.some(function (v) { return s.trucks[v.truck].out; })) say(named(e.truck) + ' went down with the road'); }
       else if (t === 'over') endIn = 0.8;
@@ -465,6 +481,7 @@
   $('today').addEventListener('click', function () { SOUND.wake(); toDay(DAY.today()); }); $('campaign').addEventListener('click', function () { SOUND.wake(); tab = 'campaign'; camp = onward(); turn(); front(); }); $('past').addEventListener('click', function () { tab = 'past'; front(); });
   $('best').addEventListener('click', function () { SCORES.look('no-way-back-daily-' + day); });
   $('units').addEventListener('click', function () { save('units', miles() ? 'kmh' : 'mph'); units(); dials(); });
+  $('engines').addEventListener('click', function () { SOUND.engines(SOUND.engines() === 'new' ? 'old' : 'new'); units(); });
   $('initials').addEventListener('click', function () { SCORES.ask(function () { units(); $('again').focus({ preventScroll: true }); }); });
   $('restart').addEventListener('click', function () { SOUND.wake(); fullScreen(); if (daily || racing() && state === 'over') begin(order[0], { players: begin.players, kinds: kinds, paints: paints, coats: coats }); else enter(leg); });
   $('leave').addEventListener('click', function () { SOUND.wake(); if (state === 'menu') { tab = { past: 'day', stage: 'campaign' }[tab] || ''; if (!tab) turn(); front(); return; } if ((state === 'over' || state === 'done') && performance.now() - endedAt < 700) return; menu(); });
@@ -566,7 +583,7 @@
     net = { me: 0, next: NEXT }; two = false; line.start(players.map(function (p) { return !!p && !p.away; })); begin(order[0], { players: people, kinds: all.kinds, paints: all.paints, coats: all.coats });
   }
   room = window.CONVOY_ROOM({
-    game: 'no-way-back', name: 'No Way Back', version: 10, most: 5, box: $('room'), go: $('again'), colors: ['#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB'], place: 'truck', here: function () { SOUND.wake(); here(); },
+    game: 'no-way-back', name: 'No Way Back', version: 12, most: 5, box: $('room'), go: $('again'), colors: ['#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB'], place: 'truck', here: function () { SOUND.wake(); here(); },
     show: lobby, look: look,
     // Everyone in the lobby sees the circuit the host has picked
     about: function () { return { n: round, day: CIRCUITS[round].date || '' }; },
@@ -586,7 +603,7 @@
     requestAnimationFrame(frame); var dt = last ? Math.min(net ? 0.5 : 0.1, (now - last) / 1000) : 0; last = now; clock += dt;
     room.beat(dt); if (state === 'playing') advance(dt); else if (state === 'done') wait(dt); else if (state === 'menu' || state === 'lobby') play(dt);
     line.wire(dt, state !== 'playing'); views.forEach(function (v) { if (s.players[v.player]) v.truck = s.players[v.player].truck; });
-    if (state !== 'paused' || layout.stale) between(owed / SIM.STEP, function () { line.smooth(function () { D.draw(s, views, { calm: still.matches, time: s.time, dt: dt, kmh: !miles(), ghost: ghost(s.time + owed - SIM.STEP) }); }); views.forEach(function (v) { if (v.mirrorBox && v.mirrorBox.hidden === !!v.inside) v.mirrorBox.hidden = !v.inside; dial(v); lights(v); }); }); measure(dt);
+    if (state !== 'paused' || layout.stale) between(owed / SIM.STEP, function () { line.smooth(function () { D.draw(s, views, { calm: still.matches, time: s.time, dt: dt, kmh: !miles(), ghost: ghost(s.time + owed - SIM.STEP) }); }); views.forEach(function (v) { dial(v); lights(v); }); }); measure(dt);
   }
   // Steps and frames don't line up, so what's drawn is part of the way from the last step to this one. Otherwise the road judders.
   var LERP = ['s', 'x', 'y', 'head'];
@@ -601,7 +618,7 @@
     owed += line.pace(dt); drive(); var n = 0; while (owed >= SIM.STEP && n++ < 60) { owed -= SIM.STEP; step(); trace(); react(); } if (n >= 60) owed = 0;
     D.tick(s, dt, still.matches); dials(); tell(dt); teach(); watch(dt);
     var t = s.trucks[views[0].truck], by = null, close = s.trucks.reduce(function (a, o) { var k = 1 - Math.abs(o.s - t.s) / 40; if (o === t || o.out || k <= a) return a; by = o.i; return k; }, 0); hum(t);
-    if (!document.hidden) SOUND.frame({ speed: t.v / 25, rumble: t.home ? 0 : Math.max(0, 1 - (t.s - s.front) / 190) * (s.rush > 1 ? 1 : 0), push: t.push, heat: t.heat * 0.9, boiling: false, slip: Math.min(1, Math.abs(t.slip) * 3), ground: t.ground === 'rock' ? 'gravel' : t.ground, air: t.air > 0, truck: t.kind.id, near: close, side: by === null ? 0 : side(by), wind: Math.min(1, t.v / 36) }, dt);
+    if (!document.hidden) SOUND.frame({ speed: t.v / 25, rumble: t.home ? 0 : Math.max(0, 1 - (t.s - s.front) / 190) * (s.rush > 1 ? 1 : 0), push: t.push, heat: t.heat * 0.9, boiling: false, slip: Math.min(1, Math.abs(t.slip) * 3), ground: t.ground === 'rock' ? 'gravel' : t.ground, air: t.air > 0, truck: t.kind.id, near: close, cars: engines(t), side: by === null ? 0 : side(by), wind: Math.min(1, t.v / 36) }, dt);
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
   }
   // Between stages. Online, the next one starts by itself.

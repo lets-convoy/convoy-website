@@ -293,6 +293,21 @@
         {
           name: 'Signal Ridge', at: [1, 1], project: 'mast', lacks: 'F', rich: 'ore',
           thing: 'radio mast', done: 'radio mast on air', won: 'The radio mast is on air', cheer: 'Loud and clear.', hello: 'Put a radio mast on the ridge. Nothing grows up here, so timber comes from older land.',
+          // The cold river runs on to the edge of the map, so it can’t be driven around.
+          recut: { map: [
+            '~..t.....^..',
+            '~O.......F..',
+            '~.....^.....',
+            '~.P.........',
+            '~......B..t.',
+            '~^..........',
+            '~...t....R..',
+            '~.~~.....^..',
+            '~~~~~..P....',
+            '~.~~........',
+            '~.....F...^.',
+            '~..^......t.'
+          ] },
           map: [
             '...t.....^..',
             '.O.......F..',
@@ -439,6 +454,21 @@
         {
           name: 'Windy Hill', at: [1, 1], project: 'windmill', lacks: 'F', rich: 'stone',
           thing: 'windmill', done: 'windmill turning', won: 'The windmill is turning', cheer: 'Bread for everyone.', hello: 'Catch the wind with a windmill. No trees grow here, so timber comes from older land.',
+          // The harbor river runs on to the edge of the map, so it can’t be driven around.
+          recut: { map: [
+            '..t......^..',
+            '......F.....',
+            '.P..........',
+            '.....^...R..',
+            '............',
+            '~~~~~~~~~~~~',
+            '~~~~~~~~~~~~',
+            '....t....P..',
+            '.O....B.....',
+            '.......^..F.',
+            '..P.........',
+            '.t....t...^.'
+          ] },
           map: [
             '..t......^..',
             '......F.....',

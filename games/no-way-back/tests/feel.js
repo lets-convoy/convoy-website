@@ -34,7 +34,7 @@ let bad = 0; const check = (ok, what) => { if (!ok) bad++; console.log((ok ? 'ok
   // The drawing alone, a stage at a time, each on a page of its own
   const see = async (n, calm) => {
     const p = await b.newPage(); p.on('pageerror', e => check(false, 'error: ' + e.stack)); await p.setContent('<body></body>');
-    for (const f of ['assets/3d/road', 'assets/3d/drive', 'games/no-way-back/sim', 'games/no-way-back/stages', 'assets/3d/models', 'assets/3d/gl', 'assets/3d/land', 'assets/3d/elk', 'games/no-way-back/draw']) await p.addScriptTag({ path: path.resolve(__dirname, '../../..', f + '.js') });
+    for (const f of ['assets/3d/road', 'assets/3d/drive', 'games/no-way-back/sim', 'games/no-way-back/stages', 'assets/3d/models', 'games/no-way-back/look/models', 'games/no-way-back/look/gl', 'games/no-way-back/look/land', 'games/no-way-back/look/elk', 'games/no-way-back/draw']) await p.addScriptTag({ path: path.resolve(__dirname, '../../..', f + '.js') });
     const r = await p.evaluate(([n, calm]) => {
     const st = HOT_STAGES[n], road = CONVOY_ROAD.build(st), s = new HOT_SIM.Sim(st, { road }), big = document.createElement('canvas'), D = HOT_DRAW.create(big, { keep: true }), gl = big.getContext('webgl'), v = { player: 0, truck: 0, x: 0, y: 0, w: 300, h: 200 }, o = { calm, time: 0, dt: 1 / 60 };
     const run = to => { while (s.time < to) { s.trucks[0].input = s.mate(s.trucks[0], { pace: 1, bend: 0.6, alone: true }); s.step(); D.tick(s, 1 / 60, calm); s.events.length = 0; } };
