@@ -59,7 +59,7 @@ const playing = () => HOT_GAME.state() === 'playing';
 
   // Back to the lobby for another, then the host goes
   await wait(800); await host.click('#again'); await until(host, () => !document.getElementById('lobby').hidden && document.querySelectorAll('#crew li').length === 4, 'the host is back with the crew', 20000); for (const p of [one, two, late]) { await p.click('#again'); await ready(p); } await go(host); await until(two, () => HOT_GAME.state() === 'playing' && HOT_GAME.leg() === 0, 'a second circuit starts for everyone', 20000);
-  await host.close(); await until(two, () => /lost/.test(document.getElementById('note').textContent), 'guests hear that the host has gone', 30000); await snap(two, 'lost-phone'); await two.tap('#leave'); check(await two.evaluate(() => HOT_GAME.state()) === 'menu', 'and get back to the menu');
+  await host.close(); await until(two, () => document.getElementById('title').textContent === 'Waiting for the host', 'guests wait for a host whose page is gone', 30000); await snap(two, 'lost-phone'); await two.tap('#leave'); check(await two.evaluate(() => HOT_GAME.state()) === 'menu', 'and get back to the menu');
   // Two on one keyboard still works
   const pair = await device('keyboard'); await pair.click('#together'); await pair.click('#here'); await until(pair, () => HOT_GAME.state() === 'playing' && HOT_GAME.views().length === 2, 'two race on one keyboard'); await pair.keyboard.press('Escape'); check(await pair.evaluate(() => HOT_GAME.state()) === 'paused', 'and can pause');
   await finish();

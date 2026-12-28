@@ -4,7 +4,7 @@ What every game can use from `assets/`, so nobody writes it twice. This page cov
 
 | File | What it does |
 | --- | --- |
-| `together.js`, `together.css` | Hosting, join codes, invite links, the lobby, and people leaving and coming back |
+| `together.js`, `together.css` | Hosting, join codes, invite links, the lobby, Ready and the countdown, people leaving and coming back, and [groups that go from game to game](#a-group-goes-from-game-to-game) |
 | `end.js` | The recap, Share, the picture and the High scores button on the end screen |
 | `scores.js`, `scores.css` | The high score tables. `end.js` calls it for you |
 | `server.js` | Talks to our play server, for both of the above |
@@ -29,7 +29,9 @@ Who uses what:
 | Trail Badges | Yes | Yes |
 | No Way Back | Yes, with `drivers.js` | Yes |
 | Rockfall | Yes | Yes |
-| Mind the Gap, Winch Out, Last Light, Powder Day, both Trail Crews | Not yet: their own `net.js` | Not yet: their own `share.js` |
+| Mind the Gap, Winch Out, Last Light, Powder Day | Yes, with [their own lobbies](#a-game-with-its-own-lobby) | Not yet: their own `share.js` |
+| Both Trail Crews | Only the connection, because friends drop into a world that's already going | Not yet: their own `share.js` |
+| The front page | Yes, for a group that hasn't picked a game | |
 | Convoy, Hold the Pass, Switchback, Trail Boss | Not played online | Not yet: their own `share.js` |
 | Supply Line | Only on its test page, `together.html` | Not yet: its own `share.js` |
 
@@ -78,7 +80,7 @@ var room = window.CONVOY_ROOM({
 
 1. `room.choose()` opens the choices: host, join, or this screen.
 2. In the lobby, each guest presses Ready, and the host can remove anyone. Start stays off until every guest is ready.
-3. The host presses Start. If `room.ready()`, your code calls `room.start()`. It answers with who has each place: a seat, or `null` for a computer. Place 0 is the host.
+3. The host presses Start. If `room.ready()`, your code calls `room.count(begin)`, where `begin` is what starts your game. Everyone sees "Starting in 3", and pressing again, or someone who isn't ready, stops it. Playing alone skips it. A game with a countdown of its own, like No Way Back, can start at once. Then your code calls `room.start()`. It answers with who has each place: a seat, or `null` for a computer. Place 0 is the host.
 4. The host sends with `room.tell(n, m)` to one place, or `room.send(m)` to everyone. Guests send to the host with `room.send(m)`.
 5. When a guest hears that a game has begun, it calls `room.playing(n)` with its own place.
 6. Both call `room.over()` at the end. The host goes back with `room.lobby()`, and guests with `room.again()`. Give both a button for it: a guest who stays on the result isn't ready, so nobody can start.
@@ -102,6 +104,28 @@ Call `room.beat(dt)` every frame, and `room.enter()` once when the page is ready
 - Send `played-online` from every player.
 
 `room.blocked` is true where these connections can't work, such as in Claude's previews. The choices say so by themselves.
+
+### A group goes from game to game
+
+Friends who are playing together stay together. When the host goes back to the front page, by any route, everyone's page follows. When the host opens another game, they follow there. The code stays the same all evening, and a code or link for the wrong game leads to the right one. `together.js` does all of this, with no work in the game, as long as:
+
+- `game` is the name of the game's folder in `games/`, because it's how pages find it.
+- The game has `online: 4` in `games.js`, with the most people who can play. The front page only opens games that have room for the group.
+- Leaving goes through `room.leave()` or, with your own lobby, `NET.close()`. A host who leaves in the middle of a game takes everyone to the front page. A host who leaves from the lobby ends the group. A guest who leaves goes alone.
+- Your game can lose the host at any moment. Guests see "Waiting for the host", and go on when they're back.
+
+Inside Trail Crew's campsites none of this applies, because the crew is already together.
+
+### A game with its own lobby
+
+Older games drew their own lobbies. They use the two parts underneath `CONVOY_ROOM`. New games shouldn't.
+
+```js
+var NET = window.CONVOY_NET({ game: 'winch-out', name: 'Winch Out', version: 2, most: 2 });   // most: guests, without the host
+var READY = window.CONVOY_READY({ net: NET, box: $('lobby-ready'), go: $('main'), seat: function (id) {}, name: function (seat) {}, can: function () {}, changed: function () {} });
+```
+
+`READY.open(host)` goes in the lobby, `READY.start(begin)` on the Start button, and `READY.shut(true)` where play begins. `READY.is(seat)` says who's ready. `READY.next(say, begin)` starts the next round by itself after 20 seconds, so nobody waits long for the host.
 
 ### Everyone drives at once: `drivers.js`
 
@@ -182,16 +206,17 @@ A score must never go down during a run. Online, a guest should only report what
 
 ## Moving an older game over
 
-One game at a time, on its own branch. Trail Crew goes last: it's the oldest copy, and other games run inside it.
+One game at a time, on its own branch.
 
-1. `end.js` first, because it's smaller. Keep the game's words and emoji, and delete the copying and sharing code from its `share.js`.
-2. Then `together.js`. Keep what the game sends, and delete `net.js` and its copy of PeerJS. Mind the Gap's codes start with an older name, so pass `prefix: 'letsconvoy-bad-road-'`.
-3. Raise the game's version, and every `?v=` in its `index.html`. People on the old page can't join the new one until they reload.
-4. Point its tests at `window.CONVOY_ONLINE_SERVICE`, and run all of them.
+1. `end.js` first. Keep the game's words and emoji, and delete the copying and sharing code from its `share.js`.
+2. Every older game already connects through `together.js`. Its lobby can move to `CONVOY_ROOM` when there's another reason to change it.
+3. Raise the game's version if its messages change, and every `?v=` in its `index.html`. People on the old page can't join the new one until they reload.
+4. Tests use a local service through `window.CONVOY_ONLINE_SERVICE`, and reach the connection at `CONVOY_NET.now`. Run all of them.
 5. Update the table at the top of this page.
 
 ## Testing
 
+- `assets/tests/group.js`: a group on the front page goes through every online game and back, with Ready and the countdown in each. `ONLY=winch-out,rockfall` picks games.
 - `games/camp-kitchen/tests/online.js`: four devices over real connections, with lost messages, people leaving and coming back, nonsense messages, and the Trail Crew hook. `DELAY=150` slows it down.
 - `games/no-way-back/tests/online.js`: the same for `drivers.js`, in a race.
 - `games/camp-kitchen/tests/scores.js`: real evenings ending on the tables, a server without the table, no server at all, and the picture. It uses a stand-in for the server, or the real one with `PLAY=http://localhost:8099`.

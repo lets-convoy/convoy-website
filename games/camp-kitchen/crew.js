@@ -23,31 +23,33 @@ window.KITCHEN_CREW = (function () {
     if (type === 'raccoon') return { type: type, id: int(a[1], 0, 1e6) };
     return { type: type };
   }
-  function handOut(h) { return !h ? 0 : h.kind === 'log' ? [1] : h.kind === 'dirty' ? [2, h.n] : [3, FOOD.indexOf(h.food), h.prepped ? 1 : 0, r(h.done), h.plated ? 1 : 0]; }
+  function handOut(h) { return !h ? 0 : h.kind === 'log' ? [1] : h.kind === 'dirty' ? [2, h.n] : [3, FOOD.indexOf(h.food), h.prepped ? 1 : 0, r(h.done), h.plated ? 1 : 0, h.flipped ? 1 : 0, h.n || 0]; }
   function handIn(s, a) {
-    if (!a) return null; a = arr(a, 5);
+    if (!a) return null; a = arr(a, 7);
     if (a[0] === 1) return { kind: 'log' }; if (a[0] === 2) return { kind: 'dirty', n: int(a[1], 1, 12) };
-    var h = { kind: 'food', food: of(FOOD, a[1]), prepped: !!a[2], done: num(a[3], 0, 9), plated: !!a[4] }; h.stage = s.stage(h); return h;
+    var h = { kind: 'food', food: of(FOOD, a[1]), prepped: !!a[2], done: num(a[3], 0, 9), plated: !!a[4] }; h.stage = s.stage(h); if (a[5]) h.flipped = true; if (a[6]) h.n = int(a[6], 1, 3); return h;
   }
 
   function pack(s) {
     return {
-      w: [r(s.time), r(s.fire), r(s.burning), r(s.wind), r(s.blow), s.plates], n: [STATES.indexOf(s.state), s.score, s.fed, s.hungry, s.perfect, s.convoy, s.trash],
+      w: [r(s.time), r(s.fire), r(s.burning), r(s.wind), r(s.blow), s.plates], n: [STATES.indexOf(s.state), s.score, s.fed, s.hungry, s.perfect, s.convoy, s.trash, s.between ? 1 : 0],
       b: s.bear ? [BEAR.indexOf(s.bear.state), r(s.bear.t), r(s.bear.x), r(s.bear.y), s.bear.hit] : 0,
-      g: s.grill.map(function (g) { return g ? [FOOD.indexOf(g.food), r(g.done)] : 0; }), f: s.sparks.map(function (x) { return [PLACES.indexOf(x.at), r(x.t)]; }),
+      u: s.buggy ? [s.buggy.side, r(s.buggy.t), r(s.buggy.x), s.buggy.hit] : 0,
+      g: s.grill.map(function (g) { return g ? [FOOD.indexOf(g.food), r(g.done), g.flipped ? 1 : 0, g.n || 0] : 0; }), f: s.sparks.map(function (x) { return [PLACES.indexOf(x.at), r(x.t)]; }),
       a: s.raccoons.map(function (x) { return [x.id, COON.indexOf(x.state), r(x.t), x.side, r(x.x), r(x.y), x.food ? FOOD.indexOf(x.food) : -1]; }),
       l: s.slots.map(function (x) { var t = x.truck; return [x.dirty, t ? [t.kind, t.convoy, TRUCK.indexOf(t.state), r(t.t), r(t.wait), r(t.patience), t.orders.map(function (o) { return [FOOD.indexOf(o.food), DONE.indexOf(o.done)]; })] : 0]; }),
-      q: s.queue.slice(0, 3).map(function (t) { return [t.kind, t.orders.map(function (o) { return FOOD.indexOf(o.food); })]; }),
+      q: s.queue.slice(0, 3).map(function (t) { return [t.kind, t.orders.map(function (o) { return FOOD.indexOf(o.food); }), t.convoy]; }),
       c: s.cooks.map(function (c) { return [r(c.x), r(c.y), handOut(c.hand), c.plan.map(aim), r(c.work), c.face, c.drive ? [r(c.drive.x), r(c.drive.y)] : 0, c.just ? aim(c.just) : 0, r(c.justAt), r(c.down)]; })
     };
   }
   // Everything is read before anything is changed, so a bad message leaves the camp as it was.
   function unpack(s, m) {
-    var w = arr(m.w, 6), n = arr(m.n, 7), map = SIM.MAPS[s.map], o = {};
+    var w = arr(m.w, 6), n = arr(m.n, 8), map = SIM.MAPS[s.map], o = {};
     o.time = num(w[0], 0, 1e5); o.fire = num(w[1], 0, 105); o.burning = num(w[2], 0, 500); o.wind = num(w[3], -1, 1); o.blow = num(w[4], -1, 1); o.plates = int(w[5], 0, 20);
-    o.state = of(STATES, n[0]); o.score = int(n[1], 0, 1e6); o.fed = int(n[2], 0, 99); o.hungry = int(n[3], 0, SIM.STRIKES); o.perfect = int(n[4], 0, 999); o.convoy = int(n[5], -1, COLS - 1); o.trash = int(n[6], 0, SIM.TRASH);
+    o.state = of(STATES, n[0]); o.score = int(n[1], 0, 1e6); o.fed = int(n[2], 0, 99); o.hungry = int(n[3], 0, SIM.STRIKES); o.perfect = int(n[4], 0, 999); o.convoy = int(n[5], -1, COLS - 1); o.trash = int(n[6], 0, SIM.TRASH); o.between = !!n[7];
     o.bear = m.b ? { state: of(BEAR, m.b[0]), t: num(m.b[1], 0, 99), x: num(m.b[2], 0, map.w + 3), y: num(m.b[3], 0, map.h), hit: int(m.b[4], 0, 15) } : null;
-    o.grill = [0, 1, 2, 3].map(function (i) { var g = arr(m.g, 4)[i]; if (!g) return null; g = { food: of(FOOD, g[0]), done: num(g[1], 0, 9), was: '' }; g.was = s.stage(g); return g; });
+    o.grill = [0, 1, 2, 3].map(function (i) { var g = arr(m.g, 4)[i]; if (!g) return null; var more = g; g = { food: of(FOOD, g[0]), done: num(g[1], 0, 9), was: '' }; if (more[2]) g.flipped = true; if (more[3]) g.n = int(more[3], 1, 3); g.was = s.stage(g); return g; });
+    o.buggy = m.u ? { side: m.u[0] < 0 ? -1 : 1, t: num(m.u[1], 0, 99), x: num(m.u[2], -4, map.w + 4), hit: int(m.u[3], 0, 15) } : null;
     o.sparks = arr(m.f, 6).map(function (x) { return { at: of(PLACES, x[0]), t: num(x[1], 0, 60) }; });
     o.raccoons = arr(m.a, 5).map(function (x) { return { id: int(x[0], 0, 1e6), state: of(COON, x[1]), t: num(x[2], 0, 99), side: x[3] < 0 ? -1 : 1, x: num(x[4], -3, map.w + 3), y: num(x[5], 0, map.h), food: x[6] >= 0 ? of(FOOD, x[6]) : null }; });
     var slots = arr(m.l, 4); if (slots.length !== s.slots.length) throw new Error('wrong places');
@@ -55,7 +57,7 @@ window.KITCHEN_CREW = (function () {
       var t = x[1]; if (t) t = { kind: int(t[0], 0, 2), convoy: int(t[1], 0, COLS - 1), state: of(TRUCK, t[2]), t: num(t[3], 0, 999), wait: num(t[4], 1, 999), patience: num(t[5], 0, 999), warned: true, orders: arr(t[6], 2).map(function (d) { return { food: of(FOOD, d[0]), done: of(DONE, d[1]) }; }) };
       return { dirty: int(x[0], 0, 20), truck: t || null, wait: 9 };
     });
-    o.queue = arr(m.q, 3).map(function (t) { return { kind: int(t[0], 0, 2), orders: arr(t[1], 2).map(function (f) { return { food: of(FOOD, f), done: '' }; }) }; });
+    o.queue = arr(m.q, 3).map(function (t) { return { kind: int(t[0], 0, 2), convoy: int(t[2], 0, COLS - 1), orders: arr(t[1], 2).map(function (f) { return { food: of(FOOD, f), done: '' }; }) }; });
     var cooks = arr(m.c, 4); if (cooks.length !== s.cooks.length) throw new Error('wrong cooks');
     o.cooks = cooks.map(function (c) {
       return { x: num(c[0], 0, map.w), y: num(c[1], 0, map.h), hand: handIn(s, c[2]), plan: arr(c[3], 2).map(target).filter(Boolean), work: num(c[4], 0, 30), need: 0, face: c[5] < 0 ? -1 : 1, moving: false, drive: c[6] ? { x: num(c[6][0], -1, 1), y: num(c[6][1], -1, 1) } : null, just: c[7] ? target(c[7]) : null, justAt: num(c[8], -9, 1e5), down: num(c[9], 0, SIM.BEAR.down) };
@@ -64,7 +66,7 @@ window.KITCHEN_CREW = (function () {
   }
 
   // Things that happened, for the sounds and words on a guest's screen
-  var EVENTS = 'call parked arrive honk put grab drop cleared took early spat caught washed chopped prepped no ready burnt scraped toss serve fed convoy hungry stoke low wind eyes spark stamped shoo stolen end emptied bear tipped raid swat'.split(' ');
+  var EVENTS = 'call parked arrive honk put grab drop cleared took early spat caught washed chopped prepped no ready burnt scraped toss serve fed convoy hungry stoke low wind eyes spark stamped shoo stolen end emptied bear tipped raid swat camped flip buggy crash fresh'.split(' ');
   function events(list) {
     return arr(list || [], 40).filter(function (e) { return e && EVENTS.indexOf(e.type) >= 0; }).map(function (e) {
       var o = { type: e.type };
@@ -91,7 +93,7 @@ window.KITCHEN_CREW = (function () {
     if (this.at[heard] != null) { this.lag = Math.max(0, Math.min(60, this.tick - this.at[heard] - since)); for (var k in this.at) if (k <= heard) delete this.at[k]; }
     this.open = this.open.filter(function (o) { return o.n > heard; });
     var waiting = this.open.slice(), own = mine.filter(function (n) { return s.cooks[n]; });
-    if (s.state === 'playing') for (var i = this.tick - this.lag; i <= this.tick; i++) { while (waiting.length && (this.at[waiting[0].n] || 0) <= i) { var next = waiting.shift(); if (own.indexOf(next.c) >= 0) apply(s, next.c, next); } if (i < this.tick) own.forEach(function (n) { s.act(s.cooks[n], n); }); }
+    if (s.state === 'playing' && !s.between) for (var i = this.tick - this.lag; i <= this.tick; i++) { while (waiting.length && (this.at[waiting[0].n] || 0) <= i) { var next = waiting.shift(); if (own.indexOf(next.c) >= 0) apply(s, next.c, next); } if (i < this.tick) own.forEach(function (n) { s.act(s.cooks[n], n); }); }
     s.events.length = 0;
     this.off = s.cooks.map(function (c, i) { var x = shown[i][0] - c.x, y = shown[i][1] - c.y; return Math.hypot(x, y) > 2.5 ? [0, 0] : [x, y]; });
   };

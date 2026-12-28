@@ -1,7 +1,7 @@
 // What the online tests share: a web server for the site, the service that connects devices, and devices to play on.
 const http = require('http'), fs = require('fs'), path = require('path'), chromium = require('playwright').chromium;
 const root = path.join(__dirname, '../../..'), TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
-const real = !!(process.env.PUBLIC || process.env.PLAY), PEER = 9131;
+const real = !!(process.env.PUBLIC || process.env.PLAY), PEER = +process.env.PEER || 9131;
 let browser, url, bad = 0;
 
 function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words); return ok; }
@@ -32,7 +32,7 @@ async function device(name, at, how) {
     const RTC = window.RTCPeerConnection;
     if (a[1]) window.RTCPeerConnection = function (cfg) { return new RTC(Object.assign({}, cfg, { iceTransportPolicy: 'relay' })); };
   }, [process.env.PLAY, process.env.RELAY]);
-  if (!real) await p.addInitScript(port => { window.WINCH_SERVICE = { host: '127.0.0.1', port: port, path: '/', secure: false, config: { iceServers: [] } }; }, PEER);
+  if (!real) await p.addInitScript(port => { window.CONVOY_ONLINE_SERVICE = { host: '127.0.0.1', port: port, path: '/', secure: false, config: { iceServers: [] } }; }, PEER);
   // `deaden` makes every line open so far go quiet. `lose` drops the next few messages of one type, `flaky` one in so many.
   // Everything can be held back, in order, to stand for a slow network.
   await p.addInitScript(delay => {
@@ -54,6 +54,9 @@ async function device(name, at, how) {
   return p;
 }
 
+// Every guest says they're ready, and then the host can start.
+async function ready(host, guests) { for (const p of guests) if ((await p.innerText('#ready')) === 'Ready') await p.click('#ready'); await until(host, () => !document.getElementById('main').disabled, 'everyone’s ready'); await host.click('#main'); }
+
 async function finish() { console.log(bad ? bad + ' problems' : 'all ok'); await browser.close(); process.exit(bad ? 1 : 0); }
 
-module.exports = { start, device, check, until, wait, finish };
+module.exports = { start, device, check, until, wait, ready, finish };
