@@ -55,8 +55,8 @@ async function until(p, test, words, ms) {
   for (const [g, n] of [[a, 'a guest’s small phone'], [host, 'the host’s small phone sideways']]) { check(await g.evaluate(() => document.documentElement.scrollWidth <= innerWidth), n + ': the lobby fits'); if (process.argv[2]) await g.screenshot({ path: process.argv[2] + '/lobby-' + g.viewportSize().width + '.png' }); }
   check(await host.evaluate(() => document.getElementById('again').getBoundingClientRect().bottom <= innerHeight), 'Start needs no scrolling');
   await go();
-  for (const [g, n] of [[host, 'host'], [a, 'A'], [b, 'B']]) await until(g, () => ROCKFALL_GAME.state === 'playing' && ROCKFALL_GAME.sim.map === 'ophir', n + ' starts on the host’s mountain');
-  for (const g of [host, a, b]) await g.evaluate(() => ROCKFALL_GAME.act());
+  for (const [g, n] of [[host, 'host'], [a, 'A'], [b, 'B']]) await until(g, () => ROCKFALL_GAME.state === 'preview' && ROCKFALL_GAME.sim.map === 'ophir', n + ' gets the flyover of the host’s mountain');
+  for (const g of [host, a, b]) await g.evaluate(() => { ROCKFALL_GAME.step(0); ROCKFALL_GAME.act(); });
   await until(a, () => { const n = ROCKFALL_GAME.net; return Object.keys(n.all).length === 3 && Object.values(n.all).every(p => p.y > -900); }, 'a guest sees all three boulders');
   await until(host, () => [1, 2].every(i => ROCKFALL_GAME.net.all[i].y > -900), 'the host hears both guests');
   await a.evaluate(() => rubbish([{ t: 'me' }, { t: 'me', run: 1, x: 'x', y: {}, z: null, score: -5 }, { t: 'me', run: 1, x: 1, y: 1, z: 1, score: 1e99 }, { t: 'nope' }, { t: 'all', map: '__proto__' }]));
@@ -73,7 +73,7 @@ async function until(p, test, words, ms) {
   await wait(1100); await host.click('#again');
   await until(host, () => document.querySelectorAll('#crew li').length === 2, 'back to the crew');
   await a.click('#again'); await ready(a); await go();
-  for (const [g, n] of [[host, 'host'], [a, 'A']]) await until(g, () => ROCKFALL_GAME.state === 'playing' && ROCKFALL_GAME.sim.wrecked === 0 && ROCKFALL_GAME.sim.phase === 'aim', n + ' starts a second round');
+  for (const [g, n] of [[host, 'host'], [a, 'A']]) await until(g, () => ROCKFALL_GAME.state === 'preview' && ROCKFALL_GAME.sim.wrecked === 0 && ROCKFALL_GAME.sim.phase === 'aim', n + ' starts a second round');
   await host.close();
   await until(a, () => ROCKFALL_GAME.state === 'lobby', 'the guest is told the host has gone', 40000);
   await browser.close(); web.close(); console.log(bad ? bad + ' problems' : 'all ok'); process.exit(bad ? 1 : 0);

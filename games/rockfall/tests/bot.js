@@ -4,7 +4,7 @@ global.window = global;
 require('../land.js'); require('../sim.js');
 const SIM = global.ROCKFALL;
 
-// late: frames before its presses count. pace: a speed to hold, in place of the plan's. slam: false to never slam. light: false to never ignite
+// late: frames before its presses count. pace: a speed to hold, in place of the plan's. slam: false to never slam
 function hunter(o) {
   o = o || {};
   const held = [];
@@ -13,7 +13,6 @@ function hunter(o) {
     const input = SIM.follow(s);
     if (o.pace !== undefined) input.speed = o.pace;
     if (o.slam === false) input.boom = false;
-    if (o.light !== false && SIM.can(s) === 'ignite') input.boom = true;
     held.push(input);
     return held.length > (o.late || 0) ? held.shift() : {};
   };
@@ -22,14 +21,14 @@ function play(map, player) {
   const s = SIM.create(map);
   let n = 0;
   while (!s.over && n++ < 60 * 200) SIM.step(s, player(s));
-  return { score: s.score, wrecked: s.wrecked, total: s.total, hits: s.hits, of: s.crossings, found: s.found, which: s.groups.map(g => g.hit ? '1' : '0').join(''), why: s.why, t: Math.round(s.t), booms: s.booms, slams: s.slams };
+  return { score: s.score, wrecked: s.wrecked, total: s.total, hits: s.hits, of: s.crossings, found: s.found, which: s.groups.map(g => g.hit ? '1' : '0').join(''), why: s.why, t: Math.round(s.t), slides: s.slides.filter(x => x.state !== 'set').length, slams: s.slams };
 }
 module.exports = { SIM, hunter, play };
 
 if (require.main === module) {
-  const show = r => 'hit ' + r.hits + '/' + r.of + ' [' + r.which + '] ' + r.wrecked + '/' + r.total + ' $' + Math.round(r.score / 1000) + 'k t' + r.t;
+  const show = r => 'hit ' + r.hits + '/' + r.of + ' [' + r.which + '] ' + r.wrecked + '/' + r.total + ' $' + Math.round(r.score / 1000) + 'k slides ' + r.slides + ' t' + r.t;
   for (const map of SIM.ORDER) {
-    console.log(map, SIM.timetable(map).beats.map(b => b.by + ' z' + Math.round(b.z) + ' x' + Math.round(b.x) + ' t' + b.t.toFixed(1)).join(' | '));
+    console.log(map, SIM.timetable(map).beats.map(b => b.by + (b.pile ? ' pile t' + b.pile.t.toFixed(1) + ' z' + Math.round(b.pile.z) : '') + ' -> x' + Math.round(b.x) + ' z' + Math.round(b.z) + ' t' + b.t.toFixed(1)).join(' | '));
     console.log('  nothing:      ', show(play(map, () => ({}))));
     console.log('  the plan:     ', show(play(map, hunter())));
     console.log('  no speed:     ', show(play(map, hunter({ pace: 0 }))));

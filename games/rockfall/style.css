@@ -21,16 +21,11 @@ kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--night); color
 #damage b { display: block; font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 #damage span { display: block; font-size: 1rem; }
 #who:empty { display: none; }
-#meter { position: absolute; left: var(--left); top: calc(var(--top) + 5.3rem); width: 12rem; height: 1.6rem; overflow: hidden; }
-#meter i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--ochre); }
-#meter span { position: relative; display: block; text-align: center; font-weight: 700; font-size: 1rem; line-height: 1.6rem; white-space: nowrap; }
-#meter.full i { background: var(--red); }
-#meter.full span { color: var(--pale); }
 #mini { position: absolute; right: var(--right); top: calc(var(--top) + 3.6rem); width: clamp(112px, 24vmin, 210px); aspect-ratio: 7 / 8; border-radius: 12px; box-shadow: 0 0 0 3px var(--night); background: var(--pale); }
-#pace { position: absolute; left: var(--left); top: calc(var(--top) + 7.4rem); padding: 0.15rem 0.7rem 0.25rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#pace { position: absolute; left: var(--left); top: calc(var(--top) + 5.3rem); padding: 0.15rem 0.7rem 0.25rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #pace.late { background: var(--ochre); }
 #pace.early { background: var(--night); color: var(--cream); }
-#others { position: absolute; left: var(--left); top: calc(var(--top) + 9.8rem); list-style: none; font-size: 1rem; font-weight: 600; }
+#others { position: absolute; left: var(--left); top: calc(var(--top) + 7.6rem); list-style: none; font-size: 1rem; font-weight: 600; }
 #others li, #results li { display: flex; align-items: center; gap: 0.45rem; }
 #others li { margin-bottom: 3px; padding: 0.1rem 0.6rem 0.15rem 0.35rem; border-radius: 10px; background: var(--pale); box-shadow: 0 0 0 2px var(--night); width: max-content; }
 #others i, #results i { width: 14px; height: 14px; border-radius: 50%; flex: none; }
@@ -38,6 +33,7 @@ kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--night); color
 #floats span { position: absolute; left: 0; top: 0; white-space: nowrap; font-weight: 800; font-size: 1.375rem; color: var(--night); -webkit-text-stroke: 5px var(--pale); paint-order: stroke fill; }
 #floats span.big { font-size: 1.75rem; color: var(--red); }
 #floats span.mark { font-size: 1.125rem; padding: 0.1rem 0.55rem 0.2rem; border-radius: 9px; background: var(--night); color: var(--pale); -webkit-text-stroke: 0; box-shadow: 0 0 0 2px var(--pale); }
+#floats span.mark.pile { background: var(--pale); color: var(--night); box-shadow: 0 0 0 2px var(--night); }
 
 .buttons { position: absolute; top: var(--top); right: var(--right); display: flex; gap: 0.5rem; }
 .buttons button { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; background: var(--pale); color: var(--night); box-shadow: 0 0 0 3px var(--night); }
@@ -57,10 +53,7 @@ kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--night); color
 #touch #t-slow, #touch #t-fast { right: calc(var(--right) + 14px); width: 68px; height: 68px; font-size: 1.0625rem; font-weight: 800; }
 #touch #t-slow { bottom: calc(var(--bottom) + 108px); }
 #touch #t-fast { bottom: calc(var(--bottom) + 188px); }
-#t-go i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--ochre); }
-#t-go span { position: relative; }
-#t-go.full i { background: var(--red); }
-#t-go.full { color: var(--pale); }
+#touch #t-go.full { background: var(--red); color: var(--pale); }
 #t-go.off { opacity: 0.55; }
 
 #panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(34rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); overflow-y: auto; padding: 1rem 1.25rem 1.1rem; border: 4px solid var(--night); border-radius: 22px; background: var(--cream); text-align: center; pointer-events: auto; }
@@ -78,8 +71,7 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
 #share button.quiet, #share .quiet { background: none; color: var(--night); }
 #keys, .pad { margin-top: 0.8rem; font-size: 1rem; line-height: 1.7; }
 .touching #keys { display: none; }
-.menu #mini, .flying #meter { display: none; }
-
+.menu #mini, .watching #touch, .watching #pace { display: none; }
 @media (max-width: 420px) {
   #damage b { font-size: 1.625rem; } #damage { min-width: 0; }
   #mini { top: calc(var(--top) + 3.5rem); width: 108px; }
@@ -95,9 +87,8 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
   .actions, #maps, #players, #share { margin-top: 0.4rem; }
   #maps button small, #keys, .pad { display: none; }
   #damage b { font-size: 1.5rem; }
-  #meter { top: calc(var(--top) + 4.4rem); width: 10rem; }
-  #pace { top: calc(var(--top) + 6.4rem); }
-  #others { top: calc(var(--top) + 8.6rem); }
+    #pace { top: calc(var(--top) + 4.4rem); }
+  #others { top: calc(var(--top) + 6.6rem); }
   #mini { width: 96px; top: calc(var(--top) + 3.4rem); }
   .touching #mini { width: 76px; }
   #touch button { width: 68px; height: 68px; } #touch #t-go { width: 80px; height: 80px; } #t-right { left: calc(var(--left) + 80px); }

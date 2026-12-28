@@ -11,7 +11,7 @@
   var keys = {}, held = { left: false, right: false, fast: false, slow: false }, pressed = { go: false, boom: false };
   var slot = 0, last = 0, owed = 0, floats = [], view = null, moment = null, overAt = 0, tipFor = 0, told = {}, fps = 60, sharp = 2, endIn = 0;
   // fly: the flyover, rt seconds into the run it's showing. marks: the numbered places to be
-  var fly = null, marks = [];
+  var fly = null, marks = [], seen = null;
 
   // Anonymous counts, to learn where people stop. See the README.
   function stats(what, a, b) { var c = window.CONVOY_STATS; if (c && c[what]) c[what](a, b); }
@@ -57,7 +57,7 @@
   }
 
   function begin(id) {
-    state = 'playing'; map = id; show(id); owed = 0; last = 0; moment = null; endIn = 0; told = {}; floats = []; $('floats').textContent = ''; pressed.go = pressed.boom = false;
+    state = 'playing'; map = id; show(id); owed = 0; last = 0; moment = null; seen = null; endIn = 0; told = {}; floats = []; $('floats').textContent = ''; pressed.go = pressed.boom = false;
     $('room').hidden = true; panel('', '', {}); $('panel').hidden = true; $('pause').hidden = false; $('touch').hidden = !touch.matches;
     var players = net ? net.people : many;
     stats('start', { level: mapNo(id), map: id, players: players });
@@ -70,25 +70,36 @@
   // ---------- The flyover: where to be and when, before anything counts ----------
 
   function beats() { return SIM.timetable(s.map).beats; }
+  function floor(x, z) { return SIM.height(SIM.ground(s.map), x, z); }
   function preview() {
     state = 'preview'; root.classList.add('flying'); $('touch').hidden = true; $('pause').hidden = true;
-    var camp = SIM.MAPS[s.map].camp;
-    fly = { rt: 0, wait: 1.2, age: 0, end: SIM.due(s.map, camp.z + 10) };
-    beats().forEach(function (b, i) { mark(b.x, SIM.height(SIM.ground(s.map), b.x, b.z) + 9, b.z, (i + 1) + ' · ' + (b.by === 'slam' ? 'Slam' : 'Roll') + ' at ' + Math.round(b.t) + ' s'); });
-    mark(camp.x, SIM.height(SIM.ground(s.map), camp.x, camp.z) + 9, camp.z, (beats().length + 1) + ' · Their camp');
-    say(touch.matches ? 'This is your route. Tap to skip' : 'This is your route. Space skips', 99);
+    var camp = SIM.MAPS[s.map].camp, stops = [], sec = function (t) { return Math.round(t) + ' s'; };
+    beats().forEach(function (b, i) {
+      var n = i + 1;
+      if (b.pile) { mark(i, b.pile.t, b.pile.x, b.pile.y + 10, b.pile.z, n + ' · Rocks at ' + sec(b.pile.t), true); stops.push({ t: b.pile.t, x: b.pile.x, z: b.pile.z }); }
+      mark(i, b.t, b.x, floor(b.x, b.z) + 9, b.z, n + (b.by === 'slam' ? ' · Jump them at ' : ' · Buried at ') + sec(b.t));
+      stops.push({ t: b.t, x: b.x, z: b.z });
+    });
+    var last = SIM.due(s.map, camp.z + 10);
+    mark(beats().length, last, camp.x, floor(camp.x, camp.z) + 9, camp.z, (beats().length + 1) + ' · Their camp');
+    stops.push({ t: last, x: camp.x, z: camp.z });
+    stops.sort(function (a, b) { return a.t - b.t; });
+    fly = { rt: 0, wait: 1.2, age: 0, stops: stops, end: stops[stops.length - 1].t };
+    say(touch.matches ? 'Watch where they’ll be. Tap to skip' : 'Watch where they’ll be. Space skips', 99);
   }
-  function mark(x, y, z, words) { var e = document.createElement('span'); e.className = 'mark'; e.textContent = words; e.hidden = true; $('floats').appendChild(e); marks.push({ e: e, x: x, y: y, z: z }); }
+  function mark(i, t, x, y, z, words, pile) { var e = document.createElement('span'); e.className = pile ? 'mark pile' : 'mark'; e.textContent = words; e.hidden = true; $('floats').appendChild(e); marks.push({ e: e, i: i, t: t, x: x, y: y, z: z }); }
   function unmark() { marks.forEach(function (m) { m.e.remove(); }); marks = []; fly = null; }
+  // Over whatever happens next
+  function over() { var stop = fly.stops.filter(function (q) { return q.t > fly.rt - 0.5; })[0] || fly.stops[fly.stops.length - 1]; return { x: stop.x, y: floor(stop.x, stop.z), z: stop.z }; }
   function flying(dt) {
     fly.age += dt;
     if (fly.wait > 0) fly.wait -= dt;
     else {
-      // Quick between the crossings, and real speed as you meet each one
-      var near = beats().some(function (b) { return Math.abs(fly.rt - b.t) < 0.4; });
-      fly.rt += dt * (near ? 1 : 4.5);
+      // Quick between the crossings, and real speed as each one gets where it's going
+      var near = fly.stops.some(function (q) { return Math.abs(fly.rt - q.t) < 0.25; });
+      fly.rt += dt * (near ? 0.8 : 5);
     }
-    if (fly.rt > fly.end + 4) return ready();
+    if (fly.rt > fly.end + 2) return ready();
     SIM.place(s, fly.rt);
   }
   function ready() {
@@ -96,17 +107,25 @@
     state = 'playing'; fly = null; root.classList.remove('flying'); SIM.place(s, 0); owed = 0; $('pause').hidden = false; $('touch').hidden = !touch.matches;
     say(touch.matches ? 'Lean to pick your line, then Let go' : 'Lean to pick your line, then press Space', 8);
   }
-  // Your route ahead as a row of pebbles, and the rock that's keeping perfect time
-  function guide() {
-    if (!s || state !== 'preview' && state !== 'playing' && state !== 'paused' || s.over) return [];
-    var path = SIM.timetable(s.map).path, out = [], rt = fly ? fly.rt : s.rt, from = Math.round(rt / SIM.DT);
-    if (fly) for (var i = 12; i < path.length; i += 24) out.push({ x: path[i][0], y: path[i][1] - 2.6, z: path[i][2], color: '#FBF6EA', size: 0.22 });
-    else for (var k = from - from % 24 + 36; k < Math.min(path.length, from + 200); k += 24) out.push({ x: path[k][0], y: path[k][1] - 2.8, z: path[k][2], color: '#FBF6EA', size: 0.18 });
-    if (fly || s.phase === 'roll') { var g = SIM.ghost(s.map, rt); if (fly || Math.hypot(g.x - s.ball.x, g.z - s.ball.z) > 7) out.push({ x: g.x, y: g.y, z: g.z, color: '#E0A23A', size: 0.6 }); }
-    return out;
+  // Out of momentum, with rock still on the move: go and watch it land, soonest first
+  function watching() {
+    if (!s || state !== 'playing' && state !== 'paused' || !s.ball.resting) return null;
+    var live = s.slides.filter(function (q) { return q.state === 'go'; }).sort(function (a, b) { return a.t0 + a.travel - b.t0 - b.travel; });
+    var slide = live.filter(function (q) { return s.rt < q.t0 + q.travel + 1.6; })[0] || live[0];
+    if (slide) seen = { slide: slide, until: s.rt + 0.8 }; else if (!seen || s.rt > seen.until) return seen = null;
+    var q = seen.slide, x = 0, z = 0; q.rocks.forEach(function (r) { x += r.x / q.rocks.length; z += r.z / q.rocks.length; });
+    x = (x + q.to[0]) / 2; z = (z + q.to[1]) / 2;
+    return { x: x, y: floor(x, z), z: z, near: true };
   }
   // The next group still to catch, and whether you're early or late for it
-  function next() { var list = beats(); for (var i = 0; i < list.length; i++) if (!s.groups[i].hit && list[i].z < s.ball.z - 4) return i; return -1; }
+  function next() {
+    var list = beats();
+    for (var i = 0; i < list.length; i++) {
+      var pile = list[i].pile, z = pile ? pile.z : list[i].z;
+      if (!s.groups[i].hit && z < s.ball.z - 4 && (!pile || s.slides.some(function (q) { return q.group === i && q.state === 'set'; }))) return i;
+    }
+    return -1;
+  }
   function pace() {
     var el = $('pace'), i = state === 'playing' && s.phase === 'roll' && s.rt > 1 && !s.ball.resting ? next() : -1;
     el.hidden = i < 0; if (i < 0) return;
@@ -218,12 +237,11 @@
   function act() {
     if (state === 'preview') { if (fly.age > 0.4) ready(); return; }
     if (state !== 'playing' || !s) return;
-    if (s.phase === 'aim') pressed.go = true; else if (SIM.can(s)) pressed.boom = true; else SOUND.no();
+    if (s.phase === 'aim') pressed.go = true; else if (SIM.can(s)) pressed.boom = true; else if (!s.ball.resting) SOUND.no();
   }
   function slamTip() { return touch.matches ? 'Tap Slam when the red ring is on them' : 'Press Space when the red ring is on them'; }
-  function igniteTip() { return touch.matches ? 'Covered in oil and gas! Tap Ignite' : 'Covered in oil and gas! Press Space to ignite'; }
   function say(words, time) { var t = $('tip'); t.textContent = words; t.hidden = false; tipFor = time; }
-  function once(key, words) { if (!told[key] && SIM.can(s) !== 'ignite') { told[key] = 1; say(words, 4.5); } }
+  function once(key, words) { if (!told[key]) { told[key] = 1; say(words, 4.5); } }
   function float(x, y, z, words, big) { if (floats.length > 2) { floats.shift().e.remove(); } var e = document.createElement('span'); e.textContent = words; if (big) e.className = 'big'; // each on its own line, so two at once can both be read
     slot = (slot + 1) % 3; e.style.marginTop = -slot * 28 + 'px'; $('floats').appendChild(e); floats.push({ e: e, x: x, y: y + 4, z: z, age: 0 }); }
 
@@ -233,22 +251,21 @@
     s.events.forEach(function (e) {
       D.event(s, e);
       if (e.type === 'wreck') { SOUND.wreck(); float(e.x, e.y, e.z, '+' + money(e.worth) + (e.combo > 2 ? ' ×' + SIM.multiplier(e.combo).toFixed(1).replace('.0', '') : ''), e.combo > 4 || e.by === 'slam'); if (e.by === 'slam') once('direct', 'Landing on them counts triple'); if (e.by === 'pileup') once('pileup', 'Pile-up! They’re driving into the wrecks'); if (!moment || e.combo >= moment.combo) moment = { combo: e.combo, shot: true }; }
-      else if (e.type === 'full') { SOUND.full(); say(igniteTip(), 0.2); }
       else if (e.type === 'jump') { SOUND.go(); say(slamTip(), 1.6); }
       else if (e.type === 'dive') SOUND.go();
-      else if (e.type === 'boom') { SOUND.boom(); moment = { combo: 99, shot: true }; say('Lean to move where you’ll land', 2.5); }
+      else if (e.type === 'slide') { SOUND.thud(30); float(e.x, e.y + 4, e.z, 'Rock slide!', true); }
       else if (e.type === 'slam') { if (e.small) SOUND.thud(22); else { SOUND.boom(); moment = { combo: 99, shot: true }; } }
       else if (e.type === 'blast') { SOUND.thud(20); if (e.big) { SOUND.boom(); float(e.x, e.y, e.z, '+' + money(SIM.TANK.worth), true); once('tank', 'Fuel drums! They go up if anything touches them'); } }
       else if (e.type === 'loose') once('loose', 'You knocked a boulder loose');
       else if (e.type === 'clack') SOUND.clack(e.hard);
       else if (e.type === 'thud') SOUND.thud(e.hard);
-      else if (e.type === 'go') { SOUND.go(); say(touch.matches ? 'Push and Brake to stay on time for each group' : 'W pushes and S brakes. Stay on time for each group', 5); }
-      else if (e.type === 'hit') float(e.x || s.ball.x, s.ball.y + 4, s.ball.z, e.n + ' of ' + s.crossings + ' groups', true);
+      else if (e.type === 'go') { SOUND.go(); say(touch.matches ? 'Roll into the flagged rocks. Push and Brake to set them off on time' : 'Roll into the flagged rocks. W pushes, S brakes', 5); }
+      else if (e.type === 'hit') float(e.x, e.y + 4, e.z, e.n + ' of ' + s.crossings + ' groups', true);
       else if (e.type === 'sweep') { SOUND.full(); say('Every group! Clean sweep, +' + money(SIM.LINE.sweep), 4); }
       else if (e.type === 'secret') say('You found their hidden camp!', 3);
       else if (e.type === 'grab') { SOUND.thud(18); float(e.x, e.y, e.z, '+1 boulder', true); }
       else if (e.type === 'drop') { SOUND.go(); say(e.why === 'lip' ? slamTip() : 'Over the edge!', 2); }
-      else if (e.type === 'fine') { SOUND.fine(); float(e.x, e.y, e.z, 'They were on the trail!', true); say('That truck was staying on the trail. Your meter’s empty.', 4); }
+      else if (e.type === 'fine') { SOUND.fine(); float(e.x, e.y, e.z, 'They were on the trail!', true); say('That truck was staying on the trail. No clean sweep now.', 4); }
     });
   }
 
@@ -257,9 +274,8 @@
   function hud() {
     if (!s) return;
     text($('score'), money(s.score)); text($('count'), s.ball.ledge && s.phase !== 'over' ? s.train.length + ' boulder' + (s.train.length === 1 ? '' : 's') + ' with you' : s.wrecked + ' of ' + s.total + ' wrecked');
-    var may = SIM.can(s), full = may === 'ignite', part = Math.min(1, s.meter / s.need), fuel = Math.floor(part * 100) + '%';
-    $('meter').classList.toggle('full', full); $('meter').firstElementChild.style.width = part * 100 + '%'; text($('meter').lastElementChild, full ? touch.matches ? 'Tap Ignite!' : 'Space to ignite!' : 'Oil and gas: ' + fuel);
-    var go = $('t-go'), dive = may === 'slam'; text(go.lastElementChild, s.phase === 'aim' ? 'Let go' : dive ? 'Slam!' : full ? 'Ignite!' : 'Oil ' + fuel); go.classList.toggle('full', full || dive); go.classList.toggle('off', s.phase !== 'aim' && !may); go.firstElementChild.style.height = (s.phase === 'aim' ? 0 : dive ? 100 : part * 100) + '%';
+    var may = SIM.can(s), aim = s.phase === 'aim', go = $('t-go');
+    text(go.lastElementChild, aim ? 'Let go' : 'Slam!'); go.classList.toggle('full', may); go.classList.toggle('off', !aim && !may);
     var others = $('others'); others.hidden = !net || state !== 'playing';
     if (net && !others.hidden) { var rows = everyone().filter(function (r) { return r.n !== net.me; }); while (others.children.length > rows.length) others.lastChild.remove(); rows.forEach(function (r, i) { var li = others.children[i]; if (!li) { li = others.appendChild(document.createElement('li')); li.appendChild(document.createElement('i')); li.appendChild(document.createTextNode('')); } li.firstChild.style.background = COLORS[r.n]; text(li.lastChild, r.name + ' ' + money(r.score)); }); }
   }
@@ -279,10 +295,9 @@
   function drawMini() {
     if (!s || $('hud').hidden) return;
     var x = mini.getContext('2d'), base = chart(s.map), W = base.width * 2; if (mini.width !== W) { mini.width = W; mini.height = W; }
-    var mid = Math.max(-290, Math.min(280, s.ball.z - 60));
+    var at = watching(), mid = Math.max(-290, Math.min(280, at ? at.z : s.ball.z - 60));
     function px(v) { return Math.max(4, Math.min(W - 4, (v + SPAN.x) / (2 * SPAN.x) * W)); } function pz(v) { return (v - mid + SPAN.x) / (2 * SPAN.x) * W; }
     x.fillStyle = '#C6CFC0'; x.fillRect(0, 0, W, W); x.drawImage(base, 0, pz(-SPAN.z), W, pz(SPAN.z) - pz(-SPAN.z));
-    x.setLineDash([6, 6]); x.strokeStyle = '#FBF6EA'; x.lineWidth = 3; x.beginPath(); SIM.timetable(s.map).path.forEach(function (p, n) { if (n % 12 === 0) x[n ? 'lineTo' : 'moveTo'](px(p[0]), pz(p[2])); }); x.stroke(); x.setLineDash([]);
     function dot(v, r, color, edge) { x.beginPath(); x.arc(px(v.x), pz(v.z), r, 0, 7); x.fillStyle = color; x.fill(); if (edge) { x.lineWidth = 2; x.strokeStyle = edge; x.stroke(); } }
     s.cars.forEach(function (c) { if (c.state === 'drive') dot(c, 4, '#E0A23A', '#22333F'); else if (c.state === 'rest' || c.state === 'fly') dot(c, 3.5, '#22333F'); });
     s.props.forEach(function (p) { if (p.state !== 'gone') dot(p, p.type === 'rock' ? 5 : 4, p.type === 'rock' ? '#7D868A' : '#A3352A', '#22333F'); });
@@ -290,8 +305,8 @@
     if (net) Object.keys(net.all).forEach(function (n) { if (+n !== net.me && net.all[n].y > -900) dot(net.all[n], 7, COLORS[n], '#FBF6EA'); });
     function ring(v, r) { x.beginPath(); x.arc(px(v.x), pz(v.z), r / (2 * SPAN.x) * W, 0, 7); x.strokeStyle = '#A3352A'; x.lineWidth = 3; x.stroke(); }
     beats().forEach(function (b, i) { if (s.groups[i].hit) return; dot(b, 11, '#A3352A', '#FBF6EA'); x.fillStyle = '#FBF6EA'; x.font = '800 16px Rokkitt, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(i + 1, px(b.x), pz(b.z) + 1); });
+    s.slides.forEach(function (q) { if (q.state !== 'set') { q.rocks.forEach(function (r) { dot(r, 2.5, '#7D868A'); }); return; } var cx = px(q.x), cz = pz(q.z); x.beginPath(); x.moveTo(cx, cz - 9); x.lineTo(cx + 8, cz + 6); x.lineTo(cx - 8, cz + 6); x.closePath(); x.fillStyle = '#7D868A'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#22333F'; x.stroke(); });
     if (s.leap && !s.leap.slam) ring(SIM.slamSpot(s), SIM.DROP.reach);
-    else if (s.meter >= s.need && s.phase === 'roll' && !s.ball.ledge) ring(s.ball, SIM.BOOM.reach);
     dot(s.ball, 9, '#22333F', '#FBF6EA');
   }
 
@@ -308,7 +323,7 @@
     if (state === 'preview') flying(dt);
     else if (state === 'playing') {
       // Slow while it's flying free after a bang, quick while nothing's happening but the stragglers leaving
-      scale = s.leap ? 0.7 : s.after > 0 ? 0.85 : 1;
+      scale = s.leap ? 0.7 : 1;
       for (owed += dt * scale; owed >= SIM.DT && !s.over; owed -= SIM.DT) step();
       if (s.over) finish();
     } else if (state === 'menu' || state === 'lobby') {
@@ -322,10 +337,12 @@
     // Draw fewer pixels if a device can't keep up
     fps += (1 / Math.max(0.001, dt) - fps) * 0.05; if (++frames > 60 && fps < 45 && sharp > 0.75) { sharp = Math.max(0.75, Math.min(sharp, window.devicePixelRatio || 1) - 0.35); frames = 0; }
     var ghosts = net ? Object.keys(net.all).filter(function (n) { return +n !== net.me && net.all[n].y > -900; }).map(function (n) { return { x: net.all[n].x, y: net.all[n].y, z: net.all[n].z, color: COLORS[n] }; }) : [];
-    view = D.draw(s, { watch: state === 'menu' || state === 'lobby', w: w, h: h, ratio: Math.min(sharp, window.devicePixelRatio || 1), dt: moving ? dt : 0.0001, ghosts: ghosts.concat(guide()), fly: fly && SIM.ghost(s.map, fly.rt) });
+    var eye = watching(); root.classList.toggle('watching', !!eye);
+    if (eye && state === 'playing') { if (!told.watch) { told.watch = 1; say('Out of puff. Watch your slides land', 4); } }
+    view = D.draw(s, { watch: state === 'menu' || state === 'lobby', w: w, h: h, ratio: Math.min(sharp, window.devicePixelRatio || 1), dt: moving ? dt : 0.0001, ghosts: ghosts, fly: fly ? over() : eye });
     // All the numbers in the flyover, then just the one you're after
-    var after = state === 'playing' && marks.length && !s.over ? next() : -1; if (after < 0 && state === 'playing' && marks.length && !s.groups[marks.length - 1].hit) after = marks.length - 1;
-    marks.forEach(function (m, i) { var p = view.spot(m.x, m.y, m.z), on = (state === 'preview' || i === after) && p && p[0] > 0 && p[0] < w && p[1] > 0 && p[1] < h; m.e.hidden = !on; if (on) m.e.style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px) translate(-50%,-100%)'; });
+    var camp = beats().length, after = state === 'playing' && !s.over && !eye ? next() : -1; if (after < 0 && state === 'playing' && !eye && !s.groups[camp].hit) after = camp;
+    marks.forEach(function (m) { var p = view.spot(m.x, m.y, m.z), on = (state === 'preview' ? m.t > fly.rt - 1.5 && m.t < fly.rt + 6 : m.i === after) && p && p[0] > 0 && p[0] < w && p[1] > 0 && p[1] < h; m.e.hidden = !on; if (on) m.e.style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px) translate(-50%,-100%)'; });
     pace();
     // The picture to share is the busiest moment, taken just after it happens, while the canvas still has it
     if (moment && moment.shot && state === 'playing') { moment.wait = (moment.wait || 0) + dt; if (moment.wait > 0.25) { moment.shot = false; moment.picture = snap(); } }
@@ -335,8 +352,6 @@
       f.e.hidden = !p; if (p) f.e.style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px) translate(-50%,-50%)'; return true;
     });
     if (state === 'playing' && tipFor > 0 && (tipFor -= dt) <= 0) $('tip').hidden = true;
-    // Nothing else talks over this one: it stays up for as long as the boulder can be lit
-    if (state === 'playing' && SIM.can(s) === 'ignite') say(igniteTip(), 0.2);
     var rolling = state === 'playing' && s.phase === 'roll' && !s.ball.resting;
     if (state === 'playing') SOUND.frame(rolling && !s.ball.air ? Math.hypot(s.ball.vx, s.ball.vz) : 0, rolling && s.ball.air);
     if (!$('hud').hidden) { hud(); if ((miniIn -= dt) <= 0) { miniIn = 0.1; drawMini(); } }

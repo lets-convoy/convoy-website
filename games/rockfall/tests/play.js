@@ -33,7 +33,7 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     await fits('the start', ['again']); await shot('menu');
     await tap('again'); await p.waitForTimeout(400);
     // The flyover shows the way first, and a tap skips it
-    check(await p.evaluate(() => ROCKFALL_GAME.state === 'preview' && document.querySelectorAll('.mark').length === 6), name + ': it starts with a flyover');
+    check(await p.evaluate(() => ROCKFALL_GAME.state === 'preview' && document.querySelectorAll('.mark').length === 12), name + ': it starts with a flyover');
     await fits('the flyover', ['mute']); await shot('flyover'); await p.waitForTimeout(100);
     if (touch) await p.locator('#view').dispatchEvent('pointerdown', { pointerId: 5 }); else await p.keyboard.press('Space');
     await p.waitForTimeout(250); check(await p.evaluate(() => ROCKFALL_GAME.state === 'playing' && ROCKFALL_GAME.sim.rt === 0), name + ': and skips to the start');
@@ -48,10 +48,9 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     await p.evaluate(() => { const s = ROCKFALL_GAME.sim; for (let i = 0; i < 1800 && !s.leap; i++) ROCKFALL_GAME.step(1); ROCKFALL_GAME.step(30); });
     if (touch) await p.locator('#t-go').dispatchEvent('pointerdown', { pointerId: 6 }); else await p.keyboard.press('Space');
     await p.waitForTimeout(250); check(await p.evaluate(() => ROCKFALL_GAME.sim.slams === 1), name + ': it slams when you say');
-    // Back on the ground, fill the meter and ignite it
-    await p.evaluate(() => { const s = ROCKFALL_GAME.sim; for (let i = 0; i < 1800 && s.leap; i++) ROCKFALL_GAME.step(1); s.meter = s.need; }); await p.waitForTimeout(100);
-    if (touch) await p.locator('#t-go').dispatchEvent('pointerdown', { pointerId: 9 }); else await p.keyboard.press('Space');
-    await p.waitForTimeout(250); check(await p.evaluate(() => ROCKFALL_GAME.sim.booms === 1), name + ': it ignites'); await shot('boom');
+    // Keep driving the plan: it sets off slides, and runs out of puff with some still going
+    await p.evaluate(() => { const s = ROCKFALL_GAME.sim; for (let i = 0; i < 5400 && !(s.ball.resting && s.slides.some(q => q.state === 'go')); i++) ROCKFALL.step(s, ROCKFALL.follow(s)); }); await p.waitForTimeout(700);
+    check(await p.evaluate(() => ROCKFALL_GAME.sim.slides.some(q => q.state !== 'set') && document.getElementById('game').classList.contains('watching')), name + ': once you stop it watches the slides'); await shot('watching');
     await tap('pause'); await p.waitForTimeout(150); const t0 = await p.evaluate(() => ROCKFALL_GAME.sim.t); await p.waitForTimeout(400);
     check(await p.evaluate(t0 => ROCKFALL_GAME.state === 'paused' && ROCKFALL_GAME.sim.t === t0, t0), name + ': pause stops it');
     await fits('the pause screen', ['again', 'leave']); await tap('again');

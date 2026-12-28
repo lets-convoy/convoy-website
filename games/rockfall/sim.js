@@ -1,6 +1,6 @@
 // The rules of Rockfall, with no drawing and no page access, so scripts can play them.
 //   const s = ROCKFALL.create('imogene')
-//   ROCKFALL.step(s, { steer: -1 to 1, go: true once to let go, boom: true to slam down or ignite })   one step of DT seconds
+//   ROCKFALL.step(s, { steer: -1 to 1, go: true once to let go, boom: true to slam down })   one step of DT seconds
 // There is no chance in it: the same input always gives the same run.
 // On the map x is right and -z is downhill. Distances are meters.
 window.ROCKFALL = (function () {
@@ -30,11 +30,6 @@ window.ROCKFALL = (function () {
     slam: 55, reach: 21, soft: 13, // how fast a slam comes down, how far it reaches, and how far just landing does
     blow: 17, rock: 11, direct: 3
   };
-  var BOOM = {
-    need: [7, 12, 17, 22],     // how much oil and gas it takes to be worth lighting, each time
-    splash: 0.4,               // what a wreck it didn't hit itself splashes on it, next to 1 for one it did
-    reach: 30, speed: 19, fly: 1.8, after: 0.6
-  };
   // fling: the light ones go further when they're hit
   var KINDS = {
     bike: { value: 8000, fling: 1.4 },
@@ -51,6 +46,9 @@ window.ROCKFALL = (function () {
   var CRASH = { wide: 4.2, springy: 0.75, grip: 7, hard: 7, fresh: 1.0, links: 3 };
   // Side by sides run nose to tail: hit one and it goes right down the line. next: seconds from one to the next
   var LINE = { gap: 6.8, next: 0.09, reach: 10.5, sweep: 500000 };
+  // A rock slide. near: how close you have to pass the pile. hit: how close a rock comes to take one out. The rocks fan
+  // out wide across the way, set off one after another over spread seconds, and run past where they're aimed by up to over
+  var SLIDE = { rocks: 14, near: 9, hit: 4.4, wide: 10, spread: 0.7, over: 1.3, hop: 3 };
   var COMBO = { time: 2.5, step: 0.2, most: 4 };
   var RAMP = { long: 14, high: 4 };
   var WIDE = 80, BOTTOM = -350, AIM = { wait: 20 }; // how far across the open mountain goes, and where the run ends
@@ -59,7 +57,9 @@ window.ROCKFALL = (function () {
   // jumps: the first is the end of the chute. The rest are ramps on the open mountain: where (x, z) and how wide
   // The side by sides run to a timetable. plan is the run it was drawn up for:
   //   pace: [from z down, -1 hold back, 0 roll, 1 push]   line: [from z down, x to be at]   slam: where each flight comes down, as z
-  //   beats: where they cross your path, in order. A slam or a roll, how many, how fast, and from which side
+  //   beats: the groups, in the order you set them off. n: how many, v: how fast, from: which side they come from
+//     by 'slam': you come down on them off a jump, at about z
+//     by 'slide': hit the pile of rocks on your way at z, and it slides to the spot `to`, taking `travel` seconds. They're due then
   // camp: the ones parked at the bottom. secret: some that aren't in the flyover
   // perch: boulders along the chute, [z, how far across]. rocks: loose boulders, [x, z]
   var MAPS = {
@@ -67,28 +67,31 @@ window.ROCKFALL = (function () {
       name: 'Imogene Pass', about: 'A wide chute and three big jumps.', look: 'alpine',
       chute: { half: 11, swing: 8, wave: 130, side: 1 },
       jumps: [{ x: 0, z: 150 }, { x: -24, z: -30, w: 22 }, { x: 22, z: -180, w: 22 }],
-      plan: { pace: [[999, 0], [150, 0], [60, -1], [-30, 1], [-120, 0], [-180, 1], [-260, 0]], line: [[150, 6], [60, -24], [-30, -18], [-110, 22], [-180, 16], [-262, 30]], slam: [96, -86, -238] },
-      beats: [{ z: 96, by: 'slam', n: 6, v: 11, from: -1 }, { z: 38, by: 'roll', n: 5, v: 13, from: 1 }, { z: -86, by: 'slam', n: 6, v: 12, from: 1 }, { z: -142, by: 'roll', n: 5, v: 14, from: -1 }, { z: -238, by: 'slam', n: 7, v: 12, from: 1 }],
+      plan: { pace: [[999, -1], [260, 1], [150, 0], [60, -1], [-30, 1], [-120, -1], [-180, 1], [-255, -1]], line: [[150, 6], [60, -24], [-30, -18], [-110, 22], [-180, 16], [-262, 30]], slam: [96, -86, -238] },
+      beats: [{ by: 'slide', z: 240, to: [-54, 56], travel: 5, n: 5, v: 10, from: -1 }, { by: 'slam', z: 96, n: 6, v: 11, from: -1 }, { by: 'slide', z: 38, to: [54, -22], travel: 5, n: 5, v: 11, from: 1 },
+        { by: 'slam', z: -86, n: 6, v: 12, from: 1 }, { by: 'slide', z: -142, to: [-54, -206], travel: 7, n: 6, v: 11, from: -1 }, { by: 'slam', z: -238, n: 6, v: 12, from: 1 }, { by: 'slide', z: -268, to: [-52, -296], travel: 8, n: 6, v: 10, from: -1 }],
       camp: { x: 30, z: -318, n: 10 }, secret: { x: -68, z: -112, n: 6 },
-      perch: [[310, -4], [282, 5], [252, -5], [222, 4], [190, -3]], rocks: [[30, 20], [-40, -140], [20, -300]], tanks: [[-30, 62], [38, -84], [-22, -232]]
+      perch: [[310, -4], [282, 5], [218, -5], [194, 4], [170, -3]], rocks: [[30, 20], [-40, -140], [20, -300]], tanks: [[-30, 62], [38, -84], [-22, -232]]
     },
     blackbear: {
       name: 'Black Bear Pass', about: 'First snow, a tighter chute on the other hand.', look: 'snow',
       chute: { half: 10, swing: 9, wave: 125, side: -1 },
       jumps: [{ x: 0, z: 150 }, { x: 28, z: -30, w: 19 }, { x: -24, z: -180, w: 19 }],
-      plan: { pace: [[999, 1], [150, 0], [70, 1], [10, -1], [-90, 1], [-150, -1], [-200, 0]], line: [[150, -8], [70, 26], [-30, 22], [-110, -22], [-180, -18], [-262, -30]], slam: [90, -92, -244] },
-      beats: [{ z: 90, by: 'slam', n: 5, v: 12, from: 1 }, { z: 34, by: 'roll', n: 5, v: 14, from: -1 }, { z: -92, by: 'slam', n: 5, v: 13, from: -1 }, { z: -146, by: 'roll', n: 5, v: 15, from: 1 }, { z: -244, by: 'slam', n: 6, v: 13, from: -1 }],
+      plan: { pace: [[999, -1], [265, 1], [215, -1], [150, 0], [70, 1], [10, -1], [-90, 1], [-150, -1], [-200, 1], [-265, -1]], line: [[150, -8], [70, 26], [-30, 22], [-110, -22], [-180, -18], [-262, -30]], slam: [90, -92, -244] },
+      beats: [{ by: 'slide', z: 240, to: [54, 58], travel: 5, n: 5, v: 11, from: 1 }, { by: 'slam', z: 90, n: 5, v: 12, from: 1 }, { by: 'slide', z: 34, to: [-54, -22], travel: 5, n: 5, v: 12, from: -1 },
+        { by: 'slam', z: -92, n: 5, v: 13, from: -1 }, { by: 'slide', z: -146, to: [56, -176], travel: 6, n: 5, v: 12, from: 1 }, { by: 'slam', z: -244, n: 6, v: 13, from: -1 }, { by: 'slide', z: -272, to: [52, -300], travel: 8, n: 5, v: 11, from: 1 }],
       camp: { x: -32, z: -318, n: 10 }, secret: { x: 70, z: -210, n: 6 },
-      perch: [[312, 5], [284, -5], [256, 4], [228, -5], [196, 3]], rocks: [[-28, 24], [42, -138], [-20, -296]], tanks: [[34, 56], [-36, -90], [26, -228]]
+      perch: [[312, 5], [284, -5], [218, 4], [194, -5], [170, 3]], rocks: [[-28, 24], [42, -138], [-20, -296]], tanks: [[34, 56], [-36, -90], [26, -228]]
     },
     ophir: {
       name: 'Ophir Pass', about: 'The narrowest chute, narrow ramps and no room for error.', look: 'talus',
       chute: { half: 9, swing: 9, wave: 120, side: 1 },
       jumps: [{ x: 0, z: 150 }, { x: -32, z: -30, w: 16 }, { x: 30, z: -180, w: 16 }],
       plan: { pace: [[999, -1], [190, 1], [150, 0], [60, -1], [10, 1], [-70, -1], [-130, 1], [-190, -1], [-240, 1]], line: [[150, 10], [60, -32], [-30, -26], [-110, 28], [-180, 24], [-262, 36]], slam: [100, -84, -236] },
-      beats: [{ z: 100, by: 'slam', n: 4, v: 13, from: 1 }, { z: 36, by: 'roll', n: 4, v: 15, from: -1 }, { z: -84, by: 'slam', n: 4, v: 14, from: -1 }, { z: -136, by: 'roll', n: 4, v: 16, from: 1 }, { z: -236, by: 'slam', n: 5, v: 14, from: -1 }],
+      beats: [{ by: 'slide', z: 240, to: [52, 58], travel: 4.5, n: 4, v: 12, from: 1 }, { by: 'slam', z: 100, n: 4, v: 13, from: 1 }, { by: 'slide', z: 36, to: [-54, -28], travel: 5, n: 4, v: 13, from: -1 },
+        { by: 'slam', z: -84, n: 4, v: 14, from: -1 }, { by: 'slide', z: -136, to: [52, -170], travel: 6, n: 4, v: 14, from: 1 }, { by: 'slam', z: -236, n: 5, v: 14, from: -1 }, { by: 'slide', z: -268, to: [-52, -298], travel: 8, n: 4, v: 12, from: -1 }],
       camp: { x: 34, z: -320, n: 9 }, secret: { x: -72, z: -200, n: 6 },
-      perch: [[314, -4], [288, 4], [262, -3], [236, 4], [210, -4], [180, 3]], rocks: [[0, 66], [-6, -82], [34, -296]], tanks: [[-34, 60], [36, -90], [-30, -226]]
+      perch: [[314, -4], [288, 4], [266, -3], [216, 4], [196, -4], [172, 3]], rocks: [[0, 66], [-6, -82], [34, -296]], tanks: [[-34, 60], [36, -90], [-30, -226]]
     }
   };
   var ORDER = ['imogene', 'blackbear', 'ophir'];
@@ -149,7 +152,7 @@ window.ROCKFALL = (function () {
       want = (x - b.x) * 1.4;
     }
     if (want - b.vx > 1.5) input.steer = 1; else if (want - b.vx < -1.5) input.steer = -1;
-    if (can(s) === 'slam' && slamSpot(s).z <= plan.slam[Math.min(s.jumps, plan.slam.length) - 1]) input.boom = true;
+    if (can(s) && slamSpot(s).z <= plan.slam[Math.min(s.jumps, plan.slam.length) - 1]) input.boom = true;
     return input;
   }
   var plans = {};
@@ -162,10 +165,10 @@ window.ROCKFALL = (function () {
       s.events.forEach(function (e) { if (e.type === 'slam' && !s.train.some(function (p) { return p.x === e.x && p.z === e.z; })) landed.push({ x: e.x, z: e.z, t: s.rt }); });
     }
     var slams = 0, beats = map.beats.map(function (beat) {
-      var at;
-      if (beat.by === 'slam') { at = landed[slams++]; }
-      if (!at) { var p = path.filter(function (q) { return q[2] <= beat.z; })[0] || path[path.length - 1]; at = { x: p[0], z: p[2], t: p[3] }; }
-      return { x: at.x, z: at.z, t: at.t, by: beat.by, n: beat.n, v: beat.v, from: beat.from };
+      var at = beat.by === 'slam' && landed[slams++], pile = null;
+      if (!at) { var p = path.filter(function (q) { return q[2] <= beat.z; })[0] || path[path.length - 1]; at = { x: p[0], z: p[2], t: p[3] }; if (beat.by === 'slide') pile = { x: p[0], y: p[1] - BALL.r, z: p[2], t: p[3] }; }
+      if (pile) at = { x: beat.to[0], z: beat.to[1], t: pile.t + beat.travel };
+      return { x: at.x, z: at.z, t: at.t, by: beat.by, pile: pile, travel: beat.travel, n: beat.n, v: beat.v, from: beat.from };
     });
     return (plans[id] = { beats: beats, path: path });
   }
@@ -183,6 +186,59 @@ window.ROCKFALL = (function () {
   }
   // Everything where it would be rt seconds in, for the flyover
   function place(s, rt) { s.rt = rt; s.cars.forEach(function (c) { if (c.beat && c.state === 'drive') cross(s, c); }); }
+
+  // ---------- Rock slides ----------
+
+  // Where a slide's rock k is, u of the way there in time. It gathers speed, and tumbles off whatever the pile was perched on
+  function slideAt(g, slide, rock, u, out) {
+    var e = Math.pow(Math.max(0, u), 1.3), dx = slide.to[0] - slide.x, dz = slide.to[1] - slide.z, far = Math.hypot(dx, dz) || 1, side = rock.side * Math.min(1, e * 1.8);
+    out.x = slide.x + dx * e - dz / far * side + rock.jx * (1 - Math.min(1, e * 4)); out.z = slide.z + dz * e + dx / far * side + rock.jz * (1 - Math.min(1, e * 4));
+    var drop = Math.max(0, slide.y - height(g, slide.x, slide.z)), left = 1 - Math.min(1, e * 2.2);
+    out.y = height(g, out.x, out.z) + ROCK.r * 0.8 + drop * left * left + rock.jy * (1 - Math.min(1, e * 4)) + Math.abs(Math.sin(e * far / 8 + rock.side)) * SLIDE.hop * Math.min(1, e * 4) * (1 - 0.6 * Math.min(1, e));
+    return out;
+  }
+  function slidePile(g, beat, group) {
+    var slide = { x: beat.pile.x, y: beat.pile.y, z: beat.pile.z, to: [beat.x, beat.z], travel: beat.travel, group: group, state: 'set', t0: 0, rocks: [] };
+    for (var k = 0; k < SLIDE.rocks; k++) {
+      var rock = { side: ((k * 37) % 16 - 7.5) / 7.5 * SLIDE.wide, delay: (k % 8) / 8 * SLIDE.spread, far: 1 + ((k * 7) % 5) / 4 * (SLIDE.over - 1), jx: ((k % 4) - 1.5) * 1.7, jz: (((k >> 2) % 4) - 1.5) * 1.3, jy: k < 9 ? 0 : k < 14 ? 2.6 : 5, x: 0, y: 0, z: 0, u: 0, done: false };
+      // Piled up where they wait
+      rock.x = slide.x + rock.jx; rock.z = slide.z + rock.jz; rock.y = slide.y + ROCK.r * 0.6 + rock.jy;
+      slide.rocks.push(rock);
+    }
+    return slide;
+  }
+  function release(s, slide) { slide.state = 'go'; slide.t0 = s.rt; s.events.push({ type: 'slide', x: slide.x, y: slide.y, z: slide.z }); }
+  var spot = { x: 0, y: 0, z: 0 };
+  function runSlides(s) {
+    var b = s.ball, running = 0, all = s.cars.concat(s.crew);
+    s.slides.forEach(function (slide) {
+      if (slide.state === 'set') {
+        if (s.phase === 'roll' && Math.hypot(b.x - slide.x, b.z - slide.z) < SLIDE.near && Math.abs(b.y - BALL.r - slide.y) < 9) { release(s, slide); b.vx *= 0.97; }
+        return;
+      }
+      if (slide.state !== 'go') return;
+      var left = 0;
+      slide.rocks.forEach(function (rock) {
+        if (rock.done) return;
+        left++;
+        var was = rock.u, u = (s.rt - slide.t0 - rock.delay) / slide.travel; if (u <= 0) return;
+        rock.u = Math.min(u, rock.far);
+        slideAt(s.g, slide, rock, rock.u, spot);
+        var vx = (spot.x - rock.x) / DT, vz = (spot.z - rock.z) / DT; rock.x = spot.x; rock.y = spot.y; rock.z = spot.z;
+        if (u >= rock.far) rock.done = true;
+        if (was < 0.08) return;
+        all.forEach(function (c) {
+          if (c.state !== 'drive') return;
+          var dx = c.x - rock.x, dz = c.z - rock.z, d = Math.hypot(dx, dz); if (d > SLIDE.hit || Math.abs(c.y - rock.y) > 7) return;
+          var k = Math.min(1, 26 / (Math.hypot(vx, vz) || 1));
+          wreck(s, c, vx * k * 0.7 + dx / (d || 1) * 7, 5, vz * k * 0.7 + dz / (d || 1) * 7, 1, 'slide');
+        });
+        s.props.forEach(function (p) { if (p.type === 'tank' && p.state === 'sit' && Math.hypot(p.x - rock.x, p.z - rock.z) < ROCK.r + TANK.r) ignite(s, p); });
+      });
+      if (left) running++; else slide.state = 'done';
+    });
+    return running;
+  }
 
   // The tracks they've worn
   var routeCache = {};
@@ -203,7 +259,7 @@ window.ROCKFALL = (function () {
     return {
       map: id, g: g, t: 0, rt: 0, phase: 'aim', over: false, cars: [], crew: [], props: props, groups: [],
       ball: { x: chute(id, LEDGE.top), y: chuteHeight(LEDGE.top) + BALL.r, z: LEDGE.top, vx: 0, vy: 0, vz: 0, air: false, resting: false, ledge: true },
-      train: [], trail: [], score: 0, wrecked: 0, hits: 0, found: false, fines: 0, total: 0, meter: 0, need: BOOM.need[0], booms: 0, jumps: 0, slams: 0, after: 0, dry: 0, leap: null, fuses: [], combo: 0, comboT: 0, best: 0, quiet: 0, done: 0, events: []
+      train: [], trail: [], slides: [], score: 0, wrecked: 0, hits: 0, found: false, fines: 0, total: 0, jumps: 0, slams: 0, dry: 0, leap: null, fuses: [], combo: 0, comboT: 0, best: 0, quiet: 0, done: 0, events: []
     };
   }
   function create(id) {
@@ -216,6 +272,7 @@ window.ROCKFALL = (function () {
     timetable(id).beats.forEach(function (beat) {
       var group = { cars: [], x: beat.x, z: beat.z, t: beat.t, by: beat.by, hit: false };
       for (var k = 0; k < beat.n; k++) { var c = car(group, 0, 0, 0); c.beat = beat; c.off = (k - (beat.n - 1) / 2) * LINE.gap; cross(s, c); }
+      if (beat.pile) s.slides.push(slidePile(g, beat, s.groups.length));
       s.groups.push(group);
     });
     [['camp', map.camp], ['secret', map.secret]].forEach(function (p) {
@@ -244,19 +301,17 @@ window.ROCKFALL = (function () {
     var fling = c.name ? 1 : KINDS[c.kind].fling;
     c.state = 'fly'; c.age = 0; c.air = 0; c.vx = vx * fling; c.vy = vy * fling; c.vz = vz * fling; c.spin = 3 + (c.i === undefined ? 1 : (c.i * 13) % 7) * 0.7; c.y += 0.4;
     if (c.name) { // One of the good ones
-      s.fines++; s.meter = 0; s.combo = 0; s.events.push({ type: 'fine', x: c.x, y: c.y, z: c.z, name: c.name }); return;
+      s.fines++; s.combo = 0; s.events.push({ type: 'fine', x: c.x, y: c.y, z: c.z, name: c.name }); return;
     }
     c.chain = chain; s.wrecked++; s.combo = s.comboT > 0 ? s.combo + 1 : 1; s.comboT = COMBO.time; s.best = Math.max(s.best, s.combo);
     // Landing right on one is what counts
     var worth = Math.round(KINDS[c.kind].value * (by === 'slam' ? DROP.direct : 1) * multiplier(s.combo) / 100) * 100; s.score += worth;
-    // What it hits smears oil and gas on the boulder
-    if (s.meter < s.need) { s.meter = Math.min(s.need, s.meter + (by === 'boulder' || by === 'wall' ? 1 : BOOM.splash)); if (s.meter > s.need - 0.01) { s.meter = s.need; s.events.push({ type: 'full' }); } }
     if (c.kind === 'hauler') s.fuses.push({ t: FUEL.fuse, car: c });
     s.fuses.push({ t: LINE.next, line: c, at: { x: c.x, z: c.z } });
     if (!c.group.hit) {
       c.group.hit = true;
       if (c.group.secret) { s.found = true; s.events.push({ type: 'secret' }); }
-      else { s.hits++; s.events.push({ type: 'hit', n: s.hits }); if (s.hits === s.crossings) { s.score += LINE.sweep; s.events.push({ type: 'sweep' }); } }
+      else { s.hits++; s.events.push({ type: 'hit', n: s.hits, x: c.x, y: c.y, z: c.z }); if (s.hits === s.crossings && !s.fines) { s.score += LINE.sweep; s.events.push({ type: 'sweep' }); } }
     }
     s.events.push({ type: 'wreck', x: c.x, y: c.y, z: c.z, worth: worth, combo: s.combo, by: by, kind: c.kind });
   }
@@ -345,26 +400,6 @@ window.ROCKFALL = (function () {
     });
   }
 
-  // Where they're thickest, further down
-  function crowd(s) {
-    var b = s.ball, best = 0, x = b.x, z = b.z - 30, live = s.cars.filter(function (c) { return c.state === 'drive' && c.z < b.z + 10 && b.z - c.z < 60; });
-    live.forEach(function (a) {
-      var n = 0; live.forEach(function (c) { if (Math.hypot(a.x - c.x, a.z - c.z) < 18) n++; });
-      if (n > best) { best = n; x = a.x; z = a.z; }
-    });
-    return { x: x, z: z };
-  }
-
-  // The boulder blows up, and leaps for the thick of it
-  function boom(s) {
-    var b = s.ball, to = crowd(s), T = BOOM.fly;
-    s.events.push({ type: 'boom', x: b.x, y: b.y, z: b.z });
-    s.booms++; s.meter = 0; s.need = BOOM.need[Math.min(s.booms, BOOM.need.length - 1)];
-    blast(s, b.x, b.z, BOOM.reach, BOOM.speed, 'boom');
-    b.resting = false; s.quiet = 0; b.y += 0.5;
-    launch(s, (to.x - b.x) / T, (to.z - b.z) / T, (height(s.g, to.x, to.z) + BALL.r - b.y + 0.5 * DROP.fall * T * T) / T, 'boom');
-    s.after = T + BOOM.after;
-  }
   function launch(s, vx, vy, vz, why) {
     var b = s.ball; b.vx = vx; b.vy = vy; b.vz = vz; b.air = true;
     var to = landing(s.g, b.x, b.y, b.z, vx, vy, vz); s.leap = { t: 0, x: to.x, z: to.z, why: why, slam: false };
@@ -380,12 +415,10 @@ window.ROCKFALL = (function () {
     var b = s.ball, drop = Math.max(0, b.y - BALL.r - height(s.g, b.x, b.z)), t = drop / DROP.slam;
     return { x: b.x + b.vx * 0.3 * t, z: b.z + b.vz * 0.25 * t };
   }
-  // Whether pressing the button would do anything now: 'slam', 'ignite' or ''
+  // Whether pressing the button would slam now
   function can(s) {
     var b = s.ball;
-    if (s.phase !== 'roll' || b.ledge) return '';
-    if (s.leap) return !s.leap.slam && s.leap.t > 0.2 && b.y - height(s.g, b.x, b.z) > BALL.r + 3 ? 'slam' : '';
-    return s.meter >= s.need ? 'ignite' : '';
+    return s.phase === 'roll' && !b.ledge && !!s.leap && !s.leap.slam && s.leap.t > 0.2 && b.y - height(s.g, b.x, b.z) > BALL.r + 3;
   }
   // Down on top of them, now
   function slam(s) {
@@ -398,7 +431,6 @@ window.ROCKFALL = (function () {
   var tilt = { x: 0, z: 0 };
   function rollBall(s, input) {
     var b = s.ball, g = s.g, steer = Math.max(-1, Math.min(1, input.steer || 0));
-    if (s.after > 0) s.after = Math.max(0, s.after - DT);
     if (b.resting) return;
     var pace = Math.max(-1, Math.min(1, input.speed || 0)), target = BALL.speed + pace * (pace > 0 ? BALL.push : BALL.brake);
     if (b.ledge) return rollLedge(s, steer, target);
@@ -410,9 +442,9 @@ window.ROCKFALL = (function () {
       var down = height(g, b.x, b.z) + BALL.r;
       if (b.y <= down && b.vy < 0) {
         b.y = down; b.air = false; b.vy = 0; s.leap = null; b.vz = -target; b.vx *= 0.5;
-        var small = !leap.slam && leap.why !== 'boom';
+        var small = !leap.slam;
         s.events.push({ type: 'slam', x: b.x, y: b.y, z: b.z, small: small });
-        blast(s, b.x, b.z, leap.why === 'boom' ? DROP.reach + 5 : leap.slam ? DROP.reach : DROP.soft, DROP.blow, 'slam');
+        blast(s, b.x, b.z, leap.slam ? DROP.reach : DROP.soft, DROP.blow, 'slam');
       } else { var to = landing(g, b.x, b.y, b.z, b.vx, b.vy, b.vz); leap.x = to.x; leap.z = to.z; }
       return;
     }
@@ -532,8 +564,7 @@ window.ROCKFALL = (function () {
       if (input.go || s.t >= AIM.wait && !input.watch) { s.phase = 'roll'; b.vz = -LEDGE.push; s.events.push({ type: 'go' }); }
     } else {
       s.rt += DT; s.dry += DT;
-      var may = input.boom ? can(s) : '';
-      if (may === 'slam') slam(s); else if (may === 'ignite') boom(s);
+      if (input.boom && can(s)) slam(s);
       rollBall(s, input);
     }
     if (s.comboT > 0) { s.comboT -= DT; if (s.comboT <= 0) s.combo = 0; }
@@ -563,7 +594,7 @@ window.ROCKFALL = (function () {
         if (fresh) { b.vx *= BALL.hit; b.vz *= BALL.hit; }
       }
     });
-    moving += rollRocks(s) + fall(s);
+    moving += rollRocks(s) + fall(s) + runSlides(s);
     // And the wrecks knock the rest about
     for (i = 0; i < all.length; i++) {
       o = all[i]; if (o.state === 'rest') o.still += DT; if (o.state !== 'fly') continue;
@@ -578,12 +609,12 @@ window.ROCKFALL = (function () {
         d = Math.hypot(dx, dz) || 0.01; collide(s, o, c, dx / d, dz / d, d);
       }
     }
-    // It's over when the boulder has stopped at the bottom and everything has settled. A full meter gets a few seconds more
+    // It's over when the boulder has stopped at the bottom, the slides have run out and everything has settled
     if (b.resting) s.done += DT; else s.done = 0;
     if (b.resting && !moving && !s.leap && !s.fuses.length) s.quiet += DT; else s.quiet = 0;
-    if (s.quiet > (s.meter >= s.need ? 5 : 1.2) || s.done > 9) { s.over = true; s.phase = 'over'; s.events.push({ type: 'over' }); }
+    if (s.quiet > 1.2 || s.done > 20) { s.over = true; s.phase = 'over'; s.events.push({ type: 'over' }); }
     return s;
   }
 
-  return { DT: DT, LINE: LINE, follow: follow, timetable: timetable, ghost: ghost, due: due, place: place, across: across, RAMP: RAMP, LEDGE: LEDGE, DROP: DROP, BOTTOM: BOTTOM, WIDE: WIDE, chute: chute, chuteHeight: chuteHeight, landing: landing, slamSpot: slamSpot, can: can, ROCK: ROCK, TANK: TANK, CRASH: CRASH, FUEL: FUEL, BALL: BALL, BOOM: BOOM, AIM: AIM, KINDS: KINDS, MAPS: MAPS, ORDER: ORDER, create: create, step: step, ground: ground, height: height, routes: routes, multiplier: multiplier };
+  return { DT: DT, LINE: LINE, follow: follow, timetable: timetable, ghost: ghost, due: due, place: place, across: across, RAMP: RAMP, LEDGE: LEDGE, DROP: DROP, BOTTOM: BOTTOM, WIDE: WIDE, chute: chute, chuteHeight: chuteHeight, landing: landing, slamSpot: slamSpot, can: can, ROCK: ROCK, TANK: TANK, CRASH: CRASH, FUEL: FUEL, BALL: BALL, SLIDE: SLIDE, AIM: AIM, KINDS: KINDS, MAPS: MAPS, ORDER: ORDER, create: create, step: step, ground: ground, height: height, routes: routes, multiplier: multiplier };
 })();
