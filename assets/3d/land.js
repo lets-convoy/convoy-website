@@ -51,6 +51,8 @@ window.CONVOY_LAND = (function () {
   // Pale water is shallow and dark water is deep, everywhere
   var WATER = ['#5F8FA6', '#6F9DB3'], SHALLOW = ['#A3C8D2', '#B8D6DD'], ON = { river: ['#2F6178', '#3A6E86'], powder: ['#BCD0DE', '#CDDDE7'], scree: ['#B9AE9C', '#A2988B'], gravel: ['#D9B87C', '#E4C894'], wood: ['#8A6238', '#9C7347'], mud: ['#6B4632', '#5A3A29'], water: ['#5F8FA6', '#6F9DB3'], ice: ['#BFD9E4', '#D8E8EE'], sand: ['#EBD09A', '#DDB27C'], snow: ['#F4F1E8', '#C6D5DC'], rock: ['#C9B79A', '#B9A587'] };
   var PIT = '#1B2A35';
+  // How wide a shadow each thing has, in metres from its middle. Grass has none
+  var SHADE = { pine: 1.7, pinesnow: 1.7, oak: 2, aspen: 1.4, cactus: 0.9, boulder: 1.9, butte: 0, hay: 1.2, bush: 0.95 };
   // Colors that shine by themselves in the dark: lamps, tail lights and flags
   var GLOW = { '#A3352A': 1, '#FFF4C4': 1, '#E8622C': 1, '#F0A03C': 1 };
 
@@ -61,7 +63,7 @@ window.CONVOY_LAND = (function () {
   function ease(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
 
   function build(stage, road, models) {
-    var L = LOOKS[stage.look] || LOOKS.hills, rand = dice(stage.id.length * 7919 + stage.road.length), items = [], things = {}, i, j;
+    var L = LOOKS[stage.look] || LOOKS.hills, rand = dice(stage.id.length * 7919 + stage.road.length), items = [], things = {}, dark = {}, i, j;
     function shine(mesh) { if (L.vein) GL.prepare(mesh, GLOW); return mesh; } // Lava lights itself
     function thing(name) { return things[name] || (things[name] = models.thing(name)); }
 
@@ -121,13 +123,21 @@ window.CONVOY_LAND = (function () {
         t.v.push(ax, A.h, az, bx, B.h, bz, cx, C.h, cz); var n = noise((ax + bx + cx) / 3 / 24, (az + bz + cz) / 3 / 24);
         t.c.push(A.lake && B.lake && C.lake ? ON.ice[n > 0.5 ? 1 : 0] : rise > 1 ? L.steep : L.vein && A.d > 9 && Math.abs(noise((ax + bx + cx) / 3 / 30 + 7, (az + bz + cz) / 3 / 30) - 0.5) < 0.022 ? L.vein : n > 0.62 ? L.b : n < (L.patch ? 0.4 : 0.3) ? L.c : L.a);
       }
+      // A flat dark patch where something stands, in a darker shade of the ground it's on, so it isn't floating. It leans away from the sun by day
+      function shadow(t, r) {
+        var u = (jx - X) / CELL, w = (jz - Z) / CELL, half = (a + b) % 2 ? u + w > 1 : u > w, tone = t.c[t.c.length - 2 + (half ? 1 : 0)], du, dw, base, away = L.night ? 0 : r * 0.35, p = [];
+        if ((a + b) % 2) { if (half) { du = R.h - S.h; dw = R.h - Q.h; base = R.h - du - dw; } else { du = Q.h - P.h; dw = S.h - P.h; base = P.h; } } else if (half) { du = Q.h - P.h; dw = R.h - Q.h; base = P.h; } else { du = R.h - S.h; dw = S.h - P.h; base = P.h; }
+        if (!dark[tone]) dark[tone] = '#' + [1, 3, 5].map(function (n) { return ('0' + Math.round(parseInt(tone.substr(n, 2), 16) * 0.74).toString(16)).slice(-2); }).join('');
+        for (var n = 0; n < 8; n++) { var q = n * Math.PI / 4, x = jx + away * 0.67 + Math.cos(q) * r, z = jz - away * 0.74 + Math.sin(q) * r; p.push([x, base + du * (x - X) / CELL + dw * (z - Z) / CELL + 0.09, z]); }
+        for (n = 1; n < 7; n++) { t.v.push(p[0][0], p[0][1], p[0][2], p[n + 1][0], p[n + 1][1], p[n + 1][2], p[n][0], p[n][1], p[n][2]); t.c.push(dark[tone]); }
+      }
       if ((a + b) % 2) { face(X, Z, P, X, Z + CELL, S, X + CELL, Z, Q); face(X + CELL, Z, Q, X, Z + CELL, S, X + CELL, Z + CELL, R); } else { face(X, Z, P, X, Z + CELL, S, X + CELL, Z + CELL, R); face(X, Z, P, X + CELL, Z + CELL, R, X + CELL, Z, Q); }
       // Something growing here?
       var jx = X + rand() * CELL, jz = Z + rand() * CELL, d = P.d < 14 ? height(jx, jz).d : P.d, roll = rand() * 100, list = d > 6.8 ? L.trees : d > 2.4 && d < 6 ? L.low : null, pick = rand(), sum = 0, size = 0.8 + rand() * 0.5, turn = rand() * 6.28;
       if (!list || P.lake || Math.max(P.h, Q.h, R.h, S.h) - Math.min(P.h, Q.h, R.h, S.h) > CELL * 0.8 || P.near.i * road.ds < road.start - 60) continue;
       // They stand in clumps, with clearings between
       var thick = list === L.trees ? Math.max(0, noise(jx / 45 + 50, jz / 45) * 2.4 - 0.45) : 1;
-      for (j = 0; j < list.length; j++) { sum += list[j][1] * thick; if (roll < sum) { var big = list[j][0] === 'butte' || list[j][0] === 'boulder'; if (big && d < (list[j][0] === 'butte' ? 45 : 10)) break; var y = Math.min(P.h, Q.h, R.h, S.h); t[/grass|bush/.test(list[j][0]) ? 'small' : 'put'].push({ mesh: thing(list[j][0]), at: M.pose(jx, y - (big ? 0.5 : 0.1), jz, turn, 0, 0, size) }); break; } }
+      for (j = 0; j < list.length; j++) { sum += list[j][1] * thick; if (roll < sum) { var big = list[j][0] === 'butte' || list[j][0] === 'boulder'; if (big && d < (list[j][0] === 'butte' ? 45 : 10)) break; var y = Math.min(P.h, Q.h, R.h, S.h); t[/grass|bush/.test(list[j][0]) ? 'small' : 'put'].push({ mesh: thing(list[j][0]), at: M.pose(jx, y - (big ? 0.5 : 0.1), jz, turn, 0, 0, size) }); if (SHADE[list[j][0]]) shadow(t, SHADE[list[j][0]] * size); break; } }
     }
     // Reflective posts: pale on the left, amber on the right. They show which way the road goes when little else does
     if (L.marks) { var reflectors = [marker('#FFF4C4'), marker('#F0A03C')], poles = (stage.things || []).filter(function (t) { return t[1] === 'post'; }); for (i = Math.ceil(road.start / road.ds); i < road.n - 1; i += 8) {

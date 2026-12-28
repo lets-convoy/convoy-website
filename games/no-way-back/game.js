@@ -378,9 +378,23 @@
 
   function mineIs(n) { return views.some(function (v) { return v.truck === n; }); }
   function near(n) { var t = s.trucks[n]; return views.some(function (v) { return Math.abs(s.trucks[v.truck].s - t.s) < 70; }); }
+  // What the controller or phone does in your hands: strong and weak shaking from 0 to 1, and how long in milliseconds. Phones only buzz for the big ones.
+  var FEEL = { roll: [1, 0.8, 420], out: [1, 1, 600], through: [0.7, 0.6, 180], knock: [0.5, 0.5, 130], rock: [0.35, 0.5, 100], stuck: [0.6, 0.4, 260], free: [0.4, 0.5, 160], splash: [0.45, 0.5, 220], kick: [0.5, 0.8, 200] }, felt = 0, buzzed = 0;
+  function feel(strong, weak, ms) {
+    if (still.matches) return; felt = s.time + ms / 1000;
+    if (PAD.using()) PAD.shake(strong, weak, ms); else if (touch.matches && strong >= 0.4 && Math.abs(s.time - buzzed) > 0.4) try { buzzed = s.time; navigator.vibrate(Math.round(ms * 0.35)); } catch (e) {} // iPhones have no vibrate
+  }
+  // Between those, a controller hums along with the road
+  function hum(t) {
+    if (felt > s.time + 1) felt = 0; // A new race starts its clock again
+    if (!PAD.using() || still.matches || !driving() || t.home || t.out || t.down > 0 || t.air > 0 || s.time < felt) return;
+    var face = SIM.FACES[s.road.worn(t.s)], k = Math.min(1, t.v / 25), edge = s.rush > 1 ? Math.max(0, 1 - (t.s - s.front) / 60) : 0, weak = k * ((t.ground === 'rough' ? 0.35 : t.ground === 'scree' ? 0.12 : 0) + (face ? face.shake * 0.3 : 0) + (t.push ? 0.16 : 0)), strong = edge * 0.3;
+    felt = s.time + 0.1; if (weak > 0.04 || strong > 0.04) PAD.shake(strong, Math.min(0.6, weak), 130);
+  }
   function react() {
     s.events.splice(0).forEach(function (e) {
       var t = e.type, own = e.truck != null && mineIs(e.truck), k = e.truck != null ? s.trucks[e.truck].kind : null; if (state === 'menu' || state === 'lobby' || t === 'home' && guest() && !e.sure) return; D.event(s, e);
+      if (e.truck === views[0].truck && !s.trucks[e.truck].home) { if (t === 'land') feel(0.3 + 0.7 * (e.hard || 0), 0.4, 120 + 160 * (e.hard || 0)); else if (FEEL[t]) feel.apply(null, FEEL[t]); }
       if (t === 'count') { SOUND.count(e.n); shout(e.n || 'Go!', e.n ? 0.95 : 0.8); }
       else if (t === 'through') { if (near(e.truck)) SOUND.smash(); } else if (t === 'pants') { if (own) SOUND.flap(); }
       else if (t === 'splash') { if (near(e.truck)) SOUND.splash(); if (own && s.trucks[e.truck].home) shout('Splash!', 2, e.truck); else if (own && s.trucks[e.truck].heat > 0.3) tip('water'); } else if (t === 'land') { if (own) SOUND.land(e.hard); }
@@ -551,8 +565,8 @@
     if (holding()) { shout('Get ready', 0.2); dials(); return; }
     owed += line.pace(dt); drive(); var n = 0; while (owed >= SIM.STEP && n++ < 60) { owed -= SIM.STEP; step(); react(); } if (n >= 60) owed = 0;
     D.tick(s, dt, still.matches); dials(); tell(dt); teach(); watch(dt);
-    var t = s.trucks[views[0].truck], close = s.trucks.reduce(function (a, o) { return o === t ? a : Math.max(a, 1 - Math.abs(o.s - t.s) / 40); }, 0);
-    if (!document.hidden) SOUND.frame({ speed: t.v / 25, rumble: t.home ? 0 : Math.max(0, 1 - (t.s - s.front) / 190) * (s.rush > 1 ? 1 : 0), push: t.push, heat: t.heat * 0.9, boiling: false, slip: Math.min(1, Math.abs(t.slip) * 3), ground: t.ground === 'rock' ? 'gravel' : t.ground, air: t.air > 0, truck: t.kind.id, near: Math.max(0, close), wind: Math.min(1, t.v / 36) }, dt);
+    var t = s.trucks[views[0].truck], by = null, close = s.trucks.reduce(function (a, o) { var k = 1 - Math.abs(o.s - t.s) / 40; if (o === t || o.out || k <= a) return a; by = o.i; return k; }, 0); hum(t);
+    if (!document.hidden) SOUND.frame({ speed: t.v / 25, rumble: t.home ? 0 : Math.max(0, 1 - (t.s - s.front) / 190) * (s.rush > 1 ? 1 : 0), push: t.push, heat: t.heat * 0.9, boiling: false, slip: Math.min(1, Math.abs(t.slip) * 3), ground: t.ground === 'rock' ? 'gravel' : t.ground, air: t.air > 0, truck: t.kind.id, near: close, wind: Math.min(1, t.v / 36) }, dt);
     if (endIn > 0 && (endIn -= dt) <= 0) finish();
   }
   // Between stages. Online, the next one starts by itself.

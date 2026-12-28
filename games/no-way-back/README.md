@@ -163,6 +163,15 @@ The dash has two gauges: speed on the left, with the number inside, and engine h
 
 Speeds are in mph, and distances in feet and miles. The Units button on the start and pause screens changes them to km/h, meters and kilometers. It's remembered. The rules only use meters and seconds.
 
+## What you see and feel
+
+- **Shadows** are flat dark patches: one under every truck and thing in the road, laid fresh each frame by `draw.js`, and one under each tree and rock, built into the ground by `land.js`. A truck's shrinks as it jumps.
+- **Tire tracks** stay in snow, sand and mud until the road under them falls. `SOFT` in `draw.js` has their colors.
+- **Speed lines** run along the edges of the view while boosting.
+- **Shaking:** controllers shake for crashes, landings, mud and rough ground, and Android phones give a short buzz for the big ones. iPhones don't let a web page buzz.
+
+With less motion set, there are no speed lines, shaking or buzzing.
+
 ## Controls
 
 | | Keyboard | Two on one keyboard | Touch | Controller |
@@ -193,6 +202,7 @@ Speeds are in mph, and distances in feet and miles. The Units button on the star
 - `canyon.js [days]`: canyon walls face the road and nothing shows through them, on every stage and a year of daily ones (20 seconds)
 - `edges.js [days] [first day]`: the country never looks hollow. Its ground stops 130 m from the road, and must go down to a valley before that, on every stage and 20 daily ones (30 seconds)
 - `models.js`, `sound.js`: every model is solid and faces the right way, and every sound plays and stops
+- `feel.js`: shadows, tire tracks, speed lines, a shaking controller and a buzzing phone (15 seconds)
 - `picture.js`: makes the front page's `picture.png` from real play
 
 Two renderers on one page can't share the trucks, so a test that draws for itself must not load `game.js`.
