@@ -428,7 +428,7 @@
               { name: 'Span', needs: { steel: 30, plank: 30 }, trucks: 4, par: 240, unlock: [], lessons: [] }
             ]
           },
-          thing: 'market', done: 'market open', won: 'The market is open', cheer: 'Fresh today.', hello: 'Build a market for the bay. There is only timber here, so stone and glass come from the headland.',
+          thing: 'general store', done: 'general store open', won: 'The general store is open', cheer: 'A bit of everything.', hello: 'Build a general store for the bay. There is only timber here, so stone and glass come from the headland.',
           map: [
             '.....^....t.',
             '.F..........',
@@ -541,7 +541,7 @@
   var PERKS = {
     station: { speed: 1.2 }, cableway: { speed: 1.2 }, windmill: { work: 1.25 }, watertower: { work: 1.25 }, clocktower: { work: 1.25 },
     observatory: { cross: 1.45 }, lighthouse: { cross: 1.45 }, mast: { cross: 1.45 },
-    market: { order: ['bread', 'plank'] }, lodge: { order: ['plank'] }, townhall: { order: ['brick', 'stone'] }, greenhouse: { order: ['glass', 'plank'] }, monument: { order: ['stone'] }, wheel: { order: ['steel'] }
+    market: { order: ['bread', 'plank'] }, museum: { order: ['brick', 'stone'] }, yeti: { order: ['stone'] }, boat: { order: ['plank'] }, aquarium: { order: ['glass', 'plank'] }, balloon: { speed: 1.2 }, icerink: { work: 1.25 }, hotspring: { work: 1.25 }, bandstand: { cross: 1.45 }, lodge: { order: ['plank'] }, townhall: { order: ['brick', 'stone'] }, greenhouse: { order: ['glass', 'plank'] }, monument: { order: ['stone'] }, wheel: { order: ['steel'] }
   };
 
   // What a map is called as it grows, by how many projects are done. Each new name brings trucks.

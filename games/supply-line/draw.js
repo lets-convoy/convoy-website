@@ -292,8 +292,24 @@ window.SUPPLY_DRAW = (function () {
     });
   }
 
+  // A road cut through the ridge, from the site to the far side: rubble cleared, then walls, a gate at each end and flags.
+  function cutting(done, down) {
+    var flip = down ? -1 : 1;
+    function box(u0, v0, u1, v1, h0, h1, color) { SOLID(u0, down ? -v1 : v0, u1, down ? -v0 : v1, h0, h1, color); }
+    function part(n) { return Math.max(0, Math.min(1, done - n)); }
+    var far = -2.55, near = -0.45, ends = down ? [near, far] : [far, near], i, n;
+    if (part(0)) box(-0.4, near - (near - far) * part(0), 0.4, near, -0.02, 0.05, '#B79A6C');
+    for (n = Math.round(7 * part(1)), i = 0; i < n; i++) { var v = down ? near - 0.3 * (i + 1) : far + 0.3 * (i + 7 - n); box(-0.56, v, -0.42, v + 0.28, 0, i % 2 ? 0.3 : 0.38, '#8FA3AB'); }
+    ends.forEach(function (v) { // The far one first, so the near one stands in front.
+      if (part(2)) { [-0.56, 0.42].forEach(function (u) { box(u, v - 0.07, u + 0.14, v + 0.07, 0, 0.95 * part(2), '#C3D0D6'); }); }
+      if (part(3)) box(-0.62, v - 0.09, 0.62, v + 0.09, 0.95, 0.95 + 0.18 * part(3), '#C9602B');
+    });
+    for (n = Math.round(7 * part(1)), i = 0; i < n; i++) { v = down ? near - 0.3 * (i + 1) : far + 0.3 * (i + 7 - n); box(0.44, v, 0.54, v + 0.28, 0, 0.14, '#8FA3AB'); }
+    if (part(4) === 1) { var p = project(0, (ends[1]) * flip, 1.13); lines(INK, 1.6, [[p[0], p[1], p[0], p[1] - 22]]); shape(GOLD, [p[0], p[1] - 22, p[0] + 12, p[1] - 18, p[0], p[1] - 14]); }
+  }
+
   // The other things to build stand on the site itself. While there is work left, so does a crane.
-  function parts(project) { return project === 'bridge' || GRANDS[project] ? 5 : project === 'observatory' || project === 'lighthouse' ? 4 : 2; }
+  function parts(project) { return project === 'bridge' || project === 'pass' || GRANDS[project] ? 5 : project === 'observatory' || project === 'lighthouse' ? 4 : 2; }
   function crane() {
     box(-0.42, -0.42, 0.42, 0.42, 0, 0.06, '#8FA3AB');
     lines(INK, 3, [[-24, -4, -24, -92], [-24, -84, 12, -92], [-24, -92, -33, -82]]); lines(INK, 1.4, [[-24, -92, 12, -92], [8, -92, 8, -72]]);
@@ -456,6 +472,75 @@ window.SUPPLY_DRAW = (function () {
     disc('#5B3A1C', -12, 1, 6.5); disc('#5B3A1C', 12, 1, 6.5); disc('#B5793A', -12, 1, 2.6); disc('#B5793A', 12, 1, 2.6);
     ctx.restore();
   }
+  var museum = two(function (f) {
+    box(-0.46, -0.4, 0.46, 0.4, 0, 0.1, '#8FA3AB'); box(-0.42, -0.38, 0.42, 0, 0.1, 0.1 + 0.7 * f, '#E9D7AE');
+    if (f === 1) { [-0.34, -0.14, 0.06, 0.26].forEach(function (u) { box(u, 0.02, u + 0.07, 0.09, 0.1, 0.72, CREAM); }); gable(-0.46, -0.42, 0.46, 0.12, 0.74, 1.08, '#A3352A', '#E9D7AE'); }
+  }, function (f) { // A long neck, in bones.
+    var p = at(0.05, 0.34, 0.1), x = p[0], y = p[1];
+    ctx.save(); ctx.translate(x, y); ctx.scale(1, f);
+    lines(INK, 6, [[-16, -2, -13, -16, 0, -19, 9, -16, 13, -32, 20, -36], [-6, -18, -7, 0], [6, -16, 8, 0], [-13, -16, -24, -7]]);
+    lines(CREAM, 3, [[-16, -2, -13, -16, 0, -19, 9, -16, 13, -32, 20, -36], [-6, -18, -7, 0], [6, -16, 8, 0], [-13, -16, -24, -7], [-6, -14, -2, -10], [0, -16, 3, -12]]);
+    shape(CREAM, [18, -40, 28, -37, 27, -33, 18, -33]); disc(INK, 21, -37, 1.2);
+    ctx.restore();
+  });
+  var balloon = two(function (f) {
+    box(-0.44, -0.44, 0.44, 0.44, 0, 0.08 * f, '#B79A6C'); if (f === 1) { box(-0.14, -0.14, 0.14, 0.14, 0.08, 0.3, '#8C5A28'); flag(0.36, -0.36, 0.08, '#C9602B'); }
+  }, function (f) {
+    var lift = -34 - 40 * f, r = 8 + 17 * f;
+    lines(INK, 1.2, [[-7, -20, -r * 0.6, lift + r * 0.7], [7, -20, r * 0.6, lift + r * 0.7]]);
+    ball(RED, 0, lift, r, r * 1.1); if (f === 1) { ball(GOLD, 0, lift, r * 0.62, r * 1.1); ball(CREAM, 0, lift, r * 0.22, r * 1.1); }
+  });
+  function ball(color, x, y, rx, ry) { var p = []; for (var i = 0; i < 20; i++) { var a = i * Math.PI / 10; p.push(x + Math.cos(a) * rx, y + Math.sin(a) * ry); } shape(color, p); }
+  // A statue on a plinth, like the jeep's.
+  function onPlinth(figure) {
+    return two(function (f) {
+      box(-0.44, -0.44, 0.44, 0.44, 0, 0.12, '#8FA3AB'); box(-0.34, -0.34, 0.34, 0.34, 0.12, 0.12 + 0.5 * f, '#C3D0D6');
+      if (f === 1) panes(GOLD, [[-0.18, 0.34, 0.36, 0.26, 0.46]]);
+    }, function (f) { ctx.save(); ctx.translate(0, -0.62 * UP); ctx.scale(1, f); figure(); ctx.restore(); });
+  }
+  var yeti = onPlinth(function () { // Waving.
+    var fur = '#F3F7F8', dim = '#C3D0D6';
+    lines(INK, 9, [[-9, -26, -20, -16], [9, -26, 19, -34, 20, -45]]); lines(fur, 6, [[-9, -26, -20, -16], [9, -26, 19, -34, 20, -45]]);
+    shape(fur, [-13, 0, -15, -18, -10, -31, 10, -31, 15, -18, 13, 0, 4, 0, 0, -7, -4, 0]);
+    ball(fur, 0, -37, 9, 9); shape(dim, [-6, -40, 6, -40, 5, -32, -5, -32]); disc(INK, -3, -37, 1.4); disc(INK, 3, -37, 1.4); lines(INK, 1.2, [[-3, -33.5, 3, -33.5]]);
+  });
+  var boat = onPlinth(function () { // Under full sail.
+    shape('#8C5A28', [-24, -12, 24, -12, 16, 0, -16, 0]); shape('#B5793A', [-24, -12, 24, -12, 22, -9, -22, -9]);
+    lines(INK, 2, [[-1, -12, -1, -50]]); shape(CREAM, [1, -48, 20, -17, 1, -17]); shape('#EDC08A', [-3, -44, -19, -17, -3, -17]); shape(RED, [-1, -50, 9, -47, -1, -44]);
+  });
+  var icerink = two(function (f) {
+    box(-0.48, -0.48, 0.48, 0.48, 0, 0.06, '#8FA3AB');
+    for (var i = 0; i < Math.round(4 * f); i++) { var w = [[-0.46, -0.46, 0.46, -0.4], [-0.46, -0.4, -0.4, 0.46], [0.4, -0.4, 0.46, 0.46], [-0.4, 0.4, 0.4, 0.46]][i]; box(w[0], w[1], w[2], w[3], 0.06, 0.2, i < 2 ? '#A3352A' : '#C9602B'); }
+  }, function (f) {
+    if (f < 0.3) return;
+    poly('#BFE6EA', [at(-0.4, -0.4, 0.08), at(0.4, -0.4, 0.08), at(0.4, 0.4, 0.08), at(-0.4, 0.4, 0.08)]);
+    if (f < 1) return;
+    var p = at(0, 0, 0.1); lines(CREAM, 1.2, [[p[0] - 14, p[1] + 3, p[0] - 2, p[1] - 5, p[0] + 12, p[1] + 2]]);
+    [[-7, 0, RED], [9, 5, GOLD]].forEach(function (k) { var x = p[0] + k[0], y = p[1] + k[1]; lines(INK, 1.6, [[x - 3, y, x, y - 6, x + 3, y]]); shape(k[2], [x - 3, y - 6, x + 3, y - 6, x + 2, y - 14, x - 2, y - 14]); disc(CREAM, x, y - 17, 3); });
+    flag(-0.43, -0.43, 0.2, GOLD); flag(0.43, -0.43, 0.2, '#7CC0BE');
+  });
+  var hotspring = two(function (f) {
+    box(-0.46, -0.46, 0.46, 0.46, 0, 0.14 * f, '#8FA3AB');
+    if (f === 1) poly('#7CC0BE', [at(-0.3, 0, 0.15), at(0.36, 0, 0.15), at(0.36, 0.36, 0.15), at(-0.3, 0.36, 0.15)]);
+  }, function (f) {
+    box(-0.4, -0.42, 0.4, -0.08, 0.14, 0.14 + 0.55 * f, '#A9672F'); if (f < 1) return;
+    panes('#F0C75E', [[-0.28, -0.08, 0.16, 0.3, 0.52], [0.14, -0.08, 0.16, 0.3, 0.52]]); gable(-0.46, -0.48, 0.46, -0.02, 0.69, 1.05, INK, '#A9672F');
+    var p = at(0.02, 0.18, 0.15); [[-10, 0], [2, -3], [13, 1]].forEach(function (k) { var x = p[0] + k[0], y = p[1] + k[1]; lines(CREAM, 2.2, [[x, y, x - 3, y - 7, x + 2, y - 13, x - 1, y - 19]]); });
+  });
+  var bandstand = two(function (f) {
+    box(-0.42, -0.42, 0.42, 0.42, 0, 0.22 * f, '#C98952'); if (f === 1) [[-0.38, -0.38], [0.32, -0.38], [-0.38, 0.32], [0.32, 0.32]].forEach(function (c) { box(c[0], c[1], c[0] + 0.06, c[1] + 0.06, 0.22, 0.86, CREAM); });
+  }, function (f) {
+    if (f === 1) { [[-0.14, 0.08, RED], [0.12, -0.02, '#7CC0BE']].forEach(function (k) { var p = at(k[0], k[1], 0.22), x = p[0], y = p[1]; shape(k[2], [x - 4, y, x + 4, y, x + 3, y - 12, x - 3, y - 12]); disc(CREAM, x, y - 16, 3.4); disc(GOLD, x + 6, y - 8, 3); }); }
+    var top = 0.86 + 0.55 * f, a = at(0, 0, top);
+    poly('#A3352A', [at(-0.46, 0.46, 0.86), at(0.46, 0.46, 0.86), a]); poly('#7C2820', [at(0.46, -0.46, 0.86), at(0.46, 0.46, 0.86), a]); disc(GOLD, a[0], a[1] - 2, 3);
+  });
+  var aquarium = two(function (f) {
+    box(-0.46, -0.4, 0.46, 0.4, 0, 0.12, '#8FA3AB'); box(-0.42, -0.36, 0.42, 0.36, 0.12, 0.12 + 0.62 * f, '#4E8397');
+    if (f === 1) { panes('#A6DAD7', [[-0.34, 0.36, 0.68, 0.24, 0.62]]); [[-0.18, 0.36, GOLD], [0.06, 0.5, '#C9602B'], [0.2, 0.34, CREAM]].forEach(function (k) { var p = at(k[0], 0.36, k[1]), x = p[0], y = p[1]; shape(k[2], [x - 5, y, x, y - 3, x + 4, y, x + 8, y - 3, x + 8, y + 3, x + 4, y, x, y + 3]); }); }
+  }, function (f) {
+    box(-0.46, -0.4, 0.46, 0.4, 0.74, 0.74 + 0.1 * f, CREAM); if (f === 1) { gable(-0.4, -0.34, 0.4, 0.34, 0.84, 1.25, '#4F7F86', CREAM); flag(0, 0, 1.25, '#C9602B'); }
+  });
+
   // The grand projects. They fill the plot behind the site, three cells wide and two deep, and done runs from 0 to 5.
   function stagesOf(done) { return function (i) { return Math.max(0, Math.min(1, done - i)); }; }
   function flag(u, v, h, color) { var p = at(u, v, h), q = at(u, v, h + 0.55); lines(INK, 1.6, [[p[0], p[1], q[0], q[1]]]); shape(color, [q[0], q[1], q[0] + 11, q[1] + 3.5, q[0], q[1] + 7]); }
@@ -532,7 +617,8 @@ window.SUPPLY_DRAW = (function () {
   var GRANDS = { railway: railway, resort: resort, harbor: harbor };
   var PROJECTS = {
     clocktower: clocktower, greenhouse: greenhouse, monument: monument,
-    observatory: observatory, lighthouse: lighthouse, watertower: watertower, station: station, townhall: townhall, lodge: lodge, mast: mast, cableway: cableway, market: market, windmill: windmill, wheel: wheel
+    observatory: observatory, lighthouse: lighthouse, watertower: watertower, station: station, townhall: townhall, lodge: lodge, mast: mast, cableway: cableway, market: market, windmill: windmill, wheel: wheel,
+    museum: museum, balloon: balloon, yeti: yeti, boat: boat, icerink: icerink, hotspring: hotspring, bandstand: bandstand, aquarium: aquarium
   }; // The bridge reaches off its tile, so it is drawn apart.
 
   // ---------- Goods ----------
@@ -867,7 +953,7 @@ window.SUPPLY_DRAW = (function () {
     function put(c, name, paint, dx) { var p = project(c % N + 0.5, ((c / N) | 0) + 0.5); ctx.save(); ctx.translate(p[0], p[1]); sprite(name, 40, 82, 26, function () { outlined(paint); }); ctx.restore(); }
     for (c = 0; c < s.size; c++) if (s.ground[c] !== '.' && s.ground[c] !== 'm' && !s.locked(c) && near(project(c % N + 0.5, (c / N | 0) + 0.5), 90)) (function (c) {
       var g = s.ground[c], x = c % N, y = (c / N) | 0, art = g === '^' || g === 't' ? g : g === '-' ? (x % 3 ? 't' : '^') : s.buildings[c] ? s.buildings[c].kind : s.spot(c);
-      if (!ART[art] || art === 'site' && (!s.buildings[c] || s.region.tiles[s.siteOf(c)].project !== 'bridge')) return;
+      if (!ART[art] || art === 'site' && (!s.buildings[c] || s.region.tiles[s.siteOf(c)].project !== 'bridge' && s.region.tiles[s.siteOf(c)].project !== 'pass')) return;
       if (art === 'rail') { var laid = Math.round((o.rail || 0) * 14) / 14; add(x + y + 1, function () { put(c, art + laid, function () { ART.rail(laid); }); }); return; }
       add(x + y + 1, function () { put(c, art + (s.buildings[c] ? '' : Math.round(hash(c) * 3)), function () { ART[art](Math.round(hash(c) * 3) / 3); }); });
     })(c);
@@ -885,7 +971,7 @@ window.SUPPLY_DRAW = (function () {
       add(tower ? x + y + 1 : t.down ? x + y + 1.1 : x + y - 0.5, function () {
         var p = project(x + 0.5, y + 0.5); ctx.save(); ctx.translate(p[0], p[1]);
         if (tower) sprite(t.project + mark, 50, 125, 40, function () { outlined(function () { tower(mark); }); });
-        else if (mark) sprite('bridge' + mark + !!t.down, 110, 125, 90, function () { outlined(function () { bridge(mark, t.down); }); });
+        else if (mark) sprite(t.project + mark + !!t.down, 110, 125, 90, function () { outlined(function () { (t.project === 'pass' ? cutting : bridge)(mark, t.down); }); });
         ctx.restore();
       });
       if (tower === lighthouse && mark === 4) lit = project(x + 0.5, y + 0.5, 2.22);
