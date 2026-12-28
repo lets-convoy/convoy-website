@@ -81,6 +81,7 @@ window.HOT_LAND = (function () {
   // how: { poster, and where roads are joined end to end (see joined.js): look: use this one, from, to: only this part of the road, in points,
   //   others: [{ road, from, to }] roads whose ground isn't ours, turn: how far round the stage has been turned, portal: a cliff at the end,
   //   bands: the layers of its walls at each point, where they change along the way,
+  //   level: { from, wide }: a village stands from here on, so the ground is flat that far past the road, and nothing grows there
   //   cap: keep the ground that isn't ours, but mark it, so it can go when what belongs there turns up }
   function* steps(stage, road, models, how) {
     how = how || {}; var L = how.look || LOOKS[stage.look] || LOOKS.hills, FROM = how.from || 0, TO = how.to || road.n, taken = how.others && field(how.others), rand = dice(stage.id.length * 7919 + stage.road.length), items = [], things = {}, dark = {}, i, j;
@@ -143,12 +144,12 @@ window.HOT_LAND = (function () {
         sum += h * k; all += k;
       } }
       if (!near) return null;
-      var dist = Math.sqrt(least), out = dist - near.w - NEAR, fx = x - near.x, fz = z - near.z, along = fx * near.s - fz * near.c, g = road.g[near.i], level = near.y + along * g - 0.35;
+      var dist = Math.sqrt(least), town = how.level ? how.level.wide * ease((near.i * road.ds - how.level.from) / 14) : 0, out = dist - near.w - NEAR - town, fx = x - near.x, fz = z - near.z, along = fx * near.s - fz * near.c, g = road.g[near.i], level = near.y + along * g - 0.35;
       if (near.d === 2 || near.d && (fx * near.c + fz * near.s) * near.d > 0) out += NEAR - 2.5;
       if (near.b) out = Math.max(out, 0.01);
       var cut = gorge(x, z, near.b ? 0 : out);
       var rim = near.b ? 99 : dist - near.w * 1.225; // How far past where the road's edge goes into the ground
-      if (out <= 0) return { h: level, rim: rim, lake: near.lake, d: dist - near.w, near: near, far: dist };
+      if (out <= 0) return { h: level, rim: rim, lake: near.lake, d: town ? Math.min(dist - near.w, 2) : dist - near.w, near: near, far: dist };
       // Behind canyon walls the country is as high as they are. It starts well back: its squares are big, and a slope between two of them would stick out through the rock
       if (tall[near.i] > 0.5) { var past = dist - near.w; return { h: level + tall[near.i] * ease(past - 12) + Math.max(0, noise(x / 30, z / 30) - 0.3) * 9 * ease((past - 20) / 14), rim: rim, d: past < 21 ? 0 : past, near: near, far: dist }; }
       var lump = (noise(x / 38, z / 38) - 0.42) * L.hill * 1.8 + (noise(x / 13 + 9, z / 13) - 0.5) * L.hill * 0.35, far = ease(out / 45);
