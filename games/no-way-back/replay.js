@@ -14,7 +14,7 @@ window.HOT_REPLAY = (function () {
   ];
   var FLAGS = ['push', 'kick', 'brake', 'gas', 'air', 'boil', 'stuck', 'pants'];
   // Add to the end of these, never in between: they're written as numbers
-  var WHY = ['', 'gap', 'hole', 'drop', 'bushes', 'rock', 'log', 'elk', 'bigtree', 'drivethru'], EVENTS = ['count', 'splash', 'land', 'through', 'kick', 'boil', 'knock', 'free', 'honk', 'stuck', 'rock', 'pants', 'elk', 'fall', 'hot', 'cool'], WHAT = ['', 'bigtree', 'drivethru'];
+  var WHY = ['', 'gap', 'hole', 'drop', 'bushes', 'rock', 'log', 'elk', 'bigtree', 'drivethru', 'ice', 'tower', 'fork'], EVENTS = ['count', 'splash', 'land', 'through', 'kick', 'boil', 'knock', 'free', 'honk', 'stuck', 'rock', 'pants', 'elk', 'fall', 'hot', 'cool', 'trap'], WHAT = ['', 'bigtree', 'drivethru'];
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function wrong(why, what) { var e = new Error(what || why); e.why = why; return e; }
@@ -38,7 +38,7 @@ window.HOT_REPLAY = (function () {
       // Stage n of the race begins. Driven again, it takes the place of the last go.
       leg: function (n, s) {
         s.players.forEach(function (p) { if (p) who[p.truck] = true; });
-        sim = s; on = legs[n] = { stage: s.stage.id, spot: spot(s.road), things: s.things.length, falls: s.falls.map(function () { return { open: 0, saw: [] }; }), begun: -1, front: [], trucks: lines(), rolls: [], gone: [], events: [], home: [0, 0, 0, 0, 0], out: [0, 0, 0, 0, 0], over: 0, order: [0, 1, 2, 3, 4] };
+        sim = s; on = legs[n] = { stage: s.stage.id, spot: spot(s.road), things: s.things.length, falls: s.falls.map(function () { return { open: 0, saw: [] }; }), traps: s.traps.map(function () { return 0; }), forks: s.forks.length, begun: -1, front: [], trucks: lines(), rolls: [], gone: [], events: [], home: [0, 0, 0, 0, 0], out: [0, 0, 0, 0, 0], over: 0, order: [0, 1, 2, 3, 4] };
         on.was = { down: [], gone: [] }; legs.length = n + 1;
       },
       // After every step of the rules, before anyone empties its list of events
@@ -52,10 +52,11 @@ window.HOT_REPLAY = (function () {
         });
         if (sim.over && !on.over) { on.over = now; on.order = sim.places(); }
         sim.falls.forEach(function (f) { if (f.open) on.falls[f.i].open = ticks(f.open); });
+        sim.traps.forEach(function (f) { if (f.open) on.traps[f.i] = ticks(f.open); });
         sim.things.forEach(function (g) { if (g.gone && g.gone !== was.gone[g.i]) { was.gone[g.i] = g.gone; on.gone.push({ thing: g.i, at: ticks(g.gone - 4), way: g.way < 0 ? 0 : 1 }); } });
         sim.events.forEach(function (e) {
           var k = EVENTS.indexOf(e.type); if (k < 0 || on.events.length >= MOST.list) return;
-          on.events.push({ at: now, type: k, truck: e.truck != null ? e.truck : 5, more: e.type === 'count' ? e.n : e.type === 'land' ? Math.round(clamp(e.hard || 0, 0, 1) * 10) : e.type === 'through' ? Math.max(0, WHAT.indexOf(e.what)) : e.type === 'fall' ? e.fall : 0 });
+          on.events.push({ at: now, type: k, truck: e.truck != null ? e.truck : 5, more: e.type === 'count' ? e.n : e.type === 'land' ? Math.round(clamp(e.hard || 0, 0, 1) * 10) : e.type === 'through' ? Math.max(0, WHAT.indexOf(e.what)) : e.type === 'fall' ? e.fall : e.type === 'trap' ? e.trap : 0 });
         });
       },
       empty: function () { return !legs.some(function (l) { return l && l.front.length > 1; }); },
@@ -90,7 +91,7 @@ window.HOT_REPLAY = (function () {
     var w = writer(); d.kinds.concat(d.paints, d.coats).forEach(function (n) { w.u(n); }); w.u(d.who.reduce(function (a, is, i) { return a + (is ? 1 << i : 0); }, 0)); w.u(d.date ? +d.date.replace(/-/g, '') : 0); w.text(d.circuit || ''); return w;
   }
   function chapter(l) {
-    var w = writer(), last; w.text(l.stage); l.spot.forEach(function (n) { w.z(n); }); w.u(l.things); w.u(l.falls.length); w.u(l.begun); w.u(l.front.length);
+    var w = writer(), last; w.text(l.stage); l.spot.forEach(function (n) { w.z(n); }); w.u(l.things); w.u(l.falls.length); w.u(l.traps.length); w.u(l.forks); w.u(l.begun); w.u(l.front.length);
     LINES.forEach(function (c) { l.trucks.forEach(function (t) { line(t[c.of], c.order, t.v).forEach(function (n) { w.z(n); }); }); }); // Alike beside alike squeezes better
     l.trucks.forEach(function (t) {
       for (var i = 0, run; i < t.flags.length; i += run) { run = 1; while (t.flags[i + run] === t.flags[i]) run++; w.u(run); w.u(t.flags[i]); } // How long, then which
@@ -98,12 +99,13 @@ window.HOT_REPLAY = (function () {
     var front = l.front.filter(function (_, i) { return i % EVERY === 0; }).concat(l.front[l.front.length - 1]); line(front, 2).forEach(function (n) { w.z(n); });
     l.home.concat(l.out, l.over, l.order).forEach(function (n) { w.u(n); });
     l.falls.forEach(function (f) { w.u(f.open); for (var i = 0; i < 5; i++) w.u(f.saw[i] === undefined ? 0 : f.saw[i] + 1); });
+    l.traps.forEach(function (n) { w.u(n); });
     last = 0; w.u(l.rolls.length); l.rolls.forEach(function (r) { w.u(r.from - last); last = r.from; w.u(r.to ? r.to - r.from : 0); w.u(r.truck * 16 + r.why); });
     last = 0; w.u(l.gone.length); l.gone.slice().sort(function (a, b) { return a.at - b.at; }).forEach(function (g) { w.u(g.at - last); last = g.at; w.u(g.thing * 2 + g.way); });
     last = 0; w.u(l.events.length); l.events.forEach(function (e) { w.u(e.at - last); last = e.at; w.u(e.type * 6 + e.truck); if (more(e.type)) w.u(e.more); });
     return w;
   }
-  function more(type) { return ['count', 'land', 'through', 'fall'].indexOf(EVENTS[type]) >= 0; }
+  function more(type) { return ['count', 'land', 'through', 'fall', 'trap'].indexOf(EVENTS[type]) >= 0; }
 
   // Squeezed by the browser, if it can. Otherwise it goes as it is, and the server squeezes it.
   function through(bytes, stream, most) {
@@ -134,7 +136,7 @@ window.HOT_REPLAY = (function () {
     var date = r.u(99991231), t = String(date); d.date = date ? t.slice(0, 4) + '-' + t.slice(4, 6) + '-' + t.slice(6) : ''; if (d.date && !/^\d{4}-\d\d-\d\d$/.test(d.date)) throw wrong('bad', 'no such day'); d.circuit = r.text(); return d;
   }
   function unchapter(r) {
-    var most = MOST.time * TICK, l = { stage: r.text(), spot: many(4, function () { return r.z(1e5); }), things: r.u(5000) }, falls = r.u(200); l.begun = r.u(MOST.time / EACH); var n = r.u(MOST.time / EACH); if (n < 2) throw wrong('bad', 'nothing in it');
+    var most = MOST.time * TICK, l = { stage: r.text(), spot: many(4, function () { return r.z(1e5); }), things: r.u(5000) }, falls = r.u(200), traps = r.u(40); l.forks = r.u(40); l.begun = r.u(MOST.time / EACH); var n = r.u(MOST.time / EACH); if (n < 2) throw wrong('bad', 'nothing in it');
     l.trucks = many(5, function () { return { flags: [] }; }); LINES.forEach(function (c) { l.trucks.forEach(function (t) { t[c.of] = unline(many(n, function () { return r.z(1e7); }), c.order, t.v); t[c.of].forEach(function (q) { if (!(q >= c.from * c.by - 1 && q <= c.to * c.by + 1)) throw wrong('bad', c.of + ' of ' + q); }); }); });
     l.trucks.forEach(function (t) {
       while (t.flags.length < n) { var run = r.u(n - t.flags.length), f = r.u(255); if (!run) throw wrong('bad', 'an empty run'); while (run--) t.flags.push(f); }
@@ -142,10 +144,11 @@ window.HOT_REPLAY = (function () {
     l.front = unline(many(Math.ceil(n / EVERY) + 1, function () { return r.z(1e6); }), 2); l.front.forEach(function (q) { if (!(q >= -5000 && q <= 99990)) throw wrong('bad', 'front of ' + q); });
     l.home = many(5, function () { return r.u(MOST.time * 1000); }); l.out = many(5, function () { return r.u(most); }); l.over = r.u(most); l.order = many(5, function () { return r.u(4); }); if (new Set(l.order).size < 5) throw wrong('bad', 'a truck finished twice');
     l.falls = many(falls, function () { var f = { open: r.u(most), saw: [] }; for (var i = 0; i < 5; i++) { var v = r.u(most); if (v) f.saw[i] = v - 1; } return f; });
+    l.traps = many(traps, function () { return r.u(most); });
     var last = 0; function when() { last += r.u(most); if (last > most) throw wrong('bad', 'too late'); return last; } function list(f) { last = 0; return many(r.u(MOST.list), f); }
     l.rolls = list(function () { var o = { from: when() }, long = r.u(most), k = r.u(4 * 16 + 15); o.to = long ? o.from + long : 0; o.truck = k >> 4; o.why = k & 15; if (o.why >= WHY.length) throw wrong('bad', 'no such reason'); return o; });
     l.gone = list(function () { var o = { at: when() }, k = r.u(l.things * 2 - 1); o.way = k % 2; o.thing = k >> 1; return o; });
-    l.events = list(function () { var o = { at: when() }, k = r.u(EVENTS.length * 6 - 1); o.type = Math.floor(k / 6); o.truck = k % 6; o.more = more(o.type) ? r.u(EVENTS[o.type] === 'fall' ? falls - 1 : EVENTS[o.type] === 'land' ? 10 : EVENTS[o.type] === 'count' ? 3 : 2) : 0; if (o.truck > 4 && ['count', 'elk'].indexOf(EVENTS[o.type]) < 0) throw wrong('bad', 'nobody did it'); return o; });
+    l.events = list(function () { var o = { at: when() }, k = r.u(EVENTS.length * 6 - 1); o.type = Math.floor(k / 6); o.truck = k % 6; o.more = more(o.type) ? r.u(EVENTS[o.type] === 'fall' ? falls - 1 : EVENTS[o.type] === 'trap' ? traps - 1 : EVENTS[o.type] === 'land' ? 10 : EVENTS[o.type] === 'count' ? 3 : 2) : 0; if (o.truck > 4 && ['count', 'elk'].indexOf(EVENTS[o.type]) < 0) throw wrong('bad', 'nobody did it'); return o; });
     if (!r.done()) throw wrong('bad', 'more than there should be'); return l;
   }
   function read(b) { var r = reader(b), h = r.part(), d = unheader(h); if (!h.done()) throw wrong('bad'); d.legs = []; while (!r.done()) { if (d.legs.length >= MOST.legs) throw wrong('bad', 'too many stages'); d.legs.push(unchapter(r.part())); } if (!d.legs.length) throw wrong('bad', 'no stages'); return d; }
@@ -160,12 +163,12 @@ window.HOT_REPLAY = (function () {
   // ---------- Playing ----------
 
   // Is the road the replay was made on still the same one?
-  function fits(leg, road, stage) { var now = spot(road), probe = new SIM.Sim(stage, { road: road }); return leg.things === probe.things.length && leg.falls.length === probe.falls.length && now.every(function (v, i) { return Math.abs(v - leg.spot[i]) <= 2; }); }
+  function fits(leg, road, stage) { var now = spot(road), probe = new SIM.Sim(stage, { road: road }); return leg.things === probe.things.length && leg.falls.length === probe.falls.length && leg.traps.length === probe.traps.length && leg.forks === probe.forks.length && now.every(function (v, i) { return Math.abs(v - leg.spot[i]) <= 2; }); }
   // The rules are never run. This only fills in what they would have said, for whatever moment is asked for.
   function tape(leg, o) {
     var s = new SIM.Sim(o.stage, { road: o.road, kinds: o.kinds, paints: o.paints, who: o.who }), n = leg.trucks[0].v.length, from = START + leg.begun * EACH, end = from + (n - 1) * EACH, first = s.things.map(function (g) { return g.x; }), sim = s;
     function sec(t) { return START + t / TICK; }
-    var said = leg.events.map(function (e) { var k = EVENTS[e.type], m = { type: k }; if (e.truck < 5) m.truck = e.truck; if (k === 'count') m.n = e.more; if (k === 'land') m.hard = e.more / 10; if (k === 'through') m.what = WHAT[e.more]; if (k === 'fall') m.fall = e.more; return [sec(e.at), m]; })
+    var said = leg.events.map(function (e) { var k = EVENTS[e.type], m = { type: k }; if (e.truck < 5) m.truck = e.truck; if (k === 'count') m.n = e.more; if (k === 'land') m.hard = e.more / 10; if (k === 'through') m.what = WHAT[e.more]; if (k === 'fall') m.fall = e.more; if (k === 'trap') m.trap = e.more; return [sec(e.at), m]; })
       .concat(leg.rolls.map(function (r) { return [sec(r.from), { type: 'roll', truck: r.truck, why: WHY[r.why] }]; }), leg.out.map(function (t, i) { return t ? [sec(t), { type: 'out', truck: i }] : null; }).filter(Boolean), leg.home.map(function (t, i) { return t ? [t / 1000, { type: 'home', truck: i, n: leg.home.filter(function (h) { return h && h < t; }).length + 1, time: t / 1000 }] : null; }).filter(Boolean)).sort(function (a, b) { return a[0] - b[0]; });
     // A smooth line through the samples, unless the truck was put back on the road between two of them
     function curve(a, i, k) { var p = a[Math.max(0, i - 1)], q = a[i], r = a[Math.min(n - 1, i + 1)], t = a[Math.min(n - 1, i + 2)]; return q + 0.5 * k * (r - p + k * (2 * p - 5 * q + 4 * r - t + k * (3 * (q - r) + t - p))); }
@@ -187,6 +190,7 @@ window.HOT_REPLAY = (function () {
       s.trucks.forEach(function (t, m) { place(t, leg.trucks[m], i, k); t.home = leg.home[m] && time >= leg.home[m] / 1000 ? leg.home[m] / 1000 : 0; t.out = leg.out[m] && time >= sec(leg.out[m]) ? Math.max(0.01, sec(leg.out[m])) : 0; t.down = 0; t.lost = ''; t.saw = {}; });
       leg.rolls.forEach(function (r) { var a = sec(r.from), b = r.to ? sec(r.to) : a + SIM.ROLL, t = s.trucks[r.truck]; if (time >= a && time < b) { t.down = SIM.ROLL * (1 - (time - a) / (b - a)); t.lost = WHY[r.why]; } });
       leg.falls.forEach(function (f, m) { var open = f.open ? sec(f.open) : 0; s.falls[m].open = open && time >= open - SIM.FALL.drop ? open : 0; f.saw.forEach(function (w, q) { if (w !== undefined && time >= sec(w)) s.trucks[q].saw[m] = sec(w); }); });
+      leg.traps.forEach(function (n, m) { var f = s.traps[m], open = n ? sec(n) : 0; f.open = open && time >= open - SIM.TRAPS[f.what].drop ? open : 0; });
       s.things.forEach(function (g, m) { g.gone = 0; g.x = first[m]; }); s.animals();
       leg.gone.forEach(function (g) {
         var a = sec(g.at), t = s.things[g.thing], A = SIM.THINGS[t.what]; if (time < a || A.drives && time > a + 4) return;

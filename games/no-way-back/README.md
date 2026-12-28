@@ -194,7 +194,7 @@ With less motion set, there are no speed lines, shaking or buzzing.
 
 "Share replay" on the end screen sends the race to our score server and gives back a link with a six-letter code: `?replay=CODE`. Anyone who opens it can watch the race from any truck, from its seat or from behind, at any speed. Nothing is sent until the button is pressed. Without our server there's no button, and an old link says the replay can't be fetched.
 
-- `replay.js` (`HOT_REPLAY`) records and packs. It keeps **what happened, not the key presses**: where every truck was ten times a second, the falling road, wrecks, boosts, things that were hit and moments that make a sound. So a replay looks the same in every browser, and still plays after the rules change. It never runs the rules.
+- `replay.js` (`HOT_REPLAY`) records and packs. It keeps **what happened, not the key presses**: where every truck was ten times a second, the falling road, wrecks, boosts, traps that went off, things that were hit and moments that make a sound. So a replay looks the same in every browser, and still plays after the rules change. It never runs the rules.
 - `replay-player.js` (`HOT_PLAYER`) is the player, its bar and the Share replay button. `replay.css` is their look. `game.js` lends it what it needs at the end of the file.
 - **Each stage is recorded by itself,** with its id and a fingerprint of its road. If a road changes, its old replays say so and won't play.
 - **Size:** each number is rounded, kept as the change from the one before, and squeezed with the browser's `CompressionStream`. A stage is about 9 to 14 KB, a circuit of three 28 to 43 KB, and one of four 38 to 56 KB. Browsers without it send 100 to 205 KB, and the server squeezes it.
@@ -205,13 +205,15 @@ With less motion set, there are no speed lines, shaking or buzzing.
 
 ## Tests
 
-`drive.js`, `campaign.js` and `replay.js` are plain Node. The rest need Playwright.
+**`node games/no-way-back/tests/all.js` runs everything**, several at once, and leaves out whatever passed before with the same files. Add `--all` to run it all, which you should do before a release, or names to run only those, such as `all.js play online`. It closes any browser a test leaves behind. How it works is in [`docs/shared-files.md`](../../docs/shared-files.md#fast-tests).
+
+A new test needs its line in `all.js`, or it won't be run. `drive.js`, `campaign.js`, `replay.js` and `scores.js` with `PART=limits` are plain Node. The rest need Playwright, and `online.js` and `today-online.js` need `npm install peer`.
 
 - `drive.js`: checks every road, then races it with good, average, clumsy and lazy players. Run it after any change to `sim.js`, `stages.js` or `assets/3d/`. `STAGE=elephant` runs one stage, which is much quicker. `STAGE=mountains` checks only the rivers, jumps and hills: that everyone can cross them, and that they matter
 - `campaign.js`: the same checks for the campaign, and that it gets harder from leg to leg. `campaign.js poison` runs one stage and `campaign.js 3` one leg. All of it takes several minutes. `race.js` is what this and `drive.js` run on
 - `campaign-screens.js`: the campaign on the real page: opening stages, losing, the end, blocked storage, all 20 stages and every size
 - `same.js`: prints one line for each stage from a scripted race. If a line changes, so has the stage, and its high scores are no longer fair
-- `play.js`: plays a circuit on the real page at seven sizes, with keys and touches, and then every circuit from start to finish
+- `play.js`: plays a circuit on the real page at seven sizes, with keys and touches, and then every circuit from start to finish. `play.js [folder] phone` runs one size, and `play.js [folder] circuits` only the circuits
 - `online.js`: four devices race a whole circuit over real connections, with a slow phone, lost messages, nonsense, and people leaving, coming back and joining late. Add `DELAY=150` for a slow network. `online-lib.js` is what it runs on
 - `today.js`: Today's race on the real page with a pretend clock: tries, midnight, past days, bad links, blocked storage and every size
 - `today-online.js`: friends on a day's race, with a late joiner and reloads

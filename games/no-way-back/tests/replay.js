@@ -4,7 +4,7 @@
 'use strict';
 var path = require('path'); global.window = global;
 ['../../../assets/3d/road.js', '../../../assets/3d/drive.js', '../sim.js', '../stages.js', '../daily.js', '../replay.js'].forEach(function (f) { require(path.join(__dirname, f)); });
-var SIM = window.HOT_SIM, R = window.HOT_REPLAY, STAGES = window.HOT_STAGES, STEP = SIM.STEP, bad = 0;
+var SIM = window.HOT_SIM, R = window.HOT_REPLAY, STAGES = window.HOT_STAGES, STEP = SIM.STEP, bad = 0, sprung = {}, lost = {};
 function check(ok, what) { if (!ok) { bad++; console.log('  FAIL ' + what); } }
 function kb(n) { return (n / 1024).toFixed(1) + ' KB'; }
 var KINDS = [2, 0, 1, 3, 4], ABOUT = { kinds: KINDS, paints: [6, 0, 1, 3, 4], coats: [1, 0, 0, 0, 0], date: '', circuit: 'test' };
@@ -16,8 +16,8 @@ function race(stages, how) {
     var road = window.CONVOY_ROAD.build(st), s = new SIM.Sim(st, { road: road, kinds: KINDS }), rows = [], events = [], left = 0.8; rec.leg(n, s);
     while (left > 0 && s.time < 400) {
       s.trucks[0].input = s.mate(s.trucks[0], how); if (Math.round(s.time * 60) % 900 === 0) s.honk(0); s.step(); rec.step();
-      s.events.splice(0).forEach(function (e) { events.push([s.time, e.type, e.truck]); }); if (s.over) left -= STEP;
-      rows.push({ time: s.time, over: !!s.over, front: s.front, gone: s.things.filter(function (g) { return g.gone; }).map(function (g) { return g.i; }).join(), elk: s.things.filter(function (g) { return g.what === 'elk'; }).map(function (g) { return g.x; }), open: s.falls.map(function (f) { return f.open && s.time >= f.open ? 1 : 0; }).join(),
+      s.events.splice(0).forEach(function (e) { if (e.type === 'roll') lost[e.why] = (lost[e.why] || 0) + 1; events.push([s.time, e.type, e.truck]); }); if (s.over) left -= STEP;
+      rows.push({ time: s.time, over: !!s.over, front: s.front, gone: s.things.filter(function (g) { return g.gone; }).map(function (g) { return g.i; }).join(), elk: s.things.filter(function (g) { return g.what === 'elk'; }).map(function (g) { return g.x; }), open: s.falls.map(function (f) { return f.open && s.time >= f.open ? 1 : 0; }).join(), traps: s.traps.map(function (f) { return f.open; }),
         trucks: s.trucks.map(function (t) { return { s: t.s, x: t.x, y: t.y, v: t.v, head: t.head, down: t.down, home: t.home, out: t.out, push: t.push, ground: t.ground, lost: t.lost, heat: t.heat, air: t.air }; }) });
     }
     truth.push({ stage: st, road: road, rows: rows, events: events, order: s.order });
@@ -42,9 +42,10 @@ function compare(name, d, truth) {
       if (s.things.filter(function (g) { return g.gone; }).map(function (g) { return g.i; }).join() !== row.gone) wrong.gone = (wrong.gone || 0) + 1;
       var elk = s.things.filter(function (g) { return g.what === 'elk'; }); row.elk.forEach(function (x, i) { if (!row.over && Math.abs(elk[i].x - x) > 0.4) wrong.elk = Math.abs(elk[i].x - x); });
       if (s.falls.map(function (f) { return f.open && s.time >= f.open ? 1 : 0; }).join() !== row.open) wrong.falls = (wrong.falls || 0) + 1;
+      s.traps.forEach(function (f, i) { var real = row.traps[i]; if (Math.abs(f.open - real) > 0.02 && Math.abs(row.time - (real - SIM.TRAPS[f.what].drop)) > 0.03) wrong.traps = (wrong.traps || 0) + 1; if (real && row.time >= real) sprung[f.what] = (sprung[f.what] || 0) + 1; });
     });
     var again = tape.happened(tape.from - 1, tape.end), kinds = {}; T.events.forEach(function (e) { kinds[e[1]] = (kinds[e[1]] || 0) + 1; }); again.forEach(function (e) { kinds[e.type] = (kinds[e.type] || 0) - 1; });
-    ['roll', 'home', 'out', 'land', 'splash', 'knock', 'kick', 'honk', 'fall', 'count', 'through', 'elk'].forEach(function (k) { if (kinds[k]) check(false, name + ' ' + T.stage.id + ': ' + kinds[k] + ' too few ' + k); });
+    ['roll', 'home', 'out', 'land', 'splash', 'knock', 'kick', 'honk', 'fall', 'count', 'through', 'elk', 'trap'].forEach(function (k) { if (kinds[k]) check(false, name + ' ' + T.stage.id + ': ' + kinds[k] + ' too few ' + k); });
     tape.at(tape.end); var order = [1, 2, 3, 4, 5].map(function (p) { return [0, 1, 2, 3, 4].filter(function (i) { return tape.sim.place(i) === p; })[0]; }); check(order.join() === T.order.join(), name + ' ' + T.stage.id + ': finished ' + order + ', not ' + T.order);
   });
   check(loose < seen * 0.01, name + ': ' + loose + ' of ' + seen + ' were loose'); check(most.s < 1.6 && most.x < 0.9 && most.y < 0.6 && most.v < 10 && most.head < 0.15, name + ': too far off: ' + JSON.stringify(most)); check(off < seen * 0.05, name + ': skipped ' + off + ' of ' + seen); if (wrong.push < seen * 0.03) delete wrong.push; if (wrong.gone < 40) delete wrong.gone; if (wrong.falls < 8) delete wrong.falls;
@@ -59,6 +60,7 @@ function compare(name, d, truth) {
     sizes.push({ name: c.name, stages: c.stages.length, long: long, bytes: atob(text).length, raw: raw, one: atob(one).length, text: text });
     console.log(c.name + ': ' + c.stages.length + ' stages, ' + Math.round(long) + ' s, ' + kb(atob(text).length) + ' (unsqueezed ' + kb(raw) + ', first stage ' + kb(atob(one).length) + ')');
   }
+  check(sprung.ice && sprung.tower, 'no tower or thin ice was ever tried'); console.log('wrecks: ' + JSON.stringify(lost));
   console.log('furthest off: ' + Object.keys(all).map(function (k) { return k + ' ' + all[k].toFixed(3); }).join(', '));
   check(Math.max.apply(null, sizes.map(function (s) { return s.bytes; })) < 100 * 1024, 'a race is over 100 KB');
 
@@ -72,6 +74,13 @@ function compare(name, d, truth) {
     var st = window.HOT_STAGES[0], road = window.CONVOY_ROAD.build(st), s = new SIM.Sim(st, { road: road, kinds: KINDS }), rec = R.recorder(ABOUT); while (s.time < 20) s.step(); rec.leg(2, s); for (var i = 0; i < 900; i++) { s.step(); rec.step(); }
     var d = await R.unpack(await R.pack(rec.data())), tape = R.tape(d.legs[0], { road: road, stage: st, kinds: d.kinds, paints: [], who: d.who }); check(d.legs.length === 1 && Math.abs(tape.from - 20) < 0.2 && Math.abs(tape.end - 35) < 0.2, 'joining late should start there: ' + tape.from + ' ' + tape.end);
     check(Math.abs(tape.at(tape.end).trucks[0].s - s.trucks[0].s) < 3, 'and end in the right place');
+  })();
+  // Every way to lose a truck comes back by its own name
+  await (async function () {
+    var ways = ['drop', 'ice', 'tower', 'fork'], st = STAGES.filter(function (s) { return s.traps && s.traps.length; })[0], road = window.CONVOY_ROAD.build(st), s = new SIM.Sim(st, { road: road, kinds: KINDS }), rec = R.recorder(ABOUT); rec.leg(0, s);
+    for (var i = 0; i < 900; i++) { if (i === 600) ways.forEach(function (w, n) { s.roll(s.trucks[n], w); }); s.step(); rec.step(); s.events.length = 0; if (i === 630) var then = s.time; }
+    var d = await R.unpack(await R.pack(rec.data())), tape = R.tape(d.legs[0], { road: road, stage: st, kinds: d.kinds, paints: [], who: d.who }); check(tape.at(then).trucks.slice(0, 4).map(function (t) { return t.lost; }).join() === ways.join(), 'wrecks came back as ' + tape.at(then).trucks.map(function (t) { return t.lost; }));
+    check(!R.fits(d.legs[0], road, Object.assign({}, st, { traps: st.traps.slice(1) })), 'a stage that lost a trap should not fit');
   })();
   check(await why(btoa('NWR\x02\x01rubbish')) === 'new', 'a later version should say so');
   // Any byte changed: refused, or still within bounds. Never a crash, and never a number the drawing can't take

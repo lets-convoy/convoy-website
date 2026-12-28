@@ -30,7 +30,8 @@ window.CONVOY_DRIVE = (function () {
   var GROUNDS = {
     gravel: { speed: 1, grip: 1 }, rock: { speed: 1, grip: 1.05 }, mud: { speed: 0.55, grip: 0.7 }, sand: { speed: 0.86, grip: 0.78 },
     snow: { speed: 0.93, grip: 0.64 }, ice: { speed: 1, grip: 0.42 }, wood: { speed: 1, grip: 0.92 }, water: { speed: 0.6, grip: 0.8, cool: 0.3 }, rough: { speed: 0.5, grip: 0.75 },
-    scree: { speed: 0.92, grip: 0.74 }, powder: { speed: 0.66, grip: 0.62 }, deep: { speed: 0.6, grip: 0.62, cool: 0.4 }
+    scree: { speed: 0.92, grip: 0.74 }, powder: { speed: 0.66, grip: 0.62 }, deep: { speed: 0.6, grip: 0.62, cool: 0.4 },
+    packed: { speed: 1, grip: 0.86 } // snow or sand pressed hard by other trucks
   };
 
   // How worn the road is, on top of what it's made of. slip: how much grip is lost at 30 metres a second, because the wheels are hardly touching. drag: of its speed.

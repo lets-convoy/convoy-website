@@ -10,6 +10,10 @@
 //   haul: how hard hills pull. 0 is gentle, and 1.9 makes a steep climb a fight and the way down a handful. JUMP(gap) is a ramp, a gap and a landing
 //   `more` makes a stage whose rocks, logs, elk and falls are laid out for it, clear of bends, crests, rivers and jumps:
 //     fallen: how many falls. litter: what lies on the road. elk: how many. sharp: see road.js. bare: places in metres to keep clear
+//   traps: [metres, 'ice' or 'tower', side]: ice that cracks under the first truck over that half, or a mine tower that falls across it. See TRAPS in sim.js
+//   forks: [metres, length, where the island's middle is, half its width, short side]: an island parts the road. The road there must be extra wide
+//   track: true for a line of packed snow or sand down the road, quicker than the loose stuff beside it. dusty: true if you can't see behind another truck
+//   flags: true to mark which side holds where a fall is hidden by a crest
 //   crumble: metres a second the road breaks up at, behind everyone. A stage without falls isn't ready to race yet, so it's left out
 //   after: road pieces past the finish, instead of plain road
 //   keen: 1 where drivers boost out of bends and up hills too, for trails with few straights
@@ -300,6 +304,47 @@ window.HOT_STAGES = (function () {
     B(60,75,-6), S(150,-20,{gag:['bigtree',-0.15]}), B(90,-45,-8), S(140,-20,{gag:['drivethru',-0.1]}), S(60,-8), S(150,-18,{gag:['washing',0,-1]}), S(120,-18), B(110,35,-8), S(150,-40), S(80,-4)
   ]);
 
+  // ---------- The Old Diggings: mining country, where nobody has looked after anything for a hundred years ----------
+  // `wild` is `more`, for roads with a `trap` in some pieces and islands in others. trap: [what, side], halfway along. See TRAPS in sim.js.
+  //   fork: true on a wide bend puts an island in it. The inside is shorter, and runs along a cliff
+  function wild(id, name, about, look, o, road) {
+    var from = 0; o.traps = []; o.forks = []; o.bare = o.bare || [];
+    road.forEach(function (p) {
+      var e = p[3] || {}, m = Math.round(from + p[0] * 0.5), side = Math.sign(p[1]);
+      if (e.trap) { o.traps.push([m, e.trap[0], e.trap[1]]); o.bare.push(m - 30, m + 10, m + 50); }
+      if (e.fork) { o.forks.push([Math.round(from) + 14, p[0] - 28, side * 2, 2, side]); for (var b = -30; b < p[0] + 40; b += 35) o.bare.push(Math.round(from + b)); }
+      from += p[0];
+    });
+    more(id, name, about, look, o, road);
+  }
+  function FORK(radius, deg, climb, o) { var p = B(radius, deg, climb, { wide: 9, fork: true, drop: Math.sign(deg) }); Object.keys(o || {}).forEach(function (k) { p[3][k] = o[k]; }); return p; }
+  wild('canary', 'Quiet Canary Gulch', 'The mine shut in 1911. The towers are only just finding out.', 'redrock', { calm: 0.9, crumble: 15, litter: ['rock', 'log'], fallen: 4 }, [
+    S(130,6,{wide:6}), B(60,65,6), S(150,8,{trap:['tower',1]}), B(45,-85,6,{drop:1}), S(110,24,{drop:0}), B(70,50,2), S(100,-6,{wall:1}), B(50,-70,2), S(80,2,{wall:0}), S(150,-6,{trap:['tower',-1]}), B(36,100,-6,{drop:-1}), S(110,-24,{drop:0}),
+    B(80,-50,0), S(110,4), S(60,2,{on:'mud',half:1}), B(50,80,6), S(150,8,{trap:['tower',1]}), B(60,-70,2), S(110,-20), B(45,80,-6,{drop:-1}), S(100,-8,{drop:0}), B(70,-60,0), S(140,-4,{trap:['tower',-1]}), S(140,0)
+  ]);
+  wild('argument', 'Argument Junction', 'Both ways are right. One of them is righter.', 'aspens', { calm: 0.87, bare: [225, 265, 725, 2205], crumble: 15.5, litter: ['log', 'rock'], fallen: 4, elk: 1 }, [
+    S(140,4,{wide:6}), B(70,-60,4), S(120,14), FORK(80,85,6), S(110,-4,{wide:6,drop:0}), B(50,-85,-4), S(110,-18), B(60,60,-2), S(24,0,{on:'water'}), S(80,6), FORK(85,-85,8), S(120,16,{wide:6,drop:0}),
+    B(45,80,4), S(100,2), B(70,-55,-4), S(110,-20), FORK(75,90,-6), S(130,-4,{wide:6,drop:0}), B(55,-75,-4), S(110,-10), B(80,50,0), S(140,0)
+  ]);
+  wild('mydust', 'Eat My Dust', 'You will. Unless you’re in front.', 'badlands', { on: 'sand', dusty: true, track: true, flags: true, falls: [[880, 1]], bare: [365, 1785, 2405], calm: 0.9, crumble: 14.5, litter: ['rock'], fallen: 4, sharp: 3 }, [
+    S(140,2,{wide:7}), B(90,55,2), S(60,12), S(70,-12), S(100,0), B(36,-95,2), S(140,4,{trap:['tower',1]}), B(60,60,4), S(60,14), S(80,-14), FORK(80,-85,4), S(120,2,{wide:7,drop:0}), B(34,95,4), S(110,20),
+    B(38,-85,-2), S(110,-20), S(60,13), S(70,-13), B(36,95,0), S(150,2,{trap:['tower',-1]}), B(60,-70,0), S(110,4), S(60,12), S(80,-12), S(150,0)
+  ]);
+
+  // ---------- Thin Ice: late winter, early spring, and nobody quite sure which ----------
+  wild('secondgear', 'Second Gear Snowfield', 'Somebody packed a track down. Stay on it.', 'powder', { on: 'powder', track: true, flags: true, falls: [[1056, 1]], bare: [285, 565, 1725, 1765], calm: 0.84, crumble: 13, litter: ['log', 'rock'], fallen: 3, elk: 1 }, [
+    S(140,6,{wide:6.5}), B(80,60,6), S(110,20,{on:'snow'}), B(50,-80,6), S(60,12), S(80,-10), B(70,65,0), S(120,14,{on:'snow'}), B(40,-95,8,{drop:1}), S(110,24,{drop:0}), S(80,0), B(90,50,-4), S(110,-22,{on:'snow'}),
+    B(45,-85,-6,{drop:1}), S(110,-24,{drop:0,on:'snow'}), B(60,70,-4), S(60,12), S(80,-16), B(70,-60,-2), S(120,-14,{on:'snow'}), B(50,85,-4), S(100,-8), B(90,-50,0), S(140,0)
+  ]);
+  wild('dontstop', 'Don’t Stop Lake', 'It holds one truck. Quickly.', 'frozen', { on: 'snow', calm: 0.95, crumble: 13.5, litter: ['log', 'rock'], fallen: 4 }, [
+    S(130,-4,{wide:6}), B(60,65,-6), S(100,-18), B(60,-60,-4), S(60,-2), S(110,0,{on:'ice',wide:9,trap:['ice',1]}), B(130,-50,0,{on:'ice'}), S(120,0,{on:'ice',trap:['ice',-1]}), B(130,55,0,{on:'ice'}), S(120,0,{on:'ice',trap:['ice',1]}), S(60,5,{wide:6}), B(45,-85,8), S(110,24),
+    B(50,85,4), S(110,4), B(60,-65,-6), S(110,-26), B(60,60,-4), S(60,-2), S(120,0,{on:'ice',wide:9,trap:['ice',-1]}), B(130,-50,0,{on:'ice'}), S(130,0,{on:'ice',trap:['ice',1]}), S(70,6,{wide:6}), B(80,50,2), S(140,0)
+  ]);
+  wild('breakup', 'Breakup Season', 'The ice is going out. So is everything else.', 'snow', { on: 'snow', track: true, flags: true, falls: [[1904, -1]], bare: [1130, 1180, 1220], calm: 0.9, crumble: 13.5, litter: ['rock', 'log'], fallen: 3 }, [
+    S(140,6,{wide:6}), B(60,-70,6), S(110,22), FORK(85,85,6), S(110,-6,{wide:6,drop:0}), B(50,-85,-6), S(120,-26), B(70,55,-2), S(50,-2), S(120,0,{on:'ice',wide:9,trap:['ice',-1]}), B(130,50,0,{on:'ice'}), S(120,0,{on:'ice',trap:['ice',1]}), S(60,4,{wide:6}),
+    S(140,8,{trap:['tower',1]}), B(45,-90,8,{drop:1}), S(110,24,{drop:0}), B(60,70,2), S(110,-20), FORK(85,-85,-6), S(110,-8,{wide:6,drop:0}), B(60,60,-2), R(50,1,1.8), S(60,4), B(80,-50,0), S(140,0)
+  ]);
+
   // `litter`: what lies about. `fallen`, `elk`: how many. `bare`: metres where something in the way was more than unlucky
   // Lays out rocks and falls: the same every time, evenly along the road, and never where there'd be no way past them
   function strew(st) {
@@ -339,6 +384,8 @@ window.HOT_STAGES = (function () {
     { id: 'san-juans', real: true, name: 'The San Juans', about: 'Four real passes in Colorado, one after another.', stages: ['imogene-trail', 'engineer-trail', 'ophir-trail', 'blackbear-trail'] },
     { id: 'snow-line', real: true, name: 'Snow Line', about: 'Real Colorado roads, from the aspens up into the snow.', stages: ['slate-trail', 'redcone-trail', 'hagerman-trail'] },
     { id: 'granite-and-sand', real: true, name: 'Granite and Sand', about: 'Real trails: the Sierra, and the back of the dunes.', stages: ['medano-trail', 'rubicon-trail', 'dusy-trail'] },
+    { id: 'old-diggings', name: 'The Old Diggings', about: 'Leaning mine towers, two ways round, and dust you can’t see through.', stages: ['canary', 'argument', 'mydust'] },
+    { id: 'thin-ice', name: 'Thin Ice', about: 'One packed track, and a lake that’s had enough.', stages: ['secondgear', 'dontstop', 'breakup'] },
     { id: 'scenic-route', name: 'The Scenic Route', about: 'A quiet Sunday drive in the country.', stages: ['sunday', 'leftfork', 'shortcut'] }
   ];
   return stages.filter(function (st) { return st.falls; }).map(posts);
