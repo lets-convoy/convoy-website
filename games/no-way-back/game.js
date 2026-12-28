@@ -306,7 +306,7 @@
   var TIPS = {
     start: ['Hold W to drive. A and D steer', 'Slide your left thumb to steer. The gas is automatic'], boost: ['Straight road! Hold Space to boost', 'Straight road! Hold Boost'], hot: ['Too hot to boost. It’ll cool while you drive'],
     front: ['The road’s breaking up behind you. Don’t let it catch you'], fall: ['Cracks mean half the road is going. Get to the other side'], tow: ['Tucked in behind someone, you go faster. Then pull out and pass'],
-    elk: ['Elk! Press H to honk', 'Elk! Tap Honk'], water: ['Fords slow you down, but cool your engine'], roll: ['Back on the road. Mind what’s behind you'], river: ['Dark water is deep. Keep to the pale side'], stuck: ['Swing the wheel from side to side to rock free', 'Slide your thumb left and right to rock free'], jump: ['Red flags mean the road stops for a bit. Fly over it'], short: ['Too slow for that one. Boost up the ramp'],
+    elk: ['Elk! Press H to honk', 'Elk! Tap Honk'], water: ['Fords slow you down, but cool your engine'], roll: ['Back on the road. Mind what’s behind you'], river: ['Dark water is deep. Keep to the pale side'], stuck: ['Swing the wheel from side to side to rock free', 'Slide your thumb left and right to rock free'], jump: ['Red flags mean the road stops for a bit. Fly over it'], short: ['Too slow for that one. Boost up the ramp'], utv: ['Side-by-sides off the trail! Clip one for a boost'],
     up: ['Get a run at steep hills, and boost up them'], down: ['It runs away with you downhill. Brake early'], two: ['Left: W A S D, Space to boost. Right: arrows, Enter to boost']
   };
   function tip(name) { if (told[name]) return; told[name] = true; tips.push(name); if (tips.length > 3) tips.splice(1, 1); }
@@ -318,7 +318,7 @@
   function teach() {
     views.forEach(function (v) {
       var t = s.trucks[v.truck]; if (t.home || t.out) return; if (s.time > SIM.FRONT.wait + 1) tip('front'); if (!two && s.time > 12 && t.heat < 0.1 && t.v > 24 && !told.boosted) tip('boost'); if (t.push) told.boosted = true; if (t.tow && s.time > 18) tip('tow');
-      if (v.note && v.note.fall) tip('fall'); if (v.note && v.note.river) tip('river'); if (v.note && v.note.jump) tip('jump'); if (v.note && v.note.hill) tip(v.note.hill > 0 ? 'up' : 'down'); if (v.note && v.note.thing && v.note.thing.what === 'elk') tip('elk');
+      if (v.note && v.note.fall) tip('fall'); if (v.note && v.note.river) tip('river'); if (v.note && v.note.jump) tip('jump'); if (v.note && v.note.hill) tip(v.note.hill > 0 ? 'up' : 'down'); if (!told.utv && s.things.some(function (o) { return o.what === 'utv' && !o.gone && o.s > t.s && o.s - t.s < 160; })) { told.utv = true; say('utv'); } if (v.note && v.note.thing && v.note.thing.what === 'elk') tip('elk');
     });
   }
 
@@ -333,7 +333,7 @@
       else if (t === 'splash') { if (near(e.truck)) SOUND.splash(); if (own && s.trucks[e.truck].heat > 0.3) tip('water'); } else if (t === 'land') { if (own) SOUND.land(e.hard); }
       else if (t === 'roll') { if (near(e.truck)) SOUND.tumble(); if (own) tip(e.why === 'gap' ? 'short' : 'roll'); }
       else if (t === 'stuck') { if (near(e.truck)) SOUND.splash(); if (own && !told.stuck) { told.stuck = true; say('stuck'); } } else if (t === 'rock') { if (own) SOUND.bump(0.35); } else if (t === 'free') { if (near(e.truck)) SOUND.splash(); if (own) shout('Free!', 0.8, e.truck); }
-      else if (t === 'knock') { if (own) SOUND.bump(0.6); } else if (t === 'hot') { if (own) SOUND.hot(); } else if (t === 'boil') { if (own) { SOUND.boil(); tip('hot'); } } else if (t === 'cool') { if (own) SOUND.cool(); }
+      else if (t === 'knock') { if (own) SOUND.bump(0.6); } else if (t === 'kick') { if (own) { SOUND.kick(); shout('Boost!', 0.8, e.truck); } } else if (t === 'hot') { if (own) SOUND.hot(); } else if (t === 'boil') { if (own) { SOUND.boil(); tip('hot'); } } else if (t === 'cool') { if (own) SOUND.cool(); }
       else if (t === 'honk') { if (near(e.truck)) SOUND.honk(k.id); } else if (t === 'elk') SOUND.elk();
       else if (t === 'fall') { if (!own) return; var f = s.falls[e.fall], d = Math.min.apply(null, views.map(function (v) { return Math.abs(s.trucks[v.truck].s - f.s); })); SOUND.fall(1 - d / 260); }
       else if (t === 'home') { if (own) { SOUND.home(5 - e.n); shout(two ? NTH[e.n] : e.n === 1 ? 'First!' : NTH[e.n], 2.5, e.truck); if (e.n === 1) SOUND.best(); } }
@@ -464,7 +464,7 @@
     net = { me: 0, next: NEXT }; two = false; line.start(players.map(function (p) { return !!p && !p.away; })); begin(order[0], { players: people, kinds: all.kinds, paints: all.paints });
   }
   room = window.CONVOY_ROOM({
-    game: 'no-way-back', name: 'No Way Back', version: 6, most: 5, box: $('room'), go: $('again'), colors: ['#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB'], place: 'truck', here: function () { SOUND.wake(); here(); },
+    game: 'no-way-back', name: 'No Way Back', version: 7, most: 5, box: $('room'), go: $('again'), colors: ['#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB'], place: 'truck', here: function () { SOUND.wake(); here(); },
     show: lobby, look: look,
     // Everyone in the lobby sees the circuit the host has picked
     about: function () { return { n: round, day: CIRCUITS[round].date || '' }; },

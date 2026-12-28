@@ -467,7 +467,27 @@
     return lathe([[-h * 0.45, r * 0.85], [h * 0.05, r], [h * 0.6, r * 0.62], [h, r * 0.18]], sides, col, 0.16, seed);
   }
 
+  // A parked side-by-side. What tells it from a small 4x4: no doors, an open roll cage, fat tires out past the body, and a flag on a whip.
+  function sideBySide(paint) {
+    var tire = merge(cylX(0.5, 0.42, 9, DARK), cylX(0.22, 0.46, 6, PALE));
+    var out = merge(
+      box(-0.62, 0.62, 0.5, 0.78, -1.15, 1.25, NIGHT),
+      prism([[-1.55, 0.72], [-1.5, 0.98], [-0.62, 1.22], [-0.55, 0.72]], -0.6, 0.6, paint),
+      box(-0.68, 0.68, 0.72, 1.12, 0.62, 1.45, paint), box(-0.56, 0.56, 1.12, 1.14, 0.72, 1.35, DARK),
+      box(-0.66, 0.66, 2.05, 2.17, -0.42, 0.66, paint),
+      both(box(0.6, 0.68, 0.72, 1.0, -0.6, 0.62, paint)),
+      both(beam([0.62, 1.1, -0.68], [0.6, 2.1, -0.36], 0.11, NIGHT)), both(beam([0.62, 0.9, 0.62], [0.6, 2.1, 0.6], 0.11, NIGHT)),
+      both(beam([0.6, 2.08, 0.6], [0.64, 1.1, 1.4], 0.09, NIGHT)), both(beam([0.66, 0.98, -0.6], [0.63, 1.52, 0.6], 0.07, NIGHT)),
+      both(box(0.1, 0.52, 0.78, 0.95, -0.05, 0.4, DARK)), both(box(0.12, 0.5, 0.9, 1.68, 0.36, 0.52, DARK)),
+      beam([0.55, 1.1, 1.42], [0.55, 3.1, 1.6], 0.045, DARK), box(0.55, 0.59, 2.72, 3.08, 1.6, 2.08, RED));
+    [[-0.9, -1.1], [0.9, -1.1], [-0.9, 1.05], [0.9, 1.05]].forEach(function (p) { out = merge(out, move(tire, p[0], 0.5, p[1])); });
+    return out;
+  }
+
   var THINGS = {
+    utv: function () { return sideBySide(OCHRE); },
+    utvred: function () { return sideBySide(RED); },
+    utvblue: function () { return sideBySide(MIST); },
     rock: function () { return drop(rockBall(0.8, 0.8, 7, '#6F7B80', 3)); },
     boulder: function () {
       return drop(merge(rockBall(1.9, 2.2, 7, '#6F7B80', 5), move(rockBall(1.1, 1.1, 6, MIST, 9), 1.5, -0.5, 0.9)));

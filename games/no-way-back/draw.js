@@ -60,7 +60,7 @@ window.HOT_DRAW = (function () {
       s.trucks.forEach(function (t) {
         var l = look(t.i); if (t.out) l.sunk = Math.min(3, l.sunk + dt); var g = t.ground, rough = g === 'rough' ? 1 : g === 'scree' ? 0.75 : g === 'mud' || g === 'deep' ? 0.6 : g === 'gravel' ? 0.32 : 0.18, k = Math.min(1, t.v / 22); l.wheel += t.v * dt / 0.4;
         l.bob = t.air > 0 ? 0 : (Math.sin(t.s * 0.9) * 0.6 + Math.sin(t.s * 2.3 + t.i) * 0.4) * 0.05 * (rough + clamp(1 - (t.s - s.front) / 70, 0, 1) * 0.8) * k; l.dip = Math.max(0, l.dip - dt * 3);
-        var lean = clamp(-t.steer * t.v * 0.0022 - t.slip * 0.1, -0.09, 0.09), nod = (t.brake && t.v > 2 ? -0.035 : t.push ? 0.018 : 0) - l.dip * 0.05;
+        var lean = clamp(-t.steer * t.v * 0.0022 - t.slip * 0.1, -0.09, 0.09), nod = (t.brake && t.v > 2 ? -0.035 : t.push || t.kick ? 0.018 : 0) - l.dip * 0.05;
         l.lean += (lean - l.lean) * Math.min(1, dt * 7); l.nod += (nod - l.nod) * Math.min(1, dt * 7);
         if (!t.out && (t.down > 0 || t.v > 7 && t.air <= 0)) {
           l.dust -= dt * (t.down > 0 ? 2.2 : (0.5 + k) * (Math.abs(t.slip) > 0.12 || t.push ? 1.7 : 1));
@@ -94,7 +94,7 @@ window.HOT_DRAW = (function () {
     }
     function event(s, e) {
       var t = e.truck != null ? s.trucks[e.truck] : null; if (!land || !t) return;
-      if (e.type === 'splash') burst(t, 22, '#CFE3EA', 0.6, 6); else if (e.type === 'land') { look(t.i).dip = e.hard; burst(t, 8, land.look.dust, 0.6, 2); } else if (e.type === 'roll') burst(t, 20, land.look.dust, 0.9, 4); else if (e.type === 'free') burst(t, 26, '#CFE3EA', 0.7, 6); else if (e.type === 'boil') burst(t, 10, '#FBF6EA', 0.4, 4); else if (e.type === 'out') burst(t, 26, land.look.dust, 1.2, 5); else if (e.type === 'knock') burst(t, 5, land.look.dust, 0.4, 2);
+      if (e.type === 'splash') burst(t, 22, '#CFE3EA', 0.6, 6); else if (e.type === 'land') { look(t.i).dip = e.hard; burst(t, 8, land.look.dust, 0.6, 2); } else if (e.type === 'roll') burst(t, 20, land.look.dust, 0.9, 4); else if (e.type === 'free') burst(t, 26, '#CFE3EA', 0.7, 6); else if (e.type === 'boil') burst(t, 10, '#FBF6EA', 0.4, 4); else if (e.type === 'out') burst(t, 26, land.look.dust, 1.2, 5); else if (e.type === 'knock') burst(t, 5, land.look.dust, 0.4, 2); else if (e.type === 'kick') burst(t, 16, land.look.dust, 0.8, 4);
     }
 
     // ---------- The eye ----------
@@ -144,7 +144,7 @@ window.HOT_DRAW = (function () {
     function longer(k) { return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, k, 0, 0, 0, 0, 1]; }
     // Boosting: fire out of the back, so you can see who's at it. Drawn after the dust, which would hide it.
     function flames(s, c, mine, o) {
-      return s.trucks.filter(function (t) { return t.i !== mine && t.push && !t.home && !t.out && t.down <= 0; }).map(function (t) {
+      return s.trucks.filter(function (t) { return t.i !== mine && (t.push || t.kick) && !t.home && !t.out && t.down <= 0; }).map(function (t) {
         var p = pose(t, o.calm), time = o.time || 0, k = o.calm ? 1 : 1 + 0.3 * Math.sin(time * 47 + t.i * 2) * Math.sin(time * 31);
         return { x: p.x, y: p.y, z: p.z, mesh: solid(MODELS.flame()), line: false, at: M.mul(M.pose(p.x, p.y, p.z, p.yaw, p.pitch, p.roll), M.mul(M.pose(0, 0, model(t).pipe, 0, 0, 0), longer(k))) };
       }).filter(function (f) { return shows(c, f.x, f.y, f.z, 5); });
@@ -162,9 +162,10 @@ window.HOT_DRAW = (function () {
         // Between canyon walls there's only room for small bend signs, right at the edge
         road.at(g.s, at); var narrow = g.what === 'chevron' && road.walled(g.s) === 1, side = narrow ? Math.sign(g.x) * (at.w + 0.15) : g.x, x = at.x + Math.cos(at.th) * side, z = at.z + Math.sin(at.th) * side; if (!shows(c, x, at.y, z, 4)) return;
         var kind = SIM.THINGS[g.what], y = at.y - (Math.abs(side) > at.w + 0.6 ? 0.3 : 0), yaw = at.th + (g.turn || 0), pitch = 0, roll = 0;
+        if (g.what === 'utv') yaw += 0.9; // Parked side on, so you can see what it is
         if (kind.alive) { yaw = at.th + (g.way > 0 ? 0 : Math.PI); if (g.gone) y += Math.abs(Math.sin(time * 11)) * 0.25; }
         else if (out) { x += Math.sin(at.th) * out * 9 + Math.cos(at.th) * g.way * out * 5; z += -Math.cos(at.th) * out * 9 + Math.sin(at.th) * g.way * out * 5; y += Math.max(-0.2, out * 6 - out * out * 7); roll = -g.way * out * 5; pitch = -out * 3; }
-        list.push({ mesh: solid(g.left ? lefty() : MODELS.thing(g.what)), at: narrow ? M.mul(M.pose(x, y, z, yaw, pitch, roll), scale(0.6)) : M.pose(x, y, z, yaw, pitch, roll) });
+        list.push({ mesh: solid(g.left ? lefty() : MODELS.thing(g.what === 'utv' ? ['utv', 'utvred', 'utvblue'][g.i % 3] : g.what)), at: narrow ? M.mul(M.pose(x, y, z, yaw, pitch, roll), scale(0.6)) : M.pose(x, y, z, yaw, pitch, roll) });
       });
       land.foam.forEach(function (f) { if (f.from > s.front && shows(c, f.x, 0, f.z, f.r)) { var o = ((time * f.flow) % 6 + 6) % 6; list.push({ mesh: f.mesh, line: false, at: M.pose(f.c * o, 0, f.s * o, 0, 0, 0) }); } });
       extra.forEach(function (e) { if ((e.s == null || e.s > s.front) && shows(c, e.x, 0, e.z, e.r + 6)) list.push(e); });

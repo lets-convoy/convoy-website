@@ -30,6 +30,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - Close behind another truck you go 7% faster, and cool faster
 - Hitting a rock, falling in a hole or going over the edge costs about 3 seconds, and the road behind doesn't wait
 - Honking moves elk
+- On Cottonwood Creek, four side-by-sides are parked just off the right edge, about 1,200 m in. Clip one for a small boost: no heat, and the rough doesn't slow you for a moment. Each one goes to whoever gets there first. Rivals stay on the road
 - Bridges have rails that a truck can go through. Canyon walls and snow sheds only slow you down
 - Rivers have a pale, shallow side and a dark, deep one. The deep side pulls you along and gets you stuck if you go too slowly. Swinging the wheel from side to side rocks you free, a push from behind does too, and it lets go by itself after a few seconds. Boosting through is quickest of all
 - Red flags mark a gap to jump. Every vehicle clears it at an ordinary speed. A slow one falls in

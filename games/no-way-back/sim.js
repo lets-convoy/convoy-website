@@ -7,7 +7,8 @@ window.HOT_SIM = (function () {
   // ---------- Tuning ----------
 
   // Things on the road. r: how big. stop: hitting it fast rolls the truck. Otherwise it's knocked over, and costs a little speed.
-  var THINGS = { rock: { r: 0.95, stop: true }, log: { r: 0.7, long: 2, stop: true }, elk: { r: 1, stop: true, alive: true }, hay: { r: 0.8 }, cone: { r: 0.4 }, post: { r: 0.3 }, chevron: { r: 0.6 } };
+  // boost: a side-by-side parked off the trail. Knocking it over gives speed instead.
+  var THINGS = { rock: { r: 0.95, stop: true }, log: { r: 0.7, long: 2, stop: true }, elk: { r: 1, stop: true, alive: true }, hay: { r: 0.8 }, cone: { r: 0.4 }, post: { r: 0.3 }, chevron: { r: 0.6 }, utv: { r: 1.1, boost: true } };
   var HARD = 13;          // faster than this into something solid, and it rolls
   var CLIP = 0.55;        // metres of overlap that only count as a scrape
   var ROLL = 2.6, SAFE = 2; // seconds rolling, and seconds nothing can hurt it after
@@ -122,7 +123,7 @@ window.HOT_SIM = (function () {
   // It tumbles, the driver swears, and it's back on the road a moment later. Never the end of it.
   P.roll = function (t, why) {
     if (t.down > 0 || t.home || t.far && !t.quiet) return;
-    t.down = ROLL; t.lost = why; t.air = 0; t.push = false; t.stuck = 0; t.rolls++; this.tell('roll', { truck: t.i, why: why });
+    t.down = ROLL; t.lost = why; t.air = 0; t.kick = 0; t.push = false; t.stuck = 0; t.rolls++; this.tell('roll', { truck: t.i, why: why });
   };
   P.right = function (t) {
     t.down = 0; t.safe = SAFE; t.x = 0; t.head = t.course = t.steer = t.slip = 0; t.v = 5; t.air = 0; t.vy = 0; if (t.lost === 'gap' && t.gap) t.s = t.gap.to + 5; t.lost = ''; t.wade = 0; t.y = this.road.get('y', t.s);
@@ -155,6 +156,7 @@ window.HOT_SIM = (function () {
         var o = self.things[n], A = THINGS[o.what]; if (o.s < t.s - 6) continue; if (o.s > t.s + 6) break;
         if (o.gone) continue;
         var ds = Math.abs(o.s - t.s) - 1.9, dx = Math.abs(o.x - t.x) - 0.85 - (A.long || A.r); if (ds > (A.long ? 0.4 : A.r) || dx > 0) continue;
+        if (A.boost) { o.gone = self.time + 4; o.way = Math.sign(o.x - t.x) || 1; DRIVE.kick(t); t.bump = 0.6; self.tell('kick', { truck: t.i, thing: n }); continue; }
         if (!A.stop) { o.gone = self.time + 4; o.way = Math.sign(o.x - t.x) || 1; t.v *= 0.9; t.bump = 0.5; self.tell('knock', { truck: t.i, thing: n }); continue; }
         if (t.safe > 0) continue;
         // Clipping it with a corner costs speed and a fright, not the truck
