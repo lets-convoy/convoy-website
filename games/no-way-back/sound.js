@@ -84,12 +84,17 @@ window.HOT_SOUND = (function () {
     s.onerror = function () { asked = false; s.remove(); };
     document.head.appendChild(s);
   }
+  // Which side a sound comes from: -1 is hard left, 1 is hard right. An old browser without it plays everything in the middle.
+  function panner(side) { return ctx.createStereoPanner ? node('createStereoPanner', { pan: side }) : null; }
+  // Everything `make` plays comes from that side
+  var to = null;
+  function from(side, make) { side = Number(side) || 0; var p = side ? panner(Math.max(-1, Math.min(1, side))) : null; if (p) { p.connect(master); to = p; } try { make(); } finally { to = null; } }
   // Each recording has a little spare at both ends, so the loop is taken from inside it and the join can't be heard.
   function loop(key, name, buffer, length, into) {
-    var src = ctx.createBufferSource(), low = node('createBiquadFilter', { frequency: key === 'other' ? 500 : 9000 }), gain = node('createGain', { gain: 0 });
+    var src = ctx.createBufferSource(), low = node('createBiquadFilter', { frequency: key === 'other' ? 500 : 9000 }), gain = node('createGain', { gain: 0 }), pan = key === 'other' ? panner(0) : null;
     src.buffer = buffer; src.loop = true; src.loopStart = 0.12; src.loopEnd = 0.12 + length;
-    chain(src, low, gain, into); src.start(0, 0.12 + Math.random() * length);
-    loops[key] = { gain: gain.gain, rate: src.playbackRate, cut: low.frequency };
+    if (pan) chain(src, low, gain, pan, into); else chain(src, low, gain, into); src.start(0, 0.12 + Math.random() * length);
+    loops[key] = { gain: gain.gain, rate: src.playbackRate, cut: low.frequency, pan: pan && pan.pan };
   }
   function set(key, gain, rate, cut) {
     var l = loops[key]; if (!l) return;
@@ -105,20 +110,20 @@ window.HOT_SOUND = (function () {
     if (!ctx || !shots[name]) return;
     var src = ctx.createBufferSource(), gain = node('createGain', { gain: volume });
     src.buffer = shots[name]; src.playbackRate.value = (rate || 1) * (0.93 + Math.random() * 0.14);
-    chain(src, gain, master); src.start(ctx.currentTime + (wait || 0));
+    chain(src, gain, to || master); src.start(ctx.currentTime + (wait || 0));
   }
   function burst(volume, length, cut, wait) {
     var src = ctx.createBufferSource(), band = node('createBiquadFilter', { frequency: cut, Q: 1.2 }), gain = ctx.createGain(), t = ctx.currentTime + (wait || 0);
     src.buffer = noise; band.type = 'bandpass';
     gain.gain.setValueAtTime(volume, t); gain.gain.exponentialRampToValueAtTime(0.001, t + length);
-    chain(src, band, gain, master); src.start(t, Math.random() * (2 - Math.min(1.9, length))); src.stop(t + length + 0.02);
+    chain(src, band, gain, to || master); src.start(t, Math.random() * (2 - Math.min(1.9, length))); src.stop(t + length + 0.02);
   }
   // Reedy notes held together, for horns and tunes.
   function horn(notes, wait, length, volume, type) {
     var gain = ctx.createGain(), t = ctx.currentTime + wait;
     gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(volume, t + 0.008);
     gain.gain.setValueAtTime(volume, t + length * 0.78); gain.gain.linearRampToValueAtTime(0, t + length);
-    gain.connect(master);
+    gain.connect(to || master);
     notes.forEach(function (f) { var o = node('createOscillator', { frequency: f }); o.type = type || 'sawtooth'; o.connect(gain); o.start(t); o.stop(t + length + 0.01); });
   }
   function tune(steps, gap, volume, wait, type) {
@@ -148,7 +153,7 @@ window.HOT_SOUND = (function () {
     set('snow', ground.loop === 'snow' ? roll : 0, ground.rate * (0.72 + speed * 0.3), ground.cut);
     set('river', ground.loop === 'river' ? roll : 0, ground.rate * (0.8 + speed * 0.2), ground.cut);
     set('wind', 0.025 + speed * speed * 0.06 + num(o.wind) * 0.1 + (air ? 0.05 : 0), 0.9 + speed * 0.15);
-    set('other', near * near * 0.11, 0.75 + near * 0.3);
+    set('other', near * near * 0.19, 0.75 + near * 0.3); if (loops.other && loops.other.pan) ease(loops.other.pan, Math.max(-1, Math.min(1, Number(o.side) || 0)), 0.1);
 
     if (!air && speed > 0.15) {
       if (o.ground === 'mud' && may('squelch', 0.26)) play('mud' + (1 + Math.floor(Math.random() * 3)), 0.3);
@@ -183,19 +188,21 @@ window.HOT_SOUND = (function () {
       ease(whistle.gain, 0, 0.05); ease(hiss, 0, 0.05); ease(rumble, 0, 0.05);
     },
     frame: frame,
-    honk: function (name) { if (!may('honk', 0.4)) return; var n = truck(name).horn; horn(n, 0, 0.13, 0.05); horn(n, 0.18, 0.24, 0.05); },
+    honk: function (name, side) { if (!may('honk', 0.4)) return; var n = truck(name).horn; from(side, function () { horn(n, 0, 0.13, 0.05); horn(n, 0.18, 0.24, 0.05); }); },
     hop: function () { if (!may('hop', 0.2)) return; burst(0.16, 0.14, 900); play('lock', 0.35, 1.3); play('thud1', 0.45, 1.25, 0.09); burst(0.5, 0.07, 220, 0.09); },
     bump: function (hard) { if (!may('bump', 0.18)) return; var h = num(hard); play('thud2', 0.15 + h * 0.4, 1.15 - h * 0.35); if (h > 0.55) play('metal1', h * 0.3, 0.9); },
-    tumble: function () {
+    tumble: function (side) {
       if (!may('tumble', 1)) return;
-      play('metal2', 0.45, 0.85); play('thud1', 0.5, 0.65); play('rock1', 0.4, 0.8, 0.22); play('wood2', 0.35, 0.7, 0.4); play('metal1', 0.35, 0.7, 0.55); burst(0.5, 0.6, 500);
+      from(side, function () {
+        play('metal2', 0.45, 0.85); play('thud1', 0.5, 0.65); play('rock1', 0.4, 0.8, 0.22); play('wood2', 0.35, 0.7, 0.4); play('metal1', 0.35, 0.7, 0.55); burst(0.5, 0.6, 500);
+      });
     },
     fall: function (near) { if (!may('fall', 0.8)) return; var n = num(near); burst(n * 0.45, 0.09, 1900); burst(n * 0.35, 0.12, 1100, 0.12); burst(0.2 + n * 0.5, 1.1, 140, 0.15); play('rock1', 0.15 + n * 0.4, 0.55); play('thud1', 0.1 + n * 0.4, 0.5, 0.25); play('rock1', n * 0.3, 0.75, 0.5); },
     land: function (hard) { if (!may('land', 0.25)) return; var h = num(hard); play('thud1', 0.25 + h * 0.4, 0.85 - h * 0.2); play('spring', 0.08 + h * 0.14, 0.8); if (h > 0.6) play('metal1', h * 0.3, 0.8); },
     // Clipping a side-by-side: a crunch and a rush of air
     kick: function () { if (!may('kick', 0.3)) return; play('metal1', 0.3, 1.1); play('thud2', 0.3, 1); burst(0.3, 0.7, 1500, 0.05); },
-    splash: function () { if (may('splash', 0.5)) play(Math.random() < 0.5 ? 'splash1' : 'splash2', 0.45); },
-    smash: function () { if (!may('smash', 0.3)) return; play('wood2', 0.5, 0.95); play('thud1', 0.35, 1.1); play('wood2', 0.35, 1.35, 0.12); play('metal1', 0.22, 1.5, 0.22); burst(0.35, 0.2, 700); },
+    splash: function (side) { if (may('splash', 0.5)) from(side, function () { play(Math.random() < 0.5 ? 'splash1' : 'splash2', 0.45); }); },
+    smash: function (side) { if (!may('smash', 0.3)) return; from(side, function () { play('wood2', 0.5, 0.95); play('thud1', 0.35, 1.1); play('wood2', 0.35, 1.35, 0.12); play('metal1', 0.22, 1.5, 0.22); burst(0.35, 0.2, 700); }); },
     flap: function () { if (!may('flap', 0.4)) return; burst(0.4, 0.12, 420); [0.16, 0.27, 0.38, 0.5].forEach(function (w) { burst(0.16, 0.06, 650, w); }); play('spring', 0.16, 1.2, 0.05); },
     hot: function () { if (may('hot', 1.2)) tune([[740], [740], [740]], 0.12, 0.035, 0, 'square'); },
     boil: function () { if (!may('boil', 1.5)) return; burst(0.45, 1.6, 4200); burst(0.3, 0.9, 1100); play('metal2', 0.3, 0.7); play('thud2', 0.35, 0.7); },
