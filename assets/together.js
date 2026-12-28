@@ -41,6 +41,7 @@ window.CONVOY_NET = (function () {
   function call(name, a, b) { if (on[name]) on[name](a, b); }
   function clean(text) { return String(text).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6); }
 
+  function radio(role) { if (window.CONVOY_RADIO) window.CONVOY_RADIO.role(role); }
   // What a host needs to open the same group again: after a reload, or in the next game.
   function keep(v) { saved = v; try { if (v) sessionStorage.setItem(GROUP, JSON.stringify(v)); else sessionStorage.removeItem(GROUP); } catch (e) {} }
   function kept() { try { var v = JSON.parse(sessionStorage.getItem(GROUP)); return v && /^[A-Z]{6}$/.test(v.code) && Date.now() - v.at < 600000 ? v : null; } catch (e) { return null; } }
@@ -72,6 +73,7 @@ window.CONVOY_NET = (function () {
     conns.forEach(function (c) { c.gone = true; c.close(); }); conns = [];
     if (peer) peer.destroy();
     peer = null; on = {}; code = '';
+    radio('');
   }
   function lose(c, why) {
     if (c.gone) return;
@@ -93,7 +95,7 @@ window.CONVOY_NET = (function () {
       if (froze) { conns.forEach(function (c) { c.heard = now; }); fresh(); }
       conns.slice().forEach(function (c) {
         if (!c.open) return;
-        put(c, { t: 'beat', aside: document.hidden });
+        put(c, { t: 'beat', aside: document.hidden, radio: hosting && c.welcome && window.CONVOY_RADIO ? window.CONVOY_RADIO.share() : undefined }); // Only people let into the game hear the host's Laura Radio (music.js)
         // Coming back to a lobby is quick, so a guest there doesn't wait long. Their line may have died without a word.
         if (Date.now() - c.heard > (!hosting && on.idle && on.idle() ? LOBBY : c.aside ? ASIDE : QUIET)) lose(c);
       });
@@ -104,7 +106,7 @@ window.CONVOY_NET = (function () {
     c.on('data', function (m) {
       if (c.gone || !m || typeof m !== 'object') return;
       c.heard = Date.now();
-      if (m.t === 'beat') { if (c.aside !== !!m.aside) { c.aside = !!m.aside; call('aside', c.peer, c.aside); } return; }
+      if (m.t === 'beat') { if (!hosting && window.CONVOY_RADIO) window.CONVOY_RADIO.hear(m.radio); if (c.aside !== !!m.aside) { c.aside = !!m.aside; call('aside', c.peer, c.aside); } return; }
       if (hosting && !c.welcome) {
         var who = String(m.key || c.peer).slice(0, 60);
         if (m.t === 'hello' && m.game !== GAME) { put(c, { t: 'no', why: 'elsewhere', game: GAME }); c.gone = true; conns = conns.filter(function (o) { return o !== c; }); setTimeout(function () { c.close(); }, 1000); return; }
@@ -129,7 +131,7 @@ window.CONVOY_NET = (function () {
   // handlers: ready(code), joined(id, key), left(id), lost(why), missing(), stale(), message(id, m), aside(id, away), allow(key): yes, no, or a word for why not, idle(), broke(type, error)
   // `to` is the join code, if there is one already. It says which service to use.
   function begin(handlers, to, start) {
-    if (moving) return; shut(); on = handlers; var mine = live;
+    if (moving) return; shut(); radio(hosting ? 'host' : 'guest'); on = handlers; var mine = live;
     Promise.all([library(), SERVER.meet(to)]).then(function (got) { if (mine !== live) return; place = got[1]; start(mine); }, function () { if (mine === live) call('lost', 'service'); });
   }
   // `was` is an earlier ticket(), which opens the same game again after the page has reloaded.
