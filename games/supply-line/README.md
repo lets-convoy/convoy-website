@@ -57,6 +57,22 @@ Each game has its own copy of its map (`sim.region`), because the map grows as i
 
 With a mouse or a finger, press and drag. Two fingers move and zoom, and so does the joystick on the screen, which moves the map with any tool and never draws. Remove only takes roads: a building goes from its own box, because on a phone it was too easy to hit the one beside the road. Names and hints follow whatever was used last, with PlayStation and Nintendo names on those controllers. Unplugging a controller pauses the game.
 
+## Playing together (being tried out)
+
+`together.html` is a test page for up to three people, each on their own device. Nothing links to it, and it has no high scores. The page is this game with two more files, and without them the game is the same as ever.
+
+| File | What it holds |
+| --- | --- |
+| `near.js` | The rules for neighbors: who makes what, depots, requests, the trading post and the railway |
+| `team.js` | Everything online: both ways to play, the clock, pausing, saving, and people leaving and coming back. How it stays in step is explained at the top |
+
+- **Neighbors:** a map each. Only one can make steel, one planks and one glass, so they trade through depots at the border. Asking for 20 of something brings people and a truck to both maps. Once everyone has finished a project, each builds a part of a railway.
+- **Shared map:** everyone builds on one map and shares its trucks. Undo takes back only what you did yourself.
+- Anyone can pause, and it stops for everyone. This is what the owner wants here, unlike in other games.
+- When someone leaves, everyone waits. In Neighbors the others can go on, and that person's trucks keep driving.
+- The host's browser saves the game, and guests also keep a copy of a shared map. The game ends when the host leaves, and can be continued later.
+- Change `VERSION` in `team.js` when the messages change.
+
 ## Tests
 
 The first four need only Node. The rest play the real page and need Playwright.
@@ -71,6 +87,8 @@ The first four need only Node. The rest play the real page and need Playwright.
 | `node tests/grow.js desktop gorge 6` | Six pieces of land on the page, through the end screen, a pause and a reload. Also the other sizes, `tablet`, `frost` and `bay` |
 | `node tests/pad.js desktop xbox` | Plays with a pretend controller and nothing else. Also the other sizes, `sony` and `nintendo` |
 | `node tests/controls.js` | Keyboard, tools, undo, Escape, saving and starting over |
+| `node tests/near.js` | Scripted neighbors, alone and up to three together, trade and build the railway |
+| `node tests/online.js` | Three devices play both ways: pausing, lost messages, leaving and coming back. `ONLY=near` or `ONLY=team` for one of them. Also needs `npm install peer` |
 | `node tests/speed.js desktop` | Time per frame with a busy network. Also `phone`. Run it alone |
 
 Every sound is a CC0 recording from `../../assets/sounds.js` (sources in `../../assets/sounds-credits.md`) or made in code. Saved data uses keys that start with `supply-line-`.

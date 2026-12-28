@@ -86,6 +86,7 @@
     if (guest()) return;
     stats('end', 'restarted');
     fresh();
+    if (online()) { team.run++; team.send = 0; } // Guests only change trail or start over when the run's number changes.
     var level = { level: TRAILS.indexOf(trail) + 1 };
     if (team) level.players = team.seats.length;
     stats('start', level, soFar); state = 'playing'; menuUp = false; root.classList.remove('menu', 'done'); panel.hidden = true;

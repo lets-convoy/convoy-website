@@ -731,7 +731,7 @@
 
   P.drive = function (t) {
     if (!t.q.length) { t.v = 0; return; }
-    var s = this, a = s.place(t.cur), to = t.q[0], b = s.place(to), length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    var s = this, a = s.place(t.cur), to = t.q[0], b = s.place(to), dx = b[0] - a[0], dy = b[1] - a[1], length = Math.sqrt(dx * dx + dy * dy); // Not hypot, which can differ in the last digit from one browser to another.
     var top = SPEED * (t.cargo ? LOADED : 1) * (t.sq ? SQUEEZE : to.gate ? 1 : s.junction(to.c) ? CROSSING * s.perk(to.c, 'cross') : s.fast(to.c) ? FLOWING : 1) * (to.gate ? 1 : (s.mud(to.c) ? MIRE : 1) * s.perk(to.c, 'speed'));
     if (t.q.length === 1 && t.since >= 0) top = Math.min(top, SPEED * (0.25 + (1 - t.p) * 0.9)); // Nowhere to go next: slow down.
     t.v = t.v < top ? Math.min(top, t.v + 3.6 * STEP) : Math.max(top, t.v - 9 * STEP);
