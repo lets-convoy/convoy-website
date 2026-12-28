@@ -244,3 +244,5 @@ One game at a time, on its own branch.
 - `marks: true` puts reflective posts along both edges of the road. `night: true` leaves only the headlights.
 - The renderer hears about the air from the sky: `flat()` takes it from the mesh it's given, and draws it with the first `solid()`, which knows where the eye is. So draw the sky first, then at least call `solid()`.
 - No Way Back's high scores depend on `road.js` and `drive.js`. After changing either, run its `tests/same.js` before and after: the lines for stages that are live must not change. Then run its `drive.js` and `models.js`.
+
+**Our server's limits.** The play server counts how often one household asks for a way in to the relay, and how often it connects. A group changes pages a lot, so `server.js` keeps the relay's details in the tab for six hours, and `together.js` tries a busy service a few times before it gives up or changes the code. Check both with `PLAY=http://localhost:8099 PORT=8123 node assets/tests/group.js`, against a local copy of the server.

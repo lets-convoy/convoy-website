@@ -143,6 +143,8 @@ window.CONVOY_NET = (function () {
       while (code.length < 6) code += LETTERS[Math.floor(Math.random() * LETTERS.length)];
       peer = new window.Peer(PREFIX + code, options({ token: token })); // The token is how the service knows it's us coming back.
       var up = false, own = peer;
+      // Friends are waiting on a code we already have, so give a busy service a few chances before changing it.
+      function shaky() { if (mine !== live || up) return; if (!back || ++tries > 6) { stuck(); return; } clearTimeout(slow); own.destroy(); setTimeout(function () { if (mine === live) open(mine); }, 2000); }
       // If our server isn't working, start again on the public service, with a new code.
       function stuck() { clearTimeout(slow); if (mine !== live || up) return; if (!place.ours) { call('lost', 'service'); return; } own.destroy(); was = null; SERVER.meet('', true).then(function (p) { if (mine !== live) return; place = p; open(mine); }); }
       var slow = setTimeout(stuck, place.ours ? 6000 : 15000);
@@ -153,7 +155,7 @@ window.CONVOY_NET = (function () {
         if (mine !== live || own !== peer) return;
         // The service may take a moment to notice that our last page has gone. Friends are waiting on this code, so don't give it up at once.
         if (e.type === 'unavailable-id' && !up) { clearTimeout(slow); own.destroy(); if (back && ++tries < 6) setTimeout(function () { if (mine === live) open(mine); }, 1000); else { was = null; open(mine); } return; }
-        if (!up) stuck();
+        if (!up) shaky();
       });
     });
   }
@@ -163,7 +165,7 @@ window.CONVOY_NET = (function () {
     hosting = false;
     begin(handlers, clean(text), function (mine) {
       code = clean(text);
-      var c = null, up = false, blocked = 0, since = Date.now(), timer = setTimeout(function () { fail('service'); }, 20000), own = peer = new window.Peer(options());
+      var c = null, up = false, blocked = 0, since = Date.now(), timer = setTimeout(function () { fail('service'); }, 20000), own, tries = 0;
       function over() { return mine !== live || joined; }
       function fail(why) { clearTimeout(timer); if (over()) return; var tell = on.lost; shut(); if (tell) tell(why); }
       function again(wait) { clearTimeout(timer); if (!over()) timer = setTimeout(attempt, wait); }
@@ -182,13 +184,17 @@ window.CONVOY_NET = (function () {
         timer = setTimeout(function () { var pc = now.peerConnection; if (pc && pc.remoteDescription) timer = setTimeout(miss, 12000); else absent(); }, 3000);
       }
       function absent() { if (over()) return; drop(); if (Date.now() - since > PATIENCE) fail('nobody'); else { call('missing'); again(700); } }
-      own.on('open', function () { if (over()) return; up = true; again(0); });
-      own.on('error', function (e) {
-        if (over()) return;
-        if (!up) fail('service');
-        else if (e.type === 'peer-unavailable') { absent(); again(2500); }
-        else again(2500);
-      });
+      (function dial() {
+        var line = own = peer = new window.Peer(options());
+        line.on('open', function () { if (over() || line !== own) return; up = true; again(0); });
+        line.on('error', function (e) {
+          if (over() || line !== own) return;
+          // The service may only be busy, so ask a few times before giving up.
+          if (!up) { if (++tries > 6) { fail('service'); return; } own = null; line.destroy(); setTimeout(function () { if (!over()) dial(); }, 2000); }
+          else if (e.type === 'peer-unavailable') { absent(); again(2500); }
+          else again(2500);
+        });
+      })();
     });
   }
   // A phone drops the line to the service while its page is in the background. Friends can't join until it's back.
