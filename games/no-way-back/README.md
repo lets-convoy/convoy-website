@@ -10,6 +10,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 
 - `sim.js`: the rules, with no drawing in them. Rivals and the crumbling road are the tables at the top
 - `stages.js`: the stages, and the circuits they make up
+- `campaign.js`: the campaign's 20 stages, and the legs they're in
 - `daily.js`: makes Today's race from the date
 - `draw.js`: the view from the seat, the mirror, falling slabs, dust, snow and ash
 - `crew.js`: what's sent when people race online, and how what arrives is checked
@@ -77,7 +78,7 @@ There is no chance in the rules. The same driving always gives the same race.
 | Granite and Sand | Medano Creek, Rubicon Springs, Dusy Ershim | Real trails: creek and sand by the dunes, a climb in fog, and the Sierra at night |
 | The Scenic Route | Sunday Drive, Left at the Fork, The Short Cut | It has a secret. See below |
 
-Canyon Country, The San Juans, Snow Line, and Granite and Sand follow the real trails, bend for bend, from public survey maps. [`track-credits.md`](../../track-credits.md) says where they come from and what we changed. Their `id`s end in `-trail`. The older stages that used those names were made up, and have new names but the same `id`s and score tables.
+Canyon Country, The San Juans, Snow Line, and Granite and Sand follow the real trails, bend for bend, from public survey maps. [`track-credits.md`](../../track-credits.md) says where they come from and what we changed. Their `id`s end in `-trail`, and the campaign's start with `camp-`. The older stages that used those names were made up, and have new names but the same `id`s and score tables.
 
 A stage is a list of straights `S` and bends `B` in `stages.js`. `assets/3d/road.js` explains what a piece can have: its ground, width, bridge, gap, walls or drops. Its `look` is one of the landscapes in `assets/3d/land.js`. Saved bests and score tables go by a stage's `id`, so never change one, or the road of a stage that's live. `sharp: 2` makes crests that trucks fly off.
 
@@ -90,6 +91,30 @@ It looks like the dullest circuit in the game, and it has to stay that way until
 - **The river.** The Short Cut finishes on a steep hill with a river at the bottom, and everybody drives into it. The time stops at the arch, before the water
 
 They come in the same order on every stage: tree, cabin, washing. `gag` in `stages.js` puts one in the middle of a road piece, and `outing` keeps falls and rocks well away from it. `race.js` checks that.
+
+## The campaign
+
+Twenty stages in five legs, from easy to nearly unfair. Seventeen follow new stretches of real trails, and three borrow a road from another circuit, in worse shape. The order is ours: roughly how hard drivers say each trail is, then how hard the scripted players find it.
+
+| Leg | Grade | Stages |
+| --- | --- | --- |
+| Shakedown | Easy | Cottonwood Creek, Slate River, Grandpa’s Staircase, Medano Creek |
+| Back Roads | Moderate | Ophir Pass, Hagerman Pass, Long Canyon, Fins and Things |
+| Low Range | Hard | Engineer Pass, Elephant Hill, Rubicon, Poison Spider Mesa |
+| Thin Air | Severe | Imogene Pass, Red Cone, Dusy Ershim, Black Bear Pass |
+| No Way Back | Extreme | Crater Rim, Imogene Pass in a blizzard, Dusy Ershim by night, Black Bear Pass |
+
+- Each stage is a race of its own. Getting home in any place opens the next one
+- It's for one person, and it has no high score tables yet. Your best place and time on each are saved
+- The road itself is worn. `faces` in `campaign.js` says where and how. `FACES` in `../../assets/3d/drive.js` says what it does to a truck, and the Pickup minds it least
+
+| Surface | Where | What it does |
+| --- | --- | --- |
+| Cracked | Old, dry roads | Potholes to steer round |
+| Washboard | Graded dirt and sand | The truck skates in bends |
+| Ruts | Mud and soft ground | Slower, and less grip |
+| Stones | Passes and scree | Slower, less grip, and a rough ride |
+| Ledges | Bare rock | Steps to climb or drop off |
 
 ## Today's race
 
@@ -117,7 +142,7 @@ Pick any vehicle in any of eight colors. Rivals drive the others, and never shar
 | Cruiser | Boosts for longest | Light, so others shove it about |
 | Van | Heavy, and barges others aside | Slow to pick up speed |
 
-`drive.js` checks that none is more than 4.5% quicker than another over a stage, or 5.5% where hills are steep.
+`drive.js` checks that none is more than 4.5% quicker than another over a stage, or 5.5% where hills are steep. A stage that fails is raced twice more with slightly different starts, because one bump in the pack can decide a race.
 
 ## Racing online
 
@@ -152,9 +177,11 @@ Speeds are in mph, and distances in feet and miles. The Units button on the star
 
 ## Tests
 
-`drive.js` is plain Node. The rest need Playwright.
+`drive.js` and `campaign.js` are plain Node. The rest need Playwright.
 
 - `drive.js`: checks every road, then races it with good, average, clumsy and lazy players. Run it after any change to `sim.js`, `stages.js` or `assets/3d/`. `STAGE=elephant` runs one stage, which is much quicker. `STAGE=mountains` checks only the rivers, jumps and hills: that everyone can cross them, and that they matter
+- `campaign.js`: the same checks for the campaign, and that it gets harder from leg to leg. `campaign.js poison` runs one stage and `campaign.js 3` one leg. All of it takes several minutes. `race.js` is what this and `drive.js` run on
+- `campaign-screens.js`: the campaign on the real page: opening stages, losing, the end, blocked storage, all 20 stages and every size
 - `same.js`: prints one line for each stage from a scripted race. If a line changes, so has the stage, and its high scores are no longer fair
 - `play.js`: plays a circuit on the real page at seven sizes, with keys and touches, and then every circuit from start to finish
 - `online.js`: four devices race a whole circuit over real connections, with a slow phone, lost messages, nonsense, and people leaving, coming back and joining late. Add `DELAY=150` for a slow network. `online-lib.js` is what it runs on

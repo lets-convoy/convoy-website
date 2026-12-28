@@ -11,24 +11,28 @@ window.CONVOY_ROAD = (function () {
   //   on: what the ground is. half: 1 or -1, only on the right or left half. bridge: a wooden one, over a gorge
   //   flow: metres a second a river pushes sideways, right is +. 'river' ground is deep on its `half`, and shallow on the other
   //   gap: no road at all here. lip: a ramp that keeps its slope to the very end, to jump from. `JUMP` makes both
+  // A stage's `faces` say how worn the surface is, as [from, to, one of FACES in drive.js], in shares of the way from start to finish. `face` is for all the rest.
+  //     'ledges' has steps in it, `step` metres high (the stage's), going the way the hill does. Trucks drop off them, or climb over
   // A stage's own `after` replaces the plain road past the finish. Its pieces have to add up to AFTER metres.
   function build(stage) {
     var pieces = [[LEAD, 0, 0]].concat(stage.road, stage.after || [[AFTER, 0, 0, { drop: 0, wall: 0 }]]), len = 0, wide = 5, drop = 0, wall = 0;
     pieces.forEach(function (p) { len += p[0]; });
     var n = Math.ceil(len / DS) + 1, a = function () { return new Float32Array(n); };
-    var r = { n: n, ds: DS, len: len, start: LEAD, finish: len - AFTER, x: a(), y: a(), z: a(), th: a(), k: a(), g: a(), w: a(), drop: a(), wall: a(), bridge: a(), half: a(), flow: a(), gap: a(), haul: stage.haul || 0, on: new Array(n), base: stage.on || 'gravel' };
+    var r = { n: n, ds: DS, len: len, start: LEAD, finish: len - AFTER, x: a(), y: a(), z: a(), th: a(), k: a(), g: a(), w: a(), drop: a(), wall: a(), bridge: a(), half: a(), flow: a(), gap: a(), haul: stage.haul || 0, on: new Array(n), face: new Array(n), step: new Int8Array(n), steps: [], base: stage.on || 'gravel' };
     var i = 0, from = 0, grade = a(), raw = [];
     pieces.forEach(function (p) {
       var o = p[3] || {}; if (o.wide) wide = o.wide; if (o.drop != null) drop = o.drop; if (o.wall != null) wall = o.wall;
       for (; i < n && i * DS < from + p[0] + (p === pieces[pieces.length - 1] ? 9 : 0); i++) {
         var t = (i * DS - from) / p[0], ramp = Math.min(1, t * 4, (1 - t) * 4); // bends ease in and out, over a quarter of the piece each
         r.k[i] = (p[1] || 0) * Math.PI / 180 / (p[0] * 0.75) * Math.max(0, ramp); grade[i] = (p[2] || 0) / p[0];
-        r.w[i] = wide; r.drop[i] = o.bridge ? 2 : drop; r.wall[i] = o.bridge ? 0 : wall; r.bridge[i] = o.bridge ? 1 : 0; r.half[i] = o.half || 0; r.flow[i] = o.flow || 0; r.gap[i] = o.gap ? 1 : 0; if (o.lip || o.gap) raw.push([i, o.gap && !r.gap[i - 1] ? grade[i - 1] : grade[i], o.lip && t < 0.5]); r.on[i] = o.on || (o.bridge ? 'wood' : r.base);
+        r.w[i] = wide; r.drop[i] = o.bridge ? 2 : drop; r.wall[i] = o.bridge ? 0 : wall; r.bridge[i] = o.bridge ? 1 : 0; r.half[i] = o.half || 0; r.flow[i] = o.flow || 0; r.gap[i] = o.gap ? 1 : 0; if (o.lip || o.gap) raw.push([i, o.gap && !r.gap[i - 1] ? grade[i - 1] : grade[i], o.lip && t < 0.5]); r.on[i] = o.on || (o.bridge ? 'wood' : r.base); r.face[i] = !stage.face || !plain(r, i) || p === pieces[0] ? '' : stage.face || '';
       }
       from += p[0];
     });
     // Widths and slopes change gradually, or the road would have steps in it.
     r.g = smooth(grade, stage.sharp || 5); r.w = smooth(r.w, 6); raw.forEach(function (e) { if (!e[2]) r.g[e[0]] = e[1]; });
+    if (stage.faces) for (i = 0; i < n; i++) { var share = (i * DS - r.start) / (r.finish - r.start), worn = stage.faces.filter(function (f) { return share >= f[0] && share < f[1]; })[0]; if (worn && plain(r, i)) r.face[i] = worn[2]; }
+    ledges(r, stage.step || 0.35);
     for (i = 1; i < n; i++) {
       r.th[i] = r.th[i - 1] + (r.k[i - 1] + r.k[i]) / 2 * DS; var th = (r.th[i] + r.th[i - 1]) / 2;
       r.x[i] = r.x[i - 1] + Math.sin(th) * DS; r.z[i] = r.z[i - 1] - Math.cos(th) * DS; r.y[i] = r.y[i - 1] + (r.g[i - 1] + r.g[i]) / 2 * DS;
@@ -43,6 +47,7 @@ window.CONVOY_ROAD = (function () {
     function near(s) { return Math.max(0, Math.min(n - 1, Math.floor(s / DS))); }
     // Where only half the road is mud or sand, x says which half you're on
     r.ground = function (s, x) { var i = near(s); if (r.on[i] === 'river') return r.half[i] && (x || 0) * r.half[i] < 0.2 ? 'water' : 'deep'; return r.half[i] && (x || 0) * r.half[i] < r.w[i] * 0.2 ? r.base : r.on[i]; };
+    r.worn = function (s) { return r.face[near(s)] || ''; };
     r.walled = function (s) { return r.wall[near(s)]; }; r.over = function (s) { return r.bridge[near(s)]; };
     r.edge = function (s) { return r.drop[near(s)]; };
     // The hole in the road at s, if there is one
@@ -50,6 +55,21 @@ window.CONVOY_ROAD = (function () {
     r.missing = function (s) { for (var i = 0; i < r.gaps.length; i++) if (s >= r.gaps[i].s && s < r.gaps[i].to) return r.gaps[i]; return null; };
     r.bends = bends(r);
     return r;
+  }
+  // Only bare, hard ground wears. Not bridges, water or deep mud, and never near a jump
+  function plain(r, i) {
+    for (var j = Math.max(0, i - 26); j < Math.min(r.n, i + 14); j++) if (r.gap[j]) return false;
+    return !r.bridge[i] && !/^(water|river|ice|mud|powder)$/.test(r.on[i]);
+  }
+  // Steps in the rock: the road eases one way for a dozen or so points, then makes it up all at once. They're kept out of tight bends, where a truck in the air can't steer
+  function ledges(r, high) {
+    var last = 0, n = 0, i;
+    for (i = 1; i < r.n - 1; i++) {
+      if (r.face[i] !== 'ledges') { last = i; continue; }
+      var gap = [13, 17, 11, 15][n % 4]; if (i - last < gap || r.face[i + 1] !== 'ledges' || Math.abs(r.k[i]) > 0.012 || Math.abs(r.k[Math.min(r.n - 1, i + 5)]) > 0.02) continue;
+      var way = r.g[i] > 0.02 ? 1 : -1, h = high * [1, 0.7, 0.9][n % 3], rise = h / ((i - last - 1) * DS);
+      for (var j = last + 1; j < i; j++) r.g[j] -= way * rise; r.g[i] += way * h / DS; r.steps.push({ s: i * DS, way: way, h: h }); r.step[i] = way; last = i; n++;
+    }
   }
   function smooth(a, reach) {
     var n = a.length, out = new Float32Array(n);

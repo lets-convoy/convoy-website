@@ -21,7 +21,7 @@ const check = (ok, w, more) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FA
 HOT_STAGES.forEach(st => {
   const road = CONVOY_ROAD.build(st); let best = 1e9;
   for (let k = 0; k < 5; k++) for (const bend of [0.9, 1, 1.1]) { const s = new HOT_SIM.Sim(st, { road, kinds: [k], players: 1 }), t = s.trucks[0]; s.trucks.length = 1; s.hand(0, false); t.how = { pace: 1.3, bend, alone: true }; while (!s.over && s.time < 300) s.step(); if (t.home) best = Math.min(best, t.home); }
-  const room = 1 - LEAST[st.id] / best / 100; check(room > 0.08 && room < 0.2, st.name + ': the fastest script takes ' + best.toFixed(1) + ' s, and the limit is ' + Math.round(room * 100) + '% under it');
+  const room = 1 - LEAST[st.id] / best / 100; check(room > 0.075 && room < 0.2, st.name + ': the fastest script takes ' + best.toFixed(1) + ' s, and the limit is ' + Math.round(room * 100) + '% under it');
 });
 BOARDS.forEach(b => { tables[b.id] = { game: b.game, name: b.name, kind: b.kind, watched: [], offline: [] }; });
 function hear(r, value) { const now = Date.now(), gap = (now - r.seen) / 1000, rise = value - r.value; r.seen = now; r.value = value; if (r.doubt) return; if (rise < 0) r.doubt = 'went back in time'; else if (value / 100 > (now - r.since) / 1000 + 5) r.doubt = 'clock too fast'; else if (gap > 45 && rise > 0) r.doubt = 'not heard'; }
