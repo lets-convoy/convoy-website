@@ -480,7 +480,7 @@
   });
   map = SIM.MAPS.hasOwnProperty(load('map')) ? load('map') : 'ophir';
   if (window.CONVOY_ROOM) room = window.CONVOY_ROOM({
-    game: 'rockfall', name: 'Rockfall', version: 6, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
+    game: 'rockfall', name: 'Rockfall', version: 7, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
     show: function (v) { if (v.part === 'lobby' || v.part === 'choose' || v.title) { if (state === 'preview' || state === 'playing' || state === 'paused') stats('end', 'left'); if (!room.hosting || v.part === 'lobby') net = null; lobby(v); } },
     message: hear, took: function (n) { if (net && net.scores[n]) { if (n > net.turn) net.scores[n].done = false; net.heard[n] = 0; } }, left: gone, away: function () {},
     hostAway: function () { say('The host’s page is in the background', 4); },
