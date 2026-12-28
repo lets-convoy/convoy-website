@@ -11,7 +11,7 @@ window.HOT_DRAW = (function () {
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   function create(canvas, how) {
-    var R = GL.create(canvas, how && how.keep), land = null, road = null, stage = null, W = 1, H = 1, ratio = 1, puffs = [], looks = [], at = {}, models = {}, needle = null, faces = null, arch = null, extra = [], herd = null;
+    var R = GL.create(canvas, how && how.keep), land = null, road = null, stage = null, W = 1, H = 1, ratio = 1, puffs = [], looks = [], at = {}, models = {}, needle = null, faces = null, arch = null, extra = [], herd = null, risks = null;
     // The poster look: colors that meet in clean steps, crisp shadows, and truck finishes once their picture has loaded
     if (R && !(how && how.flat)) GL.load(R, window.matchMedia('(hover: none) and (pointer: coarse)').matches ? 1024 : 2048);
     if (!R) return null;
@@ -22,6 +22,7 @@ window.HOT_DRAW = (function () {
     function timber(mesh) { if (!mesh.ready) { mesh.stuff = {}; ['#6B4A25', '#5A4630', '#8A6238', '#9C7347'].forEach(function (h) { mesh.stuff[h] = GL.STUFF.planks; }); } return solid(mesh); }
 
     function build(st, rd) {
+      if (risks) risks.meshes().forEach(function (m) { R.free(m); }); risks = null;
       if (land) { land.items.concat(land.foam, land.wet).forEach(function (i) { R.free(i.mesh); }); Object.keys(land.slabs).forEach(function (k) { R.free(land.slabs[k].mesh); R.free(land.slabs[k].pit); }); Object.keys(land.shards).forEach(function (k) { land.shards[k].forEach(function (p) { R.free(p.mesh); }); }); Object.keys(land.holes).forEach(function (k) { R.free(land.holes[k].lid); R.free(land.holes[k].walls); }); } // Six stages of hills would fill a phone
       stage = st; road = rd; land = LAND.build(st, rd, MODELS, { poster: R.dressed() }); country++; herd = window.HOT_ELK.herd(rd, land, MODELS); Object.keys(MODELS.elk()).forEach(function (k) { var m = MODELS.elk()[k]; if (m.v) solid(m); }); puffs = []; looks = []; tracks.clear(); R.night(!!land.look.night); R.edge(land.look.edge); R.shines(land.look.haze, land.look.edge);
       faces = faces || { heat: solid(MODELS.gauge()), mph: solid(MODELS.gauge(10)), kmh: solid(MODELS.gauge(8)), lamp: solid(MODELS.lamp()) };
@@ -30,6 +31,7 @@ window.HOT_DRAW = (function () {
       [[-14, 'tent'], [-11.5, 'campfire'], [15, 'tent'], [-19, 'cabin']].forEach(function (c, i) { extra.push(place((c[1] === 'cabin' ? timber : solid)(MODELS.thing(c[1])), rd.finish + (st.after ? 117 + i * 5 : 30 + i * 12), c[0], c[0] < 0 ? 1.2 : -1.2)); });
       rd.gaps.forEach(function (g) { [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), g.s - 2, side * (rd.get('w', g.s) + 0.5), 0); f.s = g.s - 2; extra.push(f); }); }); // Flags where the road ends in the air
       built(st, rd); crowd(st, rd);
+      risks = window.HOT_HAZARDS && window.HOT_HAZARDS.build(st, rd, land, { solid: solid, puff: puff }); if (risks) extra = extra.concat(risks.still);
     }
     // People who came to watch, and what they brought. They're only for looks: they stand well off the road, and only where there's room.
     // The same stage always has the same crowd. The Scenic Route has none, since nothing there may look like a race
@@ -122,7 +124,7 @@ window.HOT_DRAW = (function () {
       });
     }
     function tick(s, dt, calm) {
-      if (!land) return; falling(s, dt); elk(s, dt);
+      if (!land) return; falling(s, dt); elk(s, dt); if (risks) risks.tick(s, dt);
       s.trucks.forEach(function (t) {
         var l = look(t.i); track(s, t, l); l.drift += dt * 1.7; if (t.out) l.sunk = Math.min(3, l.sunk + dt); var g = t.ground, rough = g === 'rough' ? 1 : g === 'scree' ? 0.75 : g === 'mud' || g === 'deep' ? 0.6 : g === 'gravel' ? 0.32 : 0.18, k = Math.min(1, t.v / 22), worn = SIM.FACES[road.worn(t.s)]; if (worn && Math.abs(t.x) < road.get('w', t.s)) rough += worn.shake; l.wheel += t.v * dt / 0.4;
         l.bob = t.air > 0 ? 0 : (Math.sin(t.s * 0.9) * 0.6 + Math.sin(t.s * 2.3 + t.i) * 0.4) * 0.05 * (rough + clamp(1 - (t.s - s.front) / 70, 0, 1) * 0.8) * k; l.dip = Math.max(0, l.dip - dt * 3);
@@ -311,6 +313,7 @@ window.HOT_DRAW = (function () {
         list.push({ mesh: solid(g.left ? lefty() : MODELS.thing(g.what === 'utv' ? ['utv', 'utvred', 'utvblue'][g.i % 3] : g.what)), at: narrow ? M.mul(M.pose(x, y, z, yaw, pitch, roll), scale(0.6)) : M.pose(x, y, z, yaw, pitch, roll) });
       });
       land.foam.forEach(function (f) { if (f.from > s.front && shows(c, f.x, f.y, f.z, f.r)) { var o = ((time * f.flow) % 12 + 12) % 12; list.push({ mesh: f.mesh, line: false, at: M.pose(f.c * o, 0, f.s * o, 0, 0, 0) }); } });
+      if (risks) risks.list(s, time, o.calm, list, function (x, z, r) { return shows(c, x, c.eye[1], z, r); }, c.eye);
       extra.forEach(function (e) { if ((e.s == null || e.s > s.front) && shows(c, e.x, 0, e.z, e.r + 6)) { if (e.hop != null) e.at[13] = e.y + (o.calm ? 0 : Math.abs(Math.sin(time * 5 + e.hop * 1.7)) * 0.16); list.push(e); } });
       return list;
     }
@@ -366,7 +369,7 @@ window.HOT_DRAW = (function () {
       R.pressed(list, c);
     }
     function scene(s, c, mine, o, who) {
-      R.flat(land.sky, c.turn);
+      R.flat(land.sky, c.turn); if (risks && risks.pose(s)) country++; // A tower that has come down throws its shadow somewhere else
       var ground = [], put = [], under = { falls: [], inside: [] }, n = land.items.length;
       for (var i = 0; i < n; i++) { var t = land.items[i]; if (o.small && t.line && Math.hypot(t.x - c.eye[0], t.z - c.eye[2]) > c.far * 0.5 || t.small && Math.hypot(t.x - c.eye[0], t.z - c.eye[2]) > 150 || !shows(c, t.x, c.eye[1], t.z, t.r)) continue; if (t.road) pave(s, t, ground, under, who); else if (t.crack == null || t.crack > s.front && cracking(s, t.crack, who)) (t.line ? put : ground).push(t); }
       // Near things first, so far ones hidden behind them cost nothing

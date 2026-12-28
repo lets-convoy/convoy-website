@@ -10,6 +10,10 @@
 //   haul: how hard hills pull. 0 is gentle, and 1.9 makes a steep climb a fight and the way down a handful. JUMP(gap) is a ramp, a gap and a landing
 //   `more` makes a stage whose rocks, logs, elk and falls are laid out for it, clear of bends, crests, rivers and jumps:
 //     fallen: how many falls. litter: what lies on the road. elk: how many. sharp: see road.js. bare: places in metres to keep clear
+//   traps: [metres, 'ice' or 'tower', side]: ice that cracks under the first truck over that half, or a mine tower that falls across it. See TRAPS in sim.js
+//   forks: [metres, length, where the island's middle is, half its width, short side]: an island parts the road. The road there must be extra wide
+//   track: true for a line of packed snow or sand down the road, quicker than the loose stuff beside it. dusty: true if you can't see behind another truck
+//   flags: true to mark which side holds where a fall is hidden by a crest
 //   crumble: metres a second the road breaks up at, behind everyone. A stage without falls isn't ready to race yet, so it's left out
 //   after: road pieces past the finish, instead of plain road
 //   keen: 1 where drivers boost out of bends and up hills too, for trails with few straights
@@ -322,13 +326,13 @@ window.HOT_STAGES = (function () {
     S(140,4,{wide:6}), B(70,-60,4), S(120,14), FORK(80,85,6), S(110,-4,{wide:6,drop:0}), B(50,-85,-4), S(110,-18), B(60,60,-2), S(24,0,{on:'water'}), S(80,6), FORK(85,-85,8), S(120,16,{wide:6,drop:0}),
     B(45,80,4), S(100,2), B(70,-55,-4), S(110,-20), FORK(75,90,-6), S(130,-4,{wide:6,drop:0}), B(55,-75,-4), S(110,-10), B(80,50,0), S(140,0)
   ]);
-  wild('mydust', 'Eat My Dust', 'You will. Unless you’re in front.', 'badlands', { on: 'sand', dusty: true, track: true, flags: true, bare: [365, 1785, 2405], calm: 0.9, crumble: 14.5, litter: ['rock'], fallen: 5, sharp: 3 }, [
+  wild('mydust', 'Eat My Dust', 'You will. Unless you’re in front.', 'badlands', { on: 'sand', dusty: true, track: true, flags: true, falls: [[880, 1]], bare: [365, 1785, 2405], calm: 0.9, crumble: 14.5, litter: ['rock'], fallen: 4, sharp: 3 }, [
     S(140,2,{wide:7}), B(90,55,2), S(60,12), S(70,-12), S(100,0), B(36,-95,2), S(140,4,{trap:['tower',1]}), B(60,60,4), S(60,14), S(80,-14), FORK(80,-85,4), S(120,2,{wide:7,drop:0}), B(34,95,4), S(110,20),
     B(38,-85,-2), S(110,-20), S(60,13), S(70,-13), B(36,95,0), S(150,2,{trap:['tower',-1]}), B(60,-70,0), S(110,4), S(60,12), S(80,-12), S(150,0)
   ]);
 
   // ---------- Thin Ice: late winter, early spring, and nobody quite sure which ----------
-  wild('secondgear', 'Second Gear Snowfield', 'Somebody packed a track down. Stay on it.', 'powder', { on: 'powder', track: true, flags: true, bare: [285, 565, 1725, 1765], calm: 0.84, crumble: 13, litter: ['log', 'rock'], fallen: 4, elk: 1 }, [
+  wild('secondgear', 'Second Gear Snowfield', 'Somebody packed a track down. Stay on it.', 'powder', { on: 'powder', track: true, flags: true, falls: [[1056, 1]], bare: [285, 565, 1725, 1765], calm: 0.84, crumble: 13, litter: ['log', 'rock'], fallen: 3, elk: 1 }, [
     S(140,6,{wide:6.5}), B(80,60,6), S(110,20,{on:'snow'}), B(50,-80,6), S(60,12), S(80,-10), B(70,65,0), S(120,14,{on:'snow'}), B(40,-95,8,{drop:1}), S(110,24,{drop:0}), S(80,0), B(90,50,-4), S(110,-22,{on:'snow'}),
     B(45,-85,-6,{drop:1}), S(110,-24,{drop:0,on:'snow'}), B(60,70,-4), S(60,12), S(80,-16), B(70,-60,-2), S(120,-14,{on:'snow'}), B(50,85,-4), S(100,-8), B(90,-50,0), S(140,0)
   ]);
@@ -336,7 +340,7 @@ window.HOT_STAGES = (function () {
     S(130,-4,{wide:6}), B(60,65,-6), S(100,-18), B(60,-60,-4), S(60,-2), S(110,0,{on:'ice',wide:9,trap:['ice',1]}), B(130,-50,0,{on:'ice'}), S(120,0,{on:'ice',trap:['ice',-1]}), B(130,55,0,{on:'ice'}), S(120,0,{on:'ice',trap:['ice',1]}), S(60,5,{wide:6}), B(45,-85,8), S(110,24),
     B(50,85,4), S(110,4), B(60,-65,-6), S(110,-26), B(60,60,-4), S(60,-2), S(120,0,{on:'ice',wide:9,trap:['ice',-1]}), B(130,-50,0,{on:'ice'}), S(130,0,{on:'ice',trap:['ice',1]}), S(70,6,{wide:6}), B(80,50,2), S(140,0)
   ]);
-  wild('breakup', 'Breakup Season', 'The ice is going out. So is everything else.', 'snow', { on: 'snow', track: true, flags: true, bare: [1130, 1180, 1220], calm: 0.9, crumble: 13.5, litter: ['rock', 'log'], fallen: 4 }, [
+  wild('breakup', 'Breakup Season', 'The ice is going out. So is everything else.', 'snow', { on: 'snow', track: true, flags: true, falls: [[1904, -1]], bare: [1130, 1180, 1220], calm: 0.9, crumble: 13.5, litter: ['rock', 'log'], fallen: 3 }, [
     S(140,6,{wide:6}), B(60,-70,6), S(110,22), FORK(85,85,6), S(110,-6,{wide:6,drop:0}), B(50,-85,-6), S(120,-26), B(70,55,-2), S(50,-2), S(120,0,{on:'ice',wide:9,trap:['ice',-1]}), B(130,50,0,{on:'ice'}), S(120,0,{on:'ice',trap:['ice',1]}), S(60,4,{wide:6}),
     S(140,8,{trap:['tower',1]}), B(45,-90,8,{drop:1}), S(110,24,{drop:0}), B(60,70,2), S(110,-20), FORK(85,-85,-6), S(110,-8,{wide:6,drop:0}), B(60,60,-2), R(50,1,1.8), S(60,4), B(80,-50,0), S(140,0)
   ]);

@@ -160,7 +160,9 @@
     water: '<path d="M5 15q5-6 10 0t10 0 10 0M5 26q5-6 10 0t10 0 10 0" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/>', river: '<path d="M4 11q5-6 10 0t10 0 10 0M4 21q5-6 10 0t10 0 10 0M4 31q5-6 10 0t10 0 10 0" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/>', jump: '<path d="M3 34 17 22V34ZM29 34V26H38V34Z" fill="currentColor"/><path d="M14 13Q24 3 34 16M35 7v10H25" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
     bigtree: '<path d="M16 37V25H24V37M20 3a10 10 0 0 1 9 14 7 7 0 0 1-5 8H16a7 7 0 0 1-5-8A10 10 0 0 1 20 3Z" fill="currentColor"/>', drivethru: '<path d="M2 20 20 5 38 20H34V36H26V23H14V36H6V20Z" fill="currentColor"/>', washing: '<path d="M6 8H34L36 32H24L20 20 16 32H4Z" fill="currentColor"/>',
     up: '<path d="M4 34H36V8Z" fill="currentColor"/>', down: '<path d="M4 34H36L4 8Z" fill="currentColor"/>', scree: '<path d="M4 33l4-9 8-1 4 10ZM22 33l3-12 9 1 3 11ZM13 18l4-9 8 1 2 8Z" fill="currentColor"/>', stuck: '<path d="M4 20H36M12 11 4 20l8 9M28 11l8 9-8 9" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
-    mud: '<path d="M4 30q3-10 11-9 3-8 11-4 9 1 10 13Z" fill="currentColor"/>', ice: '<path d="M20 5v30M7 12l26 16M33 12 7 28" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>', crest: '<path d="M4 31Q14 31 20 14 26 31 36 31" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>'
+    mud: '<path d="M4 30q3-10 11-9 3-8 11-4 9 1 10 13Z" fill="currentColor"/>', ice: '<path d="M20 5v30M7 12l26 16M33 12 7 28" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>', crest: '<path d="M4 31Q14 31 20 14 26 31 36 31" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
+    tower: '<path d="M6 36 27 7M17 37 34 14M10 30l12 2M16 21l11 3" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="31" cy="9" r="6" fill="currentColor"/>', thin: '<path d="M3 24H15L20 31 26 24H37" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 4V15M12 10l5 6M28 10l-5 6" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
+    forkleft: '<path d="M20 37V26Q20 17 10 14M20 26Q20 13 31 6M9 21 7 13l8-3" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>', forkright: '<path d="M20 37V26Q20 17 30 14M20 26Q20 13 9 6M31 21l2-8-8-3" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>'
   };
   function sign(k) { return '<svg viewBox="0 0 40 40" aria-hidden="true">' + SIGNS[k] + '</svg>'; }
 
@@ -175,6 +177,8 @@
     // Hills steep enough to change how you drive
     if (r.haul) for (i = Math.round(r.start / r.ds); i * r.ds < r.finish - 60; i++) { var g = r.g[i], way = g > 0.24 ? 1 : g < -0.24 ? -1 : 0, n = i; if (!way) continue; while (r.g[n] * way > 0.2) n++; if (n - i > 22) list.push({ s: i * r.ds, to: i * r.ds + 8, hill: way, words: way > 0 ? 'Steep climb' : 'Steep way down', icon: sign(way > 0 ? 'up' : 'down') }); i = n; }
     sim.falls.forEach(function (f) { list.push({ s: f.s, to: f.to, fall: true, i: f.i, words: 'Road’s going, keep ' + (f.side > 0 ? 'left' : 'right'), icon: sign('fall') }); });
+    sim.traps.forEach(function (f) { var side = f.side > 0 ? 'left' : 'right'; list.push(f.what === 'ice' ? { s: f.s, to: f.to, thin: true, words: 'Thin ice, keep ' + side, icon: sign('thin') } : { s: f.s, to: f.to, trap: f.i, words: 'Tower coming down, keep ' + side, icon: sign('tower') }); });
+    sim.forks.forEach(function (f) { var side = f.short > 0 ? 'right' : 'left'; list.push({ s: f.s, to: f.s + 6, fork: true, words: 'Road splits, ' + side + ' is shorter', icon: sign('fork' + side) }); });
     sim.big.forEach(function (o) { list.push({ s: o.s - SIM.THINGS[o.what].deep / 2, to: o.s, big: o.what, words: CALLS[o.what], icon: sign(o.what) }); });
     if (sim.stage.after) list.push({ s: r.finish, to: r.finish + 14, big: 'river', words: CALLS.river, icon: sign('river') });
     sim.things.forEach(function (o) { if (SIM.THINGS[o.what].stop) list.push({ s: o.s, to: o.s + 2, thing: o, words: { rock: 'Rock', log: 'Log', elk: 'Elk! Honk' }[o.what] + (o.what === 'elk' ? '' : o.x < -0.8 ? ', keep right' : o.x > 0.8 ? ', keep left' : ''), icon: sign(o.what) }); });
@@ -244,7 +248,7 @@
       var hazard = null, way = null, reach = Math.max(70, t.v * 4.2), off = t.home || t.out || s.over || t.down > 0 || s.time < 0;
       for (var i = 0; !off && i < notes.length; i++) {
         var o = notes[i]; if (o.to < t.s || o.thing && o.thing.gone) continue;
-        if (o.bend) { if (!way && o.s - t.s < reach) way = o; } else if (o.fall) { if (t.saw[o.i] !== undefined && !(hazard && hazard.fall)) hazard = o; } else if (!hazard && o.s - t.s < (o.thing ? s.reach(t) : reach)) hazard = o;
+        if (o.bend) { if (!way && o.s - t.s < reach) way = o; } else if (o.fall) { if (t.saw[o.i] !== undefined && !(hazard && hazard.fall)) hazard = o; } else if (o.trap != null) { if (s.traps[o.trap].open && o.s - t.s < Math.max(120, reach)) hazard = hazard && hazard.fall ? hazard : o; } else if (!hazard && o.s - t.s < (o.thing ? s.reach(t) : reach)) hazard = o;
       }
       // Some things are worth shouting about
       if (!off) notes.forEach(function (o) { if (o.big && !(v.called || (v.called = [])).includes(o) && o.to > t.s && o.s - t.s < Math.max(75, t.v * (o.big === 'river' ? 4.6 : 3.4))) { v.called.push(o); if (o.big === 'river') { shout(o.words, 3.6, v.truck); if (tipFor > 0.2) tipFor = 0.2; } else { shout(o.words, 1.5, v.truck); tip('big-' + o.big); } } });
@@ -387,6 +391,8 @@
     up: ['Get a run at steep hills, and boost up them'], down: ['It runs away with you downhill. Brake early'],
     'big-bigtree': ['Mirrors in! Straight through the middle'], 'big-drivethru': ['In the front door and out the back. Wipe your feet'], 'big-washing': ['Low washing! Swing the wheel to shake off anything you catch', 'Low washing! Slide left and right to shake off anything you catch'],
     'worn-cracked': ['Potholes ahead. Steer round them'], 'worn-washboard': ['Washboard! Go easy on the wheel, it slides'], 'worn-ruts': ['Deep ruts slow you down and tug at the wheel'], 'worn-stones': ['Loose stones. Brake before the bends, not in them'], 'worn-ledges': ['Rock ledges. Hit them straight, and not flat out'],
+    thin: ['Dark ice is thin. It cracks as soon as anyone drives on it'], tower: ['That old tower’s coming down across the road. Go round the end of it'], fork: ['The orange arrow is shorter, but narrow and twisty'], track: ['The dark line is packed snow. It’s faster and grips better'], tracksand: ['The dark line is packed sand. It’s faster and grips better'],
+    dusty: ['Can’t see for dust? Pull out to one side'], flags: ['Flags on a crest show which side of the road is still there'],
     two: ['Left: W A S D, Space to boost. Right: arrows, Enter to boost']
   };
   function tip(name) { if (told[name]) return; told[name] = true; tips.push(name); if (tips.length > 3) tips.splice(1, 1); }
@@ -398,7 +404,7 @@
   function teach() {
     views.forEach(function (v) {
       var t = s.trucks[v.truck]; if (t.home || t.out) return; if (s.time > SIM.FRONT.wait + 1) tip('front'); if (!two && s.time > 12 && t.heat < 0.1 && t.v > 24 && !told.boosted) tip('boost'); if (t.push) told.boosted = true; if (t.tow && s.time > 18) tip('tow');
-      var worn = s.road.worn(t.s + t.v * 1.5); if (worn) tip('worn-' + worn); if (v.note && v.note.fall) tip('fall'); if (v.note && v.note.river) tip('river'); if (v.note && v.note.jump) tip('jump'); if (v.note && v.note.hill) tip(v.note.hill > 0 ? 'up' : 'down'); if (!told.utv && s.things.some(function (o) { return o.what === 'utv' && !o.gone && o.s > t.s && o.s - t.s < 160; })) { told.utv = true; say('utv'); } if (s.stage.after && s.road.finish - t.s < 300) { told.down = true; tips = []; } /* Nothing else to say on the way to the river */ if (v.note && v.note.thing && v.note.thing.what === 'elk') tip('elk');
+      var worn = s.road.worn(t.s + t.v * 1.5); if (worn) tip('worn-' + worn); if (v.note && v.note.thin) tip('thin'); if (v.note && v.note.trap != null) tip('tower'); if (v.note && v.note.fork) tip('fork'); if (s.time > 7 && s.stage.track) tip(s.stage.on === 'sand' ? 'tracksand' : 'track'); if (s.stage.dusty && s.trucks.some(function (o) { return o.s > t.s + 4 && o.s - t.s < 34 && !o.out; }) && s.time > 14) tip('dusty'); if (s.things.some(function (o) { return o.what === 'flag' && o.s > t.s && o.s - t.s < 80; })) tip('flags'); if (v.note && v.note.fall) tip('fall'); if (v.note && v.note.river) tip('river'); if (v.note && v.note.jump) tip('jump'); if (v.note && v.note.hill) tip(v.note.hill > 0 ? 'up' : 'down'); if (!told.utv && s.things.some(function (o) { return o.what === 'utv' && !o.gone && o.s > t.s && o.s - t.s < 160; })) { told.utv = true; say('utv'); } if (s.stage.after && s.road.finish - t.s < 300) { told.down = true; tips = []; } /* Nothing else to say on the way to the river */ if (v.note && v.note.thing && v.note.thing.what === 'elk') tip('elk');
     });
   }
 
@@ -439,11 +445,12 @@
       if (t === 'count') { SOUND.count(e.n); shout(e.n || 'Go!', e.n ? 0.95 : 0.8); }
       else if (t === 'through') { if (near(e.truck)) SOUND.smash(side(e.truck)); } else if (t === 'pants') { if (own) SOUND.flap(); }
       else if (t === 'splash') { if (near(e.truck)) SOUND.splash(side(e.truck)); if (own && s.trucks[e.truck].home) shout('Splash!', 2, e.truck); else if (own && s.trucks[e.truck].heat > 0.3) tip('water'); } else if (t === 'land') { if (own) SOUND.land(e.hard); }
-      else if (t === 'roll') { if (near(e.truck)) SOUND.tumble(side(e.truck)); if (own) tip(e.why === 'gap' ? 'short' : 'roll'); }
+      else if (t === 'roll') { if (near(e.truck)) SOUND.tumble(side(e.truck)); if (own) tip(e.why === 'gap' ? 'short' : e.why === 'ice' ? 'thin' : 'roll'); }
       else if (t === 'stuck') { if (near(e.truck)) SOUND.splash(side(e.truck)); if (own && !told.stuck && !s.trucks[e.truck].home) { told.stuck = true; say('stuck'); } } else if (t === 'rock') { if (own) SOUND.bump(0.35); } else if (t === 'free') { if (near(e.truck)) SOUND.splash(side(e.truck)); if (own && !s.trucks[e.truck].home) shout('Free!', 0.8, e.truck); }
       else if (t === 'knock') { if (own) SOUND.bump(0.6); } else if (t === 'kick') { if (own) { SOUND.kick(); shout('Boost!', 0.8, e.truck); } } else if (t === 'hot') { if (own) SOUND.hot(); } else if (t === 'boil') { if (own) { SOUND.boil(); tip('hot'); } } else if (t === 'cool') { if (own) SOUND.cool(); }
       else if (t === 'honk') { if (near(e.truck)) SOUND.honk(k.id, side(e.truck)); } else if (t === 'elk') SOUND.elk();
       else if (t === 'fall') { if (!own) return; var f = s.falls[e.fall], d = Math.min.apply(null, views.map(function (v) { return Math.abs(s.trucks[v.truck].s - f.s); })); SOUND.fall(1 - d / 260); }
+      else if (t === 'trap') { var p = s.traps[e.trap], far = Math.min.apply(null, views.map(function (v) { return Math.abs(s.trucks[v.truck].s - p.s); })); if (far < 200) { if (p.what === 'ice') SOUND.crack(1 - far / 200); else SOUND.creak(1 - far / 200); } }
       else if (t === 'home') { if (own) { SOUND.home(5 - e.n); shout(two ? NTH[e.n] : e.n === 1 ? 'First!' : NTH[e.n], 2.5, e.truck); if (e.n === 1) SOUND.best(); } }
       else if (t === 'out') { if (own) { SOUND.fall(1); SOUND.lost(); shout('Road’s gone!', 2.5, e.truck); tips = []; tipFor = 0; $('tip').hidden = true; } else if (!views.some(function (v) { return s.trucks[v.truck].out; })) say(named(e.truck) + ' went down with the road'); }
       else if (t === 'over') endIn = 0.8;
@@ -574,7 +581,7 @@
     net = { me: 0, next: NEXT }; two = false; line.start(players.map(function (p) { return !!p && !p.away; })); begin(order[0], { players: people, kinds: all.kinds, paints: all.paints, coats: all.coats });
   }
   room = window.CONVOY_ROOM({
-    game: 'no-way-back', name: 'No Way Back', version: 10, most: 5, box: $('room'), go: $('again'), colors: ['#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB'], place: 'truck', here: function () { SOUND.wake(); here(); },
+    game: 'no-way-back', name: 'No Way Back', version: 11, most: 5, box: $('room'), go: $('again'), colors: ['#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB', '#8FA3AB'], place: 'truck', here: function () { SOUND.wake(); here(); },
     show: lobby, look: look,
     // Everyone in the lobby sees the circuit the host has picked
     about: function () { return { n: round, day: CIRCUITS[round].date || '' }; },

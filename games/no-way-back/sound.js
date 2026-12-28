@@ -259,6 +259,9 @@ window.HOT_SOUND = (function () {
         play('metal2', 0.45, 0.85); play('thud1', 0.5, 0.65); play('rock1', 0.4, 0.8, 0.22); play('wood2', 0.35, 0.7, 0.4); play('metal1', 0.35, 0.7, 0.55); burst(0.5, 0.6, 500);
       });
     },
+    // Ice cracking under a truck, and an old tower groaning as it comes down
+    crack: function (near) { if (!may('crack', 0.5)) return; var n = num(near); burst(0.15 + n * 0.5, 0.05, 3200); burst(n * 0.4, 0.06, 2400, 0.16); burst(n * 0.35, 0.05, 2800, 0.3); play('rock1', 0.1 + n * 0.35, 1.5, 0.85); burst(0.15 + n * 0.45, 0.7, 700, 0.9); },
+    creak: function (near) { if (!may('creak', 1)) return; var n = num(near); play('wood2', 0.15 + n * 0.4, 0.45); play('wood2', 0.15 + n * 0.4, 0.6, 0.7); play('metal1', n * 0.2, 0.5, 1.1); play('wood2', 0.2 + n * 0.45, 0.8, 1.6); burst(0.2 + n * 0.55, 1, 160, 2.3); play('wood2', 0.2 + n * 0.5, 0.55, 2.3); play('metal2', 0.1 + n * 0.35, 0.7, 2.35); },
     fall: function (near) { if (!may('fall', 0.8)) return; var n = num(near); burst(n * 0.45, 0.09, 1900); burst(n * 0.35, 0.12, 1100, 0.12); burst(0.2 + n * 0.5, 1.1, 140, 0.15); play('rock1', 0.15 + n * 0.4, 0.55); play('thud1', 0.1 + n * 0.4, 0.5, 0.25); play('rock1', n * 0.3, 0.75, 0.5); },
     land: function (hard) { if (!may('land', 0.25)) return; var h = num(hard); play('thud1', 0.25 + h * 0.4, 0.85 - h * 0.2); play('spring', 0.08 + h * 0.14, 0.8); if (h > 0.6) play('metal1', h * 0.3, 0.8); },
     // Clipping a side-by-side: a crunch and a rush of air
