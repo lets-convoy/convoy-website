@@ -11,20 +11,21 @@ window.ROCKFALL = (function () {
   var DT = 1 / 60, G = 9.8;
   var BALL = {
     r: 3.8,
-    speed: 28,    // how fast it rolls down the open mountain
+    speed: 28,    // how fast it rolls if you neither push nor hold back
+    push: 10, brake: 11, // and what pushing adds and holding back takes off, m/s. Timing is everything
     steer: 26,    // how hard it can be leaned there, m/s²
     hit: 0.9      // the share of its speed it keeps after going through a side by side
   };
   // The chute it starts in, along the top of a spur. Over the red edge is a long way down
   var LEDGE = {
     top: 340, end: 150,        // where it starts and where it throws you off, as z
-    push: 16, accel: 5, fast: 32,
+    push: 16, accel: 9,
     steer: 30, grip: 0.6,      // lean, and how much it follows the chute by itself
     climb: 0.14, gap: 7        // how steep it is, and how far apart the boulders you've gathered follow
   };
   // In the air off a jump. Slam ends the flight early: that's how you choose where to land
   var DROP = {
-    up: 10, speed: 34,         // how you leave the first lip
+    up: 10, speed: 1.1,        // how you leave the first lip: this much of the speed you hit it with
     steer: 16, fall: 15.7,     // how hard you can lean in the air, and gravity
     slam: 55, reach: 21, soft: 13, // how fast a slam comes down, how far it reaches, and how far just landing does
     blow: 17, rock: 11, direct: 3
@@ -34,65 +35,60 @@ window.ROCKFALL = (function () {
     splash: 0.4,               // what a wreck it didn't hit itself splashes on it, next to 1 for one it did
     reach: 30, speed: 19, fly: 1.8, after: 0.6
   };
+  // fling: the light ones go further when they're hit
   var KINDS = {
-    two: { value: 12000, length: 3.0 },
-    four: { value: 18000, length: 3.9 },
-    hauler: { value: 25000, length: 4.4 }
+    bike: { value: 8000, fling: 1.4 },
+    atv: { value: 10000, fling: 1.2 },
+    two: { value: 12000, fling: 1 },
+    four: { value: 18000, fling: 0.9 },
+    hauler: { value: 25000, fling: 0.85 }
   };
+  // Who's out today, in the order they line up. Every so often one's hauling gas
+  var MIX = ['two', 'bike', 'four', 'atv', 'two', 'bike', 'atv', 'four'];
   var FUEL = { fuse: 0.7, reach: 13, speed: 17 };
   var ROCK = { r: 2.4, wake: 5, give: 1.15, grip: 2.2, hurt: 6 };
   var TANK = { r: 2.2, reach: 20, speed: 21, worth: 30000 };
   var CRASH = { wide: 4.2, springy: 0.75, grip: 7, hard: 7, fresh: 1.0, links: 3 };
+  // Side by sides run nose to tail: hit one and it goes right down the line. next: seconds from one to the next
+  var LINE = { gap: 6.8, next: 0.09, reach: 10.5, sweep: 500000 };
   var COMBO = { time: 2.5, step: 0.2, most: 4 };
   var RAMP = { long: 14, high: 4 };
   var WIDE = 80, BOTTOM = -350, AIM = { wait: 20 }; // how far across the open mountain goes, and where the run ends
 
   // ---------- The mountains ----------
   // jumps: the first is the end of the chute. The rest are ramps on the open mountain: where (x, z) and how wide
-  // packs: side by sides off the trail, going round and round. [how many, m/s, meters apart, route]
-  //   a route is ['ring', x, z, radius] for donuts, or ['loop', [x, z], ...] for a conga line. 0 m/s is parked
-  // perch: boulders along the chute, [z, how far across]. rocks and tanks: loose boulders and fuel drums, [x, z]
+  // The side by sides run to a timetable. plan is the run it was drawn up for:
+  //   pace: [from z down, -1 hold back, 0 roll, 1 push]   line: [from z down, x to be at]   slam: where each flight comes down, as z
+  //   beats: where they cross your path, in order. A slam or a roll, how many, how fast, and from which side
+  // camp: the ones parked at the bottom. secret: some that aren't in the flyover
+  // perch: boulders along the chute, [z, how far across]. rocks: loose boulders, [x, z]
   var MAPS = {
     imogene: {
       name: 'Imogene Pass', about: 'A wide chute and three big jumps.', look: 'alpine',
       chute: { half: 11, swing: 8, wave: 130, side: 1 },
       jumps: [{ x: 0, z: 150 }, { x: -24, z: -30, w: 22 }, { x: 22, z: -180, w: 22 }],
-      perch: [[310, -4], [282, 5], [252, -5], [222, 4], [190, -3]],
-      rocks: [[30, 20], [-40, -140], [20, -300]], tanks: [[-30, 62], [38, -84], [-22, -232], [44, -322]],
-      packs: [
-        [8, 9, 7, ['ring', -30, 80, 15]], [14, 10, 7, ['loop', [12, 112], [42, 105], [30, 85], [52, 66], [34, 46], [12, 60], [30, 76], [8, 92]]],
-        [6, 0, 9, ['ring', -30, 44, 9]],
-        [13, 10, 7, ['loop', [-58, -46], [-20, -58], [-52, -74], [-14, -88], [-50, -108], [-66, -80]]], [10, 9, 6.5, ['ring', 30, -88, 17]], [5, 8, 6, ['ring', 30, -88, 6]],
-        [9, 9, 7, ['ring', -24, -222, 18]], [14, 11, 7, ['loop', [10, -200], [50, -212], [16, -232], [52, -248], [28, -268], [2, -244]]],
-        [8, 0, 8, ['ring', 36, -318, 12]], [8, 7, 7, ['ring', 36, -318, 24]]
-      ]
+      plan: { pace: [[999, 0], [150, 0], [60, -1], [-30, 1], [-120, 0], [-180, 1], [-260, 0]], line: [[150, 6], [60, -24], [-30, -18], [-110, 22], [-180, 16], [-262, 30]], slam: [96, -86, -238] },
+      beats: [{ z: 96, by: 'slam', n: 6, v: 11, from: -1 }, { z: 38, by: 'roll', n: 5, v: 13, from: 1 }, { z: -86, by: 'slam', n: 6, v: 12, from: 1 }, { z: -142, by: 'roll', n: 5, v: 14, from: -1 }, { z: -238, by: 'slam', n: 7, v: 12, from: 1 }],
+      camp: { x: 30, z: -318, n: 10 }, secret: { x: -68, z: -112, n: 6 },
+      perch: [[310, -4], [282, 5], [252, -5], [222, 4], [190, -3]], rocks: [[30, 20], [-40, -140], [20, -300]], tanks: [[-30, 62], [38, -84], [-22, -232]]
     },
     blackbear: {
       name: 'Black Bear Pass', about: 'First snow, a tighter chute on the other hand.', look: 'snow',
       chute: { half: 10, swing: 9, wave: 125, side: -1 },
       jumps: [{ x: 0, z: 150 }, { x: 28, z: -30, w: 19 }, { x: -24, z: -180, w: 19 }],
-      perch: [[312, 5], [284, -5], [256, 4], [228, -5], [196, 3]],
-      rocks: [[-28, 24], [42, -138], [-20, -296]], tanks: [[34, 56], [-36, -90], [26, -228], [-44, -322]],
-      packs: [
-        [9, 10, 7, ['ring', 32, 74, 16]], [15, 11, 7, ['loop', [-12, 118], [-48, 108], [-24, 90], [-54, 72], [-28, 50], [-6, 68], [-30, 80], [-4, 98]]],
-        [12, 12, 8, ['loop', [50, 44], [4, 34], [-40, 26], [4, 14]]],
-        [12, 11, 7, ['loop', [58, -48], [20, -60], [52, -78], [14, -92], [48, -112], [66, -82]]], [10, 10, 6.5, ['ring', -30, -84, 17]], [5, 9, 6, ['ring', -30, -84, 6]],
-        [10, 10, 7, ['ring', 26, -224, 18]], [14, 11, 7, ['loop', [-10, -196], [-50, -212], [-16, -232], [-52, -250], [-28, -268], [-2, -244]]],
-        [9, 0, 8, ['ring', -36, -318, 13]], [9, 8, 7, ['ring', -36, -318, 25]]
-      ]
+      plan: { pace: [[999, 1], [150, 0], [70, 1], [10, -1], [-90, 1], [-150, -1], [-200, 0]], line: [[150, -8], [70, 26], [-30, 22], [-110, -22], [-180, -18], [-262, -30]], slam: [90, -92, -244] },
+      beats: [{ z: 90, by: 'slam', n: 5, v: 12, from: 1 }, { z: 34, by: 'roll', n: 5, v: 14, from: -1 }, { z: -92, by: 'slam', n: 5, v: 13, from: -1 }, { z: -146, by: 'roll', n: 5, v: 15, from: 1 }, { z: -244, by: 'slam', n: 6, v: 13, from: -1 }],
+      camp: { x: -32, z: -318, n: 10 }, secret: { x: 70, z: -210, n: 6 },
+      perch: [[312, 5], [284, -5], [256, 4], [228, -5], [196, 3]], rocks: [[-28, 24], [42, -138], [-20, -296]], tanks: [[34, 56], [-36, -90], [26, -228]]
     },
     ophir: {
-      name: 'Ophir Pass', about: 'The narrowest chute, narrow ramps and rock everywhere.', look: 'talus',
+      name: 'Ophir Pass', about: 'The narrowest chute, narrow ramps and no room for error.', look: 'talus',
       chute: { half: 9, swing: 9, wave: 120, side: 1 },
       jumps: [{ x: 0, z: 150 }, { x: -32, z: -30, w: 16 }, { x: 30, z: -180, w: 16 }],
-      perch: [[314, -4], [288, 4], [262, -3], [236, 4], [210, -4], [180, 3]],
-      rocks: [[0, 66], [-6, -82], [6, -220], [34, -296]], tanks: [[-24, 76], [46, -96], [-40, -240], [30, -324], [48, -316]],
-      packs: [
-        [9, 10, 7, ['ring', -38, 90, 15]], [9, 10, 7, ['ring', 38, 62, 15]], [16, 11, 7, ['loop', [56, 122], [26, 112], [44, 90], [22, 74], [18, 44], [52, 34], [36, 58], [66, 100]]],
-        [10, 10, 7, ['ring', 30, -66, 16]], [12, 11, 7, ['loop', [-58, -52], [-18, -62], [-48, -80], [-14, -96], [-46, -116], [-66, -84]]], [8, 0, 8, ['ring', 20, -116, 9]],
-        [10, 10, 7, ['ring', -38, -210, 17]], [10, 10, 7, ['ring', 38, -250, 17]], [8, 9, 7, ['loop', [-42, -190], [-30, -224], [-54, -248], [-38, -274], [-62, -246]]],
-        [9, 0, 8, ['ring', 46, -318, 13]], [10, 8, 7, ['ring', 46, -318, 26]]
-      ]
+      plan: { pace: [[999, -1], [190, 1], [150, 0], [60, -1], [10, 1], [-70, -1], [-130, 1], [-190, -1], [-240, 1]], line: [[150, 10], [60, -32], [-30, -26], [-110, 28], [-180, 24], [-262, 36]], slam: [100, -84, -236] },
+      beats: [{ z: 100, by: 'slam', n: 4, v: 13, from: 1 }, { z: 36, by: 'roll', n: 4, v: 15, from: -1 }, { z: -84, by: 'slam', n: 4, v: 14, from: -1 }, { z: -136, by: 'roll', n: 4, v: 16, from: 1 }, { z: -236, by: 'slam', n: 5, v: 14, from: -1 }],
+      camp: { x: 34, z: -320, n: 9 }, secret: { x: -72, z: -200, n: 6 },
+      perch: [[314, -4], [288, 4], [262, -3], [236, 4], [210, -4], [180, 3]], rocks: [[0, 66], [-6, -82], [34, -296]], tanks: [[-34, 60], [36, -90], [-30, -226]]
     }
   };
   var ORDER = ['imogene', 'blackbear', 'ophir'];
@@ -138,44 +134,104 @@ window.ROCKFALL = (function () {
     var a = p.pts[i], b = p.pts[i + 1], k = (d - p.at[i]) / (p.at[i + 1] - p.at[i] || 1);
     out.i = i; out.x = a[0] + (b[0] - a[0]) * k; out.z = a[1] + (b[1] - a[1]) * k; out.head = Math.atan2(b[0] - a[0], -(b[1] - a[1])); return out;
   }
-  // Rounds off the corners of a route that comes back to where it began
-  function loop(pts) {
-    var out = [], n = pts.length;
-    for (var i = 0; i < n; i++) {
-      var a = pts[(i + n - 1) % n], b = pts[i], c = pts[(i + 1) % n], d = pts[(i + 2) % n];
-      for (var k = 0; k < 8; k++) { var t = k / 8; out.push([0, 1].map(function (m) { return 0.5 * (2 * b[m] + (c[m] - a[m]) * t + (2 * a[m] - 5 * b[m] + 4 * c[m] - d[m]) * t * t + (3 * b[m] - a[m] - 3 * c[m] + d[m]) * t * t * t); })); }
+  // What to press, this step, to drive the plan. It's also what the flyover and the pace ghost follow
+  function follow(s) {
+    var b = s.ball, map = MAPS[s.map], plan = map.plan, input = { steer: 0, speed: 0 };
+    if (s.phase === 'aim') { input.go = true; return input; }
+    function at(list, z) { var v = list[0][1]; list.forEach(function (e) { if (z <= e[0]) v = e[1]; }); return v; }
+    input.speed = at(plan.pace, b.z);
+    var want;
+    if (b.ledge) want = (chute(s.map, b.z - 12) - b.x) / 0.4;
+    else {
+      // The next ramp comes first, when it's near
+      var x = at(plan.line, b.z);
+      map.jumps.forEach(function (j) { if (j.w && b.z > j.z && b.z < j.z + 75) x = j.x; });
+      want = (x - b.x) * 1.4;
     }
-    out.push(out[0]); return out;
+    if (want - b.vx > 1.5) input.steer = 1; else if (want - b.vx < -1.5) input.steer = -1;
+    if (can(s) === 'slam' && slamSpot(s).z <= plan.slam[Math.min(s.jumps, plan.slam.length) - 1]) input.boom = true;
+    return input;
   }
-  function ring(x, z, r) { var out = []; for (var i = 0; i <= 24; i++) { var a = i / 24 * Math.PI * 2; out.push([x + Math.cos(a) * r, z + Math.sin(a) * r]); } return out; }
+  var plans = {};
+  function timetable(id) {
+    if (plans[id]) return plans[id];
+    var map = MAPS[id], s = bare(id), path = [], landed = [], n = 0;
+    while (!s.over && n++ < 60 * 90) {
+      step(s, follow(s));
+      if (s.phase !== 'aim') path.push([s.ball.x, s.ball.y, s.ball.z, s.rt]);
+      s.events.forEach(function (e) { if (e.type === 'slam' && !s.train.some(function (p) { return p.x === e.x && p.z === e.z; })) landed.push({ x: e.x, z: e.z, t: s.rt }); });
+    }
+    var slams = 0, beats = map.beats.map(function (beat) {
+      var at;
+      if (beat.by === 'slam') { at = landed[slams++]; }
+      if (!at) { var p = path.filter(function (q) { return q[2] <= beat.z; })[0] || path[path.length - 1]; at = { x: p[0], z: p[2], t: p[3] }; }
+      return { x: at.x, z: at.z, t: at.t, by: beat.by, n: beat.n, v: beat.v, from: beat.from };
+    });
+    return (plans[id] = { beats: beats, path: path });
+  }
+  // Where the plan has you, rt seconds after the start
+  function ghost(id, rt) { var path = timetable(id).path, p = path[Math.max(0, Math.min(path.length - 1, Math.round(rt / DT) - 1))]; return { x: p[0], y: p[1], z: p[2] }; }
+  // And when it has you at z
+  function due(id, z) { var path = timetable(id).path; for (var i = 0; i < path.length; i++) if (path[i][2] <= z) return path[i][3]; return path[path.length - 1][3]; }
+
+  // A crossing runs straight across, swaying a little, and is where you're going at the moment you're due
+  function across(beat, x) { return beat.z + 5 * Math.sin((x - beat.x) / 26); }
+  function cross(s, c) {
+    var beat = c.beat, x = beat.x + beat.from * -1 * (beat.v * (s.rt - beat.t) - c.off), z = across(beat, x);
+    c.x = x; c.z = z; c.y = height(s.g, x, z); c.speed = beat.v;
+    c.head = Math.atan2(-beat.from, -(across(beat, x - beat.from) - z));
+  }
+  // Everything where it would be rt seconds in, for the flyover
+  function place(s, rt) { s.rt = rt; s.cars.forEach(function (c) { if (c.beat && c.state === 'drive') cross(s, c); }); }
+
+  // The tracks they've worn
   var routeCache = {};
   function routes(id) {
-    return routeCache[id] || (routeCache[id] = MAPS[id].packs.map(function (p) { var q = p[3]; return path(q[0] === 'ring' ? ring(q[1], q[2], q[3]) : loop(q.slice(1))); }));
+    if (routeCache[id]) return routeCache[id];
+    var map = MAPS[id], out = timetable(id).beats.map(function (beat) { var pts = []; for (var x = -150; x <= 150; x += 6) pts.push([x, across(beat, x)]); return path(pts); });
+    [map.camp, map.secret].forEach(function (c) { var pts = []; for (var i = 0; i <= 24; i++) { var a = i / 24 * Math.PI * 2; pts.push([c.x + Math.cos(a) * ringSize(c.n), c.z + Math.sin(a) * ringSize(c.n)]); } out.push(path(pts)); });
+    return (routeCache[id] = out);
   }
+  function ringSize(n) { return n * 7 / (Math.PI * 2); }
 
   // ---------- A run ----------
 
-  function create(id) {
-    var g = ground(id), lines = routes(id), map = MAPS[id], cars = [];
-    map.packs.forEach(function (p, n) {
-      for (var k = 0; k < p[0]; k++) {
-        var i = cars.length, kind = (i * 5) % 11 === 3 ? 'hauler' : (i * 7) % 5 < 2 ? 'four' : 'two';
-        cars.push({ i: i, pack: n, line: lines[n], at: k * p[2], speed: p[1], kind: kind, state: 'drive', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, head: 0, roll: 0, pitch: 0, spin: 0, chain: 0, age: 0, still: 0, was: {} });
-      }
-    });
-    cars.forEach(function (c) { drive({ g: g }, c, c.at % c.line.len, c.line); });
-    var crew = ['rust', 'slate', 'ochre'].map(function (name, k) { return { name: name, d: 90 + (2 - k) * 11, speed: 2.6, state: 'drive', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, head: 0, roll: 0, pitch: 0, spin: 0, age: 0, still: 0, was: {} }; });
-    var props = [];
-    [['rock', map.rocks], ['tank', map.tanks]].forEach(function (k) { k[1].forEach(function (v) { props.push({ type: k[0], x: v[0], z: v[1], y: height(g, v[0], v[1]), vx: 0, vy: 0, vz: 0, state: 'sit' }); }); });
+  // The mountain with nothing on it but the boulder
+  function bare(id) {
+    var g = ground(id), map = MAPS[id], props = [];
     map.perch.forEach(function (v) { props.push({ type: 'rock', x: chute(id, v[0]) + v[1], z: v[0], y: chuteHeight(v[0]), vx: 0, vy: 0, vz: 0, state: 'perch' }); });
-    var s = {
-      map: id, g: g, t: 0, rt: 0, phase: 'aim', over: false, cars: cars, crew: crew, props: props,
+    return {
+      map: id, g: g, t: 0, rt: 0, phase: 'aim', over: false, cars: [], crew: [], props: props, groups: [],
       ball: { x: chute(id, LEDGE.top), y: chuteHeight(LEDGE.top) + BALL.r, z: LEDGE.top, vx: 0, vy: 0, vz: 0, air: false, resting: false, ledge: true },
-      train: [], trail: [], score: 0, wrecked: 0, fines: 0, total: cars.length, meter: 0, need: BOOM.need[0], booms: 0, jumps: 0, slams: 0, after: 0, dry: 0, leap: null, fuses: [], combo: 0, comboT: 0, best: 0, quiet: 0, done: 0, events: []
+      train: [], trail: [], score: 0, wrecked: 0, hits: 0, found: false, fines: 0, total: 0, meter: 0, need: BOOM.need[0], booms: 0, jumps: 0, slams: 0, after: 0, dry: 0, leap: null, fuses: [], combo: 0, comboT: 0, best: 0, quiet: 0, done: 0, events: []
     };
-    crew.forEach(function (c) { drive(s, c, c.d, g.trail); });
+  }
+  function create(id) {
+    var s = bare(id), g = s.g, map = MAPS[id];
+    function car(group, x, z, head) {
+      var i = s.cars.length, kind = (i * 5) % 11 === 3 ? 'hauler' : MIX[i % MIX.length];
+      var c = { i: i, pack: s.groups.length, group: group, kind: kind, speed: 0, state: 'drive', x: x, y: height(g, x, z), z: z, vx: 0, vy: 0, vz: 0, head: head, roll: 0, pitch: 0, spin: 0, chain: 0, age: 0, still: 0, was: {} };
+      s.cars.push(c); group.cars.push(c); return c;
+    }
+    timetable(id).beats.forEach(function (beat) {
+      var group = { cars: [], x: beat.x, z: beat.z, t: beat.t, by: beat.by, hit: false };
+      for (var k = 0; k < beat.n; k++) { var c = car(group, 0, 0, 0); c.beat = beat; c.off = (k - (beat.n - 1) / 2) * LINE.gap; cross(s, c); }
+      s.groups.push(group);
+    });
+    [['camp', map.camp], ['secret', map.secret]].forEach(function (p) {
+      var at = p[1], group = { cars: [], x: at.x, z: at.z, hit: false, secret: p[0] === 'secret', ring: true };
+      for (var k = 0; k < at.n; k++) { var a = k / at.n * Math.PI * 2; car(group, at.x + Math.cos(a) * ringSize(at.n), at.z + Math.sin(a) * ringSize(at.n), a + Math.PI); }
+      s.groups.push(group);
+      if (p[0] === 'camp') s.props.push({ type: 'tank', x: at.x, z: at.z, y: height(g, at.x, at.z), vx: 0, vy: 0, vz: 0, state: 'sit' });
+    });
+    s.total = s.cars.length; s.crossings = s.groups.filter(function (q) { return !q.secret; }).length;
+    s.crew = ['rust', 'slate', 'ochre'].map(function (name, k) { return { name: name, d: 90 + (2 - k) * 11, speed: 2.6, state: 'drive', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, head: 0, roll: 0, pitch: 0, spin: 0, age: 0, still: 0, was: {} }; });
+    map.rocks.forEach(function (v) { s.props.push({ type: 'rock', x: v[0], z: v[1], y: height(g, v[0], v[1]), vx: 0, vy: 0, vz: 0, state: 'sit' }); });
+    map.tanks.forEach(function (v) { s.props.push({ type: 'tank', x: v[0], z: v[1], y: height(g, v[0], v[1]), vx: 0, vy: 0, vz: 0, state: 'sit' }); });
+    s.crew.forEach(function (c) { drive(s, c, c.d, g.trail); });
     return s;
   }
+
   function drive(s, c, d, line) {
     along(line, d, c.was); c.x = c.was.x; c.z = c.was.z; c.head = c.was.head; c.y = height(s.g, c.x, c.z);
   }
@@ -185,7 +241,8 @@ window.ROCKFALL = (function () {
   function wreck(s, c, vx, vy, vz, chain, by) {
     if (c.state !== 'drive') return shove(c, vx, vy, vz);
     s.dry = 0;
-    c.state = 'fly'; c.age = 0; c.air = 0; c.vx = vx; c.vy = vy; c.vz = vz; c.spin = 3 + (c.i === undefined ? 1 : (c.i * 13) % 7) * 0.7; c.y += 0.4;
+    var fling = c.name ? 1 : KINDS[c.kind].fling;
+    c.state = 'fly'; c.age = 0; c.air = 0; c.vx = vx * fling; c.vy = vy * fling; c.vz = vz * fling; c.spin = 3 + (c.i === undefined ? 1 : (c.i * 13) % 7) * 0.7; c.y += 0.4;
     if (c.name) { // One of the good ones
       s.fines++; s.meter = 0; s.combo = 0; s.events.push({ type: 'fine', x: c.x, y: c.y, z: c.z, name: c.name }); return;
     }
@@ -195,6 +252,12 @@ window.ROCKFALL = (function () {
     // What it hits smears oil and gas on the boulder
     if (s.meter < s.need) { s.meter = Math.min(s.need, s.meter + (by === 'boulder' || by === 'wall' ? 1 : BOOM.splash)); if (s.meter > s.need - 0.01) { s.meter = s.need; s.events.push({ type: 'full' }); } }
     if (c.kind === 'hauler') s.fuses.push({ t: FUEL.fuse, car: c });
+    s.fuses.push({ t: LINE.next, line: c, at: { x: c.x, z: c.z } });
+    if (!c.group.hit) {
+      c.group.hit = true;
+      if (c.group.secret) { s.found = true; s.events.push({ type: 'secret' }); }
+      else { s.hits++; s.events.push({ type: 'hit', n: s.hits }); if (s.hits === s.crossings) { s.score += LINE.sweep; s.events.push({ type: 'sweep' }); } }
+    }
     s.events.push({ type: 'wreck', x: c.x, y: c.y, z: c.z, worth: worth, combo: s.combo, by: by, kind: c.kind });
   }
   // A wreck that's hit again slides off again
@@ -274,6 +337,14 @@ window.ROCKFALL = (function () {
     });
   }
 
+  function domino(s, c, at) {
+    c.group.cars.forEach(function (n) {
+      if (n === c || n.state !== 'drive') return;
+      var dx = n.x - at.x, dz = n.z - at.z, d = Math.hypot(dx, dz); if (d > LINE.reach) return;
+      wreck(s, n, dx / (d || 1) * 9 + c.vx * 0.3, 3.5 + (n.i % 3), dz / (d || 1) * 9 + (n.i % 2 ? 5 : -5), 1, 'domino');
+    });
+  }
+
   // Where they're thickest, further down
   function crowd(s) {
     var b = s.ball, best = 0, x = b.x, z = b.z - 30, live = s.cars.filter(function (c) { return c.state === 'drive' && c.z < b.z + 10 && b.z - c.z < 60; });
@@ -329,7 +400,8 @@ window.ROCKFALL = (function () {
     var b = s.ball, g = s.g, steer = Math.max(-1, Math.min(1, input.steer || 0));
     if (s.after > 0) s.after = Math.max(0, s.after - DT);
     if (b.resting) return;
-    if (b.ledge) return rollLedge(s, steer);
+    var pace = Math.max(-1, Math.min(1, input.speed || 0)), target = BALL.speed + pace * (pace > 0 ? BALL.push : BALL.brake);
+    if (b.ledge) return rollLedge(s, steer, target);
     if (s.leap) {
       var leap = s.leap; leap.t += DT;
       if (!leap.slam) b.vx += steer * DROP.steer * DT;
@@ -337,7 +409,7 @@ window.ROCKFALL = (function () {
       offSpur(s);
       var down = height(g, b.x, b.z) + BALL.r;
       if (b.y <= down && b.vy < 0) {
-        b.y = down; b.air = false; b.vy = 0; s.leap = null; b.vz = Math.min(b.vz, -BALL.speed * 0.8); b.vx *= 0.5;
+        b.y = down; b.air = false; b.vy = 0; s.leap = null; b.vz = -target; b.vx *= 0.5;
         var small = !leap.slam && leap.why !== 'boom';
         s.events.push({ type: 'slam', x: b.x, y: b.y, z: b.z, small: small });
         blast(s, b.x, b.z, leap.why === 'boom' ? DROP.reach + 5 : leap.slam ? DROP.reach : DROP.soft, DROP.blow, 'slam');
@@ -346,7 +418,7 @@ window.ROCKFALL = (function () {
     }
     var was = b.z;
     b.vx += steer * BALL.steer * DT; b.vx *= 1 - 0.9 * DT;
-    if (b.z < BOTTOM) b.vz *= 1 - 2.2 * DT; else b.vz += (-BALL.speed - b.vz) * 1.1 * DT;
+    if (b.z < BOTTOM) b.vz *= 1 - 2.2 * DT; else b.vz += (-target - b.vz) * 1.6 * DT;
     // The sides of the valley turn it back in
     if (Math.abs(b.x) > WIDE) b.vx -= Math.sign(b.x) * (Math.abs(b.x) - WIDE) * 4 * DT;
     b.x += b.vx * DT; b.z += b.vz * DT; b.y = height(g, b.x, b.z) + BALL.r;
@@ -354,7 +426,7 @@ window.ROCKFALL = (function () {
     offSpur(s);
     MAPS[s.map].jumps.forEach(function (j) {
       if (!j.w || was <= j.z || b.z > j.z || Math.abs(b.x - j.x) > j.w / 2 + 2 || s.leap) return;
-      s.jumps++; b.y += RAMP.high; launch(s, b.vx * 0.5, 16, -DROP.speed, 'jump');
+      s.jumps++; b.y += RAMP.high; launch(s, b.vx * 0.5, 16, b.vz * DROP.speed, 'jump');
       s.events.push({ type: 'jump', x: b.x, y: b.y, z: b.z });
     });
     if (b.z < BOTTOM && Math.hypot(b.vx, b.vz) < 3) { b.resting = true; b.vx = b.vz = 0; s.events.push({ type: 'stop' }); }
@@ -367,9 +439,9 @@ window.ROCKFALL = (function () {
   }
 
   // Down the chute. Stay in it, and knock the perched boulders loose so they follow you
-  function rollLedge(s, steer) {
+  function rollLedge(s, steer, target) {
     var b = s.ball, c = MAPS[s.map].chute, turn = (chute(s.map, b.z + 1) - chute(s.map, b.z - 1)) / 2;
-    b.vz = -Math.min(LEDGE.fast, -b.vz + LEDGE.accel * DT);
+    var v = -b.vz; b.vz = -(v + Math.max(-LEDGE.accel * DT, Math.min(LEDGE.accel * DT, target + 2 - v)));
     b.vx += (steer * LEDGE.steer - (b.vx - turn * b.vz) * LEDGE.grip) * DT;
     b.x += b.vx * DT; b.z += b.vz * DT; b.y = chuteHeight(b.z) + BALL.r;
     var off = (b.x - chute(s.map, b.z)) * c.side; // how far toward the drop
@@ -390,7 +462,7 @@ window.ROCKFALL = (function () {
   function over(s, why) {
     var b = s.ball, side = why === 'edge' ? MAPS[s.map].chute.side * 16 : 0;
     b.ledge = false; if (why === 'lip') s.jumps++;
-    launch(s, b.vx * 0.5 + side, why === 'lip' ? DROP.up : 4, why === 'lip' ? -DROP.speed : b.vz * 0.6, why);
+    launch(s, b.vx * 0.5 + side, why === 'lip' ? DROP.up : 4, why === 'lip' ? b.vz * DROP.speed : b.vz * 0.6, why);
     s.train.forEach(function (p, k) { p.state = 'fall'; p.vx = b.vx + (k % 2 ? 6 : -6) * (1 + (k >> 1) * 0.6); p.vz = b.vz * (0.95 - k * 0.09); p.vy = DROP.up; p.y += ROCK.r; });
     s.events.push({ type: 'drop', x: b.x, y: b.y, z: b.z, why: why, with: s.train.length });
   }
@@ -468,10 +540,12 @@ window.ROCKFALL = (function () {
 
     var cars = s.cars, all = cars.concat(s.crew), i, j, c, o, dx, dz, d, moving = 0;
     s.crew.forEach(function (c) { if (c.state === 'drive' && s.rt > 0) { c.d = Math.min(g.trail.len - 1, c.d + 2.6 * DT); drive(s, c, c.d, g.trail); } });
-    for (i = 0; i < cars.length; i++) { c = cars[i]; if (c.state === 'drive' && c.speed) drive(s, c, (c.at + s.rt * c.speed) % c.line.len, c.line); }
+    for (i = 0; i < cars.length; i++) { c = cars[i]; if (c.state === 'drive' && c.beat) cross(s, c); }
     for (i = s.fuses.length - 1; i >= 0; i--) {
       var f = s.fuses[i]; if ((f.t -= DT) > 0) continue;
-      s.fuses.splice(i, 1); var o = f.car || f.tank; s.events.push({ type: 'blast', x: o.x, y: o.y, z: o.z, big: !!f.tank });
+      s.fuses.splice(i, 1);
+      if (f.line) { domino(s, f.line, f.at); continue; }
+      var o = f.car || f.tank; s.events.push({ type: 'blast', x: o.x, y: o.y, z: o.z, big: !!f.tank });
       if (f.tank) blast(s, o.x, o.z, TANK.reach, TANK.speed, 'blast');
       else { shove(o, o.vx, 10, o.vz); blast(s, o.x, o.z, FUEL.reach, FUEL.speed, 'blast', o); }
     }
@@ -511,5 +585,5 @@ window.ROCKFALL = (function () {
     return s;
   }
 
-  return { DT: DT, RAMP: RAMP, LEDGE: LEDGE, DROP: DROP, BOTTOM: BOTTOM, WIDE: WIDE, chute: chute, chuteHeight: chuteHeight, landing: landing, slamSpot: slamSpot, can: can, ROCK: ROCK, TANK: TANK, CRASH: CRASH, FUEL: FUEL, BALL: BALL, BOOM: BOOM, AIM: AIM, KINDS: KINDS, MAPS: MAPS, ORDER: ORDER, create: create, step: step, ground: ground, height: height, routes: routes, multiplier: multiplier };
+  return { DT: DT, LINE: LINE, follow: follow, timetable: timetable, ghost: ghost, due: due, place: place, across: across, RAMP: RAMP, LEDGE: LEDGE, DROP: DROP, BOTTOM: BOTTOM, WIDE: WIDE, chute: chute, chuteHeight: chuteHeight, landing: landing, slamSpot: slamSpot, can: can, ROCK: ROCK, TANK: TANK, CRASH: CRASH, FUEL: FUEL, BALL: BALL, BOOM: BOOM, AIM: AIM, KINDS: KINDS, MAPS: MAPS, ORDER: ORDER, create: create, step: step, ground: ground, height: height, routes: routes, multiplier: multiplier };
 })();

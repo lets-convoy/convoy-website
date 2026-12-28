@@ -32,7 +32,12 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
 
     await fits('the start', ['again']); await shot('menu');
     await tap('again'); await p.waitForTimeout(400);
-    await fits('the hill', touch ? ['t-left', 't-right', 't-go', 'pause', 'mute'] : ['pause', 'mute']); await shot('aim');
+    // The flyover shows the way first, and a tap skips it
+    check(await p.evaluate(() => ROCKFALL_GAME.state === 'preview' && document.querySelectorAll('.mark').length === 6), name + ': it starts with a flyover');
+    await fits('the flyover', ['mute']); await shot('flyover'); await p.waitForTimeout(100);
+    if (touch) await p.locator('#view').dispatchEvent('pointerdown', { pointerId: 5 }); else await p.keyboard.press('Space');
+    await p.waitForTimeout(250); check(await p.evaluate(() => ROCKFALL_GAME.state === 'playing' && ROCKFALL_GAME.sim.rt === 0), name + ': and skips to the start');
+    await fits('the hill', touch ? ['t-left', 't-right', 't-fast', 't-slow', 't-go', 'pause', 'mute'] : ['pause', 'mute']); await shot('aim');
     // Lean, then let go
     const x0 = await p.evaluate(() => ROCKFALL_GAME.sim.ball.x);
     if (touch) { await p.locator('#t-right').dispatchEvent('pointerdown', { pointerId: 7 }); await p.waitForTimeout(500); await p.locator('#t-right').dispatchEvent('pointerup', { pointerId: 7 }); await p.locator('#t-go').dispatchEvent('pointerdown', { pointerId: 8 }); }
@@ -58,9 +63,9 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     await p.reload(); await p.waitForTimeout(400); await fits('the start with bests', ['again']);
     // Two taking turns
     await p.locator('#players button').nth(1).click(); await tap('again');
-    await p.evaluate(() => { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 200); }); await p.waitForTimeout(1100);
+    await p.evaluate(() => { ROCKFALL_GAME.step(0); ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 200); }); await p.waitForTimeout(1100);
     check(await p.evaluate(() => ROCKFALL_GAME.state === 'handover'), name + ': it passes to the second player'); await fits('passing it on', ['again']);
-    await tap('again'); await p.evaluate(() => { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 200); }); await p.waitForTimeout(1100);
+    await tap('again'); await p.evaluate(() => { ROCKFALL_GAME.step(0); ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 200); }); await p.waitForTimeout(1100);
     check(await p.evaluate(() => ROCKFALL_GAME.state === 'over' && ROCKFALL_GAME.results.length === 2), name + ': both have a score'); await fits('the winner', ['again', 'share-text']); await shot('turns');
     check(!errors.length, name + ': no errors ' + errors.slice(0, 3).join(' | '));
     await c.close();
@@ -73,13 +78,14 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
   // A press has to last a few frames, which are slow without a graphics card
   const frames = () => p.evaluate(() => new Promise(done => { let n = 3; const next = () => --n ? requestAnimationFrame(next) : done(); requestAnimationFrame(next); }));
   const press = async n => { await frames(); await p.evaluate(n => { PRETEND.buttons[n] = { pressed: true, value: 1 }; }, n); await frames(); await p.evaluate(n => { PRETEND.buttons[n] = { pressed: false, value: 0 }; }, n); await frames(); };
-  await press(0); check(await p.evaluate(() => ROCKFALL_GAME.state === 'playing'), 'controller: A starts');
+  await press(0); check(await p.evaluate(() => ROCKFALL_GAME.state === 'preview'), 'controller: A starts');
+  await p.waitForTimeout(600); await press(0); check(await p.evaluate(() => ROCKFALL_GAME.state === 'playing'), 'controller: A skips the flyover');
   await press(0); check(await p.evaluate(() => ROCKFALL_GAME.sim.phase === 'roll'), 'controller: A lets go');
   await press(9); check(await p.evaluate(() => ROCKFALL_GAME.state === 'paused'), 'controller: Menu pauses');
   await press(9); check(await p.evaluate(() => ROCKFALL_GAME.state === 'playing'), 'controller: and carries on');
   for (const [i, id] of ['imogene', 'blackbear', 'ophir'].entries()) {
     await p.goto(url); await p.waitForTimeout(300); await p.locator('#maps button').nth(i).click(); await p.click('#again');
-    await p.evaluate(() => { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 200); }); await p.waitForTimeout(500);
+    await p.evaluate(() => { ROCKFALL_GAME.step(0); ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 200); }); await p.waitForTimeout(500);
     check(await p.evaluate(id => ROCKFALL_GAME.state === 'over' && ROCKFALL_GAME.sim.map === id, id), id + ' plays to the end');
   }
   check(!errors.length, 'no errors ' + errors.join(' | '));

@@ -3,11 +3,11 @@
 //   var D = ROCKFALL_DRAW.create(canvas, { keep })     or null without WebGL
 //   D.map(id)                  builds a mountain, which takes a moment
 //   D.event(s, e), D.tick(s, dt, calm)
-//   D.draw(s, o)               o: { w, h, dt, ghosts: [{ x, y, z, color }], still }. It returns where things are on screen
+//   D.draw(s, o)               o: { w, h, dt, ghosts: [{ x, y, z, color, size }], fly: a point the flyover is over, still }. It returns where things are on screen
 window.ROCKFALL_DRAW = (function () {
   'use strict';
   var GL = window.CONVOY_GL, M = GL.M, SIM = window.ROCKFALL, MODELS = window.CONVOY_MODELS;
-  var PALE = '#FBF6EA', NIGHT = '#22333F', DARK = '#111B22', MIST = '#8FA3AB', TAU = Math.PI * 2;
+  var PALE = '#FBF6EA', NIGHT = '#22333F', DARK = '#111B22', MIST = '#8FA3AB', SLATE = '#3C5361', TAU = Math.PI * 2;
 
   var LOOKS = {
     alpine: { deep: '#736859', sky: '#E6E6D4', sun: '#FBF6EA', far: '#A9BAC0', mid: '#5E7482', near: '#3C5361', haze: '#C6CFC0', a: '#8F9A5C', b: '#9FA768', c: '#7E8B56', steep: '#857A6B', road: '#D9A550', scar: '#7C5A38', line: PALE, dust: '#D9C49A', boulder: '#7D868A', trees: ['pine', 'pine', 'pine', 'aspen', 'boulder'], woods: 1 },
@@ -54,27 +54,79 @@ window.ROCKFALL_DRAW = (function () {
     }
     return m;
   }
-  // A side by side: low nose, open cab under a roll cage, riders in helmets. -z is ahead
-  function sxs(kind, paint, broke) {
-    var long = kind === 'two' ? 0 : 0.55, paint2 = broke ? '#4A4C4E' : paint, cage = broke ? '#4A4C4E' : NIGHT, top = broke ? 1.75 : 2.05, lean = broke ? 0.28 : 0;
-    var out = add(
-      box(-0.82, 0.82, 0.55, 0.92, -1.25, 1.2 + long, paint2),
-      hexa([[-0.78, 0.92, -1.45], [0.78, 0.92, -1.45], [0.78, 0.92, -0.6], [-0.78, 0.92, -0.6], [-0.7, 1.05, -1.4], [0.7, 1.05, -1.4], [0.78, 1.28, -0.6], [-0.78, 1.28, -0.6]], paint2),
-      box(-0.6, -0.3, 0.98, 1.12, -1.49, -1.4, PALE), box(0.3, 0.6, 0.98, 1.12, -1.49, -1.4, PALE),
-      box(-0.82, -0.7, 0.92, 1.25, -0.55, 0.45, paint2), box(0.7, 0.82, 0.92, 1.25, -0.55, 0.45, paint2),
-      box(-0.82, 0.82, 0.92, 1.28, 0.6 + long, 1.2 + long, paint2),
-      box(-0.55, -0.1, 0.92, 1.4, 0.05, 0.4, NIGHT), box(0.1, 0.55, 0.92, 1.4, 0.05, 0.4, NIGHT),
-      box(-0.5, -0.14, 1.45, 1.82, -0.02, 0.34, PALE), box(0.14, 0.5, 1.45, 1.82, -0.02, 0.34, '#E0A23A')
-    );
-    [-0.74, 0.74].forEach(function (x) {
-      out = add(out, bar([x, 1.25, -0.6], [x + lean, top, -0.2], 0.11, cage), bar([x + lean, top, -0.2], [x + lean, top, 0.6 + long], 0.11, cage), bar([x + lean, top, 0.6 + long], [x, 1.25, 1.1 + long], 0.11, cage));
-    });
-    out = add(out, bar([-0.74 + lean, top, -0.2], [0.74 + lean, top, -0.2], 0.11, cage), bar([-0.74 + lean, top, 0.6 + long], [0.74 + lean, top, 0.6 + long], 0.11, cage), box(-0.78 + lean, 0.78 + lean, top + 0.03, top + 0.12, -0.22, 0.62 + long, paint2));
-    if (long) out = add(out, box(-0.5, -0.14, 1.45, 1.8, 0.72, 1.06, '#2F7F86'), box(0.14, 0.5, 1.45, 1.8, 0.72, 1.06, PALE));
-    if (kind === 'hauler') out = add(out, box(-0.62, -0.02, 1.28, 1.72, 1.28, 1.72, '#E8622C'), box(0.08, 0.64, 1.28, 1.62, 1.25, 1.75, PALE), box(-0.18, 0.02, 1.72, 2.6, 1.6, 1.64, NIGHT), box(0.02, 0.5, 2.3, 2.6, 1.6, 1.64, '#A3352A'));
-    [[-0.95, -0.95], [0.95, -0.95], [-0.95, 0.85 + long], [0.95, 0.85 + long]].forEach(function (p, i) { if (broke && i === 1) return; out = add(out, wheel(p[0], 0.52, p[1], 0.52, 0.4)); });
+  // What they ride. -z is ahead. The things that say off-road toy and not jeep: fat tires out past the body, bare
+  // suspension, air under the floor, no doors, helmets in plain sight and a flag on a whip
+  var WRECK = '#4A4C4E', SPRING = '#E0A23A', WHIP = '#E8622C';
+  // A rider: hips at (x, y, z), leaning lean meters forward, in a jacket and a full-face helmet with a dark visor
+  function rider(x, y, z, lean, jacket, helmet, broke) {
+    if (broke) return mesh(); // thrown clear, and fine
+    var hy = y + 0.78, hz = z - lean;
+    return add(bar([x, y, z], [x, y + 0.6, hz], 0.36, jacket), box(x - 0.23, x + 0.23, hy - 0.2, hy + 0.24, hz - 0.22, hz + 0.22, helmet), box(x - 0.19, x + 0.19, hy - 0.04, hy + 0.12, hz - 0.25, hz - 0.21, DARK));
+  }
+  function whip(x, y, z, broke) {
+    if (broke) return mesh();
+    var out = bar([x, y, z], [x, y + 2.7, z + 0.35], 0.08, NIGHT), a = [x, y + 2.75, z + 0.36], b = [x, y + 2.15, z + 0.28], c = [x, y + 2.45, z + 1.25];
+    tri(out, a, b, c, WHIP); tri(out, a, c, b, WHIP);
     return out;
   }
+  // A side by side, with two seats or four
+  function sxs(kind, paint, broke) {
+    var long = kind === 'four' ? 1.0 : kind === 'hauler' ? 0.5 : 0, body = broke ? WRECK : paint, cage = broke ? WRECK : NIGHT, top = broke ? 2.0 : 2.45, lean = broke ? 0.3 : 0, back = 1.05 + long;
+    var out = add(
+      box(-0.62, 0.62, 0.72, 0.95, -1.2, back + 0.25, cage),                                    // the floor, well off the ground
+      hexa([[-0.3, 0.86, -1.95], [0.3, 0.86, -1.95], [0.72, 0.92, -0.6], [-0.72, 0.92, -0.6], [-0.26, 1.02, -1.9], [0.26, 1.02, -1.9], [0.72, 1.42, -0.6], [-0.72, 1.42, -0.6]], body), // a beak of a hood
+      box(-0.26, -0.08, 0.9, 1.04, -1.99, -1.9, PALE), box(0.08, 0.26, 0.9, 1.04, -1.99, -1.9, PALE),
+      box(-0.72, -0.62, 0.95, 1.18, -0.6, back, body), box(0.62, 0.72, 0.95, 1.18, -0.6, back, body), // low sills, and nothing else at the sides
+      box(-0.7, 0.7, 0.95, 1.34, back - 0.3, back + 0.3, body),
+      rider(-0.34, 1.05, 0.05, 0.05, NIGHT, PALE, broke), rider(0.34, 1.05, 0.05, 0.05, '#2F7F86', SPRING, broke),
+      whip(0.6, 1.34, back + 0.2, broke)
+    );
+    if (long) out = add(out, rider(-0.34, 1.05, 0.95, 0.05, '#A3352A', '#2F7F86', broke), rider(0.34, 1.05, 0.95, 0.05, SLATE, PALE, broke));
+    [-1, 1].forEach(function (side) {
+      var x = side * 0.7, t = side * 0.62 + lean;
+      // The roll cage: up the windscreen, along the top and all the way down to the tail
+      out = add(out, bar([x, 1.3, -0.65], [t, top, -0.15], 0.14, cage), bar([t, top, -0.15], [t, top, 0.45 + long], 0.14, cage), bar([t, top, 0.45 + long], [x, 1.2, back + 0.3], 0.14, cage), bar([x, 1.15, 0.45 + long * 0.45], [t, top, 0.45 + long * 0.45], 0.12, cage), bar([x, 1.55, -0.45], [x, 1.2, 0.45 + long * 0.45], 0.09, cage));
+      [-1.25, back].forEach(function (z, end) {
+        if (broke && side === 1 && !end) return;
+        out = add(out, bar([side * 0.5, 0.82, z], [side * 1.15, 0.64, z], 0.16, NIGHT), bar([side * 0.55, 1.35, z], [side * 0.98, 0.72, z], 0.17, broke ? WRECK : SPRING), wheel(side * 1.28, 0.64, z, 0.64, 0.46),
+          box(side * 1.28 - 0.27, side * 1.28 + 0.27, 1.34, 1.43, z - 0.5, z + 0.5, body)); // a flare over each tire
+      });
+    });
+    out = add(out, bar([-0.62 + lean, top, -0.15], [0.62 + lean, top, -0.15], 0.14, cage), bar([-0.62 + lean, top, 0.45 + long], [0.62 + lean, top, 0.45 + long], 0.14, cage), box(-0.7 + lean, 0.7 + lean, top + 0.05, top + 0.14, -0.2, 0.5 + long, body));
+    if (kind === 'hauler') out = add(out, box(-0.66, -0.04, 1.34, 1.92, 1.25, 1.72, '#A3352A'), box(0.04, 0.66, 1.34, 1.92, 1.25, 1.72, '#A3352A'), box(-0.5, -0.2, 1.92, 2.02, 1.4, 1.55, PALE), box(0.2, 0.5, 1.92, 2.02, 1.4, 1.55, PALE)); // cans of gas
+    return out;
+  }
+  // A four-wheeler: one rider astride, hands on the bars
+  function atv(paint, broke) {
+    var body = broke ? WRECK : paint;
+    var out = add(
+      box(-0.34, 0.34, 0.62, 0.98, -0.75, 0.75, NIGHT),
+      hexa([[-0.42, 0.95, -1.05], [0.42, 0.95, -1.05], [0.34, 0.98, -0.2], [-0.34, 0.98, -0.2], [-0.3, 1.1, -1.0], [0.3, 1.1, -1.0], [0.34, 1.32, -0.2], [-0.34, 1.32, -0.2]], body),
+      box(-0.27, 0.27, 0.98, 1.14, -0.2, 0.9, DARK),
+      bar([0, 1.25, -0.45], [0, 1.6, -0.5], 0.12, NIGHT), bar([-0.62, 1.66, -0.48], [0.62, 1.66, -0.48], 0.11, NIGHT),
+      rider(0, 1.15, 0.25, 0.4, broke ? WRECK : '#2F7F86', PALE, broke),
+      bar([-0.2, 1.15, 0.3], [-0.45, 0.62, -0.1], 0.2, DARK), bar([0.2, 1.15, 0.3], [0.45, 0.62, -0.1], 0.2, DARK)
+    );
+    [-1, 1].forEach(function (side) { [-0.85, 0.85].forEach(function (z, end) { if (broke && side === 1 && !end) return; out = add(out, bar([side * 0.25, 0.7, z], [side * 0.75, 0.58, z], 0.14, NIGHT), wheel(side * 0.82, 0.55, z, 0.55, 0.42), box(side * 0.82 - 0.3, side * 0.82 + 0.3, 1.14, 1.25, z - 0.48, z + 0.48, body)); }); });
+    return out;
+  }
+  // A dirt bike: two skinny wheels, high fenders and a rider up on the pegs
+  function bike(paint, broke) {
+    var body = broke ? WRECK : paint;
+    return add(
+      wheel(0, 0.68, -1.15, 0.68, 0.24), wheel(0, 0.62, 1.05, 0.62, 0.3),
+      bar([0, 0.68, -1.15], [0, 1.72, -0.55], 0.16, MIST), bar([-0.55, 1.82, -0.5], [0.55, 1.82, -0.5], 0.1, NIGHT),
+      bar([0, 0.62, 1.05], [0, 0.85, 0.05], 0.18, NIGHT), box(-0.2, 0.2, 0.62, 1.05, -0.45, 0.25, DARK),
+      hexa([[-0.22, 1.02, -0.65], [0.22, 1.02, -0.65], [0.2, 0.98, 0.15], [-0.2, 0.98, 0.15], [-0.18, 1.5, -0.55], [0.18, 1.5, -0.55], [0.17, 1.25, 0.15], [-0.17, 1.25, 0.15]], body),
+      box(-0.17, 0.17, 1.12, 1.28, 0.1, 0.85, DARK),
+      hexa([[-0.2, 1.22, 0.8], [0.2, 1.22, 0.8], [0.14, 1.52, 1.75], [-0.14, 1.52, 1.75], [-0.2, 1.34, 0.8], [0.2, 1.34, 0.8], [0.14, 1.62, 1.75], [-0.14, 1.62, 1.75]], body),
+      hexa([[-0.18, 1.42, -1.75], [0.18, 1.42, -1.75], [0.18, 1.5, -0.8], [-0.18, 1.5, -0.8], [-0.18, 1.5, -1.75], [0.18, 1.5, -1.75], [0.18, 1.62, -0.8], [-0.18, 1.62, -0.8]], body),
+      box(-0.24, 0.24, 1.6, 1.92, -0.82, -0.7, PALE),
+      rider(0, 1.45, 0.3, 0.4, broke ? WRECK : paint, PALE, broke),
+      broke ? mesh() : add(bar([-0.18, 1.45, 0.3], [-0.28, 0.75, -0.05], 0.2, DARK), bar([0.18, 1.45, 0.3], [0.28, 0.75, -0.05], 0.2, DARK))
+    );
+  }
+  function ride(kind, paint, broke) { return kind === 'bike' ? bike(paint, broke) : kind === 'atv' ? atv(paint, broke) : sxs(kind, paint, broke); }
   // A lump of rock: a twice-cut icosahedron with its corners pushed about, the same every time
   function rock(r, col, col2, smear) {
     var t = (1 + Math.sqrt(5)) / 2, P = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]];
@@ -118,7 +170,7 @@ window.ROCKFALL_DRAW = (function () {
     var spin = [1, 0, 0, 0, 1, 0, 0, 0, 1], last = null, cam = null, ratio = 1, W = 1, H = 1, shake = 0, dustFor = 0;
     var drumMesh = drums(), loose = null, ringMesh = ring('#A3352A'), waveMesh = ring(PALE), arrowMesh = arrow('#A3352A');
 
-    function model(kind, paint, broke) { var k = kind + paint + (broke ? 'x' : ''); return cache[k] || (cache[k] = sxs(kind, paint, broke)); }
+    function model(kind, paint, broke) { var k = kind + paint + (broke ? 'x' : ''); return cache[k] || (cache[k] = ride(kind, paint, broke)); }
     function h(x, z) { return SIM.height(g, x, z); }
 
     // ---------- The mountain ----------
@@ -149,21 +201,26 @@ window.ROCKFALL_DRAW = (function () {
         }
         ground.push({ mesh: m, line: false, always: true });
       }
-      var lines = SIM.routes(map), seen = {};
-      lines.forEach(function (line, n) { var key = JSON.stringify(SIM.MAPS[map].packs[n][3]); if (seen[key]) return; seen[key] = 1; [-0.9, 0.9].forEach(function (side) { strip(offset(line, side), 0.45, L.scar, 0.45); }); });
+      // The last route is the hidden camp's. It leaves no tracks to give it away, and the trees crowd round it
+      var lines = SIM.routes(map).slice(0, -1), hide = SIM.MAPS[map].secret;
+      lines.forEach(function (line) { [-0.9, 0.9].forEach(function (side) { strip(offset(line, side), 0.45, L.scar, 0.45); }); });
       strip(g.trail, 3.6, L.road, 0.6);
       cliff(map);
       // Trees stand in clumps, clear of the trail and the tracks
       var clear = []; lines.concat(g.trail).forEach(function (line) { for (var d = 0; d < line.len; d += 9) clear.push(point(line, d)); });
       var seed = 7; function rand() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+      function plant(px, pz, kind, size, turn) {
+        var t = { x: px, z: pz, y: h(px, pz) - (kind === 'boulder' ? 0.8 : 0.2), kind: kind, size: kind === 'boulder' ? size * 0.8 : size, turn: turn }, key = Math.floor(px / 112) + ',' + Math.floor(pz / 112);
+        (tiles[key] || (tiles[key] = { trees: [], x: (Math.floor(px / 112) + 0.5) * 112, z: (Math.floor(pz / 112) + 0.5) * 112, dirty: true })).trees.push(t);
+      }
+      for (var k = 0; k < 34; k++) { var a = k / 34 * TAU, far = 15 + rand() * 7; plant(hide.x + Math.cos(a) * far, hide.z + Math.sin(a) * far, L.trees[0], 1 + rand() * 0.6, rand() * TAU); }
       for (var n = 0; n < 4200; n++) {
         var px = (rand() - 0.5) * 2 * (g.half - 10), pz = (rand() - 0.5) * 2 * (g.half - 10), edge = Math.abs(px) > 300 || pz < -400 || pz > 370, kind = L.trees[Math.floor(rand() * L.trees.length)], size = 0.9 + rand() * 0.8, turn = rand() * TAU;
         if (noise(px / 70 + 9, pz / 70) < (edge ? 0.45 : 0.62) / L.woods) continue;
         if (Math.abs(h(px + 4, pz) - h(px - 4, pz)) > 9) continue;
         if (Math.abs(px) < SIM.WIDE + 8 && pz > SIM.BOTTOM - 40 && pz < SIM.LEDGE.top + 40) continue;
-        if (clear.some(function (c) { return Math.abs(c[0] - px) < 13 && Math.abs(c[1] - pz) < 13; })) continue;
-        var t = { x: px, z: pz, y: h(px, pz) - (kind === 'boulder' ? 0.8 : 0.2), kind: kind, size: kind === 'boulder' ? size * 0.8 : size, turn: turn }, key = Math.floor(px / 112) + ',' + Math.floor(pz / 112);
-        (tiles[key] || (tiles[key] = { trees: [], x: (Math.floor(px / 112) + 0.5) * 112, z: (Math.floor(pz / 112) + 0.5) * 112, dirty: true })).trees.push(t);
+        if (Math.hypot(px - hide.x, pz - hide.z) < 14 || clear.some(function (c) { return Math.abs(c[0] - px) < 13 && Math.abs(c[1] - pz) < 13; })) continue;
+        plant(px, pz, kind, size, turn);
       }
       loose = rock(SIM.ROCK.r, L.boulder, MIST); boulder = [0, 0.2, 0.4, 0.6, 0.8].map(function (n) { return rock(SIM.BALL.r, L.boulder, MIST, n); }); ghostRocks = {}; sky = backdrop(); reset();
     }
@@ -303,7 +360,8 @@ window.ROCKFALL_DRAW = (function () {
       var b = s.ball, tall = o.h > o.w, fov = tall ? 1.05 : 0.8, fit = tall ? 1.15 : 1, want, to, quick = 5;
       if (!cam) cam = {};
       var dt = o.dt || 0.016;
-      if (o.watch) { var y = h(0, 60); want = [0, y + 66 * fit, 60 + 80 * fit]; to = [0, y, 20]; }
+      if (o.fly) { var p = o.fly; want = [p.x * 0.5, p.y + 78 * fit, p.z + 74 * fit]; to = [p.x * 0.5, p.y, p.z - 18]; quick = 3.5; }
+      else if (o.watch) { var y = h(0, 60); want = [0, y + 66 * fit, 60 + 80 * fit]; to = [0, y, 20]; }
       else if (b.resting) { want = [b.x * 0.5, b.y + 62 * fit, b.z + 66 * fit]; to = [b.x * 0.5, b.y, b.z]; quick = 2; }
       else if (!b.ledge && b.z > SIM.LEDGE.end - 40 && b.y < SIM.chuteHeight(b.z)) {
         // Gone over the side: look in from out past the drop, so the spur isn't in the way
@@ -335,8 +393,8 @@ window.ROCKFALL_DRAW = (function () {
       // Small things are drawn bigger than life, so they can be seen from up here
       s.cars.forEach(function (c) {
         if (c.state === 'wait' || c.state === 'gone' || !shows(v, c.x, c.y, c.z, 6)) return;
-        var broke = c.state !== 'drive', m = model(c.kind, SXS[(c.pack * 3 + (c.i % 2)) % SXS.length], broke);
-        things.push({ mesh: m, at: broke ? tumble(c.x, c.y + 0.1, c.z, c.head, c.pitch, c.roll, 1.9, 1.1) : sit(c, 1.9) });
+        var broke = c.state !== 'drive', size = c.kind === 'bike' || c.kind === 'atv' ? 1.8 : 1.65, m = model(c.kind, SXS[(c.pack * 3 + (c.i % 2)) % SXS.length], broke);
+        things.push({ mesh: m, at: broke ? tumble(c.x, c.y + 0.1, c.z, c.head, c.pitch, c.roll, size, 1.1) : sit(c, size) });
       });
       s.props.forEach(function (p) {
         if (p.state === 'gone') return;
@@ -350,7 +408,7 @@ window.ROCKFALL_DRAW = (function () {
       });
       var ball = new Float32Array([spin[0], spin[1], spin[2], 0, spin[3], spin[4], spin[5], 0, spin[6], spin[7], spin[8], 0, b.x, b.y - 0.3, b.z, 1]);
       things.push({ mesh: boulder[Math.min(4, Math.ceil(s.meter / s.need * 4 - 0.001))], at: ball });
-      (o.ghosts || []).forEach(function (q) { var m = ghostRocks[q.color] || (ghostRocks[q.color] = rock(SIM.BALL.r * 0.8, q.color, PALE)); things.push({ mesh: m, at: M.pose(q.x, q.y, q.z, (q.x + q.z) / 3, (q.x - q.z) / 3, 0) }); });
+      (o.ghosts || []).forEach(function (q) { var size = q.size || 0.8, key = q.color + size, m = ghostRocks[key] || (ghostRocks[key] = rock(SIM.BALL.r * size, q.color, PALE)); things.push({ mesh: m, at: M.pose(q.x, q.y, q.z, (q.x + q.z) / 3, (q.x - q.z) / 3, 0) }); });
       fallen.forEach(function (f) { var down = Math.min(1.5, f.age * f.age * 14 + f.age * 2), m = M.pose(f.tr.x, f.tr.y + 0.2, f.tr.z, f.way, -down, 0, f.tr.size); things.push({ mesh: MODELS.thing(f.tr.kind), at: m }); });
       debris.forEach(function (d) { things.push({ mesh: bit(d.mesh), at: M.pose(d.x, d.y, d.z, d.turn, d.turn * 1.3, d.turn * 0.7, 1.4) }); });
       // The mark under the boulder, the way it'll go, and how far a bang reaches

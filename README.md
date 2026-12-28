@@ -23,7 +23,7 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `games/trail-badges/`: Trail Badges, a deck building game for 1 to 4 people, on one device or online, with computer players
 - `games/hot-seat/`: the old address of No Way Back, which sends people to the new one
 - `games/no-way-back/`: No Way Back, a first-person 3D race for five trucks over eleven mountain circuits, four of them real trails, on a road that falls apart, for 1 to 5 people online, or two on one keyboard
-- `games/rockfall/`: Rockfall, where you're a boulder taking out side by sides that left the trail, on three real passes, for 1 to 4 people taking turns or online
+- `games/rockfall/`: Rockfall, where you're a boulder timing your run to take out side by sides, four-wheelers and dirt bikes that left the trail, on three real passes, for 1 to 4 people taking turns or online
 - `docs/`: how the shared files and the Trail Crew hooks work
 - `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), driving in 3D (`3d/`), the logo, the Rokkitt font (license alongside), game controllers (`pad.js`), visitor counts (`stats.js`), our server (`server.js`), high scores (`scores.js`), playing online (`together.js`, and `drivers.js` for races), the end screen (`end.js`), playing offline (`offline.js`), the moves between pages (`travel.js`), background music and the volume window (`music.js`, with the songs in `music/`) and the sound recordings. Music and sounds are all public domain, with sources in `music-credits.md` and `sounds-credits.md`
 

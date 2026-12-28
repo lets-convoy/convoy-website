@@ -77,7 +77,7 @@ window.CONVOY_GAMES = [
   {
     folder: 'rockfall',
     name: 'Rockfall',
-    about: 'You are the boulder. Gather more down a cliffside chute, hit the jumps and slam onto the side by sides tearing up the mountain. For 1 to 4 people, taking turns or online.',
+    about: 'You are the boulder. Watch the flyover, then time your run down the mountain to catch every group of side by sides tearing it up. For 1 to 4 people, taking turns or online.',
     best: ['rockfall-best-imogene', 'rockfall-best-blackbear', 'rockfall-best-ophir']
   }
 ];

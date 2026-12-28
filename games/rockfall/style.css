@@ -27,13 +27,17 @@ kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--night); color
 #meter.full i { background: var(--red); }
 #meter.full span { color: var(--pale); }
 #mini { position: absolute; right: var(--right); top: calc(var(--top) + 3.6rem); width: clamp(112px, 24vmin, 210px); aspect-ratio: 7 / 8; border-radius: 12px; box-shadow: 0 0 0 3px var(--night); background: var(--pale); }
-#others { position: absolute; left: var(--left); top: calc(var(--top) + 7.4rem); list-style: none; font-size: 1rem; font-weight: 600; }
+#pace { position: absolute; left: var(--left); top: calc(var(--top) + 7.4rem); padding: 0.15rem 0.7rem 0.25rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#pace.late { background: var(--ochre); }
+#pace.early { background: var(--night); color: var(--cream); }
+#others { position: absolute; left: var(--left); top: calc(var(--top) + 9.8rem); list-style: none; font-size: 1rem; font-weight: 600; }
 #others li, #results li { display: flex; align-items: center; gap: 0.45rem; }
 #others li { margin-bottom: 3px; padding: 0.1rem 0.6rem 0.15rem 0.35rem; border-radius: 10px; background: var(--pale); box-shadow: 0 0 0 2px var(--night); width: max-content; }
 #others i, #results i { width: 14px; height: 14px; border-radius: 50%; flex: none; }
 #floats { position: absolute; inset: 0; overflow: hidden; }
 #floats span { position: absolute; left: 0; top: 0; white-space: nowrap; font-weight: 800; font-size: 1.375rem; color: var(--night); -webkit-text-stroke: 5px var(--pale); paint-order: stroke fill; }
 #floats span.big { font-size: 1.75rem; color: var(--red); }
+#floats span.mark { font-size: 1.125rem; padding: 0.1rem 0.55rem 0.2rem; border-radius: 9px; background: var(--night); color: var(--pale); -webkit-text-stroke: 0; box-shadow: 0 0 0 2px var(--pale); }
 
 .buttons { position: absolute; top: var(--top); right: var(--right); display: flex; gap: 0.5rem; }
 .buttons button { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; background: var(--pale); color: var(--night); box-shadow: 0 0 0 3px var(--night); }
@@ -41,7 +45,7 @@ kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--night); color
 #mute[aria-pressed="true"] .off { display: inline; }
 
 #tip { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--bottom) + 0.5rem); width: max-content; max-width: min(30rem, calc(100% - 1rem)); padding: 0.45rem 1rem 0.5rem; border-radius: 14px; background: var(--night); color: var(--cream); text-align: center; text-wrap: balance; font-weight: 600; }
-.touching #tip { bottom: calc(var(--bottom) + 108px); }
+.touching #tip { bottom: calc(var(--bottom) + 108px); left: var(--left); transform: none; max-width: min(30rem, calc(100% - 8.5rem)); }
 
 /* Left thumb leans, right thumb lets go and blows up */
 #touch { position: absolute; inset: 0; }
@@ -50,6 +54,9 @@ kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--night); color
 #t-right { left: calc(var(--left) + 96px); }
 #touch button.on { background: var(--ochre); }
 #touch #t-go { right: var(--right); width: 96px; height: 96px; font-weight: 800; }
+#touch #t-slow, #touch #t-fast { right: calc(var(--right) + 14px); width: 68px; height: 68px; font-size: 1.0625rem; font-weight: 800; }
+#touch #t-slow { bottom: calc(var(--bottom) + 108px); }
+#touch #t-fast { bottom: calc(var(--bottom) + 188px); }
 #t-go i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--ochre); }
 #t-go span { position: relative; }
 #t-go.full i { background: var(--red); }
@@ -71,7 +78,7 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
 #share button.quiet, #share .quiet { background: none; color: var(--night); }
 #keys, .pad { margin-top: 0.8rem; font-size: 1rem; line-height: 1.7; }
 .touching #keys { display: none; }
-.menu #mini { display: none; }
+.menu #mini, .flying #meter { display: none; }
 
 @media (max-width: 420px) {
   #damage b { font-size: 1.625rem; } #damage { min-width: 0; }
@@ -89,8 +96,12 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
   #maps button small, #keys, .pad { display: none; }
   #damage b { font-size: 1.5rem; }
   #meter { top: calc(var(--top) + 4.4rem); width: 10rem; }
-  #others { top: calc(var(--top) + 6.4rem); }
+  #pace { top: calc(var(--top) + 6.4rem); }
+  #others { top: calc(var(--top) + 8.6rem); }
   #mini { width: 96px; top: calc(var(--top) + 3.4rem); }
+  .touching #mini { width: 76px; }
   #touch button { width: 68px; height: 68px; } #touch #t-go { width: 80px; height: 80px; } #t-right { left: calc(var(--left) + 80px); }
-  .touching #tip { bottom: calc(var(--bottom) + 0.25rem); max-width: calc(100% - 340px); font-size: 1rem; }
+  #touch #t-slow, #touch #t-fast { width: 64px; height: 64px; }
+  #touch #t-slow { bottom: var(--bottom); right: calc(var(--right) + 90px); } #touch #t-fast { bottom: calc(var(--bottom) + 90px); right: calc(var(--right) + 8px); }
+  .touching #tip { bottom: calc(var(--bottom) + 0.25rem); left: 50%; transform: translateX(-50%); max-width: calc(100% - 340px); font-size: 1rem; }
 }
