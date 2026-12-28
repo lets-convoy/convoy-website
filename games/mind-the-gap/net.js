@@ -4,9 +4,9 @@
 // game.js decides what the messages mean. This file only gets them there.
 window.BAD_ROAD_NET = (function () {
   'use strict';
-  var PREFIX = 'letsconvoy-bad-road-', VERSION = 8; // raise VERSION when the messages change
+  var PREFIX = 'letsconvoy-bad-road-', VERSION = 10; // raise VERSION when the messages change
   var LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', SERVER = window.CONVOY_SERVER || { meet: function () { return { letters: LETTERS, options: {} }; } }, place = null, MAX = 3;    // no vowels, so no words; at most three guests
-  var PATIENCE = 600000, QUIET = 15000, ASIDE = 60000, LOBBY = 8000; // how long to wait for a silent device, for one whose page is in the background, and for the host before a game
+  var PATIENCE = 600000, QUIET = 15000, ASIDE = 60000, LOBBY = 8000, FROZE = 8000; // how long to wait for a silent device, for one whose page is in the background, and for the host before a game
   var peer = null, conns = [], on = {}, hosting = false, code = '', beat = 0, live = 0, joined = false, token = '', hid = 0;
 
   // Lets the host know a guest who drops out and comes back, so they get their own seat again.
@@ -43,7 +43,11 @@ window.BAD_ROAD_NET = (function () {
   // Both ends check on each other, because a closed page doesn't always say goodbye.
   function watch() {
     clearInterval(beat);
+    var ticked = Date.now();
     beat = setInterval(function () {
+      // If this device was frozen (a debugger, or the computer asleep), the silence was ours. Don't drop everyone for it.
+      var now = Date.now(), froze = now - ticked > FROZE; ticked = now;
+      if (froze) { conns.forEach(function (c) { c.heard = now; }); fresh(); }
       conns.slice().forEach(function (c) {
         if (!c.open) return;
         put(c, { t: 'beat', aside: document.hidden });
@@ -143,9 +147,9 @@ window.BAD_ROAD_NET = (function () {
     conns.forEach(function (c) { put(c, { t: 'beat', aside: document.hidden }); if (!document.hidden) c.heard = Date.now(); });
     if (document.hidden) { hid = Date.now(); return; }
     // After a while away the line can be dead without either end knowing, so start a fresh one. Friends already in stay connected.
-    if (hosting && peer && peer.open && Date.now() - hid > 4000) peer.disconnect();
-    back();
+    if (Date.now() - hid > 4000) fresh(); else back();
   });
+  function fresh() { if (hosting && peer && peer.open) peer.disconnect(); back(); }
   window.addEventListener('pagehide', function (e) { if (!e.persisted) close(); });
 
   return {

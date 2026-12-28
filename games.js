@@ -73,5 +73,11 @@ window.CONVOY_GAMES = [
     folder: 'no-way-back',
     name: 'No Way Back',
     about: 'A 3D rally from the driver’s seat. Twelve circuits over passes, rivers, ice and lava, four of them real trails, on a road that’s falling apart behind you. Pick a truck and don’t get caught. For 1 to 5 people online, or two on one keyboard.'
+  },
+  {
+    folder: 'rockfall',
+    name: 'Rockfall',
+    about: 'You are the boulder. Watch the flyover, then time your jumps and rock slides to catch the side by sides tearing up the mountain. For 1 to 4 people, taking turns or online.',
+    best: ['rockfall-best-imogene', 'rockfall-best-blackbear', 'rockfall-best-ophir']
   }
 ];
