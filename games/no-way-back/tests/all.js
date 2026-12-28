@@ -15,5 +15,6 @@ add('daily', T + 'daily.js', [], RULES, 10); add('models', T + 'models.js', [], 
 ['phone', 'side', 'small', 'smallside', 'tablet', 'desk', 'wide', 'circuits'].forEach(s => add('play ' + s, T + 'play.js', ['PICTURES', s], PAGE, 30));
 [['online', 120], ['today-online', 50], ['campaign-screens', 55], ['today', 45], ['feel', 5], ['pad', 13]].forEach(([n, size]) => add(n, T + n + '.js', n === 'feel' || n === 'pad' ? [] : ['PICTURES'], PAGE, size));
 ['races', 'limits'].forEach(p => add('scores ' + p, T + 'scores.js', ['PICTURES'], p === 'limits' ? RULES : PAGE, 40, { env: { PART: p } }));
+add('replay', T + 'replay.js', [], RULES.concat(HERE + 'replay.js'), 24); add('watching replays', T + 'replay-watch.js', ['PICTURES'], PAGE.concat(HERE + 'replay.css'), 100);
 add('stats', 'assets/tests/stats-games.js', ['no-way-back'], PAGE, 20); add('music', 'assets/tests/music.js', ['no-way-back'], PAGE, 20, { alone: true }); add('sound', T + 'sound.js', [], PAGE, 90, { alone: true });
 run('no-way-back', list);
