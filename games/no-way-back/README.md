@@ -41,6 +41,20 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - Rivals boost too, and overheat like you do. Fire out of the exhausts shows who's boosting. On the real trails (`keen` in `stages.js`) they also boost out of bends and up hills, because there are few long straights
 - Rivals ease off a little when they're ahead of you, and try a little harder when they're behind
 
+### Towers, rock slides, thin ice, forks and dust
+
+These are in The Old Diggings, Thin Ice and Loose Ground, and any stage can ask for them. The top of `stages.js` says how.
+
+- **Mine towers** come down across the road as the first truck gets near, and always leave a gap at one side. Drive into one and you roll
+- **Rock slides** start when the first truck is about two and a half seconds away. Pebbles come first, then rocks, then a heap that covers the uphill half of the road for the rest of the race. A quick leader gets by before it lands. Everyone else goes round the outside, next to the drop. Clip the heap and you lose speed and the engine heats up. Hit it fast and you roll. Two yellow signs and a bare cliff show where one can happen
+- **Thin ice** is a dark patch over half the road. It cracks under the first truck to reach it, gives way about a second later, and stays open. The leader gets across, and whoever follows on that side doesn't
+- **Forks** put an island in the road. One side is shorter, but narrow and twisty. The sign shows which
+- **Packed tracks** are a line of pressed snow or sand, faster than the loose stuff beside it
+- **Dust** hangs behind every truck, so following close means driving blind. The computer's drivers pull out to one side of it
+- **Flags** stand on a crest that hides a hole in the road, on the side that's still there
+
+The numbers are `TRAPS` in `sim.js`, and the drawing is `look/hazards.js`. Online, the host decides when each one goes.
+
 ## Weather
 
 It only falls on mountain stages.
@@ -77,6 +91,9 @@ There is no chance in the rules. The same driving always gives the same race.
 | The San Juans | Imogene Pass, Engineer Pass, Ophir Pass, Black Bear Pass | Real passes in Colorado, mostly downhill, in sun, cloud, dark and snow |
 | Snow Line | Slate River, Red Cone, Hagerman Pass | Real Colorado roads: aspens and rivers, then deep snow, then a blizzard |
 | Granite and Sand | Medano Creek, Rubicon Springs, Dusy Ershim | Real trails: creek and sand by the dunes, a climb in fog, and the Sierra at night |
+| The Old Diggings | Quiet Canary Gulch, Argument Junction, Eat My Dust | Mine towers that fall across the road, a road that splits in two, and dust you can’t see through |
+| Thin Ice | Second Gear Snowfield, Don’t Stop Lake, Breakup Season | One packed track through deep snow, ice that breaks, and flags on blind crests |
+| Loose Ground | Heads Up Hollow, Loose Change Canyon, Gravity Always Wins | Shelf roads under hills that slide down onto them. Whoever gets there first has the whole road |
 | The Scenic Route | Sunday Drive, Left at the Fork, The Short Cut | It has a secret. See below |
 
 Canyon Country, The San Juans, Snow Line, and Granite and Sand follow the real trails, bend for bend, from public survey maps. [`track-credits.md`](../../track-credits.md) says where they come from and what we changed. Their `id`s end in `-trail`, and the campaign's start with `camp-`. The older stages that used those names were made up, and have new names but the same `id`s and score tables.
@@ -204,7 +221,9 @@ With less motion set, there are no speed lines, shaking or buzzing.
 
 ## Tests
 
-`drive.js` and `campaign.js` are plain Node. The rest need Playwright.
+**`node games/no-way-back/tests/all.js` runs everything**, several at once, and leaves out whatever passed before with the same files. Add `--all` to run it all, which you should do before a release, or names to run only those, such as `all.js play online`. It closes any browser a test leaves behind. How it works is in [`docs/shared-files.md`](../../docs/shared-files.md#fast-tests).
+
+A new test needs its line in `all.js`, or it won't be run. `drive.js`, `campaign.js` and `scores.js` with `PART=limits` are plain Node. The rest need Playwright, and `online.js` and `today-online.js` need `npm install peer`.
 
 - `drive.js`: checks every road, then races it with good, average, clumsy and lazy players. Run it after any change to `sim.js`, `stages.js` or `assets/3d/`. `STAGE=elephant` runs one stage, which is much quicker. `STAGE=mountains` checks only the rivers, jumps and hills: that everyone can cross them, and that they matter
 - `campaign.js`: the same checks for the campaign, and that it gets harder from leg to leg. `campaign.js poison` runs one stage and `campaign.js 3` one leg. All of it takes several minutes. `race.js` is what this and `drive.js` run on
@@ -212,8 +231,9 @@ With less motion set, there are no speed lines, shaking or buzzing.
 - `same.js`: prints one line for each stage from a scripted race. If a line changes, so has the stage, and its high scores are no longer fair
 - `joined.js`: every road between two stages meets both of them, keeps clear of their land, and gets everyone in line, whatever they do (2 seconds)
 - `trip.js [folder] [size]`: a whole circuit on the real page as one drive, with how long the frames take. The top of the file lists the sizes
-- `play.js`: plays a circuit on the real page at seven sizes, with keys and touches, and then every circuit from start to finish
+- `play.js`: plays a circuit on the real page at seven sizes, with keys and touches, and then every circuit from start to finish. `play.js [folder] phone` runs one size, and `play.js [folder] circuits` only the circuits
 - `online.js`: four devices race a whole circuit over real connections, with a slow phone, lost messages, nonsense, and people leaving, coming back and joining late. Add `DELAY=150` for a slow network. `online-lib.js` is what it runs on
+- `online-traps.js`: two devices on a stage with falling towers, which must come down at the same moment on both. `CIRCUIT=loose-ground` does the same for rock slides
 - `today.js`: Today's race on the real page with a pretend clock: tries, midnight, past days, bad links, blocked storage and every size
 - `today-online.js`: friends on a day's race, with a late joiner and reloads
 - `daily.js`: the dates, and that no past day has changed. The top of the file says how to race days ahead
@@ -242,6 +262,8 @@ Recordings come from `../../assets/sounds.js` (sources in `../../assets/sounds-c
 | `elk.js` | `HOT_ELK` | The elk's legs and how it walks, trots and stands on the ground under it |
 | `village.js` | `HOT_VILLAGE` | Houses, a chapel, a water tower and street things: `get(name, look)`. Without it, the village is plain boxes |
 | `town.js` | `HOT_TOWN` | Puts them along the road where a circuit ends, with room to drive, and lit windows at night |
+| `hazards.js` | `HOT_HAZARDS` | Falling towers, rock slides, thin ice, forks, packed tracks and dust |
+| `slide.js` | `HOT_SLIDE` | The rock slide's cliff, rocks, heap and sign, in each landscape's colors. `fall(t)` says where every rock is, seconds after it starts |
 | `land.js` | `HOT_LAND` | The country around a road, in any of its `LOOKS`: hills, dunes, canyon, snow, frozen lake, volcano and more |
 
 - **A picture inside a picture**, such as a mirror or a screen: `R.through(pane, see, x, y, w, h, color)` makes everything drawn next show only inside the pane, whatever its shape or tilt, until `R.whole()`. `HOT_MODELS.rearview(w, h, rim, up)` makes a mirror and its pane.

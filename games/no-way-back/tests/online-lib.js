@@ -1,5 +1,5 @@
 // What the online tests share: a web server for the site, the service that connects devices, and devices to play on.
-const http = require('http'), fs = require('fs'), path = require('path'), chromium = require('playwright').chromium;
+const http = require('http'), fs = require('fs'), path = require('path'), chromium = require('playwright').chromium, FAST = require('../../../assets/tests/fast.js');
 const root = path.join(__dirname, '../../..'), TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
 const real = !!(process.env.PUBLIC || process.env.PLAY), PEER = +process.env.PEER || 9133;
 let browser, url, bad = 0;
@@ -24,7 +24,7 @@ async function start() {
 async function device(name, at, how) {
   how = how || {};
   const c = await browser.newContext({ viewport: how.size || how.phone ? how.size || { width: 390, height: 844 } : { width: 900, height: 560 }, hasTouch: !!how.phone, isMobile: !!how.phone }), p = await c.newPage();
-  p.label = name;
+  p.label = name; await FAST.install(p);
   p.on('pageerror', e => check(false, name + ' error: ' + e.stack));
   p.on('console', m => { if (/skipped/.test(m.text()) && !p.expected) check(false, name + ': ' + m.text()); });
   // `now` moves this device's clock, and `days` is what it remembers of Today's race
@@ -58,10 +58,17 @@ async function device(name, at, how) {
   return p;
 }
 
+// Long drives go five times as fast, on every device at once, drawing one frame in six. Do anything about timing at normal speed first.
+const SPEED = +process.env.SPEED || 5;
+async function hurry(list, on) {
+  await FAST.hurry(list, on ? SPEED : 1);
+  await Promise.all(list.map(p => p.evaluate(on => { const D = window.HOT_GAME.draw; if (!D.whole) D.whole = D.draw; let n = 0; D.draw = on ? function () { if (n++ % 6 === 0) return D.whole.apply(D, arguments); } : D.whole; }, on)));
+}
+
 async function finish() { console.log(bad ? bad + ' problems' : 'all ok'); await browser.close(); process.exit(bad ? 1 : 0); }
 
 // In the lobby, a guest says they're ready, and then the host can start.
 async function ready(p) { await until(p, () => !!document.getElementById('ready') && document.getElementById('ready').offsetWidth > 0 && document.getElementById('ready').textContent === 'Ready', p.label + ' can say they’re ready', 25000); await p.click('#ready'); }
 async function go(host) { await until(host, () => !document.getElementById('again').disabled, 'the host can start once everyone’s ready'); await host.click('#again'); }
 
-module.exports = { start, device, check, until, wait, ready, go, finish };
+module.exports = { start, device, check, until, wait, hurry, ready, go, finish };

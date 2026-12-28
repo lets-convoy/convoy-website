@@ -80,13 +80,13 @@ window.CONVOY_GAMES = [
     folder: 'no-way-back',
     online: 5,
     name: 'No Way Back',
-    about: 'A 3D rally from the driver’s seat. Twelve circuits over passes, rivers, ice and lava, four of them real trails, on a road that’s falling apart behind you. Pick a truck, take on a 20-stage campaign, and don’t get caught. For 1 to 5 people online, or two on one keyboard.'
+    about: 'A 3D rally from the driver’s seat. Fifteen circuits over passes, rivers, ice and lava, four of them real trails, on a road that’s falling apart behind you. Pick a truck, take on a 20-stage campaign, and don’t get caught. For 1 to 5 people online, or two on one keyboard.'
   },
   {
     folder: 'rockfall',
     online: 4,
     name: 'Rockfall',
     about: 'One boulder, five passes and a new mountain every day. Steer it down and watch the avalanche catch the side by sides tearing up the mountain. For 1 to 4 people, taking turns or online.',
-    best: ['rockfall-best-ophir', 'rockfall-best-engineer', 'rockfall-best-imogene', 'rockfall-best-blackbear', 'rockfall-best-poughkeepsie']
+    best: ['rockfall-best2-ophir', 'rockfall-best2-engineer', 'rockfall-best2-imogene', 'rockfall-best2-blackbear', 'rockfall-best2-poughkeepsie']
   }
 ];

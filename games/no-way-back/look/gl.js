@@ -101,15 +101,25 @@ window.HOT_GL = (function () {
   // The poster look, for games that ask for it with load(). Every color stays flat, but where two meet they step from one to the other through
   // two tones between, along a smooth curve, like the contours on a map. Things standing in the sun throw one flat, crisp shadow on the ground.
   var FINE = LIGHT.replace(/vec3 uEye/, 'highp vec3 uEye').replace('vec3 w,', 'highp vec3 w,').replace('vec3 uLamp', 'highp vec3 uLamp');
+  // Long, lazy curves, from -1 to 1. A number from nowhere. And cells: how near the closest of a scatter of points is, how much nearer than the next, and that point's own number
+  var CELLS = 'float bend(highp vec2 p) { return sin(p.x * 0.9 + sin(p.y * 0.7) * 1.3) * 0.5 + sin(p.y * 1.1 + sin(p.x * 0.5) * 1.7) * 0.5; }' +
+    'highp float hash(highp vec2 p) { highp vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }' +
+    'vec3 cells(highp vec2 p) { highp vec2 i = floor(p), f = p - i; float a = 9.0, b = 9.0, n = 0.0; for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { highp vec2 o = vec2(float(x), float(y)); float h = hash(i + o); vec2 d = o + 0.15 + 0.7 * vec2(h, fract(h * 57.3)) - f; float l = length(d); if (l < a) { b = a; a = l; n = fract(h * 13.7); } else if (l < b) b = l; } return vec3(a, b - a, n); }';
   var RICH = ['attribute vec3 aAt; attribute vec4 aFace; attribute vec4 aSoft; attribute vec4 aColor; attribute vec4 aTwo; uniform mat4 uSee; uniform mat4 uAt; uniform mat4 uFall; uniform vec3 uSun;' +
     'varying vec4 vColor; varying vec4 vTwo; varying highp vec3 vWorld; varying highp vec3 vFall; varying vec4 vStuff;' +
     'void main() { vec4 w = uAt * vec4(aAt, 1.0); vWorld = w.xyz; gl_Position = uSee * w; vec3 n = normalize(mat3(uAt[0].xyz, uAt[1].xyz, uAt[2].xyz) * aFace.xyz);' +
     ' float d = dot(n, uSun); vColor = aColor; vTwo = aTwo; vFall = (uFall * vec4(w.xyz + n * 0.12, 1.0)).xyz * 0.5 + 0.5;' +
     ' vStuff = vec4(aFace.w * ' + (127 / KIND).toFixed(2) + ', aSoft.w * ' + (127 / 12).toFixed(3) + ', mix(d > 0.62 ? 1.0 : d > 0.12 ? 0.9 : d > -0.35 ? 0.76 : 0.64, 1.0, step(0.5, aColor.a)), d > 0.12 ? 1.0 : 0.0); }',
     'AAprecision mediump float; varying vec4 vColor; varying vec4 vTwo; varying highp vec3 vWorld; varying highp vec3 vFall; varying vec4 vStuff; uniform vec3 uEdge; uniform highp sampler2D uDark; uniform vec2 uDim; uniform vec3 uCool;' + FINE +
-    'float crisp(float v) { float w = WIDE; return smoothstep(-w, w, v); }' +
-    // Long, lazy curves, from -1 to 1
-    'float bend(highp vec2 p) { return sin(p.x * 0.9 + sin(p.y * 0.7) * 1.3) * 0.5 + sin(p.y * 1.1 + sin(p.x * 0.5) * 1.7) * 0.5; }' +
+    CELLS + 'float crisp(float v) { float w = WIDE; return smoothstep(-w, w, v); }' +
+    // Ice you can see into: cracks near the top and more further down, dark where it's deep, bubbles caught on the way up, and snow blown over it
+    'vec3 frozen(highp vec2 at, float near) { highp vec3 eye = normalize(vWorld - uEye); highp vec2 lean = eye.xz / max(-eye.y, 0.2); highp vec2 low = at + lean * 0.8, mid = at + lean * 0.3; float m = bend(low / 4.0) + bend(low.yx / 2.1 + 2.0) * 0.5;' +
+    ' vec3 c = vec3(0.70, 0.825, 0.87); c = mix(c, vec3(0.585, 0.745, 0.81), crisp(m - 0.15) ); c = mix(c, vec3(0.43, 0.61, 0.7), crisp(m - 0.62));' +
+    ' if (near > 0.0) { vec3 k = cells(low * 0.33 + bend(low) * 0.06); c = mix(c, vec3(0.74, 0.88, 0.93), crisp(0.035 - k.y) * step(0.3, k.z) * near * 0.6);' +
+    '  k = cells(mid * 1.9); c = mix(c, vec3(0.84, 0.935, 0.96), crisp(0.05 + k.z * 0.13 - k.x) * step(0.45, bend(mid / 3.0 + 1.0)) * near * 0.7);' +
+    '  k = cells(at * 0.21 + bend(at * 0.9) * 0.035); c = mix(c, vec3(0.95, 0.985, 0.99), crisp(0.016 + 0.012 * k.z - k.y) * near); }' +
+    ' float sky = bend(at / vec2(7.0, 3.0) + eye.xz * 5.0); c = mix(c, vec3(0.9, 0.95, 0.965), crisp(sky - 0.5) * 0.35 * smoothstep(0.35, 0.1, -eye.y));' +
+    ' return mix(c, vec3(0.945, 0.955, 0.95), crisp(bend(at / 6.0 + 9.0) + bend(at.yx / 1.7) * 0.3 - 0.78)); }' +
     'float open(highp vec2 at, highp float z) { return step(z, dot(texture2D(uDark, at), vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 0.0))); }' +
     'float row(highp vec2 i, highp float o, highp float z, vec3 x) { return dot(x, vec3(open(i - vec2(o, 0.0), z), open(i, z), open(i + vec2(o, 0.0), z))); }' +
     // 1 in the sun, 0 in shadow. The map of shadows only covers what's near, and they fade out before its edge
@@ -118,16 +128,41 @@ window.HOT_GL = (function () {
     // Nine looks at the map, then one clean edge through the middle of what they say. Fewer, and the edge has teeth
     ' float l = dot(y, vec3(row(i - vec2(0.0, o), o, p.z, x), row(i, o, p.z, x), row(i + vec2(0.0, o), o, p.z, x))); l = smoothstep(0.3, 0.7, l);' +
     ' return mix(l, 1.0, smoothstep(0.4, 0.49, rim)); }' +
-    'void main() { vec3 c = vColor.rgb; float mixed = vTwo.a; highp vec2 at = vWorld.xz;' +
+    'void main() { vec3 c = vColor.rgb; float mixed = vTwo.a, id = abs(vStuff.x), ice = step(abs(id - 11.0), 0.5); highp vec2 at = vWorld.xz;' +
     ' if (mixed > 0.002 && mixed < 0.998) { float late = step(0.5, mixed), share = late > 0.5 ? 2.0 - mixed * 2.0 : mixed * 2.0; share += bend(at) * share * (1.0 - share) * (late > 0.5 ? -1.1 : 1.1);' +
-    '  c = mix(c, vTwo.rgb, (crisp(share - 0.18) + crisp(share - 0.5) + crisp(share - 0.82)) / 3.0); }' +
+    '  share = (crisp(share - 0.18) + crisp(share - 0.5) + crisp(share - 0.82)) / 3.0; c = mix(c, vTwo.rgb, share); ice = mix(ice, step(abs(vColor.a * 255.0 / 8.0 - 11.0), 0.5), share); }' +
+    ' if (ice > 0.01) c = mix(c, frozen(at, clamp(1.6 - distance(vWorld, uEye) / 60.0, 0.0, 1.0)), ice);' +
     ' if (vStuff.x < -0.5 && abs(vStuff.y) < 3.0) { float e = vStuff.y, n = bend(at * 1.3); c = mix(c, uEdge, crisp(e > 0.0 ? 0.55 + n * 0.3 - e : e + 0.1 + n * 0.08)); }' +
-    ' float id = abs(vStuff.x), quiet = clamp(1.5 - distance(vWorld, uEye) / 160.0, 0.0, 1.0) * step(vColor.a, 0.5); if (id > 0.5 && quiet > 0.0) { float m;' +
+    ' float quiet = clamp(1.5 - distance(vWorld, uEye) / 160.0, 0.0, 1.0) * step(vColor.a, 0.5) * (1.0 - step(abs(id - 11.0), 0.5)); if (id > 0.5 && quiet > 0.0) { float m;' +
   '  if (id > 7.5 && id < 8.5) m = sin(vWorld.y * 2.1 + bend(at / 9.0) * 0.8) - 0.55;' + // Layers of rock
   '  else if (id > 5.5 && id < 6.5) m = sin(dot(at, vec2(0.55, 0.8)) * 1.1 + bend(at / 11.0) * 2.2) - 0.72;' + // Ripples in sand
   '  else m = bend(at / 5.0) + bend(at.yx / 2.3 + 4.0) * 0.4 - 0.62; c *= 1.0 - 0.055 * quiet * crisp(m); }' +
     ' float shade = vStuff.z; if (vStuff.w > 0.5) { float dark = (1.0 - sunny()) * uDim.x; c *= mix(vec3(1.0), uCool, dark); shade = mix(shade, max(shade, 0.98), dark); }' +
     ' gl_FragColor = vec4(light(c * shade, vWorld, vColor.a), 1.0); }'];
+  // Water you can see into. The bed isn't really there: each point looks down through the surface to find which stone it would see, so stones slide
+  // past under the reflections as you move. Like everything else it's flat steps: three depths, light on the bed, streaks on the current, bands of sky.
+  // aWater: how far in from the shore in metres (less than nothing on land), how deep from 0 to 1, and which way it flows in metres a second.
+  var WET = ['attribute vec3 aAt; attribute vec4 aWater; uniform mat4 uSee; varying highp vec3 vWorld; varying highp vec4 vWater; void main() { vWorld = aAt; vWater = aWater; gl_Position = uSee * vec4(aAt, 1.0); }',
+    'AAprecision mediump float; varying highp vec3 vWorld; varying highp vec4 vWater; uniform highp float uTime; uniform vec3 uPale; uniform vec3 uDeep; uniform vec3 uBed; uniform vec3 uWetted; uniform vec3 uSky; uniform highp vec3 uWade[6];' + FINE + CELLS +
+    'float crisp(float v) { float w = WIDE; return smoothstep(-w, w, v); }' +
+    'void main() { highp vec2 at = vWorld.xz, flow = vWater.zw; highp float speed = max(length(flow), 0.05); highp vec2 way = flow / speed, run = vec2(dot(at, way) - uTime * speed, dot(at, vec2(-way.y, way.x))); highp float t = uTime;' +
+    // The shore wanders, and the water laps at it
+    ' float far = distance(vWorld, uEye), near = clamp(1.6 - far / 55.0, 0.0, 1.0), e = vWater.x + bend(at * 0.55) * 0.8 + bend(at.yx * 1.7 + 3.0) * 0.28 - 1.0, lap = e + sin(t * 1.1 + bend(at * 0.8) * 2.0) * 0.14;' +
+    ' if (lap < -0.75) discard; if (lap < 0.0) { gl_FragColor = vec4(light(uWetted, vWorld, 0.0), crisp(lap + 0.7) * 0.42); return; }' +
+    ' highp vec3 eye = normalize(vWorld - uEye); float deep = clamp(e * 0.28, 0.0, 1.0) * mix(0.3, 1.0, vWater.y); highp vec2 down = at + eye.xz / max(-eye.y, 0.16) * deep * 0.85;' +
+    // The bed: gravel, with stones on it lit from one side, and a net of light moving over them
+    ' vec3 bed = uBed; vec3 k = cells(down * 0.95); float size = 0.2 + k.z * 0.24; vec3 stone = uBed * (k.z > 0.72 ? 0.55 : k.z > 0.42 ? 0.78 : 1.22); vec3 k2 = cells(down * 0.95 + vec2(0.09, 0.05));' +
+    ' bed = mix(bed, mix(stone * 0.72, stone, crisp(size - k2.x)), crisp(size - k.x) * step(0.2, k.z)); float net = abs(bend(down * 1.5 + vec2(t * 0.35, -t * 0.22)) + bend(down.yx * 2.3 - t * 0.3) * 0.5); bed *= 1.0 + 0.2 * crisp(0.11 - net) * near;' +
+    // Deeper water hides more of it, in steps
+    ' float hide = deep * 1.15 + 0.1 + (1.0 - near) * 0.35; hide = 0.4 + 0.16 * crisp(hide - 0.28) + 0.16 * crisp(hide - 0.52) + 0.18 * crisp(hide - 0.8); vec3 c = mix(bed, mix(uPale, uDeep, crisp(vWater.y - 0.5 + bend(at * 0.7) * 0.16) * 0.55 + crisp(deep - 0.55 + bend(at * 0.5) * 0.08) * 0.45), hide);' +
+    // The surface: bands of sky, wider the flatter you look, then streaks along the current, and lace at the edge
+    ' float flat0 = 1.0 - clamp(-eye.y * 2.6, 0.0, 1.0), wave = bend(vec2(run.x * 0.5, run.y * 0.9) + bend(at * 0.9 + t * 0.5) * 0.35); c = mix(c, uSky, crisp(wave - 1.02 + flat0 * flat0 * 0.75) * (0.16 + flat0 * 0.3)); c *= 1.0 - 0.1 * crisp(-wave - 0.72);' +
+    ' highp vec2 lane = vec2(run.x / 1.9, run.y / 0.8); lane.x += hash(vec2(floor(lane.y), 7.0)) * 9.0; highp vec2 box = floor(lane); vec2 in0 = fract(lane) - 0.5; float pick = hash(box), slim = 0.34 * (1.0 - in0.x * in0.x * 5.5) * (0.35 + pick * 0.6);' +
+    ' in0.y += sin(in0.x * 5.0 + pick * 6.0) * 0.13; float foam = crisp(slim - abs(in0.y)) * step(0.9 - speed * 0.03, pick) * clamp(1.5 - far / 28.0, 0.0, 1.0);' +
+    ' float lace = crisp(0.2 + bend(at * 2.6 + t * 0.25) * 0.13 - lap); lace = max(lace, crisp(0.05 - abs(lap - 0.75 - bend(at * 1.3 - t * 0.2) * 0.3)) * step(0.25, bend(at * 0.8 + 5.0)) * clamp(1.4 - far / 35.0, 0.0, 1.0)); foam = max(foam, lace);' +
+    // Rings and a wake around whatever is wading
+    ' for (int i = 0; i < 6; i++) { highp vec2 to = at - uWade[i].xy; float r = length(to); if (r < 5.0 && uWade[i].z > 0.0) foam = max(foam, crisp(sin(r * 4.2 - t * 5.0 + bend(at * 2.0) * 0.7) - 0.45 - r * 0.11) * step(1.1, r)); }' +
+    ' c = mix(c, vec3(0.93, 0.965, 0.965), foam * 0.85); gl_FragColor = vec4(light(c, vWorld, 0.0), mix(0.72, 1.0, crisp(lap - 0.55))); }'];
   // What the sun sees: how far off each thing is, packed into a color
   var FALL = ['attribute vec3 aAt; uniform mat4 uSee; uniform mat4 uAt; varying highp float vFar; void main() { gl_Position = uSee * uAt * vec4(aAt, 1.0); vFar = gl_Position.z * 0.5 + 0.5; }',
     'precision highp float; varying highp float vFar; void main() { vec3 p = fract(vFar * vec3(1.0, 255.0, 65025.0)); gl_FragColor = vec4(p.x - p.y / 255.0, p.y - p.z / 255.0, p.z, 1.0); }'];
@@ -164,7 +199,7 @@ window.HOT_GL = (function () {
     var gl = null, how = { alpha: false, antialias: true, stencil: true, preserveDrawingBuffer: !!keep, powerPreference: 'high-performance' };
     try { gl = canvas.getContext('webgl', how) || canvas.getContext('experimental-webgl', how); } catch (e) {}
     if (!gl) return null;
-    var none = null, life = 1, coat = null, tins = null, sky2 = [0.95, 0.9, 0.8], land2 = [0.6, 0.45, 0.25], rich = null, fall = null, press = null, falls = {}, dim = 0, edge = [0, 0, 0], solid, puff, flat, puffs, quads = 0, sky = null, air = null, masked = false, R = { gl: gl, draws: 0, triangles: 0, lost: false }, W = 1, H = 1, px = 1, night = 0;
+    var none = null, life = 1, coat = null, tins = null, sky2 = [0.95, 0.9, 0.8], land2 = [0.6, 0.45, 0.25], rich = null, fall = null, press = null, wet = null, falls = {}, dim = 0, edge = [0, 0, 0], solid, puff, flat, puffs, quads = 0, sky = null, air = null, masked = false, R = { gl: gl, draws: 0, triangles: 0, lost: false }, W = 1, H = 1, px = 1, night = 0;
     function program(src) {
       var p = gl.createProgram(); [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].forEach(function (type, i) { var s = gl.createShader(type); gl.shaderSource(s, src[i]); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); });
       gl.linkProgram(p); var o = { p: p, u: {}, a: {} }, i, n, info;
@@ -198,7 +233,7 @@ window.HOT_GL = (function () {
     // Curves stay smooth at any distance where the card can tell how fast things change across a pixel, and nearly all can
     R.poster = function (size) {
       var fine = gl.getExtension('OES_standard_derivatives'), least = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT); if (!least || !least.precision) return; // Then it stays plain
-      try { rich = program([RICH[0], RICH[1].replace('AA', fine ? '#extension GL_OES_standard_derivatives : enable\n' : '').replace('WIDE', fine ? 'max(fwidth(v), 0.0001) * 0.75' : '0.03')]); fall = program(FALL); press = program(PRESS); dim = size; falls = {}; } catch (e) { rich = null; }
+      try { rich = program([RICH[0], RICH[1].replace('AA', fine ? '#extension GL_OES_standard_derivatives : enable\n' : '').replace('WIDE', fine ? 'max(fwidth(v), 0.0001) * 0.75' : '0.03')]); fall = program(FALL); press = program(PRESS); wet = program([WET[0], WET[1].replace('AA', fine ? '#extension GL_OES_standard_derivatives : enable\n' : '').replace('WIDE', fine ? 'max(fwidth(v), 0.0001) * 0.75' : '0.03')]); dim = size; falls = {}; } catch (e) { rich = null; }
     };
     // Height, and which way the surface leans, side to side and up and down
     function pack(d, n) {
@@ -233,6 +268,16 @@ window.HOT_GL = (function () {
         send(o.mesh); gl.vertexAttribPointer(press.a.aAt, 3, gl.FLOAT, false, STRIDE, 0); gl.uniformMatrix4fv(press.u.uAt, false, M.mul(m, o.at || ONE)); gl.drawArrays(gl.TRIANGLES, 0, o.mesh.ready.count); R.draws++;
       });
       gl.disable(gl.STENCIL_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.disable(gl.POLYGON_OFFSET_FILL);
+    };
+    // R.wet(sheets, v, time, wading, tone): water, drawn after the ground it lies on. Each sheet's mesh: { data: seven numbers a corner, count }, as WET explains.
+    // wading: [x, z, 1] for up to six things standing in it. tone: { pale, deep, bed, wetted, sky }
+    R.wet = function (sheets, v, time, wading, tone) {
+      if (!rich || !sheets.length) return; use(wet, 2); world(wet, v); gl.uniform1f(wet.u.uTime, time); gl.uniform3fv(wet.u.uWade, wading);
+      [['uPale', tone.pale], ['uDeep', tone.deep], ['uBed', tone.bed], ['uWetted', tone.wetted], ['uSky', tone.sky]].forEach(function (t) { var c = rgb(t[1]); gl.uniform3f(wet.u[t[0]], c[0] / 255, c[1] / 255, c[2] / 255); });
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.CULL_FACE);
+      sheets.forEach(function (o) { var m = o.mesh; if (m.life !== life) { m.buffer = gl.createBuffer(); m.life = life; gl.bindBuffer(gl.ARRAY_BUFFER, m.buffer); gl.bufferData(gl.ARRAY_BUFFER, m.data, gl.STATIC_DRAW); } else gl.bindBuffer(gl.ARRAY_BUFFER, m.buffer);
+        gl.vertexAttribPointer(wet.a.aAt, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(wet.a.aWater, 4, gl.FLOAT, false, 28, 12); gl.drawArrays(gl.TRIANGLES, 0, m.count); R.draws++; R.triangles += m.count / 3; });
+      gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE);
     };
     // The three finishes with a texture, laid out the same way. Before they come, or without them, the paint still shines but it's smooth and clean.
     R.finishes = function (image) {

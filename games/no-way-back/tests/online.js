@@ -1,6 +1,6 @@
 // Four devices race over real WebRTC: node games/no-way-back/tests/online.js [folder for pictures]
 // Needs Playwright and `npm install peer`. PLAY, RELAY, PUBLIC and DELAY work as in ../../winch-out/tests/online.js.
-const { device, start, check, until, wait, ready, go, finish } = require('./online-lib'), delay = +process.env.DELAY || 0, out = process.argv[2];
+const { device, start, check, until, wait, hurry, ready, go, finish } = require('./online-lib'), delay = +process.env.DELAY || 0, out = process.argv[2];
 const playing = () => HOT_GAME.state() === 'playing';
 (async function () {
   const { url } = await start(), host = await device('host');
@@ -47,7 +47,7 @@ const playing = () => HOT_GAME.state() === 'playing';
 
   // A bad connection for the rest: one message in seven never arrives
   const four = [host, one, two, late]; for (const p of four) await p.evaluate(() => window.flaky(7)); const homes = () => Promise.all(four.map(p => p.evaluate(() => JSON.stringify([HOT_GAME.homes()[0], HOT_GAME.total() >= 0]))));
-  for (const p of four) await until(p, () => HOT_GAME.state() === 'playing' && !!HOT_GAME.sim().link, p.label + ' finishes the stage and drives on', 170000); await wait(1200 + delay * 4); const h = await homes(); check(new Set(h).size === 1, 'everyone has the same times: ' + h[0], h.join(' ')); check(JSON.parse(h[0])[0].slice(0, 2).every(Boolean), 'and guests’ own times count'); await snap(host, 'link'); await snap(two, 'link-phone');
+  await hurry(four, true); for (const p of four) await until(p, () => HOT_GAME.state() === 'playing' && !!HOT_GAME.sim().link, p.label + ' finishes the stage and drives on', 170000); await hurry(four, false); await wait(1200 + delay * 4); const h = await homes(); check(new Set(h).size === 1, 'everyone has the same times: ' + h[0], h.join(' ')); check(JSON.parse(h[0])[0].slice(0, 2).every(Boolean), 'and guests’ own times count'); await snap(host, 'link'); await snap(two, 'link-phone');
   check(!await one.isVisible('#skip') && await host.isVisible('#skip'), 'only the host can skip ahead');
   // A page that reloads on the way comes back to the same road, or the next start
   await one.reload(); await until(one, () => HOT_GAME.state() === 'playing' && HOT_GAME.my() === 1 && (!!HOT_GAME.sim().link || HOT_GAME.leg() === 1), 'someone who reloads on the way comes back to it', 30000); await one.evaluate(() => window.flaky(7));
@@ -55,10 +55,10 @@ const playing = () => HOT_GAME.state() === 'playing';
   // The host steps away: the computer drives for them, and nobody else notices
   await host.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); }); await until(one, () => HOT_GAME.line().person(0) === false, 'the computer drives for a host who steps away'); const t1 = await one.evaluate(() => HOT_GAME.sim().trucks[0].s); await wait(4000); check(await one.evaluate(() => HOT_GAME.sim().trucks[0].s) > t1 + 15, 'and their truck goes on');
   await host.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }); await until(one, () => HOT_GAME.line().person(0) === true, 'until they’re back');
-  for (const p of four) await drive(p, { pace: 1, bend: 0.8, alone: true }); for (const p of four) await until(p, () => !!HOT_GAME.sim().link, p.label + ' finishes the second', 170000);
+  for (const p of four) await drive(p, { pace: 1, bend: 0.8, alone: true }); await hurry(four, true); for (const p of four) await until(p, () => !!HOT_GAME.sim().link, p.label + ' finishes the second', 170000);
   // Nobody presses anything, and the last one starts by itself
   for (const p of four) await until(p, () => HOT_GAME.state() === 'playing' && HOT_GAME.leg() === 2 && !HOT_GAME.sim().link, p.label + ' is taken to the last stage', 75000);
-  for (const p of four) await until(p, () => HOT_GAME.state() === 'over', p.label + ' gets to the end', 190000); await wait(500); const table = await Promise.all(four.map(p => p.evaluate(() => JSON.stringify(HOT_GAME.homes())))); check(new Set(table).size === 1, 'with the same times for every stage', table); check(/overall|You won/.test(await one.innerText('#panel')), 'and the result'); await snap(host, 'over'); await snap(two, 'over-phone');
+  for (const p of four) await until(p, () => HOT_GAME.state() === 'over', p.label + ' gets to the end', 190000); await hurry(four, false); await wait(500); const table = await Promise.all(four.map(p => p.evaluate(() => JSON.stringify(HOT_GAME.homes())))); check(new Set(table).size === 1, 'with the same times for every stage', table); check(/overall|You won/.test(await one.innerText('#panel')), 'and the result'); await snap(host, 'over'); await snap(two, 'over-phone');
 
   // Back to the lobby for another, then the host goes
   await wait(800); await host.click('#again'); await until(host, () => !document.getElementById('lobby').hidden && document.querySelectorAll('#crew li').length === 4, 'the host is back with the crew', 20000); for (const p of [one, two, late]) { await p.click('#again'); await ready(p); } await go(host); await until(two, () => HOT_GAME.state() === 'playing' && HOT_GAME.leg() === 0, 'a second circuit starts for everyone', 20000);

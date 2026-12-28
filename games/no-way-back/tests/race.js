@@ -81,6 +81,26 @@ function mountains(st) {
     check(!shallow.stuck && !shallow.roll, where + ' has no safe side'); check(sunk.stuck, where + ' lets anyone through the deep side'); check(rushed.time < sunk.time, where + ' is no better with boost'); check(sunk.time < 14, where + ' holds a truck for ' + sunk.time.toFixed(0) + ' s');
   }
   road.gaps.forEach(function (g) { var where = st.id + ': the jump at ' + (g.s - 40); [0, 1, 2, 3, 4].forEach(function (k) { var a = go(g.s - 60, g.to + 30, 20, 0, false, k), b = go(g.s - 60, g.to + 60, 34, 0, true, k); check(!a.roll, where + ' is too far at an ordinary speed for ' + SIM.TRUCKS[k].name + ' (' + a.why + ')'); check(!b.roll, where + ' can’t be landed at full tilt by ' + SIM.TRUCKS[k].name + ' (' + b.why + ')'); }); check(go(g.s - 14, g.to + 20, 5, 0, false, 0, 6).why === 'gap', where + ' can be crawled across'); });
+  // The newer ways to come to grief. A truck on its own, at a steady speed, holding the line `x` gives. `road` is the stage's, so it has what it always has
+  function alone(s, to, v, x, kind) { var sim = new SIM.Sim(st, { road: road, kinds: [kind || 0, 1], players: 1 }), t = sim.trucks[0], seen = { sim: sim }; sim.trucks.length = 1; sim.falls = []; sim.things = []; sim.time = 5; t.s = s; t.v = v; t.x = x(s); t.y = road.get('y', s); while (t.s < to && sim.time < 40 && !seen.why) { t.input = { steer: sim.aim(t, x(t.s + 9), 9), gas: t.v < v, brake: t.v > v + 2 }; sim.step(); sim.events.splice(0).forEach(function (e) { if (e.type === 'roll') seen.why = e.why; }); } seen.time = sim.time - 5; return seen; }
+  var plan = new SIM.Sim(st, { road: road, players: 1 });
+  plan.traps.forEach(function (f) {
+    var w = road.get('w', f.s), where = st.id + ': the ' + f.what + ' at ' + (f.s - 40), ends = f.to + 10, from = f.s - 60, tower = f.what === 'tower'; function on() { return f.side * w * 0.5; } function off(s) { return -f.side * plan.beside(f, s); }
+    // A slide only tips over anyone going fast. The rest lose time
+    if (f.what === 'slide') {
+      var room = 2 * w - SIM.TRAPS.slide.deep, slow = alone(from, ends, 11, on), clear = alone(from, ends, 11, off); check(room >= 7, where + ' leaves only ' + room.toFixed(1) + ' m open'); check(road.edge(f.s) !== f.side && road.edge(f.to) !== f.side, where + ' has no hill to come down');
+      [0, 2, 4].forEach(function (k) { check(!alone(from, ends, 24, off, k).why, where + ' has no safe side'); check(alone(from, ends, 22, on, k).why === 'slide', where + ' lets fast trucks through'); });
+      check(!slow.why && slow.time < clear.time + 6, where + ' stops slow trucks (' + (slow.why || (slow.time - clear.time).toFixed(1) + ' s') + ')'); check(slow.time > clear.time + 1, where + ' costs a slow truck nothing'); check(!alone(f.s - 40, ends, 32, on, 1).why, where + ' can’t be outrun'); return;
+    }
+    [0, 2, 4].forEach(function (k) { check(!alone(from, ends, 18, off, k).why, where + ' has no safe side'); check(alone(from, ends, 13, on, k).why === f.what, where + ' lets slow trucks by'); });
+    check(!alone(tower ? f.s - 40 : from, ends, 30, on, 1).why, where + ' can’t be outrun'); check(!tower || w + f.at >= 3.4, where + ' leaves less than 3 m open (' + (w + f.at).toFixed(1) + ')');
+  });
+  plan.forks.forEach(function (f) {
+    var where = st.id + ': the fork at ' + (f.s - 40); function way(side) { return function (s) { return plan.lane(f, Math.max(f.s + 12, Math.min(f.to - 12, s)), side); }; }
+    var quick = alone(f.s - 40, f.to + 20, 19, way(f.short)), long = alone(f.s - 40, f.to + 20, 19, way(-f.short)); check(!quick.why && !long.why, where + ' can’t be driven both ways'); check(quick.time < long.time * 0.95, where + ' has no shorter way: ' + quick.time.toFixed(1) + ' and ' + long.time.toFixed(1));
+    check(alone(f.s - 40, f.to, 22, function () { return f.x; }).why === 'fork', where + ' can be driven straight through'); for (var s = f.s + 12; s < f.to - 12; s += 2) if (road.get('w', s) - Math.abs(f.x) - f.r < 3.5) { check(false, where + ' is too narrow'); break; }
+  });
+  if (st.track) { var best = null; for (i = road.start; i < road.finish - 90; i += 10) { var ok = true; for (var j = i - 10; j < i + 90; j += 2) if (!road.pressed(j) || Math.abs(road.get('k', j)) > 0.004 || Math.abs(road.track(j)) > 1) ok = false; if (ok) { best = i; break; } } check(best !== null, st.id + ': nowhere straight to try its track'); if (best !== null) { var kept = go(best, best + 80, 15, 0, false), left = go(best, best + 80, 15, 4.2, false); check(kept.time < left.time * 0.97, st.id + ': its track is no quicker than the loose stuff'); } }
   function climb(haul) { var was = road.haul, top = 0, at = 0, i; for (i = 25; i < road.n - 100; i++) if (road.g[i] > top) { top = road.g[i]; at = i * 2; } road.haul = haul; var o = go(at - 30, at + 40, 15, 0, false); road.haul = was; return o.time; }
   check(Math.max.apply(null, road.g) < 0.31 || climb(st.haul) > climb(0) * 1.05, st.id + ': its steepest hill is hardly noticed');
 }

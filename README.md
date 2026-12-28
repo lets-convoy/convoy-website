@@ -22,7 +22,7 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `games/camp-kitchen/`: Camp Kitchen, a cooking rush over one campfire, for 1 to 4 people online, with a controller each on one screen, or two on one keyboard
 - `games/trail-badges/`: Trail Badges, a deck building game for 1 to 4 people, on one device or online, with computer players
 - `games/hot-seat/`: the old address of No Way Back, which sends people to the new one
-- `games/no-way-back/`: No Way Back, a first-person 3D race for five trucks over twelve mountain circuits, four of them real trails, on a road that falls apart, with a campaign of 20 stages for one, for 1 to 5 people online, or two on one keyboard
+- `games/no-way-back/`: No Way Back, a first-person 3D race for five trucks over fifteen mountain circuits, four of them real trails, on a road that falls apart, with a campaign of 20 stages for one, for 1 to 5 people online, or two on one keyboard
 - `games/rockfall/`: Rockfall, where you aim and steer a boulder and let an avalanche take out side by sides, four-wheelers and dirt bikes that left the trail, on five real passes and a new mountain every day, for 1 to 4 people taking turns or online
 - `docs/`: how the shared files and the Trail Crew hooks work
 - `assets/`: what every page can use: base styles, the animated trucks (`scene.js`), driving in 3D (`3d/`), the logo, the Rokkitt font (license alongside), game controllers (`pad.js`), visitor counts (`stats.js`), our server (`server.js`), high scores (`scores.js`), playing online (`together.js`, and `drivers.js` for races), the end screen (`end.js`), playing offline (`offline.js`), the moves between pages (`travel.js`), background music and the volume window (`music.js`, with the songs in `music/`) and the sound recordings. Music and sounds are all public domain, with sources in `music-credits.md` and `sounds-credits.md`
@@ -82,7 +82,15 @@ To add it to a game:
 
 ### Laura Radio
 
-Every Volume window has a **Laura Radio** button, which swaps the game's music for Spotify. Paste the link to a Spotify Jam and the game's music stops. It works like a friend's car radio: online, the host's link goes to the people in their game and nobody else (though one of them could pass it on), and a small button at the top of the lobby and pause screens tells them it's on. The game never plays Spotify itself or uses its API, because [Spotify's rules](https://developer.spotify.com/policy) don't allow that in a game. Joining a Jam from somewhere else takes Spotify Premium.
+Every Volume window has a **Laura Radio** button, which swaps the game's music for Spotify. Paste the link to a Spotify Jam and the game's music stops. It works like a friend's car radio: online, the host's link goes to the people in their game and nobody else (though one of them could pass it on), and a small button at the top of the lobby and pause screens tells them it's on. With a Jam, the game never plays Spotify itself or uses its API, because [Spotify's rules](https://developer.spotify.com/policy) don't allow that in a game. Joining a Jam from somewhere else takes Spotify Premium.
+
+The same box takes a share link from a [Soundspan](https://github.com/soundspan/soundspan) server, and this one the game plays itself. The host makes the link in Soundspan (for a playlist, an album or a song), pastes it, and picks what plays. Friends press **Tune in** and hear the same song at about the same place. Nobody's password goes near the game, but anyone with the link can play and download those songs, so give it an end date in Soundspan.
+
+The server has to use `https` and allow this site: set `ALLOWED_ORIGINS` to include `https://letsconvoy.dev` (keep whatever is already listed) and restart it. Never put a real server address or share link in this repo.
+
+Friends who meet on the front page get a **Laura Radio** button there too, in Play together. Whatever the host puts on stays on as the group goes from game to game. A Jam carries on by itself. A station picks up where it was, though a phone may want one tap after a new page.
+
+While the radio is on, the sound button in each game shows a radio instead of a speaker. That works for a button with the id `mute` (or `game-mute`) and an `svg` inside it.
 
 It needs nothing from a game that has the Volume window: `together.js` sends the link with its heartbeat. `node assets/tests/radio.js` checks it.
 

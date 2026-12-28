@@ -19,7 +19,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - **A flyover comes first.** It opens on the whole mountain, then goes down it, numbering the groups. A tap or Space skips it
 - **Aim, then let go.** After 30 seconds it goes by itself
 - **Steer it** across the hill on the way down. It's big, fast and heavy: it ploughs through side by sides and trees without slowing much, and takes a moment to turn, so start early. A red marker shows which boulder is yours, and it never slows to a stop before the bottom
-- **The first hit on each group plays in slow motion**, close up. A tap or Space skips it
+- **The first hit on each group plays in slow motion**, close up. If your boulder is in the picture you can carry on steering. If it isn't, it holds still until the camera is back. A tap or Space skips it
 - You get **one boulder**. The go ends when everything has stopped moving
 - The mountain is steep open hillside, with a river down the middle and hills to either side. Rocks run off the hills and settle toward the river
 - **Loose rocks** sit in stacks and scattered about. Hit one hard enough and it starts rolling, and can start more
@@ -45,7 +45,7 @@ To change a mountain, edit its `hills`, `nests` (stacks of rocks), `woods`, `cra
 
 A new mountain every day, at midnight in New York, the same for everyone. It takes its look and pieces from one of the five passes, in turn, with its own river, hills, groups and name.
 
-- Your first **three solo rolls** on today's count, and can go on the day's high score table. A try is used when you let go, so watching the flyover costs nothing
+- On today's you pick **Practice** or **Real run**. Practice as often as you like. You get **three real runs**, solo, and those can go on the day's high score table. A real run is used when you let go, so watching the flyover costs nothing. The choice goes back to Practice after each real run
 - After that, and on past days, roll as often as you like for fun. Group games never go on the table
 - The arrows under the mountains go back through past days, and a shared link (`?day=2027-01-15`) opens that day
 

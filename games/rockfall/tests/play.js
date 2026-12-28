@@ -75,7 +75,7 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     check(await p.evaluate(() => ROCKFALL_GAME.state === 'over'), name + ': the go ends with its boulder');
     await fits('the end', ['again', 'share-text']); await shot('end');
     // Six figures and more, saved bests, and the longest words
-    await p.evaluate(() => { for (const id of ['ophir', 'engineer', 'imogene', 'blackbear', 'poughkeepsie']) localStorage.setItem('rockfall-best-' + id, '5888800'); });
+    await p.evaluate(() => { for (const id of ['ophir', 'engineer', 'imogene', 'blackbear', 'poughkeepsie']) localStorage.setItem('rockfall-best2-' + id, '5888800'); });
     await p.reload(); await p.waitForTimeout(400); await fits('the start with bests', ['again']);
     // Two taking turns
     await p.locator('#players button').nth(1).click(); await tap('again');
@@ -105,6 +105,16 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     await p.evaluate(() => { ROCKFALL_GAME.step(0); while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } }); await p.waitForTimeout(500);
     check(await p.evaluate(id => ROCKFALL_GAME.state === 'over' && (id === 'daily' ? /^daily-/.test(ROCKFALL_GAME.sim.map) : ROCKFALL_GAME.sim.map === id), id), id + ' plays to the end');
   }
+  // Today's Mountain: practice costs nothing, and only a real run uses a try
+  await p.goto(url); await p.evaluate(() => localStorage.removeItem('rockfall-days')); await p.reload(); await p.waitForTimeout(300); await p.click('#maps [data-map=daily]');
+  const used = () => p.evaluate(() => { const d = JSON.parse(localStorage.getItem('rockfall-days') || '{}'); return Object.values(d).reduce((n, q) => n + (q.n || 0), 0); });
+  const roll = async () => { await p.click('#again'); await p.evaluate(() => { ROCKFALL_GAME.step(0); while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } }); await p.waitForTimeout(1100); };
+  const picked = () => p.evaluate(() => document.getElementById('kinds').hidden ? 'none' : document.querySelector('#kinds [aria-checked=true]').id);
+  check(await picked() === 'practice', 'daily: it starts on practice');
+  await roll(); await roll(); check(await used() === 0, 'daily: practice uses no try');
+  for (let n = 1; n <= 3; n++) { await p.click('#real'); await roll(); check(await used() === n && await picked() === (n < 3 ? 'practice' : 'none'), 'daily: real run ' + n + ' uses one, then it is back to practice'); }
+  await roll(); check(await used() === 3, 'daily: after three it is all practice');
+  await p.click('#leave'); await p.click('#maps [data-map=ophir]'); check(await picked() === 'none', 'daily: the passes have no choice to make');
   check(!errors.length, 'no errors ' + errors.join(' | '));
   await browser.close(); web.close(); console.log(bad ? bad + ' problems' : 'all ok'); process.exit(bad ? 1 : 0);
 })();
