@@ -2,12 +2,12 @@
 // node games/no-way-back/tests/edges.js [days] [first day, as 2027-01-01] (about 30 seconds)
 global.window = global;
 var A = '../../../assets/3d/';
-[A + 'road', A + 'drive', '../sim', '../stages', '../daily', A + 'models', A + 'gl', A + 'land'].forEach(function (f) { require(f + '.js'); });
-var ROAD = window.CONVOY_ROAD, LAND = window.CONVOY_LAND, DAILY = window.HOT_DAILY, CELL = 5, FAR = 520, failed = 0, seen = 0;
+[A + 'road', A + 'drive', '../sim', '../stages', '../daily', A + 'models', '../look/models', '../look/gl', '../look/land'].forEach(function (f) { require(f + '.js'); });
+var ROAD = window.CONVOY_ROAD, LAND = window.HOT_LAND, DAILY = window.HOT_DAILY, CELL = 5, FAR = 520, failed = 0, seen = 0;
 
 // Look round from the driver's seat all along the road, and follow each look over the ground. It's hollow if it comes in from beyond the edge and is under the ground at once
 function check(stage, name) {
-  var road = ROAD.build(stage), land = LAND.build(stage, road, window.CONVOY_MODELS), high = new Map(), i, bad = 0, where = '', looks = 0; seen++;
+  var road = ROAD.build(stage), land = LAND.build(stage, road, window.HOT_MODELS), high = new Map(), i, bad = 0, where = '', looks = 0; seen++;
   function key(a, b) { return (a + 5000) * 10000 + b + 5000; }
   land.items.forEach(function (o) { if (!o.ground) return; var v = o.mesh.v; for (var n = 0; n < v.length; n += 3) high.set(key(Math.round(v[n] / CELL), Math.round(v[n + 2] / CELL)), v[n + 1]); });
   function at(x, z) {
@@ -27,7 +27,8 @@ function check(stage, name) {
   if (bad) { failed++; console.log('FAIL ' + name + ' is hollow in ' + bad + ' of ' + looks + ' looks, first at ' + where); }
 }
 
-window.HOT_STAGES.forEach(function (s) { check(s, s.id); }); var usual = seen;
+if (!process.argv[3]) window.HOT_STAGES.forEach(function (s) { check(s, s.id); }); // With a first day, only the days
+var usual = seen;
 var first = process.argv[3] || DAILY.FIRST, days = process.argv[2] === undefined ? 20 : +process.argv[2];
 for (var d = 0; d < days; d++) { var date = DAILY.date(DAILY.count(first) + d); DAILY.circuit(date).stages.forEach(function (s, n) { check(s, date + ' stage ' + (n + 1)); }); }
 console.log(failed ? failed + ' stages are hollow' : 'All good', '(' + usual + ' stages and ' + (seen - usual) + ' daily ones)'); process.exit(failed ? 1 : 0);

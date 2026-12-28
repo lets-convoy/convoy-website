@@ -446,7 +446,6 @@
     var w = wheel(), wheels = [[-WX, WR, -t.wb], [WX, WR, -t.wb], [-WX, WR, t.wb], [WX, WR, t.wb]];
     var seat = makeCab(name, t);
     var all = merge.apply(null, [body].concat(wheels.map(function (p) { return move(w, p[0], p[1], p[2]); })));
-    var painted = body.stuff = seat.cab.stuff = {}; painted[t.paint] = 15; // The parts a finish goes on: see PAINTED in gl.js
     return (cache[key] = {
       body: body, cab: seat.cab, eye: seat.eye, wheel: w, wheels: wheels,
       steer: { mesh: steering(name === 'slate' ? LOW : name === 'ochre' ? SLATE : DARK), at: [EYE_X, seat.eye[1] - 0.41, seat.eye[2] - 0.48], tilt: -0.45 },
@@ -506,11 +505,23 @@
         move(cylX(r * 0.72, 0.04, 8, OCHRE), 2.0, 0, 0), move(cylX(r * 0.72, 0.04, 8, OCHRE), -2.0, 0, 0),
         beam([-0.8, 0.1, 0], [-1.05, 0.62, 0.15], 0.16, BARK), beam([0.9, 0.1, 0], [1.1, 0.55, -0.2], 0.13, BARK)));
     },
-    // Standing still. The ones that move are put together from the same parts by elk.js
     elk: function () {
-      var k = elk(), out = merge(k.body, move(merge(k.throat, move(k.head, k.poll[0], k.poll[1], 0)), k.neck[0], k.neck[1], k.neck[2]));
-      k.legs.forEach(function (l) { out = merge(out, move(l.front ? k.arm : k.thigh, l.at[0], l.at[1], l.at[2]), move(k.shin, l.at[0], l.at[1] - l.upper, l.at[2])); });
-      return drop(out);
+      var coat = '#8A5C3C', leg = BARK;
+      var out = merge(
+        prism3([[-0.75, 1.05], [0.6, 0.98], [0.78, 1.3], [0.62, 1.62], [-0.72, 1.55], [-0.86, 1.3]], -0.25, 0.25, coat),
+        box(-0.95, -0.74, 1.14, 1.5, -0.2, 0.2, CREAM),
+        beam([0.55, 1.38, 0], [1.02, 1.98, 0], 0.26, leg, 0.22),
+        prism3([[0.88, 1.9], [1.08, 1.86], [1.46, 1.92], [1.44, 2.05], [1.06, 2.2]], -0.13, 0.13, coat));
+      // Three-sided legs and antler tines keep the herd cheap.
+      [[-0.62, -0.17], [-0.5, 0.17], [0.44, -0.17], [0.58, 0.17]].forEach(function (p) {
+        out = merge(out, move(lathe([[0, 0.065], [1.15, 0.09]], 3, leg), p[0], 0, p[1]));
+      });
+      [-0.09, 0.09].forEach(function (z) {
+        out = merge(out, spike([1.04, 2.14, z], [0.2, 2.7, z * 4], 0.16, CREAM),
+          spike([0.74, 2.33, z * 2.3], [0.72, 2.72, z * 3.8], 0.12, CREAM),
+          spike([0.86, 2.26, z * 1.7], [1.14, 2.6, z * 3], 0.12, CREAM));
+      });
+      return out;
     },
     hay: function () {
       return drop(merge(cylZ(0.7, 1.1, 10, OCHRE), cylZ(0.46, 1.14, 10, LOW), cylZ(0.22, 1.18, 8, OCHRE)));
@@ -661,11 +672,6 @@
     },
     washingleft: function () { return mirror(THINGS.washing()); },
     pants: function () { return pants(1); },
-    // A little pine tree on a string, to hang from a mirror. It hangs down from 0
-    charm: function () {
-      return merge(box(-0.0015, 0.0015, -0.036, 0.004, -0.0015, 0.0015, CREAM), box(-0.006, 0.006, -0.12, -0.1, -0.005, 0.005, WOOD),
-        prism3([[-0.03, -0.102], [0.03, -0.102], [0, -0.066]], -0.005, 0.005, SAGE), prism3([[-0.024, -0.082], [0.024, -0.082], [0, -0.048]], -0.0045, 0.0045, SAGE), prism3([[-0.017, -0.062], [0.017, -0.062], [0, -0.032]], -0.004, 0.004, SAGE));
-    },
     crate: function () {
       var out = box(-0.4, 0.4, 0, 0.8, -0.4, 0.4, LOW);
       return merge(out, backPatch(-0.34, 0.34, 0.06, 0.16, 0.4, WOOD), backPatch(-0.34, 0.34, 0.64, 0.74, 0.4, WOOD),
@@ -694,30 +700,6 @@
     return turnY(prism(pts, z0, z1, col), Math.PI / 2);
   }
 
-  // An elk in parts, facing along x. Legs, neck and head are each drawn around the joint they turn on.
-  function elk() {
-    if (cache.elk) return cache.elk;
-    var COAT = '#9C6B44', MANE = '#5E412E', LEG = '#4E3828', HORN = '#E9D3A6';
-    function along(rings, sides, col, thin) { return map(turnZ(lathe(rings, sides, col), -Math.PI / 2), function (x, y, z) { return [x, y, z * thin]; }); }
-    // Deep in the chest, tucked up at the belly, with the pale rump you see most of
-    var trunk = map(along([[-0.95, 0.14, CREAM], [-0.86, 0.29, CREAM], [-0.7, 0.36], [-0.25, 0.35], [0.2, 0.4], [0.52, 0.38, MANE], [0.72, 0.2, MANE]], 8, COAT, 0.72), function (x, y, z) { return [x, y + 1.27 + (y < 0 ? 0.05 * (x < 0 ? 1 : 0) : 0), z]; });
-    var body = merge(trunk, beam([-0.9, 1.42, 0], [-1.02, 1.22, 0], 0.11, CREAM, 0.09));
-    var throat = map(turnZ(lathe([[-0.12, 0.27], [0.3, 0.2], [0.72, 0.13], [0.8, 0.1]], 7, MANE), -0.72), function (x, y, z) { return [x, y, z * 0.75]; });
-    var skull = prism3([[-0.12, -0.02], [0.05, -0.12], [0.2, -0.1], [0.5, -0.09], [0.54, 0], [0.5, 0.07], [0.18, 0.14], [0, 0.17], [-0.12, 0.12]], -0.085, 0.085, COAT), head = merge(skull, box(0.47, 0.56, -0.08, 0.04, -0.07, 0.07, LEG));
-    [-1, 1].forEach(function (z) {
-      head = merge(head, spike([-0.06, 0.1, z * 0.09], [-0.2, 0.2, z * 0.3], 0.11, COAT));
-      // Antlers sweep up, back and out, with the points in front
-      var a = [[0.02, 0.13, 0.06], [-0.1, 0.42, 0.24], [-0.34, 0.68, 0.36], [-0.68, 0.86, 0.34]]; function q(p) { return [p[0], p[1], p[2] * z]; }
-      head = merge(head, beam(q(a[0]), q(a[1]), 0.06, HORN), beam(q(a[1]), q(a[2]), 0.052, HORN), spike(q(a[2]), q(a[3]), 0.06, HORN),
-        spike(q([0, 0.18, 0.08]), q([0.3, 0.42, 0.13]), 0.05, HORN), spike(q(a[1]), q([0.14, 0.72, 0.28]), 0.05, HORN), spike(q(a[2]), q([-0.2, 0.98, 0.42]), 0.05, HORN));
-    });
-    function limb(rings, col, thin) { return map(lathe(rings, 5, col), function (x, y, z) { return [x, y, z * (thin || 1)]; }); }
-    var arm = limb([[-0.62, 0.062, LEG], [-0.3, 0.09, COAT], [0.08, 0.15, COAT], [0.2, 0.1]], COAT, 0.7), thigh = limb([[-0.62, 0.066, LEG], [-0.36, 0.11, COAT], [0.02, 0.22, COAT], [0.2, 0.15]], COAT, 0.6);
-    var shin = limb([[-0.63, 0.07, DARK], [-0.54, 0.05, LEG], [-0.1, 0.05, LEG], [0.04, 0.062]], LEG);
-    var legs = [[-0.6, -0.15], [-0.6, 0.15], [0.42, -0.15], [0.42, 0.15]].map(function (p, i) { return { at: [p[0], 1.19, p[1]], front: i > 1, stand: i > 1 ? 0.02 : -0.06, upper: 0.62, lower: 0.63 }; });
-    return (cache.elk = { body: body, throat: throat, head: head, arm: arm, thigh: thigh, shin: shin, neck: [0.5, 1.36, 0], poll: [0.55, 0.64], legs: legs });
-  }
-
   function thing(name) {
     var key = 'thing:' + name;
     if (cache[key]) return cache[key];
@@ -741,5 +723,7 @@
     return (cache.arch = out);
   }
 
-  window.CONVOY_MODELS = { truck: truck, flame: flame, thing: thing, elk: elk, arch: finish, gauge: gauge, lamp: lamp };
+  // `tools` are for a game's own shapes, in its own folder: see games/no-way-back/look/models.js
+  var tools = { merge: merge, box: box, beam: beam, spike: spike, lathe: lathe, prism3: prism3, map: map, move: move, turnZ: turnZ, drop: drop, paint: function (name) { return TRUCKS[name].paint; } };
+  window.CONVOY_MODELS = { truck: truck, flame: flame, thing: thing, arch: finish, gauge: gauge, lamp: lamp, tools: tools };
 })();

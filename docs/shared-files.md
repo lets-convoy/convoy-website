@@ -223,6 +223,22 @@ One game at a time, on its own branch.
 - `node assets/tests/lobby.js <folder>` checks the lobby in any game that uses `together.js`: Ready, and removing people.
 - `node assets/tests/stats-games.js` and `node assets/tests/offline.js` check every game.
 
+## Fast tests
+
+Two files in `assets/tests/` save most of the waiting. No Way Back uses both, so copy from its `tests/`.
+
+**`run.js` runs a game's tests side by side.** The game lists them in its own `tests/all.js`: a name, the command, the files the test depends on, and rough seconds.
+
+- A test that passed before with the same files is left out. Any change to a file in `uses` runs it again, so list everything the test loads. A whole folder is fine. If in doubt, list more.
+- `alone: true` is for a test that listens or measures time, and needs the computer to itself. `needs: 3` is for one with several pages that must keep up: it takes the room of three.
+- Each test gets its own port in `PEER`, for a local PeerJS server. Web servers should listen on port 0, which picks a free one.
+- A test that fails gets one more go by itself, and the list says so. One that often needs it should have `needs`, or a longer wait for the page.
+- Tests should close their own browsers. If one is stopped halfway, `run.js` closes what it started, and nothing else.
+
+**`fast.js` runs a page's clock faster**, so a two-minute race takes 25 seconds. Call `install(page)` before opening the page, and `hurry([pages], 5)` once it's open. Frames still come at the usual pace, so each covers more time, as on a slow phone. Sound, CSS and the network keep their own time: test those at normal speed. A stand-in score server has to run its clock faster too, as in No Way Back's `scores.js`.
+
+If a test only checks rules, don't open a page for it. A race in plain Node takes well under a second.
+
 ## Driving in 3D
 
 `assets/3d/` came out of No Way Back, so another game or map can have the same roads, trucks and mountains. There's no library in it. Load only what you need, in this order:
@@ -232,25 +248,18 @@ One game at a time, on its own branch.
 | `road.js` | `CONVOY_ROAD` | Turns a list of straights, bends and jumps into a road: where its middle is, how steep and wide it is, and what the ground is |
 | `drive.js` | `CONVOY_DRIVE` | The five vehicles, every kind of ground, and one step of driving: grip, hills, rivers, jumps and boost |
 | `models.js` | `CONVOY_MODELS` | The trucks, their cabs, and trees, rocks, elk and signs, all built in code |
-| `props.js` | `CONVOY_PROPS` | More rocks, in any color: `get(name, { rock, top })`. Without it, the scenery has only the plain boulder |
-| `elk.js` | `CONVOY_ELK` | The elk's legs and how it walks, trots and stands on the ground under it |
-| `gl.js` | `CONVOY_GL` | The renderer: poster colors with painted detail, the pale outline, haze and headlights. `create` gives null where there's no WebGL, so say so kindly |
-| `land.js` | `CONVOY_LAND` | The country around a road, in any of its `LOOKS`: hills, dunes, canyon, snow, frozen lake, volcano and more |
+| `gl.js` | `CONVOY_GL` | The renderer: flat poster colors, the pale outline, haze and headlights. `create` gives null where there's no WebGL, so say so kindly |
+
+**These are the base. A game's own look lives in the game's folder,** so changing one game can't break another. Don't change how a shared shape or `gl.js` looks for one game's sake:
+
+- **Shapes:** make a `models.js` of your own that starts from the shared one and adds or replaces what it needs. `CONVOY_MODELS.tools` has the builders (`box`, `beam`, `lathe` and so on). Copy the idea from No Way Back's [`look/models.js`](../games/no-way-back/look/models.js), which keeps the shared trucks and brings its own elk.
+- **The renderer:** if options aren't enough, copy `gl.js` into your folder under your own name, as No Way Back did for its shadows and layered haze.
+- **Pictures** go in your folder too. Change a shared file only for something every game should get, such as a bug fix, and then check every game that uses it.
+- No Way Back's scenery, elk and extra shapes are only its own, in `games/no-way-back/look/`. Its README explains them. Start from a copy if another game wants them.
 
 - `road.js` and `drive.js` never touch the page and have no chance in them, so scripts in Node can drive too.
 - The game owns the race. `CONVOY_DRIVE.move(sim, truck, input)` asks your `sim` for its road and tells it what happened. No Way Back's `sim.js` is the example, and its `draw.js` shows how the pieces are drawn.
-- A road can be worn. `faces: [[from, to, how]]`, in shares of the stage, lays `cracked`, `washboard`, `ruts`, `stones` or `ledges` over the ground that's there, and `step` is how high the ledges are, in meters. `FACES` in `drive.js` says what each does to grip and speed, `road.worn(s)` says what's at a place, and `land.js` draws it. Without `faces`, nothing changes.
-- **A new look is off until a game turns it on.** Rockfall draws with these files too, and it's flat because it never calls `CONVOY_GL.load`. Textures, truck finishes, light and effects must each need a call or an option like that. Don't redraw a shape another game uses: add a new one, or an option. After any change to `gl.js` or `models.js`, check that the other games look the same.
-- **Textures** are painted detail in gray that multiplies the color underneath, so every landscape keeps its palette. `STUFF` in `gl.js` lists them, and a look's `stuff` in `land.js` picks four: two for the ground, one for its patches and one for the road. Where two surfaces meet, the high parts of one stand out of the other, so there's no hard line. `CONVOY_GL.load(R, size)` fetches them. Without them, or when opened straight from a folder, everything is flat colors.
-- To add a texture, put it last in `TEXTURES` in `gl.js` and as the last row of `ground.webp`, and raise the `?v=` it's loaded with. There's room for 14. Some old phones hold only eight at once: they skip everything after `blend`, and `STANDIN` says what each of those becomes instead. `STONE` in `land.js` gives a texture to a thing.
-- Water is two copies of one texture sliding different ways. Call `R.flow(seconds)` before drawing, or `R.flow(0)` to keep it still.
-- **Finishes** are how a truck's paint shines: gloss, metallic, brushed or muddy, and matte for none. `COATS` in `gl.js` has them. Only painted parts take one, which `models.js` marks as `paint`.
-- `R.faint(items, view, much)` draws things see-through as one shape, such as No Way Back's ghost.
-- For flat, see-through marks on the ground, such as shadows and tire tracks, make room with `flats(n)`, fill places with `set`, and draw them all at once with `lay`. Do it after the ground and before anything on it.
-- A new landscape is a new entry in `LOOKS`, made from one that's there with `like(base, changes)`.
-- A look's `air: air(color, from, over, options)` is fog or falling snow: everything is clear up to `from` meters, then fades to `color` in flat steps over the next `over`. `hide` (0 to 1) takes away the far mountains. `bank: [from, to]`, as shares of the stage, makes it a cloud that's driven into and out of again. It's only looks, so the rules never know.
-- `marks: true` puts reflective posts along both edges of the road. `night: true` leaves only the headlights.
-- The renderer hears about the air from the sky: `flat()` takes it from the mesh it's given, and draws it with the first `solid()`, which knows where the eye is. So draw the sky first, then at least call `solid()`.
+- A road can be worn. `faces: [[from, to, how]]`, in shares of the stage, lays `cracked`, `washboard`, `ruts`, `stones` or `ledges` over the ground that's there, and `step` is how high the ledges are, in meters. `FACES` in `drive.js` says what each does to grip and speed, `road.worn(s)` says what's at a place, and No Way Back's `look/land.js` draws it. Without `faces`, nothing changes.
 - No Way Back's high scores depend on `road.js` and `drive.js`. After changing either, run its `tests/same.js` before and after: the lines for stages that are live must not change. Then run its `drive.js` and `models.js`.
 
 **Our server's limits.** The play server counts how often one household asks for a way in to the relay, and how often it connects. A group changes pages a lot, so `server.js` keeps the relay's details in the tab for six hours, and `together.js` tries a busy service a few times before it gives up or changes the code. Check both with `PLAY=http://localhost:8099 PORT=8123 node assets/tests/group.js`, against a local copy of the server.

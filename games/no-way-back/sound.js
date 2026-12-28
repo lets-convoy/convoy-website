@@ -3,13 +3,18 @@
 window.HOT_SOUND = (function () {
   'use strict';
   var KEY = 'hot-seat-muted', ctx = null, master, cab, loops = {}, shots = {}, noise = null, whistle, hiss, rumble, asked = false, muted = false;
+  // The new engine sounds, one engine per truck (engine-sound.js). Until they've loaded, or if they can't, the old recordings play.
+  // NEW is what a player who has never chosen hears. Set it to false to make the old ones the default.
+  var NEW = true, CHOICE = 'no-way-back-engines', chosen = '', files = {}, sets = {}, motors = [], first = 'rust';
+  var PARTS = ['idle', 'mid', 'pull', 'coast'], EARSHOT = 70, LEVEL = 0.34;
+  try { chosen = localStorage.getItem(CHOICE) || ''; } catch (e) {}
   var last = {}, spool = 0, tick = 0, driving = '';
   try { muted = localStorage.getItem(KEY) === '1'; } catch (e) {}
   var WANT = ['idle', 'rev', 'dirt', 'snow', 'river', 'wind', 'skid', 'rock1', 'rock2', 'metal1', 'metal2', 'thud1', 'thud2', 'wood2', 'spring', 'lock', 'mud1', 'mud2', 'mud3', 'splash1', 'splash2'];
   // How high each engine runs, and its horn.
   var TRUCKS = {
-    rust: { pitch: 1.14, horn: [415, 523] }, slate: { pitch: 0.94, horn: [294, 370] }, ochre: { pitch: 0.82, horn: [233, 294] },
-    mist: { pitch: 1.04, horn: [370, 466] }, sage: { pitch: 0.89, horn: [330, 415] }
+    rust: { pitch: 1.14, horn: [415, 523], engine: 'four', tone: 1.04 }, slate: { pitch: 0.94, horn: [294, 370], engine: 'v8', tone: 1.03 }, ochre: { pitch: 0.82, horn: [233, 294], engine: 'v8', tone: 0.93 },
+    mist: { pitch: 1.04, horn: [370, 466], engine: 'four', tone: 0.96 }, sage: { pitch: 0.89, horn: [330, 415], engine: 'v8', tone: 0.98 }
   };
   // Which tire loop each ground plays, how loud, how fast, and how much of the top comes through.
   var GROUNDS = {
@@ -48,7 +53,7 @@ window.HOT_SOUND = (function () {
       } catch (e) { ctx = null; return; }
     }
     if (ctx.state !== 'running') { var r = ctx.resume(); if (r && r.catch) r.catch(function () {}); }
-    load();
+    load(); fetchSets();
   }
   // The compressor still lets a pile-up through too loud, so the very tops are rounded off. Anything quieter is left as it is.
   function ceiling() {
@@ -84,6 +89,53 @@ window.HOT_SOUND = (function () {
     s.onerror = function () { asked = false; s.remove(); };
     document.head.appendChild(s);
   }
+  // ---------- The new engines ----------
+
+  function modern() { return !!window.createEngineSound && (chosen ? chosen === 'new' : NEW); }
+  // Four files for each kind of engine: the kind this player drives first, then the other. The files can come before the first tap, but
+  // turning them into sound has to wait for it. Nothing is fetched while muted, or for someone who picked the old engines.
+  function fetchSets() {
+    if (!modern() || muted || !window.fetch || location.protocol === 'file:') return; // Straight from a folder, browsers won't fetch: the old engines play
+    var mine = truck(first).engine, one = files[mine] || (files[mine] = get(mine));
+    one.then(function () { var other = mine === 'v8' ? 'four' : 'v8'; if (modern() && !muted && !files[other]) files[other] = get(other); });
+    if (ctx) Object.keys(files).forEach(decode);
+  }
+  function get(kind) {
+    return Promise.all(PARTS.map(function (part) {
+      return fetch('sounds/' + kind + '-' + part + '.mp3').then(function (r) { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); });
+    })).then(function (list) { files[kind].list = list; if (ctx) decode(kind); }, function () { setTimeout(function () { delete files[kind]; }, 20000); }); // Try again at a later tap
+  }
+  function decode(kind) {
+    var f = files[kind], left = PARTS.length, set = {}; if (!f || !f.list || f.busy) return; f.busy = true;
+    PARTS.forEach(function (part, i) {
+      var p = ctx.decodeAudioData(f.list[i], function (buffer) { set[part] = buffer; if (buffer.duration >= 4.15 && !--left) { sets[kind] = set; f.list = []; } }, function () {}); // Shorter than its loop would click
+      if (p && p.catch) p.catch(function () {});
+    });
+  }
+  function silence(i) { var m = motors[i]; if (m) { m.engine.stop(); setTimeout(function () { m.out.disconnect(); }, 400); motors[i] = null; } }
+  // cars: every truck in the race, as { truck, own, gas, brake, push, air, speed, gap: metres away, side }. Leave out any that are gone.
+  // Says which it played: { own: true, near: true }, so the old recordings can cover for the rest.
+  function engines(cars, dt) {
+    var done = { own: false, near: true }, nearest = Infinity;
+    for (var i = 0; i < Math.max(motors.length, cars.length); i++) {
+      var c = cars[i], m = motors[i], t = c && truck(c.truck), set = t && sets[t.engine], close = c ? c.own ? 1 : Math.max(0, 1 - c.gap / EARSHOT) : 0;
+      if (c && !c.own && close > 0 && c.gap < nearest) { nearest = c.gap; done.near = !!set && modern(); }
+      if (!modern() || !set || close <= 0) { silence(i); continue; }
+      if (m && (m.truck !== c.truck || m.own !== c.own)) { silence(i); m = null; }
+      if (!m) {
+        // Your own is heard through the firewall, which engine-sound.js does. The others are outside, so duller with distance and off to one side
+        var out = c.own ? node('createGain', {}) : node('createBiquadFilter', { frequency: 500 }), pan = c.own ? null : panner(0);
+        if (pan) chain(out, pan, master); else out.connect(master);
+        m = motors[i] = { truck: c.truck, own: c.own, out: out, pan: pan, engine: window.createEngineSound(ctx, out, set, { engine: t.engine, pitch: t.tone, gain: 0, cab: c.own, offset: (i * 0.37 + 0.1) % 1, cheap: !c.own }) };
+      }
+      m.engine.setGain(LEVEL * (c.own ? 1 : close * close * 0.8));
+      if (!c.own) { ease(m.out.frequency, 450 + close * close * 1500); if (m.pan) ease(m.pan.pan, Math.max(-1, Math.min(1, Number(c.side) || 0))); }
+      m.engine.frame(c.gas ? 1 : 0, !!c.brake, num(c.speed, 1.7), dt, !!c.air, !!c.push);
+      if (c.own) done.own = true;
+    }
+    return done;
+  }
+
   // Which side a sound comes from: -1 is hard left, 1 is hard right. An old browser without it plays everything in the middle.
   function panner(side) { return ctx.createStereoPanner ? node('createStereoPanner', { pan: side }) : null; }
   // Everything `make` plays comes from that side
@@ -143,8 +195,9 @@ window.HOT_SOUND = (function () {
 
     var rate = pitch * (0.68 + speed * 0.5 + (push ? 0.2 : 0) + (air ? 0.22 : 0) - (boiling ? 0.1 : 0));
     ease(cab.frequency, push ? 1500 + spool * 1900 : 650 + speed * 300, 0.15);
-    set('idle', (0.26 - Math.min(1, speed) * 0.16) * (push ? 0.7 : 1), pitch * (0.88 + speed * 0.4));
-    set('rev', 0.07 + speed * 0.09 + (push ? 0.22 : 0), rate);
+    var fresh = engines(o.cars || [], dt);
+    set('idle', fresh.own ? 0 : (0.26 - Math.min(1, speed) * 0.16) * (push ? 0.7 : 1), pitch * (0.88 + speed * 0.4));
+    set('rev', fresh.own ? 0 : 0.07 + speed * 0.09 + (push ? 0.22 : 0), rate);
     ease(whistle.pitch, (1300 + spool * 1500 + speed * 500) * (0.7 + pitch * 0.3), 0.12);
     ease(whistle.gain, spool * spool * 0.018, 0.08);
 
@@ -153,7 +206,7 @@ window.HOT_SOUND = (function () {
     set('snow', ground.loop === 'snow' ? roll : 0, ground.rate * (0.72 + speed * 0.3), ground.cut);
     set('river', ground.loop === 'river' ? roll : 0, ground.rate * (0.8 + speed * 0.2), ground.cut);
     set('wind', 0.025 + speed * speed * 0.06 + num(o.wind) * 0.1 + (air ? 0.05 : 0), 0.9 + speed * 0.15);
-    set('other', near * near * 0.19, 0.75 + near * 0.3); if (loops.other && loops.other.pan) ease(loops.other.pan, Math.max(-1, Math.min(1, Number(o.side) || 0)), 0.1);
+    set('other', o.cars && fresh.near ? 0 : near * near * 0.19, 0.75 + near * 0.3); if (loops.other && loops.other.pan) ease(loops.other.pan, Math.max(-1, Math.min(1, Number(o.side) || 0)), 0.1);
 
     if (!air && speed > 0.15) {
       if (o.ground === 'mud' && may('squelch', 0.26)) play('mud' + (1 + Math.floor(Math.random() * 3)), 0.3);
@@ -180,11 +233,20 @@ window.HOT_SOUND = (function () {
       muted = !!value;
       try { localStorage.setItem(KEY, muted ? '1' : '0'); } catch (e) {}
       if (ctx) ease(master.gain, muted ? 0 : 1, 0.03);
+      fetchSets();
     },
+    // 'new' or 'old' engine sounds. Remembered once a player has chosen.
+    engines: function (value) {
+      if (value) { chosen = value === 'old' ? 'old' : 'new'; try { localStorage.setItem(CHOICE, chosen); } catch (e) {} if (!modern()) motors.forEach(function (_, i) { silence(i); }); fetchSets(); }
+      return modern() ? 'new' : 'old';
+    },
+    // The menu says which truck is picked, so its engine loads first
+    prepare: function (name) { first = name; fetchSets(); },
     quiet: function () {
       if (!ctx) return;
       spool = 0; tick = 0;
       Object.keys(loops).forEach(function (k) { ease(loops[k].gain, 0, 0.05); });
+      motors.forEach(function (_, i) { silence(i); });
       ease(whistle.gain, 0, 0.05); ease(hiss, 0, 0.05); ease(rumble, 0, 0.05);
     },
     frame: frame,
@@ -197,6 +259,11 @@ window.HOT_SOUND = (function () {
         play('metal2', 0.45, 0.85); play('thud1', 0.5, 0.65); play('rock1', 0.4, 0.8, 0.22); play('wood2', 0.35, 0.7, 0.4); play('metal1', 0.35, 0.7, 0.55); burst(0.5, 0.6, 500);
       });
     },
+    // Ice cracking under a truck, and an old tower groaning as it comes down
+    crack: function (near) { if (!may('crack', 0.5)) return; var n = num(near); burst(0.15 + n * 0.5, 0.05, 3200); burst(n * 0.4, 0.06, 2400, 0.16); burst(n * 0.35, 0.05, 2800, 0.3); play('rock1', 0.1 + n * 0.35, 1.5, 0.85); burst(0.15 + n * 0.45, 0.7, 700, 0.9); },
+    creak: function (near) { if (!may('creak', 1)) return; var n = num(near); play('wood2', 0.15 + n * 0.4, 0.45); play('wood2', 0.15 + n * 0.4, 0.6, 0.7); play('metal1', n * 0.2, 0.5, 1.1); play('wood2', 0.2 + n * 0.45, 0.8, 1.6); burst(0.2 + n * 0.55, 1, 160, 2.3); play('wood2', 0.2 + n * 0.5, 0.55, 2.3); play('metal2', 0.1 + n * 0.35, 0.7, 2.35); },
+    // A hillside letting go: pebbles first, then a rumble that grows until the big ones land
+    slide: function (near) { if (!may('slide', 1)) return; var n = num(near); [0, 0.18, 0.4, 0.55, 0.9].forEach(function (d, i) { play('rock1', 0.08 + n * 0.2, 1.7 - i * 0.12, d); }); burst(0.1 + n * 0.35, 1.6, 120, 0.7); burst(0.2 + n * 0.55, 1.6, 170, 1.7); [1.2, 1.7, 2.05, 2.3, 2.6, 2.95, 3.5].forEach(function (d, i) { play(i % 2 ? 'rock2' : 'rock1', 0.12 + n * 0.42, 0.75 - (i % 3) * 0.1, d); }); play('thud1', 0.1 + n * 0.45, 0.45, 2.1); play('thud2', 0.1 + n * 0.45, 0.4, 2.6); },
     fall: function (near) { if (!may('fall', 0.8)) return; var n = num(near); burst(n * 0.45, 0.09, 1900); burst(n * 0.35, 0.12, 1100, 0.12); burst(0.2 + n * 0.5, 1.1, 140, 0.15); play('rock1', 0.15 + n * 0.4, 0.55); play('thud1', 0.1 + n * 0.4, 0.5, 0.25); play('rock1', n * 0.3, 0.75, 0.5); },
     land: function (hard) { if (!may('land', 0.25)) return; var h = num(hard); play('thud1', 0.25 + h * 0.4, 0.85 - h * 0.2); play('spring', 0.08 + h * 0.14, 0.8); if (h > 0.6) play('metal1', h * 0.3, 0.8); },
     // Clipping a side-by-side: a crunch and a rush of air

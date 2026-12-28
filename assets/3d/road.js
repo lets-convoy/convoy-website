@@ -4,13 +4,14 @@
 // On the map, +x is right, +y up and -z ahead. A heading of 0 points along -z, and grows as the road bends right.
 window.CONVOY_ROAD = (function () {
   'use strict';
-  var DS = 2, LEAD = 40, AFTER = 150; // the start line is LEAD metres in, and the road goes on after the finish to park on
+  var DS = 2, LEAD = 40, AFTER = 150, TRACK = 1.8; // the start line is LEAD metres in, and the road goes on after the finish to park on
 
   // A piece is [metres, degrees it bends (right is +), metres it climbs, { on, half, bridge, flow, gap, lip, wide, drop, wall }].
   // `wide`, `drop` and `wall` stay set until another piece changes them. The rest are for one piece only:
   //   on: what the ground is. half: 1 or -1, only on the right or left half. bridge: a wooden one, over a gorge
   //   flow: metres a second a river pushes sideways, right is +. 'river' ground is deep on its `half`, and shallow on the other
   //   gap: no road at all here. lip: a ramp that keeps its slope to the very end, to jump from. `JUMP` makes both
+  // A stage with `track: true` has one line pressed hard by whoever drove there first, which cuts the bends a little. `track(s)` is its middle, and it's 'packed' where the ground is loose
   // A stage's `faces` say how worn the surface is, as [from, to, one of FACES in drive.js], in shares of the way from start to finish. `face` is for all the rest.
   //     'ledges' has steps in it, `step` metres high (the stage's), going the way the hill does. Trucks drop off them, or climb over
   // A stage's own `after` replaces the plain road past the finish. Its pieces have to add up to AFTER metres.
@@ -46,7 +47,8 @@ window.CONVOY_ROAD = (function () {
     r.get = function (c, s) { var f = Math.max(0, Math.min(n - 1.001, s / DS)), i = Math.floor(f); return r[c][i] + (r[c][i + 1] - r[c][i]) * (f - i); };
     function near(s) { return Math.max(0, Math.min(n - 1, Math.floor(s / DS))); }
     // Where only half the road is mud or sand, x says which half you're on
-    r.ground = function (s, x) { var i = near(s); if (r.on[i] === 'river') return r.half[i] && (x || 0) * r.half[i] < 0.2 ? 'water' : 'deep'; return r.half[i] && (x || 0) * r.half[i] < r.w[i] * 0.2 ? r.base : r.on[i]; };
+    if (stage.track) { var line = a(); for (i = 0; i < n; i++) line[i] = Math.max(-1, Math.min(1, r.k[i] * 110)) * (r.w[i] - 2.4); line = smooth(smooth(line, 12), 12); r.track = function (s) { var f = Math.max(0, Math.min(n - 1.001, s / DS)), i = Math.floor(f); return line[i] + (line[i + 1] - line[i]) * (f - i); }; r.pressed = function (s) { var i = near(s); return !r.gap[i] && !r.bridge[i] && !r.half[i] && /^(snow|powder|sand)$/.test(r.on[i]); }; }
+    r.ground = function (s, x) { var i = near(s); if (r.track && r.pressed(s) && Math.abs((x || 0) - r.track(s)) < TRACK) return 'packed'; if (r.on[i] === 'river') return r.half[i] && (x || 0) * r.half[i] < 0.2 ? 'water' : 'deep'; return r.half[i] && (x || 0) * r.half[i] < r.w[i] * 0.2 ? r.base : r.on[i]; };
     r.worn = function (s) { return r.face[near(s)] || ''; };
     r.walled = function (s) { return r.wall[near(s)]; }; r.over = function (s) { return r.bridge[near(s)]; };
     r.edge = function (s) { return r.drop[near(s)]; };

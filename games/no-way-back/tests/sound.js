@@ -6,12 +6,14 @@ const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '../../..');
 const PAGE = '<!DOCTYPE html><meta charset="utf-8"><link rel="icon" href="data:,"><script src="../../assets/music.js"></script><script src="sound.js"></script>';
 const TYPES = { '.js': 'text/javascript', '.html': 'text/html' };
+const NEWER = PAGE.replace('<script src="sound.js">', '<script src="engine-sound.js"></script>$&');
 let failures = 0;
 function check(ok, words) { console.log((ok ? 'ok   ' : 'FAIL ') + words); if (!ok) failures++; }
 
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
   if (url === '/games/no-way-back/bare.html') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end(PAGE); }
+  if (url === '/games/no-way-back/engines.html') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end(NEWER); }
   fs.readFile(path.join(ROOT, path.normalize(url)), (err, data) => {
     if (err) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(url)] || 'application/octet-stream' }); res.end(data);
@@ -69,13 +71,14 @@ function helpers() {
   window.T = { wait, drive, measure, lean, forget, shots, all, everything };
 }
 
-async function open(browser, setup, errors, ignore) {
-  const context = await browser.newContext(), page = await context.newPage();
+async function open(browser, setup, errors, ignore, name, route) {
+  const context = await browser.newContext(), page = await context.newPage(); page.asked = [];
+  page.on('request', r => { if (/sounds\/.*mp3/.test(r.url())) page.asked.push(r.url().split('/').pop()); }); if (route) await page.route('**/*.mp3', route);
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !(ignore && ignore.test(m.text()))) errors.push(m.text()); });
   if (setup) await page.addInitScript(setup);
   await page.addInitScript(helpers);
-  await page.goto('http://127.0.0.1:' + server.address().port + '/games/no-way-back/bare.html');
+  await page.goto('http://127.0.0.1:' + server.address().port + '/games/no-way-back/' + (name || 'bare') + '.html');
   return { context, page };
 }
 const calm = (page, errors, words) => page.evaluate(() => HOT_SOUND.broke).then(broke => check(!errors.length && !broke, words + (errors.length ? ': ' + errors.join(' | ') : '') + (broke ? ' (' + broke + ')' : '')));
@@ -162,6 +165,32 @@ async function main() {
     check(m.peak > 0.005, 'sounds.js unreachable: the horn still sounds');
     await calm(page, errors, 'sounds.js unreachable');
     await context.close();
+
+    // The new engines: everyone in the race has one, and the old recordings stand in when they can't
+    const field = `(gas, push) => ['rust', 'slate', 'ochre', 'mist', 'sage'].map((truck, i) => ({ truck, own: !i, gas, brake: false, push: push && !i, air: false, speed: 0.9, gap: i * 8, side: i % 2 ? -0.6 : 0.6 }))`;
+    const drive = (page, o, cars, ms) => page.evaluate(async ([o, cars, ms, field]) => { if (cars) o.cars = eval(field)(true, !!o.push); await T.drive(o, 1200); T.forget(); await T.drive(o, ms); return T.measure(); }, [o, cars, ms, field]);
+    errors = []; ({ context, page } = await open(browser, listen, errors, null, 'engines'));
+    await page.evaluate(() => HOT_SOUND.prepare('slate')); await page.waitForTimeout(700);
+    check(page.asked.length === 8 && page.asked.slice(0, 4).every(f => /^v8/.test(f)), 'the picked truck\'s engine loads first: ' + page.asked.join(' '));
+    await page.evaluate(() => { CONVOY_MUSIC.set('effects', 100); HOT_SOUND.wake(); }); await page.waitForFunction(() => window.decoded >= 29, null, { timeout: 15000 }); check(true, 'all 8 engine loops decoded');
+    for (const truck of ['rust', 'slate', 'ochre', 'mist', 'sage']) for (const push of [false, true]) {
+      const got = {}; for (const way of ['old', 'new']) {
+        await page.evaluate(way => HOT_SOUND.engines(way), way);
+        got[way] = await page.evaluate(async ([truck, push]) => { const o = { truck, push, speed: push ? 1.1 : 0.75, wind: 0, ground: 'gravel', cars: [{ truck, own: true, gas: true, push, speed: push ? 1.1 : 0.75, gap: 0, side: 0 }] }; await T.drive(o, 1500); T.forget(); await T.drive(o, 1500); return T.measure(); }, [truck, push]);
+      }
+      const by = 20 * Math.log10(got.new.rms / got.old.rms); check(Math.abs(by) < 5 && got.new.peak < 0.99, `${truck}${push ? ', boosting' : ''}: ${by.toFixed(1)} dB against the old sound`);
+    }
+    m = await drive(page, { push: true, speed: 1.1 }, true, 1500); check(m.peak < 0.99 && m.rms > 0.01, `five trucks together: rms ${m.rms.toFixed(3)}, peak ${m.peak.toFixed(2)}`);
+    m = await page.evaluate(async () => { HOT_SOUND.quiet(); await T.wait(3200); T.forget(); await T.wait(500); return T.measure(); }); check(m.peak < 0.0005, 'quiet() silences the new engines');
+    await page.evaluate(() => HOT_SOUND.engines('old')); page.asked.length = 0; await page.reload(); await page.evaluate(() => { HOT_SOUND.prepare('rust'); HOT_SOUND.wake(); }); await page.waitForTimeout(600);
+    check(await page.evaluate(() => HOT_SOUND.engines()) === 'old' && !page.asked.length, 'the old choice is remembered, and fetches nothing');
+    await page.evaluate(() => { HOT_SOUND.mute(true); HOT_SOUND.engines('new'); HOT_SOUND.prepare('rust'); }); await page.waitForTimeout(300); check(!page.asked.length, 'muted fetches nothing');
+    await page.evaluate(() => HOT_SOUND.mute(false)); await page.waitForTimeout(700); check(page.asked.length === 8, 'unmuting fetches them');
+    await calm(page, errors, 'no errors with the new engines'); await context.close();
+    errors = []; ({ context, page } = await open(browser, listen, errors, /Failed to load resource/, 'engines', r => r.abort()));
+    await page.evaluate(() => { HOT_SOUND.wake(); }); await page.waitForFunction(() => window.decoded >= 21, null, { timeout: 15000 });
+    const still = await drive(page, { wind: 0 }, true, 700); await page.evaluate(() => HOT_SOUND.engines('old')); const old = await drive(page, { wind: 0 }, true, 700);
+    check(Math.abs(20 * Math.log10(still.rms / old.rms)) < 1.5, 'engine files missing: the old engines play'); await calm(page, errors, 'engine files missing'); await context.close();
   } finally { await browser.close(); server.close(); }
   console.log(failures ? failures + ' failed' : 'All passed');
   process.exit(failures ? 1 : 0);

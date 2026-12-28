@@ -14,8 +14,8 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - `daily.js`: makes Today's race from the date
 - `draw.js`: the view from the seat, the mirror, falling slabs, dust, snow and ash
 - `crew.js`: what's sent when people race online, and how what arrives is checked
-- `game.js`: input, screens and the frame loop. `sound.js`: engines, horns and the rest
-- The road, driving, trucks, scenery and renderer are shared, in `../../assets/3d/`. [Shared files](../../docs/shared-files.md#driving-in-3d) explains them
+- `game.js`: input, screens and the frame loop. `sound.js`: horns, tires and the rest. `engine-sound.js`: one truck's engine, from the loops in `sounds/`. The menu's Engines button switches between those and the old recordings, and `NEW` in `sound.js` is what people get until they choose
+- The road, driving and trucks are shared, in `../../assets/3d/`: [Shared files](../../docs/shared-files.md#driving-in-3d) explains them. The scenery and renderer are this game's own, in `look/`: see [The look folder](#the-look-folder)
 
 ## The rules
 
@@ -40,6 +40,20 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - Rivals boost too, and overheat like you do. Fire out of the exhausts shows who's boosting. On the real trails (`keen` in `stages.js`) they also boost out of bends and up hills, because there are few long straights
 - Rivals ease off a little when they're ahead of you, and try a little harder when they're behind
 
+### Towers, rock slides, thin ice, forks and dust
+
+These are in The Old Diggings, Thin Ice and Loose Ground, and any stage can ask for them. The top of `stages.js` says how.
+
+- **Mine towers** come down across the road as the first truck gets near, and always leave a gap at one side. Drive into one and you roll
+- **Rock slides** start when the first truck is about two and a half seconds away. Pebbles come first, then rocks, then a heap that covers the uphill half of the road for the rest of the race. A quick leader gets by before it lands. Everyone else goes round the outside, next to the drop. Clip the heap and you lose speed and the engine heats up. Hit it fast and you roll. Two yellow signs and a bare cliff show where one can happen
+- **Thin ice** is a dark patch over half the road. It cracks under the first truck to reach it, gives way about a second later, and stays open. The leader gets across, and whoever follows on that side doesn't
+- **Forks** put an island in the road. One side is shorter, but narrow and twisty. The sign shows which
+- **Packed tracks** are a line of pressed snow or sand, faster than the loose stuff beside it
+- **Dust** hangs behind every truck, so following close means driving blind. The computer's drivers pull out to one side of it
+- **Flags** stand on a crest that hides a hole in the road, on the side that's still there
+
+The numbers are `TRAPS` in `sim.js`, and the drawing is `look/hazards.js`. Online, the host decides when each one goes.
+
 ## Weather
 
 It only falls on mountain stages.
@@ -55,7 +69,7 @@ It only falls on mountain stages.
 - Foggy stages, the new night stages and the snow stages have reflective posts along both edges, pale on the left and amber on the right
 - The dash lights show bends, hills, jumps and rivers just as early as in clear weather, however little you can see
 - Computer drivers aren't bothered by what they can't see. Only the snow slows them
-- `air` in a look in `../../assets/3d/land.js` says how far you can see
+- `air` in a look in `look/land.js` says how far you can see
 
 Every stage has its own high score table, for the fastest time home. A stage without a table on the server just has no High scores button. Points would only tie, because a race has 40 at most. The game asks for your initials once, before the first race or in the lobby, and then your time goes in by itself after each stage. The Initials button on the start screen changes them, or turns that off. The shared picture and text lead with your time for the whole circuit and your overall place, and list each stage. The start screen shows your best time for the circuit. Every time comes from `minutes()`, to the hundredth, so it is the same everywhere. Two players on one keyboard aren't on the tables, and a truck that goes down with the road has no time.
 
@@ -76,11 +90,14 @@ There is no chance in the rules. The same driving always gives the same race.
 | The San Juans | Imogene Pass, Engineer Pass, Ophir Pass, Black Bear Pass | Real passes in Colorado, mostly downhill, in sun, cloud, dark and snow |
 | Snow Line | Slate River, Red Cone, Hagerman Pass | Real Colorado roads: aspens and rivers, then deep snow, then a blizzard |
 | Granite and Sand | Medano Creek, Rubicon Springs, Dusy Ershim | Real trails: creek and sand by the dunes, a climb in fog, and the Sierra at night |
+| The Old Diggings | Quiet Canary Gulch, Argument Junction, Eat My Dust | Mine towers that fall across the road, a road that splits in two, and dust you can’t see through |
+| Thin Ice | Second Gear Snowfield, Don’t Stop Lake, Breakup Season | One packed track through deep snow, ice that breaks, and flags on blind crests |
+| Loose Ground | Heads Up Hollow, Loose Change Canyon, Gravity Always Wins | Shelf roads under hills that slide down onto them. Whoever gets there first has the whole road |
 | The Scenic Route | Sunday Drive, Left at the Fork, The Short Cut | It has a secret. See below |
 
 Canyon Country, The San Juans, Snow Line, and Granite and Sand follow the real trails, bend for bend, from public survey maps. [`track-credits.md`](../../track-credits.md) says where they come from and what we changed. Their `id`s end in `-trail`, and the campaign's start with `camp-`. The older stages that used those names were made up, and have new names but the same `id`s and score tables.
 
-A stage is a list of straights `S` and bends `B` in `stages.js`. `assets/3d/road.js` explains what a piece can have: its ground, width, bridge, gap, walls or drops. Its `look` is one of the landscapes in `assets/3d/land.js`. Saved bests and score tables go by a stage's `id`, so never change one, or the road of a stage that's live. `sharp: 2` makes crests that trucks fly off.
+A stage is a list of straights `S` and bends `B` in `stages.js`. `assets/3d/road.js` explains what a piece can have: its ground, width, bridge, gap, walls or drops. Its `look` is one of the landscapes in `look/land.js`. Saved bests and score tables go by a stage's `id`, so never change one, or the road of a stage that's live. `sharp: 2` makes crests that trucks fly off.
 
 ### The Scenic Route (spoilers)
 
@@ -167,7 +184,10 @@ Speeds are in mph, and distances in feet and miles. The Units button on the star
 ## What you see and feel
 
 - **Shadows** are flat dark patches: one under every truck and thing in the road, laid fresh each frame by `draw.js`, and one under each tree and rock, built into the ground by `land.js`. A truck's shrinks as it jumps.
-- **Textures** on the ground, rock and trucks are painted detail over the poster colors. Canyons and buttes show their layers, old roads and falling pieces are cracked, and water moves unless motion is reduced. Kinds of ground mix where they meet, and ruts, rocks and water fade in and out over several meters. [Shared files](../../docs/shared-files.md#driving-in-3d) explains them, and [`textures-credits.md`](../../assets/3d/textures/textures-credits.md) says where they came from.
+- **The look** is a flat poster with real light. Ground and rock are plain color with a few large, close tones: layers in canyon walls, ripples in sand. By day everything casts a cool, crisp shadow, far hills fade in layers, and the sky has bands and flat clouds. Kinds of ground mix where they meet, and ruts, rocks and water fade in and out over several meters. Only the truck finishes use pictures. [The look folder](#the-look-folder) explains it.
+- **The mirror** is part of the truck: it hangs from the roof and tilts with it, and the air freshener hangs from the mirror. The page only says where there's room for it (`v.mirror`)
+- **Landmarks** give you something to steer by: a mine tower, a fire lookout, a stone arch, a lava spire or a ruin, one or two a stage, well off the road. `SIGHTS` in `draw.js` says which land gets which. About half the trees are another shape of the same kind
+- **People** watch from the start, the finish, the jumps and the sharpest bends, with chairs, canopies, a camper and old tires. They're only for looks, and nothing can hit them. They stand well off the road, only on flat, dry ground, and a stage always has the same crowd. The Scenic Route has none, to keep its secret.
 - **Tire tracks** stay in snow, sand and mud until the road under them falls. `SOFT` in `draw.js` has their colors.
 - **Speed lines** run along the edges of the view while boosting.
 - **Sides:** the nearest rival's engine, and other trucks' horns and crashes, come from the side they're on. With two people on one screen, everything stays in the middle.
@@ -189,14 +209,17 @@ With less motion set, there are no speed lines, shaking or buzzing.
 
 ## Tests
 
-`drive.js` and `campaign.js` are plain Node. The rest need Playwright.
+**`node games/no-way-back/tests/all.js` runs everything**, several at once, and leaves out whatever passed before with the same files. Add `--all` to run it all, which you should do before a release, or names to run only those, such as `all.js play online`. It closes any browser a test leaves behind. How it works is in [`docs/shared-files.md`](../../docs/shared-files.md#fast-tests).
+
+A new test needs its line in `all.js`, or it won't be run. `drive.js`, `campaign.js` and `scores.js` with `PART=limits` are plain Node. The rest need Playwright, and `online.js` and `today-online.js` need `npm install peer`.
 
 - `drive.js`: checks every road, then races it with good, average, clumsy and lazy players. Run it after any change to `sim.js`, `stages.js` or `assets/3d/`. `STAGE=elephant` runs one stage, which is much quicker. `STAGE=mountains` checks only the rivers, jumps and hills: that everyone can cross them, and that they matter
 - `campaign.js`: the same checks for the campaign, and that it gets harder from leg to leg. `campaign.js poison` runs one stage and `campaign.js 3` one leg. All of it takes several minutes. `race.js` is what this and `drive.js` run on
 - `campaign-screens.js`: the campaign on the real page: opening stages, losing, the end, blocked storage, all 20 stages and every size
 - `same.js`: prints one line for each stage from a scripted race. If a line changes, so has the stage, and its high scores are no longer fair
-- `play.js`: plays a circuit on the real page at seven sizes, with keys and touches, and then every circuit from start to finish
+- `play.js`: plays a circuit on the real page at seven sizes, with keys and touches, and then every circuit from start to finish. `play.js [folder] phone` runs one size, and `play.js [folder] circuits` only the circuits
 - `online.js`: four devices race a whole circuit over real connections, with a slow phone, lost messages, nonsense, and people leaving, coming back and joining late. Add `DELAY=150` for a slow network. `online-lib.js` is what it runs on
+- `online-traps.js`: two devices on a stage with falling towers, which must come down at the same moment on both. `CIRCUIT=loose-ground` does the same for rock slides
 - `today.js`: Today's race on the real page with a pretend clock: tries, midnight, past days, bad links, blocked storage and every size
 - `today-online.js`: friends on a day's race, with a late joiner and reloads
 - `daily.js`: the dates, and that no past day has changed. The top of the file says how to race days ahead
@@ -212,3 +235,30 @@ With less motion set, there are no speed lines, shaking or buzzing.
 Two renderers on one page can't share the trucks, so a test that draws for itself must not load `game.js`.
 
 Recordings come from `../../assets/sounds.js` (sources in `../../assets/sounds-credits.md`), and the rest is made in code. The game was first called Hot Seat, so saved data uses keys that start with `hot-seat-`, the code's shared names start with `HOT_`, and `../hot-seat/` sends old links here.
+
+## The look folder
+
+`look/` is how this game looks, and no other game loads it, so it's safe to change. It builds on the shared trucks and shapes in `assets/3d/models.js`.
+
+| File | Global | What it does |
+| --- | --- | --- |
+| `models.js` | `HOT_MODELS` | The shared shapes, plus this game's own: the elk, the mirror and its air freshener |
+| `gl.js` | `HOT_GL` | The renderer: poster colors, shadows, layered haze, outlines and truck finishes |
+| `props.js` | `HOT_PROPS` | More rocks, in any color: `get(name, { rock, top })`. Without it, the scenery has only the plain boulder. Also people and things for the roadside: `fan`, `fanup`, `chair`, `canopy`, `camper`, `tires` and `flagstand`, with their own `jacket`, `cap`, `cloth` or `paint`. `crowd()` in No Way Back's `draw.js` shows how to find room for them. Trees (`pineslim`, `pineold`, `aspentall`, `aspenpair`, `oakwide`, `oakwind`, `snag`, `fallen`), landmarks (`headframe`, `lookout`, `stonearch`, `lavaspire`, `ruin`) and the start `gate`. Not used yet: `minetower`, `mineshed`, `forksign`, `puffsmall`, `puff`, `puffbig`, `floe1` to `floe4`, `icecracks` |
+| `elk.js` | `HOT_ELK` | The elk's legs and how it walks, trots and stands on the ground under it |
+| `hazards.js` | `HOT_HAZARDS` | Falling towers, rock slides, thin ice, forks, packed tracks and dust |
+| `slide.js` | `HOT_SLIDE` | The rock slide's cliff, rocks, heap and sign, in each landscape's colors. `fall(t)` says where every rock is, seconds after it starts |
+| `land.js` | `HOT_LAND` | The country around a road, in any of its `LOOKS`: hills, dunes, canyon, snow, frozen lake, volcano and more |
+
+- **A picture inside a picture**, such as a mirror or a screen: `R.through(pane, see, x, y, w, h, color)` makes everything drawn next show only inside the pane, whatever its shape or tilt, until `R.whole()`. `HOT_MODELS.rearview(w, h, rim, up)` makes a mirror and its pane.
+- **The poster look** is flat color, with depth from light and distance rather than texture. `HOT_GL.load(R, size)` turns it on, with `size` as the shadow map's width: 1024 on phones, 2048 elsewhere. Each kind of ground gets one quiet second tone in large shapes, such as layers in rock and ripples in sand. `STUFF` in `gl.js` lists the kinds, and a look's `stuff` in `land.js` picks four: two for the ground, one for its patches and one for the road. Surfaces mix along a crisp, wandering edge.
+- **We tried painted textures on the ground and took them out.** Grain next to flat trucks looked like two games at once, and splotchy. Add detail with shapes and outlines instead, keep tones close together, and never use noise or anything like a photo.
+- **Shadows** are real by day: `R.shadows(...)` draws what the sun sees, and the ground, rocks and walls look themselves up in it. Trucks and other things that move get `R.pressed(...)`, which lays their own shape on the ground. Shadows are cooler, not just darker. At night, and without the look, the old ovals are used.
+- **Haze** goes through a middle color on the way to the sky, so far hills separate into layers. Set `mid` on the view to use it. `LAND.build(stage, road, models, { poster: true })` adds the banded sky and flat clouds.
+- **Finishes** are how a truck's paint shines: gloss, metallic, brushed or muddy, and matte for none. `COATS` in `gl.js` has them. Only painted parts take one, which `models.js` marks as `paint`.
+- `R.faint(items, view, much)` draws things see-through as one shape, such as No Way Back's ghost.
+- For flat, see-through marks on the ground, such as shadows and tire tracks, make room with `flats(n)`, fill places with `set`, and draw them all at once with `lay`. Do it after the ground and before anything on it.
+- A new landscape is a new entry in `LOOKS`, made from one that's there with `like(base, changes)`.
+- A look's `air: air(color, from, over, options)` is fog or falling snow: everything is clear up to `from` meters, then fades to `color` in flat steps over the next `over`. `hide` (0 to 1) takes away the far mountains. `bank: [from, to]`, as shares of the stage, makes it a cloud that's driven into and out of again. It's only looks, so the rules never know.
+- `marks: true` puts reflective posts along both edges of the road. `night: true` leaves only the headlights.
+- The renderer hears about the air from the sky: `flat()` takes it from the mesh it's given, and draws it with the first `solid()`, which knows where the eye is. So draw the sky first, then at least call `solid()`.
