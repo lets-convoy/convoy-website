@@ -194,7 +194,7 @@
     show(was.won, was.cheer, 'Keep building'); $('keys').hidden = true; $('volume').hidden = true; $('leave').hidden = false; panel.classList.add('brief');
     box.textContent = ''; box.hidden = false;
     a = make('div', '', box); make('small', 'Done, ' + count(), a);
-    var use = was.project === 'bridge' ? 'Trucks can drive over it now.' : purpose(s.sites[s.tile() - 1]);
+    var use = was.project === 'bridge' ? 'Trucks can drive over it now.' : was.project === 'pass' ? 'Trucks can drive through it now.' : purpose(s.sites[s.tile() - 1]);
     if (was.project === 'bridge' && !seen.own) { seen.own = 1; use += ' New: tap any water to build a bridge of your own.'; }
     make('strong', '+' + people(s.worth(s.tile() - 1)) + ' people, ' + people(s.people()) + ' in all', a);
     if (use) make('p', use, a);
@@ -565,7 +565,7 @@
     if (c >= 0 && s.locked(c)) { picked = null; tell(s.zone[c] === s.tile() + 1 ? 'This land opens when the ' + job().thing + ' is done.' : 'This land opens later.', 4); return; }
     if (c < 0) { picked = null; noteFor = 0; info(); return; }
     if (tool === 'oneway' && s.isRoad(c)) {
-      if (s.onSpan(c)) { tell('The bridge stays two-way. It’s the only way over the river.'); SOUND.no(); return; }
+      if (s.onSpan(c)) { tell(s.ground[c - 1] === '~' || s.ground[c + 1] === '~' ? 'The bridge stays two-way. It’s the only way over the river.' : 'The pass stays two-way. It’s the only way through the mountains.'); SOUND.no(); return; }
       if (s.junction(c)) { tell('That’s a junction. Tap the road between two of them.'); SOUND.no(); return; }
       if (did(s.turn(c))) { SOUND.tool(); buzz(); picked = null; noteFor = 0; changed(); cutOff(); }
       return;
@@ -660,7 +660,7 @@
         // The map may be wider now, so tiles have new numbers.
         hover = -1; aim = null; grip = -1; queues = {}; stopped = {}; jams = []; undo = []; drops = [];
         lesson = 0; picked = stroke = null; noteFor = 0; s.stageNow().lessons.forEach(function (l) { l.read = false; }); tools(); choose(tool, true); SOUND.won();
-        if (was.project === 'bridge') { crossing = 0; crossed = s.tile() - 1; }
+        if (was.project === 'bridge' || was.project === 'pass') { crossing = 0; crossed = s.tile() - 1; }
         if (!job().part) for (var k = 0; k < 40; k++) puff(p[0] + Math.random() * (p[2] - p[0]), p[1] + Math.random() * (p[3] - p[1]), 2);
         // The grand project is done: the end screen comes first, and the new land after it.
         say(was.won + '!', was.cheer, 4);

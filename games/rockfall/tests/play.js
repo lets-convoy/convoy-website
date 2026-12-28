@@ -55,7 +55,8 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     // Then you steer it
     const vx = await p.evaluate(() => ROCKFALL_GAME.sim.ball.vx);
     if (touch) await p.locator('#t-right').dispatchEvent('pointerdown', { pointerId: 7 }); else await p.keyboard.down('KeyD');
-    await p.waitForTimeout(700); await shot('steering');
+    // It can't be steered in the air, and how long that lasts in real time depends on how fast this computer draws
+    await p.waitForFunction(v => ROCKFALL_GAME.sim.ball.vx > v + 1, vx, { timeout: 15000 }).catch(() => {}); await shot('steering');
     check(await p.evaluate(v => ROCKFALL_GAME.sim.ball.vx > v + 1, vx), name + ': the ' + (touch ? 'button' : 'key') + ' steers it');
     check(await p.evaluate(() => document.getElementById('yours').getBoundingClientRect().width > 0), name + ': yours is marked');
     if (touch) await p.locator('#t-right').dispatchEvent('pointerup', { pointerId: 7 }); else await p.keyboard.up('KeyD');

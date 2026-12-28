@@ -1,6 +1,7 @@
 // New land for Supply Line, once the four tiles in regions.js are built. It never runs out: every tile is made from the
 // game's own seed, with something new to build, and now and then goods nobody has made here before. Some have a river to
-// bridge, some a town with several projects.
+// bridge or mountains to cross, some a town with several projects. Each map has them in its own order, and builds some
+// things that no other map does.
 (function (root) {
   'use strict';
   var DATA = root.SUPPLY_DATA || (typeof require !== 'undefined' && require('./regions.js'));
@@ -22,7 +23,7 @@
   var PROJECTS = [
     { project: 'clocktower', a: 'a clock tower', done: 'clock tower ticking', won: 'The clock tower is ticking', cheer: 'Right on time.', names: ['Tower', 'Clock'], want: [['brick', 'stone', 'plank'], ['engine', 'glass', 'steel', 'plank']] },
     { project: 'greenhouse', a: 'a greenhouse', done: 'greenhouse growing', won: 'The greenhouse is growing', cheer: 'Tomatoes by summer.', names: ['Beds', 'Glasshouse'], want: [['plank', 'brick', 'bread'], ['glass', 'steel', 'bread']] },
-    { project: 'market', a: 'a market', done: 'market open', won: 'The market is open', cheer: 'Fresh today.', names: ['Stalls', 'Roof'], want: [['bread', 'plank', 'stone'], ['glass', 'plank', 'brick', 'bread']] },
+    { project: 'market', a: 'a general store', done: 'general store open', won: 'The general store is open', cheer: 'A bit of everything.', names: ['Stalls', 'Roof'], want: [['bread', 'plank', 'stone'], ['glass', 'plank', 'brick', 'bread']] },
     { project: 'station', a: 'a station', done: 'station open', won: 'The station is open', cheer: 'All aboard.', names: ['Platform', 'Station house'], want: [['stone', 'steel', 'brick'], ['engine', 'brick', 'glass', 'steel']] },
     { project: 'monument', a: 'a statue of a truck', done: 'statue unveiled', won: 'The statue is unveiled', cheer: 'It looks just like Rust.', names: ['Plinth', 'Statue'], want: [['stone', 'brick', 'bread'], ['steel', 'lamp', 'engine', 'stone']] },
     { project: 'watertower', a: 'a water tower', done: 'water tower full', won: 'The water tower is full', cheer: 'Nobody goes thirsty.', names: ['Legs', 'Tank'], want: [['steel', 'stone', 'brick'], ['plank', 'steel', 'engine']] },
@@ -31,8 +32,24 @@
     { project: 'windmill', a: 'a windmill', done: 'windmill turning', won: 'The windmill is turning', cheer: 'Bread for everyone.', names: ['Tower', 'Sails'], want: [['brick', 'stone', 'plank'], ['plank', 'bread', 'steel']] },
     { project: 'wheel', a: 'a big wheel', done: 'big wheel spinning', won: 'The big wheel is spinning', cheer: 'What a view.', names: ['Frame', 'Cabins'], want: [['steel', 'stone', 'brick'], ['glass', 'lamp', 'engine', 'steel']] },
     { project: 'townhall', a: 'a town hall', done: 'town hall open', won: 'The town hall is open', cheer: 'Another town on the map.', names: ['Walls', 'Dome'], want: [['brick', 'stone', 'plank'], ['lamp', 'glass', 'steel', 'stone']] },
-    { project: 'cableway', a: 'a cable car', done: 'cable car running', won: 'The cable car is running', cheer: 'Mind the doors.', names: ['Station', 'Cables'], want: [['plank', 'brick', 'stone'], ['engine', 'steel', 'glass']] }
+    { project: 'cableway', a: 'a cable car', done: 'cable car running', won: 'The cable car is running', cheer: 'Mind the doors.', names: ['Station', 'Cables'], want: [['plank', 'brick', 'stone'], ['engine', 'steel', 'glass']] },
+    { project: 'observatory', a: 'an observatory', done: 'observatory open', won: 'The observatory is open', cheer: 'Clear skies tonight.', names: ['Walls', 'Telescope'], want: [['stone', 'brick', 'plank'], ['glass', 'steel', 'engine']] },
+    { project: 'lighthouse', a: 'a lighthouse', done: 'lighthouse lit', won: 'The lighthouse is lit', cheer: 'Ships can find us.', names: ['Tower', 'Lamp'], want: [['stone', 'brick', 'plank'], ['glass', 'lamp', 'steel']] },
+    { project: 'museum', a: 'a dinosaur museum', done: 'dinosaur museum open', won: 'The dinosaur museum is open', cheer: 'Mind the teeth.', names: ['Hall', 'Skeleton'], want: [['stone', 'brick', 'plank'], ['steel', 'glass', 'engine']] },
+    { project: 'balloon', a: 'a balloon field', done: 'balloon flying', won: 'The balloon is up', cheer: 'What a view.', names: ['Landing pad', 'Balloon'], want: [['plank', 'stone', 'brick'], ['engine', 'steel', 'plank']] },
+    { project: 'yeti', a: 'a statue of a yeti', done: 'yeti unveiled', won: 'The yeti is unveiled', cheer: 'Nobody has seen a better one.', names: ['Plinth', 'Yeti'], want: [['stone', 'brick', 'plank'], ['steel', 'stone', 'glass']] },
+    { project: 'icerink', a: 'an ice rink', done: 'ice rink open', won: 'The ice rink is open', cheer: 'Mind your ankles.', names: ['Boards', 'Ice'], want: [['plank', 'stone', 'steel'], ['lamp', 'glass', 'engine', 'steel']] },
+    { project: 'hotspring', a: 'a bathhouse on the hot spring', done: 'bathhouse open', won: 'The bathhouse is open', cheer: 'Warm at last.', names: ['Pool', 'Bathhouse'], want: [['stone', 'brick', 'plank'], ['plank', 'glass', 'bread']] },
+    { project: 'boat', a: 'a statue of a boat', done: 'boat unveiled', won: 'The boat is unveiled', cheer: 'All sails and no water.', names: ['Plinth', 'Boat'], want: [['stone', 'brick', 'plank'], ['steel', 'plank', 'engine']] },
+    { project: 'bandstand', a: 'a bandstand', done: 'band playing', won: 'The band is playing', cheer: 'Take it from the top.', names: ['Stage', 'Roof'], want: [['plank', 'stone', 'brick'], ['steel', 'glass', 'bread']] },
+    { project: 'aquarium', a: 'an aquarium', done: 'aquarium open', won: 'The aquarium is open', cheer: 'Say hello to the octopus.', names: ['Tanks', 'Hall'], want: [['glass', 'stone', 'brick'], ['glass', 'steel', 'engine']] }
   ];
+
+  // Each map's order of new land, and what it builds first. The three of its own are no other map's. A town starts with the
+  // main things every town has.
+  var ORDER = { gorge: ['river', 'big', 'town', 'pass', 'plain'], frost: ['pass', 'town', 'plain', 'river', 'big'], bay: ['town', 'river', 'big', 'pass', 'plain'] };
+  var OWN = { gorge: ['museum', 'monument', 'balloon'], frost: ['yeti', 'icerink', 'hotspring', 'observatory'], bay: ['bandstand', 'boat', 'aquarium', 'lighthouse'] };
+  var TOWN = ['townhall', 'greenhouse', 'market'];
 
   var PLACES = {
     gorge: ['Juniper Bench', 'Copper Wash', 'Sagebrush Mesa', 'Coyote Draw', 'Red Shelf', 'Lizard Creek', 'Windgap', 'Pinyon Ridge', 'Dry Fork', 'Raven Point', 'Slickrock', 'Hoodoo Flats'],
@@ -71,11 +88,11 @@
     return Object.keys(out);
   }
 
-  // The kinds of land take turns. A river has a bridge to build and something else on the far side, a town has three
-  // projects, and a big job has four stages.
-  var KINDS = ['river', 'town', 'big', 'plain'];
+  // The kinds of land take turns. A river has a bridge to build and something else on the far side, mountains have a pass
+  // the same way, a town has three projects, and a big job has four stages.
   var GROUND = { name: 'Groundwork', want: ['stone', 'plank', 'brick'] }, GRAND = { name: 'Grand opening', want: ['steel', 'glass', 'engine', 'lamp', 'bread', 'plank'] };
-  var BRIDGE = { project: 'bridge', a: 'a bridge', done: 'bridge open', won: 'The bridge is open', cheer: 'Here they come.', names: ['Piers', 'Span'], want: [['stone', 'plank'], ['steel', 'plank']] };
+  var PASS = { project: 'pass', cross: '^', a: 'a pass', done: 'pass open', won: 'The pass is open', cheer: 'Over the top we go.', names: ['Cutting', 'Road'], want: [['stone', 'plank'], ['stone', 'steel']] };
+  var BRIDGE = { project: 'bridge', cross: '~', a: 'a bridge', done: 'bridge open', won: 'The bridge is open', cheer: 'Here they come.', names: ['Piers', 'Span'], want: [['stone', 'plank'], ['steel', 'plank']] };
   function thing(P) { return P.a.replace(/^(an?|the) /, ''); }
   function list(words) { return words.length < 2 ? words.join('') : words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1]; }
 
@@ -91,23 +108,27 @@
     if (big && left <= 0) return grand(region, tiles, i, extra, rnd, had);
     var fresh = FRESH_ON.indexOf(extra) >= 0 && FRESH.filter(function (f) { return !had[f.good]; })[0] || null;
     if (fresh) had[fresh.good] = 1;
-    var kind = KINDS[lands.filter(function (t) { return t.kind && !t.grand; }).length % KINDS.length];
-    if (big && (kind === 'river' && left < 2 || kind === 'town' && left < 3)) kind = 'plain'; // So it opens right on time.
+    var home = region.id.split('-')[0], order = ORDER[home], kind = order[lands.filter(function (t) { return t.kind && !t.grand; }).length % order.length];
+    if (big && ((kind === 'river' || kind === 'pass') && left < 2 || kind === 'town' && left < 3)) kind = 'plain'; // So it opens right on time.
 
     // Whatever has been built least here, and longest ago.
     var last = {}, times = {};
     tiles.forEach(function (t, n) { last[t.project] = n + 1; times[t.project] = (times[t.project] || 0) + 1; });
-    var turns = PROJECTS.slice().sort(function (a, b) {
-      return (times[a.project] || 0) - (times[b.project] || 0) || (last[a.project] || 0) - (last[b.project] || 0) || PROJECTS.indexOf(a) - PROJECTS.indexOf(b);
+    // Other maps' own things never come up here. The towns have theirs, so they aren't built alone first.
+    var theirs = [].concat.apply([], Object.keys(OWN).filter(function (k) { return k !== home; }).map(function (k) { return OWN[k]; }));
+    function rank(P) { var n = OWN[home].indexOf(P.project); return n >= 0 ? n : TOWN.indexOf(P.project) >= 0 ? 100 : 10 + PROJECTS.indexOf(P); }
+    var turns = PROJECTS.filter(function (P) { return theirs.indexOf(P.project) < 0; }).sort(function (a, b) {
+      return (times[a.project] || 0) - (times[b.project] || 0) || (last[a.project] || 0) - (last[b.project] || 0) || rank(a) - rank(b);
     });
-    var jobs = kind === 'river' ? [BRIDGE, turns[0]] : kind === 'town' ? turns.slice(0, 3) : [turns[0]], main = kind === 'river' ? 1 : 0;
+    var cross = kind === 'river' ? BRIDGE : kind === 'pass' ? PASS : null, towns = lands.filter(function (t) { return t.kind === 'town'; }).length;
+    var jobs = cross ? [cross, turns[0]] : kind !== 'town' ? [turns[0]] : towns ? turns.slice(0, 3) : TOWN.map(function (id) { return PROJECTS.filter(function (P) { return P.project === id; })[0]; }), main = cross ? 1 : 0;
 
     var size = Math.min(2, 1 + extra * 0.06) * (kind === 'town' ? 0.65 : 1), trucks = tiles.reduce(function (n, t) { return n + t.stages.reduce(function (m, g) { return m + g.trucks; }, 0); }, 0), used = {};
     var orders = jobs.map(function (P, j) {
       var steps = P.names.map(function (name, k) { return { name: name, want: P.want[k], k: k, big: 1 }; });
       if (kind === 'big') steps = [{ name: GROUND.name, want: GROUND.want, k: 0, big: 1 }, { name: steps[0].name, want: steps[0].want, k: 1, big: 1.1 }, { name: steps[1].name, want: steps[1].want, k: 1, big: 1.25 }, { name: GRAND.name, want: GRAND.want, k: 1, big: 1.4 }];
       return steps.map(function (step, k) {
-        var base = P === BRIDGE, want = (fresh && j === main ? [fresh.good] : []).concat(step.want, ['plank', 'stone', 'steel']).filter(function (g, n, all) { return had[g] && !(base && fresh && g === fresh.good) && all.indexOf(g) === n; }).slice(0, base ? 2 : step.k + 2), needs = {}, par = 0;
+        var base = !!P.cross, want = (fresh && j === main ? [fresh.good] : []).concat(step.want, ['plank', 'stone', 'steel']).filter(function (g, n, all) { return had[g] && !(base && fresh && g === fresh.good) && all.indexOf(g) === n; }).slice(0, base ? 2 : step.k + 2), needs = {}, par = 0;
         want.forEach(function (g, n) {
           var deep = chain([g]).length;
           needs[g] = Math.round((step.k ? 46 : 38) * size * step.big * (deep > 4 ? 0.55 : deep > 2 ? 0.75 : 1) * (n ? 0.8 : 1) / 2) * 2;
@@ -123,23 +144,24 @@
     var all = chain(Object.keys(used)), raws = all.filter(function (g) { return MARK[g]; }), dug = fresh && fresh.dig ? DATA.BUILDINGS[fresh.unlock[0]].makes : '';
     if (!raws.length) raws = ['timber', 'stone']; // Only with neighbors (near.js), when all it takes comes from them.
     var could = raws.filter(function (g) { return g !== dug; }), rich = dug || could.splice(rnd() * could.length | 0, 1)[0], second = could.length ? could[rnd() * could.length | 0] : '';
-    var near = [MARK[rich], MARK[rich], 'P', 'P'], far = kind === 'river' ? ['b', 'P'] : [];
+    var near = [MARK[rich], MARK[rich], 'P', 'P'], far = cross ? ['b', 'P'] : [];
     if (second) near.push(MARK[second]);
     if (kind === 'town') near.push('b', 'b');
-    if (kind !== 'river') near.push('P');
+    if (!cross) near.push('P');
 
     var at = spot(i), map = null, side = sides(tiles, at, W, H), n;
-    for (n = 0; n < 400 && !map; n++) map = kind === 'river' ? river(rnd, W, H, n < 200 ? near : near.slice(1), far, side) : draw(rnd, W, H, near, n < 160 ? n % 4 : 0, n < 160 ? 1 : 0.4, side);
+    var shape = rnd() * SHAPES.length | 0; // Each shape gets its turn at it, and then the plain corner.
+    for (n = 0; n < 400 && !map; n++) map = cross ? river(rnd, W, H, n < 200 ? near : near.slice(1), far, side, cross.cross, n < 300 ? (shape + (n / 75 | 0)) % SHAPES.length : 0) : draw(rnd, W, H, near, n < 160 ? n % 4 : 0, n < 160 ? 1 : 0.4, side);
     if (!map) { kind = 'plain'; jobs = [jobs[main]]; orders = [orders[main]]; main = 0; for (n = 0; n < 400 && !map; n++) map = draw(rnd, W, H, [MARK[rich], 'P', 'P'], 0, 0.4, side); }
-    var down = kind === 'river' && map.down;
+    var down = cross && map.down;
     map = puddles(rnd, W, H, map);
 
     function find(mark, skip) { for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) if (map[y][x] === mark && !(skip-- > 0)) return [x, y]; return null; }
     function there(p) { return [p[0] + at[0] * W, p[1] + at[1] * H]; }
-    var names = PLACES[region.id], round = extra / names.length | 0, name = (round ? ['Upper ', 'Far ', 'Old ', 'New '][(round - 1) % 4] : '') + names[(extra + seed) % names.length];
+    var names = PLACES[home], round = extra / names.length | 0, name = (round ? ['Upper ', 'Far ', 'Old ', 'New '][(round - 1) % 4] : '') + names[(extra + seed) % names.length];
     var parts = jobs.map(function (P, j) {
       var stages = orders[j], hello;
-      if (kind === 'river') hello = j ? 'Now over the bridge: build ' + P.a + ' on the far side.' : 'A river cuts this land in two, so build a bridge.';
+      if (cross) hello = j ? (kind === 'river' ? 'Now over the bridge' : 'Now through the pass') + ': build ' + P.a + ' on the far side.' : kind === 'river' ? 'A river cuts this land in two, so build a bridge.' : 'Mountains cut this land in two, so build a pass.';
       else if (kind === 'town') hello = j ? 'Next for the town: ' + P.a + '.' : 'Build a town: ' + list(jobs.map(function (p) { return p.a; })) + '.';
       else hello = (kind === 'big' ? 'A big one, in four stages: build ' : 'Build ') + P.a + '.';
       if (fresh && j === main) {
@@ -149,7 +171,7 @@
       }
       if (!j) hello += ' Good land for ' + DATA.GOODS[rich].name.toLowerCase() + ', and the rest comes from older land.';
       var t = { name: name, at: at, project: P.project, thing: thing(P), done: P.done, won: P.won, cheer: P.cheer, hello: hello, stages: stages, par: stages.reduce(function (n, g) { return n + g.par; }, 0) };
-      if (P === BRIDGE) t.down = down;
+      if (P.cross) t.down = down;
       if (j) { t.part = true; t.spot = find('b', j - 1); } else { t.map = map; t.kind = kind; t.rich = rich; }
       return t;
     });
@@ -175,7 +197,7 @@
     });
     var raws = ['timber', 'stone', 'ore'], rich = raws[rnd() * 3 | 0];
     for (var n = 0; n < 600 && !map; n++) map = plotted(draw(rnd, W, H, [MARK[rich], MARK[rich], 'P', 'P', 'P'].slice(0, n < 300 ? 5 : 3), 0, 0.5, side), W, H);
-    var names = PLACES[region.id];
+    var names = PLACES[region.id.split('-')[0]];
     return {
       name: names[(extra + tiles.length) % names.length], at: at, project: P.project, thing: thing(P), done: P.done, won: P.won, cheer: P.cheer, grand: true, kind: 'grand', rich: rich, map: puddles(rnd, W, H, map), parts: [], stages: stages,
       par: stages.reduce(function (n, g) { return n + g.par; }, 0), hello: 'Build ' + P.a + ' in five stages, with the best of everything you make.'
@@ -211,12 +233,22 @@
     return rows;
   }
 
-  // Land cut in two by a river. It is drawn with the far side in the lower right corner, then turned so that the far side
-  // is away from the land that is open already. Null if it didn't work out.
-  function river(rnd, W, H, near, far, side) {
+  // The ways a river or a ridge can lie, two cells wide: which cells it covers, and where the crossing can go. In each, the
+  // site is on row 4 and the water or peaks are straight below it.
+  function band(top) { return function (x, y) { var a = top(Math.max(0, x - 1)), b = top(x); return y >= Math.min(a, b) && y <= Math.max(a, b) + 1; }; }
+  var SHAPES = [
+    { at: function (x, y) { return y >= 5 && x >= 3 && (y < 7 || x < 5); }, from: 6, to: 9 }, // Round a corner.
+    { at: band(function () { return 5; }), from: 3, to: 8 }, // Straight across.
+    { at: band(function (x) { return x < 3 ? 7 : 5; }), from: 5, to: 9 }, // With a step at one end.
+    { at: band(function (x) { return x > 8 ? 7 : 5; }), from: 3, to: 7 } // Or at the other.
+  ];
+  // Land cut in two. It is drawn with the far side below, then turned so that the far side is away from the land that is
+  // open already. Null if it didn't work out.
+  function river(rnd, W, H, near, far, side, wall, shape) {
     var g = [], x, y, n, spots = [], flipX = !!side[0] && !side[2], flipY = !!side[1] && !side[3];
     function pick(n) { return rnd() * n | 0; }
-    for (y = 0; y < H; y++) for (x = 0; x < W; x++) g.push(y >= 5 && x >= 3 && (y < 7 || x < 5) ? '~' : '.');
+    var S = SHAPES[shape];
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) g.push(S.at(x, y) ? wall : '.');
     function get(x, y) { return x < 0 || y < 0 || x >= W || y >= H ? '' : g[y * W + x]; }
     function put(mark, x0, y0, x1, y1) {
       for (var n = 0; n < 60; n++) {
@@ -226,13 +258,13 @@
       }
       return false;
     }
-    var bx = 6 + pick(W - 8);
+    var bx = S.from + pick(Math.min(S.to, W - 3) - S.from + 1), west = shape ? 1 : 6;
     g[4 * W + bx] = 'B'; spots.push([bx, 4], [bx, 7]); // The far end of the bridge has to stay clear.
-    if (!far.every(function (m) { return put(m, 6, m === 'b' ? 9 : 8, W - 2, H - 2); })) return null;
+    if (!far.every(function (m) { return put(m, west, m === 'b' ? 9 : 8, W - 2, H - 2); })) return null;
     if (!near.every(function (m, i) { return i % 3 === 2 ? put(m, 1, 5, 1, H - 2) || put(m, 1, 1, W - 2, 3) : put(m, 1, 1, W - 2, 3); })) return null;
     for (n = 8; n > 0; n--) {
       x = pick(W); y = pick(H);
-      if (get(x, y) === '.' && !spots.some(function (s) { return Math.abs(s[0] - x) + Math.abs(s[1] - y) < 2; }) && Math.max(Math.abs(bx - x), Math.abs(4 - y)) > 1) g[y * W + x] = pick(2) ? 't' : '^';
+      if (get(x, y) === '.' && !spots.some(function (s) { return Math.abs(s[0] - x) + Math.abs(s[1] - y) < 2; }) && Math.max(Math.abs(bx - x), Math.abs(4 - y)) > 1) g[y * W + x] = pick(2) || wall === '^' ? 't' : '^'; // Only pines beside a ridge, so it reads as one.
     }
     // Everything on each side can be reached, and so can the land next door.
     var seen = {}, todo = [];
