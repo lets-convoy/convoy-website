@@ -74,7 +74,7 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 #stages p { margin: 0; flex: 0 1 19rem; min-width: 0; line-height: 1.15; } #stages b, #stages span { display: block; } #stages b { font-size: 1.25rem; } #stages span { font-size: 0.95rem; color: var(--slate); } #stages em { display: block; font-style: normal; font-weight: 700; font-size: 0.95rem; }
 /* On the smallest phones your best takes the place of the description */
 @media (max-height: 600px) { #stages span:has(~ em) { display: none; } }
-#stages small { display: block; font-size: 0.85rem; color: var(--slate); margin-top: 0.15rem; }
+#stages small, #stages i { display: block; font-size: 0.85rem; font-style: normal; color: var(--slate); margin-top: 0.15rem; } .crew #stages i { display: none; }
 #stages button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: none; color: var(--night); box-shadow: inset 0 0 0 2px var(--mist); }
 #pick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; margin-top: 0.9rem; }
 #pick button { display: grid; place-items: center; min-width: 0; padding: 0.3rem; background: none; box-shadow: inset 0 0 0 2px var(--mist); } #pick svg { width: 100%; max-width: 64px; height: 34px; }
@@ -139,10 +139,10 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   .menu #panel.crew:has(#pick:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .menu .crew #room { grid-column: 1; grid-row: 2 / 5; } .menu .crew #pick { grid-column: 2; grid-row: 2; } .menu .crew #paint { grid-column: 2; grid-row: 3; } .menu .crew #stages { grid-column: 2; grid-row: 4; width: 100%; } .menu .crew #stages span { display: none; }
 }
-/* The smallest phones: everything you can press on the start screen, without scrolling */
+/* The smallest phones: everything you can press on the start screen, without scrolling. The stage names take the place of the description */
 @media (max-height: 640px) and (orientation: portrait) {
-  .menu #note, .menu #stages small { display: none; } .menu #pick, .menu #stages, .menu #paint { margin-top: 0.5rem; }
-  .menu .actions { gap: 0.4rem; margin-top: 0.6rem; } .menu .actions > * { padding-inline: 0.8rem; min-width: 0; }
+  .menu #note, .menu #stages span:has(~ small), .menu #stages i { display: none; } .menu .crew #stages small { display: none; } .menu #pick, .menu #stages, .menu #paint { margin-top: 0.25rem; }
+  .menu .actions { gap: 0.35rem; margin-top: 0.45rem; } .menu .actions > * { padding-inline: 0.8rem; min-width: 0; }
 }
 /* The lobby is longer than a small phone, so Start stays in sight and the rest scrolls behind it. */
 @media (max-height: 700px) { #panel.crew .actions { position: sticky; bottom: 0; z-index: 1; padding-top: 0.5rem; background: var(--cream); box-shadow: 0 1.2rem 0 var(--cream); } }
