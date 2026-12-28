@@ -8,6 +8,34 @@ window.ROCKFALL = (function () {
 
   // ---------- Tuning ----------
 
+  // Online, others watch your roll by playing your moves through these rules on their own device, so every device has to
+  // get the same numbers to the last digit. Browsers don't promise that for Math.sin, exp and the like, only for
+  // arithmetic and square roots, so we make our own from those
+  var PI = Math.PI, LN2 = Math.LN2;
+  function sin(x) {
+    x -= Math.round(x / (2 * PI)) * 2 * PI;
+    if (x > PI / 2) x = PI - x; else if (x < -PI / 2) x = -PI - x;
+    var q = x * x;
+    return x * (1 - q / 6 * (1 - q / 20 * (1 - q / 42 * (1 - q / 72 * (1 - q / 110 * (1 - q / 156))))));
+  }
+  function cos(x) { return sin(x + PI / 2); }
+  function exp(x) {
+    var k = Math.round(x / LN2), r = x - k * LN2, y = 1, i;
+    for (i = 9; i > 0; i--) y = 1 + y * r / i;
+    for (i = 0; i < k; i++) y *= 2;
+    for (i = 0; i > k; i--) y /= 2;
+    return y;
+  }
+  function atan(x) {
+    if (x < 0) return -atan(-x);
+    if (x > 1) return PI / 2 - atan(1 / x);
+    x = x / (1 + Math.sqrt(1 + x * x)); x = x / (1 + Math.sqrt(1 + x * x)); // A quarter of the angle, where the series is short
+    var q = x * x;
+    return 4 * x * (1 - q * (1 / 3 - q * (1 / 5 - q * (1 / 7 - q * (1 / 9 - q * (1 / 11 - q / 13))))));
+  }
+  function atan2(y, x) { return x > 0 ? atan(y / x) : x < 0 ? atan(y / x) + (y < 0 ? -PI : PI) : y > 0 ? PI / 2 : y < 0 ? -PI / 2 : 0; }
+  function hypot(x, y) { return Math.sqrt(x * x + y * y); }
+
   var DT = 1 / 60, G = 9.8;
   // Their ovals: how much wider than a group's swing, and how far up and down the hill
   var OVAL = { wider: 4, deep: 8 };
@@ -99,9 +127,9 @@ window.ROCKFALL = (function () {
   // ---------- The ground ----------
 
   function smooth(k) { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }
-  function river(id, z) { var r = MAPS[id].river; return r[0] * Math.sin(z / r[1] * 1.3) + r[0] * 0.4 * Math.sin(z / r[1] * 3.1 + 1); }
+  function river(id, z) { var r = MAPS[id].river; return r[0] * sin(z / r[1] * 1.3) + r[0] * 0.4 * sin(z / r[1] * 3.1 + 1); }
   // Where the trail runs: up on a shoulder, to one side of the river
-  function trail(id, z) { return river(id, z) + MAPS[id].side * (54 + 8 * Math.sin(z / 55)); }
+  function trail(id, z) { return river(id, z) + MAPS[id].side * (54 + 8 * sin(z / 55)); }
   // It falls all the way from the top to the run-out
   function fall(z) { return z < BOTTOM ? HILL.slope * BOTTOM + 0.03 * (z - BOTTOM) : z > TOP + 8 ? HILL.slope * (TOP + 8) + 0.55 * (z - TOP - 8) : HILL.slope * z; }
   var grounds = {};
@@ -112,10 +140,10 @@ window.ROCKFALL = (function () {
     // Peaks and spurs stand along both sides, none opposite another, so it's a mountain and not a trough
     var peaks = [];
     for (i = 0; i < 12; i++) { var side = i % 2 ? 1 : -1; peaks.push([side * (175 + (i * 47) % 60), 450 - i * 82, 55 + (i * 29) % 30, 40 + (i * 37) % 45]); }
-    var bump = function (x, z, p) { var d = ((x - p[0]) * (x - p[0]) + (z - p[1]) * (z - p[1])) / (p[2] * p[2]); return d > 4 ? 0 : p[3] * Math.exp(-d * 1.6); };
+    var bump = function (x, z, p) { var d = ((x - p[0]) * (x - p[0]) + (z - p[1]) * (z - p[1])) / (p[2] * p[2]); return d > 4 ? 0 : p[3] * exp(-d * 1.6); };
     for (j = 0; j < n; j++) for (k = 0; k < n; k++) {
       var x = k * L.cell - L.half, z = j * L.cell - L.half, dx = x - river(id, z), a = Math.abs(dx), out = smooth((a - 105) / 90);
-      var y = fall(z) + Math.min(a, 120) * HILL.cross + Math.max(0, a - 120) * 0.16 - HILL.river * Math.exp(-dx * dx / (HILL.width * HILL.width));
+      var y = fall(z) + Math.min(a, 120) * HILL.cross + Math.max(0, a - 120) * 0.16 - HILL.river * exp(-dx * dx / (HILL.width * HILL.width));
       map.hills.forEach(function (q) { y += bump(dx, z, q); });
       peaks.forEach(function (p) { y += bump(x, z, p); });
       h[j * n + k] = y + (real[j * n + k] - mean) * (0.06 + 0.4 * out);
@@ -133,18 +161,18 @@ window.ROCKFALL = (function () {
 
   // A line of points that can be asked where it is, d meters along
   function path(pts) {
-    var at = [0]; for (var i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    var at = [0]; for (var i = 1; i < pts.length; i++) at.push(at[i - 1] + hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     return { pts: pts, at: at, len: at[at.length - 1] };
   }
   function along(p, d, out) {
     d = Math.max(0, Math.min(p.len - 0.001, d)); var i = out.i && p.at[out.i] <= d ? out.i : 0; while (p.at[i + 1] < d) i++;
     var a = p.pts[i], b = p.pts[i + 1], k = (d - p.at[i]) / (p.at[i + 1] - p.at[i] || 1);
-    out.i = i; out.x = a[0] + (b[0] - a[0]) * k; out.z = a[1] + (b[1] - a[1]) * k; out.head = Math.atan2(b[0] - a[0], -(b[1] - a[1])); return out;
+    out.i = i; out.x = a[0] + (b[0] - a[0]) * k; out.z = a[1] + (b[1] - a[1]) * k; out.head = atan2(b[0] - a[0], -(b[1] - a[1])); return out;
   }
 
   // A group drives round and round an oval on the hillside, nose to tail
   function oval(x, z, amp, way) {
-    var pts = []; for (var i = 0; i <= 48; i++) { var a = i / 48 * Math.PI * 2 * way; pts.push([x + Math.cos(a) * (amp + OVAL.wider), z + Math.sin(a) * OVAL.deep]); }
+    var pts = []; for (var i = 0; i <= 48; i++) { var a = i / 48 * Math.PI * 2 * way; pts.push([x + cos(a) * (amp + OVAL.wider), z + sin(a) * OVAL.deep]); }
     return path(pts);
   }
   function cross(s, c) {
@@ -158,7 +186,7 @@ window.ROCKFALL = (function () {
   // The tracks they've worn
   function routes(id) {
     var map = MAPS[id], out = map.groups.map(function (g, n) { return oval(river(id, g[1]) + g[0], g[1], g[4], n % 2 ? 1 : -1); });
-    [map.camp, map.secret].forEach(function (c) { var pts = [], cx = river(id, c[1]) + c[0]; for (var i = 0; i <= 24; i++) { var a = i / 24 * Math.PI * 2; pts.push([cx + Math.cos(a) * ringSize(c[2]), c[1] + Math.sin(a) * ringSize(c[2])]); } out.push(path(pts)); });
+    [map.camp, map.secret].forEach(function (c) { var pts = [], cx = river(id, c[1]) + c[0]; for (var i = 0; i <= 24; i++) { var a = i / 24 * Math.PI * 2; pts.push([cx + cos(a) * ringSize(c[2]), c[1] + sin(a) * ringSize(c[2])]); } out.push(path(pts)); });
     return out;
   }
   function ringSize(n) { return n * 7 / (Math.PI * 2); }
@@ -185,7 +213,7 @@ window.ROCKFALL = (function () {
     });
     [['camp', map.camp], ['secret', map.secret]].forEach(function (p) {
       var at = p[1], cx = river(id, at[1]) + at[0], group = { cars: [], x: cx, z: at[1], hit: false, secret: p[0] === 'secret', ring: true };
-      for (var k = 0; k < at[2]; k++) { var a = k / at[2] * Math.PI * 2; car(group, cx + Math.cos(a) * ringSize(at[2]), at[1] + Math.sin(a) * ringSize(at[2]), a + Math.PI); }
+      for (var k = 0; k < at[2]; k++) { var a = k / at[2] * Math.PI * 2; car(group, cx + cos(a) * ringSize(at[2]), at[1] + sin(a) * ringSize(at[2]), a + Math.PI); }
       s.groups.push(group);
       if (p[0] === 'camp') s.props.push({ type: 'tank', x: cx, z: at[1], y: height(g, cx, at[1]), r: TANK.r, state: 'sit' });
     });
@@ -196,12 +224,12 @@ window.ROCKFALL = (function () {
       for (var row = 0; row < q[2]; row++) for (var k = 0; k <= row; k++) s.props.push(rock(s, cx + (k - row / 2) * 5.6, q[1] - row * 4.9, 2 + rand() * 0.8));
     });
     // Trees keep off their ovals and the rocks
-    var taken = function (x, z) { return s.groups.some(function (q) { var a = (q.ring ? ringSize(q.cars.length) : q.amp + OVAL.wider) + 5, b = (q.ring ? ringSize(q.cars.length) : OVAL.deep) + 5; return (x - q.x) * (x - q.x) / (a * a) + (z - q.z) * (z - q.z) / (b * b) < 1; }) || s.props.some(function (p) { return Math.hypot(p.x - x, p.z - z) < 6; }); };
+    var taken = function (x, z) { return s.groups.some(function (q) { var a = (q.ring ? ringSize(q.cars.length) : q.amp + OVAL.wider) + 5, b = (q.ring ? ringSize(q.cars.length) : OVAL.deep) + 5; return (x - q.x) * (x - q.x) / (a * a) + (z - q.z) * (z - q.z) / (b * b) < 1; }) || s.props.some(function (p) { return hypot(p.x - x, p.z - z) < 6; }); };
     map.woods.forEach(function (q) {
       var cx = river(id, q[1]) + q[0];
       for (var k = 0, n = 0; k < q[3] * 3 && n < q[3]; k++) {
-        var a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * q[2], x = cx + Math.cos(a) * d, z = q[1] + Math.sin(a) * d, size = 0.9 + rand() * 0.5;
-        if (taken(x, z) || s.trees.some(function (t) { return Math.hypot(t.x - x, t.z - z) < 4.5; })) continue;
+        var a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * q[2], x = cx + cos(a) * d, z = q[1] + sin(a) * d, size = 0.9 + rand() * 0.5;
+        if (taken(x, z) || s.trees.some(function (t) { return hypot(t.x - x, t.z - z) < 4.5; })) continue;
         s.trees.push({ x: x, z: z, y: height(g, x, z), size: size, hard: false, down: false }); n++;
       }
     });
@@ -213,7 +241,7 @@ window.ROCKFALL = (function () {
     return s;
   }
   function truck(s, c, z) {
-    c.z = z; c.x = trail(s.map, z); c.y = height(s.g, c.x, z); c.head = Math.atan2(trail(s.map, z - 4) - c.x, 4);
+    c.z = z; c.x = trail(s.map, z); c.y = height(s.g, c.x, z); c.head = atan2(trail(s.map, z - 4) - c.x, 4);
   }
   function line(s) { s.crew.forEach(function (c) { c.speed = 0; truck(s, c, TOP - 6 - c.k * 11); }); }
   // They keep pace with the front of it, and a bit ahead, down the trail
@@ -248,7 +276,7 @@ window.ROCKFALL = (function () {
   // A wreck that's hit again slides off again
   function shove(c, vx, vy, vz) {
     if (c.state === 'rest') { c.state = 'fly'; c.age = 0; c.air = 0; c.y += 0.1; }
-    c.vx = vx; c.vy = Math.max(c.vy, vy * 0.5); c.vz = vz; c.spin = Math.max(c.spin, Math.min(6, Math.hypot(vx, vz) * 0.25));
+    c.vx = vx; c.vy = Math.max(c.vy, vy * 0.5); c.vz = vz; c.spin = Math.max(c.spin, Math.min(6, hypot(vx, vz) * 0.25));
   }
 
 
@@ -257,7 +285,7 @@ window.ROCKFALL = (function () {
   function wake(s, p, vx, vz) {
     if (p.state === 'sit') { p.age = 0; s.events.push({ type: 'loose', x: p.x, y: p.y, z: p.z }); }
     p.state = 'roll'; p.vx = vx; p.vz = vz;
-    var sp = Math.hypot(vx, vz); if (sp > ROCK.most) { p.vx *= ROCK.most / sp; p.vz *= ROCK.most / sp; }
+    var sp = hypot(vx, vz); if (sp > ROCK.most) { p.vx *= ROCK.most / sp; p.vz *= ROCK.most / sp; }
   }
   function ignite(s, p) {
     if (p.state !== 'sit') return;
@@ -267,10 +295,10 @@ window.ROCKFALL = (function () {
   function move(s, p, rocks) {
     var g = s.g;
     p.age += DT;
-    var was = p.y, sp = Math.hypot(p.vx, p.vz);
+    var was = p.y, sp = hypot(p.vx, p.vz);
     if (!p.air) {
       slope(g, p.x, p.z, tilt); p.vx -= tilt.x * G * ROCK.pull * DT; p.vz -= tilt.z * G * ROCK.pull * DT;
-      sp = Math.hypot(p.vx, p.vz);
+      sp = hypot(p.vx, p.vz);
       // It runs out at the bottom, and nothing rolls for ever
       var slow = (p.z < BOTTOM || p.age > MAPS[s.map].life[p.ball ? 1 : 0] ? ROCK.flat : MAPS[s.map].drag) * DT, k = sp > slow ? (sp - slow) / sp : 0, top = sp * k > ROCK.most ? ROCK.most / (sp * k) : 1;
       p.vx *= k * top; p.vz *= k * top; sp *= k * top;
@@ -290,7 +318,7 @@ window.ROCKFALL = (function () {
     // Trees and crags
     s.trees.forEach(function (t) {
       if (t.down || Math.abs(t.z - p.z) > 9 || Math.abs(t.x - p.x) > 9) return;
-      var near = (t.hard ? CRAG.r * t.size : TREE.r * t.size) + p.r * 0.7, dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz) || 0.01;
+      var near = (t.hard ? CRAG.r * t.size : TREE.r * t.size) + p.r * 0.7, dx = p.x - t.x, dz = p.z - t.z, d = hypot(dx, dz) || 0.01;
       if (d > near || p.y - t.y > p.r + (t.hard ? 4 : 8)) return;
       var nx = dx / d, nz = dz / d, into = -(p.vx * nx + p.vz * nz);
       if (t.hard) {
@@ -303,7 +331,7 @@ window.ROCKFALL = (function () {
       if (sp < 6) return;
       t.down = true; p.vx = p.vx * TREE.keep + nx * TREE.nudge; p.vz = p.vz * TREE.keep + nz * TREE.nudge;
       var fx = p.vx / (sp || 1), fz = p.vz / (sp || 1);
-      s.events.push({ type: 'crack', x: t.x, y: t.y, z: t.z, way: Math.atan2(fx, -fz) });
+      s.events.push({ type: 'crack', x: t.x, y: t.y, z: t.z, way: atan2(fx, -fz) });
       // Down it goes, onto whatever's there
       s.cars.forEach(function (c) {
         if (c.state !== 'drive') return;
@@ -316,7 +344,7 @@ window.ROCKFALL = (function () {
     s.cars.forEach(function (c) {
       if (c.state === 'gone') return;
       var dx = c.x - p.x, dz = c.z - p.z, reach = p.r + 2; if (dx * dx + dz * dz > reach * reach || Math.abs(c.y + 1 - p.y) > p.r + 2) return;
-      var d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d, into = p.vx * nx + p.vz * nz;
+      var d = hypot(dx, dz) || 1, nx = dx / d, nz = dz / d, into = p.vx * nx + p.vz * nz;
       if (sp > ROCK.hurt && (c.state === 'drive' || into > 4)) {
         wreck(s, c, p.vx * 0.8 + nx * 9, 4 + sp * 0.08, p.vz * 0.8 + nz * 9, 1, p.ball ? 'boulder' : 'rock');
         var keep = p.ball ? 0.97 : 0.92; p.vx *= keep; p.vz *= keep;
@@ -328,7 +356,7 @@ window.ROCKFALL = (function () {
     rocks.forEach(function (q) {
       if (q === p || q.state === 'gone') return;
       var dx = q.x - p.x, dz = q.z - p.z, near = p.r + q.r; if (Math.abs(dx) > near || Math.abs(dz) > near || Math.abs(q.y - p.y) > near) return;
-      var d = Math.hypot(dx, dz) || 0.01; if (d > near) return;
+      var d = hypot(dx, dz) || 0.01; if (d > near) return;
       if (q.type === 'tank') { if (sp > 3) ignite(s, q); return; }
       var nx = dx / d, nz = dz / d, into = (p.vx - q.vx) * nx + (p.vz - q.vz) * nz; if (into <= 0.5) return;
       var other = q.r * q.r * q.r, j = (1 + ROCK.spring) * into / (1 / mass + 1 / other);
@@ -345,7 +373,7 @@ window.ROCKFALL = (function () {
     // The three trucks see it coming and it goes round them
     s.crew.forEach(function (c) {
       var dx = p.x - c.x, dz = p.z - c.z, near = p.r + 4; if (Math.abs(dx) > near || Math.abs(dz) > near) return;
-      var d = Math.hypot(dx, dz) || 0.01; if (d > near) return;
+      var d = hypot(dx, dz) || 0.01; if (d > near) return;
       var nx = dx / d, nz = dz / d, into = -(p.vx * nx + p.vz * nz); p.x = c.x + nx * near; p.z = c.z + nz * near;
       if (into > 0) { p.vx += nx * into * 1.5; p.vz += nz * into * 1.5; }
     });
@@ -358,8 +386,8 @@ window.ROCKFALL = (function () {
     s.props.forEach(function (p) {
       if (p.state === 'gone') return;
       var cx = p.x - c.x, cz = p.z - c.z, reach = p.r + 2; if (Math.abs(cx) > reach || Math.abs(cz) > reach) return;
-      var cd = Math.hypot(cx, cz); if (cd > reach || Math.abs(c.y - p.y) > 4) return;
-      var sp = Math.hypot(c.vx, c.vz), nx = cx / (cd || 1), nz = cz / (cd || 1);
+      var cd = hypot(cx, cz); if (cd > reach || Math.abs(c.y - p.y) > 4) return;
+      var sp = hypot(c.vx, c.vz), nx = cx / (cd || 1), nz = cz / (cd || 1);
       if (p.type === 'tank') { if (sp > 2) ignite(s, p); return; }
       if (c.vx * nx + c.vz * nz <= 0) return;
       if (sp > ROCK.wake && p.state === 'sit') { wake(s, p, c.vx * 0.75 + nx * 6, c.vz * 0.75 + nz * 6 - 4); shove(c, c.vx * 0.3 - nx * 5, 2, c.vz * 0.3 - nz * 5); }
@@ -371,12 +399,12 @@ window.ROCKFALL = (function () {
   function blast(s, x, z, reach, speed, but) {
     s.props.concat(s.ball).forEach(function (p) {
       if (p.state === 'gone') return;
-      var dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d > reach) return;
+      var dx = p.x - x, dz = p.z - z, d = hypot(dx, dz); if (d > reach) return;
       if (p.type === 'tank') ignite(s, p); else wake(s, p, p.vx + dx / (d || 1) * speed, p.vz + dz / (d || 1) * speed);
     });
     s.cars.forEach(function (c) {
       if (c === but || c.state === 'gone') return;
-      var dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz); if (d > reach) return;
+      var dx = c.x - x, dz = c.z - z, d = hypot(dx, dz); if (d > reach) return;
       var k = speed * (1 - d / reach * 0.45) / (d || 1); wreck(s, c, dx * k, 7, dz * k, 1, 'blast');
     });
   }
@@ -384,7 +412,7 @@ window.ROCKFALL = (function () {
   function domino(s, c, at) {
     c.group.cars.forEach(function (n) {
       if (n === c || n.state !== 'drive') return;
-      var dx = n.x - at.x, dz = n.z - at.z, d = Math.hypot(dx, dz); if (d > LINE.reach) return;
+      var dx = n.x - at.x, dz = n.z - at.z, d = hypot(dx, dz); if (d > LINE.reach) return;
       wreck(s, n, dx / (d || 1) * 9 + c.vx * 0.3, 3.5 + (n.i % 3), dz / (d || 1) * 9 + (n.i % 2 ? 5 : -5), 1, 'domino');
     });
   }
@@ -397,7 +425,7 @@ window.ROCKFALL = (function () {
     if (c.y <= floor) {
       slope(g, c.x, c.z, tilt); c.y = floor; var into = tilt.x * c.vx + tilt.z * c.vz - c.vy; c.vy = tilt.x * c.vx + tilt.z * c.vz + (into > 7 ? into * 0.3 : 0);
       c.vx -= tilt.x * G * 0.5 * DT; c.vz -= tilt.z * G * 0.5 * DT;
-      var sp = Math.hypot(c.vx, c.vz), slow = (CRASH.grip + Math.max(0, c.age - 2) * 8) * DT, k = sp > slow ? (sp - slow) / sp : 0; c.vx *= k; c.vz *= k; c.spin *= 0.96; c.air += DT;
+      var sp = hypot(c.vx, c.vz), slow = (CRASH.grip + Math.max(0, c.age - 2) * 8) * DT, k = sp > slow ? (sp - slow) / sp : 0; c.vx *= k; c.vz *= k; c.spin *= 0.96; c.air += DT;
       if (sp < 0.8 || c.age > 6) { c.state = 'rest'; c.vx = c.vy = c.vz = c.spin = 0; c.roll = Math.round(c.roll / (Math.PI / 2)) * (Math.PI / 2); c.pitch = 0; return; }
     }
     c.roll += c.spin * DT; c.pitch += c.spin * 0.45 * DT;
@@ -405,10 +433,10 @@ window.ROCKFALL = (function () {
 
   // o is a wreck, and c is whatever it has run into, or what has run into it
   function collide(s, o, c, nx, nz, d) {
-    var driving = c.state === 'drive', cvx = driving ? Math.sin(c.head) * c.speed : c.vx, cvz = driving ? -Math.cos(c.head) * c.speed : c.vz;
+    var driving = c.state === 'drive', cvx = driving ? sin(c.head) * c.speed : c.vx, cvz = driving ? -cos(c.head) * c.speed : c.vz;
     var closing = (o.vx - cvx) * nx + (o.vz - cvz) * nz;
     if (driving) {
-      var sp = Math.hypot(o.vx, o.vz), hard = sp > CRASH.hard, chain = (o.chain || 1) + 1;
+      var sp = hypot(o.vx, o.vz), hard = sp > CRASH.hard, chain = (o.chain || 1) + 1;
       // A chain only goes so far from the boulder: past that, they swerve round
       if ((o.chain || 1) < CRASH.links && (hard || o.state === 'rest' && o.still < CRASH.fresh && !o.name)) {
         // Most of what the wreck had goes into the next one, which is how a good hit carries on down the line
@@ -439,7 +467,7 @@ window.ROCKFALL = (function () {
       if (typeof input.aim === 'number') s.aim = input.aim; else s.aim += (input.turn || 0) * AIM.turn * DT;
       s.aim = Math.max(-AIM.most, Math.min(AIM.most, s.aim));
       if (input.watch) s.rt += DT; else s.waited += DT; // Behind the menu they drive about while it waits
-      if (input.go || s.waited >= AIM.wait) { s.phase = 'roll'; wake(s, b, Math.sin(s.aim) * BALL.speed, -Math.cos(s.aim) * BALL.speed); s.events.push({ type: 'go' }); }
+      if (input.go || s.waited >= AIM.wait) { s.phase = 'roll'; wake(s, b, sin(s.aim) * BALL.speed, -cos(s.aim) * BALL.speed); s.events.push({ type: 'go' }); }
     } else {
       s.rt += DT; s.rolled += DT;
       if (b.state === 'roll' && !b.air && b.z > BOTTOM) {
@@ -463,7 +491,7 @@ window.ROCKFALL = (function () {
     }
     if (s.phase === 'roll') {
       var rocks = s.props.concat(b);
-      for (i = 0; i < rocks.length; i++) { o = rocks[i]; if (o.type !== 'rock' || o.state !== 'roll') continue; move(s, o, rocks); moving++; if (o.z < front && Math.hypot(o.vx, o.vz) > 8) front = o.z; }
+      for (i = 0; i < rocks.length; i++) { o = rocks[i]; if (o.type !== 'rock' || o.state !== 'roll') continue; move(s, o, rocks); moving++; if (o.z < front && hypot(o.vx, o.vz) > 8) front = o.z; }
       race(s, front);
     }
     // And the wrecks knock the rest about
@@ -477,7 +505,7 @@ window.ROCKFALL = (function () {
         c = cars[j]; if (c === o || c.state === 'gone') continue;
         if (c.state !== 'drive' && (j < i || o.state === 'rest' && c.state === 'rest')) continue; // Each pair once
         dx = c.x - o.x; dz = c.z - o.z; if (dx * dx + dz * dz > CRASH.wide * CRASH.wide || Math.abs(c.y - o.y) > 2.5) continue;
-        d = Math.hypot(dx, dz) || 0.01; collide(s, o, c, dx / d, dz / d, d);
+        d = hypot(dx, dz) || 0.01; collide(s, o, c, dx / d, dz / d, d);
       }
     }
     // It's over when nothing's moving
