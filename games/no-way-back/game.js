@@ -112,7 +112,7 @@
   };
   function sign(k) { return '<svg viewBox="0 0 40 40" aria-hidden="true">' + SIGNS[k] + '</svg>'; }
 
-  var CALLS = { bigtree: 'Tree!', drivethru: 'Cabin!', washing: 'Underwear!', river: 'River!' };
+  var CALLS = { bigtree: 'Tree!', drivethru: 'Cabin!', washing: 'Underwear!', river: 'Drive into the river, Bob!' };
   // The co-driver's notes: everything on the road worth a word, in order
   function takeNotes(sim) {
     var r = sim.road, list = [], i, was = r.base, WORDS = ['', 'Hairpin', 'Tight', 'Sharp', '', 'Easy'], GROUND = { water: 'Ford', mud: 'Mud', ice: 'Ice', sand: 'Sand', wood: 'Bridge', river: 'River', powder: 'Deep snow', scree: 'Loose rock', gravel: 'Gravel' };
@@ -195,7 +195,7 @@
         if (o.bend) { if (!way && o.s - t.s < reach) way = o; } else if (o.fall) { if (t.saw[o.i] !== undefined && !(hazard && hazard.fall)) hazard = o; } else if (!hazard && o.s - t.s < (o.thing ? s.reach(t) : reach)) hazard = o;
       }
       // Some things are worth shouting about
-      if (!off) notes.forEach(function (o) { if (o.big && !(v.called || (v.called = [])).includes(o) && o.to > t.s && o.s - t.s < Math.max(75, t.v * 3.4)) { v.called.push(o); shout(o.words, 1.5, v.truck); if (o.big !== 'river') tip('big-' + o.big); } });
+      if (!off) notes.forEach(function (o) { if (o.big && !(v.called || (v.called = [])).includes(o) && o.to > t.s && o.s - t.s < Math.max(75, t.v * (o.big === 'river' ? 4.6 : 3.4))) { v.called.push(o); if (o.big === 'river') { shout(o.words, 3.6, v.truck); if (tipFor > 0.2) tipFor = 0.2; } else { shout(o.words, 1.5, v.truck); tip('big-' + o.big); } } });
       if (t.stuck > 0 && !off) hazard = STUCK; if (!way && !off && toGo < Math.max(200, reach)) way = HOME;
       light(v, 0, hazard, OFF.hazard); light(v, 1, way, OFF.way); v.note = hazard;
       v.bigFor = Math.max(0, (v.bigFor || 0) - 1 / 60); if (!v.bigFor) text(v.big, '');
@@ -314,7 +314,7 @@
     front: ['The road’s breaking up behind you. Don’t let it catch you'], fall: ['Cracks mean half the road is going. Get to the other side'], tow: ['Tucked in behind someone, you go faster. Then pull out and pass'],
     elk: ['Elk! Press H to honk', 'Elk! Tap Honk'], water: ['Fords slow you down, but cool your engine'], roll: ['Back on the road. Mind what’s behind you'], river: ['Dark water is deep. Keep to the pale side'], stuck: ['Swing the wheel from side to side to rock free', 'Slide your thumb left and right to rock free'], jump: ['Red flags mean the road stops for a bit. Fly over it'], short: ['Too slow for that one. Boost up the ramp'],
     up: ['Get a run at steep hills, and boost up them'], down: ['It runs away with you downhill. Brake early'],
-    'big-bigtree': ['Mirrors in! Straight through the middle'], 'big-drivethru': ['In the front door and out the back. Wipe your feet'], 'big-washing': ['Low washing! Swing the wheel to shake off anything you catch', 'Low washing! Slide left and right to shake off anything you catch'], 'big-river': ['Drive into the river, Bob!'],
+    'big-bigtree': ['Mirrors in! Straight through the middle'], 'big-drivethru': ['In the front door and out the back. Wipe your feet'], 'big-washing': ['Low washing! Swing the wheel to shake off anything you catch', 'Low washing! Slide left and right to shake off anything you catch'],
     two: ['Left: W A S D, Space to boost. Right: arrows, Enter to boost']
   };
   function tip(name) { if (told[name]) return; told[name] = true; tips.push(name); if (tips.length > 3) tips.splice(1, 1); }
@@ -326,7 +326,7 @@
   function teach() {
     views.forEach(function (v) {
       var t = s.trucks[v.truck]; if (t.home || t.out) return; if (s.time > SIM.FRONT.wait + 1) tip('front'); if (!two && s.time > 12 && t.heat < 0.1 && t.v > 24 && !told.boosted) tip('boost'); if (t.push) told.boosted = true; if (t.tow && s.time > 18) tip('tow');
-      if (v.note && v.note.fall) tip('fall'); if (v.note && v.note.river) tip('river'); if (v.note && v.note.jump) tip('jump'); if (v.note && v.note.hill) tip(v.note.hill > 0 ? 'up' : 'down'); if (s.stage.after && s.road.finish - t.s < 300 && !told['big-river']) { told['big-river'] = told.down = true; tips = []; say('big-river'); } if (v.note && v.note.thing && v.note.thing.what === 'elk') tip('elk');
+      if (v.note && v.note.fall) tip('fall'); if (v.note && v.note.river) tip('river'); if (v.note && v.note.jump) tip('jump'); if (v.note && v.note.hill) tip(v.note.hill > 0 ? 'up' : 'down'); if (s.stage.after && s.road.finish - t.s < 300) { told.down = true; tips = []; } /* Nothing else to say on the way to the river */ if (v.note && v.note.thing && v.note.thing.what === 'elk') tip('elk');
     });
   }
 
