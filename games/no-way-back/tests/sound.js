@@ -20,7 +20,7 @@ const server = http.createServer((req, res) => {
 
 // Runs before the page. Records every sample on its way to the speakers, and counts decoded recordings.
 function listen() {
-  window.heard = []; window.decoded = 0;
+  window.heard = []; window.right = []; window.decoded = 0;
   const Ctx = window.AudioContext; if (!Ctx) return;
   const decode = BaseAudioContext.prototype.decodeAudioData;
   BaseAudioContext.prototype.decodeAudioData = function (data, yes, no) { return decode.call(this, data, b => { yes(b); window.decoded++; }, no); };
@@ -28,8 +28,8 @@ function listen() {
   AudioNode.prototype.connect = function (to) {
     if (to instanceof AudioDestinationNode && this.context.state !== undefined && !this.tapped) {
       this.tapped = true;
-      const tap = this.context.createScriptProcessor(2048, 1, 1);
-      tap.onaudioprocess = e => window.heard.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+      const tap = this.context.createScriptProcessor(2048, 2, 2);
+      tap.onaudioprocess = e => { window.heard.push(new Float32Array(e.inputBuffer.getChannelData(0))); window.right.push(new Float32Array(e.inputBuffer.getChannelData(1))); };
       connect.call(this, tap); connect.call(tap, to);
     }
     return connect.apply(this, arguments);
@@ -53,7 +53,9 @@ function helpers() {
     }
     return { rms: n ? Math.sqrt(sum / n) : 0, peak, pitch: sum ? Math.sqrt(change / sum) : 0, n };
   }
-  const forget = () => { window.heard.length = 0; };
+  const forget = () => { window.heard.length = window.right.length = 0; };
+  // How much louder the right speaker is than the left
+  const lean = () => { const sum = list => list.reduce((a, b) => a + b.reduce((c, v) => c + v * v, 0), 0); return Math.sqrt(sum(window.right) / (sum(window.heard) || 1e-12)); };
   const shots = [['honk', 'rust'], ['honk', 'slate'], ['honk', 'ochre'], ['honk', 'mist'], ['honk', 'sage'], ['hop'], ['bump', 1], ['tumble'], ['land', 1], ['splash'], ['smash'], ['flap'], ['hot'], ['boil'], ['cool'],
     ['count', 3], ['count', 0], ['home', 3], ['won'], ['lost'], ['best'], ['call'], ['elk']];
   const all = () => shots.forEach(s => HOT_SOUND[s[0]](s[1]));
@@ -64,7 +66,7 @@ function helpers() {
     HOT_SOUND.frame({}, 0.016); HOT_SOUND.frame({ speed: NaN, heat: Infinity, slip: -3, near: 'x', wind: null }, NaN); HOT_SOUND.frame(); HOT_SOUND.bump(NaN); HOT_SOUND.land(); HOT_SOUND.home(); HOT_SOUND.count();
     HOT_SOUND.quiet();
   }
-  window.T = { wait, drive, measure, forget, shots, all, everything };
+  window.T = { wait, drive, measure, lean, forget, shots, all, everything };
 }
 
 async function open(browser, setup, errors, ignore) {
@@ -119,6 +121,11 @@ async function main() {
     check(!faint.length, 'every one-off is heard' + (faint.length ? ': not ' + faint.map(f => f[0]).join(', ') : ''));
     check(!loud.length, 'no one-off clips (highest ' + Math.max(...each.map(e => e[1].peak)).toFixed(2) + ')');
 
+    for (const [side, words, right] of [[-0.9, 'left', r => r < 0.6], [0.9, 'right', r => r > 1.7], [0, 'middle', r => r > 0.95 && r < 1.05]]) {
+      const rival = await page.evaluate(async side => { HOT_SOUND.quiet(); await T.drive({ speed: 0, near: 1, side, wind: 0 }, 1000); T.forget(); await T.drive({ speed: 0, near: 1, side, wind: 0 }, 700); return T.lean(); }, side);
+      check(side < 0 ? rival < 0.97 : side > 0 ? rival > 1.03 : right(rival), `a rival's engine on the ${words}: ${rival.toFixed(2)}`); await silent();
+      for (const one of ['honk', 'tumble', 'splash', 'smash']) { const r = await page.evaluate(async ([one, side]) => { T.forget(); one === 'honk' ? HOT_SOUND.honk('rust', side) : HOT_SOUND[one](side); await T.wait(500); const l = T.lean(); await T.wait(900); return l; }, [one, side]); check(right(r), `${one} on the ${words}: ${r.toFixed(2)}`); }
+    }
     m = await page.evaluate(async () => {
       T.forget();
       const worst = { speed: 1.4, push: true, heat: 1, slip: 1, ground: 'rough', near: 1, wind: 1, truck: 'ochre' };

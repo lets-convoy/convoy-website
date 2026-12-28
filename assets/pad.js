@@ -7,6 +7,7 @@
 //     lost: function () {}           // the controller was unplugged
 //   })
 // CONVOY_PAD.stick is the left stick or arrow pad: x and y from -1 to 1. CONVOY_PAD.down(button) says if a button is held.
+// CONVOY_PAD.shake(strong, weak, ms) rumbles the controller that was used last.
 // With a player on each controller, CONVOY_PAD.sticks[pad] is each one's own stick, and CONVOY_PAD.name(button) is what theirs calls a button.
 // Words that name a button are written <kbd data-pad="0"></kbd> inside something with the class "pad", which only shows while a controller is in use.
 window.CONVOY_PAD = (function () {
@@ -17,7 +18,7 @@ window.CONVOY_PAD = (function () {
     sony: { 0: '✕', 1: '○', 2: '□', 3: '△', 7: 'R2', 8: 'Create', 9: 'Options' },
     nintendo: { 0: 'B', 1: 'A', 2: 'Y', 3: 'X', 7: 'ZR', 8: '−', 9: '+' }
   };
-  var page = null, kind = '', held = {}, way = '', again = Infinity, last = 0, born = performance.now();
+  var page = null, kind = '', held = {}, way = '', again = Infinity, last = 0, born = performance.now(), latest = 0;
   var stick = { x: 0, y: 0 }, sticks = {};
   // Worn sticks don't rest at zero, so the middle does nothing.
   function eased(x, y) { var far = Math.hypot(x, y), n = Math.min(1, Math.max(0, far - 0.2) / 0.7); return far ? { x: x / far * n, y: y / far * n } : { x: 0, y: 0 }; }
@@ -52,14 +53,14 @@ window.CONVOY_PAD = (function () {
       var fresh = was || performance.now() - born > 500;
       p.buttons.forEach(function (b, i) {
         down[i] = b.pressed || b.value > 0.5;
-        if (down[i] && fresh && !(was && was[i])) { using(brand(p.id)); pressed.push([i, p.index]); }
+        if (down[i] && fresh && !(was && was[i])) { using(brand(p.id)); latest = p.index; pressed.push([i, p.index]); }
       });
       var ax = (down[15] ? 1 : 0) - (down[14] ? 1 : 0), ay = (down[13] ? 1 : 0) - (down[12] ? 1 : 0);
       if (!ax && !ay) { ax = p.axes[0] || 0; ay = p.axes[1] || 0; }
       var l = Math.hypot(ax, ay);
       sticks[p.index] = eased(ax, ay);
       if (l > far) { far = l; x = ax; y = ay; }
-      if (l > 0.5) using(brand(p.id));
+      if (l > 0.5) { using(brand(p.id)); latest = p.index; }
     });
     if (list.length || document.hasFocus()) held = seen;
     var both = eased(x, y);
@@ -107,6 +108,11 @@ window.CONVOY_PAD = (function () {
     label: label,
     using: function () { return !!kind; },
     down: function (i) { return Object.keys(held).some(function (n) { return held[n][i]; }); },
+    // Shakes the controller in use: strong is the slow heavy side, weak the quick light one, both from 0 to 1. Not every controller or browser can.
+    shake: function (strong, weak, ms) {
+      if (!kind || document.hidden) return;
+      try { [].forEach.call(navigator.getGamepads(), function (p) { if (!p || !p.connected || p.index !== latest || !p.vibrationActuator) return; var done = p.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }); if (done && done.catch) done.catch(function () {}); }); } catch (e) {}
+    },
     start: function (p) {
       page = p;
       window.addEventListener('gamepaddisconnected', function () { if (kind && page.lost) page.lost(); });

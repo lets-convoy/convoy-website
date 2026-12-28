@@ -86,7 +86,7 @@ window.CONVOY_GAMES = [
     folder: 'rockfall',
     online: 4,
     name: 'Rockfall',
-    about: 'You are the boulder. Watch the flyover, then time your jumps and rock slides to catch the side by sides tearing up the mountain. For 1 to 4 people, taking turns or online.',
-    best: ['rockfall-best-imogene', 'rockfall-best-blackbear', 'rockfall-best-ophir']
+    about: 'One boulder, five passes. Steer it down and watch the avalanche catch the side by sides tearing up the mountain. For 1 to 4 people, taking turns or online.',
+    best: ['rockfall-best-ophir', 'rockfall-best-engineer', 'rockfall-best-imogene', 'rockfall-best-blackbear', 'rockfall-best-poughkeepsie']
   }
 ];
