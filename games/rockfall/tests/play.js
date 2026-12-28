@@ -100,10 +100,10 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
   await press(0); check(await p.evaluate(() => ROCKFALL_GAME.sim.phase === 'roll'), 'controller: A lets go');
   await press(9); check(await p.evaluate(() => ROCKFALL_GAME.state === 'paused'), 'controller: Menu pauses');
   await press(9); check(await p.evaluate(() => ROCKFALL_GAME.state === 'playing'), 'controller: and carries on');
-  for (const [i, id] of ['ophir', 'engineer', 'imogene', 'blackbear', 'poughkeepsie'].entries()) {
-    await p.goto(url); await p.waitForTimeout(300); await p.locator('#maps button').nth(i).click(); await p.click('#again');
+  for (const id of ['daily', 'ophir', 'engineer', 'imogene', 'blackbear', 'poughkeepsie']) {
+    await p.goto(url); await p.waitForTimeout(300); await p.click('#maps [data-map=' + id + ']'); await p.click('#again');
     await p.evaluate(() => { ROCKFALL_GAME.step(0); while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } }); await p.waitForTimeout(500);
-    check(await p.evaluate(id => ROCKFALL_GAME.state === 'over' && ROCKFALL_GAME.sim.map === id, id), id + ' plays to the end');
+    check(await p.evaluate(id => ROCKFALL_GAME.state === 'over' && (id === 'daily' ? /^daily-/.test(ROCKFALL_GAME.sim.map) : ROCKFALL_GAME.sim.map === id), id), id + ' plays to the end');
   }
   check(!errors.length, 'no errors ' + errors.join(' | '));
   await browser.close(); web.close(); console.log(bad ? bad + ' problems' : 'all ok'); process.exit(bad ? 1 : 0);
