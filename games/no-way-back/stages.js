@@ -38,7 +38,7 @@ window.HOT_STAGES = (function () {
     things: [[125, 'hay', -0.9], [250, 'hay', 0.9], [258, 'hay', 0.9], [420, 'hay', -0.9], [610, 'elk', 0], [905, 'rock', 0.7], [1150, 'hay', 0.8], [1275, 'hay', -0.9], [1420, 'rock', -0.6], [1700, 'elk', 0.2], [1900, 'hay', -0.8], [1908, 'hay', -0.8], [2040, 'hay', 0.9], [2290, 'hay', 0.9], [1215, 'utv', 0], [1240, 'utv', 0], [1265, 'utv', 0], [1290, 'utv', 0]]
   },
   {
-    id: 'elephant', name: 'Grandpa’s Staircase', about: 'Red rock, hairpins, and a long look down.', look: 'mesa', crumble: 15.5, calm: 0.94,
+    id: 'elephant', name: 'Grandpa’s Staircase', about: 'Red rock, hairpins, and a long look down.', look: 'mesa', crumble: 15.5, calm: 0.92,
     falls: [[215, 1], [650, 1], [1440, -1], [1975, 1], [2360, -1]],
     road: [
       S(130,5,{wide:5}), B(70,45,4), S(60,2), B(32,-85,2), S(70,5), B(22,110,6,{drop:-1}), S(110,3,{drop:0}),

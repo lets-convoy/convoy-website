@@ -117,7 +117,7 @@ Pick any vehicle in any of eight colors. Rivals drive the others, and never shar
 | Cruiser | Boosts for longest | Light, so others shove it about |
 | Van | Heavy, and barges others aside | Slow to pick up speed |
 
-`drive.js` checks that none is more than 4.5% quicker than another over a stage, or 5.5% where hills are steep.
+`drive.js` checks that none is more than 4.5% quicker than another over a stage, or 5.5% where hills are steep. A stage that fails is raced twice more with slightly different starts, because one bump in the pack can decide a race.
 
 ## Racing online
 

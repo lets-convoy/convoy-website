@@ -23,8 +23,8 @@ window.CONVOY_DRIVE = (function () {
     { id: 'rust', name: 'Jeep', good: 'Quickest round the bends', bad: 'Slowest on the straights', top: 29.4, boost: 35, gas: 12, turn: 1.85, grip: 12.5, bite: 7, warm: 3.8, soft: 0.6, heavy: 1, tough: 1 },
     { id: 'slate', name: 'Wagon', good: 'Fastest on the straights', bad: 'Runs wide in the bends', top: 32.4, boost: 38.5, gas: 10, turn: 1.5, grip: 11.1, bite: 4.6, warm: 4, soft: 0.5, heavy: 1.2, tough: 1 },
     { id: 'ochre', name: 'Pickup', good: 'Shrugs off crashes and rough ground', bad: 'Its boost overheats soonest', top: 31, boost: 37, gas: 10.5, turn: 1.6, grip: 11.9, bite: 5.8, warm: 2.6, soft: 1.1, heavy: 1.2, tough: 1.8 },
-    { id: 'mist', name: 'Cruiser', good: 'Boosts for longest', bad: 'Light, so others shove it about', top: 30.3, boost: 36, gas: 10.5, turn: 1.6, grip: 11.6, bite: 5.6, warm: 7, soft: 0.65, heavy: 0.5, tough: 1 },
-    { id: 'sage', name: 'Van', good: 'Heavy, and barges others aside', bad: 'Slow to pick up speed', top: 31.6, boost: 37.3, gas: 8.2, turn: 1.55, grip: 12, bite: 5.4, warm: 4.4, soft: 0.8, heavy: 3, tough: 1.2 }
+    { id: 'mist', name: 'Cruiser', good: 'Boosts for longest', bad: 'Light, so others shove it about', top: 30.3, boost: 36, gas: 10.5, turn: 1.6, grip: 11.6, bite: 5.6, warm: 5.8, soft: 0.65, heavy: 0.6, tough: 1 },
+    { id: 'sage', name: 'Van', good: 'Heavy, and barges others aside', bad: 'Slow to pick up speed', top: 31.6, boost: 37.3, gas: 8.45, turn: 1.55, grip: 12, bite: 5.4, warm: 4.4, soft: 0.8, heavy: 3, tough: 1.2 }
   ];
   // speed: how much of a truck's speed is left on it (`soft` trucks keep more). grip: of the truck's own. cool: heat lost a second.
   var GROUNDS = {
