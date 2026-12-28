@@ -3,6 +3,7 @@
 //   var D = ROCKFALL_DRAW.create(canvas, { keep })     or null without WebGL
 //   D.map(id)                  builds a mountain, which takes a moment
 //   D.event(s, e), D.tick(s, dt, calm)
+//   D.eye()                    where the camera is, for a replay to set off from and come back to
 //   D.aside(seconds)           clears the dust and bits for a replay of the last few seconds, and returns how to put them back
 //   D.draw(s, o)               o: { w, h, dt, ghosts: [{ x, y, z, color, size }], fly: a point to look down on, still }. It returns where things are on screen
 window.ROCKFALL_DRAW = (function () {
@@ -388,9 +389,16 @@ window.ROCKFALL_DRAW = (function () {
         want = [x, gy + back * 0.95, f.z + back * 0.8]; to = [x, gy - 6, f.z - 24]; quick = b.resting || s.phase === 'over' ? 1.5 : 3.2;
       }
       want[1] = Math.max(want[1], h(want[0], want[2]) + 10);
-      if (!cam.eye || o.cut) { cam.eye = want.slice(); cam.at = to.slice(); }
-      var ke = 1 - Math.exp(-dt * quick);
-      for (var i = 0; i < 3; i++) { cam.eye[i] += (want[i] - cam.eye[i]) * ke; cam.at[i] += (to[i] - cam.at[i]) * ke; }
+      if (o.shot && o.shot.home) {
+        // A replay flies there from where you were and back again, rising on the way so you can see how far it is
+        var home = o.shot.home, k = o.shot.k, lift = Math.sin(Math.PI * k) * Math.min(60, Math.hypot(want[0] - home.eye[0], want[2] - home.eye[2]) * 0.2);
+        cam.eye = home.eye.map(function (v, n) { return v + (want[n] - v) * k; }); cam.at = home.at.map(function (v, n) { return v + (to[n] - v) * k; });
+        cam.eye[1] = Math.max(cam.eye[1] + lift, k ? h(cam.eye[0], cam.eye[2]) + 10 : -Infinity);
+      } else {
+        if (!cam.eye || o.cut) { cam.eye = want.slice(); cam.at = to.slice(); }
+        var ke = 1 - Math.exp(-dt * quick);
+        for (var i = 0; i < 3; i++) { cam.eye[i] += (want[i] - cam.eye[i]) * ke; cam.at[i] += (to[i] - cam.at[i]) * ke; }
+      }
       var eye = cam.eye.slice(), j = shake * shake * 1.2; eye[0] += (Math.random() - 0.5) * j; eye[1] += (Math.random() - 0.5) * j; eye[2] += (Math.random() - 0.5) * j;
       var dx = cam.at[0] - eye[0], dz = cam.at[2] - eye[2], face = Math.atan2(dx, -dz), pitch = Math.atan2(cam.at[1] - eye[1], Math.hypot(dx, dz));
       var a = M.pose(eye[0], eye[1], eye[2], face, pitch, 0), view = M.undo(a), lens = M.lens(fov, o.w / o.h, 2, 2600), turn = view.slice(); turn[12] = turn[13] = turn[14] = 0;
@@ -469,7 +477,9 @@ window.ROCKFALL_DRAW = (function () {
       return function () { puffs = kept.puffs; fallen = kept.fallen; debris = kept.debris; waves = kept.waves; shake = kept.shake; spin = kept.spin; last = kept.last; };
     }
 
-    return { aside: aside, map: build, reset: reset, event: event, tick: tick, draw: draw, colors: SXS, look: function () { return L; } };
+    function eye() { return cam && cam.eye ? { eye: cam.eye.slice(), at: cam.at.slice() } : null; }
+
+    return { eye: eye, aside: aside, map: build, reset: reset, event: event, tick: tick, draw: draw, colors: SXS, look: function () { return L; } };
   }
   return { create: create, LOOKS: LOOKS, CREW: CREW };
 })();
