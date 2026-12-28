@@ -3,6 +3,7 @@
 //   var D = ROCKFALL_DRAW.create(canvas, { keep })     or null without WebGL
 //   D.map(id)                  builds a mountain, which takes a moment
 //   D.event(s, e), D.tick(s, dt, calm)
+//   D.aside(seconds)           clears the dust and bits for a replay of the last few seconds, and returns how to put them back
 //   D.draw(s, o)               o: { w, h, dt, ghosts: [{ x, y, z, color, size }], fly: a point to look down on, still }. It returns where things are on screen
 window.ROCKFALL_DRAW = (function () {
   'use strict';
@@ -421,7 +422,13 @@ window.ROCKFALL_DRAW = (function () {
       };
     }
 
-    return { map: build, reset: reset, event: event, tick: tick, draw: draw, colors: SXS, look: function () { return L; } };
+    function aside(seconds) {
+      var kept = { puffs: puffs, fallen: fallen, debris: debris, waves: waves, shake: shake, spin: spin, last: last };
+      puffs = []; debris = []; waves = []; shake = 0; last = null; fallen = fallen.filter(function (f) { return f.age > seconds; }); // trees already down stay down
+      return function () { puffs = kept.puffs; fallen = kept.fallen; debris = kept.debris; waves = kept.waves; shake = kept.shake; spin = kept.spin; last = kept.last; };
+    }
+
+    return { aside: aside, map: build, reset: reset, event: event, tick: tick, draw: draw, colors: SXS, look: function () { return L; } };
   }
   return { create: create, LOOKS: LOOKS, CREW: CREW };
 })();
