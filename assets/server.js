@@ -35,13 +35,27 @@ window.CONVOY_SERVER = (function () {
     }).finally(function () { clearTimeout(timer); });
   }
 
+  // The way in to the relay lasts 12 hours, and the server only hands out so many to one household. A group changes pages
+  // often, so each tab keeps its own for a while instead of asking every time.
+  function ways(insist) {
+    var had = null; try { had = JSON.parse(sessionStorage.getItem('convoy-relay')); } catch (e) {}
+    if (had && had.at === at && Array.isArray(had.list) && had.list.length && Math.abs(Date.now() - had.when) < 6 * 3600000) return Promise.resolve(had.list);
+    return ask('GET', '/ice', null, { ms: 3000, insist: insist }).then(function (a) {
+      var list = a.iceServers || [];
+      try { if (list.length) sessionStorage.setItem('convoy-relay', JSON.stringify({ at: at, when: Date.now(), list: list })); } catch (e) {}
+      return list;
+    });
+  }
+
   // Where to meet for an online game: { ours, letters: what a new code may start with, options: for new Peer() }.
   // Joining goes wherever the code says. Hosting uses our server if it answers. `skip` is for when it answered but then didn't work.
   function meet(code, skip) {
     var ours = !!code && OURS.indexOf(code[0]) >= 0;
     if (!at) return Promise.resolve({ ours: false, letters: PUBLIC, options: {} });
-    return ask('GET', '/ice', null, { ms: 3000, insist: ours }).then(function (a) { return a.iceServers || []; }, function () { return null; }).then(function (relay) {
-      if (!code) ours = !!relay && !skip;
+    // Told to slow down (429), the server is still there. Only the relay is missing.
+    var there = true;
+    return ways(ours).catch(function (e) { there = e.status === 429; return null; }).then(function (relay) {
+      if (!code) ours = there && !skip;
       var options = { config: { iceServers: (relay || []).concat(OUTSIDE) } }, url = new URL(at);
       if (ours) { options.host = url.hostname; options.secure = url.protocol === 'https:'; options.port = +url.port || (options.secure ? 443 : 80); options.path = '/'; }
       return { ours: ours, letters: ours ? OURS : PUBLIC, options: options };
