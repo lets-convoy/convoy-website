@@ -257,6 +257,11 @@ window.CONVOY_GL = (function () {
       items = items.filter(function (o) { return o.line !== false; }); if (!items.length) return; if (p !== solid) begun(solid);
       gl.cullFace(v.mirrored ? gl.BACK : gl.FRONT); var c = rgb(v.line); gl.uniform4f(u.uLine, c[0] / 255, c[1] / 255, c[2] / 255, v.wide || 1.6); items.forEach(one);
     };
+    // Something you can see through, with its outline. much: how solid it looks, 0 to 1. It hides its own far side, so it reads as one shape
+    R.faint = function (items, v, much) {
+      var line = v.line; v.line = ''; gl.colorMask(false, false, false, false); R.solid(items, v); gl.colorMask(true, true, true, true); v.line = line;
+      gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, much); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); R.solid(items, v); gl.disable(gl.BLEND); gl.depthFunc(gl.LESS);
+    };
     // A hole in ground that's already drawn. lids: the openings. inside: what's down there, seen only through them.
     R.under = function (lids, inside, v) {
       if (!lids.length) return;

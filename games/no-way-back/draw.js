@@ -217,6 +217,16 @@ window.HOT_DRAW = (function () {
         [-1, 1].forEach(function (side) { list.push({ mesh: solid(MODELS.thing('door')), at: M.mul(a, M.pose(side * 2.66, 0, end, side < 0 ? -open : Math.PI + open, 0, 0)) }); });
       });
     }
+    function pale(kind) {
+      var m = models['pale ' + kind], t; if (m) return m; t = model({ kind: { id: kind }, paint: '' }); function wash(mesh) { return { v: mesh.v, c: mesh.c.map(function (c) { return c === t.wheel.c[0] ? '#8FA3AB' : '#FBF6EA'; }) }; }
+      return (models['pale ' + kind] = { body: wash(t.body), wheel: wash(t.wheel), wheels: t.wheels });
+    }
+    // Your best run, driving beside you: pale, and see-through. It fades as you catch it, so it never hides the road. g: { kind, s, x, up, head }
+    function ghost(g, c, o) {
+      road.at(g.s, at); var x = at.x + Math.cos(at.th) * g.x, y = at.y + g.up, z = at.z + Math.sin(at.th) * g.x, far = Math.hypot(x - c.eye[0], z - c.eye[2]), much = 0.62 * clamp((far - 5) / 9, 0, 1); if (much < 0.02 || !shows(c, x, y, z, 5)) return;
+      var m = pale(g.kind), a = M.pose(x, y, z, at.th + g.head, Math.atan(at.g), 0); solid(m.body); solid(m.wheel);
+      R.faint([{ mesh: m.body, at: a }].concat(m.wheels.map(function (w) { return { mesh: m.wheel, at: M.mul(a, M.pose(w[0], w[1], w[2], 0, o.calm ? 0 : -g.s / 0.5, 0)) }; })), c, much);
+    }
     // Everything that moves, or can be knocked over
     function moving(s, c, mine, o) {
       var list = [], time = o.time || 0;
@@ -281,6 +291,7 @@ window.HOT_DRAW = (function () {
       R.solid(moving(s, c, mine, o), c); var line = c.line; if (o.small) c.line = ''; R.solid(put, c); R.solid(ground, c); c.line = line; R.lay(tracks, c); R.lay(shade, c);
       var holes = under.falls.map(function (f) { return land.hole(f); });
       R.under(holes.map(function (h) { return { mesh: h.lid, line: false }; }), holes.map(function (h) { return { mesh: h.walls, line: false }; }).concat(under.inside), c);
+      if (o.ghost) ghost(o.ghost, c, o);
       // One right in front of the eye would cover the whole windscreen
       R.puffs(puffs.filter(function (p) { return shows(c, p.x, p.y, p.z, p.r) && Math.hypot(p.x - c.eye[0], p.y - c.eye[1], p.z - c.eye[2]) > (o.small ? 16 : 2.2 + p.r * 2); }), c); // Your own dust would fill the mirror
       var fire = flames(s, c, mine, o); if (fire.length) R.solid(fire, c);
@@ -354,7 +365,7 @@ window.HOT_DRAW = (function () {
           var q = v.mirror, back = pose(t, true), mw = Math.round(q.w * ratio), mh = Math.round(q.h * ratio);
           R.window(Math.round(q.x * ratio), Math.round(q.y * ratio), mw, mh, land.look.sky);
           var mc = camera({ x: back.x - Math.sin(back.yaw) * 2.3, y: back.y + 1.9, z: back.z + Math.cos(back.yaw) * 2.3, yaw: back.yaw + Math.PI, pitch: -Math.atan(road.get('g', t.s)) * 0.8 - 0.06, roll: 0 }, mw, mh, 0.42, 190, true); mc.wide = 1;
-          scene(s, mc, v.truck, { calm: o.calm, time: o.time, small: true }, v.truck);
+          scene(s, mc, v.truck, { calm: o.calm, time: o.time, small: true, ghost: o.ghost }, v.truck);
         }
       });
       R.gl.disable(R.gl.SCISSOR_TEST);

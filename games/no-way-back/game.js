@@ -50,6 +50,22 @@
   // What this browser remembers of a day. n: tries used. best: in hundredths, and the try and vehicle that did it. done: got to the end of it, which is when friends can join in
   function kept(date) { var all = load('days', {}), d = all && all[date] || {}; return { n: Math.max(0, Math.min(TRIES, d.n | 0)), best: d.best > 0 ? +d.best : 0, on: d.on | 0, by: d.by | 0, done: d.done === true }; }
   function keep(date, what) { var all = Object.assign({}, load('days', {})); all[date] = Object.assign(kept(date), what); save('days', all); }
+  // Your best run of a day's race is driven again beside you, by a pale truck. trail: where you've been on this stage, five
+  // times a second, four whole numbers each. trails: every stage of this run. Only the last week's are kept, because they're big.
+  var EACH = 0.2, trail = [], trails = [];
+  function alone() { return !!daily && !net && begin.players === 1; }
+  function best4() { var g = alone() && (load('ghosts', {}) || {})[daily.date]; return g && SIM.TRUCKS[g.by] && Array.isArray(g.legs) && Array.isArray(g.legs[leg]) && g.homes ? g : null; }
+  function trace() {
+    var t = s.trucks[0]; if (!alone() || s.time < trail.length / 4 * EACH || t.home || t.out) return;
+    trail.push(Math.round(t.s * 10), Math.round(t.x * 100), Math.round((t.y - s.road.get('y', t.s)) * 100), Math.round(t.head * 100));
+  }
+  function ghost(time) {
+    var g = best4(), i = Math.max(0, time) / EACH, n = Math.floor(i) * 4, k = i % 1, a = g && g.legs[leg]; if (!g || !(n + 7 < a.length)) return null;
+    function mix(j, by) { return ((+a[n + j] || 0) * (1 - k) + (+a[n + 4 + j] || 0) * k) / by; } return { kind: SIM.TRUCKS[g.by].id, s: mix(0, 10), x: mix(1, 100), up: mix(2, 100), head: mix(3, 100) };
+  }
+  function remember() { var all = Object.assign({}, load('ghosts', {})); delete all[daily.date]; all[daily.date] = { by: kinds[0], homes: Object.keys(homes).map(function (k) { return homes[k][0]; }), legs: trails.slice() }; Object.keys(all).slice(0, -7).forEach(function (d) { delete all[d]; }); save('ghosts', all); }
+  // How this stage went beside your best run
+  function versus(home) { var g = best4(), d = g && home ? hundredths(home) - g.homes[leg] : NaN; return !isFinite(d) ? '' : d ? ' That’s ' + (Math.abs(d) / 100).toFixed(2) + ' seconds ' + (d < 0 ? 'quicker' : 'slower') + ' than on your best run.' : ' That’s the same as on your best run.'; }
   function left(date) { return date === DAY.today() ? TRIES - kept(date).n : 0; }
   function shared(date) { var k = kept(date); return k.done || k.n >= TRIES; } // Racing friends on it is for people who've had their go
   function tries(n) { return n === 1 ? '1 try left' : (n || 'No') + ' tries left'; }
@@ -298,7 +314,7 @@
   }
   // Racing begins, from stage i, on the circuit it belongs to. o: { players, kinds, paints }, and for someone joining online { leg, done, who, late }
   function begin(i, o) {
-    o = o || {}; for (var n = 0; n < CIRCUITS.length; n++) if (CIRCUITS[n].stages.indexOf(STAGES[i].id) >= 0) circuit(n, i); got = {}; homes = {}; times = {}; past(o.done || []); begin.players = o.players || 1; kinds = o.kinds || lineup(begin.players); paints = o.paints || lineup.paints; wear(o.coats); told = {}; moment = null;
+    o = o || {}; for (var n = 0; n < CIRCUITS.length; n++) if (CIRCUITS[n].stages.indexOf(STAGES[i].id) >= 0) circuit(n, i); got = {}; homes = {}; times = {}; trails = []; past(o.done || []); begin.players = o.players || 1; kinds = o.kinds || lineup(begin.players); paints = o.paints || lineup.paints; wear(o.coats); told = {}; moment = null;
     // A day's race is one long run for one table, and starting it is what uses up a try. Friends, and anything after the last try, are only for fun.
     daily = CIRCUITS[round].date ? { date: CIRCUITS[round].date, n: 0, counts: false } : null;
     if (daily && !net && begin.players === 1) { if (left(daily.date)) { daily.n = TRIES + 1 - left(daily.date); keep(daily.date, { n: daily.n }); } daily.counts = !!daily.n || daily.date !== DAY.today(); }
@@ -314,7 +330,7 @@
     // helped: the computer drove some of it, so it's nobody's best time. old: what happened before we came isn't news
     if (net) { net.helped = !!o.late || room.hosting && !line.person(0); net.ever = net.ever || net.helped; net.old = !!o.late; net.hold = false; }
     s = new SIM.Sim(STAGES[i], { road: road(i), players: begin.players, kinds: kinds, paints: paints.map(coat), who: net ? o.who || line.people() : null, guest: guest() }); notes = takeNotes(s); timed(s); $('huds').textContent = ''; views = net ? [{ player: net.me, truck: net.me, fly: 1 }] : s.players.map(function (p, n) { return { player: n, truck: p.truck, fly: 1 }; }); if (net && room.hosting) line.part(n);
-    root.classList.remove('menu'); views.forEach(hud); tips = []; tipFor = 0; $('tip').hidden = true; endIn = 0; next = 0; $('touch').hidden = !touch.matches || two; owed = last = 0; held = {}; aimX = null; state = 'playing'; resume(); layout(); dials(); shout(STAGES[i].name, 1); tip(two ? 'two' : 'start'); if (net && !o.late && !leg && paints[my()] !== color()) say('A friend has that color, so yours is ' + named(my()).toLowerCase()); if (o.late) say('You’re driving the ' + named(my()) + ' ' + SIM.TRUCKS[kinds[my()]].name.toLowerCase());
+    root.classList.remove('menu'); views.forEach(hud); tips = []; tipFor = 0; $('tip').hidden = true; endIn = 0; next = 0; $('touch').hidden = !touch.matches || two; owed = last = 0; held = {}; aimX = null; state = 'playing'; resume(); layout(); dials(); shout(STAGES[i].name, 1); tip(two ? 'two' : 'start'); trail = []; if (best4()) tip('ghost'); if (net && !o.late && !leg && paints[my()] !== color()) say('A friend has that color, so yours is ' + named(my()).toLowerCase()); if (o.late) say('You’re driving the ' + named(my()) + ' ' + SIM.TRUCKS[kinds[my()]].name.toLowerCase());
   }
   function resume() { state = 'playing'; peek = false; $('panel').hidden = true; root.classList.remove('busy'); if (!net) last = 0; canvas.focus({ preventScroll: true }); aimMouse = false; }
   // Online, the panel opens but the rally goes on: pausing mustn't stop it for everyone else.
@@ -330,10 +346,10 @@
     var box = $('table'), done = leg + 1 >= order.length, table = standings(); box.textContent = '';
     table.forEach(function (n, i) { var here = net ? n === own : n < begin.players, tr = make('tr', here ? 'mine' : ''), k = SIM.TRUCKS[kinds[n]]; [NTH[i + 1], '', '+' + got[leg][n], score(n)].forEach(function (c, j) { var td = make('td'); if (j === 1) { td.innerHTML = icon(k.id, paints[n]); td.appendChild(document.createTextNode(here ? (two ? (n ? 'Right' : 'Left') : 'You') : named(n) + (net && line.person(n) ? ' (friend)' : ''))); } else td.textContent = c; tr.appendChild(td); }); box.appendChild(tr); });
     if (racing()) { finishCamp(me, place, was, record); return; }
-    var how = me.out ? 'The road went, and you went with it. No points here.' : 'You came ' + NTH[place] + ' in ' + minutes(me.home, true) + '.' + (record && was ? ' That’s your best time here.' : was && !record ? ' Your best is ' + minutes(was, true) + '.' : '');
+    var how = me.out ? 'The road went, and you went with it. No points here.' : 'You came ' + NTH[place] + ' in ' + minutes(me.home, true) + '.' + (record && was ? ' That’s your best time here.' : was && !record ? ' Your best is ' + minutes(was, true) + '.' : '') + versus(me.home); trails[leg] = trail;
     if (!done) { state = 'done'; if (SCORES && me.home && !daily && !(net && net.helped)) SCORES.finish(hundredths(me.home)); var n = STAGES[order[leg + 1]]; show(two ? 'Stage done' : me.out ? 'Road’s gone' : place === 1 ? 'First home!' : NTH[place] + ' place', (two ? '' : how + (me.out && daily && daily.counts ? ' No time for this race either, but you can finish it.' : '') + '\n') + 'Next is ' + n.name + '. ' + n.about, net ? { again: room.hosting && 'Next stage', leave: 'Leave game' } : { again: 'Next stage', restart: daily ? 'Start over' : 'Race it again', leave: 'Menu' }, 'done'); if (net) { net.note = $('note').textContent; net.next = NEXT; } return; }
     state = 'over'; if (net) room.over(); var won = net ? table[0] === own : table[0] < begin.players, total = score(own), run = { value: hundredths(me.home || 0), score: total, places: Object.keys(got).map(function (k) { return got[k][own]; }), times: Object.keys(times).map(function (k) { return times[k]; }), overall: table.indexOf(own) + 1, circuit: daily ? when(daily.date, true) : CIRCUITS[round].name, daily: daily, by: SIM.TRUCKS[kinds[own]].name }, all = whole(run), before = allBest(), better = all && (!before || all / 100 < before);
-    if (daily) { run.value = daily.n ? all : 0; if (!net && !two) keep(daily.date, Object.assign({ done: true }, better && daily.counts ? { best: all, on: daily.n, by: kinds[own] } : {})); }
+    if (daily) { run.value = daily.n ? all : 0; if (alone() && better && daily.counts) remember(); if (!net && !two) keep(daily.date, Object.assign({ done: true }, better && daily.counts ? { best: all, on: daily.n, by: kinds[own] } : {})); }
     else if (better && !two && !(net && net.ever)) { var c = Object.assign({}, load('circuit-times', {})); c[CIRCUITS[round].id] = all / 100; save('circuit-times', c); }
     stats('end', won ? 'won' : 'lost'); END.show(run);
     show(two ? (table[0] > 1 ? named(table[0]) + ' wins it' : table[0] ? 'Right wins it!' : 'Left wins it!') : won ? 'You won it!' : NTH[table.indexOf(own) + 1] + ' overall', two ? 'That’s every stage.' : how + (daily && !net ? dayEnd(all, before) : all ? '\n' + run.circuit + ' in ' + minutes(all / 100, true) + '.' + (before && all / 100 < before ? ' Your best yet!' : before ? ' Your best is ' + minutes(before, true) + '.' : '') : ''), net ? { again: 'Back to the crew', leave: 'Leave game' } : daily ? { again: left(daily.date) ? 'Try again' : daily.date === DAY.today() ? 'Drive for fun' : 'Race again', together: !two && 'Race friends', leave: 'Menu' } : { again: 'Race again', restart: 'Redo this stage', leave: 'Menu' }, 'over'); $('table').hidden = false; if (won) SOUND.won();
@@ -365,7 +381,7 @@
   // ---------- One line of radio at a time, the first time it matters ----------
 
   var TIPS = {
-    start: ['Hold W to drive. A and D steer', 'Slide your left thumb to steer. The gas is automatic'], boost: ['Straight road! Hold Space to boost', 'Straight road! Hold Boost'], hot: ['Too hot to boost. It’ll cool while you drive'],
+    ghost: ['The pale truck is your best run'], start: ['Hold W to drive. A and D steer', 'Slide your left thumb to steer. The gas is automatic'], boost: ['Straight road! Hold Space to boost', 'Straight road! Hold Boost'], hot: ['Too hot to boost. It’ll cool while you drive'],
     front: ['The road’s breaking up behind you. Don’t let it catch you'], fall: ['Cracks mean half the road is going. Get to the other side'], tow: ['Tucked in behind someone, you go faster. Then pull out and pass'],
     elk: ['Elk! Press H to honk', 'Elk! Tap Honk'], water: ['Fords slow you down, but cool your engine'], roll: ['Back on the road. Mind what’s behind you'], river: ['Dark water is deep. Keep to the pale side'], stuck: ['Swing the wheel from side to side to rock free', 'Slide your thumb left and right to rock free'], jump: ['Red flags mean the road stops for a bit. Fly over it'], short: ['Too slow for that one. Boost up the ramp'], utv: ['Side-by-sides crossing! Clip one for a boost'],
     up: ['Get a run at steep hills, and boost up them'], down: ['It runs away with you downhill. Brake early'],
@@ -570,7 +586,7 @@
     requestAnimationFrame(frame); var dt = last ? Math.min(net ? 0.5 : 0.1, (now - last) / 1000) : 0; last = now; clock += dt;
     room.beat(dt); if (state === 'playing') advance(dt); else if (state === 'done') wait(dt); else if (state === 'menu' || state === 'lobby') play(dt);
     line.wire(dt, state !== 'playing'); views.forEach(function (v) { if (s.players[v.player]) v.truck = s.players[v.player].truck; });
-    if (state !== 'paused' || layout.stale) between(owed / SIM.STEP, function () { line.smooth(function () { D.draw(s, views, { calm: still.matches, time: s.time, dt: dt, kmh: !miles() }); }); views.forEach(function (v) { if (v.mirrorBox && v.mirrorBox.hidden === !!v.inside) v.mirrorBox.hidden = !v.inside; dial(v); lights(v); }); }); measure(dt);
+    if (state !== 'paused' || layout.stale) between(owed / SIM.STEP, function () { line.smooth(function () { D.draw(s, views, { calm: still.matches, time: s.time, dt: dt, kmh: !miles(), ghost: ghost(s.time + owed - SIM.STEP) }); }); views.forEach(function (v) { if (v.mirrorBox && v.mirrorBox.hidden === !!v.inside) v.mirrorBox.hidden = !v.inside; dial(v); lights(v); }); }); measure(dt);
   }
   // Steps and frames don't line up, so what's drawn is part of the way from the last step to this one. Otherwise the road judders.
   var LERP = ['s', 'x', 'y', 'head'];
@@ -582,7 +598,7 @@
   function play(dt) { owed += dt; while (owed >= SIM.STEP) { owed -= SIM.STEP; step(); s.events.length = 0; } if (s.time > 45 || s.over) { var i = at; demo(i); } D.tick(s, dt, still.matches); }
   function advance(dt) {
     if (holding()) { shout('Get ready', 0.2); dials(); return; }
-    owed += line.pace(dt); drive(); var n = 0; while (owed >= SIM.STEP && n++ < 60) { owed -= SIM.STEP; step(); react(); } if (n >= 60) owed = 0;
+    owed += line.pace(dt); drive(); var n = 0; while (owed >= SIM.STEP && n++ < 60) { owed -= SIM.STEP; step(); trace(); react(); } if (n >= 60) owed = 0;
     D.tick(s, dt, still.matches); dials(); tell(dt); teach(); watch(dt);
     var t = s.trucks[views[0].truck], by = null, close = s.trucks.reduce(function (a, o) { var k = 1 - Math.abs(o.s - t.s) / 40; if (o === t || o.out || k <= a) return a; by = o.i; return k; }, 0); hum(t);
     if (!document.hidden) SOUND.frame({ speed: t.v / 25, rumble: t.home ? 0 : Math.max(0, 1 - (t.s - s.front) / 190) * (s.rush > 1 ? 1 : 0), push: t.push, heat: t.heat * 0.9, boiling: false, slip: Math.min(1, Math.abs(t.slip) * 3), ground: t.ground === 'rock' ? 'gravel' : t.ground, air: t.air > 0, truck: t.kind.id, near: close, side: by === null ? 0 : side(by), wind: Math.min(1, t.v / 36) }, dt);
@@ -598,7 +614,7 @@
   function measure(dt) { if (!dt || dt > 0.09 || document.hidden) return; fps += (1 / dt - fps) * 0.03; if (fps < 44 && state === 'playing') { if ((slow += dt) > 2.5 && sharp > 1) { sharp = Math.max(1, sharp - 0.35); slow = 0; fps = 60; layout(); } } else slow = 0; }
 
   var byHand = drive;
-  window.HOT_GAME = { end: END, sim: function () { return s; }, state: function () { return state; }, room: room, net: function () { return net; }, views: function () { return views; }, stage: function () { return at; }, leg: function () { return leg; }, order: function () { return order; }, circuit: function () { return CIRCUITS[round]; }, day: function () { return daily; }, tab: function () { return tab; }, campaign: function () { return { at: camp, path: PATH }; }, notes: function () { return notes; }, total: function () { return score(my()); }, my: my, line: function () { return line; }, homes: function () { return homes; }, fps: function () { return fps; }, draw: D, begin: begin, enter: enter, drive: function (how) { drive = how ? function () { views.forEach(function (v) { var t = s.trucks[v.truck]; if (!t.home && !t.out) t.input = s.mate(t, how); }); } : byHand; }, advance: function (sec) { for (var i = 0; i < sec * 60 && state === 'playing'; i++) advance(1 / 60); } };
+  window.HOT_GAME = { end: END, sim: function () { return s; }, state: function () { return state; }, room: room, net: function () { return net; }, views: function () { return views; }, stage: function () { return at; }, leg: function () { return leg; }, order: function () { return order; }, circuit: function () { return CIRCUITS[round]; }, day: function () { return daily; }, tab: function () { return tab; }, campaign: function () { return { at: camp, path: PATH }; }, notes: function () { return notes; }, total: function () { return score(my()); }, my: my, line: function () { return line; }, homes: function () { return homes; }, fps: function () { return fps; }, draw: D, begin: begin, enter: enter, drive: function (how) { drive = how ? function () { views.forEach(function (v) { var t = s.trucks[v.truck]; if (!t.home && !t.out) t.input = s.mate(t, how); }); } : byHand; }, ghost: function () { return s && ghost(s.time); }, advance: function (sec) { for (var i = 0; i < sec * 60 && state === 'playing'; i++) advance(1 / 60); } };
   if (!D) { // Very old devices, and browsers with graphics turned off
     state = 'none'; show('No Way Back', 'This game draws in 3D, and this browser can’t right now. Turning on graphics acceleration in its settings may help. The other games don’t need it.', { games: true }); $('keys').hidden = true; root.classList.add('menu'); return;
   }
