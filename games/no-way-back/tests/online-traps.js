@@ -1,8 +1,8 @@
-// Towers in an online race, or rock slides with CIRCUIT=loose-ground: node games/no-way-back/tests/online-traps.js. Needs the same as online.js
+// Towers in an online race, or rock slides with CIRCUIT=loose-ground (deep-trouble for avalanches): node games/no-way-back/tests/online-traps.js. Needs the same as online.js
 // The host decides when each goes, so every screen has to show the same ones gone, and nobody's own guess may stand
 const { device, start, check, until, wait, hurry, ready, go, finish } = require('./online-lib');
 (async function () {
-  const kind = process.env.CIRCUIT ? 'slides' : 'towers', { url } = await start(), host = await device('host'), guest = await device('guest');
+  const kind = process.env.CIRCUIT === 'deep-trouble' ? 'avalanches' : process.env.CIRCUIT ? 'slides' : 'towers', { url } = await start(), host = await device('host'), guest = await device('guest');
   await host.evaluate(id => localStorage.setItem('hot-seat-circuit', JSON.stringify(id)), process.env.CIRCUIT || 'old-diggings'); await host.reload(); await wait(500);
   await host.click('#together'); await host.click('#host'); await until(host, () => document.getElementById('the-code').textContent.length === 6, 'the host gets a code', 25000);
   await guest.click('#together'); await guest.fill('#code', await host.innerText('#the-code')); await guest.click('#join button'); const both = [host, guest];

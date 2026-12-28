@@ -80,7 +80,7 @@ window.CONVOY_GAMES = [
     folder: 'no-way-back',
     online: 5,
     name: 'No Way Back',
-    about: 'A 3D rally from the driver’s seat. Fifteen circuits over passes, rivers, ice and lava, four of them real trails, on a road that’s falling apart behind you. Pick a truck, take on a 20-stage campaign, and don’t get caught. For 1 to 5 people online, or two on one keyboard.'
+    about: 'A 3D rally from the driver’s seat. Sixteen circuits over passes, rivers, ice and lava, four of them real trails, on a road that’s falling apart behind you. Pick a truck, take on a 20-stage campaign, and don’t get caught. For 1 to 5 people online, or two on one keyboard.'
   },
   {
     folder: 'rockfall',

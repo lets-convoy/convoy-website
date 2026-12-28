@@ -10,7 +10,7 @@
 //   haul: how hard hills pull. 0 is gentle, and 1.9 makes a steep climb a fight and the way down a handful. JUMP(gap) is a ramp, a gap and a landing
 //   `more` makes a stage whose rocks, logs, elk and falls are laid out for it, clear of bends, crests, rivers and jumps:
 //     fallen: how many falls. litter: what lies on the road. elk: how many. sharp: see road.js. bare: places in metres to keep clear
-//   traps: [metres, 'ice', 'tower' or 'slide', side]: ice that cracks under the first truck over that half, a mine tower that falls across it, or rocks that come down
+//   traps: [metres, 'ice', 'tower' or 'slide', side]: ice that cracks under the first truck over that half, a mine tower that falls across it, or rocks (snow, on a snowy look) that come down
 //     the hill onto it. A slide needs a road at least 6 wide, and a hill: no drop on its own side. See TRAPS in sim.js
 //   forks: [metres, length, where the island's middle is, half its width, short side]: an island parts the road. The road there must be extra wide
 //   track: true for a line of packed snow or sand down the road, quicker than the loose stuff beside it. dusty: true if you can't see behind another truck
@@ -360,6 +360,20 @@ window.HOT_STAGES = (function () {
     B(36,-100,-4), S(100,4), FORK(75,85,6), S(120,4,{wide:6,drop:0}), B(50,-80,4), S(170,16,{trap:['slide',1],wide:6.5,drop:-1}), B(60,60,-4,{wide:6,drop:0}), S(110,-24), B(80,-55,0), S(150,0)
   ]);
 
+  // ---------- Deep Trouble: Loose Ground in winter, where it's the snow that won't stay up ----------
+  wild('heavylid', 'Heavy Lid', 'Two metres of fresh snow. Nobody has asked it to stay.', 'snow', { calm: 0.9, crumble: 15, litter: ['rock', 'log'], fallen: 4 }, [
+    S(140,6,{wide:6}), B(65,-60,6), S(170,12,{trap:['slide',-1],wide:6.5,drop:1}), B(55,75,6,{wide:6,drop:0}), S(110,20), B(60,-70,2), S(90,8), B(45,90,6), S(170,-10,{trap:['slide',1],wide:6.5,drop:-1}), B(70,-55,-6,{wide:6,drop:0}), S(110,-22),
+    B(50,85,-4), S(100,-6), B(80,-60,2), S(170,10,{trap:['slide',-1],wide:6.5,drop:1}), B(45,85,-2,{wide:6,drop:0}), S(110,-18), B(70,-65,-4), S(150,0)
+  ]);
+  wild('shovel', 'Bring a Shovel', 'Bring two. Somebody always forgets.', 'powder', { calm: 0.88, crumble: 14.5, litter: ['log'], fallen: 4, sharp: 3 }, [
+    S(140,4,{wide:6}), B(60,70,6), S(110,20), B(38,-95,6), S(170,12,{trap:['slide',1],wide:6.5,drop:-1}), B(60,-60,2,{wide:6,drop:0}), FORK(80,85,6), S(120,2,{wide:6,drop:0}), S(60,12), S(80,-14), B(40,-90,-2), S(170,-12,{trap:['slide',-1],wide:6.5,drop:1}),
+    B(50,85,-6,{wide:6,drop:0}), S(110,-24), B(60,-70,0), S(90,4), B(70,60,4), S(170,14,{trap:['slide',1],wide:6.5,drop:-1}), B(36,-95,-4,{wide:6,drop:0}), S(120,-18), B(80,50,0), S(150,0)
+  ]);
+  wild('seeyou', 'See You in Spring', 'You can’t see the hill. It can see you.', 'blizzard', { calm: 0.87, crumble: 14, litter: ['rock', 'log'], fallen: 4 }, [
+    S(140,8,{wide:6}), B(50,-75,8), S(170,22,{trap:['slide',-1],wide:6.5,drop:1}), B(40,95,8,{wide:6,drop:0}), S(110,28), B(60,-60,2), S(150,2,{trap:['tower',1]}), B(45,85,-4), S(170,-20,{trap:['slide',1],wide:6.5,drop:-1}), B(60,-75,-6,{wide:6,drop:0}), S(110,-28),
+    B(36,100,-4), S(100,4), FORK(75,-85,6), S(120,4,{wide:6,drop:0}), B(50,80,4), S(170,16,{trap:['slide',-1],wide:6.5,drop:1}), B(60,-60,-4,{wide:6,drop:0}), S(110,-24), B(80,55,0), S(150,0)
+  ]);
+
   // `litter`: what lies about. `fallen`, `elk`: how many. `bare`: metres where something in the way was more than unlucky
   // Lays out rocks and falls: the same every time, evenly along the road, and never where there'd be no way past them
   function strew(st) {
@@ -402,6 +416,7 @@ window.HOT_STAGES = (function () {
     { id: 'old-diggings', name: 'The Old Diggings', about: 'Leaning mine towers, two ways round, and dust you can’t see through.', stages: ['canary', 'argument', 'mydust'] },
     { id: 'thin-ice', name: 'Thin Ice', about: 'One packed track, and a lake that’s had enough.', stages: ['secondgear', 'dontstop', 'breakup'] },
     { id: 'loose-ground', name: 'Loose Ground', about: 'Shelf roads under hills that won’t stay up. First one past gets the whole road.', stages: ['headsup', 'loosechange', 'gravity'] },
+    { id: 'deep-trouble', name: 'Deep Trouble', about: 'Avalanche country. First one past gets the whole road.', stages: ['heavylid', 'shovel', 'seeyou'] },
     { id: 'scenic-route', name: 'The Scenic Route', about: 'A quiet Sunday drive in the country.', stages: ['sunday', 'leftfork', 'shortcut'] }
   ];
   return stages.filter(function (st) { return st.falls; }).map(posts);
