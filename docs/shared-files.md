@@ -202,6 +202,8 @@ To share a link to more than the game's page, such as one day's race, give `END.
 
 If a game has a table for every level, ask for initials once instead of after each one: `CONVOY_SCORES.ask(then)` before the first game (`ask.wanted()` says if they've never been asked), and `auto: true` in `start`. No Way Back does this. Keep a button for changing them, showing `CONVOY_SCORES.initials()`.
 
+For a total across several games, each with its own table too, such as Rockfall's packs: `var total = CONVOY_SCORES.hold({ board, read })` watches it to one side while `start` and `finish` carry on as usual. At the end, `CONVOY_SCORES.take(total)` and then `END.show` put it on the end screen. `CONVOY_SCORES.release(total)` gives it up.
+
 A score must never go down during a run. Online, a guest should only report what the host has confirmed.
 
 ## Moving an older game over

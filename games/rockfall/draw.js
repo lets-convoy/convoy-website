@@ -288,7 +288,7 @@ window.ROCKFALL_DRAW = (function () {
     }
 
     function reset() {
-      puffs = []; fallen = []; debris = []; waves = []; cam = null; last = null; spin = [1, 0, 0, 0, 1, 0, 0, 0, 1]; shake = 0;
+      puffs = []; fallen = []; debris = []; waves = []; cam = null; watching = null; last = null; spin = [1, 0, 0, 0, 1, 0, 0, 0, 1]; shake = 0;
       Object.keys(tiles).forEach(function (k) { var t = tiles[k]; t.trees.forEach(function (tr) { if (tr.down) { tr.down = false; t.dirty = true; } }); });
     }
     function rebake(t) {
@@ -370,6 +370,29 @@ window.ROCKFALL_DRAW = (function () {
       near.forEach(function (p) { spread = Math.max(spread, Math.hypot(p.x - x, p.z - z)); });
       return (was = { x: x, z: z * 0.5 + lead * 0.5, spread: Math.min(70, spread) });
     }
+    // Once your boulder is done, the camera goes to whoever's being hit: the group with the newest hit, held long enough to see it
+    var watching = null;
+    function action(s, dt) {
+      var hit = {}, newest = null, young = 1e9;
+      s.cars.forEach(function (c) { if (c.state !== 'fly') return; (hit[c.pack] = hit[c.pack] || []).push(c); if (c.age < young) { young = c.age; newest = c.pack; } });
+      // None in the air: the group a rolling rock is about to reach
+      if (newest === null) {
+        var rocks = s.props.concat(s.ball).filter(function (p) { return p.state === 'roll' && Math.hypot(p.vx, p.vz) > 8; }), close = 45;
+        s.cars.forEach(function (c) { if (c.state !== 'drive') return; rocks.forEach(function (p) { var d = Math.hypot(p.x - c.x, p.z - c.z); if (d < close && (c.z - p.z) * p.vz > 0) { close = d; newest = c.pack; } }); });
+        if (newest !== null) hit[newest] = s.cars.filter(function (c) { return c.pack === newest; });
+      }
+      if (!watching) watching = { pack: null, age: 0, at: null };
+      watching.age += dt;
+      if (newest !== null && newest !== watching.pack && (watching.pack === null || watching.age > (hit[watching.pack] ? 1.4 : 0.6))) { watching.pack = newest; watching.age = 0; }
+      var list = hit[watching.pack];
+      if (list) {
+        var x = 0, z = 0, spread = 0;
+        list.forEach(function (c) { x += c.x / list.length; z += c.z / list.length; });
+        list.forEach(function (c) { spread = Math.max(spread, Math.hypot(c.x - x, c.z - z)); });
+        watching.at = { x: x, z: z, spread: Math.min(40, spread) };
+      }
+      return watching.at;
+    }
     function look(s, o) {
       var b = s.ball, tall = o.h > o.w, fov = tall ? 1.12 : 0.88, fit = tall ? 1.15 : 1, want, to, quick = 5;
       if (!cam) cam = {};
@@ -385,8 +408,14 @@ window.ROCKFALL_DRAW = (function () {
         // Right behind your boulder while you're steering it
         front(s, dt); want = [b.x, b.y + 34 * fit, b.z + 46 * fit]; to = [b.x, h(b.x, b.z - 45), b.z - 45]; quick = 7;
       } else {
-        var f = front(s, dt), back = fit * (50 + f.spread * 0.7), side = SIM.trail(s.map, f.z - 24), x = f.x * 0.62 + side * 0.38, gy = h(x, f.z);
-        want = [x, gy + back * 0.95, f.z + back * 0.8]; to = [x, gy - 6, f.z - 24]; quick = b.resting || s.phase === 'over' ? 1.5 : 3.2;
+        var seen = action(s, dt);
+        if (seen) {
+          var near = fit * (30 + seen.spread), gv = h(seen.x, seen.z);
+          want = [seen.x, gv + near * 0.9, seen.z + near * 0.85]; to = [seen.x, gv, seen.z - 4]; quick = 2.8;
+        } else {
+          var f = front(s, dt), back = fit * (50 + f.spread * 0.7), side = SIM.trail(s.map, f.z - 24), x = f.x * 0.62 + side * 0.38, gy = h(x, f.z);
+          want = [x, gy + back * 0.95, f.z + back * 0.8]; to = [x, gy - 6, f.z - 24]; quick = b.resting || s.phase === 'over' ? 1.5 : 3.2;
+        }
       }
       want[1] = Math.max(want[1], h(want[0], want[2]) + 10);
       if (o.shot && o.shot.home) {
