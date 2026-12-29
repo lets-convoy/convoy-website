@@ -72,7 +72,10 @@ window.ROCKFALL_PACKS = (function () {
     hagerman2: ['Hagerman Pass', 'blizzard', 'narrows', 421, 'A blizzard, and one way through.'],
     medano2: ['Medano Creek', 'creek', 'field', 442, 'Half beach, half river, all parked up.', { drag: 1.7 }],
     rubicon2: ['Rubicon Springs', 'granite', 'fork', 463, 'A granite spine that doesn’t move for anyone.'],
-    dusy2: ['Dusy Ershim', 'night', 'traverse', 482, 'Night convoys, a long way from anywhere.']
+    dusy2: ['Dusy Ershim', 'night', 'traverse', 482, 'Night convoys, a long way from anywhere.'],
+    sundaydrive: ['Sunday Drive', 'meadow', 'traverse', 501, 'Green hills, and everybody out for a drive at once.'],
+    leftfork: ['Left at the Fork', 'aspens', 'fork', 521, 'Left or right? They’re on both.'],
+    shortcut: ['The Short Cut', 'forestfog', 'ledges', 542, 'All downhill from here.']
   };
   Object.keys(SHAPED).forEach(function (id) { var q = SHAPED[id]; HAND[id] = SIM.shape(q[2], q[3], q[5]); Object.assign(HAND[id], { name: q[0], look: q[1], about: q[4], base: 'ophir' }); });
 
@@ -86,7 +89,8 @@ window.ROCKFALL_PACKS = (function () {
     ['longhaul', 'The Long Haul', ['glamis2', 'gullet2', 'grumbler2', 'lantern2']],
     ['canyoncountry', 'Canyon Country', ['elephant2', 'longcanyon2', 'fins2', 'spider2']],
     ['snowline2', 'Snow Line', ['slate2', 'redcone2', 'hagerman2']],
-    ['granitesand', 'Granite and Sand', ['medano2', 'rubicon2', 'dusy2']]
+    ['granitesand', 'Granite and Sand', ['medano2', 'rubicon2', 'dusy2']],
+    ['scenicroute', 'The Scenic Route', ['sundaydrive', 'leftfork', 'shortcut']]
   ];
   var out = [{ id: 'passes', name: 'The San Juans', maps: SIM.ORDER.slice() }];
   PACKS.forEach(function (p) {

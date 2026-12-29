@@ -56,9 +56,9 @@ A number mirrors and shifts a shape, so no two mountains are alike. Sideways pos
 
 ## Map packs
 
-Eleven packs, picked with the arrows above the mountains. All are open from the start. **With more than one playing, online or on one device, the round carries on down the pack** from the mountain it starts on, adding up each player’s damage, and the most over all of them wins. Online, the host starts each next one. **Roll every mountain of a pack in order, from its first, on your own, and the damage adds up** to a high score for that pack. No mountain can be rolled again part way, and leaving for the menu ends the run.
+Twelve packs, picked with the arrows above the mountains. All are open from the start. **With more than one playing, online or on one device, the round carries on down the pack** from the mountain it starts on, adding up each player’s damage, and the most over all of them wins. Online, the host starts each next one. **Roll every mountain of a pack in order, from its first, on your own, and the damage adds up** to a high score for that pack. No mountain can be rolled again part way, and leaving for the menu ends the run.
 
-The first is The San Juans, the five passes above. The other ten follow [No Way Back's circuits](../no-way-back/README.md#the-circuits), with a mountain for each stage: Home Roads, High Country, High Water, Big Air, Deep Winter, Fire Mountain, The Long Haul, Canyon Country, Snow Line, and Granite and Sand. The San Juans stands in for that circuit, and The Scenic Route is left out, so it stays a secret.
+The first is The San Juans, the five passes above. The other eleven follow [No Way Back's circuits](../no-way-back/README.md#the-circuits), with a mountain for each stage: Home Roads, High Country, High Water, Big Air, Deep Winter, Fire Mountain, The Long Haul, Canyon Country, Snow Line, Granite and Sand, and The Scenic Route. The San Juans stands in for that circuit.
 
 `packs.js` lists them: the three in Home Roads are laid out by hand, and the rest are a shape and a number. **After adding or changing one, or a shape, run `node tests/packs.js`.** It rolls a stored line down each mountain to prove everything can be caught, and `node tests/packs.js lines <id>` finds a new line. Don’t change a mountain that’s live, or its scores stop being fair: give it a new id.
 
