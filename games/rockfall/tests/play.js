@@ -60,15 +60,12 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     check(await p.evaluate(v => ROCKFALL_GAME.sim.ball.vx > v + 1, vx), name + ': the ' + (touch ? 'button' : 'key') + ' steers it');
     check(await p.evaluate(() => document.getElementById('yours').getBoundingClientRect().width > 0), name + ': yours is marked');
     if (touch) await p.locator('#t-right').dispatchEvent('pointerup', { pointerId: 7 }); else await p.keyboard.up('KeyD');
-    // The first hit on a group gets a slow motion shot if your boulder is there, which a tap or Space skips
+    // A group hit where you can see it just happens: no slow motion and no replay
     // Put the boulder just above the next group, so it's the one that hits them
     await p.evaluate(() => { const a = ROCKFALL_GAME.sim, c = a.groups.find(q => !q.hit && !q.secret && q.z < a.ball.z - 30).cars[0], b = a.ball; Object.assign(b, { x: c.x, z: c.z + 9, y: ROCKFALL.height(a.g, c.x, c.z + 9) + b.r, vx: 0, vz: -35, vy: 0, air: false }); });
-    await p.waitForFunction(() => document.getElementById('game').classList.contains('slow'), null, { timeout: 20000 }).catch(() => {});
-    await p.waitForTimeout(700); await shot('slow');
-    check(await p.evaluate(() => document.getElementById('game').classList.contains('slow')), name + ': a group hit plays in slow motion');
-    if (touch) check(await p.evaluate(() => getComputedStyle(document.getElementById('t-right')).visibility === 'visible'), name + ': and you keep your arrows');
-    if (touch) await p.locator('#view').dispatchEvent('pointerdown', { pointerId: 9 }); else await p.keyboard.press('Space');
-    await p.waitForTimeout(400);
+    await p.waitForFunction(() => ROCKFALL_GAME.sim.groups.some(g => g.hit), null, { timeout: 20000 }).catch(() => {});
+    await p.waitForTimeout(1800); await shot('hit');
+    check(await p.evaluate(() => ROCKFALL_GAME.sim.groups.some(g => g.hit) && !ROCKFALL_GAME.replay && document.getElementById('replay').hidden), name + ': a hit you can see has no replay');
     await p.evaluate(() => ROCKFALL_GAME.step(60)); await p.waitForTimeout(500); await shot('rolling');
     await tap('pause'); await p.waitForTimeout(150); const t0 = await p.evaluate(() => ROCKFALL_GAME.sim.t); await p.waitForTimeout(400);
     check(await p.evaluate(t0 => ROCKFALL_GAME.state === 'paused' && ROCKFALL_GAME.sim.t === t0, t0), name + ': pause stops it');
@@ -85,6 +82,14 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     check(await p.evaluate(() => ROCKFALL_GAME.state === 'handover'), name + ': it passes to the second player'); await fits('passing it on', ['again']);
     await tap('again'); await p.evaluate(() => { ROCKFALL_GAME.step(0); while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } ROCKFALL_GAME.skip(); }); await p.waitForTimeout(1100);
     check(await p.evaluate(() => ROCKFALL_GAME.state === 'over' && ROCKFALL_GAME.results.length === 2), name + ': both have a score'); await fits('the winner', ['again', 'share-text']); await shot('turns');
+    // The round carries on down the pack, adding up
+    const round = () => p.evaluate(() => { ROCKFALL_GAME.step(0); while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } ROCKFALL_GAME.skip(); });
+    const top = () => p.evaluate(() => Math.max(...[...document.querySelectorAll('#results li')].map(li => +li.textContent.replace(/\D/g, ''))));
+    check(await p.evaluate(() => /^Next: /.test(document.getElementById('again').textContent)), name + ': the next mountain is offered');
+    const first = await top(), was = await p.evaluate(() => ROCKFALL_GAME.sim.map);
+    await tap('again'); check(await p.evaluate(was => ROCKFALL_GAME.sim.map !== was, was), name + ': on to it');
+    await round(); await p.waitForTimeout(1100); await tap('again'); await round(); await p.waitForTimeout(1100);
+    check(await top() > first, name + ': and the totals add up: ' + first + ' then ' + await top()); await fits('the totals', ['again', 'share-text']); await shot('totals');
     check(!errors.length, name + ': no errors ' + errors.slice(0, 3).join(' | '));
     await browser.close();
   }

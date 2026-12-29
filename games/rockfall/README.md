@@ -20,7 +20,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - **A flyover comes first.** It opens on the whole mountain, then goes down it, numbering the groups. A tap or Space skips it
 - **Aim, then let go.** After 30 seconds it goes by itself
 - **Steer it** across the hill on the way down. It's big, fast and heavy: it ploughs through side by sides and trees without slowing much, and takes a moment to turn, so start early. A red marker shows which boulder is yours, and it never slows to a stop before the bottom
-- **The first hit on each group gets a close up.** If your boulder is there, it's in slow motion and you carry on steering. If it isn't, the crash happens first, then the game stops, the camera flies over as time winds back, plays it, and flies back to the boulder where you left it. A tap or Space skips either
+- **A hit you can’t see gets a replay.** If the first hit on a group is in view and close enough to make out, the game just carries on. If it isn’t, the crash happens first, then the game stops, the camera flies over as time winds back, plays it, and flies back to the boulder where you left it. A tap or Space skips it
 - **Once your boulder is done**, at the bottom or stopped, the camera goes to whoever is still being hit
 - **The ground carries on past the bottom** as a long run-out, so wrecks have somewhere to slide
 - **A hit is a yard sale.** Wheels, panels, coolers and gas cans come off and stay where they land. It’s only looks: the rules never know
@@ -31,7 +31,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - **Fuel drums** go off when anything touches them
 - Six groups drive round and round in ovals on the hill, well spaced out, and one is camped at the bottom. Each one is only wrecked by what hits it, like a bowling pin: the boulder, a rock, a tree, a blast or another one tumbling into it. Catch all seven groups for a clean sweep, worth $500,000
 - One more camp is hidden. The flyover doesn't show it
-- **A second flyover follows the roll**, marking each group as all wrecked, partly wrecked or missed. A tap or Space skips it. Then the next mountain in the pack is picked, ready to roll. Online rounds skip this flyover
+- **A second flyover follows the roll**, marking each group as all wrecked, partly wrecked or missed. A tap or Space skips it. Then the next mountain in the pack is picked, ready to roll. Online, everyone gets this flyover after each turn
 - Each wreck is damage in dollars: $8,000 for a dirt bike, $10,000 for a four-wheeler, $12,000 for a two-seat side by side, $18,000 for a four-seater and $25,000 for one hauling gas. Bikes fly furthest. Drums are $30,000. Wrecks close together count for more, up to four times, and one your boulder hits itself counts triple
 
 There is no chance in the rules. The same aim and steering always give the same avalanche.
@@ -48,7 +48,7 @@ To change a mountain, edit its `hills`, `nests` (stacks of rocks), `woods`, `cra
 
 ## Map packs
 
-Eleven packs, picked with the arrows above the mountains. All are open from the start. **Roll every mountain of a pack in order, from its first, on your own, and the damage adds up** to a high score for that pack. No mountain can be rolled again part way, and leaving for the menu ends the run.
+Eleven packs, picked with the arrows above the mountains. All are open from the start. **With more than one playing, online or on one device, the round carries on down the pack** from the mountain it starts on, adding up each player’s damage, and the most over all of them wins. Online, the host starts each next one. **Roll every mountain of a pack in order, from its first, on your own, and the damage adds up** to a high score for that pack. No mountain can be rolled again part way, and leaving for the menu ends the run.
 
 The first is The San Juans, the five passes above. The other ten follow [No Way Back's circuits](../no-way-back/README.md#the-circuits), with a mountain for each stage: Home Roads, High Country, High Water, Big Air, Deep Winter, Fire Mountain, The Long Haul, Canyon Country, Snow Line, and Granite and Sand. The San Juans stands in for that circuit, and The Scenic Route is left out, so it stays a secret.
 
