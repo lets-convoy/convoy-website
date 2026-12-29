@@ -45,12 +45,12 @@ const soon = (p, f, arg) => p.waitForFunction(f, arg, { timeout: 20000 }).then((
   if (!only || only === 'front') {
     const errors = [], front = url.replace(/games\/$/, '');
     for (const size of [{ width: 320, height: 568 }, { width: 568, height: 320 }]) {
-      const host = await device(front, size, errors); await host.tap('#host');
+      const host = await device(front, size, errors); await host.tap('#together-open'); await host.tap('#host');
       check(await soon(host, () => !document.getElementById('group-radio').hidden), 'front page ' + size.width + '×' + size.height + ': a host has a Laura Radio button');
       if (out) await host.screenshot({ path: out + '/front-' + size.width + '.png' });
       await host.tap('#group-radio'); check(await fits(host), 'front page ' + size.width + '×' + size.height + ': and its window fits'); await host.context().close();
     }
-    const host = await device(front, null, errors); await host.click('#host');
+    const host = await device(front, null, errors); await host.click('#together-open'); await host.click('#host');
     await soon(host, () => !document.getElementById('group-radio').hidden);
     const code = await host.evaluate(() => [...document.querySelectorAll('#group *')].find(e => !e.children.length && /^[A-Z]{6}$/.test(e.textContent.trim())).textContent.trim());
     const friend = await device(front + '#join-' + code, { width: 390, height: 844 }, errors);

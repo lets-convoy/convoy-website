@@ -204,7 +204,7 @@
   }
   function part(d) { return Math.max(0, Math.min(100, (d - s.road.start) / (s.road.finish - s.road.start) * 100)); }
   function layout() {
-    var w = root.clientWidth, h = root.clientHeight; if (!w || !h || !D) return;
+    var w = root.clientWidth, h = canvas.clientHeight || root.clientHeight; if (!w || !h || !D) return;
     D.size(w, h, Math.min(sharp, window.devicePixelRatio || 1)); if (state === 'replay') h -= PLAYER.bar(); var n = views.length, wide = w > h;
     views.forEach(function (v, i) {
       v.x = n > 1 && wide ? Math.round(i * w / 2) + (i ? 2 : 0) : 0; v.y = n > 1 && !wide ? Math.round(i * h / 2) + (i ? 2 : 0) : 0; v.w = n > 1 && wide ? Math.floor(w / 2) - 2 : w; v.h = n > 1 && !wide ? Math.floor(h / 2) - 2 : h;
@@ -264,11 +264,32 @@
   // ---------- Screens ----------
 
   var ROW = ['again', 'today', 'campaign', 'together', 'restart', 'past', 'best', 'units', 'engines', 'initials', 'leave', 'games'], FIXED_WORDS = ['today', 'campaign', 'past', 'best', 'units', 'engines', 'initials', 'games'];
+  // The start screens have the modes down the side, and your truck and circuit in a bar with Race. One drawer is open at a time: 'truck', 'circuit', 'settings' or ''.
+  var drawer = '';
+  function slide(what) {
+    drawer = what; $('panel').setAttribute('data-open', what);
+    [['card-truck', 'truck'], ['card-circuit', 'circuit'], ['settings', 'settings']].forEach(function (x) { $(x[0]).setAttribute('aria-expanded', what === x[1]); });
+  }
+  function arrange(on) {
+    var panel = $('panel'), again = $('again'), box = on ? $('bar') : panel.querySelector('.actions');
+    panel.classList.toggle('front', on); $('bar').hidden = $('home').hidden = !on; $('settings').hidden = !on || tab !== '';
+    if (on) { $('today').hidden = !(DAY && DAY.real(fresh)); $('campaign').hidden = !PATH.length; } // Every mode stays in reach
+    if (again.parentNode !== box) box.insertBefore(again, on ? null : box.firstChild);
+    if (panel.getAttribute('data-tab') !== tab) { panel.setAttribute('data-tab', tab); slide(''); } else slide(on ? drawer : '');
+  }
+  // On an upright phone the sheet covers the lower screen, so the road is drawn in what's left above it
+  function fit() {
+    var front = !$('panel').hidden && $('panel').classList.contains('front') && window.matchMedia('(max-width: 700px) and (orientation: portrait)').matches;
+    var h = front ? Math.round($('title').offsetTop + 30) + 'px' : ''; if (canvas.style.height !== h) { canvas.style.height = h; layout(); }
+  }
+  // What's on the two cards
+  function card(id, title, words, picture) { var b = $(id); text(b.querySelector('b'), title); text(b.querySelector('small'), words); if (picture) { b.querySelector('i').textContent = ''; b.querySelector('i').appendChild(picture); } }
   // buttons: { again: 'words', ... }. The rest are hidden.
   function show(title, note, buttons, part) {
     text($('title'), title); text($('note'), note); ROW.forEach(function (id) { $(id).hidden = !buttons[id]; if (buttons[id] && FIXED_WORDS.indexOf(id) < 0) text($(id), buttons[id]); });
     $('room').hidden = part !== 'choose' && part !== 'lobby'; $('share').hidden = part !== 'over' && part !== 'done'; $('share').classList.toggle('stage', part === 'done'); $('panel').classList.toggle('crew', part === 'lobby'); $('pick').hidden = $('paint').hidden = state !== 'menu' && part !== 'lobby'; $('traits').hidden = state !== 'menu'; $('stages').hidden = state !== 'menu' && !(part === 'lobby' && (room.hosting || seen >= 0)); $('days').hidden = true; $('panel').classList.remove('past'); units(); $('table').hidden = part !== 'done'; $('keys').hidden = (state !== 'menu' || !!tab) && state !== 'paused'; $('volume').hidden = state !== 'paused' && !peek;
-    $('panel').hidden = false; $('panel').scrollTop = 0; root.classList.add('busy'); var first = ROW.filter(function (id) { return !$(id).hidden; })[0]; if (first && part !== 'choose') $(first).focus({ preventScroll: true });
+    arrange(state === 'menu' && !part && ['', 'day', 'stage'].indexOf(tab) >= 0);
+    $('panel').hidden = false; $('panel').scrollTop = 0; fit(); root.classList.add('busy'); var first = ROW.filter(function (id) { return !$(id).hidden; })[0]; if (first && part !== 'choose') $(first).focus({ preventScroll: true });
   }
   function road(i) { return roads[i] || (roads[i] = ROAD.build(STAGES[i])); }
   function scenery(i, town) { town = !!town; var then = ahead(i); if (scenery.on === i && scenery.town === town && scenery.then === then) { D.clear(); return; } D.stage(STAGES[i], road(i), town, then); scenery.on = i; scenery.town = town; scenery.then = then; if (trip) trip.from(road(i)); root.classList.toggle('dark', !!LOOKS[STAGES[i].look].night); }
@@ -297,23 +318,28 @@
       b.addEventListener('click', function (e) { if (tab) { if (c.camp) toCamp(camp + way); else toDay(DAY.date(DAY.count(day) + way)); var again = box.querySelectorAll('button')[i]; if (!e.detail && !again.disabled) again.focus({ preventScroll: true }); return; } circuit((round + way + CYCLE) % CYCLE); save('circuit', CIRCUITS[round].id); demo(order[0]); picked(); refocus(e, box.querySelectorAll('button')[i]); }); box.appendChild(b);
       if (!i) { var p = make('p', ''); p.setAttribute('aria-live', 'polite'); (c.date ? [['b', c.name], ['span', names.join(', ')]] : c.camp ? [['b', c.name], ['span', c.about]].concat(c.real ? [['i', 'Maps: USGS, USFS, NPS, UGRC']] : []) : [['b', c.name], ['span', c.about], ['small', names.join(', ')]].concat(c.real ? [['i', 'Maps: USGS, USFS, NPS, UGRC']] : [])).concat(c.camp ? [['em', campWords(camp)]] : c.date && state === 'menu' && dayWords(c.date) ? [['em', dayWords(c.date)]] : allBest(n) && !fixed ? [['em', 'Your best: ' + minutes(allBest(n), true)]] : []).forEach(function (x) { var e = make(x[0], ''); e.textContent = x[1]; p.appendChild(e); }); box.appendChild(p); }
     });
+    var mineBest = box.querySelector('em'); card('card-circuit', c.name, mineBest && mineBest.textContent || (c.date ? names.join(', ') : c.about));
     SIM.TRUCKS.forEach(function (k, i) { choose(pick, i, i === mine(), icon(k.id, i === mine() ? color() : i), k.name + '. ' + k.good + '. ' + k.bad, function () { save('truck', i); demo(order[0]); }); });
     var tins = $('paint'); tins.textContent = ''; PAINTS.forEach(function (c, i) { choose(tins, i, i === color(), '<i style="background:' + c[1] + '"></i>', c[0], function () { save('paint', i); demo(order[0]); }); });
     var tin = make('button', ''); tin.type = 'button'; tin.id = 'finish'; tin.textContent = FINISHES[gloss()][0]; tin.setAttribute('aria-label', 'Finish: ' + FINISHES[gloss()][0] + '. Press for the next one');
     tin.addEventListener('click', function (e) { save('finish', (gloss() + 1) % FINISHES.length); wear(state === 'menu' ? null : coats); picked(); refocus(e, $('finish')); }); tins.appendChild(tin); portrait();
     var k = SIM.TRUCKS[mine()]; SOUND.prepare(k.id); $('traits').innerHTML = '<b>' + k.name + '</b><span class="plus">' + k.good + '</span><span class="minus">' + k.bad + '</span>';
+    card('card-truck', k.name + ', ' + PAINTS[color()][0].toLowerCase(), k.good);
   }
   // The vehicle you picked is a picture of the real one, so the finish shows
   function portrait() {
     var b = $('pick').querySelector('[aria-checked="true"]'), pic; if (!b || $('pick').hidden) return;
-    try { pic = D.portrait(SIM.TRUCKS[mine()].id, mine() === 2 && color() === 2 ? '' : PAINTS[color()][1], FINISHES[gloss()][1], '#FBF6EA', 264, 198); } catch (e) { return; } // The drawing underneath will do
-    pic.setAttribute('aria-hidden', 'true'); b.textContent = ''; b.appendChild(pic);
+    function draw() { var p = D.portrait(SIM.TRUCKS[mine()].id, mine() === 2 && color() === 2 ? '' : PAINTS[color()][1], FINISHES[gloss()][1], '#FBF6EA', 264, 198); p.setAttribute('aria-hidden', 'true'); return p; }
+    var small = $('card-truck').querySelector('i'); small.innerHTML = icon(SIM.TRUCKS[mine()].id, color()); // The drawing will do if a picture can't be made
+    try { pic = draw(); } catch (e) { return; }
+    var copy = make('canvas'); copy.width = pic.width; copy.height = pic.height; copy.getContext('2d').drawImage(pic, 0, 0); copy.setAttribute('aria-hidden', 'true'); small.textContent = ''; small.appendChild(copy);
+    b.textContent = ''; b.appendChild(pic);
   }
   function dayWords(date) { var k = kept(date), best = k.best ? 'Your best: ' + minutes(k.best / 100, true) + (k.on ? ', try ' + k.on : '') : ''; return (date === DAY.today() ? [tries(left(date))] : []).concat(best || (shared(date) ? [] : 'Finish it to race friends')).join('. '); }
   function front() {
     fresh = DAY ? DAY.today() : ''; if (tab) return { day: dayFront, past: pastFront, campaign: campFront, stage: stageFront }[tab]();
     var on = !!DAY && DAY.real(fresh), k = on && kept(fresh); if (on) text($('today').lastChild, k.n >= TRIES && k.best ? 'Best ' + minutes(k.best / 100, true) : when(fresh, true) + ', ' + (k.n < TRIES ? tries(TRIES - k.n) : 'raced'));
-    choices(); show('No Way Back', 'Five trucks race home on a road that’s falling apart behind them.', { again: 'Race', today: on, campaign: PATH.length > 0, together: 'Play together', units: true, engines: true, initials: !!SCORES && window.CONVOY_SERVER.on, games: true });
+    choices(); show('No Way Back', 'Five trucks race home on a road that’s falling apart behind them.', { again: 'Race', today: on, campaign: PATH.length > 0, together: 'With friends', units: true, engines: true, initials: !!SCORES && window.CONVOY_SERVER.on, games: true });
   }
   function menu(stay) {
     if (state === 'playing' || state === 'paused' || state === 'done') stats('end', 'left'); END.drop(); room.leave(); line.stop(); if (PLAYER) PLAYER.close(); state = 'menu'; result(); two = false; net = null; peek = false; daily = null; seen = -1; hosted(''); SOUND.quiet(); turn(); front();
@@ -521,6 +547,9 @@
   $('mute').addEventListener('click', mute); $('pause').addEventListener('click', pause); $('again').addEventListener('click', go); $('together').addEventListener('click', function () { SOUND.wake(); if (state === 'over' && performance.now() - endedAt < 700) return; if (state === 'menu' || state === 'over' && !net) room.choose(); });
   $('today').addEventListener('click', function () { SOUND.wake(); toDay(DAY.today()); }); $('campaign').addEventListener('click', function () { SOUND.wake(); tab = 'campaign'; camp = onward(); turn(); front(); }); $('past').addEventListener('click', function () { tab = 'past'; front(); });
   $('best').addEventListener('click', function () { SCORES.look('no-way-back-daily-' + day); });
+  $('home').addEventListener('click', function () { SOUND.wake(); if (!tab) return; tab = ''; turn(); front(); });
+  [['card-truck', 'truck'], ['card-circuit', 'circuit'], ['settings', 'settings']].forEach(function (x) { $(x[0]).addEventListener('click', function () { SOUND.wake(); slide(drawer === x[1] ? '' : x[1]); }); });
+  canvas.addEventListener('pointerdown', function () { if (state === 'menu') slide(''); });
   $('units').addEventListener('click', function () { save('units', miles() ? 'kmh' : 'mph'); units(); dials(); });
   $('engines').addEventListener('click', function () { SOUND.engines(SOUND.engines() === 'new' ? 'old' : 'new'); units(); });
   $('initials').addEventListener('click', function () { SCORES.ask(function () { units(); $('again').focus({ preventScroll: true }); }); });
@@ -544,6 +573,7 @@
   window.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target && e.target.tagName === 'INPUT') return; var k = e.key.toLowerCase(), v = views[0], w = views[1];
     if (k === 'm') { if (!e.repeat) mute(); return; } if (state === 'replay') { PLAYER.key(k, e); return; }
+    if (k === 'escape' && state === 'menu' && drawer) { var was = $(drawer === 'settings' ? 'settings' : 'card-' + drawer); slide(''); was.focus(); return; }
     if (k === 'p' || k === 'escape') { if (e.repeat) return; if (peek && k === 'p') resume(); else if (state === 'playing') pause(); else if (state === 'paused' && k === 'p') resume(); return; }
     if (state !== 'playing' || peek) return; SOUND.wake(); if (k === 'n') { if (!e.repeat) skip(); return; }
     if (KEYS[k]) { e.preventDefault(); held[KEYS[k]] = true; if (document.activeElement !== canvas) canvas.focus({ preventScroll: true }); return; }
@@ -551,7 +581,7 @@
   });
   window.addEventListener('keyup', function (e) { var k = KEYS[e.key.toLowerCase()]; if (k) held[k] = false; }); window.addEventListener('blur', function () { letGo(); });
   document.addEventListener('visibilitychange', function () { if (net) line.away(document.hidden); if (document.hidden) { if (!net) pause(); if (PLAYER) PLAYER.pause(); letGo(); SOUND.quiet(); } else last = 0; });
-  window.addEventListener('resize', layout); if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+  window.addEventListener('resize', function () { fit(); layout(); }); if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
   PAD.start({
     choices: function () { return driving() ? null : [].filter.call($('panel').querySelectorAll('button, a'), function (b) { return !b.disabled && b.getClientRects().length; }); }, first: function () { return ROW.map($).filter(function (b) { return !b.hidden; })[0]; }, lost: pause,
     press: function (i) { SOUND.wake(); if (state === 'replay' && PLAYER.pad(i)) return true; if (i === 9) { if (state === 'playing' && !peek) pause(); else if (state === 'paused' || peek) resume(); return true; } if (i === 8) { mute(); return true; } if (i === 1 && (state === 'paused' || peek)) { resume(); return true; } if (!driving()) return false; if (i === 3 && s.link) { skip(); return true; } if (i === 2 || i === 1) honk(views[0]); if (i === 14 || i === 15) return true; return i < 6; }
