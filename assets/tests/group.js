@@ -13,7 +13,7 @@ const GAMES = {
   'no-way-back': ['#again', () => window.HOT_GAME.state() === 'playing'], rockfall: ['#again', () => document.getElementById('panel').hidden]
 };
 (async function () {
-  const web = http.createServer((q, r) => { let f = path.join(root, q.url.split('?')[0]); if (f.endsWith('/')) f += 'index.html'; fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); });
+  const web = http.createServer((q, r) => { let f = path.join(root, q.url.split('?')[0]); if (/[\\/]$/.test(f)) f += 'index.html'; fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); });
   await new Promise(done => web.listen(+process.env.PORT || 0, done)); const url = 'http://localhost:' + web.address().port + '/', PEER = 20000 + Math.floor(Math.random() * 20000); require('peer').PeerServer({ port: PEER, host: '127.0.0.1', path: '/' });
   const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
   async function device(name, at, size) {
