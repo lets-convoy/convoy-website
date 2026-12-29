@@ -10,9 +10,8 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   var game = SITE + 'games/convoy/index.html';
 
   async function journey() {
-    var p = await open(SITE + '?from=ABCDEF#join-ABCDEF');
+    var p = await open(SITE + '?from=ABCDEF');
     check(p.sent.length === 1 && !p.sent[0].body.name && p.sent[0].body.url === '/', 'the front page is counted as /');
-    await p.click('#group button:has-text("Back")'); // Nobody has that code, and Space waits while the page looks for them.
     await p.evaluate(function () { history.replaceState(null, '', '/?code=ABCDEF#join-GHIJKL'); }); await p.waitForTimeout(500);
     await p.keyboard.press('Space'); await p.waitForURL(/games\/convoy/); await p.waitForTimeout(500);
     var view = p.sent.filter(function (s) { return !s.body.name; }).pop().body;
@@ -31,6 +30,13 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     var last = events(p, 'run-ended').pop(); check(events(p, 'run-ended').length === 3 && has(last, { how: 'left', level: 1, through: 0 }), 'so does closing the page');
     check(!/join|ABCDEF|GHIJKL|MNOPQR|[?&](from|code)|index\.html/i.test(p.sent.map(function (s) { return s.raw; }).join()), 'no join codes, queries or hashes in anything sent');
     check(!(await p.context().cookies()).length, 'no cookies'); quiet(p, 'the journey');
+  }
+  // An invite link goes into the shell (party.html), and the page inside is the only one counted.
+  async function invited() {
+    var p = await open(SITE + '#join-ABCDEF'); await p.waitForTimeout(1500);
+    var views = p.sent.filter(function (s) { return !s.body.name; });
+    check(views.length === 1 && views[0].body.url === '/', 'an invite link counts the front page once: ' + views.map(function (s) { return s.body.url; }));
+    check(!/join|ABCDEF|party/i.test(views.map(function (s) { return s.body.url; }).join()), 'with no join code'); quiet(p, 'an invite');
   }
   async function lost() {
     var p = await open(game, { init: function () { localStorage.setItem('convoy-level', 50); } });
@@ -92,7 +98,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     await p.click('#opt-out'); await p.goto(SITE); await p.waitForTimeout(400); await tap(p); await p.goto(SITE + 'privacy.html'); check(p.heat.length === n, 'nor from anyone who said no'); quiet(p, 'heatmaps on');
   }
 
-  await Promise.all([journey(), lost(), touch(), pad(), choice(), heatmap()]);
+  await Promise.all([journey(), invited(), lost(), touch(), pad(), choice(), heatmap()]);
   await Promise.all([
     failing('server down', { script: 'down', send: 'down' }), failing('server never answers', { script: 'slow', send: 'slow' }), failing('server broken', { script: 'broken', send: 'broken' }),
     failing('wrong script', { script: 'odd' }), failing('goes down later', { send: 'down' }), failing('breaks later', { send: 'broken' }), failing('ad blocker', { blocked: true }), failing('server down, heatmaps on', { heatmap: 1, script: 'down', send: 'down' })
