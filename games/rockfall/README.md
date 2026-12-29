@@ -23,6 +23,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - **The first hit on each group gets a close up.** If your boulder is there, it's in slow motion and you carry on steering. If it isn't, the crash happens first, then the game stops, the camera flies over as time winds back, plays it, and flies back to the boulder where you left it. A tap or Space skips either
 - **Once your boulder is done**, at the bottom or stopped, the camera goes to whoever is still being hit
 - **The ground carries on past the bottom** as a long run-out, so wrecks have somewhere to slide
+- **A hit is a yard sale.** Wheels, panels, coolers and gas cans come off and stay where they land. It’s only looks: the rules never know
 - You get **one boulder**. The go ends when everything has stopped moving
 - The mountain is steep open hillside, with a river down the middle and hills to either side. Rocks run off the hills and settle toward the river
 - **Loose rocks** sit in stacks and scattered about. Hit one hard enough and it starts rolling, and can start more
