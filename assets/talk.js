@@ -186,7 +186,7 @@ window.CONVOY_TALK = function (o) {
   }
   var deaf = false; // The browser wants a tap before it plays anyone
   function hear(p) { p.audio.play().then(function () {}, function () { deaf = true; draw(); }); }
-  function loudness(p) { if (!p.audio) return; p.audio.volume = Math.max(0, Math.min(1, set.volume * (each[p.id] === undefined ? 1 : each[p.id]))); p.audio.muted = each[p.id] === 0; // iPhones ignore volume, but not this if (set.speaker && p.audio.setSinkId) p.audio.setSinkId(set.speaker).catch(function () {}); }
+  function loudness(p) { if (!p.audio) return; p.audio.volume = Math.max(0, Math.min(1, set.volume * (each[p.id] === undefined ? 1 : each[p.id]))); p.audio.muted = each[p.id] === 0; /* iPhones ignore volume, but not this */ if (set.speaker && p.audio.setSinkId) p.audio.setSinkId(set.speaker).catch(function () {}); }
 
   function getMic() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('none'));
