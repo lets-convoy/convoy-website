@@ -435,7 +435,7 @@
     DATAWAYS.forEach(function (w) { var b = api.make('button', w[1], $('ways')); b.type = 'button'; b.dataset.mode = w[0]; b.addEventListener('click', function () { mode = w[0]; fresh = false; lobbyWords(); }); });
     DATA.REGIONS.slice(0, 3).forEach(function (r, i) { var b = api.make('button', r.name, $('which')); b.type = 'button'; b.addEventListener('click', function () { map = i; fresh = false; lobbyWords(); }); });
     $('old').addEventListener('click', function () { fresh = !fresh; lobbyWords(); });
-    $('my-name').value = tidy(read('name')); $('my-name').addEventListener('input', function () { write('name', myName()); });
+    $('my-name').value = tidy(read('name')) || room && room.initials(room.hosting ? 0 : room.me) || ''; $('my-name').addEventListener('input', function () { write('name', myName()); });
     $('my-name').addEventListener('keydown', function (e) { if (e.key === 'Enter') e.target.blur(); e.stopPropagation(); });
     $('room').addEventListener('keydown', function (e) { if (e.target.tagName === 'INPUT') e.stopPropagation(); });
     room = window.CONVOY_ROOM({

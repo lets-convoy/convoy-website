@@ -27,8 +27,10 @@ function note() {
     var c = await browser.newContext(Object.assign({ viewport: { width: size[0], height: size[1] }, hasTouch: size[0] < 500, isMobile: size[0] < 500, serviceWorkers: 'block' }, more));
     var p = await c.newPage(); p.errors = []; p.on('pageerror', function (e) { p.errors.push(e.message); });
     await p.addInitScript(note); await p.route(function (u) { return u.host !== new URL(SITE).host; }, function (r) { r.abort(); });
-    await p.goto(SITE); return p;
+    await visit(p); return p;
   }
+  // A page that hasn't been drawn yet has nothing to move from, so wait to see it, as a player would.
+  async function visit(p) { await p.goto(SITE); await p.evaluate(function () { return new Promise(function (go) { requestAnimationFrame(function () { requestAnimationFrame(go); }); }); }); }
   // Follows a link (or runs `go`), and says how the next page arrived.
   async function follow(p, go, words, want) {
     await Promise.all([p.waitForNavigation({ waitUntil: 'commit' }), typeof go === 'string' ? p.evaluate(function (s) { document.querySelector(s).click(); }, go) : go()]);
@@ -58,7 +60,7 @@ function note() {
     await follow(p, '#scores-link', 'to High scores', 'right'); await follow(p, 'a.button', 'home from High scores', 'left');
     await follow(p, '#games a[href*="trail-crew"]', 'to Trail Crew', 'in'); await follow(p, 'a[href="long/index.html"]', 'to the long haul', 'right');
     await follow(p, 'a[href="../index.html"]', 'to the quick one', 'left'); await follow(p, function () { return p.goBack(); }, 'back to the long haul', 'right');
-    await p.goto(SITE); await follow(p, function () { return p.keyboard.press('Space'); }, 'Space opens the first game', 'in'); check(/games\/convoy/.test(p.url()), 'which is Convoy');
+    await visit(p); await follow(p, function () { return p.keyboard.press('Space'); }, 'Space opens the first game', 'in'); check(/games\/convoy/.test(p.url()), 'which is Convoy');
     await p.context().close();
     p = await open([1280, 800], { reducedMotion: 'reduce' }); await follow(p, 'a[href="privacy.html"]', 'with less motion', 'plain'); await p.context().close();
   }

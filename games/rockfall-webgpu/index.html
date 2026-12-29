@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rockfall: WebGPU test</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F3E6CB">
+<link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
+<link rel="stylesheet" href="../../assets/travel.css">
+<script src="../../assets/travel.js"></script>
+<link rel="stylesheet" href="../rockfall/style.css?v=23">
+<link rel="stylesheet" href="../../assets/music.css">
+<link rel="stylesheet" href="test.css?v=1">
+</head>
+<body>
+<main id="game" class="menu">
+  <canvas id="view" tabindex="0" aria-label="The mountain, from behind your boulder. Aim with A and D or by dragging. Space lets the boulder go, then A and D steer it."></canvas>
+  <div id="floats" aria-hidden="true"></div>
+  <p id="replay" role="status" hidden><b><i></i>Replay</b><span id="replay-what"></span><small id="replay-skip"></small></p>
+  <span id="yours" hidden><svg viewBox="0 0 24 18" width="30" height="23" aria-hidden="true"><path d="M2 2h20L12 16Z" fill="#A3352A" stroke="#FBF6EA" stroke-width="2.4" stroke-linejoin="round"/></svg></span>
+  <div id="hud" hidden>
+    <div class="plate" id="damage"><b id="score">$0</b><span id="count"></span><span id="who"></span></div>
+    <canvas id="mini" aria-hidden="true"></canvas>
+    <ol id="others" hidden></ol>
+  </div>
+  <span class="buttons">
+    <button id="mute" type="button" aria-label="Mute" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6a8.4 8.4 0 0 1 0 12"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg>
+    </button>
+    <button id="pause" type="button" aria-label="Pause" hidden>
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+    </button>
+  </span>
+  <div id="touch" hidden>
+    <button id="t-left" type="button" aria-label="Left"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M16 4 6 12l10 8Z"/></svg></button>
+    <button id="t-right" type="button" aria-label="Right"><svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="m8 4 10 8-10 8Z"/></svg></button>
+    <button id="t-go" type="button"><span>Let go</span></button>
+  </div>
+  <p id="tip" aria-live="polite" hidden></p>
+  <section id="panel" role="dialog" aria-labelledby="title">
+    <h1 id="title">Rockfall</h1>
+    <p id="note"></p>
+    <ol id="results" hidden></ol>
+    <div id="packs">
+      <button id="pack-back" class="quiet" type="button" aria-label="The pack before"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M16 4 6 12l10 8Z"/></svg></button>
+      <p aria-live="polite"><b id="pack-name"></b><small id="pack-no"></small></p>
+      <button id="pack-on" class="quiet" type="button" aria-label="The next pack"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="m8 4 10 8-10 8Z"/></svg></button>
+    </div>
+    <div id="maps" role="radiogroup" aria-label="Mountain"></div>
+    <div id="days" hidden>
+      <button id="day-back" class="quiet" type="button" aria-label="The day before"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M16 4 6 12l10 8Z"/></svg></button>
+      <span id="day-name"></span>
+      <button id="day-on" class="quiet" type="button" aria-label="The day after"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="m8 4 10 8-10 8Z"/></svg></button>
+      <button id="day-scores" class="quiet" type="button">High scores</button>
+    </div>
+    <div id="kinds" role="radiogroup" aria-label="Kind of roll" hidden>
+      <button id="practice" type="button" role="radio">Practice</button>
+      <button id="real" type="button" role="radio">Real run</button>
+    </div>
+    <div id="players" role="radiogroup" aria-label="Players taking turns"><span>Players</span></div>
+    <div id="room"></div>
+    <div class="actions">
+      <button id="again" type="button">Roll</button>
+      <button id="together" class="quiet" type="button">Play online</button>
+      <button id="restart" class="quiet" type="button" hidden>Start over</button>
+      <button id="volume" class="quiet" type="button" data-volume hidden>Volume</button>
+      <button id="leave" class="quiet" type="button" hidden>Menu</button>
+      <a id="games" class="quiet" href="../../index.html">All games</a>
+    </div>
+    <div id="share" hidden></div>
+    <p id="keys"><kbd>A</kbd> <kbd>D</kbd> (or arrows) aim and steer, <kbd>Space</kbd> lets go, <kbd>P</kbd> pause, <kbd>M</kbd> mute, <kbd>V</kbd> volume</p>
+    <p class="pad">Stick to aim and steer, <kbd data-pad="0"></kbd> lets go, <kbd data-pad="9"></kbd> pause.</p>
+  </section>
+</main>
+<aside id="meter" hidden>
+  <p><b id="m-draw"></b> <span id="m-speed"></span></p>
+  <p id="m-note" hidden></p>
+  <div role="group" aria-label="Drawn with"><button type="button" data-draw="webgpu">WebGPU</button><button type="button" data-draw="webgl">WebGL</button></div>
+  <label>Pieces off each vehicle <select id="m-pieces"><option value="0">None</option><option value="200">200</option><option value="1000">1,000</option><option value="4000">4,000</option></select></label>
+  <a href="speed.html">Speed test</a>
+</aside>
+<script src="../rockfall/land.js?v=23"></script>
+<script src="../rockfall/sim.js?v=23"></script>
+<script src="../rockfall/daily.js?v=23"></script>
+<script src="../rockfall/days.js?v=23"></script>
+<script src="../rockfall/packs.js?v=23"></script>
+<script src="../../assets/3d/models.js"></script>
+<script src="../../assets/3d/gl.js"></script>
+<script src="pieces.js?v=1"></script>
+<script src="gpu.js?v=1"></script>
+<script src="draw.js?v=1"></script>
+<script src="../rockfall/replay.js?v=23"></script>
+<script src="../../assets/pad.js"></script>
+<script src="../../assets/music.js"></script>
+<script src="../rockfall/sound.js?v=23"></script>
+<script src="boot.js?v=1"></script>
+<script src="../../assets/offline.js" data-keep="../../assets/sounds.js game.js?v=1"></script>
+</body>
+</html>

@@ -33,6 +33,7 @@ const soon = (p, f, arg) => p.waitForFunction(f, arg, { timeout: 20000 }).then((
     p.on('pageerror', e => errors.push(e.message));
     await p.addInitScript(port => { const s = { host: '127.0.0.1', port: port, path: '/', secure: false, config: { iceServers: [] } }; ['CONVOY_ONLINE_SERVICE', 'BAD_ROAD_SERVICE', 'POWDER_SERVICE', 'LIGHT_SERVICE', 'WINCH_SERVICE', 'CREW_SERVICE'].forEach(k => window[k] = s); try { localStorage.setItem('high-scores-auto', 'false'); } catch (e) {} }, PEER);
     await p.goto(at); await p.waitForTimeout(700);
+    await p.waitForFunction(() => performance.now() > 1000); // Rockfall ignores Play online for its first 900 ms
     return p;
   }
   const radio = p => p.evaluate(() => [CONVOY_RADIO.url, CONVOY_RADIO.tuned]).then(String);

@@ -6,6 +6,7 @@ let bad = 0;
 const check = (ok, words) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words); };
 const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet upright', 768, 1024, true], ['phone', 390, 844, true], ['phone sideways', 844, 390, true], ['small phone', 320, 568, true], ['small phone sideways', 568, 320, true]];
 
+const listening = p => p.waitForFunction(() => performance.now() > 1000); // Rockfall ignores presses for its first 900 ms
 (async () => {
   const web = http.createServer((q, r) => { const f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'application/octet-stream' }); r.end(d); }); });
   await new Promise(done => web.listen(0, done));
@@ -18,7 +19,7 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     browser = await launch();
     const c = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: !!touch, isMobile: !!touch }), p = await c.newPage(), errors = [];
     p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    await p.goto(url); await p.waitForTimeout(600);
+    await p.goto(url); await p.waitForTimeout(600); await listening(p);
     const shot = async n => { if (shots) await p.screenshot({ path: path.join(shots, name.replace(/ /g, '-') + '-' + n + '.png') }); };
     // Nothing runs off the side, buttons are big enough, and what's needed is in sight
     const fits = async (what, ids) => {
@@ -75,7 +76,7 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     await fits('the end', ['again', 'share-text']); await shot('end');
     // Six figures and more, saved bests, and the longest words
     await p.evaluate(() => { for (const id of ['ophirpass', 'engineerpass', 'imogenepass', 'blackbearpass', 'poughkeepsiegulch']) localStorage.setItem('rockfall-best2-' + id, '5888800'); });
-    await p.reload(); await p.waitForTimeout(400); await fits('the start with bests', ['again']);
+    await p.reload(); await p.waitForTimeout(400); await listening(p); await fits('the start with bests', ['again']);
     // Two taking turns
     await p.locator('#players button').nth(1).click(); await tap('again');
     await p.evaluate(() => { ROCKFALL_GAME.step(0); while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } ROCKFALL_GAME.skip(); }); await p.waitForTimeout(1100);
@@ -96,7 +97,7 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
 
   // A crash somewhere else is shown again, with the game stopped where it was
   browser = await launch();
-  const r = await browser.newPage(); await r.goto(url); await r.evaluate(() => localStorage.setItem('rockfall-map', JSON.stringify('crater2'))); await r.reload(); await r.waitForTimeout(400); // letting go straight hits one far off
+  const r = await browser.newPage(); await r.goto(url); await r.evaluate(() => localStorage.setItem('rockfall-map', JSON.stringify('crater2'))); await r.reload(); await r.waitForTimeout(400); await listening(r); // letting go straight hits one far off
   await r.click('#again'); await r.waitForTimeout(700); await r.keyboard.press('Space'); await r.waitForTimeout(700); await r.keyboard.press('Space');
   check(await r.waitForFunction(() => ROCKFALL_GAME.replay, null, { timeout: 120000 }).then(() => true, () => false), 'a crash you weren’t in gets a replay');
   const now = () => r.evaluate(() => [ROCKFALL_GAME.sim.t, ROCKFALL_GAME.sim.ball.x, ROCKFALL_GAME.sim.ball.z].join());
@@ -110,7 +111,7 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
   browser = await launch();
   const p = await browser.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.addInitScript(() => { window.PRETEND = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), connected: true, index: 0, id: 'Xbox' }; navigator.getGamepads = () => [window.PRETEND]; });
-  await p.goto(url); await p.bringToFront(); await p.waitForTimeout(400);
+  await p.goto(url); await p.bringToFront(); await p.waitForTimeout(400); await listening(p);
   // A press has to last a few frames, which are slow without a graphics card
   const frames = () => p.evaluate(() => new Promise(done => { let n = 3; const next = () => --n ? requestAnimationFrame(next) : done(); requestAnimationFrame(next); }));
   const press = async n => { await frames(); await p.evaluate(n => { PRETEND.buttons[n] = { pressed: true, value: 1 }; }, n); await frames(); await p.evaluate(n => { PRETEND.buttons[n] = { pressed: false, value: 0 }; }, n); await frames(); };
@@ -121,12 +122,12 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
   await press(9); check(await p.evaluate(() => ROCKFALL_GAME.state === 'playing'), 'controller: and carries on');
   for (const id of ['daily', 'ophirpass', 'engineerpass', 'imogenepass', 'blackbearpass', 'poughkeepsiegulch']) {
     await p.evaluate(() => localStorage.removeItem('rockfall-map')); // Or it opens on the next mountain's pack
-    await p.goto(url); await p.waitForTimeout(300); await p.click('#maps [data-map=' + id + ']'); await p.click('#again');
+    await p.goto(url); await p.waitForTimeout(300); await listening(p); await p.click('#maps [data-map=' + id + ']'); await p.click('#again');
     await p.evaluate(() => { ROCKFALL_GAME.step(0); while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } ROCKFALL_GAME.skip(); }); await p.waitForTimeout(500);
     check(await p.evaluate(id => ROCKFALL_GAME.state === 'over' && (id === 'daily' ? /^daily-/.test(ROCKFALL_GAME.sim.map) : ROCKFALL_GAME.sim.map === id), id), id + ' plays to the end');
   }
   // Today's Mountain: practice costs nothing, and only a real run uses a try
-  await p.goto(url); await p.evaluate(() => (localStorage.removeItem('rockfall-days'), localStorage.removeItem('rockfall-map'))); await p.reload(); await p.waitForTimeout(300); await p.click('#maps [data-map=daily]');
+  await p.goto(url); await p.evaluate(() => (localStorage.removeItem('rockfall-days'), localStorage.removeItem('rockfall-map'))); await p.reload(); await p.waitForTimeout(300); await listening(p); await p.click('#maps [data-map=daily]');
   const used = () => p.evaluate(() => { const d = JSON.parse(localStorage.getItem('rockfall-days') || '{}'); return Object.values(d).reduce((n, q) => n + (q.n || 0), 0); });
   const roll = async () => { await p.click('#again'); await p.evaluate(() => { ROCKFALL_GAME.step(0); while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } ROCKFALL_GAME.skip(); }); await p.waitForTimeout(1100); };
   const picked = () => p.evaluate(() => document.getElementById('kinds').hidden ? 'none' : document.querySelector('#kinds [aria-checked=true]').id);
@@ -136,7 +137,7 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
   await roll(); check(await used() === 3, 'daily: after three it is all practice');
   await p.click('#leave'); await p.click('#maps [data-map=ophirpass]'); check(await picked() === 'none', 'daily: the passes have no choice to make');
   // A whole pack, in order: the flyover afterwards, on to the next mountain, then the total
-  await p.goto(url); await p.waitForTimeout(300);
+  await p.goto(url); await p.waitForTimeout(300); await listening(p);
   const missing = [];
   for (let k = 0, all = await p.evaluate(() => ROCKFALL_PACKS.map(q => q.maps)); k < all.length; k++) {
     const shown = await p.$$eval('#maps button:not([hidden]):not([data-map=daily])', list => list.map(q => q.dataset.map));
