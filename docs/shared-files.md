@@ -125,7 +125,10 @@ For a game this means:
 
 - `window.top !== window` no longer says that someone else has framed the page. Use `window.CONVOY_SHELLED` with it, as `travel.js` sets it.
 - Full screen goes to the shell, so the game's `fullscreenchange` doesn't hear about it there.
-- The call button sits at the side of the screen, and players can drag it. Look that it covers nothing of yours.
+- The call button sits at the side of the screen, about 40% down on the left, and players can drag it. Until someone does, it moves off any HTML button, link or field under it. It can't see controls drawn on a canvas, or a touch area that's a plain `div`, so keep those clear of it.
+- `party.js` only opens the front page, and `index.html` or `together.html` in a game's folder (`long/` too). Anything else lands on the front page. `PAGE` at its top is the rule.
+- Links to other sites open in a new tab, so they don't end the call.
+- A call lowers the game's sound while someone talks, through `CONVOY_MUSIC.hush`, so connect sound to the mixer as the README says.
 - In push to talk, Y is the talk key unless the player picks another.
 
 The call is its own set of WebRTC connections, relay only unless both people choose otherwise. `node assets/tests/call.js` tests it against our server, and `SHELL_IN=1 node assets/tests/group.js` takes a group through every online game inside the shell.
