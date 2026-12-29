@@ -2,24 +2,24 @@
 window.BAD_ROAD_RULES = (function () {
   'use strict';
   var SIM = window.BAD_ROAD_SIM, PIECES = window.BAD_ROAD_PIECES;
-  var TARGET = 15, ROUNDS = 12, LIMIT = 30, PICK = 20, PLACE = 30; // points to win, most rounds, then seconds to finish, to pick and to place
+  var TARGET = 15, ROUNDS = 12, PICK = 20, PLACE = 30; // points to win, most rounds, then seconds to pick and to place. Seconds to finish are each map's own.
 
-  // One more piece than there are drivers, with at least one trap and one helper. Dynamite turns up when a trail is blocked, or now and then later on.
+  // One more piece than there are drivers (two more in a big party), with at least one trap and one helper. Dynamite turns up when a trail is blocked, or now and then later on.
   // The more pieces on the trail (`built`), the more of it there is, and one stick becomes a big bomb when it's packed.
   var CROWDED = [8, 14, 20], PACKED = 16; // pieces for one, two and three sticks, and for the bomb
   function offers(drivers, round, hopeless, random, trail, built) {
-    var list = [], count = drivers + 1;
+    var list = [], count = drivers + (drivers > 5 ? 2 : 1), room = trail.len / 40; // a longer road holds more before it's crowded
     function odds(k) { return PIECES.on(trail, k).odds; }
     function draw(type) {
-      var kinds = Object.keys(PIECES.KINDS).filter(function (k) { return odds(k) && (!type || PIECES.KINDS[k].type === type) && list.filter(function (o) { return o.kind === k; }).length < (count > 4 ? 2 : 1); });
+      var kinds = Object.keys(PIECES.KINDS).filter(function (k) { return odds(k) && (!type || PIECES.KINDS[k].type === type) && list.filter(function (o) { return o.kind === k; }).length < (count > 8 ? 3 : count > 4 ? 2 : 1); });
       var sum = kinds.reduce(function (s, k) { return s + odds(k); }, 0), at = random() * sum;
       for (var i = 0; i < kinds.length - 1 && (at -= odds(kinds[i])) > 0; i++);
       list.push({ kind: kinds[i], taken: false });
     }
     draw('trap'); draw('help');
-    var sticks = Math.max(hopeless || round > 3 && random() < 0.35 ? 1 : 0, CROWDED.filter(function (n) { return built >= n; }).length);
+    var sticks = Math.max(hopeless || round > 3 && random() < 0.35 ? 1 : 0, CROWDED.filter(function (n) { return built >= n * room; }).length);
     sticks = Math.min(sticks, count - 2);
-    for (var s = 0; s < sticks; s++) list.push({ kind: !s && built >= PACKED ? 'bomb' : 'blast', taken: false });
+    for (var s = 0; s < sticks; s++) list.push({ kind: !s && built >= PACKED * room ? 'bomb' : 'blast', taken: false });
     while (list.length < count) draw();
     for (var i = list.length - 1; i > 0; i--) { var j = Math.floor(random() * (i + 1)), o = list[i]; list[i] = list[j]; list[j] = o; }
     return list;
@@ -58,5 +58,5 @@ window.BAD_ROAD_RULES = (function () {
     t.t = 0; t.hard = 0;
     return t;
   }
-  return { TARGET: TARGET, ROUNDS: ROUNDS, LIMIT: LIMIT, PICK: PICK, PLACE: PLACE, offers: offers, order: order, score: score, over: over, waiting: waiting };
+  return { TARGET: TARGET, ROUNDS: ROUNDS, PICK: PICK, PLACE: PLACE, offers: offers, order: order, score: score, over: over, waiting: waiting };
 })();

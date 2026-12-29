@@ -69,7 +69,7 @@
   together.addEventListener('click', function () { asked = section.hidden; panel(); if (asked) section.scrollIntoView({ block: 'nearest' }); });
   if (window.CONVOY_ROOM) {
     room = window.CONVOY_ROOM({
-      game: '', name: 'Convoy', version: 1, most: 5, box: document.getElementById('group-box'), colors: ['#A9672F', '#3C5361', '#E0A23A', '#4C6B45', '#7A4A6B'], place: 'place',
+      game: '', name: 'Convoy', version: 1, most: 8, box: document.getElementById('group-box'), colors: ['#A9672F', '#3C5361', '#E0A23A', '#4C6B45', '#7A4A6B', '#2B7F7C', '#94273F', '#DE9596'], place: 'place',
       note: function (host) { return !host ? 'The host picks the game. Your page follows along by itself.' : here() > 1 ? 'Pick a game, and everyone comes along.' : 'Send friends the link or the code. Then pick a game, and everyone comes along.'; },
       show: function (v) {
         // Anything but the plain "Play together" is something to read, so it opens the panel

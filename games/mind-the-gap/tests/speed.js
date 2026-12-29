@@ -10,7 +10,7 @@ var chromium = require('playwright').chromium, path = require('path'), slow = +p
   // Crowd the trail, as it is late in a long game.
   await p.evaluate(function () {
     var g = window.BAD_ROAD.peek().game, P = window.BAD_ROAD_PIECES, kinds = Object.keys(P.KINDS).filter(function (k) { return k !== 'blast'; });
-    for (var n = 0; n < 900 && g.pieces.length < 32; n++) { var f = P.fit(window.BAD_ROAD_TRAILS[0], g.pieces, kinds[n % kinds.length], Math.random() * 48, Math.random() * 20, n % 2); if (f.ok) g.pieces.push(Object.assign({ id: g.ids++, owner: n % 4 }, f)); }
+    for (var n = 0; n < 900 && g.pieces.length < 32; n++) { var f = P.fit(g.world.trail, g.pieces, kinds[n % kinds.length], Math.random() * g.world.trail.wide, Math.random() * 20, n % 2); if (f.ok) g.pieces.push(Object.assign({ id: g.ids++, owner: n % 4 }, f)); }
   });
   for (var end = Date.now() + 45000; Date.now() < end;) { if (await p.evaluate(function () { return window.BAD_ROAD.peek().state === 'scores' && !document.getElementById('next').disabled; })) await p.tap('#next'); await p.waitForTimeout(150); }
   console.log(await p.evaluate(function () { return window.BAD_ROAD.peek().game.pieces.length + ' pieces\n' + Object.keys(T).map(function (k) { var a = T[k].sort(function (x, y) { return x - y; }); return k + ': middle ' + a[a.length >> 1].toFixed(0) + ' ms, slowest 5% ' + a[Math.floor(a.length * 0.95)].toFixed(0) + ' ms, ' + (a.reduce(function (s, v) { return s + v; }, 0) / 1000).toFixed(1) + ' s in all'; }).join('\n'); }));

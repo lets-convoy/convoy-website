@@ -35,10 +35,10 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   await two.tap('#go-online'); await two.fill('#code', code.toLowerCase()); await two.tap('#join button');
   if (!await until('the phone joins', async function () { return (await two.innerText('#online-title')) === 'You’re in'; }, 25000)) console.log('the phone says:', await two.innerText('#online-note'));
   await until('a wrong code says so', async function () { return /Waiting for the host/.test(await lost.innerText('#online-title')); });
-  check(await peek(host, function () { return window.BAD_ROAD.peek().net.seats.join(); }) === 'person,person,person,off', 'the host sees both guests');
+  check(await peek(host, function () { return window.BAD_ROAD.peek().net.seats.join(); }) === 'person,person,person,off,off,off,off,off', 'the host sees both guests');
   await host.locator('#crew .role').nth(3).click();
   // Choosing trucks: the link guest takes a plum pickup, the phone tries for plum too, and a computer gives up sage.
-  var looks = function (p) { return peek(p, function () { return JSON.stringify(window.BAD_ROAD_DRAW.NAMES) + window.BAD_ROAD.peek().net.looks.map(function (l) { return l[0]; }).join(''); }); };
+  var looks = function (p) { return peek(p, function () { return JSON.stringify(window.BAD_ROAD_DRAW.NAMES.slice(0, 4)) + window.BAD_ROAD.peek().net.looks.slice(0, 4).map(function (l) { return l[0]; }).join(''); }); };
   await two.locator('#crew .look').nth(2).tap();
   await one.locator('#crew .look').nth(1).click(); await one.click('#paints-4'); await until('a guest gets plum', async function () { return /Plum/.test(await looks(two)); }); await one.click('#cars-2');
   check(await two.locator('#paints-4').isDisabled() && await two.locator('#garage').isVisible(), 'plum is taken for the others, and their garage stays open'); await snap(two, 'garage-phone');
@@ -76,7 +76,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
       if (v.s === 'pick' && v.turn) { if (p.phone) await p.locator('#offers button:not([disabled])').first().tap({ timeout: 800 }).catch(function () {}); else await p.keyboard.press('Space'); }
       else if (v.s === 'place' && v.h && idle) { await host.waitForTimeout(300); await peek(host, function () { var k = window.BAD_ROAD.peek(); if (k.state === 'place') k.game.left = Math.min(k.game.left, 0.2); }); }
       else if (v.s === 'place' && v.h) {
-        if (p.phone) { if (v.ok) await p.locator('#put').tap({ timeout: 800 }).catch(function () {}); else await peek(p, function () { var k = window.BAD_ROAD.peek(), h = k.game.hands.filter(function (o) { return o.who === k.net.me; })[0]; h.x = 8 + Math.random() * 26; h.y = 8; h.fit = window.BAD_ROAD_PIECES.fit(window.BAD_ROAD_TRAILS[0], k.game.pieces, h.kind, h.x, h.y, h.turn); }); }
+        if (p.phone) { if (v.ok) await p.locator('#put').tap({ timeout: 800 }).catch(function () {}); else await peek(p, function () { var k = window.BAD_ROAD.peek(), h = k.game.hands.filter(function (o) { return o.who === k.net.me; })[0]; h.x = 8 + Math.random() * 26; h.y = 8; h.fit = window.BAD_ROAD_PIECES.fit(k.game.world.trail, k.game.pieces, h.kind, h.x, h.y, h.turn); }); }
         else await p.keyboard.press(v.ok && n % 2 ? 'Space' : ['KeyD', 'KeyD', 'KeyW', 'KeyA'][Math.floor(Math.random() * 4)]);
       } else if (v.s === 'drive' && !v.over) {
         if (quits) { await p.close(); return; }

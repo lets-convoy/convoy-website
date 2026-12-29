@@ -336,7 +336,7 @@ window.CONVOY_ROOM = function (o) {
   function choose(note, was) {
     leave(); room.on = 'choose';
     noHere(); host.hidden = join.hidden = small.hidden = blocked; if (was) code.value = was;
-    show({ part: 'choose', title: note ? 'Couldn’t play' : 'Play together', back: 'Back', note: note || (blocked ? 'Playing online only works on letsconvoy.dev, not in this preview.' : 'Up to ' + ['', '', 'two', 'three', 'four', 'five', 'six'][o.most] + ' of you, each on your own device. One person hosts and invites the others.') });
+    show({ part: 'choose', title: note ? 'Couldn’t play' : 'Play together', back: 'Back', note: note || (blocked ? 'Playing online only works on letsconvoy.dev, not in this preview.' : 'Up to ' + ['', '', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'][o.most] + ' of you, each on your own device. One person hosts and invites the others.') });
   }
   // Sharing a screen takes a keyboard, or a controller each.
   function noHere() { here.hidden = !o.here || touch.matches && !(o.couch && o.couch() > 1); }

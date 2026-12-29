@@ -1,31 +1,12 @@
-// The trails, in cells of 40 units, 48 wide and 27 tall. `ground` blocks are x, top, width, and run down to the bottom.
-// `slabs` hang in the air: x, y, width. `slopes` are x, y, width, height: a wedge that climbs to the right, or to the left if the width is negative.
-// `water` is how low a truck can fall, `grip` how well tires hold (1 if left out), and `landmark` something to look at and where.
-// Keep every trail possible to finish with nothing built on it: run tests/check.js after a change.
+// The stages. Each has its own shape of road (see maps.js, which lays it out afresh every day and to the size of the party),
+// its own colors and, below, its own pieces. `grip` is how well tires hold (1 if left out), and `landmark` something to look at.
 window.BAD_ROAD_TRAILS = [
-  { name: 'Broken Bridge', theme: 'alpine', start: [2.6, 17], finish: 44, water: 25.2,
-    ground: [[-30, 17, 41], [17, 19, 6], [27, 16, 4], [37, 14, 45]],
-    slopes: [], slabs: [[20, 11, 6]], wreck: [[11, 17], [37, 14]] },
-  // Down one side of a canyon and up the other.
-  { name: 'Red Canyon', theme: 'redrock', start: [2.6, 12], finish: 44, water: 25.6, landmark: ['arch', 1010],
-    ground: [[-30, 12, 40], [14, 16, 5], [22, 20, 8], [33, 17, 4], [40, 14, 45]],
-    slopes: [], slabs: [[23, 12, 6]] },
-  // Ice floes. Everything is slippery.
-  { name: 'Snowfields', theme: 'snow', start: [2.6, 16], finish: 44, water: 23.6, grip: 0.42,
-    ground: [[-30, 16, 40], [14, 19, 8], [26, 19, 7], [36, 16, 45]],
-    slopes: [], slabs: [[17, 12, 7]] },
-  // A climb in the dark.
-  { name: 'Night Run', theme: 'night', start: [2.6, 21], finish: 44, water: 25.6,
-    ground: [[-30, 21, 39], [12, 19, 6], [21, 17, 5], [30, 14, 5], [38, 11, 45]],
-    slopes: [], slabs: [[13, 13, 5], [22, 10, 5]] },
-  // Humps to launch off.
-  { name: 'Imperial Sand Dunes', theme: 'dunes', start: [2.6, 19], finish: 44, water: 25.6,
-    ground: [[-30, 19, 41], [17, 20, 13], [35, 18, 6], [41, 15, 45]],
-    slopes: [[7, 17, 4, 2], [18, 17, 5, 3], [28, 17, -5, 3], [36, 15, 5, 3]], slabs: [] },
-  // Stepping stones over a high river.
-  { name: 'River Valley', theme: 'forest', start: [2.6, 17], finish: 44, water: 22.4, landmark: ['falls', 900],
-    ground: [[-30, 17, 40], [14, 19, 3], [21, 17, 4], [29, 19, 3], [35, 17, 3], [41, 15, 45]],
-    slopes: [], slabs: [[15, 11, 4], [26, 12, 4]] }
+  { name: 'Broken Bridge', theme: 'alpine', shape: 'under' },
+  { name: 'Red Canyon', theme: 'redrock', shape: 'overhang', landmark: 'arch' },
+  { name: 'Snowfields', theme: 'snow', shape: 'floes', grip: 0.42 },
+  { name: 'Night Run', theme: 'night', shape: 'zigzag' },
+  { name: 'Imperial Sand Dunes', theme: 'dunes', shape: 'dunes' },
+  { name: 'River Valley', theme: 'forest', shape: 'tower', landmark: 'falls' }
 ];
 // Colors, from the main game's levels. far, mid and near are the hills; edge, road, low and deep are the bands of the ground.
 // `pit` is what's at the bottom: [color, its top edge, glints], and `splash` the two colors a truck throws up falling in.

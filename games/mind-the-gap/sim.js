@@ -241,7 +241,8 @@ window.BAD_ROAD_SIM = (function () {
     }
     if (t.y > world.floor) return die(t, 'fell', t.t - t.byAt < 2.5 ? t.by : null);
     if (t.x < 24) { t.x = 24; t.vx = Math.max(0, t.vx); }
-    if (!t.done && t.x > world.finish) { t.done = true; t.at = time; }
+    var g = world.goal;
+    if (!t.done && t.x >= g.x0 && t.x <= g.x1 && t.y >= g.y0 && t.y <= g.y1) { t.done = true; t.at = time; }
     t.spin += t.vx * dt / WHEEL;
   }
   function blame(t, piece) { t.by = piece; t.byAt = t.t; }

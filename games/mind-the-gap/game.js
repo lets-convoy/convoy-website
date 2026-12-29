@@ -3,18 +3,21 @@
 (function () {
   'use strict';
   var SIM = window.BAD_ROAD_SIM, PIECES = window.BAD_ROAD_PIECES, RULES = window.BAD_ROAD_RULES, BOTS = window.BAD_ROAD_BOTS;
-  var DRAW = window.BAD_ROAD_DRAW, NET = window.CONVOY_NET({ game: 'mind-the-gap', name: 'Mind the Gap', version: 11, most: 3 }), SOUND = window.BAD_ROAD_SOUND, SHARE = window.BAD_ROAD_SHARE, C = SIM.CELL, NAMES = DRAW.NAMES, COLORS = DRAW.COLORS;
+  var DRAW = window.BAD_ROAD_DRAW, NET = window.CONVOY_NET({ game: 'mind-the-gap', name: 'Mind the Gap', version: 12, most: 7 }), SOUND = window.BAD_ROAD_SOUND, SHARE = window.BAD_ROAD_SHARE, C = SIM.CELL, NAMES = DRAW.NAMES, COLORS = DRAW.COLORS;
   var $ = function (id) { return document.getElementById(id); };
   var canvas = $('view'), ctx = canvas.getContext('2d');
   var touch = window.matchMedia('(hover: none) and (pointer: coarse)');
-  var SETUP_KEY = 'bad-road-drivers', SKILL_KEY = 'bad-road-skill';
+  var SETUP_KEY = 'bad-road-drivers', SKILL_KEY = 'bad-road-skill', SEATS = 8, MAPS = window.BAD_ROAD_MAPS;
 
   // The stage. `stage` is the choice, one of TRAILS or -1 for a surprise, and `trail` is the one on screen.
-  var TRAILS = window.BAD_ROAD_TRAILS, STAGE_KEY = 'bad-road-stage', stage = 0, home = 0, trail = TRAILS[0];
+  var TRAILS = window.BAD_ROAD_TRAILS, STAGE_KEY = 'bad-road-stage', stage = 0, home = 0;
+  // `trail` is that stage's map for a day and a size of party. The day is the host's, so everyone has the same road.
+  var date = MAPS.today(), trail = MAPS.make(TRAILS[0], 3, date);
   var MUSIC = window.CONVOY_MUSIC || ['pad', 'choices', 'move'].reduce(function (o, name) { o[name] = function () {}; return o; }, {});
   var state = 'menu', paused = false, vw = 0, vh = 0, ratio = 1, last = 0, clock = 0; // clock runs all the time, for scenery
   var cam = null, shotAll = false;
-  var setup = load(SETUP_KEY, ['person', 'computer', 'computer', 'off']), skill = load(SKILL_KEY, 'normal');
+  var NOBODY = ['person', 'computer', 'computer', 'off', 'off', 'off', 'off', 'off'];
+  var setup = load(SETUP_KEY, NOBODY), skill = load(SKILL_KEY, 'normal');
   var g = null; // the game
   // Online: { host, me (this device's seat), seats, ids (seat to connection) }. The host deals, drives the computers and
   // keeps score. Each device drives its own truck and tells the others where it is.
@@ -25,9 +28,10 @@
   function save(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
   // Each seat's truck on this device, and the one this device's owner likes to take online.
   var TRUCKS_KEY = 'bad-road-trucks', MINE_KEY = 'bad-road-mine', trucks = load(TRUCKS_KEY, null), favorite = load(MINE_KEY, null), fitting = -1;
-  if (!DRAW.proper(trucks)) trucks = [[0, 0], [1, 1], [2, 2], [3, 3]];
+  trucks = DRAW.fill(trucks);
   if (!Array.isArray(favorite) || !DRAW.CARS[favorite[0]] || !DRAW.PAINTS[favorite[1]]) favorite = null;
-  if (!Array.isArray(setup) || setup.length !== 4) setup = ['person', 'computer', 'computer', 'off'];
+  if (!Array.isArray(setup) || setup.length !== 4 && setup.length !== SEATS) setup = NOBODY;
+  while (setup.length < SEATS) setup = setup.concat('off'); // Saved when there were four seats.
   stage = Math.round(num(load(STAGE_KEY, 0), -1, TRAILS.length - 1));
   if (['easy', 'normal', 'hard'].indexOf(skill) < 0) skill = 'normal';
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -57,7 +61,7 @@
     list.forEach(function (s, i) { if (s === 'person') people.push(i); });
     var boards = Math.max(1, people.length - p.length), all = people.length <= p.length;
     people.forEach(function (who, n) {
-      var h = { who: who, sets: n < boards ? (people.length === 1 || boards === 1 ? [0, 1] : [n]) : [], held: {}, stick: {}, kind: '' };
+      var h = { who: who, sets: n < Math.min(boards, SETS.length) ? (people.length === 1 || boards === 1 ? [0, 1] : [n]) : [], held: {}, stick: {}, kind: '' };
       var mine = p.filter(function (q, k) { return all ? k % people.length === n : k === n - boards; });
       h.pads = mine.map(function (q) { return q.index; });
       if (mine.length && (pad || !h.sets.length)) h.kind = brand(mine[0].id);
@@ -310,7 +314,7 @@
     state = 'menu'; g = null; hands = []; paused = false; shotAll = true;
     ['pick', 'pass', 'scores', 'paused', 'online', 'garage', 'placing', 'driving', 'banner', 'hud'].forEach(function (id) { show(id, id === 'hud'); });
     show('menu', true); show('refresh', web && BUILD > 0); freshen(); show('round', false); show('pause', false); $('chips').innerHTML = '';
-    drivers(); stages(); SOUND.quiet();
+    drivers(); SOUND.quiet();
     if (rings()) $('start').focus();
   }
   function label(role, i, words) { role.lastChild.textContent = words; role.setAttribute('aria-label', NAMES[i] + ': ' + words + (role.disabled ? '' : '. Press to change.')); }
@@ -387,6 +391,7 @@
       }));
     });
     if (at >= 0) box.querySelectorAll('button')[at].focus();
+    if (state === 'menu') stages(); // More drivers, longer road.
     var count = setup.filter(function (s) { return s !== 'off'; }).length;
     $('start').disabled = count < 2; $('start').textContent = count < 2 ? 'Add another driver' : 'Start';
     show('skill', setup.indexOf('computer') >= 0);
@@ -399,7 +404,11 @@
   });
 
   // The stage chooser, in the menu and the host's lobby. The stage itself shows behind it.
-  function visit(i) { trail = TRAILS[i] || TRAILS[0]; DRAW.enter(trail); document.body.classList.toggle('dark', !!window.BAD_ROAD_THEMES[trail.theme].night); }
+  function party() { return Math.max(2, kinds().filter(function (s) { return s !== 'off'; }).length); }
+  function visit(i, drivers, day) {
+    var s = TRAILS[i] || TRAILS[0];
+    trail = MAPS.make(s, drivers || party(), day || (date = MAPS.today())); DRAW.enter(trail); cam = null; document.body.classList.toggle('dark', !!window.BAD_ROAD_THEMES[trail.theme].night);
+  }
   function stages() {
     if (stage >= 0) visit(stage);
     [].forEach.call(document.querySelectorAll('.stage'), function (box) {
@@ -418,7 +427,7 @@
     if (net && net.host) crew();
   }
   // Which one to play. A surprise is never the same twice running.
-  function route() { var i = stage; while (i < 0 || stage < 0 && TRAILS[i] === trail) i = Math.floor(Math.random() * TRAILS.length); return i; }
+  function route() { var i = stage; while (i < 0 || stage < 0 && TRAILS[i].shape === trail.shape) i = Math.floor(Math.random() * TRAILS.length); return i; }
 
   // ---------- A game ----------
 
@@ -494,7 +503,7 @@
     if (Math.floor(g.slow / 2.5) > Math.floor(was / 2.5)) late.forEach(function (w) { NET.tell(net.ids[w], opening(+w)); NET.tell(net.ids[w], dealing()); });
     if (was <= 5 && g.slow > 5) notice('Waiting for ' + late.map(function (w) { return NAMES[w]; }).join(' and '));
   }
-  function opening(you) { return { t: 'begin', you: you, seats: g ? g.kinds : net.seats, looks: net.looks, trail: TRAILS.indexOf(trail) }; }
+  function opening(you) { return { t: 'begin', you: you, seats: g ? g.kinds : net.seats, looks: net.looks, stage: TRAILS.map(function (s) { return s.shape; }).indexOf(trail.shape), date: trail.date, size: trail.drivers }; }
 
   function chips() {
     var box = $('chips'); box.innerHTML = '';
@@ -549,8 +558,8 @@
   function build() {
     state = 'place'; g.left = RULES.PLACE; shotAll = !turnwise() && !(net && touch.matches);
     g.hands.forEach(function (h, i) {
-      var s = PIECES.size(h.kind, 0);
-      h.x = clamp(18 + i * 4 - s.w / 2, PIECES.START, PIECES.FINISH - s.w); h.y = 11; refit(h);
+      var s = PIECES.size(h.kind, 0), mid = trail.wide / 2;
+      h.x = clamp(mid + (i - (g.hands.length - 1) / 2) * 4 - s.w / 2, 7, trail.wide - 7 - s.w); h.y = Math.round(trail.tall * 0.4); refit(h);
       if (bot(h.who)) h.placer = 1;
     });
     chips(); guide();
@@ -590,8 +599,8 @@
     var s = PIECES.size(h.kind, h.turn);
     // Ground pieces sit wherever they landed, so moving up or down starts from there.
     if (h.fit.ok && PIECES.KINDS[h.kind].ground && (way === 'up' || way === 'down')) h.y = way === 'up' ? h.fit.y - 1 : h.fit.y;
-    h.x = clamp(Math.round(h.x) + (way === 'left' ? -1 : way === 'right' ? 1 : 0), 1, 47 - s.w);
-    h.y = clamp(Math.round(h.y) + (way === 'up' ? -1 : way === 'down' ? 1 : 0), 2, 25 - s.h);
+    h.x = clamp(Math.round(h.x) + (way === 'left' ? -1 : way === 'right' ? 1 : 0), 1, trail.wide - 1 - s.w);
+    h.y = clamp(Math.round(h.y) + (way === 'up' ? -1 : way === 'down' ? 1 : 0), 2, trail.tall - 2 - s.h);
     refit(h);
   }
   function turn(h) {
@@ -678,7 +687,7 @@
     return people.map(function (w, i) { return i ? [w] : [w].concat(bots); });
   }
   function ready(turnNumber) {
-    g.runs = groups(); g.turn = turnNumber; g.now = g.runs[turnNumber]; g.time = 0; g.after = 0; g.limit = RULES.LIMIT; g.honks = {}; g.bumps = {};
+    g.runs = groups(); g.turn = turnNumber; g.now = g.runs[turnNumber]; g.time = 0; g.after = 0; g.limit = trail.limit; g.honks = {}; g.bumps = {};
     show('placing', false); show('driving', false); letGo();
     if (net && net.host) NET.send({ t: 'ready' });
     if (!turnNumber) { g.trucks = []; g.check = new BOTS.Plan(g.world, g.start, {}); }
@@ -752,8 +761,10 @@
       var t = g.trucks[seat(who)], dir = 0, jump = false;
       if (t.dead || far(who)) return;
       if (t.done) { // Roll in past the flag and stop.
-        t.parkAt = t.parkAt || trail.finish * C + 60 + g.trucks.filter(function (o) { return o && o.done && o !== t && o.parkAt; }).length * 26;
-        dir = t.x < t.parkAt - 45 ? 1 : 0; if (t.x > 1880) { t.x = 1880; t.vx = 0; }
+        var on = trail.goal.x1 > 1e8 ? 1 : -1, parked = g.trucks.filter(function (o) { return o && o.done && o !== t && o.parkAt; }).length;
+        t.parkAt = t.parkAt || trail.flag[0] * C + on * (60 + parked % 4 * 26);
+        dir = (t.parkAt - t.x) * on > 45 ? on : 0;
+        if (on > 0 && t.x > trail.wide * C - 40) { t.x = trail.wide * C - 40; t.vx = 0; }
       } else if (t.person) {
         var h = hands[who]; dir = (held(h, 'right') ? 1 : 0) - (held(h, 'left') ? 1 : 0); jump = held(h, 'jump');
       } else {
@@ -784,7 +795,7 @@
       falls.push({ who: t.who, x: t.x, y: t.y, a: t.a, vx: -t.vx * 0.3 + rand(-60, 60), vy: -520, turn: rand(4, 7) * (Math.random() < 0.5 ? -1 : 1), face: t.face });
       for (i = 0; i < 16; i++) puff(t.x + rand(-30, 30), t.y + rand(-20, 20), i % 2 ? '#F3E6CB' : '#8FA3AB', 1.7);
     }
-    var y = Math.min(t.y - 60, 900);
+    var y = Math.min(t.y - 60, trail.tall * C - 180);
     if (by !== undefined && by !== null) pop(t.x, y, by === t.who ? 'Caught by their own ' + PIECES.on(trail, t.killer.kind).name.toLowerCase() + '!' : 'Trapped by ' + NAMES[by] + '!');
     else pop(t.x, y, NAMES[t.who] + ' is out');
   }
@@ -843,8 +854,9 @@
   // The whole trail with everything on it, whatever the screen shows.
   function photograph() {
     var c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 1200; c.height = 675;
-    var view = { x: 0, y: 0, s: 1200 / 1920, w: 1920, h: 1080 };
-    x.scale(view.s, view.s); DRAW.use(x); scene(view); DRAW.use(ctx);
+    var W = trail.wide * C, H = trail.tall * C, z = Math.min(1200 / W, 675 / H);
+    var view = { x: (W - 1200 / z) / 2, y: H - 675 / z, s: z, w: 1200 / z, h: 675 / z };
+    x.scale(view.s, view.s); x.translate(-view.x, -view.y); DRAW.use(x); scene(view); DRAW.use(ctx);
     return c;
   }
 
@@ -854,7 +866,7 @@
   function helpText() {
     function rows(list) { return '<table>' + list.map(function (r) { return '<tr><th scope="row">' + r[0] + '</th><td>' + r[1] + '</td></tr>'; }).join('') + '</table>'; }
     function key(k) { return '<kbd>' + k + '</kbd>'; }
-    var out = '<ol><li><b>Pick</b> a piece. Whoever’s behind goes first. You get ' + RULES.PICK + ' seconds.</li><li><b>Place</b> it on the trail, to help yourself or to trap the others. You get ' + RULES.PLACE + ' seconds.</li><li><b>Drive</b> to the flag within ' + RULES.LIMIT + ' seconds.</li></ol>' +
+    var out = '<ol><li><b>Pick</b> a piece. Whoever’s behind goes first. You get ' + RULES.PICK + ' seconds.</li><li><b>Place</b> it on the trail, to help yourself or to trap the others. You get ' + RULES.PLACE + ' seconds.</li><li><b>Drive</b> to the flag within ' + trail.limit + ' seconds.</li></ol>' +
       '<p>Pieces stay until someone blows them up. First to ' + RULES.TARGET + ' points wins.</p><h3>Points</h3>' +
       rows([['Reach the flag', '+3'], ['First there, or the only one', '+1'], ['Each rival your pieces wreck', '+1'], ['Everybody gets through', 'Nobody scores']]) + '<h3>Controls</h3>';
     var k = PADS[pad] || PADS.xbox;
@@ -917,7 +929,7 @@
       var h = touched();
       if (state !== 'place' || !h || paused) return;
       h.x += (e.clientX - drag.x) / cam.s / C * 1.15; h.y += (e.clientY - drag.y) / cam.s / C * 1.15; drag.x = e.clientX; drag.y = e.clientY;
-      var z = PIECES.size(h.kind, h.turn); h.x = clamp(h.x, 1, 47 - z.w); h.y = clamp(h.y, 2, 25 - z.h);
+      var z = PIECES.size(h.kind, h.turn); h.x = clamp(h.x, 1, trail.wide - 1 - z.w); h.y = clamp(h.y, 2, trail.tall - 2 - z.h);
       refit(h); return;
     }
     var m = e.pointerType === 'mouse' && mouseHand();
@@ -970,13 +982,13 @@
   // The first online screen, with a note if something went wrong.
   function online(note, code, back) {
     menu(back); state = 'lobby'; show('menu', false); show('online', true); show('choose', true); show('lobby', false);
-    $('online-title').textContent = !note ? 'Play online' : code ? 'Couldn’t join' : 'Something went wrong'; $('online-note').className = note ? 'wrong' : ''; if (code) $('code').value = code; $('online-note').textContent = note || 'Everyone plays on their own device. One person hosts and invites up to three friends.';
+    $('online-title').textContent = !note ? 'Play online' : code ? 'Couldn’t join' : 'Something went wrong'; $('online-note').className = note ? 'wrong' : ''; if (code) $('code').value = code; $('online-note').textContent = note || 'Everyone plays on their own device. One person hosts and invites up to seven friends.';
     if (rings()) $('host').focus();
   }
   function waiting(title, note) { $('online-title').textContent = title; $('online-note').textContent = note; show('choose', false); show('lobby', true); show('invite', false); show('crew', false); show('online-start', false); document.querySelector('#lobby .stage').hidden = true; }
   function hostGame(was) {
     online(); waiting('One moment', 'Setting up your game.');
-    net = { host: true, me: 0, seats: ['person', 'computer', 'computer', 'off'], ids: {}, keys: {}, back: {}, looks: trucks.map(function (l) { return l.slice(); }) }; // keys: whose seat it is, back: seats to give back next round
+    net = { host: true, me: 0, seats: NOBODY.slice(), ids: {}, keys: {}, back: {}, looks: trucks.map(function (l) { return l.slice(); }) }; // keys: whose seat it is, back: seats to give back next round
     if (favorite) relook(0, favorite[0], favorite[1]);
     NET.host({
       ready: function (code) { net.code = code; lobby(); }, lost: function (why) { online(WHY[why]); }, stale: function () { freshen(true); },
@@ -984,7 +996,7 @@
       allow: function (key) { return state === 'lobby' || !!g && seatOf(key) > 0; },
       joined: function (id, key) {
         var i = seatOf(key);
-        if (!i) for (i = 1; i < 4; i++) if (net.seats[i] !== 'person') break;
+        if (!i) for (i = 1; i < SEATS; i++) if (net.seats[i] !== 'person') break;
         net.seats[i] = 'person'; net.ids[i] = id; net.keys[i] = key; SOUND.pick();
         if (!g) { crew(); return; }
         net.back[i] = true;
@@ -1019,9 +1031,9 @@
     });
   }
   // The empty seat that belongs to whoever has this key, or 0.
-  function seatOf(key) { for (var i = 1; i < 4; i++) if (net.keys[i] === key && net.seats[i] !== 'person' && (!g || g.seats.indexOf(i) >= 0)) return i; return 0; }
+  function seatOf(key) { for (var i = 1; i < SEATS; i++) if (net.keys[i] === key && net.seats[i] !== 'person' && (!g || g.seats.indexOf(i) >= 0)) return i; return 0; }
   function seatBack(who) { delete net.back[who]; g.kinds[who] = 'person'; g.far[who] = true; NET.send({ t: 'back', who: who }); notice(''); }
-  function whose(id) { for (var i = 1; i < 4; i++) if (net.ids[i] === id) return i; return -1; }
+  function whose(id) { for (var i = 1; i < SEATS; i++) if (net.ids[i] === id) return i; return -1; }
 
   // Everyone waits here until the host starts. The host comes back here from the end screen.
   function lobby() {
@@ -1081,7 +1093,7 @@
       return;
     }
     if (m.t === 'soon') { net.seats = m.seats; net.me = m.you; waiting('You’re back in', 'You’ll get your truck back when the next round starts.'); return; }
-    if (m.t === 'begin') { net.seats = m.seats; if (m.you > 0) net.me = m.you; visit(num(m.trail, 0, TRAILS.length - 1)); start(m.seats); return; }
+    if (m.t === 'begin') { net.seats = m.seats; if (m.you > 0) net.me = m.you; visit(num(m.stage, 0, TRAILS.length - 1) | 0, num(m.size, 2, SEATS) | 0, /^\d{4}-\d\d-\d\d$/.test(m.date) ? m.date : null); start(m.seats); return; }
     if (!g) return;
     var h = g.hands && g.hands.filter(function (o) { return o.who === m.who; })[0], mine = g.hands && g.hands.filter(function (o) { return person(o.who); })[0];
     if (m.t === 'round') nextRound(m);
@@ -1103,7 +1115,7 @@
     }
   }
 
-  function moveGhost(h, m) { h.x = num(m.x, 0, 48); h.y = num(m.y, 0, 27); h.turn = m.turn ? 1 : 0; h.seen = true; refit(h); }
+  function moveGhost(h, m) { h.x = num(m.x, 0, trail.wide); h.y = num(m.y, 0, trail.tall); h.turn = m.turn ? 1 : 0; h.seen = true; refit(h); }
   // Let the others watch pieces being moved about.
   function showGhosts(dt) {
     g.ghosts = (g.ghosts || 0) - dt;
@@ -1147,11 +1159,11 @@
   function ended(m) {
     var t = g.trucks[seat(m.who)];
     if (!t || t.done || t.dead) return false;
-    if (m.done) { t.done = true; t.at = num(m.at, 1, 99); SOUND.finish(); pop(t.x, t.y - 60, NAMES[t.who] + ' made it!'); return true; }
+    if (m.done) { t.done = true; t.at = num(m.at, 1, 999); SOUND.finish(); pop(t.x, t.y - 60, NAMES[t.who] + ' made it!'); return true; }
     t.dead = ['fell', 'cactus', 'weed', 'rock', 'elk', 'mud', 'time', 'left'].indexOf(m.dead) < 0 ? 'fell' : m.dead;
     t.killer = g.pieces.filter(function (p) { return p.id === m.by; })[0] || null;
     if (t.dead === 'left') { t.shown = false; return true; }
-    t.x = num(m.x, 0, 1920); t.y = num(m.y, -500, 1200);
+    t.x = num(m.x, 0, trail.wide * C); t.y = num(m.y, -500, trail.tall * C + 200);
     if (t.dead === 'time') pop(t.x, t.y - 60, 'Out of time'); else wreck(t);
     return true;
   }
@@ -1181,31 +1193,39 @@
 
   function puff(x, y, color, size) { if (puffs.length < 160) puffs.push({ x: x, y: y, color: color, r: rand(4, 8) * size, up: rand(16, 46) * size, age: 0 }); }
   function dust(t, n) { for (var i = 0; i < n; i++) puff(t.x + rand(-30, 30), t.y + 28, '#F3E6CB', 1); }
-  function pop(x, y, text) { pops.push({ x: clamp(x, 130, 1790), y: Math.max(130, y), text: text, age: 0 }); }
+  function pop(x, y, text) { pops.push({ x: clamp(x, 130, trail.wide * C - 130), y: Math.max(130, y), text: text, age: 0 }); }
 
   function resize() { vw = window.innerWidth; vh = window.innerHeight; ratio = Math.min(2, window.devicePixelRatio || 1); canvas.width = vw * ratio; canvas.height = vh * ratio; cam = null; }
 
   // The whole trail if it fits at a readable size. Otherwise follow whoever is building or driving.
   function aimCamera(dt) {
-    var fit = Math.min(vw / 1920, vh / 1080), least = vh > vw ? 0.52 : 0.5, want = { s: fit }, foot = 0, spot = null;
+    var W = trail.wide * C, H = trail.tall * C;
+    var fit = Math.min(vw / W, vh / H), least = vh > vw ? 0.52 : 0.5, want = { s: fit }, foot = 0, spot = null;
     if (fingers() && (state === 'place' || state === 'ready' || state === 'drive')) foot = vh < 480 ? 62 : 116;
     if (fit < least && !shotAll) {
       if (state === 'place') { var h = active()[0] || g.hands.filter(function (p) { return !p.done; })[0]; if (h) { var z = PIECES.size(h.kind, h.turn); spot = [(h.x + z.w / 2) * C, (h.y + z.h / 2) * C, 0.5]; } }
       else if (g && g.now && (state === 'ready' || state === 'drive')) {
-        var list = g.now.map(function (w) { return g.trucks[seat(w)]; }), lead = list.filter(function (t) { return t.person; })[0] || running()[0] || list[0];
-        if (lead.dead && running()[0]) lead = running()[0];
-        spot = [clamp(lead.x, 0, 1920), Math.min(lead.y, 900), 0.36];
+        var list = g.now.map(function (w) { return g.trucks[seat(w)]; }), mine = list.filter(function (t) { return t.person && !t.dead && !t.done; });
+        var lead = mine[0] || list.filter(function (t) { return t.person && t.done; })[0] || running()[0] || list[0];
+        // Look further the way they're going.
+        spot = [clamp(lead.x, 0, W), Math.min(lead.y, H - 180), lead.way < 0 ? 0.64 : 0.36];
+        if (mine.length > 1) { // Sharing a screen: keep everyone in the picture, as close as that allows.
+          var xs = mine.map(function (t) { return t.x; }), ys = mine.map(function (t) { return Math.min(t.y, H - 180); });
+          var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+          least = clamp(Math.min(vw / (x1 - x0 + 520), vh / (y1 - y0 + 420)), fit, least);
+          spot = [(x0 + x1) / 2, (y0 + y1) / 2, 0.5];
+        }
       }
     }
     if (spot) {
       want.s = least;
       var w = vw / least, h2 = (vh - foot) / least;
-      want.x = clamp(spot[0] - w * spot[2], -60, Math.max(-60, 1980 - w));
-      want.y = h2 > 1080 ? 1080 - h2 : clamp(spot[1] - h2 * 0.55, -200, 1080 - h2);
-      if (vh > vw && h2 > 1080) want.y += (h2 - 1080) * 0.35;
+      want.x = w > W + 120 ? W / 2 - w / 2 : clamp(spot[0] - w * spot[2], -60, W + 60 - w);
+      want.y = h2 > H ? H - h2 : clamp(spot[1] - h2 * 0.55, -200, H - h2);
+      if (vh > vw && h2 > H) want.y += (h2 - H) * 0.35;
     } else {
-      want.x = 960 - vw / fit / 2;
-      want.y = vh / fit > 1300 ? 540 - vh / fit / 2 : 1080 - vh / fit;
+      want.x = W / 2 - vw / fit / 2;
+      want.y = vh / fit > H + 220 ? H / 2 - vh / fit / 2 : H - vh / fit;
     }
     if (!cam) cam = want;
     else {
@@ -1223,7 +1243,7 @@
     if (!live && state !== 'scores') t = clock;
     DRAW.backdrop(trail, view, clock); DRAW.ground(trail); DRAW.posts(trail, clock);
     if (!g) return;
-    if (state === 'place') DRAW.plot(view);
+    if (state === 'place') DRAW.plot(trail, view);
     if (live) DRAW.birds(g.world, t); // Behind their nests.
     g.pieces.forEach(function (p) {
       var bump = g.bumps && g.bumps[p.id] !== undefined && live ? t - g.bumps[p.id] : 9;
