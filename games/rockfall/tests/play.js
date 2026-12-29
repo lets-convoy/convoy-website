@@ -144,7 +144,7 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     check(await p.evaluate(n => ROCKFALL_GAME.state === 'over' && (n < 3 ? /^Next: / : / total$/).test(document.getElementById('again').textContent), n), 'area ' + n + ': Space skips it, and the next step is offered');
   }
   await p.click('#again'); await p.waitForTimeout(1100);
-  check(await p.evaluate(() => /all 3 mountains/.test(document.getElementById('note').textContent) && +localStorage.getItem('rockfall-area-home') > 0 && /^Next: Nosebleed/.test(document.getElementById('again').textContent)), 'area: the three add up, and the next pack follows');
+  check(await p.evaluate(() => /all 3 mountains/.test(document.getElementById('note').textContent) && +localStorage.getItem('rockfall-area-homeroads') > 0 && /^Next: Nosebleed/.test(document.getElementById('again').textContent)), 'area: the three add up, and the next pack follows');
   check(!errors.length, 'no errors ' + errors.join(' | '));
   await browser.close(); web.close(); console.log(bad ? bad + ' problems' : 'all ok'); process.exit(bad ? 1 : 0);
 })();
