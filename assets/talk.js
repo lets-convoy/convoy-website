@@ -253,7 +253,7 @@ window.CONVOY_TALK = function (o) {
   }
   function add(from, text) {
     lines.push({ who: name(from), text: text }); if (lines.length > 100) lines.shift();
-    if (!(open || docked) || view !== 'call') { unread++; if (from !== me && !docked) said(name(from) + ': ' + text); }
+    if (!(open || docked) || view !== 'call') { unread++; if (from !== me && !docked) said(name(from), text); }
     draw();
   }
   function type(text) {
@@ -297,12 +297,13 @@ window.CONVOY_TALK = function (o) {
   function back() { try { o.page().focus(); } catch (e) {} }
 
   var chip = button('talk-chip', '', o.box, function () { if (dragged) return; open = !open; view = 'call'; if (open) { unread = 0; said(); } draw(); if (!open) back(); }, 'Chat and voice');
-  // A new message pops up beside the button for a few seconds, without covering anything that can be pressed
-  var toast = make('p', 'talk-toast', '', o.box), toasting = 0; toast.hidden = true; toast.setAttribute('role', 'status');
-  function said(words) {
-    if (!toast) return;
-    clearTimeout(toasting); toast.hidden = !words; if (!words) return;
-    toast.textContent = words; toast.style.top = chip.style.top; toasting = setTimeout(function () { toast.hidden = true; }, 5000);
+  // While it's a bubble, new messages drift past over the page. They still count as unread until it's opened.
+  var stream = make('ol', 'talk-stream', '', o.box); stream.setAttribute('role', 'log');
+  function said(who, words) {
+    if (!who) { stream.textContent = ''; return; }
+    var li = make('li', '', '', stream); make('b', '', who, li); make('span', '', words, li);
+    while (stream.children.length > 4) stream.firstChild.remove();
+    setTimeout(function () { li.remove(); }, 8000);
   }
   var panel = make('section', 'talk-panel', '', o.box); panel.hidden = true;
   var head = make('header', '', '', panel), title = make('h2', '', '', head);
@@ -322,6 +323,8 @@ window.CONVOY_TALK = function (o) {
   var sendButton = make('button', 'talk-quiet', 'Send', form); sendButton.type = 'submit';
   sendButton.addEventListener('mousedown', function (e) { e.preventDefault(); }); // Or the keyboard shuts, and the button moves before the tap lands
   form.addEventListener('submit', function (e) { e.preventDefault(); type(box.value); box.value = ''; });
+  // A phone on its side has no room above its keyboard, so typing waits until it's upright (the styles choose which shows)
+  var turn = make('p', 'talk-turn', 'Turn your phone upright to type.', main);
   var bar = make('div', 'talk-bar', '', main);
   var joinButton = button('talk-main-button', 'Join voice', bar, speak);
   var mute = button('talk-quiet', '', bar, function () { muted = !muted; changed(); });
@@ -335,10 +338,13 @@ window.CONVOY_TALK = function (o) {
 
   // A phone's keyboard covers the page without resizing it, and scrolls the top away. While typing, the panel fits what's left.
   function fit() {
-    var seen = window.visualViewport; if (!seen || docked) return;
+    var seen = window.visualViewport; if (!seen) return;
     // Safari on a phone doesn't always admit the window is any shorter than the page, so on a touch screen typing is enough.
-    var covered = document.activeElement === box && (seen.height < innerHeight - 100 || window.matchMedia('(hover: none) and (pointer: coarse)').matches);
-    panel.style.top = covered ? seen.offsetTop + 4 + 'px' : ''; panel.style.bottom = covered ? 'auto' : ''; panel.style.height = covered ? seen.height - 8 + 'px' : '';
+    var covered = box.ownerDocument.activeElement === box && (seen.height < innerHeight - 100 || window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+    // Docked, the panel is in the page inside, which can't tell the keyboard is up. So it's placed from out here.
+    var frame = docked && box.ownerDocument.defaultView.frameElement, above = frame ? frame.getBoundingClientRect().top : 0;
+    panel.classList.toggle('typing', covered && !!frame);
+    panel.style.top = covered ? seen.offsetTop - above + 4 + 'px' : ''; panel.style.bottom = covered ? 'auto' : ''; panel.style.height = covered ? seen.height - 8 + 'px' : '';
     panel.classList.toggle('cramped', covered && seen.height < 320);
     if (covered) log.scrollTop = log.scrollHeight;
   }
@@ -357,25 +363,25 @@ window.CONVOY_TALK = function (o) {
   keys(window);
 
   // The chip can be dragged up and down either side, so it never has to cover a game's buttons.
-  var dragged = false, grab = null, spot = { right: false, y: 0.4 };
+  var dragged = false, grab = null, home = { right: true, y: 0.86 }, spot = home; // Where a thumb expects a bubble
   function seat() { var s = set.side || spot; chip.style.top = 'calc(' + Math.round(Math.max(0.02, Math.min(0.9, s.y)) * 100) + '%)'; o.box.classList.toggle('right', !!s.right); }
   // Until someone has put it somewhere, the button moves itself off any button or card the game shows under it.
   function dodge() {
     if (!group || set.side || open || grab) return;
     var d; try { d = o.page().document; } catch (e) { return; }
-    var busy = [].map.call(d.querySelectorAll('button, a[href], input, select'), function (el) {
+    var busy = [].map.call(d.querySelectorAll('button, a[href], input, select, #the-code'), function (el) {
       var r = el.getBoundingClientRect(); if (!r.width) return null;
       var top = d.elementFromPoint(Math.max(0, Math.min(innerWidth - 1, r.left + r.width / 2)), Math.max(0, Math.min(innerHeight - 1, r.top + r.height / 2)));
       return top && (top === el || el.contains(top)) ? r : null; // Hidden, or under a panel
     }).filter(Boolean);
+    if (d.getElementById('games')) { if (spot !== home) { spot = home; seat(); } return; } // The front page scrolls, so anywhere else would only be in the way of something
     function free(spot) {
       var x = spot.right ? innerWidth - 56 : 4, y = spot.y * innerHeight;
       return !busy.some(function (r) { return r.left < x + 52 && r.right > x && r.top < y + 52 && r.bottom > y; });
     }
-    if (free(spot)) return;
-    var next = null;
-    [0.4, 0.55, 0.25, 0.7, 0.15, 0.82, 0.08, 0.9].some(function (y) { return [false, true].some(function (right) { var s = { right: right, y: y }; if (free(s)) next = s; return !!next; }); });
-    if (next) { spot = next; seat(); }
+    var next = null; // Home again as soon as there's room there, and home too where everything can be pressed, like the front page
+    [home.y, 0.7, 0.55, 0.4, 0.25, 0.15, 0.08].some(function (y) { return [true, false].some(function (right) { var s = { right: right, y: y }; if (free(s)) next = s; return !!next; }); });
+    next = next || home; if (next.y !== spot.y || next.right !== spot.right) { spot = next; seat(); }
   }
   setInterval(dodge, 700);
   setInterval(function () { if (group && myName() !== told) { report(); draw(); } }, 1000); // They may have been given at the end of a game
@@ -413,7 +419,7 @@ window.CONVOY_TALK = function (o) {
       li.appendChild(r.id === me ? silent() ? icon('mic', 'off') : icon('mic') : r.muted ? icon('mic', 'off') : icon('mic'));
       make('span', '', name(r.id) + (r.id !== me && (!p || p.pc.connectionState !== 'connected') ? ', connecting' : ''), li);
     });
-    log.hidden = form.hidden = !inCall;
+    log.hidden = form.hidden = turn.hidden = !inCall;
     // Only when there's something new, so someone reading back isn't pulled to the bottom every time a voice starts.
     var last = lines[lines.length - 1];
     if (last !== drawn || !last) {
@@ -475,14 +481,18 @@ window.CONVOY_TALK = function (o) {
   function dock(slot) {
     var is = !!slot; if (is) slot.appendChild(panel); else o.box.appendChild(panel);
     if (is === docked) return;
-    docked = is; open = false; view = 'call'; drawn = null; panel.style.cssText = ''; panel.classList.remove('cramped');
+    docked = is; open = false; view = 'call'; drawn = null; panel.style.cssText = ''; panel.classList.remove('cramped', 'typing');
     if (is) { unread = 0; said(); }
     draw();
   }
   seat(); draw();
+  // Only a big screen has room to keep it beside the page. A phone gets the bubble everywhere.
+  var wide = window.matchMedia('(min-width: 1000px) and (min-height: 480px)'), inside = null;
+  function rehouse() { var slot = null; try { slot = wide.matches && inside && inside.document.getElementById('group-talk'); } catch (e) {} dock(slot || null); }
+  wide.addEventListener('change', rehouse);
   return { group: update, page: function (w) {
-    var slot = null;
-    try { keys(w); slot = w.document.getElementById('group-talk'); if (slot) w.addEventListener('pagehide', function () { dock(null); }); } catch (e) {}
-    held = false; gate(); dock(slot);
+    inside = w;
+    try { keys(w); w.addEventListener('pagehide', function () { if (inside === w) { inside = null; dock(null); } }); } catch (e) {}
+    held = false; gate(); rehouse();
   } };
 };

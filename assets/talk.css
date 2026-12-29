@@ -16,8 +16,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #22333F; }
 #talk .talk-chip.in { background: #A9672F; color: #FBF6EA; }
 #talk .talk-chip.news { animation: talk-nudge 0.7s ease 2; }
 @keyframes talk-nudge { 30% { scale: 1.18; } 60% { scale: 0.94; } }
-.talk-toast { position: fixed; z-index: 2; left: 66px; max-width: min(18rem, calc(100% - 80px)); margin: 0; padding: 8px 12px; box-sizing: border-box; background: #FBF6EA; border: 3px solid #22333F; border-radius: 14px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; pointer-events: none; animation: talk-in 0.3s ease backwards; }
-#talk.right .talk-toast { left: auto; right: 66px; }
+.talk-stream { position: fixed; z-index: 2; left: max(8px, env(safe-area-inset-left)); bottom: 26%; width: min(20rem, 78%); margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; pointer-events: none; }
+#talk.right .talk-stream { left: auto; right: max(8px, env(safe-area-inset-right)); align-items: flex-end; }
+.talk-stream li { max-width: 100%; box-sizing: border-box; padding: 5px 10px; border-radius: 12px; background: rgba(34, 51, 63, 0.72); color: #FBF6EA; overflow-wrap: anywhere; animation: talk-fly 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, talk-gone 1.2s ease 6.8s forwards; }
+.talk-stream b { margin-right: 6px; color: #E0A23A; }
+@keyframes talk-fly { from { opacity: 0; translate: 0 1rem; } }
+@keyframes talk-gone { to { opacity: 0; translate: 0 -0.5rem; } }
 #talk .talk-chip.talking { box-shadow: 0 0 0 4px #FBF6EA; }
 .talk-count, .talk-unread { position: absolute; bottom: -4px; right: -4px; min-width: 18px; height: 18px; border-radius: 9px; background: #22333F; color: #F3E6CB; font-size: 0.8rem; line-height: 18px; text-align: center; }
 .talk-unread { top: -4px; bottom: auto; background: #A3352A; }
@@ -64,11 +68,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #22333F; }
 .talk-log li:last-child { animation-name: talk-line; }
 @keyframes talk-in { from { opacity: 0; translate: 0 0.5rem; } }
 @keyframes talk-line { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { #talk .talk-chip.news, .talk-toast { animation: none; } .talk-panel { transition: none; } .talk-main, .talk-settings, .talk-people, .talk-say, .talk-log li:last-child { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #talk .talk-chip.news, .talk-stream li { animation: none; } .talk-panel { transition: none; } .talk-main, .talk-settings, .talk-people, .talk-say, .talk-log li:last-child { animation: none; } }
 
 /* Barely any room left above the keyboard: the messages and the box to type in come first */
 .talk-panel.cramped { gap: 4px; padding: 4px 6px; }
 .talk-panel.cramped header, .talk-panel.cramped .talk-name, .talk-panel.cramped .talk-people, .talk-panel.cramped .talk-bar, .talk-panel.cramped .talk-note { display: none !important; }
 
+.talk-turn { display: none; margin: 0; color: #3C5361; }
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) { .talk-say, .talk-name { display: none !important; } .talk-turn:not([hidden]) { display: block; } }
+
+/* On a phone, opening it fills the screen */
+@media (max-width: 999px), (max-height: 479px) { .talk-panel, #talk.right .talk-panel { left: 8px; right: 8px; width: auto; } }
+
 /* A short, wide screen: a phone on its side */
-@media (max-height: 420px) { .talk-panel { top: 4px; bottom: 4px; gap: 4px; padding: 6px; width: min(24rem, calc(100% - 64px)); } .talk-people { display: none; } }
+@media (max-height: 420px) { .talk-panel { top: 4px; bottom: 4px; gap: 4px; padding: 6px; } .talk-people { display: none; } }
