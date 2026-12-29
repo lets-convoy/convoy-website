@@ -9,7 +9,7 @@ window.CONVOY_TALK = function (o) {
   var HUB = 'letsconvoy-talk-', STORE = 'convoy-call', MOST = 8, LONGEST = 500;
   var group = null, admitted = {}, peer = null, hub = null, guests = {}, ids = {}, me = -1, roster = [], retry = 0, live = 0;
   var born = Math.random().toString(36).slice(2, 10), inCall = false, mic = null, muted = false, held = false, pairs = {}, lines = [], unread = 0;
-  var relay = [], said = '', talking = {}, quietAt = 0, view = 'call', open = false, note = '';
+  var relay = [], each = {}, talking = {}, quietAt = 0, view = 'call', open = false, note = '';
   var set = { mic: '', speaker: '', ptt: false, key: 'KeyY', noise: true, echo: true, volume: 1, direct: false, side: null };
   try { Object.assign(set, JSON.parse(localStorage.getItem(STORE)) || {}); } catch (e) {}
   function save() { try { localStorage.setItem(STORE, JSON.stringify(set)); } catch (e) {} }
@@ -186,7 +186,7 @@ window.CONVOY_TALK = function (o) {
   }
   var deaf = false; // The browser wants a tap before it plays anyone
   function hear(p) { p.audio.play().then(function () {}, function () { deaf = true; draw(); }); }
-  function loudness(p) { if (!p.audio) return; p.audio.volume = Math.max(0, Math.min(1, set.volume)); if (set.speaker && p.audio.setSinkId) p.audio.setSinkId(set.speaker).catch(function () {}); }
+  function loudness(p) { if (!p.audio) return; p.audio.volume = Math.max(0, Math.min(1, set.volume * (each[p.id] === undefined ? 1 : each[p.id]))); p.audio.muted = each[p.id] === 0; // iPhones ignore volume, but not this if (set.speaker && p.audio.setSinkId) p.audio.setSinkId(set.speaker).catch(function () {}); }
 
   function getMic() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('none'));
@@ -360,6 +360,10 @@ window.CONVOY_TALK = function (o) {
       if (window.HTMLMediaElement && HTMLMediaElement.prototype.setSinkId && of('audiooutput', 'Speaker').length > 1) select('Speaker', of('audiooutput', 'Speaker'), set.speaker, function (v) { set.speaker = v; Object.keys(pairs).forEach(function (id) { loudness(pairs[id]); }); });
       var volume = make('input'); volume.type = 'range'; volume.min = 0; volume.max = 100; volume.value = set.volume * 100;
       volume.addEventListener('input', function () { set.volume = volume.value / 100; save(); Object.keys(pairs).forEach(function (id) { loudness(pairs[id]); }); }); row('Call volume', volume);
+      roster.filter(function (r) { return r.on && r.id !== me; }).forEach(function (r) {
+        var one = make('input'); one.type = 'range'; one.min = 0; one.max = 100; one.value = (each[r.id] === undefined ? 1 : each[r.id]) * 100;
+        one.addEventListener('input', function () { each[r.id] = one.value / 100; if (pairs[r.id]) loudness(pairs[r.id]); }); row(name(r.id) + '’s volume', one);
+      });
       select('Talking', [['', 'Open mic'], ['1', 'Push to talk']], set.ptt ? '1' : '', function (v) { set.ptt = !!v; held = false; changed(); settings(); });
       if (set.ptt) { var key = make('button', 'talk-quiet', picking || set.key.replace(/^Key|^Digit/, '')); key.type = 'button'; row('Talk key', key);
         key.addEventListener('click', function () { key.textContent = 'Press a key'; key.addEventListener('keydown', function once(e) { e.preventDefault(); key.removeEventListener('keydown', once); if (e.code !== 'Escape') { set.key = e.code; save(); } settings(); }); }); }
