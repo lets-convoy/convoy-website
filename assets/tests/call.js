@@ -27,7 +27,7 @@ let bad = 0; const check = (ok, words) => { if (!ok) bad++; console.log((ok ? 'o
   async function connected(p, n, words) { let got; for (const end = Date.now() + 30000; Date.now() < end;) { got = await links(p); if (got.up === n) break; await wait(200); } check(got.up === n && got.relayed === n, words + ' (' + JSON.stringify(got) + ')'); return got; }
   const open = async p => { if (!await p.isVisible('.talk-panel')) await p.click('.talk-chip'); };
 
-  const host = await device('host'); await host.click('#host');
+  const host = await device('host'); await host.click('#together-open'); await host.click('#host');
   await until(host, () => location.pathname.endsWith('/') || location.pathname.endsWith('index.html'), 'hosting moves into the shell, at the same address');
   await until(host, () => !!document.getElementById('page') && !document.querySelector('#talk').hidden, 'with a call button');
   await until(host, () => /^[A-Z]{6}$/.test((document.getElementById('the-code') || {}).textContent), 'and a code', null, true); const code = await inner(host).innerText('#the-code');
