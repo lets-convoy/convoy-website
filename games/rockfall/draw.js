@@ -242,6 +242,7 @@ window.ROCKFALL_DRAW = (function () {
 
     function model(kind, paint, broke) { var k = kind + paint + (broke ? 'x' : ''); return cache[k] || (cache[k] = ride(kind, paint, broke)); }
     function h(x, z) { return SIM.height(g, x, z); }
+    var ROAD = 0.6; // meters the trail is laid above the ground
     var RUNOUT = 340; // meters of ground drawn below the land's bottom edge: the furthest a wreck slides is about 180
 
     // ---------- The mountain ----------
@@ -280,7 +281,7 @@ window.ROCKFALL_DRAW = (function () {
       var lines = SIM.routes(map).slice(0, -1), hide = { x: SIM.river(map, SIM.MAPS[map].secret[1]) + SIM.MAPS[map].secret[0], z: SIM.MAPS[map].secret[1] }, water = course(SIM.river), road = course(SIM.trail);
       lines.forEach(function (line) { [-0.9, 0.9].forEach(function (side) { strip(offset(line, side), 0.45, L.scar, 0.45); }); });
       strip(water, 6.5, L.bank, 1); strip(water, 4.6, L.water, 1.6);
-      strip(road, 3.6, L.road, 0.6);
+      strip(road, 3.6, L.road, ROAD);
       litter();
       // Trees stand in clumps, clear of the trail and the tracks
       var clear = []; lines.concat(road, water).forEach(function (line) { for (var d = 0; d < line.len; d += 9) clear.push(point(line, d)); });
@@ -561,7 +562,7 @@ window.ROCKFALL_DRAW = (function () {
         else things.push({ mesh: MODELS.thing(L.tree), at: M.pose(t.x, t.y - 0.2, t.z, i, 0, 0, t.size * 1.5) });
       });
       s.crew.forEach(function (c) {
-        var t = MODELS.truck(c.name), at = c.state === 'drive' ? sit(c, 1.5) : tumble(c.x, c.y, c.z, c.head, c.pitch, c.roll, 1.5, 1.2);
+        var t = MODELS.truck(c.name), at = c.state === 'drive' ? stance(c, t.wheels, 1.5) : tumble(c.x, c.y, c.z, c.head, c.pitch, c.roll, 1.5, 1.2);
         things.push({ mesh: t.body, at: at }); t.wheels.forEach(function (p) { things.push({ mesh: t.wheel, at: M.mul(at, M.pose(p[0], p[1], p[2], 0, 0, 0)) }); });
       });
       var ball = new Float32Array([spin[0], spin[1], spin[2], 0, spin[3], spin[4], spin[5], 0, spin[6], spin[7], spin[8], 0, b.x, b.y - 0.3, b.z, 1]);
@@ -585,6 +586,16 @@ window.ROCKFALL_DRAW = (function () {
       };
     }
 
+    // The three trucks stand on their own four tires, on the trail, which is laid on top of the ground
+    function stance(c, wheels, size) {
+      var f = [Math.sin(c.head), -Math.cos(c.head)], r = [Math.cos(c.head), Math.sin(c.head)], half = Math.abs(wheels[0][0]) * size, base = Math.abs(wheels[0][2]) * size;
+      var under = wheels.map(function (w) { var side = w[0] * size, along = -w[2] * size; return { y: h(c.x + r[0] * side + f[0] * along, c.z + r[1] * side + f[1] * along) + ROAD, side: side, along: along }; });
+      var y = 0, climb = 0, lean = 0, lift = 0;
+      under.forEach(function (u) { y += u.y / 4; climb += u.y * Math.sign(u.along) / 4 / base; lean += u.y * Math.sign(u.side) / 4 / half; });
+      // Over a crease one tire would dig in, so it rides up on that one
+      under.forEach(function (u) { lift = Math.max(lift, u.y - (y + climb * u.along + lean * u.side)); });
+      return M.pose(c.x, y + lift, c.z, c.head, Math.atan(climb), -Math.atan(lean), size);
+    }
     function aside(seconds) {
       var kept = { puffs: puffs, fallen: fallen, debris: debris, waves: waves, pile: pile, shake: shake, spin: spin, last: last };
       puffs = []; debris = []; waves = []; shake = 0; last = null; fallen = fallen.filter(function (f) { return f.age > seconds; }); // trees already down stay down

@@ -12,9 +12,9 @@
   var slot = 0, last = 0, owed = 0, floats = [], view = null, moment = null, overAt = 0, tipFor = 0, told = {}, fps = 60, sharp = 2, endIn = 0;
   // fly: the flyover, rt seconds into the run it's showing. marks: the numbered places to be
   var fly = null, marks = [];
-  // Slow motion on a group as it's first hit, if your boulder is there to be in it. shot: the one showing. queue: any hit while it was. cut: jump the view, don't swing it
-  var shot = null, queue = [], cut = false, SLOW = { pace: 0.22, time: 2.4, ease: 0.4 };
-  // A hit somewhere else is left to happen, then the game stops and plays it back: the camera flies over as time winds
+  // cut: jump the view, don't swing it
+  var cut = false;
+  // A hit you can't see is left to happen, then the game stops and plays it back: the camera flies over as time winds
   // back, it plays, and the camera flies home. In seconds: before and after the hit, how fast it plays, and how gently you're
   // given the game back. The flight takes longer the further it is, at speed meters a second, between quickest and slowest.
   // missed: hits still to show. replay: the one showing
@@ -66,6 +66,18 @@
     if (END) { if (SCORES) SCORES.take(a.run); END.show({ score: a.total, wrecked: wrecked, total: all, map: last, record: record, area: p.name }); }
   }
 
+  // With more than one playing, the round goes on down the pack from the mountain it started on, and each player's
+  // damage adds up. series: taking turns here. { sums: per player, before this mountain, next: the mountain that carries on }
+  var series = null;
+  function goesOn(id) { var p = packOf(id); return p >= 0 && PACKS[p].maps.indexOf(id) < PACKS[p].maps.length - 1; }
+  function where(id) { var p = packOf(id); return PACKS[p].name + ', mountain ' + (PACKS[p].maps.indexOf(id) + 1) + ' of ' + PACKS[p].maps.length + '.'; }
+  // The totals so far, best first, and what to call whoever's ahead
+  function standings(totals, names, on, began, id) {
+    var order = totals.map(function (v, n) { return n; }).sort(function (a, b) { return totals[b] - totals[a] || a - b; }), tie = order.length > 1 && totals[order[0]] === totals[order[1]], first = order[0];
+    var title = tie ? on ? 'All square' : 'A tie' : names(first) + (on ? (names(first) === 'You' ? ' lead' : ' leads') : (names(first) === 'You' ? ' win' : ' wins') + (began ? ' ' + PACKS[packOf(id)].name : ''));
+    return { order: order, title: title };
+  }
+
   // ---------- Today's Mountain ----------
 
   // real: the next roll on today's mountain is one of the counted ones. Practice until it's asked for, so a try is never used by accident
@@ -98,7 +110,7 @@
     $('maps').hidden = !o.maps; $('packs').hidden = !o.maps; $('players').hidden = !o.players; $('again').hidden = !o.again; if (o.again) text($('again'), o.again);
     $('together').hidden = !o.together; $('restart').hidden = !o.restart; $('leave').hidden = !o.leave; if (o.leave) text($('leave'), o.leave); $('games').hidden = !o.games; $('volume').hidden = !o.volume;
     kinds(); $('results').hidden = !o.results; $('share').hidden = !o.share; $('keys').hidden = !!o.share; document.querySelector('#panel .pad').hidden = !!o.share;
-    root.classList.toggle('menu', !!o.menu); $('hud').hidden = !!o.menu; $('pause').hidden = state !== 'playing'; $('touch').hidden = !(touch.matches && state === 'playing'); $('tip').hidden = true; if (state !== 'paused') unmark(); root.classList.remove('flying');
+    root.classList.toggle('menu', !!o.menu); $('hud').hidden = !!o.menu; $('pause').hidden = state !== 'playing'; $('touch').hidden = !(touch.matches && state === 'playing'); $('tip').hidden = true; if (state !== 'paused') unmark(); root.classList.remove('flying', 'recap');
   }
   function chosen() {
     var date = DAILY.dateOf(map), today = DAILY.today();
@@ -135,7 +147,7 @@
   function show(id) { if (!D) return; forget(); D.map(id); s = SIM.create(id); D.reset(); view = null; }
   function menu() {
     if (s && !s.over && state !== 'menu' && state !== 'lobby') stats('end', 'left');
-    state = 'menu'; net = null; dropArea(); turn = 0; results = []; if (END) END.drop(); show(map); chosen();
+    state = 'menu'; net = null; series = null; dropArea(); turn = 0; results = []; if (END) END.drop(); show(map); chosen();
     panel('Rockfall', intro(), { menu: true, maps: true, players: true, again: 'Roll', together: true, games: true });
     if (!D) { text($('note'), 'This game needs WebGL, which this browser doesn’t have or has turned off.'); $('again').hidden = $('together').hidden = true; }
   }
@@ -160,7 +172,7 @@
   }
 
   function begin(id) {
-    state = 'playing'; map = id; show(id); counted = 0; owed = 0; last = 0; moment = null; drag = null; aimed = null; told = {}; floats = []; shot = null; queue = []; $('floats').textContent = ''; pressed.go = false;
+    state = 'playing'; map = id; show(id); counted = 0; owed = 0; last = 0; moment = null; drag = null; aimed = null; told = {}; floats = []; $('floats').textContent = ''; pressed.go = false;
     $('room').hidden = true; panel('', '', {}); $('panel').hidden = true; $('pause').hidden = false; $('touch').hidden = !touch.matches;
     var players = net ? net.people : many;
     enter(id);
@@ -191,7 +203,7 @@
   }
   function mark(i, t, x, y, z, words) { var e = document.createElement('span'); e.className = 'mark'; e.textContent = words; e.hidden = true; $('floats').appendChild(e); marks.push({ e: e, i: i, t: t, x: x, y: y, z: z }); }
   // Afterwards, the same trip again: what was hit and what got away. then: what comes next
-  function recap(then) {
+  function recap(then, words) {
     state = 'recap'; unmark(); $('panel').hidden = true; $('pause').hidden = true; $('touch').hidden = true; $('yours').hidden = true; root.classList.add('flying', 'recap');
     var stops = [{ t: 0, x: 0, z: SIM.TOP - 40 }];
     s.groups.map(function (g, i) { return { g: g, i: i }; }).filter(function (q) { return !q.g.secret || s.found; }).sort(function (a, b) { return b.g.z - a.g.z; }).forEach(function (q) {
@@ -201,7 +213,7 @@
       stops.push({ t: t, x: q.g.x, z: q.g.z });
     });
     fly = { rt: 0, wait: 1.8, age: 0, stops: stops, end: stops[stops.length - 1].t, then: then };
-    say(money(s.score) + (touch.matches ? '. Tap to skip' : '. Space skips'), 99);
+    say((words || money(s.score)) + (touch.matches ? '. Tap to skip' : '. Space skips'), 99);
   }
   function recapped() { var then = fly.then; unmark(); root.classList.remove('flying', 'recap'); overAt = performance.now(); state = 'over'; then(); }
   function unmark() { marks.forEach(function (m) { m.e.remove(); }); marks = []; fly = null; }
@@ -227,6 +239,7 @@
   function start() {
     SOUND.wake(); fullScreen();
     if (state === 'lobby') { if (room.on === 'lobby' && room.hosting && room.ready()) room.count(startCrew); return; }
+    if (state === 'over' && net && net.more) { if (room.hosting) onward(); return; }
     if (state === 'over' && net) { if (packOf(net.map) >= 0) map = after(net.map); net = null; if (room.hosting) room.lobby(); else room.again(); return; }
     if (state === 'recap') return;
     if (state === 'over' && areaDone()) { total(); return; }
@@ -250,7 +263,7 @@
     if (record) { if (date) keep(date, { best: got.score }); else save('best2-' + map, got.score); }
     stats('end', 'won', { wrecked: Math.min(10, Math.floor(got.wrecked / s.total * 10)) * 10 }); SOUND.done(); SOUND.quiet(); release(); overAt = performance.now();
     var note = 'You caught ' + hits + ' of ' + s.crossings + ' groups and wrecked ' + got.wrecked + ' of ' + got.total + ' side by sides.' + (s.found ? ' You found their hidden camp.' : '');
-    if (net) { net.got = got; net.record = record; net.scores[net.me] = { score: got.score, wrecked: got.wrecked, done: true }; say('You got ' + money(got.score), 4); return; }
+    if (net) { net.got = got; net.record = record; net.scores[net.me] = { score: got.score, wrecked: got.wrecked, done: true }; return; }
     if (area && area.live === s) { area.live = null; area.scores.push(got.score); area.total += got.score; area.wrecked = (area.wrecked || 0) + got.wrecked; area.cars = (area.cars || 0) + got.total; }
     var on = packOf(map) >= 0 ? after(map) : null;
     // The next mountain is picked, ready to roll. Another can still be chosen from the list
@@ -258,12 +271,16 @@
     if (many > 1) {
       results[turn] = got; turn++;
       if (turn < many) return recap(function () { state = 'handover'; panel(money(got.score), note + ' Pass it to ' + NAMES[turn] + '.', { again: NAMES[turn] + '’s turn', leave: 'Menu' }); });
-      var order = results.map(function (r, i) { return i; }).sort(function (a, b) { return results[b].score - results[a].score; });
-      var tie = results[order[0]].score === results[order[1]].score, here = map;
+      var here = map, carried = series && series.next === here && series.sums.length === many ? series : null;
+      var totals = results.map(function (r, i) { return r.score + (carried ? carried.sums[i] : 0); }), more = goesOn(here), st = standings(totals, function (n) { return NAMES[n]; }, more, !!carried, here);
+      series = more ? { sums: totals, next: on } : null;
+      var these = results.map(function (r, i) { return NAMES[i] + ' ' + money(r.score); }).join(', ');
       recap(function () {
         next();
-        panel(tie ? 'A tie' : NAMES[order[0]] + ' wins', '', { results: true, again: on ? 'Next: ' + SIM.MAPS[on].name : 'Play again', leave: 'Menu', games: true, share: !!END }); list(order.map(function (i) { return { n: i, name: NAMES[i], score: results[i].score, done: true }; }));
-        if (END) END.show({ score: results[order[0]].score, wrecked: results[order[0]].wrecked, total: got.total, map: here, record: false });
+        panel(st.title, more || carried ? where(here) + ' On this one: ' + these + '.' : '', { results: true, again: on ? 'Next: ' + SIM.MAPS[on].name : 'Play again', leave: 'Menu', games: !more, share: !!END });
+        list(st.order.map(function (i) { return { n: i, name: NAMES[i], score: totals[i], done: true }; }));
+        var top = results.map(function (r, i) { return i; }).sort(function (a, b) { return results[b].score - results[a].score; })[0];
+        if (END) END.show({ score: results[top].score, wrecked: results[top].wrecked, total: got.total, map: here, record: false });
       });
     } else {
       var more = date ? left(date) : 0, tail = !date || date !== DAILY.today() ? '' : counted ? ' ' + runs(more) + ' today.' : more ? ' Practice, so it isn’t on the table.' : ' Just for fun, so it isn’t on the table.', here = map, going = area;
@@ -293,19 +310,28 @@
   function who(n) { return n === net.me ? 'You' : NAMES[n]; }
   function everyone() { return net.scores.map(function (p, n) { return { n: n, name: who(n), score: p.score, done: p.done }; }).sort(function (a, b) { return b.score - a.score || a.n - b.n; }); }
   function fresh(run, me, people, id) {
-    var o = { run: run, me: me, people: people, map: id, turn: 0, show: 0, log: [], logs: [], scores: [], send: 0, heard: {}, n: 0, at: 0, last: 0, lean: 0, aim: null, ended: false, told: false, wait: 0, stall: 0, after: 0, seen: 0, got: null, record: false };
-    for (var n = 0; n < people; n++) { o.logs.push({ log: [], n: 0 }); o.scores.push({ score: 0, wrecked: 0, done: false }); o.heard[n] = 0; }
+    var o = { run: run, me: me, people: people, map: id, turn: 0, show: 0, log: [], logs: [], scores: [], send: 0, heard: {}, n: 0, at: 0, last: 0, lean: 0, aim: null, ended: false, told: false, wait: 0, stall: 0, after: 0, seen: 0, got: null, record: false, sums: [], totals: null, more: false };
+    for (var n = 0; n < people; n++) { o.logs.push({ log: [], n: 0 }); o.scores.push({ score: 0, wrecked: 0, done: false }); o.heard[n] = 0; o.sums.push(0); }
     return o;
   }
   function table() {
-    var rows = everyone();
-    net.told = true; played = net.run; state = 'over'; release(); SOUND.quiet(); overAt = performance.now();
-    if (net.me === 0 || room.on === 'playing') room.over();
+    var here = net.map, more = goesOn(here), began = net.sums.some(function (v) { return v > 0; });
+    var totals = net.scores.map(function (p, n) { return net.sums[n] + p.score; }), st = standings(totals, who, more, began, here);
+    net.told = true; net.totals = totals; net.more = more; played = net.run; state = 'over'; release(); SOUND.quiet(); overAt = performance.now();
+    // Between mountains everyone stays in the round, and the host's next one starts it again
+    if (!more && (net.me === 0 || room.on === 'playing')) room.over();
     var got = net.got || { score: net.scores[net.me].score, wrecked: net.scores[net.me].wrecked, total: s.total };
-    if (END) END.show({ score: got.score, wrecked: got.wrecked, total: got.total, map: map, record: net.record });
-    var title = rows.length > 1 && rows[0].score === rows[1].score ? 'A tie' : rows[0].n === net.me ? 'You win' : rows[0].name + ' wins';
-    panel(title, room.hosting ? '' : 'The host picks the next mountain.', { results: true, again: 'Back to the crew', leave: 'Leave game', share: !!END });
-    list(rows);
+    if (END) END.show({ score: got.score, wrecked: got.wrecked, total: got.total, map: here, record: net.record });
+    var note = more || began ? where(here) + ' On this one: ' + net.scores.map(function (p, n) { return who(n) + ' ' + money(p.score); }).join(', ') + '.' : '';
+    if (!room.hosting) note += more ? ' The host starts the next one.' : ' The host picks the next mountain.';
+    panel(st.title, note.trim(), { results: true, again: more ? room.hosting ? 'Next: ' + SIM.MAPS[after(here)].name : '' : 'Back to the crew', leave: 'Leave game', share: !!END });
+    list(st.order.map(function (n) { return { n: n, name: who(n), score: totals[n], done: true }; }));
+  }
+  // The next mountain of the pack, with the same people in the same places
+  function onward() {
+    var o = fresh(++room.run, 0, net.people, after(net.map)); o.sums = net.totals;
+    for (var n = 1; n < o.people; n++) if (room.players[n] && room.players[n].gone) o.scores[n].done = true;
+    net = o; begin(o.map);
   }
   function startCrew() {
     var players = room.start(); net = fresh(room.run, 0, players.length, map);
@@ -314,7 +340,7 @@
   // The mountain again, fresh, for the next one up
   function follow(k) {
     net.show = k; net.n = 0; net.at = 0; net.last = 0; net.lean = 0; net.aim = null; net.ended = false; net.wait = 0; net.log = [];
-    show(net.map); owed = 0; moment = null; drag = null; aimed = null; shot = null; queue = []; floats = []; $('floats').textContent = ''; pressed.go = false; release(); told = {};
+    show(net.map); owed = 0; moment = null; drag = null; aimed = null; floats = []; $('floats').textContent = ''; pressed.go = false; release(); told = {};
     state = 'playing'; $('panel').hidden = true; $('pause').hidden = false; $('touch').hidden = !touch.matches;
     text($('who'), rolling()); if (mine() && END) record();
     say(!mine() ? NAMES[k] + '’s turn. Watch' : touch.matches ? 'Your turn! Aim, then Let go' : 'Your turn! Aim, then press Space', 5);
@@ -357,7 +383,7 @@
         if (p.done && (net.after += 0.1) > 4) { net.turn++; net.after = 0; net.stall = 0; net.seen = 0; }
       }
       var of = Math.min(net.turn, net.people - 1);
-      for (var k = 1; k < net.people; k++) room.tell(k, { t: 'all', run: room.run, you: k, map: net.map, people: net.people, turn: net.turn, of: of, n: net.logs[of].n, log: net.logs[of].log, scores: net.scores });
+      for (var k = 1; k < net.people; k++) room.tell(k, { t: 'all', run: room.run, you: k, map: net.map, people: net.people, turn: net.turn, of: of, sums: net.sums, n: net.logs[of].n, log: net.logs[of].log, scores: net.scores });
     } else if (s) {
       var up2 = mine() ? net.show : -1;
       room.send({ t: 'me', run: net.run, turn: up2, n: net.n, log: up2 < 0 ? [] : net.log, score: s.score, wrecked: s.wrecked, done: net.ended });
@@ -380,6 +406,7 @@
     if (!net || net.run !== m.run) { // The first news of a round starts it, so there's no one message to miss
       var you = Math.floor(m.you); if (you >= people) return;
       room.run = m.run; room.playing(you); net = fresh(m.run, you, people, m.map);
+      if (Array.isArray(m.sums)) net.sums = net.sums.map(function (v, k) { return num(m.sums[k], 0, 2e8) || 0; });
       SOUND.wake(); begin(m.map);
     }
     net.turn = Math.max(net.turn, up);
@@ -392,10 +419,12 @@
 
   // The boulder on screen has stopped
   function stopped() {
-    shot = null; queue = []; forget();
+    forget();
     if (!net) return finish();
     net.ended = true;
-    if (mine()) finish(); else say(NAMES[net.show] + ' got ' + money(s.score), 4);
+    if (mine()) finish();
+    // Everyone flies over what that turn did, then it's on to the next
+    recap(function () { state = 'playing'; $('panel').hidden = true; $('pause').hidden = false; $('touch').hidden = !touch.matches; owed = 0; }, (mine() ? 'You' : NAMES[net.show]) + ' got ' + money(s.score));
   }
 
   function steer() {
@@ -408,26 +437,25 @@
     if (state === 'preview') { if (fly.age > 0.4) ready(); return; }
     if (state === 'recap') { if (fly.age > 0.9) recapped(); return; }
     if (state === 'playing' && replay) { if (replay.age > 0.4 && replay.phase !== 'home') home(REPLAY.skip); return; }
-    if (state === 'playing' && shot) { if (shot.age > 0.4) unshot(); return; }
     if (state !== 'playing' || !s || s.phase !== 'aim' || !mine()) return;
     pressed.go = true;
   }
-  // The close up is of the hit. Further off than this and your boulder is out of the picture, so it gets a replay instead
-  function far(g) { return Math.hypot(s.ball.x - g.x, s.ball.z - g.z) > 22; }
-  function unshot() {
-    shot = queue.shift() || null; cut = true; $('tip').hidden = true;
-    while (shot && far(shot)) { missed.push(shot); shot = queue.shift() || null; }
+  // A group you can see being hit needs no telling: it's in the picture, and near enough to make out. Only the rest are
+  // played back
+  var SEEN = 130; // meters from your boulder
+  function seen(e) {
+    var p = view && view.spot(e.x, e.y + 1, e.z);
+    return !!p && p[0] > 0 && p[0] < root.clientWidth && p[1] > 0 && p[1] < root.clientHeight && Math.hypot(s.ball.x - e.x, s.ball.z - e.z) < SEEN;
   }
   function watch(e, words) {
     // With your boulder done, the camera is already going to see it
-    if (s.ball.state !== 'roll' || s.ball.z <= SIM.BOTTOM + 15) return;
-    var next = { x: e.x, y: e.y, z: e.z, age: 0, words: words, step: tape.n };
-    if (far(next)) missed.push(next); else if (shot) queue.push(next); else { shot = next; cut = true; }
+    if (s.ball.state !== 'roll' || s.ball.z <= SIM.BOTTOM + 15 || seen(e)) return;
+    missed.push({ x: e.x, y: e.y, z: e.z, age: 0, words: words, step: tape.n });
   }
   // Once the crash has had time to happen, the game stops where it is and shows it
   function rewind() {
     var m = missed[0];
-    if (replay || shot || !m || tape.n - m.step < REPLAY.after / SIM.DT && !s.over) return;
+    if (replay || !m || tape.n - m.step < REPLAY.after / SIM.DT && !s.over) return;
     missed.shift();
     var from = Math.max(0, m.step - Math.round(REPLAY.before / SIM.DT)), to = Math.min(tape.n - 1, m.step + Math.round(REPLAY.after / SIM.DT));
     var far = Math.hypot(m.x - s.ball.x, m.z - s.ball.z), flight = still.matches ? 0 : Math.max(REPLAY.quickest, Math.min(REPLAY.slowest, far / REPLAY.speed));
@@ -464,13 +492,11 @@
     else if (e.type === 'crack') SOUND.thud(9);
     else if (e.type === 'crunch') SOUND.thud(16);
   }
-  // How fast the game runs: slow during a shot, easing back to normal at the end of it, and just after a replay
+  // How fast the game runs: it eases back to normal just after a replay
   function pace(dt) {
-    if (!shot && back > 0) { back = Math.max(0, back - dt); return 1 - 0.7 * back / REPLAY.back; }
-    if (!shot) return 1;
-    shot.age += dt;
-    if (shot.age >= SLOW.time) { unshot(); return 1; }
-    return SLOW.pace + (1 - SLOW.pace) * Math.max(0, 1 - (SLOW.time - shot.age) / SLOW.ease);
+    if (back <= 0) return 1;
+    back = Math.max(0, back - dt);
+    return 1 - 0.7 * back / REPLAY.back;
   }
   function say(words, time) { var t = $('tip'); t.textContent = words; t.hidden = false; tipFor = time; }
   function once(key, words) { if (!told[key] && mine()) { told[key] = 1; say(words, 4.5); } }
@@ -519,9 +545,9 @@
     if (!s) return;
     text($('score'), money(s.score)); text($('count'), s.wrecked + ' of ' + s.total + ' wrecked');
     root.classList.toggle('rolling', s.phase !== 'aim'); root.classList.toggle('watching', !!net && !mine());
-    if (mine() && s.phase === 'roll' && !shot && s.ball.state === 'roll') once('steer', touch.matches ? 'Now steer it with the arrows' : 'Now steer it with A and D');
+    if (mine() && s.phase === 'roll' && s.ball.state === 'roll') once('steer', touch.matches ? 'Now steer it with the arrows' : 'Now steer it with A and D');
     var others = $('others'); others.hidden = !net || state !== 'playing';
-    if (net && !others.hidden) { var rows = everyone().filter(function (r) { return r.n !== net.me; }); while (others.children.length > rows.length) others.lastChild.remove(); rows.forEach(function (r, i) { var li = others.children[i]; if (!li) { li = others.appendChild(document.createElement('li')); li.appendChild(document.createElement('i')); li.appendChild(document.createTextNode('')); } li.firstChild.style.background = COLORS[r.n]; text(li.lastChild, r.name + ' ' + money(r.score)); }); }
+    if (net && !others.hidden) { var rows = everyone(); while (others.children.length > rows.length) others.lastChild.remove(); rows.forEach(function (r, i) { var li = others.children[i]; if (!li) { li = others.appendChild(document.createElement('li')); li.appendChild(document.createElement('i')); li.appendChild(document.createTextNode('')); } li.firstChild.style.background = COLORS[r.n]; text(li.lastChild, r.name + ' ' + money(r.score)); }); }
   }
   // The mountain from above, downhill at the top, following the boulder down
   var SPAN = { x: 130, z: 450 }, backing = {};
@@ -569,14 +595,14 @@
     else if (state === 'playing') {
       if (mine()) {
         // A go that ends with a crash still to show waits for it
-        if (!net || !net.ended) { for (owed += dt * scale; owed >= SIM.DT && !s.over; owed -= SIM.DT) step(); if (s.over && !missed.length && !shot) stopped(); }
+        if (!net || !net.ended) { for (owed += dt * scale; owed >= SIM.DT && !s.over; owed -= SIM.DT) step(); if (s.over && !missed.length) stopped(); }
       } else {
         // Play what's come in. Far behind, say after the page was hidden, skip to nearly now; a little behind, hurry
         var theirs = net.logs[net.show], behind = theirs.n - net.n;
-        if (behind > 600) { while (net.n < theirs.n - 60 && !s.over) step(); shot = null; queue = []; missed = []; floats.forEach(function (f) { f.e.remove(); }); floats = []; cut = true; behind = theirs.n - net.n; }
+        if (behind > 600) { while (net.n < theirs.n - 60 && !s.over) step(); missed = []; floats.forEach(function (f) { f.e.remove(); }); floats = []; cut = true; behind = theirs.n - net.n; }
         for (owed += dt * scale * (behind > 90 ? 2 : 1); owed >= SIM.DT && net.n < theirs.n && !s.over; owed -= SIM.DT) step();
         if (net.n >= theirs.n) owed = 0;
-        if (s.over && !net.ended && !missed.length && !shot) stopped();
+        if (s.over && !net.ended && !missed.length) stopped();
       }
     } else if (state === 'menu' || state === 'lobby') {
       // The traffic goes about behind the menu
@@ -591,9 +617,9 @@
     // Draw fewer pixels if a device can't keep up
     fps += (1 / Math.max(0.001, dt) - fps) * 0.05; if (++frames > 60 && fps < 45 && sharp > 0.75) { sharp = Math.max(0.75, Math.min(sharp, window.devicePixelRatio || 1) - 0.35); frames = 0; }
     var ghosts = [];
-    view = D.draw(seen, { watch: state === 'menu' || state === 'lobby', w: w, h: h, ratio: Math.min(sharp, window.devicePixelRatio || 1), dt: moving ? dt : 0.0001, ghosts: ghosts, fly: fly ? over() : null, shot: state === 'playing' || state === 'paused' ? replay || shot : null, cut: cut });
+    view = D.draw(seen, { watch: state === 'menu' || state === 'lobby', w: w, h: h, ratio: Math.min(sharp, window.devicePixelRatio || 1), dt: moving ? dt : 0.0001, ghosts: ghosts, fly: fly ? over() : null, shot: state === 'playing' || state === 'paused' ? replay : null, cut: cut });
     cut = false; if (replay && replay.done) replayed();
-    root.classList.toggle('slow', !!shot && !replay && state === 'playing'); root.classList.toggle('replaying', !!replay);
+    root.classList.toggle('replaying', !!replay);
     $('replay').hidden = !replay || state !== 'playing';
     // The numbers in the flyover, and again while you aim
     marks.forEach(function (m) { var p = view.spot(m.x, m.y, m.z), on = (state === 'preview' || state === 'recap' ? fly.wait > 0 || m.t > fly.rt - 0.6 && m.t < fly.rt + 2.5 : state === 'playing' && s.phase === 'aim' && !s.groups[m.i].hit) && p && p[0] > 0 && p[0] < w && p[1] > 0 && p[1] < h; m.e.hidden = !on; if (on) m.e.style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px) translate(-50%,-100%)'; });
@@ -680,7 +706,7 @@
   var asked = /[?&]day=(\d{4}-\d\d-\d\d)/.exec(location.search);
   if (asked && DAILY.real(asked[1])) map = toDay(asked[1]);
   if (window.CONVOY_ROOM) room = window.CONVOY_ROOM({
-    game: 'rockfall', name: 'Rockfall', version: 13, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
+    game: 'rockfall', name: 'Rockfall', version: 14, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
     show: function (v) { if (v.part === 'lobby' || v.part === 'choose' || v.title) { if (state === 'preview' || state === 'playing' || state === 'paused') stats('end', 'left'); if (!room.hosting || v.part === 'lobby') net = null; lobby(v); } },
     message: hear, took: function (n) { if (net && net.scores[n]) { if (n > net.turn) net.scores[n].done = false; net.heard[n] = 0; } }, left: gone, away: function () {},
     hostAway: function () { say('The host’s page is in the background', 4); },
@@ -694,8 +720,8 @@
     press: function (button) { SOUND.wake(); if (state === 'playing' || state === 'preview' || state === 'recap') { if (button === 0 || button === 7) act(); if (button === 9) pause(); return true; } if (button === 9 && state === 'paused') { resume(); return true; } return false; }
   });
   window.addEventListener('pointerdown', function () { SOUND.wake(); }, { once: true });
-  // step skips the close ups and replays
-  window.ROCKFALL_GAME = { get state() { return state; }, get sim() { return s; }, get net() { return net; }, get results() { return results; }, get replay() { return replay; }, act: act, skip: function () { if (state === 'recap') recapped(); }, step: function (n) { ready(); if (net && (!mine() || net.ended)) return; while (n-- && s && !s.over) { step(); shot = null; queue = []; missed = []; } if (state === 'playing' && s.over) stopped(); } };
+  // step skips the replays
+  window.ROCKFALL_GAME = { get state() { return state; }, get sim() { return s; }, get net() { return net; }, get results() { return results; }, get replay() { return replay; }, act: act, skip: function () { if (state === 'recap') recapped(); }, step: function (n) { ready(); if (net && (!mine() || net.ended)) return; while (n-- && s && !s.over) { step(); missed = []; } if (state === 'playing' && s.over) stopped(); } };
 
   menu(); requestAnimationFrame(frame); if (room) room.enter();
 })();
