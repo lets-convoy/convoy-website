@@ -34,12 +34,12 @@ window.HOT_TOWN = (function () {
       var s = road.finish + FROM + row * 5, i = row * Math.ceil(rest.length / 2), lots = 0;
       for (;; i++, lots++) {
         var m = rest[i % rest.length], b = around(m), wide = b.x1 - b.x0; if (s + wide > road.len - 6) break;
-        put(m, s + (side < 0 ? -b.x0 : b.x1), side * (w + WALK + b.z1), -side * Math.PI / 2); s += wide;
+        put(m, s + (side < 0 ? -b.x0 : b.x1), side * (w + WALK + b.z1), side * Math.PI / 2); s += wide;
         // Between two houses: something somebody left there
-        var bit = ['picket', 'woodpile', 'railfence', 'trailer', 'picket', 'pump'][(lots * 2 + row) % 6], fence = /picket|fence/.test(bit); street(bit, s + GAP / 2, side * (w + (fence ? 4 : 6)), -side * Math.PI / 2, 1); s += GAP;
+        var bit = ['picket', 'woodpile', 'railfence', 'trailer', 'picket', 'pump'][(lots * 2 + row) % 6], fence = /picket|fence/.test(bit); street(bit, s + GAP / 2, side * (w + (fence ? 4 : 6)), side * Math.PI / 2, 1); s += GAP;
       }
-      for (s = road.finish + 14 + row * 12; s < road.len - 4; s += 24) street('streetlamp', s, side * (w + 1.9), -side * Math.PI / 2);
-      street('bench', road.finish + 44 + row * 20, side * (w + 2.2), -side * Math.PI / 2); street('mailbox', road.finish + 30 + row * 38, side * (w + 1.7), -side * Math.PI / 2);
+      for (s = road.finish + 14 + row * 12; s < road.len - 4; s += 24) street('streetlamp', s, side * (w + 1.9), side * Math.PI / 2);
+      street('bench', road.finish + 44 + row * 20, side * (w + 2.2), side * Math.PI / 2); street('mailbox', road.finish + 30 + row * 38, side * (w + 1.7), side * Math.PI / 2);
     });
     var span = Math.max(1, (w + 1.8) / 7); street('villagearch', road.finish + 11, 0, 0, span); [34, 82, 130].forEach(function (s, i) { street(o.night || i === 1 ? 'stringlights' : 'bunting', road.finish + s, 0, 0, span); });
     return out;
