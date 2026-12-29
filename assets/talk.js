@@ -7,7 +7,7 @@
 window.CONVOY_TALK = function (o) {
   'use strict';
   var HUB = 'letsconvoy-talk-', STORE = 'convoy-call', MOST = 8, LONGEST = 500;
-  var group = null, admitted = {}, peer = null, hub = null, guests = {}, ids = {}, me = -1, roster = [], retry = 0, live = 0;
+  var group = null, admitted = {}, places = {}, peer = null, hub = null, guests = {}, ids = {}, me = -1, roster = [], retry = 0, live = 0;
   var born = Math.random().toString(36).slice(2, 10), inCall = false, mic = null, muted = false, held = false, pairs = {}, lines = [], unread = 0;
   var relay = [], each = {}, talking = {}, quietAt = 0, view = 'call', open = false, note = '';
   var set = { mic: '', speaker: '', ptt: false, key: 'KeyY', noise: true, echo: true, volume: 1, direct: false, side: null };
@@ -26,10 +26,10 @@ window.CONVOY_TALK = function (o) {
       g.keys.forEach(function (k) { admitted[k] = true; }); // A friend is briefly missing while their page changes, so nobody is forgotten.
       Object.keys(guests).forEach(function (id) { if (g.barred.indexOf(guests[id].key) >= 0) dismiss(guests[id], 'removed'); });
     }
-    if (fresh) { connect(); draw(); }
+    if (fresh) { connect(); draw(); } else publish(); // The group list may have numbered people differently
   }
   function end(why) {
-    live++; clearTimeout(retry); leave(); trouble = ''; full = false; misses = 0; group = null; admitted = {}; ids = {}; roster = []; me = -1; note = why || '';
+    live++; clearTimeout(retry); leave(); trouble = ''; full = false; misses = 0; group = null; admitted = {}; places = {}; ids = {}; roster = []; me = -1; note = why || '';
     Object.keys(guests).forEach(function (id) { dismiss(guests[id], 'ended'); });
     var old = peer; peer = hub = null; guests = {}; if (old) setTimeout(function () { old.destroy(); }, 500);
     open = false; draw();
@@ -98,10 +98,13 @@ window.CONVOY_TALK = function (o) {
   function mine() { return { id: me, born: born, on: inCall, muted: silent(), direct: set.direct }; }
   function publish() {
     if (!group || !group.host || me !== 0) return;
-    roster = [mine()].concat(Object.keys(guests).map(function (id) { var g = guests[id]; return { id: g.id, born: g.born, on: g.on, muted: g.muted, direct: g.direct }; }));
+    roster = [mine()].concat(Object.keys(guests).map(function (id) { var g = guests[id]; place(g.key); return Object.assign({}, places[g.key], { id: g.id, born: g.born, on: g.on, muted: g.muted, direct: g.direct }); }));
     Object.keys(guests).forEach(function (id) { send(guests[id].c, { t: 'roster', list: roster }); });
     settle(); draw();
   }
+
+  // The number the group's own list gives them. Kept while they're between pages.
+  function place(key) { var order = group.order || [], i = order.indexOf(key); if (i >= 0) places[key] = { n: i + 1, many: order.length > 1 }; }
 
   // A guest's end. Calls already made carry on if the hub goes quiet, such as while the host is in another app.
   function dial() {
@@ -234,7 +237,7 @@ window.CONVOY_TALK = function (o) {
     draw();
   }
   function add(from, text) {
-    lines.push({ from: from, text: text }); if (lines.length > 100) lines.shift();
+    lines.push({ who: name(from), text: text }); if (lines.length > 100) lines.shift();
     if (!open || view !== 'call') unread++;
     draw();
   }
@@ -286,7 +289,8 @@ window.CONVOY_TALK = function (o) {
   var main = make('div', 'talk-main', '', panel), people = make('ul', 'talk-people', '', main), log = make('ol', 'talk-log', '', main);
   log.setAttribute('aria-live', 'polite');
   var form = make('form', 'talk-say', '', main), box = make('input', '', '', form); box.maxLength = LONGEST; box.placeholder = 'Say something'; box.setAttribute('aria-label', 'Message'); box.enterKeyHint = 'send';
-  make('button', 'talk-quiet', 'Send', form).type = 'submit';
+  var sendButton = make('button', 'talk-quiet', 'Send', form); sendButton.type = 'submit';
+  sendButton.addEventListener('mousedown', function (e) { e.preventDefault(); }); // Or the keyboard shuts, and the button moves before the tap lands
   form.addEventListener('submit', function (e) { e.preventDefault(); type(box.value); box.value = ''; });
   var bar = make('div', 'talk-bar', '', main);
   var joinButton = button('talk-main-button', 'Join call', bar, function () { join(false); });
@@ -299,6 +303,17 @@ window.CONVOY_TALK = function (o) {
   function press(is) { if (held === is) return; held = is; changed(); }
   hold.addEventListener('pointerdown', function (e) { e.preventDefault(); try { hold.setPointerCapture(e.pointerId); } catch (x) {} press(true); });
   ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(function (n) { hold.addEventListener(n, function () { press(false); }); });
+
+  // A phone's keyboard covers the page without resizing it, and scrolls the top away. While typing, the panel fits what's left.
+  function fit() {
+    var seen = window.visualViewport; if (!seen) return;
+    var covered = document.activeElement === box && seen.height < innerHeight - 100;
+    panel.style.top = covered ? seen.offsetTop + 4 + 'px' : ''; panel.style.bottom = covered ? 'auto' : ''; panel.style.height = covered ? seen.height - 8 + 'px' : '';
+    panel.classList.toggle('cramped', covered && seen.height < 320);
+    if (covered) log.scrollTop = log.scrollHeight;
+  }
+  if (window.visualViewport) ['resize', 'scroll'].forEach(function (n) { window.visualViewport.addEventListener(n, fit); });
+  box.addEventListener('focus', fit); box.addEventListener('blur', function () { setTimeout(fit, 0); });
 
   // The talk key works while you're playing too, so it listens to the page inside as well.
   function keys(w) {
@@ -336,7 +351,10 @@ window.CONVOY_TALK = function (o) {
   chip.addEventListener('pointercancel', function () { grab = null; });
 
   var drawn;
-  function name(id) { return id === me ? 'You' : id === 0 ? 'Host' : 'Friend ' + id; }
+  function name(id) {
+    if (id === me) return 'You'; if (id === 0) return 'Host';
+    var r = member(id); return r && r.n ? 'Friend' + (r.many ? ' ' + (r.n | 0) : '') : 'Friend ' + id;
+  }
   function draw() {
     o.box.hidden = !group;
     if (!group) return;
@@ -363,7 +381,7 @@ window.CONVOY_TALK = function (o) {
     var last = lines[lines.length - 1];
     if (last !== drawn || !last) {
       drawn = last; log.textContent = '';
-      lines.forEach(function (l) { var li = make('li', '', '', log); make('b', '', name(l.from), li); make('span', '', l.text, li); });
+      lines.forEach(function (l) { var li = make('li', '', '', log); make('b', '', l.who, li); make('span', '', l.text, li); });
       log.scrollTop = log.scrollHeight;
     }
     joinButton.hidden = listen.hidden = inCall; joinButton.disabled = listen.disabled = me < 0;

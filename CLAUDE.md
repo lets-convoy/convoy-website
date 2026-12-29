@@ -232,6 +232,27 @@ Test with several browsers at once, starting from Camp Kitchen's `tests/online.j
     go build -o play . && ORIGINS=http://localhost:8123 PLAY_HOST=127.0.0.1 PUBLIC_IP=127.0.0.1 RELAY_PRIVATE_FOR_TESTS=1 DATA_DIR=/tmp/scores HTTP_ADDR=:8099 ./play
     PLAY=http://localhost:8099 PORT=8123 RELAY=1 node games/camp-kitchen/tests/online.js
 
+## Groups, calls and the shell
+
+Friends in a group go from game to game, and can talk and type on the way. So while you're in a group, every page opens in a full screen frame on `party.html`, which holds the call. It's easy to break without noticing, because it only happens in a group, on letsconvoy.dev or with `window.CONVOY_PARTY_HERE` set. `docs/shared-files.md` explains it.
+
+- Keep `travel.js` first in every `<head>`. It sets `window.CONVOY_SHELLED`.
+- `window.top !== window` alone doesn't mean another site has framed the page. Check `CONVOY_SHELLED` too, or the group, music or offline play stops working in a call.
+- A page the shell can't open lands on the front page. It opens the front page and each game's `index.html` or `together.html`. A new kind of page, or other characters after `?` or `#`, means changing `PAGE` in `assets/party.js`.
+- The call button sits at the side of the screen, about 40% down. It moves off HTML buttons, links and fields by itself, but it can't see what's drawn on a canvas or a plain `div`, so don't put controls there.
+- Don't give Y a job in a game. It's the talk key for push to talk.
+- Calls always go through our relay. Connecting directly is something each person turns on for themselves, past a warning. Don't change that without asking the owner.
+- Nothing about a call may depend on the game's page, which is replaced at every change of game.
+
+## The front page and menus
+
+**Don't crowd the main screen.** That's the owner's rule. Something new goes behind a button, in a drawer or on a settings screen.
+
+- The front page is a picture, a name, the players and your best for each game, so they all fit on one computer screen. A game's `about` is only read by pointers and screen readers. There are five across, so a sixteenth game starts a fourth row: look that it still fits.
+- The group panel stays shut behind **Play together** until it's asked for, or there's a group or a problem to show. Tests press `#together-open` before `#host`.
+- `scores.html` shows one game and one level at a time.
+- No Way Back's start screen has the modes down the side, and your truck and circuit in a bar beside Race. Their pickers are drawers, one open at a time, and units, engines and initials are under Settings. Tests press `#card-truck` or `#card-circuit` first.
+
 ## High scores and playing offline
 
 Both are explained in `README.md`, and the server in the README of [convoy-scores](https://github.com/lets-convoy/convoy-scores).
@@ -245,10 +266,11 @@ Both are explained in `README.md`, and the server in the README of [convoy-score
 
 ## Before you push
 
-1. Run the tests the change needs, not all of them: `node assets/tests/pick.js` lists them for your branch, and `--run` runs them. While working, that short list is enough. Before going live, use `--release --run`. It won't run a test that opens a 3D game on a machine without a graphics card: run the same command on one that has one. Steps 4 and 6 below are what it covers.
+1. Run the tests the change needs, not all of them: `node assets/tests/pick.js` lists them for your branch, and `--run` runs them. While you work, that short list is enough. Before going live, use `--release --run`. Steps 4 and 6 below are what it covers.
+   - **Don't run tests that need a GPU, such as No Way Back's in a browser, on a machine without one.** Cloud sessions have none. `pick.js` names those without running them: run the same command on a computer that has one, or say they weren't run.
 2. Play the real page in a browser at computer size, on a tablet, on an upright and a sideways phone, and on a small phone both ways (320 × 568 and 568 × 320). Repeat with the longest names, six-digit scores and saved bests. Look for page errors, missing files, sideways scrolling and covered buttons.
 3. Look at screenshots, including with buttons held down. Tests don't notice ugly: one passed on 480 screens with the top bar at the bottom.
-4. Changed something in `assets/`? Check every game, and the front page. For `together.js` and `end.js`, run `tests/online.js` and `tests/scores.js` in each game that uses them, and `node assets/tests/group.js`, which takes a group through every online game. For `drivers.js`, run No Way Back's `tests/online.js`.
+4. Changed something in `assets/`? Check every game that uses it, and the front page. For `together.js` and `end.js`, run `tests/online.js` and `tests/scores.js` in each game that uses them, and `node assets/tests/group.js`, which takes a group through every online game, again with `SHELL_IN=1`. For `together.js`, `server.js`, `talk.js` or `party.js`, run `assets/tests/call.js` too. For `drivers.js`, run No Way Back's `tests/online.js`.
 5. New game? Add it to `games.js`, the lists in `README.md`, `GAMES` in `assets/music.js`, and `GAMES` in `assets/tests/stats-games.js` and `offline.js`. Its card needs a 4:3 picture of real play with no buttons or scores in it. Space on the front page must still open Convoy.
 6. New game, or changed how one starts, pauses or ends? Run `node assets/tests/stats-games.js <folder>` and `node assets/tests/music.js <folder>`.
 7. After pushing, check the live site. It takes a minute or so to update.

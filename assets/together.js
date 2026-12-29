@@ -20,7 +20,7 @@ window.CONVOY_NET = (function () {
   var PREFIX = 'letsconvoy-group-', HOME = new URL('../', HERE), GAME = o.game || '', VERSION = o.version || 1;
   var LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', SERVER = window.CONVOY_SERVER || { meet: function () { return { letters: LETTERS, options: {} }; } }, place = null, MAX = o.most || 3; // no vowels, so no words
   var PATIENCE = 600000, QUIET = 15000, ASIDE = 60000, LOBBY = 8000, FROZE = 8000; // how long to wait for a silent device, for one whose page is in the background, and for the host before a game
-  var peer = null, conns = [], on = {}, hosting = false, code = '', beat = 0, live = 0, joined = false, token = '', hid = 0, moving = false, saved = null, api;
+  var peer = null, conns = [], on = {}, hosting = false, code = '', beat = 0, live = 0, joined = false, token = '', hid = 0, moving = false, saved = null, order = [], api;
   // Trail Crew opens games in a frame, for a visit. The group there is its own, and never goes anywhere.
   var framed = window.top !== window && !window.CONVOY_SHELLED;
 
@@ -59,7 +59,7 @@ window.CONVOY_NET = (function () {
   // What the call needs to know: which group this is, who's been let into it, and who's been removed.
   function tellShell() {
     var s = shell(); if (!s) return;
-    s.group({ code: code, host: hosting, key: key, keys: conns.filter(function (c) { return c.welcome; }).map(function (c) { return c.key; }), barred: saved ? saved.barred || [] : [] });
+    s.group({ code: code, host: hosting, key: key, keys: conns.filter(function (c) { return c.welcome; }).map(function (c) { return c.key; }), barred: saved ? saved.barred || [] : [], order: order });
   }
   function noShell() { var s = shell(); if (s) s.group(null); }
 
@@ -88,7 +88,7 @@ window.CONVOY_NET = (function () {
     if (moving) return;
     if (!hosting || !peer) { if (!hosting && code && shell()) shell().leaving(); shut(); return; } // A guest leaving the group leaves its call too
     if (!api.lobby && !o.stays && guests().length && go('')) { on = {}; return; } // The game has already put itself away
-    var old = peer; peer = null; keep(null); noShell(); conns.slice().forEach(function (c) { refuse(c, 'ended'); }); setTimeout(function () { old.destroy(); }, 1200); shut();
+    var old = peer; order = []; peer = null; keep(null); noShell(); conns.slice().forEach(function (c) { refuse(c, 'ended'); }); setTimeout(function () { old.destroy(); }, 1200); shut();
   }
   function shut() {
     live++; clearInterval(beat); joined = false;
@@ -241,6 +241,8 @@ window.CONVOY_NET = (function () {
   return CONVOY_NET.now = api = { // `now` is for the browser checks
     // lobby: is the group waiting for a game, rather than in one? hear(id, m): sees every message first, and answers true to keep it.
     lobby: true, hear: null, framed: framed, go: go, guests: guests, kept: kept, key: function (id) { return conns.filter(function (c) { return c.peer === id; }).map(function (c) { return c.key; })[0]; },
+    // The keys of the friends in the order the group list numbers them, for the call to use the same numbers.
+    order: function (keys) { if (String(keys) !== String(order)) { order = keys; tellShell(); } },
     bar: function (who) { if (saved) keep(Object.assign({}, saved, { barred: saved.barred.concat(who).slice(-40) })); tellShell(); }, barred: function () { return saved ? saved.barred : []; },
     host: host, join: join, close: close, clean: clean,
     // Host to everyone (or everyone but one), or guest to the host.
@@ -391,9 +393,10 @@ window.CONVOY_ROOM = function (o) {
   function owners() { return room.seats.map(function (s) { return s.of ? room.seats.indexOf(s.of) : -1; }); }
   function said() { return room.seats.map(function (s) { return s.id !== null && !!(s.of || s).ready; }); }
   function and(all) { return all.length < 2 ? all.join('') : all.slice(0, -1).join(', ') + ' and ' + all[all.length - 1]; }
+  function numbered() { NET.order(room.seats.filter(function (s) { return s.id !== null && !s.of; }).map(function (s) { return s.key; })); }
   function crew() {
     if (soon && notReady().length) calm(); // Someone new, or a change of mind
-    wait = 0; var words = names(kinds(), owners(), 0), slow = notReady(), friends = room.seats.some(function (s) { return s.id !== null; });
+    wait = 0; numbered(); var words = names(kinds(), owners(), 0), slow = notReady(), friends = room.seats.some(function (s) { return s.id !== null; });
     crewList(words, said(), room.seats); status.hidden = !friends || !o.game;
     status.textContent = soon ? starting(soon) : slow.length ? 'Waiting for ' + and(slow.map(function (s) { return words[room.seats.indexOf(s)]; })) + '.' : 'Everyone’s ready.';
     if (o.go) o.go.disabled = slow.length > 0;

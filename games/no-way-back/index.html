@@ -10,9 +10,9 @@
 <link rel="icon" type="image/svg+xml" href="../../assets/convoy-logo.svg">
 <link rel="stylesheet" href="../../assets/travel.css">
 <script src="../../assets/travel.js"></script>
-<link rel="stylesheet" href="style.css?v=25">
-<link rel="stylesheet" href="replay.css?v=25">
-<link rel="stylesheet" href="../../assets/scores.css?v=25">
+<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="replay.css?v=26">
+<link rel="stylesheet" href="../../assets/scores.css?v=26">
 <link rel="stylesheet" href="../../assets/together.css?v=1">
 <link rel="stylesheet" href="../../assets/music.css">
 </head>
@@ -39,21 +39,29 @@
   <section id="panel" role="dialog" aria-labelledby="title">
     <h1 id="title">No Way Back</h1>
     <p id="note"></p>
+    <div id="drawer">
     <div id="pick" role="radiogroup" aria-label="Your vehicle" hidden></div>
     <p id="traits" aria-live="polite" hidden></p>
     <div id="paint" role="radiogroup" aria-label="Its color" hidden></div>
     <div id="stages" role="group" aria-label="First stage" hidden></div>
+    </div>
     <div id="days" role="group" aria-label="Past days" hidden></div>
     <table id="table" hidden></table>
     <div id="room"></div>
+    <div id="bar" hidden>
+      <button id="card-truck" class="card" type="button" aria-expanded="false" aria-controls="drawer"><i></i><span><b></b><small></small></span><em>Change</em></button>
+      <button id="card-circuit" class="card" type="button" aria-expanded="false" aria-controls="drawer"><i></i><span><b></b><small></small></span><em>Change</em></button>
+    </div>
     <div class="actions">
       <button id="again" type="button">Drive</button>
+      <button id="home" type="button" hidden>Race</button>
       <button id="today" type="button" hidden><b>Today’s race</b> <span></span></button>
       <button id="campaign" type="button" hidden>Campaign</button>
       <button id="together" type="button">Play together</button>
       <button id="restart" class="quiet" type="button" hidden>Start over</button>
       <button id="past" class="quiet" type="button" hidden>Past days</button>
       <button id="best" class="quiet" type="button" hidden>High scores</button>
+      <button id="settings" class="quiet" type="button" aria-expanded="false" hidden>Settings</button>
       <button id="units" class="quiet" type="button" hidden>Units: mph</button>
       <button id="engines" class="quiet" type="button" hidden>Engines: new</button>
       <button id="initials" class="quiet" type="button" hidden>Initials: off</button>
@@ -67,39 +75,39 @@
   </section>
 </main>
 <script src="../../assets/stats.js"></script>
-<script src="../../assets/3d/road.js?v=25"></script>
-<script src="../../assets/3d/drive.js?v=25"></script>
-<script src="sim.js?v=25"></script>
-<script src="stages.js?v=25"></script>
-<script src="campaign.js?v=25"></script>
-<script src="daily.js?v=25"></script>
-<script src="../../assets/3d/models.js?v=25"></script>
-<script src="look/models.js?v=25"></script>
-<script src="look/props.js?v=25"></script>
-<script src="look/village.js?v=25"></script>
-<script src="look/town.js?v=25"></script>
-<script src="look/gl.js?v=25"></script>
-<script src="look/land.js?v=25"></script>
-<script src="look/elk.js?v=25"></script>
-<script src="look/slide.js?v=25"></script>
-<script src="look/avalanche.js?v=25"></script>
-<script src="look/hazards.js?v=25"></script>
-<script src="joined.js?v=25"></script>
-<script src="trip.js?v=25"></script>
-<script src="draw.js?v=25"></script>
-<script src="../../assets/pad.js?v=25"></script>
+<script src="../../assets/3d/road.js?v=26"></script>
+<script src="../../assets/3d/drive.js?v=26"></script>
+<script src="sim.js?v=26"></script>
+<script src="stages.js?v=26"></script>
+<script src="campaign.js?v=26"></script>
+<script src="daily.js?v=26"></script>
+<script src="../../assets/3d/models.js?v=26"></script>
+<script src="look/models.js?v=26"></script>
+<script src="look/props.js?v=26"></script>
+<script src="look/village.js?v=26"></script>
+<script src="look/town.js?v=26"></script>
+<script src="look/gl.js?v=26"></script>
+<script src="look/land.js?v=26"></script>
+<script src="look/elk.js?v=26"></script>
+<script src="look/slide.js?v=26"></script>
+<script src="look/avalanche.js?v=26"></script>
+<script src="look/hazards.js?v=26"></script>
+<script src="joined.js?v=26"></script>
+<script src="trip.js?v=26"></script>
+<script src="draw.js?v=26"></script>
+<script src="../../assets/pad.js?v=26"></script>
 <script src="../../assets/music.js"></script>
-<script src="engine-sound.js?v=25"></script>
-<script src="sound.js?v=25"></script>
+<script src="engine-sound.js?v=26"></script>
+<script src="sound.js?v=26"></script>
 <script src="../../assets/server.js"></script>
-<script src="../../assets/scores.js?v=25"></script>
+<script src="../../assets/scores.js?v=26"></script>
 <script src="../../assets/end.js"></script>
-<script src="../../assets/together.js?v=4"></script>
-<script src="../../assets/drivers.js?v=25"></script>
-<script src="crew.js?v=25"></script>
-<script src="replay.js?v=25"></script>
-<script src="replay-player.js?v=25"></script>
-<script src="game.js?v=25"></script>
+<script src="../../assets/together.js?v=5"></script>
+<script src="../../assets/drivers.js?v=26"></script>
+<script src="crew.js?v=26"></script>
+<script src="replay.js?v=26"></script>
+<script src="replay-player.js?v=26"></script>
+<script src="game.js?v=26"></script>
 <script src="../../assets/offline.js" data-keep="../../assets/sounds.js look/textures/trucks.webp"></script>
 </body>
 </html>

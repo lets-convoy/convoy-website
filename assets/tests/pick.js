@@ -161,6 +161,8 @@ function pick(changed, release) {
   const grouped = uniq(named('online').concat(touched.filter(g => topics.get(g).has('screens') && /together\.js/.test(pages[g])))).filter(online).filter(g => !g.startsWith('trail-crew'));
   if (grouped.length) {
     add(shared('group', ['online'], [], 15 + 8 * grouped.length, grouped, { env: { ONLY: grouped.join(',') } }));
+    // On the live site a group plays inside the shell, so before release it goes through there too
+    if (release) add(shared('group in the shell', ['online'], [], 15 + 8 * grouped.length, grouped, { file: 'assets/tests/group.js', env: { ONLY: grouped.join(','), SHELL_IN: '1' } }));
     grouped.filter(g => has('games/' + g + '/tests/online-lib.js')).forEach(g => add(shared('lobby ' + g, ['online'], [g], 30, [g])));
   }
   if (front.has('index.html') || front.has('portal.js') || front.has('games.js') || front.has('style.css')) { add(shared('group', ['online'], [], 15 + 8 * (grouped.length || 1), grouped.length ? grouped : ['camp-kitchen'], { env: { ONLY: (grouped.length ? grouped : ['camp-kitchen']).join(',') } })); add(shared('travel', ['travel'], [], 30)); }
@@ -170,7 +172,7 @@ function pick(changed, release) {
   if (sharedTopics.has('travel')) add(shared('travel', ['travel'], [], 30));
   if (sharedTopics.has('offline')) add(shared('offline', ['offline'], [], 90, all));
   if (sharedTopics.has('pad')) add(shared('controller', ['pad'], [], 20));
-  if (sharedTopics.has('talk')) notes.push('Voice and chat: node assets/tests/call.js, with our own play server running, which takes Go 1.26 to build (see its first lines).');
+  if (sharedTopics.has('talk') || [...changed.keys()].some(f => /^assets\/(together|server)\.js$/.test(f))) notes.push('Voice and chat: node assets/tests/call.js, with our own play server running, which takes Go 1.26 to build (see its first lines).');
   if (sharedTopics.has('scores')) notes.push('High scores: node assets/tests/scores.js, with a play server running, which takes Go 1.26 to build (see its first lines).');
   [...sharedTopics].filter(x => x.startsWith('test:')).forEach(x => { const n = x.slice(5); if (n === 'call' || n === 'scores') notes.push('node assets/tests/' + n + '.js needs a play server, which takes Go 1.26 to build.'); else if (n === 'radio' && !release) add(shared('radio front', [], ['front'], 60));
     else if (!tests.has(' ' + n)) add(shared(n, [], [], 60, /^(offline|music|stats-games|radio)$/.test(n) ? all : n === 'group' ? all : [])); });
