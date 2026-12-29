@@ -3,7 +3,12 @@
 // Browsers that can't do this, and people who ask for less motion, simply get the next page.
 (function () {
   'use strict';
-  if (!('onpagereveal' in window) || window.top !== window) return; // Trail Crew opens other games in a frame.
+  // While you're in a group, pages open inside party.html, so a call can carry on from one to the next. That frame counts
+  // as the page itself, not as somebody else's. Every page loads this file first, so everything after it can ask.
+  try { window.CONVOY_SHELLED = window.parent !== window && window.parent === window.top && !!window.parent.CONVOY_SHELL; } catch (e) {}
+  // Full screen is the shell's job, or its call button would be left behind.
+  if (window.CONVOY_SHELLED) Element.prototype.requestFullscreen = function () { var el = window.parent.document.documentElement; return el.requestFullscreen ? el.requestFullscreen() : Promise.reject(new Error('No full screen')); };
+  if (!('onpagereveal' in window) || window.top !== window && !window.CONVOY_SHELLED) return; // Trail Crew opens other games in a frame.
   var KEY = 'convoy-travel', html = document.documentElement, home = new URL('../', document.currentScript.src).pathname, clicked = '';
 
   // '' is the front page, and others are like 'privacy.html' and 'games/convoy/'.
@@ -27,6 +32,8 @@
 
   window.addEventListener('pageswap', function (e) {
     if (!e.viewTransition) return;
+    // party.html takes no part in these, so moving into it is a plain change of page.
+    ['ready', 'finished', 'updateCallbackDone'].forEach(function (k) { if (e.viewTransition[k]) e.viewTransition[k].catch(function () {}); });
     tidy();
     var here = name(location.href), to = e.activation && e.activation.entry ? e.activation.entry.url : clicked, note = { from: here, root: 'root' };
     var img = here === '' && to ? picture(game(name(to))) : null;

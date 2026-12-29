@@ -1,5 +1,6 @@
 // A group that stays together: joining on the front page, following the host from game to game, Ready, and the countdown.
 //   node assets/tests/group.js [folder for pictures]
+// SHELL_IN=1 does it all inside the shell (party.html), as on the live site.
 // Needs Playwright and `npm install peer`.
 // PLAY=http://localhost:8099 PORT=8123 uses our own server. Its limits for one household are real, so this also shows whether a group keeps within them.
 const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright'), out = process.argv[2];
@@ -17,9 +18,18 @@ const GAMES = {
   const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
   async function device(name, at, size) {
     const c = await browser.newContext(size ? { viewport: size, hasTouch: true, isMobile: true } : { viewport: { width: 1200, height: 800 } }), p = await c.newPage(); p.label = name;
-    p.on('pageerror', e => check(false, name + ' error: ' + e.stack)); p.on('console', m => { if (/skipped/.test(m.text())) check(false, name + ': ' + m.text()); });
+    p.on('pageerror', e => check(false, name + ' error: ' + (e.stack || e.name + ' ' + e.message || JSON.stringify(e) || String(e)))); p.on('console', m => { if (/skipped/.test(m.text())) check(false, name + ': ' + m.text()); });
     if (process.env.PLAY) await p.addInitScript(at => { window.CONVOY_PLAY_SERVER = at; try { localStorage.setItem('high-scores-auto', 'false'); } catch (e) {} }, process.env.PLAY); else await p.addInitScript(port => { window.CONVOY_ONLINE_SERVICE = { host: '127.0.0.1', port, path: '/', secure: false, config: { iceServers: [] } }; try { localStorage.setItem('high-scores-auto', 'false'); } catch (e) {} }, PEER);
-    await p.goto(at || url); return p;
+    if (process.env.SHELL_IN) await p.addInitScript(() => { window.CONVOY_PARTY_HERE = true; });
+    await p.goto(at || url); return process.env.SHELL_IN ? inside(p) : p;
+  }
+  // In the shell the game is in a frame, so the steps below work on that. Asking for another address goes there the way a link would.
+  function inside(p) {
+    const has = () => p.mainFrame().childFrames().find(c => c.url().startsWith(url));
+    const at = () => has() || p.mainFrame();
+    return { label: p.label, page: p, shot: p, click: s => at().click(s), fill: (s, v) => at().fill(s, v), innerText: s => at().innerText(s), isVisible: s => at().isVisible(s),
+      evaluate: (fn, a) => at().evaluate(fn, a), url: () => at().url(), screenshot: o => p.screenshot(o), reload: () => at().evaluate(() => location.reload()),
+      goto: u => has() ? has().evaluate(u => location.assign(u), u) : p.goto(u) };
   }
   async function until(p, test, words, arg) { for (const end = Date.now() + 25000; Date.now() < end;) { if (await p.evaluate(test, arg).catch(() => false)) return check(true, words); await wait(60); } if (out) await p.screenshot({ path: out + '/failed-' + bad + '.png' }); return check(false, words + ': ' + p.url() + ' ' + (await p.evaluate(() => document.body.innerText.slice(0, 300)).catch(e => e.message)).replace(/\n+/g, ' / ')); }
   const snap = async (p, n) => { if (out) await p.screenshot({ path: out + '/' + n + '.png' }); };

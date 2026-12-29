@@ -8,6 +8,7 @@ What every game can use from `assets/`, so nobody writes it twice. This page cov
 | `end.js` | The recap, Share, the picture and the High scores button on the end screen |
 | `scores.js`, `scores.css` | The high score tables. `end.js` calls it for you |
 | `server.js` | Talks to our play server, for both of the above |
+| `party.js`, `talk.js`, `talk.css` | The shell a group lives in, and [voice and chat](#voice-and-chat-the-shell) |
 | `stats.js` | Anonymous counts. See "Counting visits" in the README |
 | `offline.js` | Playing without a connection. Load it last |
 | `pad.js` | Game controllers |
@@ -115,6 +116,19 @@ Friends who are playing together stay together. When the host goes back to the f
 - Your game can lose the host at any moment. Guests see "Waiting for the host", and go on when they're back.
 
 Inside Trail Crew's campsites none of this applies, because the crew is already together.
+
+### Voice and chat: the shell
+
+While you're in a group, every page opens inside a full screen frame on `party.html`, so a call carries on as the host changes games. `together.js` moves people there when they host or join, on letsconvoy.dev only. To try it on your own computer, set `window.CONVOY_PARTY_HERE = true` before `together.js` loads.
+
+For a game this means:
+
+- `window.top !== window` no longer says that someone else has framed the page. Use `window.CONVOY_SHELLED` with it, as `travel.js` sets it.
+- Full screen goes to the shell, so the game's `fullscreenchange` doesn't hear about it there.
+- The call button sits at the side of the screen, and players can drag it. Look that it covers nothing of yours.
+- In push to talk, Y is the talk key unless the player picks another.
+
+The call is its own set of WebRTC connections, relay only unless both people choose otherwise. `node assets/tests/call.js` tests it against our server, and `SHELL_IN=1 node assets/tests/group.js` takes a group through every online game inside the shell.
 
 ### A game with its own lobby
 

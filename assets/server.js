@@ -4,7 +4,7 @@
 window.CONVOY_SERVER = (function () {
   'use strict';
   var HOME = 'letsconvoy.dev', ADDRESS = 'https://scores.letsconvoy.dev', KNOWN = 'high-scores-server';
-  var at = window.CONVOY_PLAY_SERVER || (location.protocol === 'https:' && location.hostname === HOME && window.top === window ? ADDRESS : '');
+  var at = window.CONVOY_PLAY_SERVER || (location.protocol === 'https:' && location.hostname === HOME && (window.top === window || window.CONVOY_SHELLED) ? ADDRESS : '');
   var down = 0, wait = 0; // After a failure it's left alone for a while.
   // The first letter of a join code says where its host is waiting: ours or PeerJS's free public service.
   var OURS = 'BCDFGHJKLM', PUBLIC = 'NPQRSTVWXZ';
@@ -37,12 +37,13 @@ window.CONVOY_SERVER = (function () {
 
   // The way in to the relay lasts 12 hours, and the server only hands out so many to one household. A group changes pages
   // often, so each tab keeps its own for a while instead of asking every time.
-  function ways(insist) {
-    var had = null; try { had = JSON.parse(sessionStorage.getItem('convoy-relay')); } catch (e) {}
+  // A voice call asks for its own way in, so the server can keep some of the relay back for the games.
+  function ways(insist, call) {
+    var key = call ? 'convoy-relay-call' : 'convoy-relay', had = null; try { had = JSON.parse(sessionStorage.getItem(key)); } catch (e) {}
     if (had && had.at === at && Array.isArray(had.list) && had.list.length && Math.abs(Date.now() - had.when) < 6 * 3600000) return Promise.resolve(had.list);
-    return ask('GET', '/ice', null, { ms: 3000, insist: insist }).then(function (a) {
+    return ask('GET', call ? '/ice?for=call' : '/ice', null, { ms: 3000, insist: insist }).then(function (a) {
       var list = a.iceServers || [];
-      try { if (list.length) sessionStorage.setItem('convoy-relay', JSON.stringify({ at: at, when: Date.now(), list: list })); } catch (e) {}
+      try { if (list.length) sessionStorage.setItem(key, JSON.stringify({ at: at, when: Date.now(), list: list })); } catch (e) {}
       return list;
     });
   }
@@ -62,5 +63,5 @@ window.CONVOY_SERVER = (function () {
     });
   }
 
-  return { on: !!at, known: known, ask: ask, meet: meet };
+  return { on: !!at, known: known, ask: ask, meet: meet, relay: function () { return ways(true, true); } }; // relay: our own, for calls (talk.js)
 })();
