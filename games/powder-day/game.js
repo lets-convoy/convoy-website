@@ -311,15 +311,11 @@
   function num(x, a, b) { x = +x; return x >= a && x <= b ? x : a; }
   function whole(x, a, b) { return Math.round(num(x, a, b)); }
   function falls(list) { return (Array.isArray(list) ? list.slice(0, 60) : []).map(function (h) { return whole(h, 0, SIM.FALLS.length - 1); }); }
-  // Trick names are shown on screen, so only plain words get through.
-  function tricked(list) {
-    return (Array.isArray(list) ? list.slice(0, 40) : []).filter(function (t) { return Array.isArray(t) && typeof t[0] === 'string' && /^[A-Za-z0-9 ]{1,40}$/.test(t[0]); }).map(function (t) { return [t[0], whole(t[1], 1, 999), whole(t[2], 0, 1e5)]; });
-  }
   // One skier's line on a score screen, as it arrives from the host.
   function cleanRow(r) {
     r = r || {};
-    var out = { id: whole(r.id, 0, match.players.length - 1), time: num(r.time, 0, 1e4), hits: falls(r.hits), did: tricked(r.did) };
-    ['pace', 'speed', 'style', 'place', 'lost', 'trap', 'total', 'dropped'].forEach(function (k) { out[k] = whole(r[k], 0, 1e7); });
+    var out = { id: whole(r.id, 0, match.players.length - 1), time: num(r.time, 0, 1e4), hits: falls(r.hits) };
+    ['pace', 'speed', 'style', 'place', 'lost', 'trap', 'total'].forEach(function (k) { out[k] = whole(r[k], 0, 1e7); });
     out.crashes = whole(r.crashes, 0, 999);
     return out;
   }
@@ -514,7 +510,7 @@
       run.step(inputs); run.events.length = 0;
       if (++tick % 4 === 0) run.skiers.forEach(function (s) { g.traces[s.id].push(snapshot(s)); });
     }
-    run.skiers.forEach(function (s) { g.fins[s.id] = { y: s.y, time: s.time, fast: s.fast, style: s.style, crashes: s.crashes, hits: s.hits, did: SIM.did(s.log), dropped: s.dropped, tricks: tricksOf(s) }; g.botsDone = Math.max(g.botsDone, COUNT + s.time + 1.5); });
+    run.skiers.forEach(function (s) { g.fins[s.id] = { y: s.y, time: s.time, fast: s.fast, style: s.style, crashes: s.crashes, hits: s.hits, tricks: tricksOf(s) }; g.botsDone = Math.max(g.botsDone, COUNT + s.time + 1.5); });
   }
   function snapshot(s) { return [s.x, s.y, s.z, s.a + s.spin, s.flip, s.down > 0 ? s.down : 0, s.done ? 1 : 0].map(function (v) { return Math.round(v * 100) / 100; }); }
   // A person's run, as their device reports it. Nothing that couldn't have happened counts.
@@ -523,14 +519,14 @@
     if (!g || g.ph !== 'ski' || g.fins[i] || g.players[i].cpu || g.players[i].sits) return;
     var time = num(r.time, 0, SIM.LIMIT), y = num(r.y, 0, SIM.LENGTH);
     if (y >= SIM.LENGTH && !(time >= QUICKEST && time <= g.t + 1)) y = 0;
-    g.fins[i] = { y: y, time: time, fast: num(r.fast, 0, time * SIM.SCORE.fast + 1), style: whole(r.style, 0, 8000), crashes: whole(r.crashes, 0, 60), hits: falls(r.hits), did: tricked(r.did), dropped: whole(r.dropped, 0, 1e5), tricks: whole(r.tricks, 0, 40) };
+    g.fins[i] = { y: y, time: time, fast: num(r.fast, 0, time * SIM.SCORE.fast + 1), style: whole(r.style, 0, 8000), crashes: whole(r.crashes, 0, 60), hits: falls(r.hits), tricks: whole(r.tricks, 0, 40) };
     push();
   }
   function hostResults() {
     var g = net.game, list = g.players.map(function (p, i) {
       var f = g.fins[i] || { y: g.pos[i] ? g.pos[i][1] : 0, time: SIM.LIMIT, fast: 0, style: 0, crashes: 0, tricks: 0 };
       p.crashes += f.crashes; p.tricks += f.tricks; p.sits = false;
-      return SIM.result({ id: i, y: f.y, time: f.time, fast: f.fast, style: f.style, crashes: f.crashes, hits: f.hits, did: f.did, dropped: f.dropped }, g.courses[g.c].par);
+      return SIM.result({ id: i, y: f.y, time: f.time, fast: f.fast, style: f.style, crashes: f.crashes, hits: f.hits }, g.courses[g.c].par);
     });
     g.got = score(g.players, g.c, list);
     addUp(g.sheet, g.c, g.got); addUp(g.whole, g.c, g.got);
@@ -735,7 +731,7 @@
   function sendFinish(s) {
     if (heat.sent) return;
     heat.sent = true;
-    var r = { time: s.time, y: s.y, fast: s.fast, style: s.style, crashes: s.crashes, hits: s.hits, did: SIM.did(s.log), dropped: s.dropped, tricks: tricksOf(s) };
+    var r = { time: s.time, y: s.y, fast: s.fast, style: s.style, crashes: s.crashes, hits: s.hits, tricks: tricksOf(s) };
     if (net.host) { hostFinish(0, r); return; }
     net.pending = { t: 'fin', n: net.n, r: r }; NET.send(net.pending);
   }
@@ -844,7 +840,7 @@
       else return;
       e.preventDefault(); return;
     }
-    if ((c === 'Space' || c === 'Enter') && !panel.hidden && !/BUTTON|SUMMARY|^A$/.test(document.activeElement.tagName)) { e.preventDefault(); if (!e.repeat) next(); }
+    if ((c === 'Space' || c === 'Enter') && !panel.hidden && !/BUTTON|^A$/.test(document.activeElement.tagName)) { e.preventDefault(); if (!e.repeat) next(); }
   });
   document.addEventListener('keyup', function (e) {
     delete keys[e.code];
@@ -879,7 +875,7 @@
     choices: function () {
       if (state === 'ski' && !paused) return null;
       if (state === 'build' && !paused) return null;
-      return [].filter.call(panel.querySelectorAll('button, a, summary'), function (el) { return el.offsetParent && !el.disabled; });
+      return [].filter.call(panel.querySelectorAll('button, a'), function (el) { return el.offsetParent && !el.disabled; });
     },
     first: function () { return $('next'); },
     press: function (i) {
@@ -983,18 +979,13 @@
   function addUp(sheet, owner, got) {
     function line(id) {
       var l = sheet.filter(function (o) { return o.id === id; })[0];
-      if (!l) { l = { id: id, time: 0, pace: 0, speed: 0, style: 0, place: 0, lost: 0, crashes: 0, trap: 0, total: 0, dropped: 0, did: [], hits: [] }; sheet.push(l); }
+      if (!l) { l = { id: id, time: 0, pace: 0, speed: 0, style: 0, place: 0, lost: 0, crashes: 0, trap: 0, total: 0, hits: [] }; sheet.push(l); }
       return l;
     }
     got.results.forEach(function (r) {
       var l = line(r.id);
-      ['time', 'pace', 'speed', 'style', 'place', 'lost', 'crashes', 'total', 'dropped'].forEach(function (k) { l[k] += r[k] || 0; });
+      ['time', 'pace', 'speed', 'style', 'place', 'lost', 'crashes', 'total'].forEach(function (k) { l[k] += r[k] || 0; });
       l.hits = l.hits.concat(r.hits || []);
-      (r.did || []).forEach(function (t) {
-        var same = l.did.filter(function (o) { return o[0] === t[0]; })[0];
-        if (same) { same[1] += t[1]; same[2] += t[2]; } else l.did.push(t.slice());
-      });
-      l.did.sort(function (a, b) { return b[2] - a[2]; });
     });
     var builder = line(owner); builder.trap += got.pay; builder.total += got.pay;
   }
@@ -1036,17 +1027,6 @@
     if (lost) words += ' ' + who(b.id) + ' got ' + Math.abs(lost.by).toLocaleString() + (lost.k.minus ? ' less taken off for crashes.' : ' more ' + lost.k.why + '.');
     return words;
   }
-  function rules() {
-    var s = SIM.SCORE, n = function (x) { return x.toLocaleString(); };
-    return [
-      'Time: ' + n(s.pace) + ' for matching the computer’s best clean line, more if you’re quicker, less if you’re slower. Nothing if you don’t get down.',
-      'Speed: ' + s.fast + ' for each second above 40 mph. Tuck to get there.',
-      'Tricks: each one in a row multiplies the combo, up to ' + s.maxMult + '×. It counts after ' + s.hold + ' seconds on your feet, and a crash throws it away. Repeating a trick is worth half.',
-      'Order: ' + s.place.join(', ') + ' from first down to fourth.',
-      'Crashes: ' + s.crash + ' off each.',
-      'Traps: ' + s.trap + ' to the builder each time someone else crashes on their run.'
-    ];
-  }
   // A table with a column for each skier and a row for each way to score. opts: { owner, pay, said, sofar }
   function breakdown(sheet, opts) {
     sheet = sheet.slice().sort(function (a, b) { return b.total - a.total; });
@@ -1087,20 +1067,6 @@
       box.appendChild(el('p', difference(sheet[0], other), 'why'));
     }
     if (opts.said) box.appendChild(el('p', opts.said, 'why'));
-    var more = el('details'); more.appendChild(el('summary', 'Who did what, and how points work'));
-    sheet.forEach(function (l) {
-      var bits = l.did.map(function (t) { return t[0] + (t[1] > 1 ? ' ×' + t[1] : '') + ' +' + t[2].toLocaleString(); });
-      var text = bits.length ? bits.join(', ') + '.' : 'No tricks landed.';
-      if (l.hits.length) {
-        var times = {};
-        l.hits.forEach(function (h) { if (FELL[h]) { var w = FELL[h].replace(/\btheir\b/, who(l.id) === 'You' ? 'your' : 'their'); times[w] = (times[w] || 0) + 1; } });
-        text += ' Crashes: ' + Object.keys(times).map(function (w) { return w + (times[w] > 1 ? ' ×' + times[w] : ''); }).join(', ') + '.';
-      }
-      if (l.dropped) text += ' A crash threw away a ' + l.dropped.toLocaleString() + ' combo.';
-      var p = el('p'); p.appendChild(el('b', who(l.id) + ': ')); p.appendChild(document.createTextNode(text)); more.appendChild(p);
-    });
-    rules().forEach(function (r) { more.appendChild(el('p', r, 'rule')); });
-    box.appendChild(more);
   }
   function ranked() { return match.players.map(function (p, i) { return i; }).sort(function (a, b) { return match.players[b].points - match.players[a].points; }); }
   function roundResults() {

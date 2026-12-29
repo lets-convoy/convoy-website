@@ -92,7 +92,7 @@
     return {
       id: i, x: x, y: 0, z: 0, vz: 0, a: 0, v: 3, air: false, rail: null, spin: 0, flip: 0, grabT: 0, grabbing: false,
       down: 0, safe: 0, done: false, time: 0, style: 0, pending: 0, chain: 0, hold: 0, fast: 0, speed: 0,
-      crashes: 0, hits: [], combo: [], log: {}, dropped: 0, seen: {}, used: {}, held: { x: 0, y: 0 }, jumpWas: false, tuck: false
+      crashes: 0, hits: [], seen: {}, used: {}, held: { x: 0, y: 0 }, jumpWas: false, tuck: false
     };
   }
 
@@ -115,24 +115,19 @@
   // A trick goes into the combo. It only counts once the skier has stayed on their feet.
   R.trick = function (s, name, points) {
     if (s.used[name]) points = Math.round(points / 2);
-    s.used[name] = true; s.chain++; s.pending += points; s.combo.push([name, points]); s.hold = SCORE.hold;
+    s.used[name] = true; s.chain++; s.pending += points; s.hold = SCORE.hold;
     this.say('trick', s, { name: name, points: points, mult: mult(s.chain) });
   };
   function mult(chain) { return chain ? Math.min(SCORE.maxMult, 1 + (chain - 1) * 0.5) : 1; }
   R.bank = function (s) {
     if (!s.chain) return;
-    // Each trick gets its own share of the combo, so the score screen adds up.
-    var m = mult(s.chain), points = 0;
-    s.combo.forEach(function (t) {
-      var got = Math.round(t[1] * m), line = s.log[t[0]] || (s.log[t[0]] = [0, 0]);
-      line[0]++; line[1] += got; points += got;
-    });
-    s.combo = []; s.style += points; this.say('bank', s, { points: points, chain: s.chain });
+    var points = Math.round(s.pending * mult(s.chain));
+    s.style += points; this.say('bank', s, { points: points, chain: s.chain });
     s.pending = 0; s.chain = 0; s.hold = 0;
   };
   R.crash = function (s, why, piece) {
     if (s.safe > 0 || s.down > 0) return;
-    s.crashes++; s.hits.push(FALLS.indexOf(why)); s.down = SKI.down; s.safe = SKI.down + SKI.safe; s.dropped += Math.round(s.pending * mult(s.chain)); s.combo = []; s.pending = 0; s.chain = 0; s.hold = 0;
+    s.crashes++; s.hits.push(FALLS.indexOf(why)); s.down = SKI.down; s.safe = SKI.down + SKI.safe; s.pending = 0; s.chain = 0; s.hold = 0;
     s.air = false; s.z = 0; s.vz = 0; s.rail = null; s.v = 2; s.a = 0; s.spin = 0; s.flip = 0; s.grabbing = false;
     this.say('crash', s, { why: why, piece: piece });
   };
@@ -297,13 +292,10 @@
     this.over = this.skiers.every(function (s) { return s.done; });
   };
 
-  // A skier's tricks as [name, how many, points], best first.
-  function did(log) { return Object.keys(log || {}).map(function (n) { return [n, log[n][0], log[n][1]]; }).sort(function (a, b) { return b[2] - a[2]; }); }
-
   // What a finished run is worth. par is the computer's time on a clean line.
   function result(s, par) {
     var pace = s.y >= LENGTH ? Math.round(SCORE.pace * clamp(1 - SCORE.drop * (s.time / par - 1), 0, 1.3)) : 0;
-    var r = { id: s.id, time: s.time, pace: pace, speed: Math.round(s.fast), style: s.style, crashes: s.crashes, hits: s.hits || [], did: did(s.log), dropped: s.dropped || 0, place: 0 };
+    var r = { id: s.id, time: s.time, pace: pace, speed: Math.round(s.fast), style: s.style, crashes: s.crashes, hits: s.hits || [], place: 0 };
     r.lost = s.crashes * SCORE.crash;
     return r;
   }
@@ -317,7 +309,7 @@
   }
 
   var api = { HALF: HALF, LENGTH: LENGTH, STEP: STEP, LIMIT: LIMIT, CLEAR_TOP: CLEAR_TOP, CLEAR_END: CLEAR_END, SKI: SKI, SCORE: SCORE, PIECES: PIECES, ORDER: ORDER, FALLS: FALLS,
-    did: did, solids: solids, overlap: overlap, laneOpen: laneOpen, refuse: refuse, Run: Run, result: result, standings: standings, mult: mult };
+    solids: solids, overlap: overlap, laneOpen: laneOpen, refuse: refuse, Run: Run, result: result, standings: standings, mult: mult };
   root.POWDER_SIM = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : global);
