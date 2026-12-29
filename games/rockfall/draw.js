@@ -201,6 +201,7 @@ window.ROCKFALL_DRAW = (function () {
 
     function model(kind, paint, broke) { var k = kind + paint + (broke ? 'x' : ''); return cache[k] || (cache[k] = ride(kind, paint, broke)); }
     function h(x, z) { return SIM.height(g, x, z); }
+    var RUNOUT = 340; // meters of ground drawn below the land's bottom edge: the furthest a wreck slides is about 180
 
     // ---------- The mountain ----------
 
@@ -208,11 +209,13 @@ window.ROCKFALL_DRAW = (function () {
       if (map === id) return;
       ground.forEach(function (i) { R.free(i.mesh); }); Object.keys(tiles).forEach(function (k) { if (tiles[k].mesh) R.free(tiles[k].mesh); });
       id = map; g = SIM.ground(map); L = LOOKS[SIM.MAPS[map].look]; ground = []; tiles = {};
-      var TILE = 14, cells = g.n - 1;
-      for (var tx = 0; tx < cells; tx += TILE) for (var tz = 0; tz < cells; tz += TILE) {
+      var TILE = 14, cells = g.n - 1, more = Math.ceil(RUNOUT / g.cell);
+      // Past the land's last row the rules see it carry straight on, so that's what's drawn: a run-out for things to slide onto
+      function up(i, j) { return g.h[Math.max(0, j) * g.n + i]; }
+      for (var tx = 0; tx < cells; tx += TILE) for (var tz = -more; tz < cells; tz += TILE) {
         var m = mesh(); m.plain = true;
         for (var i = tx; i < Math.min(cells, tx + TILE); i++) for (var j = tz; j < Math.min(cells, tz + TILE); j++) {
-          var x = i * g.cell - g.half, z = j * g.cell - g.half, a = [x, g.h[j * g.n + i], z], b = [x + g.cell, g.h[j * g.n + i + 1], z], c = [x, g.h[(j + 1) * g.n + i], z + g.cell], d = [x + g.cell, g.h[(j + 1) * g.n + i + 1], z + g.cell];
+          var x = i * g.cell - g.half, z = j * g.cell - g.half, a = [x, up(i, j), z], b = [x + g.cell, up(i + 1, j), z], c = [x, up(i, j + 1), z + g.cell], d = [x + g.cell, up(i + 1, j + 1), z + g.cell];
           var rise = Math.max(Math.abs(a[1] + c[1] - b[1] - d[1]), Math.abs(a[1] + b[1] - c[1] - d[1])) / 2 / g.cell + (noise(x / 30, z / 30) - 0.5) * 0.4;
           // Down the run, stripes go across the hill: they rush up at you, which is what makes it feel fast and steep
           var shade = function (px, pz) { var n = noise(px / 55, pz / 55); return rise > 0.95 ? L.steep : Math.abs(px - SIM.river(map, pz)) < 105 ? (Math.floor((pz + noise(px / 26, pz / 90) * 16) / 16) % 2 ? L.a : n > 0.5 ? L.b : L.c) : n > 0.62 ? L.b : n < 0.34 ? L.c : L.a; };
@@ -232,7 +235,7 @@ window.ROCKFALL_DRAW = (function () {
         ground.push({ mesh: m, line: false, always: true });
       }
       // The river, the trail beside it, and the scars where they've been tearing about. The last route is the hidden camp's
-      function course(at) { var pts = [], d = [0]; for (var z = SIM.TOP + 30; z >= SIM.BOTTOM - 60; z -= 8) { pts.push([at(map, z), z]); if (pts.length > 1) d.push(d[d.length - 1] + Math.hypot(pts[pts.length - 1][0] - pts[pts.length - 2][0], 8)); } return { pts: pts, at: d, len: d[d.length - 1] }; }
+      function course(at) { var pts = [], d = [0]; for (var z = SIM.TOP + 30; z >= -g.half - RUNOUT; z -= 8) { pts.push([at(map, z), z]); if (pts.length > 1) d.push(d[d.length - 1] + Math.hypot(pts[pts.length - 1][0] - pts[pts.length - 2][0], 8)); } return { pts: pts, at: d, len: d[d.length - 1] }; }
       var lines = SIM.routes(map).slice(0, -1), hide = { x: SIM.river(map, SIM.MAPS[map].secret[1]) + SIM.MAPS[map].secret[0], z: SIM.MAPS[map].secret[1] }, water = course(SIM.river), road = course(SIM.trail);
       lines.forEach(function (line) { [-0.9, 0.9].forEach(function (side) { strip(offset(line, side), 0.45, L.scar, 0.45); }); });
       strip(water, 6.5, L.bank, 1); strip(water, 4.6, L.water, 1.6);
@@ -253,6 +256,11 @@ window.ROCKFALL_DRAW = (function () {
         if (Math.abs(px - SIM.river(map, pz)) < 96 && pz > SIM.BOTTOM - 40 && pz < SIM.TOP + 40) continue;
         if (Math.hypot(px - hide.x, pz - hide.z) < 14 || clear.some(function (c) { return Math.abs(c[0] - px) < 13 && Math.abs(c[1] - pz) < 13; })) continue;
         plant(px, pz, kind, size, turn);
+      }
+      // A few along the sides of the run-out, well clear of where things end up
+      for (var r = 0; r < 500; r++) {
+        var rx = (rand() - 0.5) * 2 * (g.half - 10), rz = -g.half - rand() * (RUNOUT - 10), rk = L.trees[Math.floor(rand() * L.trees.length)], rs = 0.9 + rand() * 0.8, rt = rand() * TAU;
+        if (Math.abs(rx - SIM.river(map, rz)) > 170 && noise(rx / 70 + 9, rz / 70) >= 0.45 / L.woods) plant(rx, rz, rk, rs, rt);
       }
       loose = rock(LOOSE, L.boulder, MIST); boulder = rock(SIM.BALL.r, L.boulder, MIST); crag = rock(SIM.CRAG.r, L.deep, L.steep); ghostRocks = {}; sky = backdrop(); reset();
     }
