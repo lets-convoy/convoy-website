@@ -18,7 +18,7 @@ const server = http.createServer((q, w) => {
   });
 });
 (async () => {
-  const web = http.createServer((q, r) => { let f = path.join(root, q.url.split('?')[0]); if (f.endsWith('/')) f += 'index.html'; fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); });
+  const web = http.createServer((q, r) => { let f = path.join(root, q.url.split('?')[0]); if (/[\\/]$/.test(f)) f += 'index.html'; fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); });
   await new Promise(g => web.listen(process.env.PLAY ? 8123 : 0, g)); await new Promise(g => server.listen(0, g));
   const play = process.env.PLAY || 'http://localhost:' + server.address().port, home = 'http://localhost:' + web.address().port + '/games/trail-badges/index.html', b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 390, height: 640 } })).newPage(); p.on('pageerror', e => check(false, 'error: ' + e.stack));

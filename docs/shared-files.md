@@ -125,7 +125,10 @@ For a game this means:
 
 - `window.top !== window` no longer says that someone else has framed the page. Use `window.CONVOY_SHELLED` with it, as `travel.js` sets it.
 - Full screen goes to the shell, so the game's `fullscreenchange` doesn't hear about it there.
-- The call button sits at the side of the screen, and players can drag it. Look that it covers nothing of yours.
+- The call button sits at the side of the screen, about 40% down on the left, and players can drag it. Until someone does, it moves off any HTML button, link or field under it. It can't see controls drawn on a canvas, or a touch area that's a plain `div`, so keep those clear of it.
+- `party.js` only opens the front page, and `index.html` or `together.html` in a game's folder (`long/` too). Anything else lands on the front page. `PAGE` at its top is the rule.
+- Links to other sites open in a new tab, so they don't end the call.
+- A call lowers the game's sound while someone talks, through `CONVOY_MUSIC.hush`, so connect sound to the mixer as the README says.
 - In push to talk, Y is the talk key unless the player picks another.
 
 The call is its own set of WebRTC connections, relay only unless both people choose otherwise. `node assets/tests/call.js` tests it against our server, and `SHELL_IN=1 node assets/tests/group.js` takes a group through every online game inside the shell.
@@ -247,11 +250,12 @@ Two files in `assets/tests/` save most of the waiting. No Way Back uses both, so
 
 - A test that passed before with the same files is left out. Any change to a file in `uses` runs it again, so list everything the test loads. A whole folder is fine. If in doubt, list more.
 - `alone: true` is for a test that listens or measures time, and needs the computer to itself. `needs: 3` is for one with several pages that must keep up: it takes the room of three.
+- `gpu.js` is loaded before each test, so its browser draws 3D with the graphics card where there is one. `node assets/tests/gpu.js` says what it draws with, and how fast.
 - Each test gets its own port in `PEER`, for a local PeerJS server. Web servers should listen on port 0, which picks a free one.
 - A test that fails gets one more go by itself, and the list says so. One that often needs it should have `needs`, or a longer wait for the page.
 - Tests should close their own browsers. If one is stopped halfway, `run.js` closes what it started, and nothing else.
 
-**`fast.js` runs a page's clock faster**, so a two-minute race takes 25 seconds. Call `install(page)` before opening the page, and `hurry([pages], 5)` once it's open. Frames still come at the usual pace, so each covers more time, as on a slow phone. Sound, CSS and the network keep their own time: test those at normal speed. A stand-in score server has to run its clock faster too, as in No Way Back's `scores.js`.
+**`fast.js` runs a page's clock faster**, so a two-minute race takes 25 seconds. Call `install(page)` before opening the page, and `hurry([pages], 5)` once it's open. Frames still come at the usual pace, so each covers more time, as on a slow phone. No Way Back's race tests go five times as fast, and `SPEED=10` makes it ten. Online, the network's delays count ten times over too. Sound, CSS and the network keep their own time: test those at normal speed. A stand-in score server has to run its clock faster too, as in No Way Back's `scores.js`.
 
 If a test only checks rules, don't open a page for it. A race in plain Node takes well under a second.
 
