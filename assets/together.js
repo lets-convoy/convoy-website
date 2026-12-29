@@ -40,6 +40,9 @@ window.CONVOY_NET = (function () {
   function options(more) { return Object.assign({ debug: 0 }, more, place.options, window.CONVOY_ONLINE_SERVICE); } // The tests point it at a service of their own.
   function call(name, a, b) { if (on[name]) on[name](a, b); }
   function clean(text) { return String(text).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6); }
+  // Friends go by their high score initials, when they've given some. Nothing else typed by anyone is ever shown.
+  function initials(v) { return typeof v === 'string' && /^[A-Z0-9]{3}$/.test(v) ? v : ''; }
+  function myInitials() { try { return initials(JSON.parse(localStorage.getItem('high-scores-name'))); } catch (e) { return ''; } }
 
   // ---------- The shell ----------
 
@@ -117,7 +120,7 @@ window.CONVOY_NET = (function () {
       if (froze) { conns.forEach(function (c) { c.heard = now; }); fresh(); }
       conns.slice().forEach(function (c) {
         if (!c.open) return;
-        put(c, { t: 'beat', aside: document.hidden, radio: hosting && c.welcome && window.CONVOY_RADIO ? window.CONVOY_RADIO.share() : undefined }); // Only people let into the game hear the host's Laura Radio (music.js)
+        put(c, { t: 'beat', aside: document.hidden, who: myInitials(), radio: hosting && c.welcome && window.CONVOY_RADIO ? window.CONVOY_RADIO.share() : undefined }); // Only people let into the game hear the host's Laura Radio (music.js)
         // Coming back to a lobby is quick, so a guest there doesn't wait long. Their line may have died without a word.
         if (Date.now() - c.heard > (!hosting && on.idle && on.idle() ? LOBBY : c.aside ? ASIDE : QUIET)) lose(c);
       });
@@ -128,7 +131,7 @@ window.CONVOY_NET = (function () {
     c.on('data', function (m) {
       if (c.gone || !m || typeof m !== 'object') return;
       c.heard = Date.now();
-      if (m.t === 'beat') { if (!hosting && m.radio !== undefined && window.CONVOY_RADIO) window.CONVOY_RADIO.hear(m.radio); if (c.aside !== !!m.aside) { c.aside = !!m.aside; call('aside', c.peer, c.aside); } return; }
+      if (m.t === 'beat') { if (!hosting && m.radio !== undefined && window.CONVOY_RADIO) window.CONVOY_RADIO.hear(m.radio); if (c.who !== initials(m.who)) { c.who = initials(m.who); call('named'); } if (c.aside !== !!m.aside) { c.aside = !!m.aside; call('aside', c.peer, c.aside); } return; }
       if (hosting && !c.welcome) {
         var who = String(m.key || c.peer).slice(0, 60);
         if (m.t === 'hello' && m.game !== GAME) { put(c, { t: 'no', why: 'elsewhere', game: GAME }); c.gone = true; conns = conns.filter(function (o) { return o !== c; }); setTimeout(function () { c.close(); }, 1000); return; }
@@ -223,7 +226,7 @@ window.CONVOY_NET = (function () {
   // A phone drops the line to the service while its page is in the background. Friends can't join until it's back.
   function back() { if (peer && !peer.destroyed && peer.disconnected && hosting) try { peer.reconnect(); } catch (e) {} }
   document.addEventListener('visibilitychange', function () {
-    conns.forEach(function (c) { put(c, { t: 'beat', aside: document.hidden }); if (!document.hidden) c.heard = Date.now(); });
+    conns.forEach(function (c) { put(c, { t: 'beat', aside: document.hidden, who: myInitials() }); if (!document.hidden) c.heard = Date.now(); });
     if (document.hidden) { hid = Date.now(); return; }
     // After a while away the line can be dead without either end knowing, so start a fresh one. Friends already in stay connected.
     if (Date.now() - hid > 4000) fresh(); else back();
@@ -240,7 +243,8 @@ window.CONVOY_NET = (function () {
 
   return CONVOY_NET.now = api = { // `now` is for the browser checks
     // lobby: is the group waiting for a game, rather than in one? hear(id, m): sees every message first, and answers true to keep it.
-    lobby: true, hear: null, framed: framed, go: go, guests: guests, kept: kept, key: function (id) { return conns.filter(function (c) { return c.peer === id; }).map(function (c) { return c.key; })[0]; },
+    lobby: true, hear: null, framed: framed, go: go, guests: guests,
+    tidy: initials, who: function (id) { return id === null ? myInitials() : conns.filter(function (c) { return c.peer === id; }).map(function (c) { return c.who || ''; })[0] || ''; }, kept: kept, key: function (id) { return conns.filter(function (c) { return c.peer === id; }).map(function (c) { return c.key; })[0]; },
     // The keys of the friends in the order the group list numbers them, for the call to use the same numbers.
     order: function (keys) { if (String(keys) !== String(order)) { order = keys; tellShell(); } },
     bar: function (who) { if (saved) keep(Object.assign({}, saved, { barred: saved.barred.concat(who).slice(-40) })); tellShell(); }, barred: function () { return saved ? saved.barred : []; },
@@ -306,11 +310,12 @@ window.CONVOY_ROOM = function (o) {
   function show(view) { choices.hidden = view.part !== 'choose'; lobbyBox.hidden = view.part !== 'lobby'; o.show(view); }
   function icon(d) { var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 20 20'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.appendChild(p); return s; }
   // kinds: 0 the host, 1 a friend, 2 a computer. of: whose device a place is on, if it isn't its first, or else -1. Friends get a number once there are two.
-  function names(kinds, of, you) {
+  function names(kinds, of, you, who) {
     var many = kinds.filter(function (k, i) { return k === 1 && !(of[i] >= 0); }).length > 1, n = 0, count = {}, plain = [];
     return kinds.map(function (k, i) {
       if (of[i] >= 0 && of[i] < i) { count[of[i]] = (count[of[i]] || 1) + 1; return plain[i] = plain[of[i]] + ', controller ' + count[of[i]]; }
-      var name = k === 2 ? 'Computer' : k ? 'Friend' + (many ? ' ' + ++n : '') : 'Host'; plain[i] = i === you ? 'You' : name; return i === you && k && many ? 'You (' + name + ')' : plain[i];
+      var number = k === 1 ? 'Friend' + (many ? ' ' + ++n : '') : 'Host', own = k !== 2 && who && who[i] || '', name = k === 2 ? 'Computer' : own || number;
+      plain[i] = i === you ? 'You' : name; return i === you && (own || k && many) ? 'You (' + name + ')' : plain[i];
     });
   }
   function crewList(words, isReady, seats) {
@@ -351,7 +356,7 @@ window.CONVOY_ROOM = function (o) {
     leave(); NET.lobby = true; room.hosting = true; room.on = 'joining'; room.seats = [{ id: null, key: '', look: null, away: false, ready: true }];
     waiting('One moment', 'Setting up your game.');
     NET.host({
-      ready: function (c) { room.code = c; if (room.on === 'joining') toLobby(); }, lost: function (why) { choose(WHY[why] || WHY.service); }, stale: function () {}, broke: function () {},
+      ready: function (c) { room.code = c; if (room.on === 'joining') toLobby(); }, lost: function (why) { choose(WHY[why] || WHY.service); }, stale: function () {}, broke: function () {}, named: function () { if (room.on === 'lobby') crew(); },
       // Mid-game, a friend can take over from the computer, and whoever dropped out gets their own place back.
       allow: function (key) { return NET.barred().indexOf(key) >= 0 ? 'removed' : room.on === 'playing' ? spare(key) >= 0 : room.seats.length < o.most; },
       joined: function (id, key) {
@@ -394,9 +399,10 @@ window.CONVOY_ROOM = function (o) {
   function said() { return room.seats.map(function (s) { return s.id !== null && !!(s.of || s).ready; }); }
   function and(all) { return all.length < 2 ? all.join('') : all.slice(0, -1).join(', ') + ' and ' + all[all.length - 1]; }
   function numbered() { NET.order(room.seats.filter(function (s) { return s.id !== null && !s.of; }).map(function (s) { return s.key; })); }
+  function whos() { return room.seats.map(function (s) { return s.of ? '' : s.id === null ? NET.who(null) : NET.who(s.id); }); }
   function crew() {
     if (soon && notReady().length) calm(); // Someone new, or a change of mind
-    wait = 0; numbered(); var words = names(kinds(), owners(), 0), slow = notReady(), friends = room.seats.some(function (s) { return s.id !== null; });
+    wait = 0; numbered(); var words = names(kinds(), owners(), 0, whos()), slow = notReady(), friends = room.seats.some(function (s) { return s.id !== null; });
     crewList(words, said(), room.seats); status.hidden = !friends || !o.game;
     status.textContent = soon ? starting(soon) : slow.length ? 'Waiting for ' + and(slow.map(function (s) { return words[room.seats.indexOf(s)]; })) + '.' : 'Everyone’s ready.';
     if (o.go) o.go.disabled = slow.length > 0;
@@ -444,7 +450,8 @@ window.CONVOY_ROOM = function (o) {
     if (first) { show({ part: 'lobby', title: 'You’re in', note: o.note ? o.note(false) : 'The host starts once everyone’s ready.', back: 'Leave game' }); NET.send({ t: 'room-look', look: o.look ? o.look() : null }); }
     invite.hidden = computer.hidden = other.hidden = true; set.hidden = !o.game; var left = +m.soon > 0 && +m.soon <= 3 ? +m.soon : 0; status.hidden = !left; if (left) status.textContent = starting(left); tellReady();
     var many = m.crew.slice(0, o.most).map(function (k) { return k === 0 || k === 2 ? k : 1; }), of = Array.isArray(m.of) ? m.of : [], done = Array.isArray(m.ready) ? m.ready : [];
-    crewList(names(many, many.map(function (_, i) { return Number.isInteger(of[i]) ? of[i] : -1; }), you), many.map(function (_, i) { return i === you ? ready : done[i] === true; }));
+    var who = Array.isArray(m.who) ? m.who : [];
+    crewList(names(many, many.map(function (_, i) { return Number.isInteger(of[i]) ? of[i] : -1; }), you, many.map(function (_, i) { return NET.tidy(who[i]); })), many.map(function (_, i) { return i === you ? ready : done[i] === true; }));
     if (first && o.game) set.focus({ preventScroll: true }); // The game's own first button here is the one that leaves.
   }
   function tellReady() { var words = ready ? 'Not ready' : 'Ready'; if (set.textContent !== words) set.textContent = words; set.className = ready ? 'quiet' : 'main'; NET.send({ t: 'room-ready', is: ready }); }
@@ -458,7 +465,7 @@ window.CONVOY_ROOM = function (o) {
     if (o.couch) share(dt);
     if (soon && room.on === 'lobby') { var was = Math.ceil(soon); if ((soon -= dt) <= 0) { var go = then; calm(); go(); return; } if (Math.ceil(soon) !== was) crew(); }
     if (!room.hosting || room.on !== 'lobby' || (wait -= dt) > 0) return; wait = 1;
-    room.seats.forEach(function (s, i) { if (s.id !== null && !s.of) NET.tell(s.id, { t: 'room', you: i, crew: kinds(), of: owners(), ready: said(), soon: Math.ceil(soon), about: o.about ? o.about() : undefined }); });
+    room.seats.forEach(function (s, i) { if (s.id !== null && !s.of) NET.tell(s.id, { t: 'room', you: i, crew: kinds(), of: owners(), who: whos(), ready: said(), soon: Math.ceil(soon), about: o.about ? o.about() : undefined }); });
   }
   // Controllers come and go. The host counts its own, and a guest keeps saying how many it has, so no message matters much.
   var told = 0;

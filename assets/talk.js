@@ -15,6 +15,11 @@ window.CONVOY_TALK = function (o) {
   var set = { mic: '', speaker: '', ptt: false, key: 'KeyY', noise: true, echo: true, volume: 1, direct: false, side: null };
   try { Object.assign(set, JSON.parse(localStorage.getItem(STORE)) || {}); } catch (e) {}
   function save() { try { localStorage.setItem(STORE, JSON.stringify(set)); } catch (e) {} }
+  // People go by their high score initials (scores.js keeps them), and are Friend 1, 2 and so on until they give some.
+  function initials(v) { return typeof v === 'string' && /^[A-Z0-9]{3}$/.test(v) ? v : ''; }
+  var given = '', told = '';
+  function myName() { try { return initials(JSON.parse(localStorage.getItem('high-scores-name'))) || given; } catch (e) { return given; } }
+  function callMe(v) { given = v; try { localStorage.setItem('high-scores-name', JSON.stringify(v)); } catch (e) {} report(); draw(); }
   var docked = false; // The panel is sitting in the page's own space for it, rather than over the page
 
   // ---------- Finding each other ----------
@@ -77,7 +82,7 @@ window.CONVOY_TALK = function (o) {
 
   // The host's end. ids keeps everyone's number, so a friend who comes back is the same person.
   function greet(c) {
-    var guest = { c: c, key: '', id: -1, born: '', on: false, muted: false, direct: false };
+    var guest = { c: c, key: '', id: -1, born: '', name: '', on: false, muted: false, direct: false };
     if (c.peerConnection) { watchFull(c.peerConnection); c.peerConnection.addEventListener('icecandidateerror', function (e) { if (e.errorCode === 486 || e.errorCode === 508) stuck(); }); }
     c.on('open', function () { trouble = ''; full = false; draw(); });
     c.on('data', function (m) {
@@ -91,16 +96,16 @@ window.CONVOY_TALK = function (o) {
         guests[guest.id] = guest; send(c, { t: 'you', id: guest.id });
       }
       if (guest.id < 0 || guests[guest.id] !== guest) return;
-      if (m.t === 'hello' || m.t === 'state') { guest.born = String(m.born).slice(0, 12); guest.on = m.on === true; guest.muted = m.muted === true; guest.direct = m.direct === true; publish(); }
+      if (m.t === 'hello' || m.t === 'state') { guest.born = String(m.born).slice(0, 12); guest.name = initials(m.name); guest.on = m.on === true; guest.muted = m.muted === true; guest.direct = m.direct === true; publish(); }
       if (m.t === 'sig') { var to = m.to | 0; if (to === 0) signal(guest.id, m.s); else if (guests[to]) send(guests[to].c, { t: 'sig', from: guest.id, s: m.s }); }
     });
     c.on('close', function () { if (guests[guest.id] === guest) { delete guests[guest.id]; publish(); } });
   }
   function dismiss(guest, why) { send(guest.c, { t: 'no', why: why }); if (guests[guest.id] === guest) delete guests[guest.id]; setTimeout(function () { guest.c.close(); }, 300); publish(); }
-  function mine() { return { id: me, born: born, on: inCall, muted: silent(), direct: set.direct }; }
+  function mine() { told = myName(); return { id: me, born: born, name: told, on: inCall, muted: silent(), direct: set.direct }; }
   function publish() {
     if (!group || !group.host || me !== 0) return;
-    roster = [mine()].concat(Object.keys(guests).map(function (id) { var g = guests[id]; place(g.key); return Object.assign({}, places[g.key], { id: g.id, born: g.born, on: g.on, muted: g.muted, direct: g.direct }); }));
+    roster = [mine()].concat(Object.keys(guests).map(function (id) { var g = guests[id]; place(g.key); return Object.assign({}, places[g.key], { id: g.id, born: g.born, name: g.name, on: g.on, muted: g.muted, direct: g.direct }); }));
     Object.keys(guests).forEach(function (id) { send(guests[id].c, { t: 'roster', list: roster }); });
     settle(); draw();
   }
@@ -304,6 +309,13 @@ window.CONVOY_TALK = function (o) {
   var gear = button('talk-icon', '', head, function () { view = view === 'call' ? 'settings' : 'call'; if (view === 'call') unread = 0; draw(); if (view === 'settings') settings(); });
   var shut = button('talk-icon talk-shut', '', head, function () { open = false; draw(); back(); }, 'Close'); shut.appendChild(icon('shut'));
   var status = make('p', 'talk-note', '', panel); status.setAttribute('role', 'status');
+  var who = make('form', 'talk-name', '', panel), whoBox = initialsBox(make('label', '', 'Your initials', who)); make('button', 'talk-quiet', 'Use', who).type = 'submit';
+  who.addEventListener('submit', function (e) { e.preventDefault(); if (initials(whoBox.value)) { callMe(whoBox.value); back(); } else whoBox.focus(); });
+  function initialsBox(label) {
+    var i = make('input', '', '', label); i.maxLength = 3; i.autocomplete = 'off'; i.autocapitalize = 'characters'; i.spellcheck = false;
+    i.addEventListener('input', function () { i.value = i.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+    return i;
+  }
   var main = make('div', 'talk-main', '', panel), people = make('ul', 'talk-people', '', main), log = make('ol', 'talk-log', '', main);
   log.setAttribute('aria-live', 'polite');
   var form = make('form', 'talk-say', '', main), box = make('input', '', '', form); box.maxLength = LONGEST; box.placeholder = 'Say something'; box.setAttribute('aria-label', 'Message'); box.enterKeyHint = 'send';
@@ -362,6 +374,7 @@ window.CONVOY_TALK = function (o) {
     if (next) { spot = next; seat(); }
   }
   setInterval(dodge, 700);
+  setInterval(function () { if (group && myName() !== told) { report(); draw(); } }, 1000); // They may have been given at the end of a game
   chip.addEventListener('pointerdown', function (e) { grab = { x: e.clientX, y: e.clientY }; dragged = false; try { chip.setPointerCapture(e.pointerId); } catch (x) {} });
   chip.addEventListener('pointermove', function (e) { if (!grab || !dragged && Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < 8) return; dragged = true; set.side = { right: e.clientX > innerWidth / 2, y: (e.clientY - 26) / innerHeight }; seat(); });
   chip.addEventListener('pointerup', function () { grab = null; if (dragged) { save(); setTimeout(function () { dragged = false; }, 0); } });
@@ -369,8 +382,10 @@ window.CONVOY_TALK = function (o) {
 
   var drawn;
   function name(id) {
-    if (id === me) return 'You'; if (id === 0) return 'Host';
-    var r = member(id); return r && r.n ? 'Friend' + (r.many ? ' ' + (r.n | 0) : '') : 'Friend ' + id;
+    if (id === me) return 'You';
+    var r = member(id); if (r && initials(r.name)) return r.name;
+    if (id === 0) return 'Host';
+    return r && r.n ? 'Friend' + (r.many ? ' ' + (r.n | 0) : '') : 'Friend ' + id;
   }
   function draw() {
     o.box.hidden = !group;
@@ -384,7 +399,7 @@ window.CONVOY_TALK = function (o) {
     var up = open || docked; if (up && panel.hidden) drawn = null; panel.hidden = !up; panel.classList.toggle('docked', docked); shut.hidden = docked; chip.setAttribute('aria-expanded', String(open));
     title.textContent = view === 'settings' ? 'Voice settings' : 'Chat';
     gear.textContent = ''; gear.appendChild(icon(view === 'settings' ? 'back' : 'gear')); gear.setAttribute('aria-label', view === 'settings' ? 'Back to the chat' : 'Settings');
-    main.hidden = view !== 'call'; more.hidden = view !== 'settings';
+    main.hidden = view !== 'call'; more.hidden = view !== 'settings'; who.hidden = view !== 'call' || !!myName();
     status.textContent = note || trouble || (!inCall ? 'Connecting…' : '');
     status.hidden = !status.textContent || view !== 'call';
     if (trouble && !open) make('span', 'talk-unread', '!', chip);
@@ -424,6 +439,7 @@ window.CONVOY_TALK = function (o) {
     (media && media.enumerateDevices ? media.enumerateDevices() : Promise.resolve([])).then(function (all) {
       if (view !== 'settings') return;
       more.textContent = '';
+      var called = initialsBox(make('label', '', 'Your initials', more)); called.value = myName(); called.addEventListener('change', function () { if (initials(called.value)) callMe(called.value); });
       function of(kind, words) { return [['', 'Default']].concat(all.filter(function (d) { return d.kind === kind && d.deviceId && d.deviceId !== 'default'; }).map(function (d, i) { return [d.deviceId, d.label || words + ' ' + (i + 1)]; })); }
       select('Microphone', of('audioinput', 'Microphone'), set.mic, function (v) { set.mic = v; remic(); });
       var meter = make('meter'); meter.max = 0.5; row('Mic level', meter);

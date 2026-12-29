@@ -66,6 +66,9 @@ h1 { font-size: clamp(2.5rem, 6vw, 3.75rem); line-height: 0.9; }
 .talk-panel .talk-icon { width: 44px; padding: 0; display: grid; place-items: center; }
 .talk-panel svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #group .talk-panel p { margin: 0; font-size: 1rem; }
+.talk-name { display: flex; align-items: center; gap: 0.4rem; }
+.talk-name label { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
+.talk-panel input[maxlength="3"] { width: 4.5em; min-height: 44px; border: 3px solid var(--night); border-radius: 12px; background: #FBF6EA; color: var(--night); font: inherit; font-size: 1rem; font-weight: 800; text-align: center; text-transform: uppercase; }
 .talk-main { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 0.5rem; }
 .talk-people, .talk-log { margin: 0; padding: 0; list-style: none; }
 .talk-people { display: flex; flex-wrap: wrap; gap: 0.3rem; }
