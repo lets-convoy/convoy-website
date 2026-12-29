@@ -1,6 +1,8 @@
 # Convoy website
 
-A small arcade of off-road games at https://letsconvoy.dev. Plain HTML, CSS and JavaScript, with no build step, framework or packages. Read `README.md` first for the layout and the rules for adding a game, and a game's own `README.md` before changing it. This file covers what those don't: the look, and what we learned making the games.
+A small arcade of off-road games at https://letsconvoy.dev. Plain HTML, CSS and JavaScript, with no build step, framework or packages. Read `README.md` first for the layout and the rules for adding a game. This file covers what that doesn't: the look, and what we learned making the games.
+
+**Working on one game? Read its page in `docs/games/` first.** It gives the game's idea, the feel it's going for, how the code fits together and what's easy to break, so you don't need to read the whole project. Then go to the game's own `README.md` for the full rules and tests. Update the page when what it says changes.
 
 **Pushing to `main` puts it live, and this repo is public.** Work on a branch, and merge when the owner says so. Never commit private details.
 
@@ -35,7 +37,7 @@ Everything comes from `assets/convoy-logo.svg`: three trucks climbing a mountain
 
 Red (`#A3352A`) is for danger, plus small props that are red in real life, such as flags and fuel cans.
 
-- **Flat color only.** No gradients, blurs, soft shadows or textures on objects. The one exception is light and weather, such as headlights, darkness and fog. Depth comes from layers: far mountains pale, near ones dark, then two or three bands of ground. No Way Back is the exception: painted textures over the poster colors, with the same palette and outlines.
+- **Flat color only.** No gradients, blurs, soft shadows or textures on objects. The one exception is light and weather, such as headlights, darkness and fog. Depth comes from layers: far mountains pale, near ones dark, then two or three bands of ground. No Way Back adds real light and shadows in its own renderer, with the same palette and outlines: see "The look folder" in its README.
 - **One outline.** Every solid object has the same thin pale outline: trucks, rocks, trees, animals, cans, signs. Sky, mountains, ground, water and holes have none. Use the `outlined(paint)` helper in a game's `draw.js` (in `game.js` for Convoy). It draws the shape twice, so the outline sits around the whole object and stays the same width at any scale. Never outline shapes by hand. That is how some ended up with outlines and others without.
 - **On snow** the pale outline disappears, so it turns blue-gray (`#7390A0`).
 - **The trucks** are Rust (a short jeep), Slate (a long wagon) and Ochre (a dark pickup with an ochre rack). Keep their shapes and colors so people know them from game to game. A game can add trucks, such as Switchback's long flatbed, and the party games let players choose a truck and color, but never the same color twice. The original art is in `assets/scene.js`.
@@ -271,7 +273,7 @@ Both are explained in `README.md`, and the server in the README of [convoy-score
 2. Play the real page in a browser at computer size, on a tablet, on an upright and a sideways phone, and on a small phone both ways (320 × 568 and 568 × 320). Repeat with the longest names, six-digit scores and saved bests. Look for page errors, missing files, sideways scrolling and covered buttons.
 3. Look at screenshots, including with buttons held down. Tests don't notice ugly: one passed on 480 screens with the top bar at the bottom.
 4. Changed something in `assets/`? Check every game that uses it, and the front page. For `together.js` and `end.js`, run `tests/online.js` and `tests/scores.js` in each game that uses them, and `node assets/tests/group.js`, which takes a group through every online game, again with `SHELL_IN=1`. For `together.js`, `server.js`, `talk.js` or `party.js`, run `assets/tests/call.js` too. For `drivers.js`, run No Way Back's `tests/online.js`.
-5. New game? Add it to `games.js`, the lists in `README.md`, `GAMES` in `assets/music.js`, and `GAMES` in `assets/tests/stats-games.js` and `offline.js`. Its card needs a 4:3 picture of real play with no buttons or scores in it. Space on the front page must still open Convoy.
+5. New game? Write its page in `docs/games/`, and add it to `games.js`, the lists in `README.md`, `GAMES` in `assets/music.js`, and `GAMES` in `assets/tests/stats-games.js` and `offline.js`. Its card needs a 4:3 picture of real play with no buttons or scores in it. Space on the front page must still open Convoy.
 6. New game, or changed how one starts, pauses or ends? Run `node assets/tests/stats-games.js <folder>` and `node assets/tests/music.js <folder>`.
 7. After pushing, check the live site. It takes a minute or so to update.
 
