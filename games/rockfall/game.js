@@ -31,7 +31,7 @@
   function save(k, v) { memory[k] = v; try { localStorage.setItem('rockfall-' + k, JSON.stringify(v)); } catch (e) {} }
   function best(id) { var d = DAILY.dateOf(id); return d ? kept(d).best : +load('best2-' + id, 0) || 0; }
   // The passes are 1 to 5, today's is 6, and the packs' mountains follow on
-  var EVERY = SIM.ORDER.concat(PACKS.recipes.map(function (m) { return m[0]; }));
+  var EVERY = PACKS.reduce(function (all, p) { return all.concat(p.maps); }, []);
   function mapNo(id) { var n = EVERY.indexOf(id); return DAILY.dateOf(id) ? SIM.ORDER.length + 1 : n < SIM.ORDER.length ? n + 1 : n + 2; }
   function packOf(id) { for (var i = 0; i < PACKS.length; i++) if (PACKS[i].maps.indexOf(id) >= 0) return i; return -1; }
   // The pack whose mountains are on offer. Today's Mountain isn't in one, so it stays where it was
@@ -706,7 +706,7 @@
   var asked = /[?&]day=(\d{4}-\d\d-\d\d)/.exec(location.search);
   if (asked && DAILY.real(asked[1])) map = toDay(asked[1]);
   if (window.CONVOY_ROOM) room = window.CONVOY_ROOM({
-    game: 'rockfall', name: 'Rockfall', version: 14, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
+    game: 'rockfall', name: 'Rockfall', version: 15, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
     show: function (v) { if (v.part === 'lobby' || v.part === 'choose' || v.title) { if (state === 'preview' || state === 'playing' || state === 'paused') stats('end', 'left'); if (!room.hosting || v.part === 'lobby') net = null; lobby(v); } },
     message: hear, took: function (n) { if (net && net.scores[n]) { if (n > net.turn) net.scores[n].done = false; net.heard[n] = 0; } }, left: gone, away: function () {},
     hostAway: function () { say('The host’s page is in the background', 4); },

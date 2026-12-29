@@ -69,11 +69,12 @@ window.ROCKFALL = (function () {
   // A tree goes over when a rock hits it, and takes out what's under it. A crag doesn't move
   var TREE = { r: 1.6, keep: 0.93, nudge: 3, tall: 10 }, CRAG = { r: 4.5, spring: 0.7 };
   var HILL = { slope: 0.38, cross: 0.05, river: 3, width: 11 };
-  var TOP = 420, WIDE = 110, BOTTOM = -370;
+  var TOP = 420, WIDE = 110, BOTTOM = -370, LIP = 8;
 
   // ---------- The mountains ----------
   // Each has a river down the middle, hills either side of it and whatever's lying about. Every x is measured from the river.
   // river: how far it swings, and how long a bend. side: which side of it the trail runs
+  // ledges: [lip, length] steps in the hill. A group can have a sixth number, how far up and down its oval goes
   // hills: [x, z, radius, height]. nests: [x, z, rows] rocks stacked like bowling pins. woods: [x, z, radius, trees]. crags: [x, z]
   // drag: what rolling takes off a rock, m/s². life: seconds a loose rock, and yours, roll before running out of puff
   // groups: [x, z, how many, how fast, how far to and fro]. camp: the ones parked at the bottom. secret: some nobody mentions
@@ -133,6 +134,8 @@ window.ROCKFALL = (function () {
   function trail(id, z) { return river(id, z) + MAPS[id].side * (54 + 8 * sin(z / 55)); }
   // It falls all the way from the top to the run-out
   function fall(z) { return z < BOTTOM ? HILL.slope * BOTTOM + 0.03 * (z - BOTTOM) : z > TOP + 8 ? HILL.slope * (TOP + 8) + 0.55 * (z - TOP - 8) : HILL.slope * z; }
+  // A step in the hill: a flat shelf [lip, length] long above the lip, and a drop where it ends
+  function ledge(z, q) { var up = q[0] + q[1] - z; return z > q[0] ? (up > 0 ? HILL.slope * up : 0) : HILL.slope * q[1] * smooth((z - q[0] + LIP) / LIP); }
   var grounds = {};
   function ground(id) {
     if (grounds[id]) return grounds[id];
@@ -147,6 +150,7 @@ window.ROCKFALL = (function () {
       var y = fall(z) + Math.min(a, 120) * HILL.cross + Math.max(0, a - 120) * 0.16 - HILL.river * exp(-dx * dx / (HILL.width * HILL.width));
       map.hills.forEach(function (q) { y += bump(dx, z, q); });
       peaks.forEach(function (p) { y += bump(x, z, p); });
+      (map.ledges || []).forEach(function (q) { y += ledge(z, q); });
       h[j * n + k] = y + (real[j * n + k] - mean) * (0.06 + 0.4 * out);
     }
     return (grounds[id] = { n: n, h: h, cell: L.cell, half: L.half, x: 0, z: 0 });
@@ -172,8 +176,8 @@ window.ROCKFALL = (function () {
   }
 
   // A group drives round and round an oval on the hillside, nose to tail
-  function oval(x, z, amp, way) {
-    var pts = []; for (var i = 0; i <= 48; i++) { var a = i / 48 * Math.PI * 2 * way; pts.push([x + cos(a) * (amp + OVAL.wider), z + sin(a) * OVAL.deep]); }
+  function oval(x, z, amp, way, deep) {
+    var pts = []; for (var i = 0; i <= 48; i++) { var a = i / 48 * Math.PI * 2 * way; pts.push([x + cos(a) * (amp + OVAL.wider), z + sin(a) * (deep || OVAL.deep)]); }
     return path(pts);
   }
   function cross(s, c) {
@@ -186,7 +190,7 @@ window.ROCKFALL = (function () {
 
   // The tracks they've worn
   function routes(id) {
-    var map = MAPS[id], out = map.groups.map(function (g, n) { return oval(river(id, g[1]) + g[0], g[1], g[4], n % 2 ? 1 : -1); });
+    var map = MAPS[id], out = map.groups.map(function (g, n) { return oval(river(id, g[1]) + g[0], g[1], g[4], n % 2 ? 1 : -1, g[5]); });
     [map.camp, map.secret].forEach(function (c) { var pts = [], cx = river(id, c[1]) + c[0]; for (var i = 0; i <= 24; i++) { var a = i / 24 * Math.PI * 2; pts.push([cx + cos(a) * ringSize(c[2]), c[1] + sin(a) * ringSize(c[2])]); } out.push(path(pts)); });
     return out;
   }
@@ -207,8 +211,8 @@ window.ROCKFALL = (function () {
       s.cars.push(c); group.cars.push(c); return c;
     }
     map.groups.forEach(function (q, n) {
-      var group = { cars: [], x: river(id, q[1]) + q[0], z: q[1], n: n, v: q[3], amp: q[4], from: n % 2 ? 1 : -1, hit: false };
-      group.loop = oval(group.x, group.z, group.amp, group.from);
+      var group = { cars: [], x: river(id, q[1]) + q[0], z: q[1], n: n, v: q[3], amp: q[4], deep: q[5] || OVAL.deep, from: n % 2 ? 1 : -1, hit: false };
+      group.loop = oval(group.x, group.z, group.amp, group.from, group.deep);
       for (var k = 0; k < q[2]; k++) { var c = car(group, 0, 0, 0); c.patrol = group; c.at = {}; c.off = (k - (q[2] - 1) / 2) * LINE.gap; cross(s, c); }
       s.groups.push(group);
     });
@@ -225,7 +229,7 @@ window.ROCKFALL = (function () {
       for (var row = 0; row < q[2]; row++) for (var k = 0; k <= row; k++) s.props.push(rock(s, cx + (k - row / 2) * 5.6, q[1] - row * 4.9, 2 + rand() * 0.8));
     });
     // Trees keep off their ovals and the rocks
-    var taken = function (x, z) { return s.groups.some(function (q) { var a = (q.ring ? ringSize(q.cars.length) : q.amp + OVAL.wider) + 5, b = (q.ring ? ringSize(q.cars.length) : OVAL.deep) + 5; return (x - q.x) * (x - q.x) / (a * a) + (z - q.z) * (z - q.z) / (b * b) < 1; }) || s.props.some(function (p) { return hypot(p.x - x, p.z - z) < 6; }); };
+    var taken = function (x, z) { return s.groups.some(function (q) { var a = (q.ring ? ringSize(q.cars.length) : q.amp + OVAL.wider) + 5, b = (q.ring ? ringSize(q.cars.length) : q.deep) + 5; return (x - q.x) * (x - q.x) / (a * a) + (z - q.z) * (z - q.z) / (b * b) < 1; }) || s.props.some(function (p) { return hypot(p.x - x, p.z - z) < 6; }); };
     map.woods.forEach(function (q) {
       var cx = river(id, q[1]) + q[0];
       for (var k = 0, n = 0; k < q[3] * 3 && n < q[3]; k++) {
@@ -507,5 +511,5 @@ window.ROCKFALL = (function () {
     return s;
   }
 
-  return { DT: DT, OVAL: OVAL, AIM: AIM, BALL: BALL, STEER: STEER, ROCK: ROCK, TANK: TANK, CRASH: CRASH, FUEL: FUEL, LINE: LINE, KINDS: KINDS, TREE: TREE, CRAG: CRAG, HILL: HILL, TOP: TOP, BOTTOM: BOTTOM, WIDE: WIDE, MAPS: MAPS, ORDER: ORDER, river: river, trail: trail, create: create, step: step, ground: ground, height: height, routes: routes, place: place, multiplier: multiplier };
+  return { DT: DT, OVAL: OVAL, AIM: AIM, BALL: BALL, STEER: STEER, ROCK: ROCK, TANK: TANK, CRASH: CRASH, FUEL: FUEL, LINE: LINE, KINDS: KINDS, TREE: TREE, CRAG: CRAG, HILL: HILL, TOP: TOP, BOTTOM: BOTTOM, WIDE: WIDE, LIP: LIP, MAPS: MAPS, ORDER: ORDER, river: river, trail: trail, create: create, step: step, ground: ground, height: height, routes: routes, place: place, multiplier: multiplier };
 })();
