@@ -375,7 +375,7 @@
     if (state === 'playing' || state === 'paused') {
       var c = s.cable();
       if (team) {
-        more.tags = team.seats.map(function (o, n) { return { truck: o.truck, text: n === team.me ? 'You' : 'P' + o.n, own: n === team.me }; });
+        more.tags = team.seats.map(function (o, n) { return { truck: o.truck, text: n === team.me ? 'You' : NET.nameAt(n) || 'P' + o.n, own: n === team.me }; });
         if (here() && !s.over) more.rings = team.seats.filter(function (o) { return !s.cables[o.truck]; }).map(function (o) { return { targets: o.targets, chosen: chosenOf(o), line: Math.abs(s.trucks[o.truck].body.vx) < 0.6 }; });
         else if (!s.over && !s.cables[s.active]) { more.targets = targets; more.chosen = chosen(); more.line = Math.abs(s.trucks[s.active].body.vx) < 0.6; }
       }
@@ -584,7 +584,7 @@
   };
   var worker = null;
   var READY = window.CONVOY_READY({
-    net: NET, box: $('lobby-ready'), go: $('main'), seat: function (id) { var o = bySeatId(id); return o ? team.seats.indexOf(o) : -1; }, name: function (i) { return 'Player ' + team.seats[i].n; },
+    net: NET, box: $('lobby-ready'), go: $('main'), seat: function (id) { var o = bySeatId(id); return o ? team.seats.indexOf(o) : -1; }, name: function (i) { return NET.nameAt(i) || 'Player ' + team.seats[i].n; },
     can: function () { return !!team && team.seats.length > 1; }, changed: function () { if (team && state === 'lobby') cast(); }
   });
   function cast() { roster(function (o) { return (o === mine() ? 'You' : o.n === 1 ? 'Host' : 'Friend') + (READY.is(team.seats.indexOf(o)) ? ', ready' : ''); }); }
@@ -635,6 +635,7 @@
       message: function (id, m) { var o = bySeatId(id); if (o) fromGuest(o, m); }
     }, was);
   }
+  NET.seating(function () { return team && team.seats.map(function (o) { return o === mine() ? null : o.id; }); });
   function bySeatId(id) { return team && team.seats.filter(function (o) { return o.id === id; })[0]; }
   function crewChanged() {
     if (state === 'lobby') toLobby();

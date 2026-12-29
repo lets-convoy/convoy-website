@@ -1,4 +1,6 @@
-// Voice and chat for a group: a small call you can join from any page, in the shell (party.html).
+// Chat and voice for a group, in the shell (party.html). Everyone in a group is in the chat straight away, and hears
+// whoever's talking. A microphone is only used once someone taps Join voice. The front page has room for it beside the
+// group (#group-talk), and everywhere else it's a button that opens it over the game.
 //
 // The group's host keeps the list of who's in the call and passes connection details along (the "hub"). Everyone in the
 // call then connects to everyone else with plain WebRTC, carrying voice and chat. Connections go through our relay, so
@@ -13,7 +15,12 @@ window.CONVOY_TALK = function (o) {
   var set = { mic: '', speaker: '', ptt: false, key: 'KeyY', noise: true, echo: true, volume: 1, direct: false, side: null };
   try { Object.assign(set, JSON.parse(localStorage.getItem(STORE)) || {}); } catch (e) {}
   function save() { try { localStorage.setItem(STORE, JSON.stringify(set)); } catch (e) {} }
-  var rejoin = false; try { rejoin = sessionStorage.getItem('convoy-in-call') === '1'; } catch (e) {} // The page was reloaded mid-call
+  // People go by their high score initials (scores.js keeps them), and are Friend 1, 2 and so on until they give some.
+  function initials(v) { return typeof v === 'string' && /^[A-Z0-9]{3}$/.test(v) ? v : ''; }
+  var given = '', told = '';
+  function myName() { try { return initials(JSON.parse(localStorage.getItem('high-scores-name'))) || given; } catch (e) { return given; } }
+  function callMe(v) { given = v; try { localStorage.setItem('high-scores-name', JSON.stringify(v)); } catch (e) {} report(); draw(); }
+  var docked = false; // The panel is sitting in the page's own space for it, rather than over the page
 
   // ---------- Finding each other ----------
 
@@ -66,7 +73,7 @@ window.CONVOY_TALK = function (o) {
       if (!relay.length && !window.CONVOY_TALK_ICE && !set.direct) { note = 'Voice and chat aren’t available right now.'; draw(); later(connect, 30000); return; }
       note = ''; if (peer) peer.destroy();
       var own = peer = group.host ? new window.Peer(HUB + group.code, opts) : new window.Peer(opts);
-      own.on('open', function () { if (mine !== live || own !== peer) return; if (group.host) { me = 0; publish(); if (rejoin) { rejoin = false; join(true); } } else dial(); draw(); });
+      own.on('open', function () { if (mine !== live || own !== peer) return; if (group.host) { me = 0; publish(); join(); } else dial(); draw(); });
       own.on('connection', function (c) { if (mine === live && group.host) greet(c); else c.close(); });
       own.on('disconnected', function () { if (mine === live && own === peer) setTimeout(function () { if (!own.destroyed && own.disconnected) own.reconnect(); }, 1500); });
       own.on('error', function (e) { if (mine !== live || own !== peer) return; if (!group.host && e.type === 'peer-unavailable') { hub = null; later(dial); } else if (!own.open) later(connect, 3000); });
@@ -75,7 +82,7 @@ window.CONVOY_TALK = function (o) {
 
   // The host's end. ids keeps everyone's number, so a friend who comes back is the same person.
   function greet(c) {
-    var guest = { c: c, key: '', id: -1, born: '', on: false, muted: false, direct: false };
+    var guest = { c: c, key: '', id: -1, born: '', name: '', on: false, muted: false, direct: false };
     if (c.peerConnection) { watchFull(c.peerConnection); c.peerConnection.addEventListener('icecandidateerror', function (e) { if (e.errorCode === 486 || e.errorCode === 508) stuck(); }); }
     c.on('open', function () { trouble = ''; full = false; draw(); });
     c.on('data', function (m) {
@@ -89,16 +96,16 @@ window.CONVOY_TALK = function (o) {
         guests[guest.id] = guest; send(c, { t: 'you', id: guest.id });
       }
       if (guest.id < 0 || guests[guest.id] !== guest) return;
-      if (m.t === 'hello' || m.t === 'state') { guest.born = String(m.born).slice(0, 12); guest.on = m.on === true; guest.muted = m.muted === true; guest.direct = m.direct === true; publish(); }
+      if (m.t === 'hello' || m.t === 'state') { guest.born = String(m.born).slice(0, 12); guest.name = initials(m.name); guest.on = m.on === true; guest.muted = m.muted === true; guest.direct = m.direct === true; publish(); }
       if (m.t === 'sig') { var to = m.to | 0; if (to === 0) signal(guest.id, m.s); else if (guests[to]) send(guests[to].c, { t: 'sig', from: guest.id, s: m.s }); }
     });
     c.on('close', function () { if (guests[guest.id] === guest) { delete guests[guest.id]; publish(); } });
   }
   function dismiss(guest, why) { send(guest.c, { t: 'no', why: why }); if (guests[guest.id] === guest) delete guests[guest.id]; setTimeout(function () { guest.c.close(); }, 300); publish(); }
-  function mine() { return { id: me, born: born, on: inCall, muted: silent(), direct: set.direct }; }
+  function mine() { told = myName(); return { id: me, born: born, name: told, on: inCall, muted: silent(), direct: set.direct }; }
   function publish() {
     if (!group || !group.host || me !== 0) return;
-    roster = [mine()].concat(Object.keys(guests).map(function (id) { var g = guests[id]; place(g.key); return Object.assign({}, places[g.key], { id: g.id, born: g.born, on: g.on, muted: g.muted, direct: g.direct }); }));
+    roster = [mine()].concat(Object.keys(guests).map(function (id) { var g = guests[id]; place(g.key); return Object.assign({}, places[g.key], { id: g.id, born: g.born, name: g.name, on: g.on, muted: g.muted, direct: g.direct }); }));
     Object.keys(guests).forEach(function (id) { send(guests[id].c, { t: 'roster', list: roster }); });
     settle(); draw();
   }
@@ -116,7 +123,7 @@ window.CONVOY_TALK = function (o) {
     c.on('open', function () { opened = true; misses = 0; trouble = ''; full = false; clearTimeout(retry); hub = c; send(c, Object.assign(mine(), { t: 'hello', key: group.key })); });
     c.on('data', function (m) {
       if (!m || typeof m !== 'object' || hub !== c) return;
-      if (m.t === 'you') { me = m.id | 0; if (rejoin) { rejoin = false; join(true); } else report(); }
+      if (m.t === 'you') { me = m.id | 0; if (inCall) report(); else join(); }
       if (m.t === 'roster' && Array.isArray(m.list)) { roster = m.list.slice(0, MOST + 1); settle(); draw(); }
       if (m.t === 'sig') signal(m.from | 0, m.s);
       if (m.t === 'no') { hub = null; c.close(); if (m.why === 'removed') end('The host removed you from the group.'); else if (m.why === 'ended') end(); else later(dial, 3000); }
@@ -224,21 +231,29 @@ window.CONVOY_TALK = function (o) {
   function silent() { return !mic || muted || set.ptt && !held; }
   function gate() { if (mic) mic.getAudioTracks()[0].enabled = !silent(); }
   function changed() { gate(); report(); draw(); }
-  // quietly: coming back after a reload
-  function join(listen) {
+  // Into the chat, listening. Voice is its own step, so nobody's microphone comes on by itself.
+  function join() {
     if (!group || inCall) return;
-    inCall = true; muted = false; note = ''; try { sessionStorage.setItem('convoy-in-call', '1'); } catch (e) {}
+    inCall = true; muted = false; note = '';
     changed(); settle();
-    if (listen !== true) getMic().then(changed, function () { note = 'No microphone, so you’re listening. You can still type.'; draw(); });
+  }
+  function speak() {
+    muted = false; note = '';
+    getMic().then(changed, function () { note = 'The browser didn’t allow the microphone. You can still listen and type.'; draw(); });
+  }
+  function quiet() {
+    held = false; stopMic();
+    Object.keys(pairs).forEach(function (id) { if (pairs[id].sender) pairs[id].sender.replaceTrack(null).catch(function () {}); });
+    changed();
   }
   function leave() {
-    var was = inCall; inCall = false; held = false; stopMic(); Object.keys(pairs).forEach(drop); trouble = ''; full = false; lines = []; unread = 0; deaf = false; hush(false);
-    if (was) { try { sessionStorage.removeItem('convoy-in-call'); } catch (e) {} report(); }
+    var was = inCall; inCall = false; held = false; stopMic(); Object.keys(pairs).forEach(drop); trouble = ''; full = false; lines = []; unread = 0; deaf = false; hush(false); said();
+    if (was) report();
     draw();
   }
   function add(from, text) {
     lines.push({ who: name(from), text: text }); if (lines.length > 100) lines.shift();
-    if (!open || view !== 'call') unread++;
+    if (!(open || docked) || view !== 'call') { unread++; if (from !== me && !docked) said(name(from), text); }
     draw();
   }
   function type(text) {
@@ -281,24 +296,41 @@ window.CONVOY_TALK = function (o) {
   function button(cls, words, parent, f, label) { var b = make('button', cls, words, parent); b.addEventListener('click', f); if (label) { b.setAttribute('aria-label', label); b.title = label; } return b; }
   function back() { try { o.page().focus(); } catch (e) {} }
 
-  var chip = button('talk-chip', '', o.box, function () { if (dragged) return; open = !open; view = 'call'; if (open) unread = 0; draw(); if (!open) back(); }, 'Voice and chat');
-  var panel = make('section', 'talk-panel', '', o.box), head = make('header', '', '', panel), title = make('h2', '', '', head);
+  var chip = button('talk-chip', '', o.box, function () { if (dragged) return; open = !open; view = 'call'; if (open) { unread = 0; said(); } draw(); if (!open) back(); }, 'Chat and voice');
+  // While it's a bubble, new messages drift past over the page. They still count as unread until it's opened.
+  var stream = make('ol', 'talk-stream', '', o.box); stream.setAttribute('role', 'log');
+  function said(who, words) {
+    if (!who) { stream.textContent = ''; return; }
+    var li = make('li', '', '', stream); make('b', '', who, li); make('span', '', words, li);
+    while (stream.children.length > 4) stream.firstChild.remove();
+    setTimeout(function () { li.remove(); }, 8000);
+  }
+  var panel = make('section', 'talk-panel', '', o.box); panel.hidden = true;
+  var head = make('header', '', '', panel), title = make('h2', '', '', head);
   var gear = button('talk-icon', '', head, function () { view = view === 'call' ? 'settings' : 'call'; if (view === 'call') unread = 0; draw(); if (view === 'settings') settings(); });
-  button('talk-icon', '', head, function () { open = false; draw(); back(); }, 'Close').appendChild(icon('shut'));
+  var shut = button('talk-icon talk-shut', '', head, function () { open = false; draw(); back(); }, 'Close'); shut.appendChild(icon('shut'));
   var status = make('p', 'talk-note', '', panel); status.setAttribute('role', 'status');
+  var who = make('form', 'talk-name', '', panel), whoBox = initialsBox(make('label', '', 'Your initials', who)); make('button', 'talk-quiet', 'Use', who).type = 'submit';
+  who.addEventListener('submit', function (e) { e.preventDefault(); if (initials(whoBox.value)) { callMe(whoBox.value); back(); } else whoBox.focus(); });
+  function initialsBox(label) {
+    var i = make('input', '', '', label); i.maxLength = 3; i.autocomplete = 'off'; i.autocapitalize = 'characters'; i.spellcheck = false;
+    i.addEventListener('input', function () { i.value = i.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+    return i;
+  }
   var main = make('div', 'talk-main', '', panel), people = make('ul', 'talk-people', '', main), log = make('ol', 'talk-log', '', main);
   log.setAttribute('aria-live', 'polite');
   var form = make('form', 'talk-say', '', main), box = make('input', '', '', form); box.maxLength = LONGEST; box.placeholder = 'Say something'; box.setAttribute('aria-label', 'Message'); box.enterKeyHint = 'send';
   var sendButton = make('button', 'talk-quiet', 'Send', form); sendButton.type = 'submit';
   sendButton.addEventListener('mousedown', function (e) { e.preventDefault(); }); // Or the keyboard shuts, and the button moves before the tap lands
   form.addEventListener('submit', function (e) { e.preventDefault(); type(box.value); box.value = ''; });
+  // A phone on its side has no room above its keyboard, so typing waits until it's upright (the styles choose which shows)
+  var turn = make('p', 'talk-turn', 'Turn your phone upright to type.', main);
   var bar = make('div', 'talk-bar', '', main);
-  var joinButton = button('talk-main-button', 'Join call', bar, function () { join(false); });
-  var listen = button('talk-quiet', 'Join without mic', bar, function () { join(true); });
-  var mute = button('talk-quiet', '', bar, function () { if (!mic) { getMic().then(function () { muted = false; note = ''; changed(); }, function () { note = 'The browser didn’t allow the microphone.'; draw(); }); return; } muted = !muted; changed(); });
+  var joinButton = button('talk-main-button', 'Join voice', bar, speak);
+  var mute = button('talk-quiet', '', bar, function () { muted = !muted; changed(); });
   var hold = make('button', 'talk-main-button talk-hold', 'Hold to talk', bar);
   var hearButton = button('talk-main-button', 'Tap to hear', bar, function () { deaf = false; Object.keys(pairs).forEach(function (id) { if (pairs[id].audio) hear(pairs[id]); }); draw(); });
-  var leaveButton = button('talk-quiet', 'Leave', bar, leave);
+  var leaveButton = button('talk-quiet', 'Leave voice', bar, quiet);
   var more = make('div', 'talk-settings', '', panel);
   function press(is) { if (held === is) return; held = is; changed(); }
   hold.addEventListener('pointerdown', function (e) { e.preventDefault(); try { hold.setPointerCapture(e.pointerId); } catch (x) {} press(true); });
@@ -307,13 +339,20 @@ window.CONVOY_TALK = function (o) {
   // A phone's keyboard covers the page without resizing it, and scrolls the top away. While typing, the panel fits what's left.
   function fit() {
     var seen = window.visualViewport; if (!seen) return;
-    var covered = document.activeElement === box && seen.height < innerHeight - 100;
-    panel.style.top = covered ? seen.offsetTop + 4 + 'px' : ''; panel.style.bottom = covered ? 'auto' : ''; panel.style.height = covered ? seen.height - 8 + 'px' : '';
+    // Safari on a phone doesn't always admit the window is any shorter than the page, so on a touch screen typing is enough.
+    var covered = box.ownerDocument.activeElement === box && (seen.height < innerHeight - 100 || window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+    // Docked, the panel is in the page inside, which can't tell the keyboard is up. So it's placed from out here.
+    var frame = docked && box.ownerDocument.defaultView.frameElement, above = frame ? frame.getBoundingClientRect().top : 0;
+    panel.classList.toggle('typing', covered && !!frame);
+    panel.style.top = covered ? seen.offsetTop - above + 4 + 'px' : ''; panel.style.bottom = covered ? 'auto' : ''; panel.style.height = covered ? seen.height - 8 + 'px' : '';
     panel.classList.toggle('cramped', covered && seen.height < 320);
     if (covered) log.scrollTop = log.scrollHeight;
   }
   if (window.visualViewport) ['resize', 'scroll'].forEach(function (n) { window.visualViewport.addEventListener(n, fit); });
-  box.addEventListener('focus', fit); box.addEventListener('blur', function () { setTimeout(fit, 0); });
+  // The keyboard slides up after the box has focus, and Safari may scroll without saying so, so keep looking while typing.
+  var looking = 0;
+  box.addEventListener('focus', function () { clearInterval(looking); looking = setInterval(fit, 150); fit(); });
+  box.addEventListener('blur', function () { clearInterval(looking); setTimeout(fit, 0); });
 
   // The talk key works while you're playing too, so it listens to the page inside as well.
   function keys(w) {
@@ -324,50 +363,54 @@ window.CONVOY_TALK = function (o) {
   keys(window);
 
   // The chip can be dragged up and down either side, so it never has to cover a game's buttons.
-  var dragged = false, grab = null, spot = { right: false, y: 0.4 };
+  var dragged = false, grab = null, home = { right: true, y: 0.86 }, spot = home; // Where a thumb expects a bubble
   function seat() { var s = set.side || spot; chip.style.top = 'calc(' + Math.round(Math.max(0.02, Math.min(0.9, s.y)) * 100) + '%)'; o.box.classList.toggle('right', !!s.right); }
   // Until someone has put it somewhere, the button moves itself off any button or card the game shows under it.
   function dodge() {
     if (!group || set.side || open || grab) return;
     var d; try { d = o.page().document; } catch (e) { return; }
-    var busy = [].map.call(d.querySelectorAll('button, a[href], input, select'), function (el) {
+    var busy = [].map.call(d.querySelectorAll('button, a[href], input, select, #the-code'), function (el) {
       var r = el.getBoundingClientRect(); if (!r.width) return null;
       var top = d.elementFromPoint(Math.max(0, Math.min(innerWidth - 1, r.left + r.width / 2)), Math.max(0, Math.min(innerHeight - 1, r.top + r.height / 2)));
       return top && (top === el || el.contains(top)) ? r : null; // Hidden, or under a panel
     }).filter(Boolean);
+    if (d.getElementById('games')) { if (spot !== home) { spot = home; seat(); } return; } // The front page scrolls, so anywhere else would only be in the way of something
     function free(spot) {
-      var x = spot.right ? innerWidth - 48 : 4, y = spot.y * innerHeight;
-      return !busy.some(function (r) { return r.left < x + 44 && r.right > x && r.top < y + 44 && r.bottom > y; });
+      var x = spot.right ? innerWidth - 56 : 4, y = spot.y * innerHeight;
+      return !busy.some(function (r) { return r.left < x + 52 && r.right > x && r.top < y + 52 && r.bottom > y; });
     }
-    if (free(spot)) return;
-    var next = null;
-    [0.4, 0.55, 0.25, 0.7, 0.15, 0.82, 0.08, 0.9].some(function (y) { return [false, true].some(function (right) { var s = { right: right, y: y }; if (free(s)) next = s; return !!next; }); });
-    if (next) { spot = next; seat(); }
+    var next = null; // Home again as soon as there's room there, and home too where everything can be pressed, like the front page
+    [home.y, 0.7, 0.55, 0.4, 0.25, 0.15, 0.08].some(function (y) { return [true, false].some(function (right) { var s = { right: right, y: y }; if (free(s)) next = s; return !!next; }); });
+    next = next || home; if (next.y !== spot.y || next.right !== spot.right) { spot = next; seat(); }
   }
   setInterval(dodge, 700);
+  setInterval(function () { if (group && myName() !== told) { report(); draw(); } }, 1000); // They may have been given at the end of a game
   chip.addEventListener('pointerdown', function (e) { grab = { x: e.clientX, y: e.clientY }; dragged = false; try { chip.setPointerCapture(e.pointerId); } catch (x) {} });
-  chip.addEventListener('pointermove', function (e) { if (!grab || !dragged && Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < 8) return; dragged = true; set.side = { right: e.clientX > innerWidth / 2, y: (e.clientY - 22) / innerHeight }; seat(); });
+  chip.addEventListener('pointermove', function (e) { if (!grab || !dragged && Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < 8) return; dragged = true; set.side = { right: e.clientX > innerWidth / 2, y: (e.clientY - 26) / innerHeight }; seat(); });
   chip.addEventListener('pointerup', function () { grab = null; if (dragged) { save(); setTimeout(function () { dragged = false; }, 0); } });
   chip.addEventListener('pointercancel', function () { grab = null; });
 
   var drawn;
   function name(id) {
-    if (id === me) return 'You'; if (id === 0) return 'Host';
-    var r = member(id); return r && r.n ? 'Friend' + (r.many ? ' ' + (r.n | 0) : '') : 'Friend ' + id;
+    if (id === me) return 'You';
+    var r = member(id); if (r && initials(r.name)) return r.name;
+    if (id === 0) return 'Host';
+    return r && r.n ? 'Friend' + (r.many ? ' ' + (r.n | 0) : '') : 'Friend ' + id;
   }
   function draw() {
     o.box.hidden = !group;
-    if (!group) return;
-    var on = roster.filter(function (r) { return r.on; }), someone = Object.keys(talking).length;
+    if (!group) { if (docked) panel.hidden = true; return; }
+    var on = roster.filter(function (r) { return r.on; }), voices = on.filter(function (r) { return !r.muted; }), someone = Object.keys(talking).length;
     chip.textContent = ''; chip.appendChild(inCall ? silent() ? icon('mic', 'off') : icon('mic') : icon('call'));
-    if (on.length) make('span', 'talk-count', String(on.length), chip);
+    if (voices.length) make('span', 'talk-count', String(voices.length), chip);
+    chip.hidden = docked;
     if (unread) make('span', 'talk-unread', unread > 9 ? '9+' : String(unread), chip);
-    chip.classList.toggle('in', inCall); chip.classList.toggle('talking', !!someone);
-    if (open && panel.hidden) drawn = null; panel.hidden = !open; chip.setAttribute('aria-expanded', String(open));
-    title.textContent = view === 'settings' ? 'Call settings' : 'Call';
-    gear.textContent = ''; gear.appendChild(icon(view === 'settings' ? 'back' : 'gear')); gear.setAttribute('aria-label', view === 'settings' ? 'Back to the call' : 'Settings');
-    main.hidden = view !== 'call'; more.hidden = view !== 'settings';
-    status.textContent = note || trouble || (!inCall ? on.length ? on.map(function (r) { return name(r.id); }).join(', ') + (on.length > 1 || on[0].id === me ? ' are in the call.' : ' is in the call.') : me < 0 ? 'Connecting…' : 'Nobody is in the call yet.' : '');
+    chip.classList.toggle('in', !!mic); chip.classList.toggle('talking', !!someone); chip.classList.toggle('news', unread > 0);
+    var up = open || docked; if (up && panel.hidden) drawn = null; panel.hidden = !up; panel.classList.toggle('docked', docked); shut.hidden = docked; chip.setAttribute('aria-expanded', String(open));
+    title.textContent = view === 'settings' ? 'Voice settings' : 'Chat';
+    gear.textContent = ''; gear.appendChild(icon(view === 'settings' ? 'back' : 'gear')); gear.setAttribute('aria-label', view === 'settings' ? 'Back to the chat' : 'Settings');
+    main.hidden = view !== 'call'; more.hidden = view !== 'settings'; who.hidden = view !== 'call' || !!myName();
+    status.textContent = note || trouble || (!inCall ? 'Connecting…' : '');
     status.hidden = !status.textContent || view !== 'call';
     if (trouble && !open) make('span', 'talk-unread', '!', chip);
     people.textContent = ''; people.hidden = !inCall;
@@ -376,7 +419,7 @@ window.CONVOY_TALK = function (o) {
       li.appendChild(r.id === me ? silent() ? icon('mic', 'off') : icon('mic') : r.muted ? icon('mic', 'off') : icon('mic'));
       make('span', '', name(r.id) + (r.id !== me && (!p || p.pc.connectionState !== 'connected') ? ', connecting' : ''), li);
     });
-    log.hidden = form.hidden = !inCall;
+    log.hidden = form.hidden = turn.hidden = !inCall;
     // Only when there's something new, so someone reading back isn't pulled to the bottom every time a voice starts.
     var last = lines[lines.length - 1];
     if (last !== drawn || !last) {
@@ -384,10 +427,10 @@ window.CONVOY_TALK = function (o) {
       lines.forEach(function (l) { var li = make('li', '', '', log); make('b', '', l.who, li); make('span', '', l.text, li); });
       log.scrollTop = log.scrollHeight;
     }
-    joinButton.hidden = listen.hidden = inCall; joinButton.disabled = listen.disabled = me < 0;
-    mute.hidden = !inCall || set.ptt && !!mic; mute.textContent = !mic ? 'Turn on mic' : muted ? 'Unmute' : 'Mute'; mute.setAttribute('aria-pressed', String(muted));
-    hold.hidden = !inCall || !set.ptt || !mic; hold.classList.toggle('on', held);
-    hearButton.hidden = !deaf; leaveButton.hidden = !inCall;
+    joinButton.hidden = !!mic; joinButton.disabled = !inCall;
+    mute.hidden = !mic || set.ptt; mute.textContent = muted ? 'Unmute' : 'Mute'; mute.setAttribute('aria-pressed', String(muted));
+    hold.hidden = !set.ptt || !mic; hold.classList.toggle('on', held);
+    hearButton.hidden = !deaf; leaveButton.hidden = !mic;
   }
 
   // ---------- Settings ----------
@@ -406,11 +449,12 @@ window.CONVOY_TALK = function (o) {
     (media && media.enumerateDevices ? media.enumerateDevices() : Promise.resolve([])).then(function (all) {
       if (view !== 'settings') return;
       more.textContent = '';
+      var called = initialsBox(make('label', '', 'Your initials', more)); called.value = myName(); called.addEventListener('change', function () { if (initials(called.value)) callMe(called.value); });
       function of(kind, words) { return [['', 'Default']].concat(all.filter(function (d) { return d.kind === kind && d.deviceId && d.deviceId !== 'default'; }).map(function (d, i) { return [d.deviceId, d.label || words + ' ' + (i + 1)]; })); }
       select('Microphone', of('audioinput', 'Microphone'), set.mic, function (v) { set.mic = v; remic(); });
       var meter = make('meter'); meter.max = 0.5; row('Mic level', meter);
       var timer = setInterval(function () {
-        if (!meter.isConnected || view !== 'settings' || !open) { clearInterval(timer); return; }
+        if (!meter.isConnected || view !== 'settings' || !(open || docked)) { clearInterval(timer); return; }
         var p = Object.keys(pairs).map(function (id) { return pairs[id]; })[0];
         if (p) p.pc.getStats().then(function (stats) { stats.forEach(function (s) { if (s.type === 'media-source') meter.value = s.audioLevel || 0; }); });
       }, 200);
@@ -433,6 +477,22 @@ window.CONVOY_TALK = function (o) {
     });
   }
 
+  // The front page keeps a space for it beside the group. Leaving that page brings it back out first.
+  function dock(slot) {
+    var is = !!slot; if (is) slot.appendChild(panel); else o.box.appendChild(panel);
+    if (is === docked) return;
+    docked = is; open = false; view = 'call'; drawn = null; panel.style.cssText = ''; panel.classList.remove('cramped', 'typing');
+    if (is) { unread = 0; said(); }
+    draw();
+  }
   seat(); draw();
-  return { group: update, page: function (w) { try { keys(w); } catch (e) {} held = false; gate(); } };
+  // Only a big screen has room to keep it beside the page. A phone gets the bubble everywhere.
+  var wide = window.matchMedia('(min-width: 1000px) and (min-height: 480px)'), inside = null;
+  function rehouse() { var slot = null; try { slot = wide.matches && inside && inside.document.getElementById('group-talk'); } catch (e) {} dock(slot || null); }
+  wide.addEventListener('change', rehouse);
+  return { group: update, page: function (w) {
+    inside = w;
+    try { keys(w); w.addEventListener('pagehide', function () { if (inside === w) { inside = null; dock(null); } }); } catch (e) {}
+    held = false; gate(); rehouse();
+  } };
 };

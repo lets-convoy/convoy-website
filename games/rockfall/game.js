@@ -161,7 +161,8 @@
 
   // Online, whether the boulder on screen is this device's to aim and steer
   function mine() { return !net || net.show === net.me; }
-  function rolling() { return mine() ? 'Your turn' : 'Watching ' + NAMES[net.show]; }
+  function called(n) { return net && room && room.initials(n) || NAMES[n]; }
+  function rolling() { return mine() ? 'Your turn' : 'Watching ' + called(net.show); }
   // The high score table takes the run that's about to be rolled here. A day's mountain waits for the let go, so looking costs no try
   function record() { var sim = s; if (DAILY.dateOf(map)) END.start(); else END.start({ board: 'rockfall-2-' + map, read: function () { return sim.score; } }); }
   // Today's boulder is away: that's one of the tries
@@ -234,7 +235,7 @@
   function ready() {
     if (state !== 'preview') return;
     state = 'playing'; fly = null; root.classList.remove('flying'); SIM.place(s, 0); owed = 0; $('pause').hidden = false; $('touch').hidden = !touch.matches;
-    say(!mine() ? NAMES[net.show] + '’s turn. Watch' : touch.matches ? 'Swipe or use the arrows to aim, then Let go' : 'Aim with A and D or drag, then press Space', 8);
+    say(!mine() ? called(net.show) + '’s turn. Watch' : touch.matches ? 'Swipe or use the arrows to aim, then Let go' : 'Aim with A and D or drag, then press Space', 8);
   }
   function start() {
     SOUND.wake(); fullScreen();
@@ -307,7 +308,7 @@
   // net.turn: the turn the host is on. net.show: the one on this screen. net.logs: the moves of each turn, as far as they've
   // come in. n: how many steps of the rules have been taken
   var played = null; // The last round that reached its end here
-  function who(n) { return n === net.me ? 'You' : NAMES[n]; }
+  function who(n) { return n === net.me ? 'You' : called(n); }
   function everyone() { return net.scores.map(function (p, n) { return { n: n, name: who(n), score: p.score, done: p.done }; }).sort(function (a, b) { return b.score - a.score || a.n - b.n; }); }
   function fresh(run, me, people, id) {
     var o = { run: run, me: me, people: people, map: id, turn: 0, show: 0, log: [], logs: [], scores: [], send: 0, heard: {}, n: 0, at: 0, last: 0, lean: 0, aim: null, ended: false, told: false, wait: 0, stall: 0, after: 0, seen: 0, got: null, record: false, sums: [], totals: null, more: false };
@@ -343,7 +344,7 @@
     show(net.map); owed = 0; moment = null; drag = null; aimed = null; floats = []; $('floats').textContent = ''; pressed.go = false; release(); told = {};
     state = 'playing'; $('panel').hidden = true; $('pause').hidden = false; $('touch').hidden = !touch.matches;
     text($('who'), rolling()); if (mine() && END) record();
-    say(!mine() ? NAMES[k] + '’s turn. Watch' : touch.matches ? 'Your turn! Aim, then Let go' : 'Your turn! Aim, then press Space', 5);
+    say(!mine() ? called(k) + '’s turn. Watch' : touch.matches ? 'Your turn! Aim, then Let go' : 'Your turn! Aim, then press Space', 5);
     hud(); drawMini();
   }
   // Run every frame: has this turn been seen out, and is it time for the next?
@@ -424,7 +425,7 @@
     net.ended = true;
     if (mine()) finish();
     // Everyone flies over what that turn did, then it's on to the next
-    recap(function () { state = 'playing'; $('panel').hidden = true; $('pause').hidden = false; $('touch').hidden = !touch.matches; owed = 0; }, (mine() ? 'You' : NAMES[net.show]) + ' got ' + money(s.score));
+    recap(function () { state = 'playing'; $('panel').hidden = true; $('pause').hidden = false; $('touch').hidden = !touch.matches; owed = 0; }, (mine() ? 'You' : called(net.show)) + ' got ' + money(s.score));
   }
 
   function steer() {
@@ -533,7 +534,7 @@
       else if (e.type === 'go') { SOUND.go(); $('tip').hidden = true; spend(); }
       else if (e.type === 'hit') { float(e.x, e.y + 5, e.z, e.n + ' of ' + s.crossings + ' groups', true); watch(e, e.n + ' of ' + s.crossings + ' groups'); }
       else if (e.type === 'sweep') { SOUND.full(); say('Every group! Clean sweep, +' + money(SIM.LINE.sweep), 4); }
-      else if (e.type === 'secret') { say((mine() ? 'You' : NAMES[net.show]) + ' found their hidden camp!', 3); if (e.x !== undefined) watch(e, 'The hidden camp'); }
+      else if (e.type === 'secret') { say((mine() ? 'You' : called(net.show)) + ' found their hidden camp!', 3); if (e.x !== undefined) watch(e, 'The hidden camp'); }
       else if (e.type === 'crack') SOUND.thud(9);
       else if (e.type === 'crunch') SOUND.thud(16);
     });
@@ -706,7 +707,7 @@
   var asked = /[?&]day=(\d{4}-\d\d-\d\d)/.exec(location.search);
   if (asked && DAILY.real(asked[1])) map = toDay(asked[1]);
   if (window.CONVOY_ROOM) room = window.CONVOY_ROOM({
-    game: 'rockfall', name: 'Rockfall', version: 16, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
+    game: 'rockfall', name: 'Rockfall', version: 17, most: 4, box: $('room'), go: $('again'), colors: COLORS, place: 'boulder',
     show: function (v) { if (v.part === 'lobby' || v.part === 'choose' || v.title) { if (state === 'preview' || state === 'playing' || state === 'paused') stats('end', 'left'); if (!room.hosting || v.part === 'lobby') net = null; lobby(v); } },
     message: hear, took: function (n) { if (net && net.scores[n]) { if (n > net.turn) net.scores[n].done = false; net.heard[n] = 0; } }, left: gone, away: function () {},
     hostAway: function () { say('The host’s page is in the background', 4); },

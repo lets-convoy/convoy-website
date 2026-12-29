@@ -250,3 +250,15 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   #game .front #again { flex: 1 0 6rem; min-height: 56px; font-size: 1.5rem; }
   #game .front:is([data-open="truck"], [data-open="circuit"]) #drawer { width: calc(100% - 1.25rem); max-height: calc(100% - 0.75rem); margin-bottom: 0.5rem; padding: 0.6rem; font-size: 1.0625rem; }
 }
+
+/* Smooth: the pickers rise out of the bar and sink back, and what's inside them and the settings fades in */
+@media (prefers-reduced-motion: no-preference) {
+  #game .front #drawer { opacity: 0; translate: 0 1.5rem; transition: opacity 0.18s ease, translate 0.32s cubic-bezier(0.3, 0.7, 0.2, 1), display 0.32s allow-discrete; pointer-events: none; }
+  #game .front:is([data-open="truck"], [data-open="circuit"]) #drawer { opacity: 1; translate: 0 0; pointer-events: auto; }
+  @starting-style { #game .front:is([data-open="truck"], [data-open="circuit"]) #drawer { opacity: 0; translate: 0 1.5rem; } }
+  #game .front:is([data-open="truck"], [data-open="circuit"]) #drawer > * { animation: drawer-in 0.28s ease backwards; }
+  #game .front[data-open="settings"] .actions > :is(#units, #engines, #initials, #volume) { animation: settings-in 0.28s cubic-bezier(0.3, 0.7, 0.2, 1) backwards; }
+  #game .front[data-open="settings"] .actions > #engines { animation-delay: 0.04s; } #game .front[data-open="settings"] .actions > #initials { animation-delay: 0.08s; } #game .front[data-open="settings"] .actions > #volume { animation-delay: 0.12s; }
+}
+@keyframes drawer-in { from { opacity: 0; translate: 0 0.6rem; } }
+@keyframes settings-in { from { opacity: 0; translate: -0.8rem 0; } }

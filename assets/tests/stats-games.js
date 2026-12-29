@@ -139,14 +139,15 @@ async function slopes(p) {
     await p.keyboard.press(G.key); await t('starting', 'game-started', Object.assign({ input: 'keyboard', game: names[folder] }, G.first));
     try { await G.play(p, t); } catch (e) { check(false, name + e.message.split('\n')[0]); }
     // Closing the page ends a run that's on, and only that.
-    p = await site.open(at); before = {}; await p.waitForTimeout(500); await p.keyboard.press(G.key); await t('starting again', 'game-started', {});
+    p = await site.open(at); before = {}; await p.waitForFunction(listening); await p.keyboard.press(G.key); await t('starting again', 'game-started', {});
     await p.goto(SITE + 'privacy.html'); await t('closing the page', 'run-ended', { how: 'left' }); await p.waitForTimeout(300);
     check(events(p, 'run-ended').length === 1 && events(p, 'game-started').length === 1, name + 'one start has one end');
     check(!/ZZQQXX|join-|index\.html/.test(p.sent.map(function (s) { return s.raw; }).join()), name + 'no join codes sent'); quiet(p, name);
     // An ad blocker, or a server that's down, changes nothing.
     var ways = [{ blocked: true }, { script: 'down', send: 'down' }];
-    for (var how of ways) { p = await site.open(at, how); await p.waitForTimeout(500); var was = await look(p); await p.keyboard.press(G.key); for (var i = 0, now = was; now === was && i < 50; i++) { await p.waitForTimeout(100); now = await look(p); } check(was !== now, name + 'plays with ' + (how.blocked ? 'an ad blocker' : 'the server down')); quiet(p, name); await p.context().close(); }
+    for (var how of ways) { p = await site.open(at, how); await p.waitForFunction(listening); var was = await look(p); await p.keyboard.press(G.key); for (var i = 0, now = was; now === was && i < 50; i++) { await p.waitForTimeout(100); now = await look(p); } check(was !== now, name + 'plays with ' + (how.blocked ? 'an ad blocker' : 'the server down')); quiet(p, name); await p.context().close(); }
   }
+  function listening() { return performance.now() > 1000; } // Rockfall ignores presses for its first 900 ms
   function look(p) { return p.evaluate(function () { return document.documentElement.className + document.body.className + [].map.call(document.querySelectorAll('[id]'), function (e) { return e.id + !!e.offsetParent; }).join(); }); }
   function quiet(p, name) { check(!p.errors.length && !p.words.length, name + 'no errors and nothing in the console ' + p.errors.concat(p.words).join(' | ')); }
 
