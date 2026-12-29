@@ -685,10 +685,11 @@
   }
   function step() { s.trucks.forEach(function (t) { t.old = [t.s, t.x, t.y, t.head]; }); s.step(); }
   function play(dt) { owed += dt; while (owed >= SIM.STEP) { owed -= SIM.STEP; step(); s.events.length = 0; } if (s.time > 45 || s.over) { var i = at; demo(i); } D.tick(s, dt, still.matches); }
-  function advance(dt) {
+  // `quick` is for tests that jump ahead and don't look on the way: no dust or tracks, and the dials wait until the end
+  function advance(dt, quick) {
     if (holding()) { shout('Get ready', 0.2); dials(); return; }
     owed += line.pace(dt); drive(); var n = 0; while (owed >= SIM.STEP && n++ < 60) { owed -= SIM.STEP; step(); if (film && !s.link) film.step(); trace(); react(); } if (n >= 60) owed = 0;
-    D.tick(s, dt, still.matches); dials(); tell(dt); teach(); watch(dt);
+    if (!quick) { D.tick(s, dt, still.matches); dials(); } tell(dt); teach(); watch(dt);
     hear(dt);
     rollOn(dt);
   }
@@ -713,7 +714,7 @@
     follow: function (truck) { var v = views[0]; v.player = v.truck = truck; v.called = null; $('huds').textContent = ''; hud(v); layout(); dials(); }, view: function () { return views[0]; }, sound: hear, quiet: function () { SOUND.quiet(); }
   });
   var byHand = drive;
-  window.HOT_GAME = { end: END, sim: function () { return s; }, state: function () { return state; }, room: room, net: function () { return net; }, views: function () { return views; }, stage: function () { return at; }, leg: function () { return leg; }, order: function () { return order; }, circuit: function () { return CIRCUITS[round]; }, day: function () { return daily; }, tab: function () { return tab; }, campaign: function () { return { at: camp, path: PATH }; }, notes: function () { return notes; }, total: function () { return score(my()); }, my: my, line: function () { return line; }, homes: function () { return homes; }, fps: function () { return fps; }, draw: D, player: function () { return PLAYER; }, film: function () { return film; }, begin: begin, enter: enter, drive: function (how) { drive = how ? function () { views.forEach(function (v) { var t = s.trucks[v.truck]; if (!t.home && !t.out) t.input = s.mate(t, how); }); } : byHand; }, trip: trip, skip: skip, ghost: function () { return s && ghost(s.time); }, advance: function (sec) { for (var i = 0, was = s; i < sec * 60 && state === 'playing' && s === was; i++) advance(1 / 60); } /* Stops where the race does */ };
+  window.HOT_GAME = { end: END, sim: function () { return s; }, state: function () { return state; }, room: room, net: function () { return net; }, views: function () { return views; }, stage: function () { return at; }, leg: function () { return leg; }, order: function () { return order; }, circuit: function () { return CIRCUITS[round]; }, day: function () { return daily; }, tab: function () { return tab; }, campaign: function () { return { at: camp, path: PATH }; }, notes: function () { return notes; }, total: function () { return score(my()); }, my: my, line: function () { return line; }, homes: function () { return homes; }, fps: function () { return fps; }, draw: D, player: function () { return PLAYER; }, film: function () { return film; }, begin: begin, enter: enter, drive: function (how) { drive = how ? function () { views.forEach(function (v) { var t = s.trucks[v.truck]; if (!t.home && !t.out) t.input = s.mate(t, how); }); } : byHand; }, trip: trip, skip: skip, ghost: function () { return s && ghost(s.time); }, advance: function (sec, quick) { for (var i = 0, was = s; i < sec * 60 && state === 'playing' && s === was; i++) advance(1 / 60, quick); if (quick && i) dials(); } /* Stops where the race does */ };
   if (!D) { // Very old devices, and browsers with graphics turned off
     state = 'none'; show('No Way Back', 'This game draws in 3D, and this browser can’t right now. Turning on graphics acceleration in its settings may help. The other games don’t need it.', { games: true }); $('keys').hidden = true; root.classList.add('menu'); return;
   }

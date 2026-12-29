@@ -4,6 +4,8 @@
 //   pick.js --release   before going live: everything the change could reach, slow tests included
 //   --base=ref          compare with something other than origin/main
 //   --files=a,b         say which files changed, instead of asking git
+//   --together=1        with --run, how many browser tests are open at once: three unless said. A failure is run again by itself
+//   --again             with --run, also run what passed before, to time a whole run
 // A test that opens a 3D game needs a graphics card. On a machine without one it isn't run, only named.
 // Checks of the picker itself: node assets/tests/pick-check.js
 'use strict';
@@ -104,7 +106,7 @@ function noWayBack() {
     const file = t.run[0], f = path.posix.basename(file, '.js'), web = !(t.env && t.env.PART === 'limits') && browser(file), known = BY_NAME.find(b => b[0].test(f));
     let topics = !web ? (/^(models|elk|canyon|edges)$/.test(f) ? ['land'] : /^(replay)$/.test(f) ? ['rules', 'replay'] : ['rules']) : known ? known[1] : f === 'feel' ? ['screens', 'land'] : ['screens'];
     if (f === 'joined') topics = ['rules', 'trip'];
-    return { game: 'no-way-back', name: t.name, file, args: t.run.slice(1), env: t.env, uses: web ? null : t.uses, web, topics, size: t.size, late: /^play (?!phone)|^online-(slides|avalanches|traps)|^today-online/.test(t.name) };
+    return { game: 'no-way-back', name: t.name, file, args: t.run.slice(1), env: t.env, uses: web ? null : t.uses, web, topics, size: t.size, alone: t.alone, late: /^play (?!phone)|^online-(slides|avalanches|traps)|^today-online/.test(t.name) };
   });
 }
 const shared = (name, topics, args, size, on, more) => Object.assign({ name, file: 'assets/tests/' + name.split(' ')[0] + '.js', args: args || [], web: true, topics, size, on: on || [] }, more);
@@ -165,11 +167,11 @@ function pick(changed, release) {
     if (release) add(shared('group in the shell', ['online'], [], 15 + 8 * grouped.length, grouped, { file: 'assets/tests/group.js', env: { ONLY: grouped.join(','), SHELL_IN: '1' } }));
     grouped.filter(g => has('games/' + g + '/tests/online-lib.js')).forEach(g => add(shared('lobby ' + g, ['online'], [g], 30, [g])));
   }
-  if (front.has('index.html') || front.has('portal.js') || front.has('games.js') || front.has('style.css')) { add(shared('group', ['online'], [], 15 + 8 * (grouped.length || 1), grouped.length ? grouped : ['camp-kitchen'], { env: { ONLY: (grouped.length ? grouped : ['camp-kitchen']).join(',') } })); add(shared('travel', ['travel'], [], 30)); }
+  if (front.has('index.html') || front.has('portal.js') || front.has('games.js') || front.has('style.css')) { add(shared('group', ['online'], [], 15 + 8 * (grouped.length || 1), grouped.length ? grouped : ['camp-kitchen'], { env: { ONLY: (grouped.length ? grouped : ['camp-kitchen']).join(',') } })); add(shared('travel', ['travel'], [], 30, THREE_D)); }
   for (const [topic, name, size] of [['music', 'music', 20], ['stats', 'stats-games', 20]]) named(topic).forEach(g => add(shared(name + ' ' + g, [topic], [g], size, [g])));
   if (sharedTopics.has('stats')) add(shared('stats', ['stats'], [], 30));
   if (sharedTopics.has('music')) add(shared('radio front', ['music'], ['front'], 60));
-  if (sharedTopics.has('travel')) add(shared('travel', ['travel'], [], 30));
+  if (sharedTopics.has('travel')) add(shared('travel', ['travel'], [], 30, THREE_D));
   if (sharedTopics.has('offline')) add(shared('offline', ['offline'], [], 90, all));
   if (sharedTopics.has('pad')) add(shared('controller', ['pad'], [], 20));
   if (sharedTopics.has('talk') || [...changed.keys()].some(f => /^assets\/(together|server)\.js$/.test(f))) notes.push('Voice and chat: node assets/tests/call.js, with our own play server running, which takes Go 1.26 to build (see its first lines).');
@@ -193,17 +195,18 @@ async function main() {
   const time = l => { const s = l.reduce((a, t) => a + t.size, 0); return s < 90 ? s + ' s' : Math.round(s / 60) + ' min'; };
   console.log(changed.size + ' changed files, compared with ' + (flag('files') ? 'nothing' : base) + (release ? ', everything they reach' : ', the short list') + '\n');
   if (!list.length) console.log('No tests needed.');
-  if (can.length) { console.log('To run, roughly ' + time(can) + ' back to back:'); can.forEach(t => console.log('  ' + label(t).padEnd(48) + String(t.size).padStart(4) + ' s' + (t.gpu ? '  3D' : ''))); }
+  if (can.length) { console.log('To run, roughly ' + time(can) + ' if run one after another:'); can.forEach(t => console.log('  ' + label(t).padEnd(48) + String(t.size).padStart(4) + ' s' + (t.gpu ? '  3D' : ''))); }
   if (cannot.length) { console.log('\nNOT run here, because this machine has no graphics card (roughly ' + time(cannot) + '):'); cannot.forEach(t => console.log('  ' + label(t))); console.log('Run the same command on a computer that has one.'); }
   notes.forEach(n => console.log('\n' + n));
   if (!args.includes('--run')) { if (can.length) console.log('\nAdd --run to run them.'); return; }
-  // Hand them to run.js, which skips what passed before with the same files. A browser test takes every place, so it runs by itself.
+  // Hand them to run.js, which skips what passed before with the same files. Three browser tests run at once unless --together says otherwise
+  const together = Math.max(1, +flag('together') || 3);
   const loads = g => [...read('games/' + g + '/index.html').matchAll(/(?:src|href)="(\.\.\/[^"?]+)/g)].map(m => path.posix.join('games/' + g, m[1])).filter(f => !f.endsWith('/'));
   const uses = t => t.game ? ['games/' + t.game].concat(loads(t.game)) : ['assets', 'index.html', 'portal.js', 'games.js', 'style.css', 'party.html', 'sw.js'].concat((t.on || []).map(g => 'games/' + g));
-  const run = can.map(t => ({ name: label(t), run: [t.file].concat(t.args || []), env: t.env, uses: uses(t), size: t.size, needs: t.web ? 99 : 1 }));
+  const run = can.map(t => ({ name: label(t), run: [t.file].concat(t.args || []), env: t.env, uses: uses(t), size: t.size, web: t.web, alone: t.alone }));
   if (cannot.length) process.on('exit', () => { console.log('\nStill to run on a machine with a graphics card: ' + cannot.map(label).join(', ')); if (!process.exitCode) process.exitCode = 2; });
   if (!run.length) return;
-  process.argv.splice(2); await require('./run.js')('picked', run);
+  process.argv.splice(2, Infinity, ...(args.includes('--again') ? ['--all'] : [])); await require('./run.js')('picked', run, { web: together });
 }
 module.exports = { pick, matters };
 if (require.main === module) main().catch(e => { console.error(e.message); process.exit(1); });
