@@ -179,6 +179,7 @@ details .rule { font-size: 0.9375rem; color: var(--slate); }
   .sheet tr > :first-child { width: 3.7rem; }
   .sheet th span { font-size: 0.6875rem; }
   .sheet th, .sheet .total th { font-size: 0.875rem; }
+  .sheet .total { font-size: 1rem; }
   .sheet canvas { width: 30px; height: 30px; }
 }
 @media (max-height: 430px) {
