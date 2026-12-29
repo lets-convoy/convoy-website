@@ -18,7 +18,7 @@
       var words = list.children[i].querySelector('a > span'), line = words.querySelector('em'), score = game.best ? best(game.best) : 0;
       if (!score) { if (line) line.remove(); return; }
       if (!line) { line = document.createElement('em'); words.insertBefore(line, words.querySelector('.hint')); }
-      line.textContent = 'Your best: ' + score.toLocaleString();
+      line.textContent = 'Best ' + score.toLocaleString();
     });
   }
   function fill() {
@@ -26,11 +26,13 @@
       var item = add(list, 'li'), link = add(item, 'a'), words;
       item.style.setProperty('--i', i);
       link.href = 'games/' + game.folder + '/index.html';
+      link.title = game.about; // The cards are pictures and names. The words are here for a pointer or a screen reader
       var picture = add(link, 'img');
       picture.src = 'games/' + game.folder + '/' + (game.picture || 'picture.png'); picture.alt = ''; picture.width = 640; picture.height = 480;
       words = add(link, 'span');
       add(words, 'strong', game.name);
-      add(words, 'span', game.about);
+      add(words, 'span', game.online ? '1–' + game.online + ' players' : '1 player').className = 'who';
+      add(words, 'span', game.about).className = 'about';
       if (!i) {
         var hint = add(words, 'span'); hint.className = 'hint';
         hint.append('Press ');
@@ -58,13 +60,24 @@
   var room = null, box = document.getElementById('group'), note = document.getElementById('group-note'), leaving = document.getElementById('group-leave');
   function here() { return room ? room.seats.length : 0; }
   function mark() { games.forEach(function (game, i) { list.children[i].classList.toggle('not', !!room && room.online() && (!game.online || room.hosting && here() > game.online)); }); }
+  // The group panel stays shut until you ask for it, unless there's a group or a problem to show
+  var together = document.getElementById('together-open'), section = document.getElementById('group'), asked = false, busy = false;
+  function panel() {
+    var open = !!room && !room.blocked && (asked || busy || !!(window.CONVOY_RADIO && window.CONVOY_RADIO.tuned));
+    section.hidden = !open; together.hidden = !room || room.blocked || busy; together.setAttribute('aria-expanded', open);
+  }
+  together.addEventListener('click', function () { asked = section.hidden; panel(); if (asked) section.scrollIntoView({ block: 'nearest' }); });
   if (window.CONVOY_ROOM) {
     room = window.CONVOY_ROOM({
       game: '', name: 'Convoy', version: 1, most: 5, box: document.getElementById('group-box'), colors: ['#A9672F', '#3C5361', '#E0A23A', '#4C6B45', '#7A4A6B'], place: 'place',
       note: function (host) { return !host ? 'The host picks the game. Your page follows along by itself.' : here() > 1 ? 'Pick a game, and everyone comes along.' : 'Send friends the link or the code. Then pick a game, and everyone comes along.'; },
-      show: function (v) { document.getElementById('group-title').textContent = v.title; note.textContent = v.note; leaving.hidden = v.part === 'choose'; leaving.textContent = v.part === 'lobby' ? 'Leave group' : 'Back'; mark(); }
+      show: function (v) {
+        // Anything but the plain "Play together" is something to read, so it opens the panel
+        document.getElementById('group-title').textContent = v.title; note.textContent = v.note; leaving.hidden = v.part === 'choose'; leaving.textContent = v.part === 'lobby' ? 'Leave group' : 'Back';
+        busy = v.part !== 'choose' || v.title !== 'Play together'; mark(); panel();
+      }
     });
-    box.hidden = room.blocked;
+    panel();
     leaving.addEventListener('click', function () { room.choose(); });
     // Laura Radio (assets/music.js) is put on once, here or in any game, and stays on as the group moves about
     var radio = window.CONVOY_RADIO, dial = document.getElementById('group-radio');
@@ -105,7 +118,7 @@
 
   // Controllers: the stick moves between cards, and A opens one.
   window.CONVOY_PAD.start({
-    choices: function () { return [].filter.call(document.querySelectorAll('#group button, #games a, #scores-link'), function (a) { return a.offsetWidth; }); },
+    choices: function () { return [].filter.call(document.querySelectorAll('#together-open, #group button, #games a, #scores-link'), function (a) { return a.offsetWidth; }); },
     first: function () { return list.querySelector('a'); }
   });
 })();

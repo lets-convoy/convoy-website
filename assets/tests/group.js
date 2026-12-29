@@ -36,8 +36,8 @@ const GAMES = {
   const at = (p, folder, words) => until(p, f => f ? location.pathname.indexOf('/games/' + f + '/') === 0 : !/games/.test(location.pathname), words, folder);
   const members = (p, n, words) => until(p, n => document.querySelectorAll('#crew li').length === n, words, n);
 
-  const host = await device('host'); await snap(host, 'home'); await host.click('#host'); await until(host, () => document.getElementById('the-code').textContent.length === 6, 'a group on the front page has a code'); const code = await host.innerText('#the-code');
-  const one = await device('one', url, { width: 390, height: 844 }); await one.fill('#code', code.toLowerCase()); await one.click('#join button'); await members(host, 2, 'a friend joins with the code'); await members(one, 2, 'and sees the group'); await snap(host, 'home-group'); await snap(one, 'home-guest');
+  const host = await device('host'); await snap(host, 'home'); await host.click('#together-open'); await host.click('#host'); await until(host, () => document.getElementById('the-code').textContent.length === 6, 'a group on the front page has a code'); const code = await host.innerText('#the-code');
+  const one = await device('one', url, { width: 390, height: 844 }); await one.click('#together-open'); await one.fill('#code', code.toLowerCase()); await one.click('#join button'); await members(host, 2, 'a friend joins with the code'); await members(one, 2, 'and sees the group'); await snap(host, 'home-group'); await snap(one, 'home-guest');
   const two = await device('two', url + '#join-' + code); await members(host, 3, 'another joins with the link');
   await host.click('#games a[href*="switchback"]'); await wait(500); check(!/games/.test(host.url()) && /one person/.test(await host.innerText('#group-note')), 'a game for one doesn’t open, and says why');
   await one.click('#games a[href*="rockfall"]'); await wait(500); check(!/games/.test(one.url()), 'a guest can’t wander off by accident');
@@ -75,6 +75,6 @@ const GAMES = {
   const three = await device('three', url + 'games/rockfall/#join-' + code); await at(three, '', 'a link to the wrong game leads to the group'); await members(host, 4, 'and they’re in');
   await host.click('#games a[href*="winch-out"]'); await wait(500); check(!/games/.test(host.url()) && /up to 3/.test(await host.innerText('#group-note')), 'a game that’s too small for the group says so');
   await host.click('#group-leave'); for (const p of [one, two, three]) await until(p, () => /host ended/.test(document.getElementById('group-note').textContent), p.label + ' hears that the group is over');
-  await host.reload(); await wait(500); check(await host.isVisible('#code'), 'and it doesn’t come back');
+  await host.reload(); await wait(500); check(await host.isVisible('#together-open') && !await host.isVisible('#group'), 'and it doesn’t come back');
   console.log(bad ? bad + ' problems' : 'all ok'); await browser.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log(e); process.exit(1); });
