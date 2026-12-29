@@ -41,15 +41,19 @@ kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--night); color
 #mute[aria-pressed="true"] .off { display: inline; }
 
 #tip { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--bottom) + 0.5rem); width: max-content; max-width: min(30rem, calc(100% - 1rem)); padding: 0.45rem 1rem 0.5rem; border-radius: 14px; background: var(--night); color: var(--cream); text-align: center; text-wrap: balance; font-weight: 600; }
-.touching #tip { bottom: calc(var(--bottom) + 108px); left: var(--left); transform: none; max-width: min(30rem, calc(100% - 8.5rem)); }
+.touching #tip { bottom: calc(var(--bottom) + 124px); }
 
 /* Left thumb leans, right thumb lets go and blows up */
 #touch { position: absolute; inset: 0; }
 #touch button { position: absolute; bottom: var(--bottom); display: grid; place-items: center; padding: 0; border-radius: 50%; width: 84px; height: 84px; background: var(--pale); color: var(--night); box-shadow: 0 0 0 3px var(--night); touch-action: none; overflow: hidden; }
-#t-left { left: var(--left); }
-#t-right { left: calc(var(--left) + 96px); }
-#touch button.on { background: var(--ochre); }
-#touch #t-go { right: var(--right); width: 96px; height: 96px; font-weight: 800; }
+/* One steering button under each thumb. Each is a whole corner of the screen, with the round button drawn in it, so a thumb can't miss */
+#touch :is(#t-left, #t-right) { bottom: 0; width: 44%; max-width: 15rem; height: 13rem; border-radius: 0; background: none; box-shadow: none; place-content: end start; padding: 0 0 var(--bottom) var(--left); }
+#touch #t-left { left: 0; }
+#touch #t-right { right: 0; place-content: end; padding: 0 var(--right) var(--bottom) 0; }
+#touch :is(#t-left, #t-right) svg { box-sizing: border-box; width: 104px; height: 104px; padding: 31px; border-radius: 50%; background: var(--pale); box-shadow: 0 0 0 3px var(--night); }
+#touch :is(#t-left, #t-right).on svg { background: var(--ochre); }
+/* Let go sits between them */
+#touch #t-go { left: 50%; transform: translateX(-50%); width: 92px; height: 92px; font-weight: 800; }
 #touch #t-go.full { background: var(--red); color: var(--pale); }
 #t-go.off { opacity: 0.55; }
 
@@ -117,8 +121,8 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
   #others { top: calc(var(--top) + 6.6rem); }
   #mini { width: 96px; top: calc(var(--top) + 3.4rem); }
   .touching #mini { width: 76px; }
-  #touch button { width: 68px; height: 68px; } #touch #t-go { width: 80px; height: 80px; } #t-right { left: calc(var(--left) + 80px); }
-  .touching #tip { bottom: calc(var(--bottom) + 0.25rem); left: 50%; transform: translateX(-50%); max-width: calc(100% - 340px); font-size: 1rem; }
+  #touch :is(#t-left, #t-right) { height: 10rem; } #touch :is(#t-left, #t-right) svg { width: 92px; height: 92px; padding: 27px; } #touch #t-go { width: 80px; height: 80px; }
+  .touching #tip { bottom: calc(var(--bottom) + 92px); max-width: calc(100% - 240px); font-size: 1rem; }
 }
 /* and the players stand side by side, so Share stays in sight */
 @media (max-height: 420px) { #results { display: flex; flex-wrap: wrap; column-gap: 1rem; margin-top: 0.35rem; font-size: 1.0625rem; } #panel #note { font-size: 1rem; } }
@@ -128,6 +132,8 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
 @media (max-height: 340px), (max-height: 620px) and (max-width: 360px) { .menu #panel:has(#kinds:not([hidden])) #note { display: none; } }
 /* A small upright phone needs the room too, so that Share stays in sight */
 @media (max-height: 620px) and (max-width: 360px) { #game:not(.menu) #panel :is(#maps, #days, #packs) { display: none; } }
+/* A narrow phone needs a little space either side of Let go */
+@media (max-width: 360px) { #touch :is(#t-left, #t-right) svg { width: 92px; height: 92px; padding: 27px; } #touch #t-go { width: 84px; height: 84px; } }
 /* The count wraps before it reaches the buttons */
 @media (max-width: 360px) { #damage span { max-width: 8.5rem; } }
 /* If a small screen still can't fit it all, Roll stays put and the rest scrolls behind it */
