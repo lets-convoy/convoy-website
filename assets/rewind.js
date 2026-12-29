@@ -68,7 +68,7 @@
     function check(k) { if (o.hash && k % CHECK === 0 && saved[k]) o.send({ h: [k, o.hash(saved[k])] }); }
 
     net.message = function (m) {
-      if (m.w) { going = going || m.w.n > 0; (m.w.log || []).forEach(function (t) { inbox.push(t); }); seen = history = m.w.n; seenAt = clock; return; } // Joining, maybe late
+      if (m.w) { going = going || m.w.n > 0; sent = null; (m.w.log || []).forEach(function (t) { inbox.push(t); }); seen = history = m.w.n; seenAt = clock; return; } // Joining, maybe late
       if (m.p !== undefined) { trip += (Math.max(0, clock - m.p) - trip) * 0.3; return; }
       if (m.d !== undefined) { net.apart++; if (o.apart) o.apart(m.d); return; }
       if (m.n !== undefined) { going = true; inbox.push(m); var at = m.n + 1; if (at >= seen + (clock - seenAt) * rate - 0.5 || clock - seenAt > 1) { seen = at; seenAt = clock; } }

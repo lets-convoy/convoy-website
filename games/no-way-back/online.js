@@ -16,9 +16,9 @@
 window.HOT_ONLINE = function (o) {
   'use strict';
   var CREW = window.HOT_CREW, num = CREW.num, int = CREW.int, TICK = CREW.TICK;
-  var EVERY = 0.5, READY = 8, GIVE_UP = 4; // seconds between the host's word on the race, waiting for slow devices, and waiting for the server
+  var EVERY = 0.5, READY = 8, GIVE_UP = 4, DOWN = 30; // seconds between the host's word on the race, waiting for slow devices, for the server at the start, and for it to come back
   var on = false, run = null, you = 0, done = null, part = -1, name = '', keys = [], key = '', people = [], where = 'host';
-  var net = null, socket = null, fast = null, clock = null, waited = 0, since = 0, lost = 0, say = 0, off = [], shown = {}, ran = 0, ticked = 0, start = null, final = null, from = null, hands = [], hidden = false;
+  var net = null, socket = null, fast = null, clock = null, waited = 0, since = 0, lost = 0, down = 0, say = 0, off = [], shown = {}, ran = 0, ticked = 0, start = null, final = null, from = null, hands = [], hidden = false;
   var queue = [], room = o.room;
 
   function random() { return Math.random().toString(36).slice(2, 10); }
@@ -35,13 +35,17 @@ window.HOT_ONLINE = function (o) {
   }
   function hear(m) { if (net) net.message(m); }
 
+  // The server is gone for good, or has forgotten the race: the host starts this stage again, keeping the time itself
+  function over() { lost = 0; if (room.hosting) { CREW.load(o.sim(), start); open('host'); } else hangUp(); }
+
   function dial() {
     var url = server(); hangUp(); waited = 0; if (!url) return;
     var s = socket = new WebSocket(url + '?room=' + name + '&seats=5&need=' + need() + '&seat=' + you + '&key=' + key), mine = net;
     s.onmessage = function (e) {
       if (socket !== s || mine !== net) return; var m; try { m = JSON.parse(e.data); } catch (x) { return; }
       if (m.s) { if (fast) fast.answer(m.s); return; }
-      lost = 0; hear(m); if (m.w && hidden) net.away(true);
+      if (m.w && m.w.n < net.closed()) { over(); return; } // Not the race we were in
+      down = lost = 0; hear(m); if (m.w && hidden) net.away(true);
     };
     // The second way, once the first is up
     s.onopen = function () { var S = window.CONVOY_SERVER; if (S.channel) S.channel().then(function (ways) { if (socket === s) fast = window.CONVOY_REWIND.channel(s, ways, function (t) { if (socket === s && mine === net) hear(t); }); }); };
@@ -153,7 +157,8 @@ window.HOT_ONLINE = function (o) {
         }
       }
       if (where !== 'server' || !net) { if (!room.hosting && net && !net.tick() && !net.closed() && (waited += dt) > 2) { waited = 0; send({ join: 1 }); } return; }
-      if (lost) { if ((lost += dt) > 2) { fresh(); dial(); lost = 1; } } // Pick the line up again, and hear it all from the start
+      // A restart takes the server away for a few seconds. The race waits, and picks up where it was
+      if (lost) { down += dt; if (net.closed() && down > DOWN) { down = 0; over(); return; } if ((lost += dt) > 2) { dial(); lost = 1; } }
       if (!net.closed() && (waited += dt) > GIVE_UP) { waited = 0; if (room.hosting) { CREW.load(o.sim(), start); open('host'); } else room.send({ t: 'noclock', run: run, part: part, name: name }); }
     },
     // Draws with what was put right spread out, so no truck jumps
