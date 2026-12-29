@@ -7,7 +7,7 @@
   var COLORS = ['#A9672F', '#3C5361', '#E0A23A', '#A3352A'], NAMES = ['Rust', 'Slate', 'Ochre', 'Red'];
   // state: 'menu', 'lobby', 'preview' for the flyover, 'playing', 'paused', 'handover' between turns, or 'over'
   // many: how many are taking turns here. turn: whose it is. results: what each scored. net: playing online, or null
-  var s = null, state = 'menu', map = 'ophir', many = 1, turn = 0, results = [], net = null;
+  var s = null, state = 'menu', map = SIM.ORDER[0], many = 1, turn = 0, results = [], net = null;
   var keys = {}, held = { left: false, right: false }, pressed = { go: false }, drag = null, aimed = null;
   var slot = 0, last = 0, owed = 0, floats = [], view = null, moment = null, overAt = 0, tipFor = 0, told = {}, fps = 60, sharp = 2, endIn = 0;
   // fly: the flyover, rt seconds into the run it's showing. marks: the numbered places to be
@@ -701,7 +701,7 @@
     lines: function (run) { if (run.area) return [run.wrecked + ' side by sides off the mountains of ' + run.area, Array(Math.min(8, Math.ceil(run.wrecked / run.total * 8)) + 1).join('💥') + Array(9 - Math.min(8, Math.ceil(run.wrecked / run.total * 8))).join('⬜')]; var k = Math.min(8, Math.ceil(run.wrecked / 10)), d = DAILY.dateOf(run.map); return [run.wrecked + ' of ' + run.total + ' side by sides off ' + SIM.MAPS[run.map].name + (d ? ', ' + when(d) : ''), Array(k + 1).join('💥') + Array(9 - k).join('⬜')]; },
     scene: function () { return moment && moment.picture || snap(); }
   });
-  map = load('map') === 'daily' ? toDay(DAILY.today()) : SIM.MAPS.hasOwnProperty(load('map')) ? load('map') : 'ophir';
+  map = load('map') === 'daily' ? toDay(DAILY.today()) : SIM.MAPS.hasOwnProperty(load('map')) ? load('map') : SIM.ORDER[0];
   // A shared link opens its day
   var asked = /[?&]day=(\d{4}-\d\d-\d\d)/.exec(location.search);
   if (asked && DAILY.real(asked[1])) map = toDay(asked[1]);

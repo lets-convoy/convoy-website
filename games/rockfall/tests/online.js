@@ -44,7 +44,7 @@ async function until(p, test, words, ms) {
   const code = await host.textContent('#the-code');
   for (const g of [a, b]) { await g.click('#together'); await g.fill('#code', code); await g.press('#code', 'Enter'); }
   await until(host, () => document.querySelectorAll('#crew li').length === 3, 'both join');
-  await host.click('#maps [data-map=blackbear]');
+  await host.click('#maps [data-map=blackbearpass]');
   await a.evaluate(() => { window.FLAKY = 3; });
   // Guests say they're ready, then the host can start
   const ready = async g => { await until(g, () => !!document.getElementById('ready') && document.getElementById('ready').offsetWidth > 0 && document.getElementById('ready').textContent === 'Ready', 'a guest can say they’re ready'); await g.click('#ready'); };
@@ -55,7 +55,7 @@ async function until(p, test, words, ms) {
   for (const [g, n] of [[a, 'a guest’s small phone'], [host, 'the host’s small phone sideways']]) { check(await g.evaluate(() => document.documentElement.scrollWidth <= innerWidth), n + ': the lobby fits'); if (process.argv[2]) await g.screenshot({ path: process.argv[2] + '/lobby-' + g.viewportSize().width + '.png' }); }
   check(await host.evaluate(() => document.getElementById('again').getBoundingClientRect().bottom <= innerHeight), 'Start needs no scrolling');
   await go();
-  for (const [g, n] of [[host, 'host'], [a, 'A'], [b, 'B']]) await until(g, () => ROCKFALL_GAME.state === 'preview' && ROCKFALL_GAME.sim.map === 'blackbear', n + ' gets the flyover of the host’s mountain');
+  for (const [g, n] of [[host, 'host'], [a, 'A'], [b, 'B']]) await until(g, () => ROCKFALL_GAME.state === 'preview' && ROCKFALL_GAME.sim.map === 'blackbearpass', n + ' gets the flyover of the host’s mountain');
   const G = () => ROCKFALL_GAME;
   const skip = g => g.evaluate(() => ROCKFALL_GAME.step(0)); // Past the flyover
   const sum = g => g.evaluate(() => { const s = ROCKFALL_GAME.sim; return [s.score, s.wrecked, s.hits, s.ball.x.toFixed(6), s.ball.z.toFixed(6), s.cars.map(c => c.x.toFixed(4) + ' ' + c.z.toFixed(4)).join()].join('|'); });
@@ -92,7 +92,7 @@ async function until(p, test, words, ms) {
   const totals = g => g.evaluate(() => ROCKFALL_GAME.net.totals.join());
   const before = await totals(host);
   await wait(1100); await host.click('#again');
-  for (const [g, n] of [[host, 'host'], [a, 'A']]) await until(g, () => ROCKFALL_GAME.state === 'preview' && ROCKFALL_GAME.sim.map === 'poughkeepsie', n + ' goes on to the next mountain');
+  for (const [g, n] of [[host, 'host'], [a, 'A']]) await until(g, () => ROCKFALL_GAME.state === 'preview' && ROCKFALL_GAME.sim.map === 'poughkeepsiegulch', n + ' goes on to the next mountain');
   check(await a.evaluate(() => ROCKFALL_GAME.net.sums.join()) === before, 'carrying the totals: ' + before);
   for (const g of [host, a]) await skip(g);
   await roll(host);

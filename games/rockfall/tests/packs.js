@@ -1,28 +1,51 @@
-// The map packs, in plain Node. `node packs.js` checks that every mountain in packs.js can be beaten, the same way the daily
-// ones are. `node packs.js make` finds a new number for any that fail, or that have none. Run it after changing the rules,
-// daily.js's generator or a mountain's pieces, but never to move one that's live: its high scores would stop being fair.
-// The mountains laid out by hand have a line each that catches every group and the hidden camp with one boulder, to prove it
-// can be done. `node packs.js lines` searches for new ones, for some minutes.
+// Every mountain, in plain Node. `node packs.js` checks that each can be beaten: it has a line that catches every group and
+// the hidden camp with one boulder, and letting go straight down catches no more than half. `node packs.js lines [ids]`
+// searches for new lines, some minutes each. Run it after changing a mountain, a shape or the rules. If a mountain that
+// hasn't gone live has no line, give it another number. Don't change one that's live: its high scores would stop being fair.
 global.window = global;
-require('../land.js'); require('../sim.js'); require('../daily.js'); require('../packs.js');
-const fs = require('fs'), path = require('path');
-const { judge } = require('./daily.js'), B = require('./bot.js'), PACKS = global.ROCKFALL_PACKS, FILE = path.join(__dirname, '../packs.js');
+require('../land.js'); require('../sim.js'); require('../packs.js');
+const B = require('./bot.js'), PACKS = global.ROCKFALL_PACKS;
 
 // Where the boulder should be across the hill, as metres from the river, at each of these heights
 const SIM = global.ROCKFALL, AT = [340, 280, 220, 160, 100, 40, -20, -80, -140, -200, -260, -325];
 const LINES = {
-  blackcanyonrim: [-50,44,-19,-21,16,-41,-14,-11,38,49,-16,-9],
-  hotbrake: [15,-1,-6,-55,-11,-49,-49,18,-11,47,30,-3],
-  nosebleednotch: [2,17,24,-21,16,-47,-26,-11,-30,-26,42,10],
-  pancakeridges: [40,-26,-49,40,50,12,-5,8,-46,16,47,21],
-  potatosaladhill: [-55,27,-27,-5,27,25,-26,-11,-18,7,42,10],
-  quickbottomwash: [22,30,45,-49,-2,25,7,13,-29,50,48,4],
-  scorpionsporch: [18,-8,-34,5,-46,34,-30,27,-3,44,-15,37],
-  soggycrossing: [13,32,46,-50,-39,36,-28,-9,-24,-18,-1,19],
-  surveyorsregret: [13,8,55,-49,16,-41,41,13,-10,55,29,-11],
+  ophirpass: [15,-1,-6,-55,-11,-49,-49,18,-11,47,30,-3],
+  engineerpass: [6,22,-36,44,-48,41,13,-2,-27,-27,-49,-30],
+  imogenepass: [5,-32,-29,-34,22,-37,-26,-11,-22,-15,48,4],
+  blackbearpass: [-45,55,34,-25,19,-34,-12,44,-36,39,-44,-43],
+  poughkeepsiegulch: [7,32,-54,12,-24,33,-35,32,10,45,-37,-39],
   cottonwoodcreek: [17,16,28,-34,10,-28,-26,-11,16,7,48,11],
   grandpas: [17,38,28,-30,-14,-18,4,-11,36,1,15,-9],
   wetsockfork: [5,30,45,-48,16,-49,-26,13,-10,-6,21,10],
+  nosebleednotch: [2,17,24,-21,16,-47,-26,-11,-30,-26,42,10],
+  surveyorsregret: [13,8,55,-49,16,-41,41,13,-10,55,29,-11],
+  hotbrake: [15,-1,-6,-55,-11,-49,-49,18,-11,47,30,-3],
+  soggycrossing: [13,32,46,-50,-39,36,-28,-9,-24,-18,-1,19],
+  quickbottomwash: [22,30,45,-49,-2,25,7,13,-29,50,48,4],
+  blackcanyonrim: [-50,44,-19,-21,16,-41,-14,-11,38,49,-16,-9],
+  pancakeridges: [40,-26,-49,40,50,12,-5,8,-46,16,47,21],
+  potatosaladhill: [-55,27,-27,-5,27,25,-26,-11,-18,7,42,10],
+  scorpionsporch: [18,-8,-34,5,-46,34,-30,27,-3,44,-15,37],
+  mustache2: [17,21,-6,-18,-8,32,11,13,16,50,25,11],
+  mirrorlake2: [17,29,49,-10,23,31,-41,-43,20,55,48,-3],
+  coldcoffee2: [-50,-18,-38,-34,10,-26,-24,42,-28,-14,-43,-43],
+  cinder2: [5,30,45,-10,29,27,-41,13,0,-26,25,7],
+  devils2: [17,30,-29,-34,-13,15,4,-11,-10,19,48,4],
+  crater2: [4,37,-38,-5,-7,17,-26,3,20,55,42,6],
+  glamis2: [-50,16,-29,-21,16,3,-26,-11,-10,28,42,10],
+  gullet2: [17,27,27,1,10,-28,-26,-11,16,7,42,17],
+  grumbler2: [-9,-43,-17,34,5,45,-37,18,-3,55,51,5],
+  lantern2: [-1,22,11,-53,41,-29,25,11,-46,-27,19,15],
+  elephant2: [-55,-53,-40,26,32,-46,-38,33,5,44,51,-8],
+  longcanyon2: [-41,11,45,-43,16,-29,4,-19,16,53,40,6],
+  fins2: [32,-21,39,24,26,11,-32,39,4,2,48,-33],
+  spider2: [-50,2,-28,-5,17,-29,-49,-18,-22,45,36,0],
+  slate2: [4,-1,13,48,10,-17,-41,-17,-37,-29,-10,6],
+  redcone2: [13,30,-33,55,-1,-6,-53,-8,-47,45,-33,-13],
+  hagerman2: [5,19,45,-49,16,-49,4,9,20,0,21,7],
+  medano2: [17,30,-29,-34,16,15,-26,-11,-10,19,48,4],
+  rubicon2: [-29,-42,-21,-11,22,7,39,36,28,20,42,22],
+  dusy2: [5,27,15,-21,-13,-49,-26,-11,-18,-35,42,10],
 };
 function follow(line) {
   return s => {
@@ -55,30 +78,13 @@ function search(id) {
   return null;
 }
 
-const make = process.argv[2] === 'make', only = process.argv[3], found = {};
+const every = [].concat(...PACKS.map(p => p.maps)), asked = process.argv.slice(3);
+if (process.argv[2] === 'lines') { every.filter(id => !asked.length || asked.includes(id)).forEach(id => console.log('  ' + id + ': ' + JSON.stringify(search(id)) + ',')); process.exit(); }
 let bad = 0;
-function why(m, n) { const id = 'try-' + m[0] + '-' + n; PACKS.add(m, n, id); return judge(id); }
-if (process.argv[2] === 'lines') { PACKS.hand.filter(id => !only || process.argv.indexOf(id) > 2).forEach(id => console.log('  ' + id + ': ' + JSON.stringify(search(id)) + ',')); process.exit(); }
-PACKS.hand.forEach(id => {
+every.forEach(id => {
   const s = LINES[id] && ride(id, LINES[id]);
   if (!s || s.hits < s.crossings || !s.found) { bad++; console.log(id, 'its line no longer catches everything'); }
-  if (B.game(id, [0]).hits > s.crossings / 2) { bad++; console.log(id, 'too easy: letting it go straight catches ' + B.game(id, [0]).hits); }
+  const straight = B.game(id, [0]).hits;
+  if (straight > s.crossings / 2) { bad++; console.log(id, 'too easy: letting it go straight catches ' + straight); }
 });
-PACKS.recipes.forEach((m, i) => {
-  const id = m[0], had = PACKS.numbers[id];
-  if (only && id !== only) { found[id] = had; return; }
-  let wrong = had ? why(m, had) : 'it has no number';
-  if (wrong && make) {
-    // Each searches its own stretch, so adding a mountain doesn't move the others
-    let n = 1000 * (i + 1), tries = 0;
-    do { wrong = why(m, ++n); } while (wrong && ++tries < 300);
-    if (!wrong) found[id] = n;
-    console.log(id, wrong ? 'nothing passed: ' + wrong : n + ' after ' + (tries + 1));
-  } else { found[id] = had; if (wrong) console.log(id, wrong); }
-  if (wrong) bad++;
-});
-if (make) {
-  const rows = PACKS.recipes.map(m => m[0]).filter(id => found[id]).map(id => id + ': ' + found[id]);
-  fs.writeFileSync(FILE, fs.readFileSync(FILE, 'utf8').replace(/var NUMBERS = \{[\s\S]*?\n  \};/, 'var NUMBERS = {\n' + rows.join(', ').replace(/((?:[^,]+, ){5})/g, '    $1\n').replace(/^(?=\S)/gm, '    ').replace(/ +\n/g, '\n') + '\n  };'));
-}
-console.log(bad ? bad + ' problems' : 'all ' + (PACKS.recipes.length + PACKS.hand.length) + ' mountains pass'); process.exitCode = bad ? 1 : 0;
+console.log(bad ? bad + ' problems' : 'all ' + every.length + ' mountains pass'); process.exitCode = bad ? 1 : 0;
