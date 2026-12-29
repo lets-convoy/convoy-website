@@ -10,6 +10,9 @@
 //       CONVOY_SCORES.ask(then)      asks for initials once, and calls `then` with true (or false for no thanks). Closing the window any other way calls nothing. `ask.wanted()` is true if this browser was never asked
 //       CONVOY_SCORES.initials()     what they picked, or ''
 //       auto: true, in start         the score goes in by itself under those initials, and the button says where it came
+//   For a total that runs across several games, such as every mountain in a pack, alongside each one's own table:
+//       var total = CONVOY_SCORES.hold(o)   like start, but kept to one side. It goes on being told how it's going
+//       CONVOY_SCORES.take(total)           makes it the current run, ready to finish. CONVOY_SCORES.release(total) gives it up
 //   CONVOY_SCORES.drop()    it was abandoned, or nobody is playing now
 //   CONVOY_SCORES.pad(i) and CONVOY_SCORES.choices()   for controllers. Both answer nothing while the window is closed. pad.js already asks
 // Points are whole numbers. Times are in hundredths of a second. The boards and what's possible on each are in boards.json, in the convoy-scores repository.
@@ -30,28 +33,33 @@ window.CONVOY_SCORES = (function () {
 
   // ---------- While playing ----------
 
-  function start(o) {
-    drop(); made = null; if (button) button.hidden = true;
-    if (!SERVER.on) return;
-    var r = run = { board: o.board, read: o.read, time: o.time, saved: o.saved, auto: o.auto, with: o.with, attempt: o.attempt, since: Date.now(), id: '', busy: false }, old = o.saved && o.again && read('run-' + o.board);
+  function start(o) { clear(); run = hold(o); }
+  function clear() { drop(); made = null; if (button) button.hidden = true; }
+  // Watches a run without making it the current one
+  function hold(o) {
+    if (!SERVER.on) return null;
+    var r = { board: o.board, read: o.read, time: o.time, saved: o.saved, auto: o.auto, with: o.with, attempt: o.attempt, since: Date.now(), id: '', busy: false }, old = o.saved && o.again && read('run-' + o.board);
     if (old) { r.id = old.id; r.since = old.since; r.line = Promise.resolve(); beat(r); }
     // A saved game that began without the server stays that way.
     else if (o.again) { save('run-' + o.board, null); r.line = Promise.resolve(); }
-    else r.line = SERVER.ask('POST', '/runs', { board: o.board, player: player(), with: o.with, attempt: o.attempt }).then(function (a) { r.id = a.run; }, function (e) { r.none = e.status === 400; }).then(function () { if (r.saved && run === r) save('run-' + r.board, r.id ? { id: r.id, since: r.since } : null); });
+    else r.line = SERVER.ask('POST', '/runs', { board: o.board, player: player(), with: o.with, attempt: o.attempt }).then(function (a) { r.id = a.run; }, function (e) { r.none = e.status === 400; }).then(function () { if (r.saved && r.timer) save('run-' + r.board, r.id ? { id: r.id, since: r.since } : null); });
     r.timer = setInterval(function () { beat(r); }, EVERY);
+    return r;
   }
+  function release(r) { if (r) { clearInterval(r.timer); r.timer = 0; } }
+  function take(r) { clear(); run = r; }
   // One message at a time, so they arrive in order. If one gets lost, the next one makes up for it.
   function beat(r, value, done) {
     if (r.busy && value === undefined) return;
     r.busy = true;
     r.line = r.line.then(function () {
-      if (!r.id || value === undefined && run !== r) return;
+      if (!r.id || value === undefined && !r.timer) return;
       return SERVER.ask('POST', '/runs/' + r.id, { value: value === undefined ? Math.max(0, Math.floor(r.read() || 0)) : value, done: !!done }, { insist: true, ms: 5000 })
         .catch(function (e) { if (e.status === 404) r.id = ''; });
     }).then(function () { r.busy = false; });
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { if (run) beat(run); flush(); } });
-  function drop() { if (run) clearInterval(run.timer); run = null; }
+  function drop() { release(run); run = null; }
 
   function finish(value, o) {
     var r = run; value = Math.floor(value);
@@ -270,5 +278,5 @@ window.CONVOY_SCORES = (function () {
     if (i === 1) close(); else if (i === 0) { var on = all.indexOf(document.activeElement) < 0 ? all[0] : document.activeElement; on.click(); }
     return true;
   }
-  return { look: look, ask: ask, initials: initials, start: start, finish: finish, drop: drop, choices: choices, pad: pad, lists: lists, flush: flush };
+  return { look: look, ask: ask, initials: initials, start: start, hold: hold, take: take, release: release, finish: finish, drop: drop, choices: choices, pad: pad, lists: lists, flush: flush };
 })();

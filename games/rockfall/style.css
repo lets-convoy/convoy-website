@@ -31,6 +31,8 @@ kbd { padding: 0.05em 0.4em; border-radius: 6px; background: var(--night); color
 #yours { position: absolute; left: 0; top: 0; }
 #floats span.big { font-size: 1.75rem; color: var(--red); }
 #floats span.mark { font-size: 1.125rem; padding: 0.1rem 0.55rem 0.2rem; border-radius: 9px; background: var(--night); color: var(--pale); -webkit-text-stroke: 0; box-shadow: 0 0 0 2px var(--pale); }
+#floats span.mark.missed { background: #A3352A; }
+#floats span.mark.some { background: var(--pale); color: var(--night); box-shadow: 0 0 0 2px var(--night); }
 #floats span.mark.pile { background: var(--pale); color: var(--night); box-shadow: 0 0 0 2px var(--night); }
 
 .buttons { position: absolute; top: var(--top); right: var(--right); display: flex; gap: 0.5rem; }
@@ -79,7 +81,7 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
 .touching #keys { display: none; }
 .menu #mini, .rolling #t-go, .watching #touch { display: none; }
 /* The slow motion shot has the screen to itself, but your boulder's in it, so you keep your arrows */
-.slow #mini, .replaying #mini, .replaying #touch, .replaying #floats, .replaying #tip { visibility: hidden; }
+.recap #mini, .slow #mini, .replaying #mini, .replaying #touch, .replaying #floats, .replaying #tip { visibility: hidden; }
 /* A replay is framed, so it can't be taken for the game */
 .replaying::after { content: ''; position: absolute; inset: 0; border: 10px solid var(--night); pointer-events: none; }
 #replay { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--bottom) + 1rem); margin: 0; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; width: max-content; max-width: calc(100% - 2rem); padding: 0.5rem 1.4rem 0.6rem; border: 3px solid var(--night); border-radius: 14px; background: var(--cream); color: var(--night); text-align: center; pointer-events: none; z-index: 1; }
