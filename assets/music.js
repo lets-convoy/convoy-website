@@ -44,7 +44,7 @@ window.CONVOY_RADIO = (function () {
   // kept: where the host's station had got to. heard: where the host says theirs is now. st: the station on this device
   var kept = { i: 0, at: 0, p: true }, heard = { i: 0, at: 0, p: false, when: 0 }, st = empty(''), audio = null;
   // Trail Crew opens games inside its own page, and only the outer page may play, or it's heard twice
-  var framed = window.top !== window;
+  var framed = window.top !== window && !window.CONVOY_SHELLED;
   load();
   window.addEventListener('storage', function (e) { if (e.key === KEY) { load(); draw(); if (radio.changed) radio.changed(); } });
 
@@ -253,8 +253,9 @@ window.CONVOY_MUSIC = (function () {
   var volume = { music: thrifty ? 0 : 60, effects: 70 }, outs = [];
   function load() { ['music', 'effects'].forEach(function (k) { try { var v = localStorage.getItem('sound-' + k); if (v !== null && v >= 0 && v <= 100) volume[k] = +v; } catch (e) {} }); }
   load();
+  var hushed = 1; // Turned down while someone is talking in a call (talk.js).
   // Ears hear in steps like this, so halfway along the slider sounds about half as loud.
-  function gain(k) { return Math.pow(volume[k] / 100, 2); }
+  function gain(k) { return Math.pow(volume[k] / 100, 2) * hushed; }
   function spread() { outs.forEach(function (o) { o.gain.setTargetAtTime(gain('effects'), o.context.currentTime, 0.03); }); tick(); }
   function set(k, v) { volume[k] = Math.max(0, Math.min(100, Math.round(v))); try { localStorage.setItem('sound-' + k, volume[k]); } catch (e) {} spread(); }
   // Another tab, or the game that Trail Crew has open inside it.
@@ -475,6 +476,7 @@ window.CONVOY_MUSIC = (function () {
     start: function (o) { page = o; list = GAMES[o.game].tracks; at = 0; },
     loudness: function () { return page && page.muted() ? 0 : gain('music'); },
     effects: effects, open: open, choices: choices, pad: pad, move: move, set: set,
+    hush: function (is) { var v = is ? 0.35 : 1; if (v !== hushed) { hushed = v; spread(); } },
     // For tests.
     get now() { return { playing: !!(el && ready && current && !el.paused), track: current, time: el ? el.currentTime : 0, hurrying: !!rushing, hurryReady: !!rush, rate: el ? el.playbackRate : 1, loudness: fader ? fader.gain.value : el ? el.volume : 0, volume: { music: volume.music, effects: volume.effects }, open: shown(), wanted: wanted() }; },
     GAMES: GAMES, TRACKS: TRACKS

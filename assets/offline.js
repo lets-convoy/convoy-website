@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var sw = navigator.serviceWorker, later = document.currentScript.dataset.keep, file = new URL('../sw.js', document.currentScript.src);
-  if (!sw || window.top !== window || location.origin !== file.origin || !(location.hostname === 'letsconvoy.dev' || window.CONVOY_OFFLINE_HERE)) return;
+  if (!sw || window.top !== window && !window.CONVOY_SHELLED || location.origin !== file.origin || !(location.hostname === 'letsconvoy.dev' || window.CONVOY_OFFLINE_HERE)) return;
   function go() {
     sw.register(file.href).then(function () { return sw.ready; }).then(function (r) {
       // The first visit was over before sw.js was listening, so tell it what the page used.
