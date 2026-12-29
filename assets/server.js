@@ -4,7 +4,7 @@
 window.CONVOY_SERVER = (function () {
   'use strict';
   var HOME = 'letsconvoy.dev', ADDRESS = 'https://scores.letsconvoy.dev', KNOWN = 'high-scores-server';
-  var at = window.CONVOY_PLAY_SERVER || (location.protocol === 'https:' && location.hostname === HOME && window.top === window ? ADDRESS : '');
+  var at = window.CONVOY_PLAY_SERVER || (location.protocol === 'https:' && location.hostname === HOME && (window.top === window || window.CONVOY_SHELLED) ? ADDRESS : '');
   var down = 0, wait = 0; // After a failure it's left alone for a while.
   // The first letter of a join code says where its host is waiting: ours or PeerJS's free public service.
   var OURS = 'BCDFGHJKLM', PUBLIC = 'NPQRSTVWXZ';
@@ -62,5 +62,5 @@ window.CONVOY_SERVER = (function () {
     });
   }
 
-  return { on: !!at, known: known, ask: ask, meet: meet };
+  return { on: !!at, known: known, ask: ask, meet: meet, relay: ways }; // relay: our own, for calls (talk.js)
 })();

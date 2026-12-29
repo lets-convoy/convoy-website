@@ -1,0 +1,50 @@
+/* The shell (party.html): the game fills the screen, and the call sits on top as one small button until it's opened. */
+@font-face { font-family: "Rokkitt"; src: url("rokkitt.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #22333F; }
+#page { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+#talk { font: 600 1rem/1.3 "Rokkitt", Rockwell, Georgia, serif; color: #22333F; }
+#talk [hidden], #talk[hidden] { display: none !important; }
+#talk button, #talk select, #talk input { font: inherit; color: inherit; }
+#talk button { min-height: 44px; border: 2px solid #22333F; border-radius: 12px; background: #FBF6EA; cursor: pointer; touch-action: none; }
+#talk button:disabled { opacity: 0.5; cursor: default; }
+#talk :focus-visible { outline: 3px solid #A9672F; outline-offset: 2px; }
+#talk svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+#talk .talk-chip { position: fixed; z-index: 2; left: max(4px, env(safe-area-inset-left)); width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; opacity: 0.85; }
+#talk.right .talk-chip { left: auto; right: max(4px, env(safe-area-inset-right)); }
+#talk .talk-chip.in { background: #E0A23A; opacity: 1; }
+#talk .talk-chip.talking { box-shadow: 0 0 0 4px #FBF6EA; }
+.talk-count, .talk-unread { position: absolute; bottom: -4px; right: -4px; min-width: 18px; height: 18px; border-radius: 9px; background: #22333F; color: #F3E6CB; font-size: 0.8rem; line-height: 18px; text-align: center; }
+.talk-unread { top: -4px; bottom: auto; background: #A3352A; }
+
+.talk-panel { position: fixed; z-index: 3; top: 8px; bottom: 8px; left: 56px; width: min(20rem, calc(100% - 64px)); display: flex; flex-direction: column; gap: 8px; padding: 10px; box-sizing: border-box; background: #F3E6CB; border: 3px solid #22333F; border-radius: 16px; }
+#talk.right .talk-panel { left: auto; right: 56px; }
+.talk-panel header { display: flex; align-items: center; gap: 6px; }
+.talk-panel h2 { flex: 1; margin: 0; font-size: 1.25rem; font-weight: 800; }
+#talk .talk-icon { width: 44px; display: flex; align-items: center; justify-content: center; }
+.talk-note { margin: 0; color: #3C5361; }
+.talk-main { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; }
+.talk-people, .talk-log { list-style: none; margin: 0; padding: 0; }
+.talk-people { display: flex; flex-wrap: wrap; gap: 4px; }
+.talk-people li { display: flex; align-items: center; gap: 4px; padding: 2px 8px; border: 2px solid transparent; border-radius: 10px; background: #FBF6EA; }
+.talk-people li.talking { border-color: #A9672F; }
+.talk-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+.talk-log li { margin-top: 4px; }
+.talk-log b { margin-right: 6px; color: #A9672F; }
+.talk-say { display: flex; gap: 6px; }
+.talk-say input { flex: 1; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0 10px; border: 2px solid #22333F; border-radius: 12px; background: #FBF6EA; font-size: 16px !important; } /* 16px, or iPhones zoom in */
+.talk-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+.talk-bar button { flex: 1; padding: 0 10px; white-space: nowrap; }
+#talk .talk-main-button { background: #22333F; color: #F3E6CB; }
+#talk .talk-hold { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#talk .talk-hold.on { background: #A9672F; }
+.talk-settings { flex: 1; min-height: 0; overflow-y: auto; }
+.talk-settings label { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.talk-settings select { min-width: 0; max-width: 60%; min-height: 36px; background: #FBF6EA; border: 2px solid #22333F; border-radius: 8px; }
+.talk-settings input[type="checkbox"] { width: 22px; height: 22px; accent-color: #22333F; }
+.talk-settings meter, .talk-settings input[type="range"] { width: 55%; accent-color: #A9672F; }
+.talk-settings summary { min-height: 44px; line-height: 44px; cursor: pointer; }
+.talk-settings p { margin: 0; color: #3C5361; }
+
+/* A short, wide screen: a phone on its side */
+@media (max-height: 420px) { .talk-panel { top: 4px; bottom: 4px; gap: 4px; padding: 6px; width: min(24rem, calc(100% - 64px)); } .talk-people { display: none; } }

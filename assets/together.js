@@ -22,7 +22,7 @@ window.CONVOY_NET = (function () {
   var PATIENCE = 600000, QUIET = 15000, ASIDE = 60000, LOBBY = 8000, FROZE = 8000; // how long to wait for a silent device, for one whose page is in the background, and for the host before a game
   var peer = null, conns = [], on = {}, hosting = false, code = '', beat = 0, live = 0, joined = false, token = '', hid = 0, moving = false, saved = null, api;
   // Trail Crew opens games in a frame, for a visit. The group there is its own, and never goes anywhere.
-  var framed = window.top !== window;
+  var framed = window.top !== window && !window.CONVOY_SHELLED;
 
   // Lets the host know a guest who drops out and comes back, so they get their own seat again.
   var KEY = framed ? GAME + '-guest' : 'convoy-guest', GROUP = framed ? GAME + '-hosting' : 'convoy-hosting', key = '';
@@ -41,6 +41,28 @@ window.CONVOY_NET = (function () {
   function call(name, a, b) { if (on[name]) on[name](a, b); }
   function clean(text) { return String(text).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6); }
 
+  // ---------- The shell ----------
+
+  // A group lives inside party.html, which stays loaded while the pages in it change, so a call (talk.js) isn't cut.
+  // On letsconvoy.dev only, so it stays out of the way of local changes and tests. Set window.CONVOY_PARTY_HERE to try it.
+  function shell() { return window.CONVOY_SHELLED ? window.parent.CONVOY_SHELL : null; }
+  function inParty(address) {
+    if (window.top !== window || !/^https?:$/.test(location.protocol) || !(location.hostname === 'letsconvoy.dev' || window.CONVOY_PARTY_HERE)) return address;
+    return new URL('party.html#' + encodeURIComponent(address.slice(HOME.href.length)), HOME).href;
+  }
+  // Moves this page into the shell, where it opens or joins the same group again. False if there's nowhere to move.
+  function moveIn(hash) {
+    var here = location.origin + location.pathname + location.search + hash, to = inParty(here);
+    if (to === here) return false;
+    moving = true; shut(); location.replace(to); return true;
+  }
+  // What the call needs to know: which group this is, who's been let into it, and who's been removed.
+  function tellShell() {
+    var s = shell(); if (!s) return;
+    s.group({ code: code, host: hosting, key: key, keys: conns.filter(function (c) { return c.welcome; }).map(function (c) { return c.key; }), barred: saved ? saved.barred || [] : [] });
+  }
+  function noShell() { var s = shell(); if (s) s.group(null); }
+
   function radio(role) { if (window.CONVOY_RADIO) window.CONVOY_RADIO.role(role); }
   // What a host needs to open the same group again: after a reload, or in the next game.
   function keep(v) { saved = v; try { if (v) sessionStorage.setItem(GROUP, JSON.stringify(v)); else sessionStorage.removeItem(GROUP); } catch (e) {} }
@@ -52,21 +74,21 @@ window.CONVOY_NET = (function () {
     if (moving || framed || !hosting || !code) return false;
     moving = true; keep(Object.assign({}, saved, { at: Date.now() }));
     conns.forEach(function (c) { put(c, { t: 'room-go', game: game }); });
-    setTimeout(function () { location.assign(page(game)); }, guests().length ? 300 : 0); // Long enough for the word to leave
+    setTimeout(function () { location.assign(inParty(page(game))); }, guests().length ? 300 : 0); // Long enough for the word to leave
     return true;
   }
   // The host is on another page. It's only ever a page of ours, whatever they say.
   function follow(game) {
     if (moving || framed || typeof game !== 'string' || !/^([a-z-]+(\/long)?)?$/.test(game) || game === GAME) return false;
     var c = code; moving = true; shut(); try { sessionStorage.setItem('convoy-joined', c); } catch (e) {} // They've said yes to this group
-     location.replace(page(game) + '#join-' + c); return true;
+     location.replace(inParty(page(game) + '#join-' + c)); return true;
   }
   // Leaving in the middle of a game takes the group back to the front page. Leaving a lobby ends it.
   function close() {
     if (moving) return;
-    if (!hosting || !peer) { shut(); return; }
+    if (!hosting || !peer) { if (!hosting && code && shell()) shell().leaving(); shut(); return; } // A guest leaving the group leaves its call too
     if (!api.lobby && !o.stays && guests().length && go('')) { on = {}; return; } // The game has already put itself away
-    var old = peer; peer = null; keep(null); conns.slice().forEach(function (c) { refuse(c, 'ended'); }); setTimeout(function () { old.destroy(); }, 1200); shut();
+    var old = peer; peer = null; keep(null); noShell(); conns.slice().forEach(function (c) { refuse(c, 'ended'); }); setTimeout(function () { old.destroy(); }, 1200); shut();
   }
   function shut() {
     live++; clearInterval(beat); joined = false;
@@ -79,7 +101,7 @@ window.CONVOY_NET = (function () {
     if (c.gone) return;
     c.gone = true; conns = conns.filter(function (o) { return o !== c; });
     try { c.close(); } catch (e) {}
-    if (hosting) { if (c.welcome) call('left', c.peer); } else if (!joined && !why && c.retry) c.retry(); else call('lost', why || (joined ? 'gone' : 'unreachable'));
+    if (hosting) { if (c.welcome) { call('left', c.peer); tellShell(); } } else if (!joined && !why && c.retry) c.retry(); else { if (why === 'ended' || why === 'removed') noShell(); call('lost', why || (joined ? 'gone' : 'unreachable')); }
   }
   // Says why first, then hangs up, so the other end doesn't take it for a bad connection and try again.
   function refuse(c, why) { put(c, { t: 'no', why: why }); c.gone = true; conns = conns.filter(function (o) { return o !== c; }); setTimeout(function () { c.close(); }, 1000); }
@@ -114,12 +136,12 @@ window.CONVOY_NET = (function () {
         var may = on.allow ? on.allow(who) : true, no = m.t !== 'hello' ? 'unreachable' : m.v !== VERSION ? 'version' : conns.filter(function (o) { return o.welcome; }).length >= MAX ? 'full' : typeof may === 'string' ? may : may ? '' : 'busy';
         if (no === 'version') call('stale');
         if (no) { refuse(c, no); return; }
-        c.welcome = true; c.key = who; call('joined', c.peer, who); return;
+        c.welcome = true; c.key = who; call('joined', c.peer, who); tellShell(); return;
       }
       if (!hosting && m.t === 'no' && m.why === 'version' && c.outdated) { c.outdated(); return; }
       if (!hosting && (m.t === 'room-go' || m.t === 'no' && m.why === 'elsewhere')) { if (!follow(m.game) && m.t === 'no') lose(c, 'unreachable'); return; }
       if (!hosting && m.t === 'no') { lose(c, m.why); return; }
-      if (!hosting) joined = true;
+      if (!hosting && !joined) { joined = true; tellShell(); }
       if (api.hear && api.hear(c.peer, m)) return;
       // One bad message shouldn't stop the game.
       try { call('message', c.peer, m); } catch (e) { console.warn(o.name + ': skipped a message', e); call('broke', m.t, e); }
@@ -148,7 +170,7 @@ window.CONVOY_NET = (function () {
       // If our server isn't working, start again on the public service, with a new code.
       function stuck() { clearTimeout(slow); if (mine !== live || up) return; if (!place.ours) { call('lost', 'service'); return; } own.destroy(); was = null; SERVER.meet('', true).then(function (p) { if (mine !== live) return; place = p; open(mine); }); }
       var slow = setTimeout(stuck, place.ours ? 6000 : 15000);
-      peer.on('open', function () { clearTimeout(slow); if (mine !== live || up) return; up = true; keep({ code: code, token: token, at: Date.now(), barred: last && Array.isArray(last.barred) ? last.barred : [] }); watch(); call('ready', code); });
+      peer.on('open', function () { clearTimeout(slow); if (mine !== live || up) return; up = true; keep({ code: code, token: token, at: Date.now(), barred: last && Array.isArray(last.barred) ? last.barred : [] }); if (moveIn('')) return; watch(); call('ready', code); tellShell(); });
       peer.on('connection', function (c) { if (mine !== live) return; conns.push(c); wire(c); });
       peer.on('disconnected', function () { if (mine === live && up) setTimeout(back, 1500); });
       peer.on('error', function (e) {
@@ -162,7 +184,8 @@ window.CONVOY_NET = (function () {
   // Keeps trying, because the host is often missing for a moment: their phone drops its line to the service while
   // they're in another app, sending the link.
   function join(text, handlers) {
-    hosting = false;
+    hosting = false; if (shell()) shell().staying(); // Trying again isn't leaving
+    if (clean(text).length === 6 && moveIn('#join-' + clean(text))) return;
     begin(handlers, clean(text), function (mine) {
       code = clean(text);
       var c = null, up = false, blocked = 0, since = Date.now(), timer = setTimeout(function () { fail('service'); }, 20000), own, tries = 0;
@@ -218,7 +241,7 @@ window.CONVOY_NET = (function () {
   return CONVOY_NET.now = api = { // `now` is for the browser checks
     // lobby: is the group waiting for a game, rather than in one? hear(id, m): sees every message first, and answers true to keep it.
     lobby: true, hear: null, framed: framed, go: go, guests: guests, kept: kept, key: function (id) { return conns.filter(function (c) { return c.peer === id; }).map(function (c) { return c.key; })[0]; },
-    bar: function (who) { if (saved) keep(Object.assign({}, saved, { barred: saved.barred.concat(who).slice(-40) })); }, barred: function () { return saved ? saved.barred : []; },
+    bar: function (who) { if (saved) keep(Object.assign({}, saved, { barred: saved.barred.concat(who).slice(-40) })); tellShell(); }, barred: function () { return saved ? saved.barred : []; },
     host: host, join: join, close: close, clean: clean,
     // Host to everyone (or everyone but one), or guest to the host.
     send: function (m, but) { conns.forEach(function (c) { if ((!hosting || c.welcome) && c.peer !== but) put(c, m); }); },
@@ -257,7 +280,7 @@ window.CONVOY_ROOM = function (o) {
   var NET = window.CONVOY_NET({ game: o.game, name: o.name, version: o.version, most: o.most - 1, stays: o.stays }), touch = window.matchMedia('(hover: none) and (pointer: coarse)');
   var place = o.place || 'place', worker = null, wait = 0, ready = false, soon = 0, then = null, words0 = '', asking = null, askedAt = 0;
   // Claude's previews and other sites' frames block these connections.
-  var blocked = /claude/.test(location.hostname) || window.top !== window && !/^(localhost|127\.|letsconvoy)/.test(location.hostname);
+  var blocked = /claude/.test(location.hostname) || window.top !== window && !window.CONVOY_SHELLED && !/^(localhost|127\.|letsconvoy)/.test(location.hostname);
   var WHY = {
     service: 'Couldn’t reach the service that connects players. Check your connection and try again.', nobody: 'No game has that code. Check it with whoever is hosting.',
     unreachable: 'Couldn’t connect to that game. Some mobile, work and school networks block direct connections, so try another network.', full: 'That game is full.', busy: 'That game is full.',
