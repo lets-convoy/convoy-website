@@ -74,6 +74,8 @@ async function until(p, test, words, ms) {
   for (const [g, n] of [[a, 'A'], [b, 'B']]) { await until(g, () => ROCKFALL_GAME.net.show === 0 && ROCKFALL_GAME.sim.over, n + ' watches it to the end', 40000); check(await sum(g) === first, n + ' saw exactly the same avalanche'); }
   await a.evaluate(() => rubbish([{ t: 'me' }, { t: 'me', run: 1, turn: 1, n: 'x', log: {}, score: -5 }, { t: 'me', run: 1, turn: 1, n: 5, log: [[0, 9, 9, 'x']], score: 1e99, wrecked: 1 }, { t: 'nope' }, { t: 'all', map: '__proto__' }]));
   await host.evaluate(() => rubbish([{ t: 'all', run: 9, you: 1, map: 'nowhere', scores: [] }, { t: 'all' }]));
+  await until(a, () => ROCKFALL_GAME.state === 'recap', 'a flyover of what the host hit');
+  check(await host.evaluate(() => [...document.querySelectorAll('#others li')].some(li => /You/.test(li.textContent))), 'the host sees their own score');
   await until(a, () => ROCKFALL_GAME.net.show === 1 && ROCKFALL_GAME.state === 'playing' && document.getElementById('who').textContent === 'Your turn', 'then it’s A’s turn');
   await until(b, () => ROCKFALL_GAME.net.show === 1, 'and B watches A');
   check(await host.evaluate(() => ROCKFALL_GAME.net.scores.every(p => isFinite(p.score) && p.score >= 0 && p.score < 2e7)), 'nonsense changes nothing');
@@ -82,9 +84,22 @@ async function until(p, test, words, ms) {
   for (const [g, n] of [[host, 'the host'], [b, 'B']]) { await until(g, () => ROCKFALL_GAME.net.show === 1 && ROCKFALL_GAME.sim.over, n + ' watches A to the end', 40000); check(await sum(g) === second, n + ' saw exactly what A did'); }
   await until(b, () => ROCKFALL_GAME.net.show === 2, 'then it’s B’s turn');
   await b.close(); // and B gives up
-  for (const [g, n] of [[host, 'host'], [a, 'A']]) await until(g, () => ROCKFALL_GAME.state === 'over' && /win|tie/i.test(document.getElementById('title').textContent) && document.querySelectorAll('#results li').length === 3, n + ' sees who won, with one gone', 40000);
+  for (const [g, n] of [[host, 'host'], [a, 'A']]) await until(g, () => ROCKFALL_GAME.state === 'over' && /lead|square/i.test(document.getElementById('title').textContent) && document.querySelectorAll('#results li').length === 3, n + ' sees who leads after one mountain, with one gone', 60000);
   const scores = g => g.evaluate(() => [...document.querySelectorAll('#results li')].map(li => li.textContent.replace(/You|Rust|Slate|Ochre|Red/, '')).join());
   check(await scores(host) === await scores(a), 'they agree on the scores: ' + await scores(host));
+  if (process.argv[2]) { await host.screenshot({ path: process.argv[2] + '/standings-host.png' }); await a.screenshot({ path: process.argv[2] + '/standings-a.png' }); }
+  // On to the pack's last mountain, adding up
+  const totals = g => g.evaluate(() => ROCKFALL_GAME.net.totals.join());
+  const before = await totals(host);
+  await wait(1100); await host.click('#again');
+  for (const [g, n] of [[host, 'host'], [a, 'A']]) await until(g, () => ROCKFALL_GAME.state === 'preview' && ROCKFALL_GAME.sim.map === 'poughkeepsie', n + ' goes on to the next mountain');
+  check(await a.evaluate(() => ROCKFALL_GAME.net.sums.join()) === before, 'carrying the totals: ' + before);
+  for (const g of [host, a]) await skip(g);
+  await roll(host);
+  await until(a, () => ROCKFALL_GAME.net.show === 1 && ROCKFALL_GAME.state === 'playing', 'A’s turn on the second mountain', 40000);
+  await roll(a);
+  for (const [g, n] of [[host, 'host'], [a, 'A']]) await until(g, () => ROCKFALL_GAME.state === 'over' && /(wins?|tie).*/i.test(document.getElementById('title').textContent) && !ROCKFALL_GAME.net.more, n + ' sees who wins the pack', 60000);
+  check(await totals(host) === await totals(a), 'they agree on the totals: ' + await totals(host));
   await wait(1100); await host.click('#again');
   await until(host, () => document.querySelectorAll('#crew li').length === 2, 'back to the crew');
   await host.click('#maps [data-map=daily]'); // and the day’s own mountain

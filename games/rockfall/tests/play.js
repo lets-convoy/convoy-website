@@ -82,6 +82,14 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     check(await p.evaluate(() => ROCKFALL_GAME.state === 'handover'), name + ': it passes to the second player'); await fits('passing it on', ['again']);
     await tap('again'); await p.evaluate(() => { ROCKFALL_GAME.step(0); while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } ROCKFALL_GAME.skip(); }); await p.waitForTimeout(1100);
     check(await p.evaluate(() => ROCKFALL_GAME.state === 'over' && ROCKFALL_GAME.results.length === 2), name + ': both have a score'); await fits('the winner', ['again', 'share-text']); await shot('turns');
+    // The round carries on down the pack, adding up
+    const round = () => p.evaluate(() => { ROCKFALL_GAME.step(0); while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } ROCKFALL_GAME.skip(); });
+    const top = () => p.evaluate(() => Math.max(...[...document.querySelectorAll('#results li')].map(li => +li.textContent.replace(/\D/g, ''))));
+    check(await p.evaluate(() => /^Next: /.test(document.getElementById('again').textContent)), name + ': the next mountain is offered');
+    const first = await top(), was = await p.evaluate(() => ROCKFALL_GAME.sim.map);
+    await tap('again'); check(await p.evaluate(was => ROCKFALL_GAME.sim.map !== was, was), name + ': on to it');
+    await round(); await p.waitForTimeout(1100); await tap('again'); await round(); await p.waitForTimeout(1100);
+    check(await top() > first, name + ': and the totals add up: ' + first + ' then ' + await top()); await fits('the totals', ['again', 'share-text']); await shot('totals');
     check(!errors.length, name + ': no errors ' + errors.slice(0, 3).join(' | '));
     await browser.close();
   }
