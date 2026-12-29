@@ -295,7 +295,7 @@
   // What a finished run is worth. par is the computer's time on a clean line.
   function result(s, par) {
     var pace = s.y >= LENGTH ? Math.round(SCORE.pace * clamp(1 - SCORE.drop * (s.time / par - 1), 0, 1.3)) : 0;
-    var r = { id: s.id, time: s.time, pace: pace, speed: Math.round(s.fast), style: s.style, crashes: s.crashes, hits: s.hits || [], place: 0 };
+    var r = { id: s.id, time: s.time, pace: pace, speed: Math.round(s.fast), style: s.style, crashes: s.crashes, place: 0 };
     r.lost = s.crashes * SCORE.crash;
     return r;
   }

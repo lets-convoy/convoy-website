@@ -169,7 +169,6 @@ kbd { font: inherit; font-weight: 800; }
 .sheet .best { font-weight: 800; color: var(--rust); }
 .sheet .total { font-weight: 800; font-size: 1.1875rem; }
 .sheet .total th { font-size: 1.0625rem; }
-.why { margin-top: 0.4rem; text-wrap: balance; }
 @media (max-width: 420px) {
   .sheet { font-size: 0.9375rem; }
   .sheet tr > :first-child { width: 3.7rem; }

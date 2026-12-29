@@ -17,8 +17,8 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - **Rocks can be jumped, trees can't.**
 - Tricks build a combo that only counts once you've stayed up for three seconds.
 - A run always has a way through, and a jump's landing stays clear. `refuse` in `sim.js` decides.
-- Every score screen is a table of where the points came from, one column a skier, with a sentence on what made the difference. `breakdown` in `game.js`. A new way to score needs a row there. Keep it to the table and a sentence or two: the owner turned down an extra panel of detail.
-- Knocking someone over pays the builder, and the score screen says what got them. That's the point of building.
+- Every score screen is just a table of where the points came from, one column a skier. `breakdown` in `game.js`. A new way to score needs a row there. The owner wants the table alone, with no explaining text around it.
+- Knocking someone over pays the builder, and the builder hears about it as it happens. That's the point of building.
 - The faster you ski, the higher up the screen you ride, so you can see further.
 
 ## Playing online

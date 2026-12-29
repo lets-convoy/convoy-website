@@ -251,22 +251,6 @@
   function skier(i) { return new BOTS.Skier(STYLES[i], 'normal', match.seed + match.round * 17 + i * 5 + match.course); }
   // How each fall in SIM.FALLS reads when it happens to someone else.
   var FELL = ['hugged a tree', 'met a rock', 'clipped a rail', 'hit a rail straight on', 'landed sideways', 'landed on their head', 'never let go of their skis'];
-  // Who fell for what on a mountain, for whoever built it.
-  function fallen(results, owner) {
-    var said = [], more = 0;
-    results.forEach(function (r) {
-      if (r.id === owner || !r.crashes) return;
-      var times = [], bits = [];
-      (r.hits || []).forEach(function (h) { if (FELL[h]) times[h] = (times[h] || 0) + 1; });
-      times.forEach(function (n, h) {
-        if (said.length + bits.length >= 4) more += n;
-        else bits.push(FELL[h] + (n > 2 ? ' ' + n + ' times' : n > 1 ? ' twice' : ''));
-      });
-      if (bits.length) said.push(who(r.id) + ' ' + bits.join(' and ') + '.');
-    });
-    if (more) said.push('And ' + more + ' more.');
-    return said.join(' ');
-  }
   function mountain(owner) { return who(owner) === 'You' ? 'Your mountain' : name(owner) + '’s mountain'; }
   function startHeat(course, ids) {
     heat = { run: new SIM.Run(course, ids), me: ids[0], bots: {}, others: {}, count: 2.4, ended: 0, trace: {}, tick: 0 };
@@ -295,7 +279,7 @@
     net: NET, box: $('lobby-ready'), go: $('next'), seat: function (id) { return net ? seatOf(id) : -1; }, name: function (i) { return D.LOOKS[net.seats[i].look].name; },
     can: function () { return !!net && net.seats.filter(function (s) { return s.role !== 'off'; }).length > 1; }, changed: function () { if (net && net.last && state === 'lobby') lobby(net.last); }
   });
-  var BUILD_LIMIT = BUILD_TIME + 8, SKI_LIMIT = 3 + SIM.LIMIT + 8, LOOK_TIME = 45, COUNT = 2.4, QUICKEST = 14;
+  var BUILD_LIMIT = BUILD_TIME + 8, SKI_LIMIT = 3 + SIM.LIMIT + 8, LOOK_TIME = 30, COUNT = 2.4, QUICKEST = 14;
   var ADDRESS = 'Players can see each other’s internet address.';
   var WHY = {
     service: 'Couldn’t reach the service that connects players. Check your connection and try again.',
@@ -310,11 +294,10 @@
   // Whatever arrives is checked: anything that isn't a number in range counts as the least.
   function num(x, a, b) { x = +x; return x >= a && x <= b ? x : a; }
   function whole(x, a, b) { return Math.round(num(x, a, b)); }
-  function falls(list) { return (Array.isArray(list) ? list.slice(0, 60) : []).map(function (h) { return whole(h, 0, SIM.FALLS.length - 1); }); }
   // One skier's line on a score screen, as it arrives from the host.
   function cleanRow(r) {
     r = r || {};
-    var out = { id: whole(r.id, 0, match.players.length - 1), time: num(r.time, 0, 1e4), hits: falls(r.hits) };
+    var out = { id: whole(r.id, 0, match.players.length - 1), time: num(r.time, 0, 1e4) };
     ['pace', 'speed', 'style', 'place', 'lost', 'trap', 'total'].forEach(function (k) { out[k] = whole(r[k], 0, 1e7); });
     out.crashes = whole(r.crashes, 0, 999);
     return out;
@@ -510,7 +493,7 @@
       run.step(inputs); run.events.length = 0;
       if (++tick % 4 === 0) run.skiers.forEach(function (s) { g.traces[s.id].push(snapshot(s)); });
     }
-    run.skiers.forEach(function (s) { g.fins[s.id] = { y: s.y, time: s.time, fast: s.fast, style: s.style, crashes: s.crashes, hits: s.hits, tricks: tricksOf(s) }; g.botsDone = Math.max(g.botsDone, COUNT + s.time + 1.5); });
+    run.skiers.forEach(function (s) { g.fins[s.id] = { y: s.y, time: s.time, fast: s.fast, style: s.style, crashes: s.crashes, tricks: tricksOf(s) }; g.botsDone = Math.max(g.botsDone, COUNT + s.time + 1.5); });
   }
   function snapshot(s) { return [s.x, s.y, s.z, s.a + s.spin, s.flip, s.down > 0 ? s.down : 0, s.done ? 1 : 0].map(function (v) { return Math.round(v * 100) / 100; }); }
   // A person's run, as their device reports it. Nothing that couldn't have happened counts.
@@ -519,14 +502,14 @@
     if (!g || g.ph !== 'ski' || g.fins[i] || g.players[i].cpu || g.players[i].sits) return;
     var time = num(r.time, 0, SIM.LIMIT), y = num(r.y, 0, SIM.LENGTH);
     if (y >= SIM.LENGTH && !(time >= QUICKEST && time <= g.t + 1)) y = 0;
-    g.fins[i] = { y: y, time: time, fast: num(r.fast, 0, time * SIM.SCORE.fast + 1), style: whole(r.style, 0, 8000), crashes: whole(r.crashes, 0, 60), hits: falls(r.hits), tricks: whole(r.tricks, 0, 40) };
+    g.fins[i] = { y: y, time: time, fast: num(r.fast, 0, time * SIM.SCORE.fast + 1), style: whole(r.style, 0, 8000), crashes: whole(r.crashes, 0, 60), tricks: whole(r.tricks, 0, 40) };
     push();
   }
   function hostResults() {
     var g = net.game, list = g.players.map(function (p, i) {
       var f = g.fins[i] || { y: g.pos[i] ? g.pos[i][1] : 0, time: SIM.LIMIT, fast: 0, style: 0, crashes: 0, tricks: 0 };
       p.crashes += f.crashes; p.tricks += f.tricks; p.sits = false;
-      return SIM.result({ id: i, y: f.y, time: f.time, fast: f.fast, style: f.style, crashes: f.crashes, hits: f.hits }, g.courses[g.c].par);
+      return SIM.result({ id: i, y: f.y, time: f.time, fast: f.fast, style: f.style, crashes: f.crashes }, g.courses[g.c].par);
     });
     g.got = score(g.players, g.c, list);
     addUp(g.sheet, g.c, g.got); addUp(g.whole, g.c, g.got);
@@ -731,7 +714,7 @@
   function sendFinish(s) {
     if (heat.sent) return;
     heat.sent = true;
-    var r = { time: s.time, y: s.y, fast: s.fast, style: s.style, crashes: s.crashes, hits: s.hits, tricks: tricksOf(s) };
+    var r = { time: s.time, y: s.y, fast: s.fast, style: s.style, crashes: s.crashes, tricks: tricksOf(s) };
     if (net.host) { hostFinish(0, r); return; }
     net.pending = { t: 'fin', n: net.n, r: r }; NET.send(net.pending);
   }
@@ -979,13 +962,12 @@
   function addUp(sheet, owner, got) {
     function line(id) {
       var l = sheet.filter(function (o) { return o.id === id; })[0];
-      if (!l) { l = { id: id, time: 0, pace: 0, speed: 0, style: 0, place: 0, lost: 0, crashes: 0, trap: 0, total: 0, hits: [] }; sheet.push(l); }
+      if (!l) { l = { id: id, time: 0, pace: 0, speed: 0, style: 0, place: 0, lost: 0, crashes: 0, trap: 0, total: 0 }; sheet.push(l); }
       return l;
     }
     got.results.forEach(function (r) {
       var l = line(r.id);
       ['time', 'pace', 'speed', 'style', 'place', 'lost', 'crashes', 'total'].forEach(function (k) { l[k] += r[k] || 0; });
-      l.hits = l.hits.concat(r.hits || []);
     });
     var builder = line(owner); builder.trap += got.pay; builder.total += got.pay;
   }
@@ -1001,33 +983,20 @@
     show(mountain(owner), '', 'Next', then, extras);
     var sheet = [];
     addUp(sheet, owner, got);
-    breakdown(sheet, { owner: owner, pay: got.pay, said: got.crashes ? fallen(got.results, owner) : 'The others got down ' + (who(owner) === 'You' ? 'your' : name(owner) + '’s') + ' run clean.' });
+    breakdown(sheet, { owner: owner });
   }
 
   // ---------- Why everyone got what they got ----------
 
   var KINDS = [
-    { key: 'pace', name: 'Time', why: 'for time' }, { key: 'speed', name: 'Speed', why: 'for speed' },
-    { key: 'style', name: 'Tricks', why: 'for tricks' }, { key: 'place', name: 'Order', why: 'for finishing order' },
-    { key: 'lost', name: 'Crashes', why: 'lost to crashes', minus: true }, { key: 'trap', name: 'Traps', why: 'for traps' }
+    { key: 'pace', name: 'Time' }, { key: 'speed', name: 'Speed' },
+    { key: 'style', name: 'Tricks' }, { key: 'place', name: 'Order' },
+    { key: 'lost', name: 'Crashes', minus: true }, { key: 'trap', name: 'Traps' }
   ];
   function el(tag, words, name) { var e = document.createElement(tag); if (words !== undefined) e.textContent = words; if (name) e.className = name; return e; }
   function worth(line, kind) { return kind.minus ? -line[kind.key] : line[kind.key]; }
-  // One sentence on what made the difference between two skiers.
-  function difference(a, b) {
-    var gaps = KINDS.map(function (k) { return { k: k, by: worth(a, k) - worth(b, k) }; }).filter(function (g) { return g.by; }).sort(function (x, y) { return y.by - x.by; });
-    var won = gaps.filter(function (g) { return g.by > 0; }).slice(0, 2), lost = gaps.filter(function (g) { return g.by < 0; }).pop();
-    var bit = function (g) {
-      var n = Math.abs(g.by).toLocaleString();
-      if (g.k.minus) return n + (g.by > 0 ? ' fewer' : ' more') + ' lost to crashes';
-      return n + ' more ' + g.k.why;
-    };
-    if (a.total === b.total) return who(a.id) + ' and ' + who(b.id).replace('You', 'you') + ' tied.';
-    var by = a.total - b.total, words = who(a.id) + ' beat ' + who(b.id).replace('You', 'you') + ' by ' + by.toLocaleString() + ': ' + won.map(bit).join(' and ') + '.';
-    if (lost) words += ' ' + who(b.id) + ' got ' + Math.abs(lost.by).toLocaleString() + (lost.k.minus ? ' less taken off for crashes.' : ' more ' + lost.k.why + '.');
-    return words;
-  }
-  // A table with a column for each skier and a row for each way to score. opts: { owner, pay, said, sofar }
+  // A table with a column for each skier and a row for each way to score, and no words around it: the owner's choice.
+  // opts: { owner, sofar }
   function breakdown(sheet, opts) {
     sheet = sheet.slice().sort(function (a, b) { return b.total - a.total; });
     panel.classList.add('scores');
@@ -1060,13 +1029,6 @@
     });
     var box = $('body');
     box.appendChild(table);
-    if (sheet.length > 1) {
-      // With one person playing, compare the winner with them. Otherwise the top two.
-      var mine = sheet.filter(function (l) { return who(l.id) === 'You'; })[0];
-      var other = mine && mine !== sheet[0] ? mine : sheet[1];
-      box.appendChild(el('p', difference(sheet[0], other), 'why'));
-    }
-    if (opts.said) box.appendChild(el('p', opts.said, 'why'));
   }
   function ranked() { return match.players.map(function (p, i) { return i; }).sort(function (a, b) { return match.players[b].points - match.players[a].points; }); }
   function roundResults() {
