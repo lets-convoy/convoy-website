@@ -458,7 +458,7 @@
     hands = deal(kinds.map(function (s, i) { return net && s === 'person' && i !== net.me ? 'computer' : s; })); letGo();
     // Full screen needs a tap, which guests haven't just made.
     if (touch.matches && !guest() && document.documentElement.requestFullscreen) try { var r = document.documentElement.requestFullscreen(); if (r && r.catch) r.catch(function () {}); } catch (e) {}
-    g = { seats: [], points: [], round: 0, pieces: [], ids: 1, hopeless: false, path: null, history: [], trucks: [], time: 0, kinds: kinds.slice(), far: {}, here: {}, slow: 0 };
+    g = { seats: [], points: [], round: 0, pieces: [], hands: [], ids: 1, hopeless: false, path: null, history: [], trucks: [], time: 0, kinds: kinds.slice(), far: {}, here: {}, slow: 0 };
     kinds.forEach(function (s, i) {
       if (s !== 'off') g.seats.push(i);
       if (net && s !== 'off' && i !== net.me && (guest() || s === 'person')) g.far[i] = true;

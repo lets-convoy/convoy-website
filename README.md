@@ -11,7 +11,7 @@ A small arcade of games at https://letsconvoy.dev. Plain HTML, CSS and JavaScrip
 - `games.js`: the list of games on the front page
 - `games/convoy/`: Convoy, the driving game
 - `games/hold-the-pass/`: Hold the Pass, a tower defense game where you play as the mountain
-- `games/mind-the-gap/`: Mind the Gap, a party game for 1 to 4 people, on one device or online
+- `games/mind-the-gap/`: Mind the Gap, a party game for 1 to 8 people, on one device or online
 - `games/bad-road/`: the old address of Mind the Gap, which sends people to the new one
 - `games/switchback/`: Switchback, a top-down drive where the trucks behind follow your exact line
 - `games/last-light/`: Last Light, finding stranded trucks in the desert at night, for 1 to 4 people on a split screen or online
