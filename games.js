@@ -86,8 +86,8 @@ window.CONVOY_GAMES = [
     folder: 'rockfall',
     online: 4,
     name: 'Rockfall',
-    about: 'One boulder, eleven packs of mountains and a new one every day. Steer it down and watch the avalanche catch the side by sides tearing up the mountain. For 1 to 4 people, taking turns or online.',
+    about: 'One boulder, fifteen packs of mountains and a new one every day. Steer it down and watch the avalanche catch the side by sides tearing up the mountain. For 1 to 4 people, taking turns or online.',
     best: 'ophirpass engineerpass imogenepass blackbearpass poughkeepsiegulch'.split(' ')
-      .concat('cottonwoodcreek grandpas wetsockfork nosebleednotch surveyorsregret hotbrake soggycrossing quickbottomwash blackcanyonrim pancakeridges potatosaladhill scorpionsporch mustache2 mirrorlake2 coldcoffee2 cinder2 devils2 crater2 glamis2 gullet2 grumbler2 lantern2 elephant2 longcanyon2 fins2 spider2 slate2 redcone2 hagerman2 medano2 rubicon2 dusy2 sundaydrive leftfork shortcut'.split(' ')).map(function (m) { return 'rockfall-best2-' + m; })
+      .concat('cottonwoodcreek grandpas wetsockfork nosebleednotch surveyorsregret hotbrake soggycrossing quickbottomwash blackcanyonrim pancakeridges potatosaladhill scorpionsporch mustache2 mirrorlake2 coldcoffee2 cinder2 devils2 crater2 glamis2 gullet2 grumbler2 lantern2 elephant2 longcanyon2 fins2 spider2 slate2 redcone2 hagerman2 medano2 rubicon2 dusy2 sundaydrive leftfork shortcut canary argument mydust secondgear dontstop breakup headsup loosechange gravity heavylid shovel seeyou'.split(' ')).map(function (m) { return 'rockfall-best2-' + m; })
   }
 ];
