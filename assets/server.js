@@ -66,5 +66,8 @@ window.CONVOY_SERVER = (function () {
   // Where the clock for an online game is, if its code is one of ours (rewind.js)
   function clock(code) { return at && code && OURS.indexOf(code[0]) >= 0 ? at.replace(/^http/, 'ws') + '/tick' : ''; }
 
-  return { on: !!at, clock: clock, known: known, ask: ask, meet: meet, relay: function () { return ways(true, true); } }; // relay: our own, for calls (talk.js)
+  // Our relay alone, for the clock's data channel (rewind.js). Nothing, if it can't be had.
+  function relayed() { return at ? ways(false).catch(function () { return []; }) : Promise.resolve([]); }
+
+  return { on: !!at, clock: clock, channel: relayed, known: known, ask: ask, meet: meet, relay: function () { return ways(true, true); } }; // relay: our own, for calls (talk.js)
 })();

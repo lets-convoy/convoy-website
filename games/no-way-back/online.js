@@ -18,7 +18,7 @@ window.HOT_ONLINE = function (o) {
   var CREW = window.HOT_CREW, num = CREW.num, int = CREW.int, TICK = CREW.TICK;
   var EVERY = 0.5, READY = 8, GIVE_UP = 4; // seconds between the host's word on the race, waiting for slow devices, and waiting for the server
   var on = false, run = null, you = 0, done = null, part = -1, name = '', keys = [], key = '', people = [], where = 'host';
-  var net = null, socket = null, clock = null, waited = 0, since = 0, lost = 0, say = 0, off = [], shown = {}, ran = 0, ticked = 0, start = null, final = null, from = null, hands = [], hidden = false;
+  var net = null, socket = null, fast = null, clock = null, waited = 0, since = 0, lost = 0, say = 0, off = [], shown = {}, ran = 0, ticked = 0, start = null, final = null, from = null, hands = [], hidden = false;
   var queue = [], room = o.room;
 
   function random() { return Math.random().toString(36).slice(2, 10); }
@@ -28,9 +28,9 @@ window.HOT_ONLINE = function (o) {
 
   // ---------- The line to the clock ----------
 
-  function hangUp() { var s = socket; socket = null; if (s) { s.onopen = s.onmessage = s.onclose = s.onerror = null; try { s.close(); } catch (e) {} } }
+  function hangUp() { var s = socket; socket = null; if (fast) { fast.close(); fast = null; } if (s) { s.onopen = s.onmessage = s.onclose = s.onerror = null; try { s.close(); } catch (e) {} } }
   function send(m) {
-    if (where === 'server') { if (socket && socket.readyState === 1) socket.send(JSON.stringify(m)); return; }
+    if (where === 'server') { if (socket && socket.readyState === 1) socket.send(JSON.stringify(m)); if (fast && m.i !== undefined) fast.send(m); return; }
     if (room.hosting) { if (clock) queue.push(function () { clock.message(0, m); }); } else room.send({ t: 'press', run: run, part: part, name: name, m: m });
   }
   function hear(m) { if (net) net.message(m); }
@@ -38,7 +38,13 @@ window.HOT_ONLINE = function (o) {
   function dial() {
     var url = server(); hangUp(); waited = 0; if (!url) return;
     var s = socket = new WebSocket(url + '?room=' + name + '&seats=5&need=' + need() + '&seat=' + you + '&key=' + key), mine = net;
-    s.onmessage = function (e) { if (socket !== s || mine !== net) return; var m; try { m = JSON.parse(e.data); } catch (x) { return; } lost = 0; hear(m); if (m.w && hidden) net.away(true); };
+    s.onmessage = function (e) {
+      if (socket !== s || mine !== net) return; var m; try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (m.s) { if (fast) fast.answer(m.s); return; }
+      lost = 0; hear(m); if (m.w && hidden) net.away(true);
+    };
+    // The second way, once the first is up
+    s.onopen = function () { var S = window.CONVOY_SERVER; if (S.channel) S.channel().then(function (ways) { if (socket === s) fast = window.CONVOY_REWIND.channel(s, ways, function (t) { if (socket === s && mine === net) hear(t); }); }); };
     s.onclose = s.onerror = function () { if (socket !== s) return; hangUp(); lost = 1; };
   }
 

@@ -142,5 +142,31 @@
     };
   };
 
+  // A second way from our server's clock, one that may lose messages but never holds later ones back behind a lost one.
+  // It goes through our relay, so nobody's address is shown. The socket carries everything too: whichever is first counts,
+  // and if this never opens nothing changes. servers: the relay's way in, as /ice gives it. hear: gets each closed tick.
+  //   channel.answer(sdp)  what the clock said back ({ s: sdp })     channel.send(message)     channel.close()
+  create.channel = function (socket, servers, hear) {
+    var RTC = root.RTCPeerConnection, pc = null, dc = null;
+    // Only the UDP way in: through TCP it would wait for lost packets just as the socket does
+    var turn = (servers || []).filter(function (s) { return s.username; }).map(function (s) { return { urls: [].concat(s.urls).filter(function (u) { return /transport=udp/.test(u); }), username: s.username, credential: s.credential }; }).filter(function (s) { return s.urls.length; });
+    function shut() { if (pc) try { pc.close(); } catch (e) {} pc = dc = null; }
+    function offer() { if (!pc || pc.sent || !/a=candidate:/.test(pc.localDescription.sdp) || socket.readyState !== 1) return; pc.sent = true; socket.send(JSON.stringify({ o: pc.localDescription.sdp })); }
+    if (RTC && turn.length) try {
+      pc = new RTC({ iceServers: turn, iceTransportPolicy: 'relay' });
+      dc = pc.createDataChannel('tick', { ordered: false, maxRetransmits: 0 });
+      dc.onmessage = function (e) { var list; try { list = JSON.parse(e.data); } catch (x) { return; } if (Array.isArray(list)) list.forEach(function (t) { if (t && typeof t.n === 'number') hear(t); }); };
+      pc.onicegatheringstatechange = function () { if (pc && pc.iceGatheringState === 'complete') offer(); };
+      setTimeout(offer, 1500); // One way in is enough, without waiting for the rest
+      pc.createOffer().then(function (d) { return pc.setLocalDescription(d); }).catch(shut);
+    } catch (e) { shut(); }
+    return {
+      answer: function (sdp) { if (pc && typeof sdp === 'string') pc.setRemoteDescription({ type: 'answer', sdp: sdp }).catch(shut); },
+      open: function () { return !!dc && dc.readyState === 'open'; },
+      send: function (m) { if (this.open()) try { dc.send(JSON.stringify(m)); } catch (e) {} },
+      close: shut
+    };
+  };
+
   root.CONVOY_REWIND = create;
 })(typeof window !== 'undefined' ? window : this);

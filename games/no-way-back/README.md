@@ -182,7 +182,7 @@ Play together, then Host a game, gives a join code and an invite link. Everyone 
 
 - `../../assets/together.js` gets everyone into the game
 - Every device runs the whole race, and only what people press is sent ([`../../assets/rewind.js`](../../assets/rewind.js)). Your own truck answers at once. The others are guessed to carry on as they were, and a wrong guess winds the race back a moment and runs it again
-- The clock that puts the presses in order is our play server's (`/tick` in convoy-scores). If it can't be reached, the host's browser keeps the time instead
+- The clock that puts the presses in order is our play server's (`/tick` in convoy-scores). The server's steps also come over a data channel through our relay, so one lost packet doesn't hold up the rest. If the server can't be reached, the host's browser keeps the time instead
 - The rules have to give the same result on every device, to the last digit. So they have no chance in them, and use `CONVOY_ROAD.sin` and `cos`, never `Math.sin`, `cos`, `pow` or `hypot`. Anything a step changes must be in `save` and `load` in `crew.js`. `tests/rewind.js` checks both
 - Pausing doesn't stop the race for anyone else. If someone leaves, or the host's page is hidden, the computer drives for them until they're back
 - Friends can join a race that's already going, by taking over a rival. A time the computer helped with isn't a best time, and can't go on the high score tables
