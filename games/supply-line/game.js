@@ -138,6 +138,7 @@
     $('title').textContent = title; $('note').textContent = words; $('again').textContent = main;
     $('share').hidden = $('more').hidden = $('restart').hidden = $('leave').hidden = $('maps').hidden = $('news').hidden = $('tally').hidden = true;
     $('volume').hidden = state !== 'paused';
+    if ($('together')) $('together').hidden = true; // Only the start screen offers it.
     $('restart').textContent = 'Start over'; $('restart').sure = false; panel.classList.remove('brief');
     $('keys').hidden = state === 'over'; unsay();
     panel.hidden = false; panel.scrollTop = 0; $('again').focus({ preventScroll: true });
@@ -169,6 +170,7 @@
     show('Supply Line', region.goal, saved ? 'Continue' : 'Start');
     if (TEAM) { TEAM.menu(); return; }
     $('restart').hidden = !saved; maps();
+    if ($('together')) $('together').hidden = false; // A page kept from before may not have it.
   }
   function count() { return s.tile() + ' built'; }
   // What there is still to do for the grand project.

@@ -59,9 +59,9 @@ Each game has its own copy of its map (`sim.region`), because the map grows as i
 
 With a mouse or a finger, press and drag. Two fingers move and zoom, and so does the joystick on the screen, which moves the map with any tool and never draws. Remove only takes roads: a building goes from its own box, because on a phone it was too easy to hit the one beside the road. Names and hints follow whatever was used last, with PlayStation and Nintendo names on those controllers. Unplugging a controller pauses the game.
 
-## Playing together (being tried out)
+## Playing together
 
-`together.html` is a test page for up to three people, each on their own device. Nothing links to it, and it has no high scores. The page is this game with two more files, and without them the game is the same as ever.
+**Play together** on the start screen opens `together.html`, for up to three people, each on their own device. It has no high scores. The page is this game with a few more files, so solo saves and scores stay as they were.
 
 | File | What it holds |
 | --- | --- |
