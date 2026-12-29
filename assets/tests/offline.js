@@ -11,15 +11,16 @@ function nap(ms) { return new Promise(function (go) { setTimeout(go, ms); }); }
   await c.addInitScript(function () { window.CONVOY_OFFLINE_HERE = true; });
   var p = await c.newPage(), lost = [];
   function begin(g) { return p.keyboard.press(g === 'convoy' ? 'Space' : 'Enter'); }
+  function listening() { return performance.now() > 1000; } // Rockfall ignores presses for its first 900 ms
   function song() { return p.waitForFunction(function () { return CONVOY_MUSIC.now.playing; }, null, { timeout: 12000 }).then(function () { return true; }, function () { return false; }); }
   await p.goto(home); await p.evaluate(function () { return navigator.serviceWorker.ready.then(function () {}); }); await nap(1500);
-  for (var g of GAMES) { await p.goto(home + 'games/' + g + '/'); await nap(500); await begin(g); await song(); }
+  for (var g of GAMES) { await p.goto(home + 'games/' + g + '/'); await p.waitForFunction(listening); await begin(g); await song(); }
   await new Promise(function (go) { web.close(go); web.closeAllConnections(); });
   p.on('pageerror', function (e) { bad++; console.log('ERROR', p.url(), e.stack); });
   p.on('requestfailed', function (r) { lost.push(r.url().replace(home, '')); });
   await p.goto(home); check(await p.locator('#games a').count() === GAMES.length - 1, 'the front page opens without the website'); await nap(500);
   for (g of GAMES) {
-    lost = []; await p.goto(home + 'games/' + g + '/'); await nap(700); await begin(g); await nap(1200);
+    lost = []; await p.goto(home + 'games/' + g + '/'); await p.waitForFunction(listening); await begin(g); await nap(1200);
     // Only songs heard before are kept, so it may try a few. It should find one that was.
     check(await song(), g + ' has music without it');
     lost = lost.filter(function (u) { return !/assets\/music\/.*\.mp3$/.test(u); });

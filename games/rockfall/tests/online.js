@@ -34,7 +34,7 @@ async function until(p, test, words, ms) {
       RTCDataChannel.prototype.send = function (d) { window.LINE = this; if (window.FLAKY && ++n % window.FLAKY === 0) return; send.call(this, d); };
       window.rubbish = list => list.forEach(m => send.call(window.LINE, new TextEncoder().encode(JSON.stringify(m))));
     });
-    await p.goto(url);
+    await p.goto(url); await p.waitForFunction(() => performance.now() > 1000); // Rockfall ignores presses for its first 900 ms
     return p;
   }
 
