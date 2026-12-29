@@ -69,7 +69,7 @@ let bad = 0; const check = (ok, words) => { if (!ok) bad++; console.log((ok ? 'o
     // A phone's keyboard, pretended: it covers the page and scrolls it, without resizing it.
     const typing = (seen, top) => one.evaluate(([h, t]) => { const v = window.visualViewport; Object.defineProperty(v, 'height', { get: () => h, configurable: true }); Object.defineProperty(v, 'offsetTop', { get: () => t, configurable: true }); v.dispatchEvent(new Event('resize')); }, [seen, top]);
     const shown = () => one.evaluate(() => ['.talk-panel', '.talk-say input', '.talk-log li'].map(s => document.querySelector(s).getBoundingClientRect()).map(r => [Math.round(r.top), Math.round(r.bottom)]));
-    await open(one); await one.focus('.talk-say input');
+    await open(one); await wait(500); await one.focus('.talk-say input');
     for (const [seen, top, what] of [[500, 250, 'upright'], [170, 120, 'on its side']]) { await typing(seen, top); const r = await shown(); check(r.every(x => x[0] >= top && x[1] <= top + seen), 'with the keyboard up, ' + what + ', the messages and the box stay in sight (' + JSON.stringify(r) + ')'); if (out) await one.screenshot({ path: out + '/keyboard-' + seen + '.png' }); }
     await one.evaluate(() => { document.activeElement.blur(); delete window.visualViewport.height; delete window.visualViewport.offsetTop; }); await until(one, () => !document.querySelector('.talk-panel').style.top, 'and the panel goes back when the keyboard shuts');
       await shut(one);

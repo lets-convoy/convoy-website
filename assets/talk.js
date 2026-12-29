@@ -336,13 +336,17 @@ window.CONVOY_TALK = function (o) {
   // A phone's keyboard covers the page without resizing it, and scrolls the top away. While typing, the panel fits what's left.
   function fit() {
     var seen = window.visualViewport; if (!seen || docked) return;
-    var covered = document.activeElement === box && seen.height < innerHeight - 100;
+    // Safari on a phone doesn't always admit the window is any shorter than the page, so on a touch screen typing is enough.
+    var covered = document.activeElement === box && (seen.height < innerHeight - 100 || window.matchMedia('(hover: none) and (pointer: coarse)').matches);
     panel.style.top = covered ? seen.offsetTop + 4 + 'px' : ''; panel.style.bottom = covered ? 'auto' : ''; panel.style.height = covered ? seen.height - 8 + 'px' : '';
     panel.classList.toggle('cramped', covered && seen.height < 320);
     if (covered) log.scrollTop = log.scrollHeight;
   }
   if (window.visualViewport) ['resize', 'scroll'].forEach(function (n) { window.visualViewport.addEventListener(n, fit); });
-  box.addEventListener('focus', fit); box.addEventListener('blur', function () { setTimeout(fit, 0); });
+  // The keyboard slides up after the box has focus, and Safari may scroll without saying so, so keep looking while typing.
+  var looking = 0;
+  box.addEventListener('focus', function () { clearInterval(looking); looking = setInterval(fit, 150); fit(); });
+  box.addEventListener('blur', function () { clearInterval(looking); setTimeout(fit, 0); });
 
   // The talk key works while you're playing too, so it listens to the page inside as well.
   function keys(w) {
