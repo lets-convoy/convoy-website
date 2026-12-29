@@ -52,7 +52,15 @@ Eleven packs, picked with the arrows above the mountains. All are open from the 
 
 The first is The San Juans, the five passes above. The other ten follow [No Way Back's circuits](../no-way-back/README.md#the-circuits), with a mountain for each stage: Home Roads, High Country, High Water, Big Air, Deep Winter, Fire Mountain, The Long Haul, Canyon Country, Snow Line, and Granite and Sand. The San Juans stands in for that circuit, and The Scenic Route is left out, so it stays a secret.
 
-**Three mountains in Home Roads are laid out by hand,** each a different problem: Cottonwood Creek has long lines of traffic strung across the hill, Grandpa’s Staircase drops in three big steps, and Wet Sock Fork is split down the middle by a rock spine. `packs.js` has their maps, where `ledges` makes a step and a group’s sixth number squashes its oval. `tests/packs.js` rolls a stored line down each to prove everything can be caught.
+**Home Roads, High Country, High Water and Big Air have shapes of their own,** each a different problem:
+
+- **Traverse:** long lines of traffic strung across the hill.
+- **Ledges:** big steps to fly off.
+- **Fork:** a rock spine down the middle, with groups on both sides.
+- **Narrows:** rock walls squeeze the biggest group into a slot.
+- **Field:** a few huge groups with fuel drums between them.
+
+`packs.js` has them: the three in Home Roads by hand, and the rest from a number, which mirrors and shifts a shape so no two are alike. `ledges` makes a step, and a group’s sixth number squashes its oval. `tests/packs.js` rolls a stored line down each to prove everything can be caught.
 
 Every other pack mountain is the same rules with its own look and mix of pieces: how many trees, crags, drums and hills, how the river swings, and how far rocks roll. The lava, the ice and the falling snow are only looks. `packs.js` lists them, and `daily.js` explains what can be changed. **After adding or changing a generated one, run `node tests/packs.js make`,** which finds it a number that can be beaten. Don't change one that's live, or its scores stop being fair.
 

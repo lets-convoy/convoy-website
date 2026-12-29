@@ -11,6 +11,15 @@ const { judge } = require('./daily.js'), B = require('./bot.js'), PACKS = global
 // Where the boulder should be across the hill, as metres from the river, at each of these heights
 const SIM = global.ROCKFALL, AT = [340, 280, 220, 160, 100, 40, -20, -80, -140, -200, -260, -325];
 const LINES = {
+  blackcanyonrim: [-50,44,-19,-21,16,-41,-14,-11,38,49,-16,-9],
+  hotbrake: [15,-1,-6,-55,-11,-49,-49,18,-11,47,30,-3],
+  nosebleednotch: [2,17,24,-21,16,-47,-26,-11,-30,-26,42,10],
+  pancakeridges: [40,-26,-49,40,50,12,-5,8,-46,16,47,21],
+  potatosaladhill: [-55,27,-27,-5,27,25,-26,-11,-18,7,42,10],
+  quickbottomwash: [22,30,45,-49,-2,25,7,13,-29,50,48,4],
+  scorpionsporch: [18,-8,-34,5,-46,34,-30,27,-3,44,-15,37],
+  soggycrossing: [13,32,46,-50,-39,36,-28,-9,-24,-18,-1,19],
+  surveyorsregret: [13,8,55,-49,16,-41,41,13,-10,55,29,-11],
   cottonwoodcreek: [17,16,28,-34,10,-28,-26,-11,16,7,48,11],
   grandpas: [17,38,28,-30,-14,-18,4,-11,36,1,15,-9],
   wetsockfork: [5,30,45,-48,16,-49,-26,13,-10,-6,21,10],
@@ -49,7 +58,7 @@ function search(id) {
 const make = process.argv[2] === 'make', only = process.argv[3], found = {};
 let bad = 0;
 function why(m, n) { const id = 'try-' + m[0] + '-' + n; PACKS.add(m, n, id); return judge(id); }
-if (process.argv[2] === 'lines') { PACKS.hand.forEach(id => console.log('  ' + id + ': ' + JSON.stringify(search(id)) + ',')); process.exit(); }
+if (process.argv[2] === 'lines') { PACKS.hand.filter(id => !only || process.argv.indexOf(id) > 2).forEach(id => console.log('  ' + id + ': ' + JSON.stringify(search(id)) + ',')); process.exit(); }
 PACKS.hand.forEach(id => {
   const s = LINES[id] && ride(id, LINES[id]);
   if (!s || s.hits < s.crossings || !s.found) { bad++; console.log(id, 'its line no longer catches everything'); }
