@@ -8,6 +8,10 @@ You steer the lead truck, and every truck behind follows your exact line a momen
 
 **Being a convoy here** means your line is everyone's line. A corner you got away with can still cost you the last truck.
 
+## Inspiration
+
+A precision game, a bit like the board game Operation. All you have is the brake and the steering, so you need real control to get through the switchbacks. It's also a race to see who can do it fastest.
+
 ## How it should feel
 
 Concentrating on one clean line. Easy country and folk guitar. A mistake is shown on the road before the truck gets there, so a loss never comes as a surprise.

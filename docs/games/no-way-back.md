@@ -8,6 +8,10 @@ Five trucks race home on a road that breaks up behind everyone and drops away in
 
 **Being a convoy here** means a line of trucks is faster than one alone. Tuck in, then pick your moment to pull out.
 
+## Inspiration
+
+A cartoony 3D race where obstacles pop up in front of you and you dodge them on the way down. You pick from several vehicles and can run campaigns. Today's race adds a daily mission: a new map is made each day, and you race your friends for the best score on it.
+
 ## How it should feel
 
 A race at full tilt with the road falling apart. Rock and country guitar, a little faster when the broken road gets close. The look is a flat poster with real light: no textures or noise. Stages are real trails, or sound like them. The Scenic Route circuit is a secret joke, inspired by the runaway drive in an old family cartoon, so keep its names and menu drive innocent.

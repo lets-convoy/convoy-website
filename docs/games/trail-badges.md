@@ -8,6 +8,10 @@ Everyone starts with a small kit of camp gear. Each turn you send your three tru
 
 **Being a convoy here** means order matters: Rust goes first, then Slate, then Ochre, and some jobs do more after another truck.
 
+## Inspiration
+
+Friends who drive trails and collect Jeep's Badges of Honor. You do a listed trail, check in, and can buy its badge to put on your truck, showing it has been off-road and done that hard trail. Some trails are much harder than others. In the game you gather the gear your trucks need for a trail, earn its badge, and the badges you add to your deck are your points.
+
 ## How it should feel
 
 A card game with friends around the fire. Warm, slow campfire acoustic. Turns are quick to read, and the computer players have names (Dusty, Juniper, Moss).

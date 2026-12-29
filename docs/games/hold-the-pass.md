@@ -8,6 +8,10 @@ Trucks want to plant flags on your summit. You place peaks, rivers, tumbleweeds,
 
 **Being a convoy here** means you're what the convoy is up against. They queue behind each other, and tow trucks get the broken-down ones going again.
 
+## Inspiration
+
+Tower defense, turned so that you feel like the mountain, trying to stop off-roaders from reaching your summit.
+
 ## How it should feel
 
 Unhurried planning in the snow. Nothing happens between convoys, so you can take your time. Music is lofi, mostly wintry. Stopping a truck is warm and comic, never violent.

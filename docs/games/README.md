@@ -1,6 +1,6 @@
 # The games
 
-One page for each game: what it's for, how it should feel, how it works, and what's easy to break. **Read the page for your game before you change it.** You shouldn't need to read the other games.
+One page for each game: what it's for, what inspired it, how it should feel, how it works, and what's easy to break. **Read the page for your game before you change it.** You shouldn't need to read the other games.
 
 | Game | What you do | Page |
 | --- | --- | --- |

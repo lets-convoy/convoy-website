@@ -8,6 +8,10 @@ Trucks roll into camp hungry, each with its own patience. You cook: fetch, chop,
 
 **Being a convoy here** means the trucks arrive together and have to be fed.
 
+## Inspiration
+
+Takes after Overcooked: a chaotic kitchen where people come through wanting meals, and you have to get each one right and fast while the wildlife messes with you.
+
 ## How it should feel
 
 A cheerful scramble around a campfire. Quick acoustic guitar and country, and frantic banjo when someone is almost out of patience. Raccoons, a bear and side-by-sides are comic trouble.

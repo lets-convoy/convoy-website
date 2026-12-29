@@ -8,6 +8,10 @@ You drive the lead truck and the others follow your tracks, over 50 levels from 
 
 **Being a convoy here** means the trucks behind go where you went, and a lost one can be picked up again.
 
+## Inspiration
+
+An obstacle avoidance game. It gets faster and faster, and the obstacles get harder and harder to dodge.
+
 ## How it should feel
 
 A mountain road trip that keeps speeding up, so the music is bluegrass and lively folk. Each level is a named, real place with its own landscape and a one-line tip. New things arrive one at a time, then in combinations.

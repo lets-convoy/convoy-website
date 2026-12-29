@@ -8,6 +8,12 @@ Everyone builds a run from the same pieces, then everyone skis every run. Points
 
 **Being a convoy here** means everyone goes down everyone else's line.
 
+## Inspiration
+
+Friends choosing a ski hill and racing each other down it, to see who's fastest. The game mixes that with Mind the Gap's idea of building the course, then all racing down it for the best score.
+
+**Still open:** this game needs more inspiration and a clearer goal. Ask the owner before making big changes to what it's about.
+
 ## How it should feel
 
 Speed and showing off in the snow. Electronic drums that speed up with your skis, and an electric guitar when you land a trick or crash.

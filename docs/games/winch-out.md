@@ -8,6 +8,10 @@ Get three trucks past the flag without rolling one, using gas, brake and a winch
 
 **Being a convoy here** means winching each other up. Together, one anchors while another climbs, then they swap.
 
+## Inspiration
+
+Getting through a trail without rolling or wrecking your truck, where it takes everyone's truck to help everyone through.
+
 ## How it should feel
 
 A slow, stubborn crawl. Banjo, blues and saloon. Patience should beat speed, and a roll should be easy to understand. Rewind lets you try again.

@@ -15,6 +15,12 @@ Old trails are blocked by fallen trees and boulders. Break them up, haul the woo
 
 **Being a convoy here** means a crew: shared money, camp and upgrades, and loads you can hand to each other.
 
+## Inspiration
+
+A trail crew clearing out old trails that have been closed for a long time: cutting and pulling logs and rocks out of the way until you can get through.
+
+It's also a progression game, in the vein of Sweep the Moon or Scrap Scrap: you start with a very hard job and a lot in the way, get better by selling what you recover, and in the end automate what you once did by hand.
+
 ## How it should feel
 
 A long, friendly day's work. Warm acoustic and campfire music. Something new should keep arriving, and nobody should ever be stuck: camp always gives some free gas, and wind drops things to sell within reach. In the long haul, a steady rhythm beats hammering the button.

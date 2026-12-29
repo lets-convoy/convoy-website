@@ -4,9 +4,13 @@ Roll a boulder onto people tearing up the mountain, for 1 to 4. Code is in [`gam
 
 ## The idea
 
-Side by sides keep leaving the trail. You get one boulder: aim, let go, steer, and watch rocks set off rocks until the hillside comes down on them. Think of the crash mode in the Burnout games: one run, as much damage as you can.
+Side by sides keep leaving the trail. You get one boulder: aim, let go, steer, and watch rocks set off rocks until the hillside comes down on them.
 
 **Being a convoy here** means Rust, Slate and Ochre stayed on the trail. They race down beside your avalanche, and rocks go round them.
+
+## Inspiration
+
+Side by sides that never seem to stay on the trail, going all over the place and tearing up the land. This is the mountain fighting back against every side by side and dirt bike that goes off trail. In play, think of the crash mode in the Burnout games: one run, as much damage as you can.
 
 ## How it should feel
 

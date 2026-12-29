@@ -8,6 +8,10 @@ Each round everyone picks a piece and adds it to the trail, then everyone tries 
 
 **Being a convoy here** means you build the road together, and push each other into traps.
 
+## Inspiration
+
+A platformer that gets harder the longer you play it, because the players are the ones designing it as they go.
+
 ## How it should feel
 
 A silly party with sabotage. Music is ukulele and fairground. A fall should be funny, and you should see who set the trap.

@@ -8,6 +8,10 @@ Eight trucks are stranded in the dark. Find them with your headlights, tow them 
 
 **Being a convoy here** means towing each other home. Together it's a search party that shares fuel and lights the way.
 
+## Inspiration
+
+A rescue: trucks have broken down in the night, and you search them out and bring them back to camp.
+
 ## How it should feel
 
 Alone in the desert at night, so soft, lonely guitar, with nothing that thumps or clinks. The dark is the game: clues (tracks, hazard lights, flares, masts, reflectors, the camp's glow) should be quiet but readable. The other drivers are grateful when you turn up.

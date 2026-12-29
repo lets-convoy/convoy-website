@@ -8,6 +8,10 @@ Park all three trucks at camp. A truck keeps driving until something stops it, s
 
 **Being a convoy here** means no truck gets there alone.
 
+## Inspiration
+
+A puzzle where each vehicle can do something different, and you solve it by using those abilities.
+
 ## How it should feel
 
 Thinking, with no clock. It's OK to stop and think. Lofi music with long rests. Undo is free, and hints are there when you're stuck.

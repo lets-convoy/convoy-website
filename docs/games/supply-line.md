@@ -4,9 +4,13 @@ A road-building factory game. Code is in [`games/supply-line/`](../../games/supp
 
 ## The idea
 
-The trucks are the conveyor belts. You open camps, draw roads and send trucks along them to build a bridge, an observatory, a lighthouse. As orders grow the trucks get in each other's way, and untangling them is the game. It's in the spirit of factory games such as Factorio and Satisfactory.
+The trucks are the conveyor belts. You open camps, draw roads and send trucks along them to build a bridge, an observatory, a lighthouse. As orders grow the trucks get in each other's way, and untangling them is the game.
 
 **Being a convoy here** means hundreds of trucks sharing narrow roads.
+
+## Inspiration
+
+It's in the spirit of factory games such as Factorio and Satisfactory.
 
 ## How it should feel
 
