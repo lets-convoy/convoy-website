@@ -260,7 +260,8 @@ window.ROCKFALL_DRAW = (function () {
           var x = i * g.cell - g.half, z = j * g.cell - g.half, a = [x, up(i, j), z], b = [x + g.cell, up(i + 1, j), z], c = [x, up(i, j + 1), z + g.cell], d = [x + g.cell, up(i + 1, j + 1), z + g.cell];
           var rise = Math.max(Math.abs(a[1] + c[1] - b[1] - d[1]), Math.abs(a[1] + b[1] - c[1] - d[1])) / 2 / g.cell + (noise(x / 30, z / 30) - 0.5) * 0.4;
           // Down the run, stripes go across the hill: they rush up at you, which is what makes it feel fast and steep
-          var shade = function (px, pz) { var n = noise(px / 55, pz / 55); return rise > 0.95 ? L.steep : Math.abs(px - SIM.river(map, pz)) < 105 ? (Math.floor((pz + noise(px / 26, pz / 90) * 16) / 16) % 2 ? L.a : n > 0.5 ? L.b : L.c) : n > 0.62 ? L.b : n < 0.34 ? L.c : L.a; };
+          // The edge of a ledge is dark: its drop faces downhill, where you can't see it coming
+          var shade = function (px, pz) { var n = noise(px / 55, pz / 55); return rise > 0.95 || (SIM.MAPS[map].ledges || []).some(function (q) { return pz > q[0] - SIM.LIP && pz < q[0] + 10; }) ? L.steep : Math.abs(px - SIM.river(map, pz)) < 105 ? (Math.floor((pz + noise(px / 26, pz / 90) * 16) / 16) % 2 ? L.a : n > 0.5 ? L.b : L.c) : n > 0.62 ? L.b : n < 0.34 ? L.c : L.a; };
           tri(m, a, c, b, shade(x + 3, z + 3)); tri(m, b, c, d, shade(x + 6, z + 6));
         }
         ground.push({ mesh: m, line: false, x: (tx + TILE / 2) * g.cell - g.half, z: (tz + TILE / 2) * g.cell - g.half });

@@ -36,7 +36,7 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     await fits('the start', ['again']); await shot('menu');
     await tap('again'); await p.waitForTimeout(400);
     // The flyover shows the way first, and a tap skips it
-    check(await p.evaluate(() => ROCKFALL_GAME.state === 'preview' && document.querySelectorAll('.mark').length === 7), name + ': it starts with a flyover');
+    check(await p.evaluate(() => ROCKFALL_GAME.state === 'preview' && document.querySelectorAll('.mark').length === ROCKFALL_GAME.sim.crossings), name + ': it starts with a flyover');
     await fits('the flyover', ['mute']); await shot('flyover'); await p.waitForTimeout(100);
     if (touch) await p.locator('#view').dispatchEvent('pointerdown', { pointerId: 5 }); else await p.keyboard.press('Space');
     await p.waitForTimeout(250); check(await p.evaluate(() => ROCKFALL_GAME.state === 'playing' && ROCKFALL_GAME.sim.rt === 0), name + ': and skips to the start');
@@ -74,7 +74,7 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     check(await p.evaluate(() => ROCKFALL_GAME.state === 'over'), name + ': the go ends with its boulder');
     await fits('the end', ['again', 'share-text']); await shot('end');
     // Six figures and more, saved bests, and the longest words
-    await p.evaluate(() => { for (const id of ['ophir', 'engineer', 'imogene', 'blackbear', 'poughkeepsie']) localStorage.setItem('rockfall-best2-' + id, '5888800'); });
+    await p.evaluate(() => { for (const id of ['ophirpass', 'engineerpass', 'imogenepass', 'blackbearpass', 'poughkeepsiegulch']) localStorage.setItem('rockfall-best2-' + id, '5888800'); });
     await p.reload(); await p.waitForTimeout(400); await fits('the start with bests', ['again']);
     // Two taking turns
     await p.locator('#players button').nth(1).click(); await tap('again');
@@ -96,7 +96,7 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
 
   // A crash somewhere else is shown again, with the game stopped where it was
   browser = await launch();
-  const r = await browser.newPage(); await r.goto(url); await r.waitForTimeout(400);
+  const r = await browser.newPage(); await r.goto(url); await r.evaluate(() => localStorage.setItem('rockfall-map', JSON.stringify('crater2'))); await r.reload(); await r.waitForTimeout(400); // letting go straight hits one far off
   await r.click('#again'); await r.waitForTimeout(700); await r.keyboard.press('Space'); await r.waitForTimeout(700); await r.keyboard.press('Space');
   check(await r.waitForFunction(() => ROCKFALL_GAME.replay, null, { timeout: 120000 }).then(() => true, () => false), 'a crash you weren’t in gets a replay');
   const now = () => r.evaluate(() => [ROCKFALL_GAME.sim.t, ROCKFALL_GAME.sim.ball.x, ROCKFALL_GAME.sim.ball.z].join());
@@ -119,7 +119,7 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
   await press(0); check(await p.evaluate(() => ROCKFALL_GAME.sim.phase === 'roll'), 'controller: A lets go');
   await press(9); check(await p.evaluate(() => ROCKFALL_GAME.state === 'paused'), 'controller: Menu pauses');
   await press(9); check(await p.evaluate(() => ROCKFALL_GAME.state === 'playing'), 'controller: and carries on');
-  for (const id of ['daily', 'ophir', 'engineer', 'imogene', 'blackbear', 'poughkeepsie']) {
+  for (const id of ['daily', 'ophirpass', 'engineerpass', 'imogenepass', 'blackbearpass', 'poughkeepsiegulch']) {
     await p.evaluate(() => localStorage.removeItem('rockfall-map')); // Or it opens on the next mountain's pack
     await p.goto(url); await p.waitForTimeout(300); await p.click('#maps [data-map=' + id + ']'); await p.click('#again');
     await p.evaluate(() => { ROCKFALL_GAME.step(0); while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } ROCKFALL_GAME.skip(); }); await p.waitForTimeout(500);
@@ -134,9 +134,17 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
   await roll(); await roll(); check(await used() === 0, 'daily: practice uses no try');
   for (let n = 1; n <= 3; n++) { await p.click('#real'); await roll(); check(await used() === n && await picked() === (n < 3 ? 'practice' : 'none'), 'daily: real run ' + n + ' uses one, then it is back to practice'); }
   await roll(); check(await used() === 3, 'daily: after three it is all practice');
-  await p.click('#leave'); await p.click('#maps [data-map=ophir]'); check(await picked() === 'none', 'daily: the passes have no choice to make');
+  await p.click('#leave'); await p.click('#maps [data-map=ophirpass]'); check(await picked() === 'none', 'daily: the passes have no choice to make');
   // A whole pack, in order: the flyover afterwards, on to the next mountain, then the total
-  await p.goto(url); await p.waitForTimeout(300); await p.click('#pack-on');
+  await p.goto(url); await p.waitForTimeout(300);
+  const missing = [];
+  for (let k = 0, all = await p.evaluate(() => ROCKFALL_PACKS.map(q => q.maps)); k < all.length; k++) {
+    const shown = await p.$$eval('#maps button:not([hidden]):not([data-map=daily])', list => list.map(q => q.dataset.map));
+    if (String(shown) !== String(all[k])) missing.push(all[k].join(' '));
+    await p.click('#pack-on');
+  }
+  check(!missing.length, 'every pack offers each of its mountains' + (missing.length ? ': not ' + missing.join(', ') : ''));
+  await p.click('#pack-on');
   for (let n = 1; n <= 3; n++) {
     await p.click('#again'); await p.evaluate(() => { ROCKFALL_GAME.step(0); while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } }); await p.waitForTimeout(600);
     check(await p.evaluate(() => ROCKFALL_GAME.state === 'recap' && document.querySelectorAll('.mark.missed, .mark.some, .mark.all').length >= 6), 'area ' + n + ': a flyover shows what was hit');
@@ -144,7 +152,7 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
     check(await p.evaluate(n => ROCKFALL_GAME.state === 'over' && (n < 3 ? /^Next: / : / total$/).test(document.getElementById('again').textContent), n), 'area ' + n + ': Space skips it, and the next step is offered');
   }
   await p.click('#again'); await p.waitForTimeout(1100);
-  check(await p.evaluate(() => /all 3 mountains/.test(document.getElementById('note').textContent) && +localStorage.getItem('rockfall-area-home') > 0 && /^Next: Nosebleed/.test(document.getElementById('again').textContent)), 'area: the three add up, and the next pack follows');
+  check(await p.evaluate(() => /all 3 mountains/.test(document.getElementById('note').textContent) && +localStorage.getItem('rockfall-area-homeroads') > 0 && /^Next: Nosebleed/.test(document.getElementById('again').textContent)), 'area: the three add up, and the next pack follows');
   check(!errors.length, 'no errors ' + errors.join(' | '));
   await browser.close(); web.close(); console.log(bad ? bad + ' problems' : 'all ok'); process.exit(bad ? 1 : 0);
 })();
