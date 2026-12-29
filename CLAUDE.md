@@ -266,8 +266,8 @@ Both are explained in `README.md`, and the server in the README of [convoy-score
 
 ## Before you push
 
-1. Run the game's own checks (in its `tests/` or `tools/` folder, listed in its README). While you work, run only what your change could break: a change to a screen needs the screen tests, not full races. Before going live, run them all.
-   - **Don't run tests that need a GPU, such as No Way Back's in a browser, on a machine without one.** Cloud sessions have none. Run them on a computer that does, or say they weren't run.
+1. Run the tests the change needs, not all of them: `node assets/tests/pick.js` lists them for your branch, and `--run` runs them. While you work, that short list is enough. Before going live, use `--release --run`. Steps 4 and 6 below are what it covers.
+   - **Don't run tests that need a GPU, such as No Way Back's in a browser, on a machine without one.** Cloud sessions have none. `pick.js` names those without running them: run the same command on a computer that has one, or say they weren't run.
 2. Play the real page in a browser at computer size, on a tablet, on an upright and a sideways phone, and on a small phone both ways (320 × 568 and 568 × 320). Repeat with the longest names, six-digit scores and saved bests. Look for page errors, missing files, sideways scrolling and covered buttons.
 3. Look at screenshots, including with buttons held down. Tests don't notice ugly: one passed on 480 screens with the top bar at the bottom.
 4. Changed something in `assets/`? Check every game that uses it, and the front page. For `together.js` and `end.js`, run `tests/online.js` and `tests/scores.js` in each game that uses them, and `node assets/tests/group.js`, which takes a group through every online game, again with `SHELL_IN=1`. For `together.js`, `server.js`, `talk.js` or `party.js`, run `assets/tests/call.js` too. For `drivers.js`, run No Way Back's `tests/online.js`.

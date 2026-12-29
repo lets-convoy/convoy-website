@@ -7,7 +7,7 @@ const root = path.join(__dirname, '../..'), TYPES = { html: 'text/html', js: 'te
 if (!process.env.PLAY) { console.log('Set PLAY to a server of your own.'); process.exit(1); }
 let bad = 0; const check = (ok, words) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words); return ok; }, wait = ms => new Promise(r => setTimeout(r, ms));
 (async function () {
-  const web = http.createServer((q, r) => { let f = path.join(root, q.url.split('?')[0]); if (f.endsWith('/')) f += 'index.html'; fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); });
+  const web = http.createServer((q, r) => { let f = path.join(root, q.url.split('?')[0]); if (/[\\/]$/.test(f)) f += 'index.html'; fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[f.split('.').pop()] || 'text/plain' }); r.end(d); }); });
   await new Promise(done => web.listen(+process.env.PORT || 8123, done)); const url = 'http://localhost:' + web.address().port + '/';
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
   async function device(label, at, size) {

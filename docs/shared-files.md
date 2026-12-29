@@ -250,11 +250,12 @@ Two files in `assets/tests/` save most of the waiting. No Way Back uses both, so
 
 - A test that passed before with the same files is left out. Any change to a file in `uses` runs it again, so list everything the test loads. A whole folder is fine. If in doubt, list more.
 - `alone: true` is for a test that listens or measures time, and needs the computer to itself. `needs: 3` is for one with several pages that must keep up: it takes the room of three.
+- `gpu.js` is loaded before each test, so its browser draws 3D with the graphics card where there is one. `node assets/tests/gpu.js` says what it draws with, and how fast.
 - Each test gets its own port in `PEER`, for a local PeerJS server. Web servers should listen on port 0, which picks a free one.
 - A test that fails gets one more go by itself, and the list says so. One that often needs it should have `needs`, or a longer wait for the page.
 - Tests should close their own browsers. If one is stopped halfway, `run.js` closes what it started, and nothing else.
 
-**`fast.js` runs a page's clock faster**, so a two-minute race takes 25 seconds. Call `install(page)` before opening the page, and `hurry([pages], 5)` once it's open. Frames still come at the usual pace, so each covers more time, as on a slow phone. Sound, CSS and the network keep their own time: test those at normal speed. A stand-in score server has to run its clock faster too, as in No Way Back's `scores.js`.
+**`fast.js` runs a page's clock faster**, so a two-minute race takes 25 seconds. Call `install(page)` before opening the page, and `hurry([pages], 5)` once it's open. Frames still come at the usual pace, so each covers more time, as on a slow phone. No Way Back's race tests go five times as fast, and `SPEED=10` makes it ten. Online, the network's delays count ten times over too. Sound, CSS and the network keep their own time: test those at normal speed. A stand-in score server has to run its clock faster too, as in No Way Back's `scores.js`.
 
 If a test only checks rules, don't open a page for it. A race in plain Node takes well under a second.
 

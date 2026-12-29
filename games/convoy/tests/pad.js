@@ -4,7 +4,7 @@ var root = path.join(__dirname, '../../..'), out = process.argv[2], bad = 0;
 var TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words); }
 var server = http.createServer(function (q, r) {
-  var file = path.join(root, path.normalize(q.url.split('?')[0]).replace(/\/$/, '/index.html'));
+  var file = path.join(root, path.normalize(q.url.split('?')[0]).replace(/[\\/]$/, '/index.html'));
   fs.readFile(file, function (e, d) { r.writeHead(e ? 404 : 200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' }); r.end(d); });
 }).listen(0, async function () {
   var url = 'http://localhost:' + server.address().port + '/', b = await chromium.launch();
