@@ -13,7 +13,8 @@ function files(at) { const f = path.resolve(root, at); if (!fs.existsSync(f)) re
 const known = {}; function print(f) { return known[f] = known[f] || crypto.createHash('sha1').update(fs.readFileSync(path.resolve(root, f))).digest('hex'); }
 
 // Tests close their own browsers. In case one is stopped halfway, note every program it starts, and close any still there when it's over. Only ever its own: by number, and only if the command is still the same
-function table() { return execFileSync('ps', ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n').map(l => l.match(/^\s*(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean).map(m => ({ pid: +m[1], from: +m[2], what: m[3] })); }
+// Windows has no ps that can say this, so there the list is empty
+function table() { if (process.platform === 'win32') return []; return execFileSync('ps', ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').map(l => l.match(/^\s*(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean).map(m => ({ pid: +m[1], from: +m[2], what: m[3] })); }
 const running = new Map();
 function look() { let all; try { all = table(); } catch (e) { return; } running.forEach((mine, pid) => { const family = new Set([pid].concat([...mine.keys()])); for (let n = -1; n !== family.size;) { n = family.size; all.forEach(p => { if (family.has(p.from)) family.add(p.pid); }); } all.forEach(p => { if (p.pid !== pid && family.has(p.pid) && !mine.has(p.pid)) mine.set(p.pid, p.what); }); }); }
 function sweep(pid) { const mine = running.get(pid); running.delete(pid); if (!mine || !mine.size) return 0; let left; try { left = table().filter(p => mine.get(p.pid) === p.what); } catch (e) { return 0; } left.forEach(p => { try { process.kill(p.pid, 'SIGKILL'); } catch (e) {} }); return left.length; }
