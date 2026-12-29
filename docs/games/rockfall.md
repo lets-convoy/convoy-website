@@ -18,7 +18,7 @@ Lining up a shot, then happy destruction. Lively bluegrass, country and rock gui
 
 ## How a game goes
 
-A flyover shows the groups, you aim and steer, a second flyover shows what you got. 12 packs of mountains, plus Today's Mountain with three counted runs. With more than one playing, you take turns down a pack.
+A flyover shows the groups, you aim and steer, a second flyover shows what you got. 16 packs of mountains, plus Today's Mountain with three counted runs. With more than one playing, you take turns down a pack.
 
 ## How it works
 

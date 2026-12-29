@@ -75,9 +75,23 @@ window.ROCKFALL_PACKS = (function () {
     dusy2: ['Dusy Ershim', 'night', 'traverse', 482, 'Night convoys, a long way from anywhere.'],
     sundaydrive: ['Sunday Drive', 'meadow', 'traverse', 501, 'Green hills, and everybody out for a drive at once.'],
     leftfork: ['Left at the Fork', 'aspens', 'fork', 521, 'Left or right? They’re on both.'],
-    shortcut: ['The Short Cut', 'forestfog', 'ledges', 542, 'All downhill from here.']
+    shortcut: ['The Short Cut', 'forestfog', 'ledges', 542, 'All downhill from here.'],
+    canary: ['Quiet Canary Gulch', 'redrock', 'narrows', 564, 'The old mine gate only fits one. There’s a queue.'],
+    argument: ['Argument Junction', 'aspens', 'fork', 587, 'They couldn’t agree which way to go, so they went both.'],
+    mydust: ['Eat My Dust', 'badlands', 'traverse', 601, 'Everyone’s tailgating across the sand.', { drag: 1.7 }],
+    secondgear: ['Second Gear Snowfield', 'powder', 'traverse', 621, 'Stuck in line on the one packed track.'],
+    dontstop: ['Don’t Stop Lake', 'frozen', 'field', 642, 'They all stopped. On the ice.', { drag: 0.9, life: [18, 26] }],
+    breakup: ['Breakup Season', 'snow', 'fork', 661, 'Slick snow, split by rock. Don’t dawdle.', { drag: 1.1 }],
+    headsup: ['Heads Up Hollow', 'alpine', 'ledges', 681, 'Loose rock on every step. Heads up.', {}, true],
+    loosechange: ['Loose Change Canyon', 'redrock', 'narrows', 707, 'Loose rock on top, a slot at the bottom.', {}, true],
+    gravity: ['Gravity Always Wins', 'storm', 'field', 727, 'Rocks, drums and a storm. Place your bets.', {}, true],
+    heavylid: ['Heavy Lid', 'snow', 'traverse', 741, 'The whole slope is waiting on one shove.', {}, true],
+    shovel: ['Bring a Shovel', 'powder', 'ledges', 761, 'Deep snow, big drops and plenty to bury them with.', {}, true],
+    seeyou: ['See You in Spring', 'blizzard', 'narrows', 785, 'Lined up under the snow and can’t see a thing.', {}, true]
   };
-  Object.keys(SHAPED).forEach(function (id) { var q = SHAPED[id]; HAND[id] = SIM.shape(q[2], q[3], q[5]); Object.assign(HAND[id], { name: q[0], look: q[1], about: q[4], base: 'ophir' }); });
+  // Loose Ground and Deep Trouble are about hills that won't stay up, so they get more stacks of rock out on the sides
+  var LOOSE = [[-48, 300, 3], [48, 200, 3], [-48, 60, 3], [48, -60, 3]];
+  Object.keys(SHAPED).forEach(function (id) { var q = SHAPED[id]; HAND[id] = SIM.shape(q[2], q[3], q[5]); if (q[6]) HAND[id].nests = HAND[id].nests.concat(LOOSE); Object.assign(HAND[id], { name: q[0], look: q[1], about: q[4], base: 'ophir' }); });
 
   var PACKS = [
     ['homeroads', 'Home Roads', ['cottonwoodcreek', 'grandpas', 'wetsockfork']],
@@ -90,7 +104,12 @@ window.ROCKFALL_PACKS = (function () {
     ['canyoncountry', 'Canyon Country', ['elephant2', 'longcanyon2', 'fins2', 'spider2']],
     ['snowline2', 'Snow Line', ['slate2', 'redcone2', 'hagerman2']],
     ['granitesand', 'Granite and Sand', ['medano2', 'rubicon2', 'dusy2']],
-    ['scenicroute', 'The Scenic Route', ['sundaydrive', 'leftfork', 'shortcut']]
+    ['scenicroute', 'The Scenic Route', ['sundaydrive', 'leftfork', 'shortcut']],
+    // New packs go on the end: the visit counts number mountains by their place in this list
+    ['olddiggings', 'The Old Diggings', ['canary', 'argument', 'mydust']],
+    ['thinice', 'Thin Ice', ['secondgear', 'dontstop', 'breakup']],
+    ['looseground', 'Loose Ground', ['headsup', 'loosechange', 'gravity']],
+    ['deeptrouble', 'Deep Trouble', ['heavylid', 'shovel', 'seeyou']]
   ];
   var out = [{ id: 'passes', name: 'The San Juans', maps: SIM.ORDER.slice() }];
   PACKS.forEach(function (p) {
