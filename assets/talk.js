@@ -29,14 +29,14 @@ window.CONVOY_TALK = function (o) {
     if (fresh) { connect(); draw(); }
   }
   function end(why) {
-    live++; clearTimeout(retry); leave(); group = null; admitted = {}; ids = {}; roster = []; me = -1; note = why || '';
+    live++; clearTimeout(retry); leave(); trouble = ''; full = false; misses = 0; group = null; admitted = {}; ids = {}; roster = []; me = -1; note = why || '';
     Object.keys(guests).forEach(function (id) { dismiss(guests[id], 'ended'); });
     var old = peer; peer = hub = null; guests = {}; if (old) setTimeout(function () { old.destroy(); }, 500);
     open = false; draw();
   }
   function options() {
     var server = window.CONVOY_SERVER;
-    return Promise.all([server.meet(group.code), window.CONVOY_TALK_ICE ? Promise.resolve(window.CONVOY_TALK_ICE.servers) : server.relay(true).catch(function () { return []; })]).then(function (got) {
+    return Promise.all([server.meet(group.code), window.CONVOY_TALK_ICE ? Promise.resolve(window.CONVOY_TALK_ICE.servers) : server.relay().catch(function () { return []; })]).then(function (got) {
       relay = got[1];
       return Object.assign({ debug: 0 }, got[0].options, window.CONVOY_ONLINE_SERVICE, { config: ice(false, true) });
     });
@@ -51,6 +51,13 @@ window.CONVOY_TALK = function (o) {
     }).filter(function (s) { return s.urls.length; });
     return { iceServers: servers, iceTransportPolicy: test ? test.policy : direct ? 'all' : 'relay', bundlePolicy: 'max-bundle' };
   }
+  // Why a call isn't connecting, in words. The relay says when it has no room.
+  var full = false, trouble = '', misses = 0;
+  var FULL = 'The call relay is full right now, so not everyone can be connected. Trying again in a minute.';
+  var STUCK = 'Couldn’t connect the call. The relay may be full, or a network may be blocking it. Trying again in a minute.'; // The other end's trouble can't be told apart
+  function watchFull(pc) { pc.addEventListener('icecandidateerror', function (e) { if (e.errorCode === 486 || e.errorCode === 508) full = true; }); }
+  function stuck() { trouble = full ? FULL : STUCK; draw(); }
+  function better() { if (trouble && Object.keys(pairs).every(function (id) { return pairs[id].pc.connectionState === 'connected'; })) { trouble = ''; full = false; } }
   function later(f, ms) { var mine = live; clearTimeout(retry); retry = setTimeout(function () { if (mine === live && group) f(); }, ms || 2000); }
   function connect() {
     var mine = ++live;
@@ -69,6 +76,8 @@ window.CONVOY_TALK = function (o) {
   // The host's end. ids keeps everyone's number, so a friend who comes back is the same person.
   function greet(c) {
     var guest = { c: c, key: '', id: -1, born: '', on: false, muted: false, direct: false };
+    if (c.peerConnection) { watchFull(c.peerConnection); c.peerConnection.addEventListener('icecandidateerror', function (e) { if (e.errorCode === 486 || e.errorCode === 508) stuck(); }); }
+    c.on('open', function () { trouble = ''; full = false; draw(); });
     c.on('data', function (m) {
       if (!m || typeof m !== 'object') return;
       if (m.t === 'hello' && guest.id < 0) {
@@ -99,8 +108,9 @@ window.CONVOY_TALK = function (o) {
     if (!group || group.host || !peer || !peer.open) return;
     var c = peer.connect(HUB + group.code, { reliable: true, serialization: 'json' });
     if (!c) { later(dial); return; }
-    var opened = false; later(dial, 8000);
-    c.on('open', function () { opened = true; clearTimeout(retry); hub = c; send(c, Object.assign(mine(), { t: 'hello', key: group.key })); });
+    var opened = false; later(function () { if (++misses >= 2) stuck(); dial(); }, 8000);
+    if (c.peerConnection) watchFull(c.peerConnection);
+    c.on('open', function () { opened = true; misses = 0; trouble = ''; full = false; clearTimeout(retry); hub = c; send(c, Object.assign(mine(), { t: 'hello', key: group.key })); });
     c.on('data', function (m) {
       if (!m || typeof m !== 'object' || hub !== c) return;
       if (m.t === 'you') { me = m.id | 0; if (rejoin) { rejoin = false; join(true); } else report(); }
@@ -129,6 +139,7 @@ window.CONVOY_TALK = function (o) {
     var r = member(id); if (!r) return null;
     drop(id);
     var pc = new RTCPeerConnection(ice(both(r), tries > 0)), p = pairs[id] = { id: id, pc: pc, nonce: nonce, stamp: r.born + both(r), tries: tries, chat: null, sender: null, audio: null, early: [], queue: Promise.resolve(), sick: 0 };
+    watchFull(pc);
     pc.onicecandidate = function (e) { if (e.candidate && pairs[id] === p) pass(id, { n: p.nonce, ice: e.candidate.toJSON() }); };
     pc.ontrack = function (e) {
       if (pairs[id] !== p) return;
@@ -138,12 +149,20 @@ window.CONVOY_TALK = function (o) {
       if (pairs[id] !== p) return;
       clearTimeout(p.sick);
       if (pc.connectionState === 'failed') again(p); else if (pc.connectionState === 'disconnected') p.sick = setTimeout(function () { again(p); }, 5000);
+      if (pc.connectionState === 'connected') better();
       draw();
     };
     p.sick = setTimeout(function () { if (pc.connectionState !== 'connected') again(p); }, 15000);
     return p;
   }
-  function again(p) { if (pairs[p.id] !== p) return; var t = p.tries; if (me < p.id) call(p.id, Math.min(t + 1, 5)); else pass(p.id, { again: p.nonce }); }
+  // Two quick tries, then it says why and waits a minute, so a full relay isn't asked over and over.
+  function again(p) {
+    if (pairs[p.id] !== p) return;
+    function redo() { if (pairs[p.id] !== p) return; if (me < p.id) call(p.id, Math.min(p.tries + 1, 5)); else pass(p.id, { again: p.nonce }); }
+    clearTimeout(p.sick);
+    if (p.tries < 1 && !full) { redo(); return; }
+    stuck(); p.pc.close(); p.sick = setTimeout(function () { full = false; redo(); }, 60000); // Closing gives back what it held on the relay
+  }
   function wire(p, chat) {
     p.chat = chat;
     chat.onopen = draw;
@@ -210,7 +229,7 @@ window.CONVOY_TALK = function (o) {
     if (listen !== true) getMic().then(changed, function () { note = 'No microphone, so you’re listening. You can still type.'; draw(); });
   }
   function leave() {
-    var was = inCall; inCall = false; held = false; stopMic(); Object.keys(pairs).forEach(drop); lines = []; unread = 0; deaf = false; hush(false);
+    var was = inCall; inCall = false; held = false; stopMic(); Object.keys(pairs).forEach(drop); trouble = ''; full = false; lines = []; unread = 0; deaf = false; hush(false);
     if (was) { try { sessionStorage.removeItem('convoy-in-call'); } catch (e) {} report(); }
     draw();
   }
@@ -234,7 +253,7 @@ window.CONVOY_TALK = function (o) {
         var them = 0, us = 0;
         stats.forEach(function (s) { if (s.type === 'inbound-rtp') them = Math.max(them, s.audioLevel || 0); if (s.type === 'media-source') us = Math.max(us, s.audioLevel || 0); });
         return [id, them, us];
-      });
+      }, function () { return [id, 0, 0]; });
     });
     Promise.all(all).then(function (got) {
       if (!inCall) return;
@@ -290,8 +309,27 @@ window.CONVOY_TALK = function (o) {
   keys(window);
 
   // The chip can be dragged up and down either side, so it never has to cover a game's buttons.
-  var dragged = false, grab = null;
-  function seat() { var s = set.side || { right: false, y: 0.4 }; chip.style.top = 'calc(' + Math.round(Math.max(0.02, Math.min(0.9, s.y)) * 100) + '%)'; o.box.classList.toggle('right', !!s.right); }
+  var dragged = false, grab = null, spot = { right: false, y: 0.4 };
+  function seat() { var s = set.side || spot; chip.style.top = 'calc(' + Math.round(Math.max(0.02, Math.min(0.9, s.y)) * 100) + '%)'; o.box.classList.toggle('right', !!s.right); }
+  // Until someone has put it somewhere, the button moves itself off any button or card the game shows under it.
+  function dodge() {
+    if (!group || set.side || open || grab) return;
+    var d; try { d = o.page().document; } catch (e) { return; }
+    var busy = [].map.call(d.querySelectorAll('button, a[href], input, select'), function (el) {
+      var r = el.getBoundingClientRect(); if (!r.width) return null;
+      var top = d.elementFromPoint(Math.max(0, Math.min(innerWidth - 1, r.left + r.width / 2)), Math.max(0, Math.min(innerHeight - 1, r.top + r.height / 2)));
+      return top && (top === el || el.contains(top)) ? r : null; // Hidden, or under a panel
+    }).filter(Boolean);
+    function free(spot) {
+      var x = spot.right ? innerWidth - 48 : 4, y = spot.y * innerHeight;
+      return !busy.some(function (r) { return r.left < x + 44 && r.right > x && r.top < y + 44 && r.bottom > y; });
+    }
+    if (free(spot)) return;
+    var next = null;
+    [0.4, 0.55, 0.25, 0.7, 0.15, 0.82, 0.08, 0.9].some(function (y) { return [false, true].some(function (right) { var s = { right: right, y: y }; if (free(s)) next = s; return !!next; }); });
+    if (next) { spot = next; seat(); }
+  }
+  setInterval(dodge, 700);
   chip.addEventListener('pointerdown', function (e) { grab = { x: e.clientX, y: e.clientY }; dragged = false; try { chip.setPointerCapture(e.pointerId); } catch (x) {} });
   chip.addEventListener('pointermove', function (e) { if (!grab || !dragged && Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < 8) return; dragged = true; set.side = { right: e.clientX > innerWidth / 2, y: (e.clientY - 22) / innerHeight }; seat(); });
   chip.addEventListener('pointerup', function () { grab = null; if (dragged) { save(); setTimeout(function () { dragged = false; }, 0); } });
@@ -311,8 +349,9 @@ window.CONVOY_TALK = function (o) {
     title.textContent = view === 'settings' ? 'Call settings' : 'Call';
     gear.textContent = ''; gear.appendChild(icon(view === 'settings' ? 'back' : 'gear')); gear.setAttribute('aria-label', view === 'settings' ? 'Back to the call' : 'Settings');
     main.hidden = view !== 'call'; more.hidden = view !== 'settings';
-    status.textContent = note || (!inCall ? on.length ? on.map(function (r) { return name(r.id); }).join(', ') + (on.length > 1 || on[0].id === me ? ' are in the call.' : ' is in the call.') : me < 0 ? 'Connecting…' : 'Nobody is in the call yet.' : '');
+    status.textContent = note || trouble || (!inCall ? on.length ? on.map(function (r) { return name(r.id); }).join(', ') + (on.length > 1 || on[0].id === me ? ' are in the call.' : ' is in the call.') : me < 0 ? 'Connecting…' : 'Nobody is in the call yet.' : '');
     status.hidden = !status.textContent || view !== 'call';
+    if (trouble && !open) make('span', 'talk-unread', '!', chip);
     people.textContent = ''; people.hidden = !inCall;
     if (inCall) on.forEach(function (r) {
       var p = pairs[r.id], li = make('li', talking[r.id] ? 'talking' : '', '', people);
