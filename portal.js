@@ -62,11 +62,35 @@
   function mark() { games.forEach(function (game, i) { list.children[i].classList.toggle('not', !!room && room.online() && (!game.online || room.hosting && here() > game.online)); }); }
   // The group panel stays shut until you ask for it, unless there's a group or a problem to show
   var together = document.getElementById('together-open'), section = document.getElementById('group'), asked = false, busy = false;
+  // It grows and shrinks, so the games slide out of its way rather than jumping
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)'), shown = false, moving = null, tall = 0;
+  function glide(from, to, done) {
+    if (moving) moving.cancel();
+    var gap = parseFloat(getComputedStyle(section.parentNode).rowGap) || 0, pad = getComputedStyle(section);
+    function frame(h) { return h ? { height: h + 'px', opacity: 1, marginBottom: '0px', paddingTop: pad.paddingTop, paddingBottom: pad.paddingBottom } : { height: '0px', opacity: 0, marginBottom: -gap + 'px', paddingTop: '0px', paddingBottom: '0px' }; }
+    var a = frame(from), b = frame(to); section.style.overflow = 'hidden';
+    moving = section.animate([a, b], { duration: 320, easing: 'cubic-bezier(0.3, 0.7, 0.2, 1)', fill: 'forwards' });
+    moving.onfinish = function () { moving.cancel(); moving = null; section.style.overflow = ''; if (done) done(); tall = section.offsetHeight; };
+  }
+  // Opening, and anything that changes its height once it's open: a code appearing, friends arriving
+  if (window.ResizeObserver && section.animate) new ResizeObserver(function () {
+    if (moving || !shown) return;
+    var h = section.offsetHeight, was = tall; tall = h;
+    if (h && Math.abs(h - was) > 2 && !calm.matches) glide(was, h);
+  }).observe(section);
+  function reveal(open) {
+    if (open === shown) return;
+    shown = open;
+    if (open) { if (moving) { moving.cancel(); moving = null; section.style.overflow = ''; tall = 0; } section.hidden = false; return; }
+    var h = section.offsetHeight; tall = 0;
+    if (!h || calm.matches || !section.animate) { section.hidden = true; return; }
+    glide(h, 0, function () { section.hidden = true; });
+  }
   function panel() {
     var open = !!room && !room.blocked && (asked || busy || !!(window.CONVOY_RADIO && window.CONVOY_RADIO.tuned));
-    section.hidden = !open; together.hidden = !room || room.blocked || busy; together.setAttribute('aria-expanded', open);
+    reveal(open); together.hidden = !room || room.blocked || busy; together.setAttribute('aria-expanded', open);
   }
-  together.addEventListener('click', function () { asked = section.hidden; panel(); if (asked) section.scrollIntoView({ block: 'nearest' }); });
+  together.addEventListener('click', function () { asked = !shown; panel(); if (asked) section.scrollIntoView({ block: 'nearest' }); });
   if (window.CONVOY_ROOM) {
     room = window.CONVOY_ROOM({
       game: '', name: 'Convoy', version: 1, most: 5, box: document.getElementById('group-box'), colors: ['#A9672F', '#3C5361', '#E0A23A', '#4C6B45', '#7A4A6B'], place: 'place',

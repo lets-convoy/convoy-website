@@ -49,3 +49,7 @@
 /* What it was played with, under the initials and score */
 .scores-lists li small { grid-column: 2 / -1; margin-top: -0.15rem; color: #3C5361; font-size: 0.95rem; line-height: 1.15; }
 .scores-lists li.mine small { color: inherit; }
+
+/* It eases in rather than popping up */
+@media (prefers-reduced-motion: no-preference) { .scores[open] { animation: window-in 0.24s cubic-bezier(0.3, 0.7, 0.2, 1) backwards; } }
+@keyframes window-in { from { opacity: 0; translate: 0 1rem; scale: 0.97; } }
