@@ -38,7 +38,10 @@ h1 { font-size: clamp(2.5rem, 6vw, 3.75rem); line-height: 0.9; }
 .games .who { font-size: 0.9375rem; color: var(--slate); white-space: nowrap; }
 .games em { color: #8A4F1D; font-style: normal; font-weight: 700; font-size: 0.9375rem; flex-basis: 100%; }
 .games .hint { flex-basis: 100%; font-size: 0.9375rem; }
-.games .about { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.games .about { position: absolute; inset: auto 0 100% 0; padding: 0.55rem 0.65rem 0.6rem; background: var(--night); color: var(--sky); font-size: 0.9375rem; line-height: 1.2; text-wrap: balance; opacity: 0; translate: 0 0.75rem; pointer-events: none; }
+@media (hover: hover) { .games a:hover .about { opacity: 1; translate: 0 0; transition-delay: 0.35s; } } /* Only once the pointer rests, so sweeping across the cards stays calm */
+.games a:focus-visible .about, .using-pad .games a:focus .about { opacity: 1; translate: 0 0; }
+@media (prefers-reduced-motion: no-preference) { .games .about { transition: opacity 0.18s ease, translate 0.28s cubic-bezier(0.3, 0.7, 0.2, 1); } }
 .games kbd { background: var(--night); color: var(--sky); }
 
 .links { display: flex; flex-wrap: wrap; gap: 0 1.5rem; font-size: 1.125rem; font-weight: 500; }

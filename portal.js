@@ -26,13 +26,13 @@
       var item = add(list, 'li'), link = add(item, 'a'), words;
       item.style.setProperty('--i', i);
       link.href = 'games/' + game.folder + '/index.html';
-      link.title = game.about; // The cards are pictures and names. The words are here for a pointer or a screen reader
+      // The cards are pictures and names. What a game is slides up over its picture for a pointer or the keyboard (style.css)
       var picture = add(link, 'img');
       picture.src = 'games/' + game.folder + '/' + (game.picture || 'picture.png'); picture.alt = ''; picture.width = 640; picture.height = 480;
       words = add(link, 'span');
       add(words, 'strong', game.name);
       add(words, 'span', game.online ? '1–' + game.online + ' players' : '1 player').className = 'who';
-      add(words, 'span', game.about).className = 'about';
+      add(words, 'span', (/^.*?[.!?](?= |$)/.exec(game.about) || [game.about])[0]).className = 'about'; // One sentence fits over a picture
       if (!i) {
         var hint = add(words, 'span'); hint.className = 'hint';
         hint.append('Press ');
