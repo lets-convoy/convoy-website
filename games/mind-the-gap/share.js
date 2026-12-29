@@ -5,7 +5,7 @@ window.BAD_ROAD_SHARE = (function () {
   var SITE = 'letsconvoy.dev', EMOJI = { easy: '⬜', hard: '💥' };
 
   function recap(game) { return game.rounds.map(function (r) { return EMOJI[r] || r; }).join(''); }
-  function heading(game) { return game.winners.length > 1 ? game.winners.join(' and ') + ' tied' : game.winners[0] + ' won'; }
+  function heading(game) { return game.winners.length > 2 ? game.winners.length + '-way tie' : game.winners.length > 1 ? game.winners.join(' and ') + ' tied' : game.winners[0] + ' won'; }
   function text(game) {
     return 'Mind the Gap 🚙💥🌵 ' + heading(game) + ' with ' + Math.max.apply(null, game.points.map(function (p) { return p.points; })) + ' points on ' + game.trail +
       '\n' + recap(game) + '\nhttps://' + SITE + '/games/mind-the-gap/';
@@ -22,10 +22,15 @@ window.BAD_ROAD_SHARE = (function () {
     function write(string, size, weight, color, left, y) { x.font = weight + ' ' + size + 'px Rokkitt, Rockwell, serif'; x.fillStyle = color; x.fillText(string, left, y); }
     write('Mind the Gap', 40, 800, '#E0A23A', 48, top + 60);
     write(heading(game), 76, 800, '#FBF6EA', 46, top + 134);
+    // Up to four stand in one row. A bigger party takes two rows of small ones.
+    var many = game.points.length > 4;
     game.points.forEach(function (p, i) {
-      var left = 640 + i * 132;
-      x.fillStyle = p.color; x.beginPath(); x.roundRect(left, top + 36, 116, 84, 14); x.fill();
-      x.textAlign = 'center'; write(p.name, 24, 600, p.ink, left + 58, top + 64); write(String(p.points), 46, 800, p.ink, left + 58, top + 106); x.textAlign = 'left';
+      var left = 640 + (many ? i % 4 : i) * 132, up = top + (many ? 22 + Math.floor(i / 4) * 58 : 36);
+      x.fillStyle = p.color; x.beginPath(); x.roundRect(left, up, 116, many ? 50 : 84, 14); x.fill();
+      x.textAlign = 'center';
+      if (many) { write(p.name, 20, 600, p.ink, left + 42, up + 32); write(String(p.points), 32, 800, p.ink, left + 92, up + 36); }
+      else { write(p.name, 24, 600, p.ink, left + 58, up + 28); write(String(p.points), 46, 800, p.ink, left + 58, up + 70); }
+      x.textAlign = 'left';
     });
     x.textAlign = 'right'; write(game.trail + '  ·  ' + SITE, 28, 700, '#E0A23A', W - 48, top + 162);
     return new Promise(function (done, fail) { c.toBlob(function (blob) { if (blob) done(blob); else fail(new Error('No picture')); }, 'image/png'); });

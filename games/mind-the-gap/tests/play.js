@@ -17,7 +17,7 @@ var where = process.argv[2] || 'desktop', out = process.argv[3], phone = where =
   var state = function () { return look(function () { return window.BAD_ROAD.peek().state; }); };
   await snap('menu');
   if (phone) await p.tap('#start'); else await p.keyboard.press('Enter');
-  var keys = [['Space', 'KeyD', 'ArrowRight'], ['Enter', 'ArrowRight', 'ArrowRight']], end = Date.now() + 55000, seen = {}, rounds = 0, stuck = 0;
+  var keys = [['Space', 'KeyD', 'ArrowRight'], ['Enter', 'ArrowRight', 'ArrowRight']], end = Date.now() + 140000, seen = {}, rounds = 0, stuck = 0;
   while (Date.now() < end && rounds < 2) {
     var s = await state();
     if (!seen[s]) { seen[s] = 1; await p.waitForTimeout(s === 'scores' ? 800 : 250); await snap(s); s = await state(); }

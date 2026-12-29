@@ -8,7 +8,7 @@ async function run(b, name) {
   var fits = async function (id) { return p.evaluate(function (id) { var e = document.getElementById(id); return document.documentElement.scrollWidth <= innerWidth && e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1; }, id); };
   p.on('pageerror', function (e) { bad++; console.log('ERROR', name, e.stack); });
   await p.goto('file://' + path.join(__dirname, '..', 'index.html'));
-  var names = function () { return p.evaluate(function () { return window.BAD_ROAD_DRAW.NAMES.join(); }); };
+  var names = function () { return p.evaluate(function () { return window.BAD_ROAD_DRAW.NAMES.slice(0, 4).join(); }); };
   await p.locator('#drivers .role').nth(1).click(); await p.locator('#drivers .role').nth(1).click(); // Slate becomes a person.
   check(await p.evaluate(function () { return JSON.parse(localStorage['bad-road-drivers'])[1]; }) === 'person', name + ': the lower button still changes who drives');
   await snap('menu'); if (name !== 'small') check(await fits('menu'), name + ': the menu fits without scrolling');

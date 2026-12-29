@@ -38,7 +38,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     await g.click('#ready'); await h.waitForFunction(function () { return !document.getElementById('online-start').disabled; });
     await h.evaluate(function () { window.deaden(); }); await g.evaluate(function () { window.deaden(); });
     await h.click('#online-start'); await until(g, PICKING, 'the line dies in the lobby and the host starts, and the tablet still gets in', 40000);
-    check(await h.evaluate(function () { return window.BAD_ROAD.peek().net.seats.join(); }) === 'person,person,computer,off', 'in their own seat');
+    check(await h.evaluate(function () { return window.BAD_ROAD.peek().net.seats.join(); }) === 'person,person,computer,off,off,off,off,off', 'in their own seat');
     await h.close(); await g.close();
   }
   async function reload() {
@@ -64,7 +64,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
     var p = await party(), h = p[0], g = p[1], name = who ? 'guest' : 'host';
     await ready(h, '#online-start', [g]); await until(g, PICKING, name + ' freezes: a normal start');
     await freeze(p[who], ms); await h.waitForTimeout(6000); // Time for whatever was dropped to show.
-    await until(h, function () { var k = window.BAD_ROAD.peek(); return k.net.seats.join() === 'person,person,computer,off' && Object.keys(k.net.ids).join() === '1'; }, 'the ' + name + ' was frozen ' + ms / 1000 + ' s, and the friend is back in their seat', 30000);
+    await until(h, function () { var k = window.BAD_ROAD.peek(); return k.net.seats.join() === 'person,person,computer,off,off,off,off,off' && Object.keys(k.net.ids).join() === '1'; }, 'the ' + name + ' was frozen ' + ms / 1000 + ' s, and the friend is back in their seat', 30000);
     await until(g, function () { var k = window.BAD_ROAD.peek(), t = document.getElementById('online-title').textContent; return k.net && k.net.me === 1 && (!!k.game || /back in/.test(t)); }, 'without pressing anything', 30000);
     await h.close(); await g.close();
   }

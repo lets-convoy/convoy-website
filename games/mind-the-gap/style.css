@@ -239,3 +239,43 @@ input { width: 9rem; min-height: 44px; padding: 0.3rem 0.75rem; border: 3px soli
 }
 @media (max-width: 370px) { .hud { gap: 0.4rem; inset-inline: 0.6rem; } .hud .square { width: 44px; height: 44px; } #chips { gap: 0.4rem; } .chip { padding-inline: 0.45rem; } #timer { min-width: 2.2rem; padding-inline: 0.3rem; } }
 @media (max-width: 600px) and (max-height: 620px) and (min-height: 481px) { #menu > p { display: none; } #menu { padding-block: 0.8rem; } }
+
+/* A big party: smaller names, so eight fit across the top, and tighter cards. */
+#chips:has(.chip:nth-child(5)) { gap: 0.4rem; font-size: 1rem; }
+#chips:has(.chip:nth-child(5)) .chip { gap: 0.3rem; padding: 0.1rem 0.45rem; }
+#chips:has(.chip:nth-child(5)) .chip b { font-size: 1.15rem; }
+@media (max-width: 40rem) { #chips:has(.chip:nth-child(5)) .chip span { display: none; } }
+/* Eight driver cards, four to a row, small enough on a phone that Start stays near. */
+@media (max-width: 600px), (max-height: 480px) {
+  .drivers { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; margin-top: 0.6rem; }
+  .drivers .card { border-radius: 12px; }
+  .drivers .look { padding: 0.35rem 0.1rem 0; font-size: 1rem; }
+  .drivers .role { padding: 0 0.1rem 0.25rem; }
+  .drivers canvas { width: 100%; max-width: 56px; height: 34px; object-fit: contain; margin-bottom: 0.1rem; }
+  .drivers small { font-size: 0.8125rem; }
+}
+#chips { min-width: 0; }
+@media (max-height: 480px) and (min-width: 540px) {
+  .drivers:has(.card:nth-child(5)) { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.25rem; }
+  .drivers:has(.card:nth-child(5)) small { font-size: 0.75rem; }
+}
+@media (max-width: 370px) { .drivers small { font-size: 0.75rem; } .drivers canvas { max-width: 48px; } }
+/* Eight rows of scores are taller than a phone, so the buttons stay in view. */
+#scores:has(.bar:nth-child(5)) #bars { gap: 0.3rem; }
+#scores:has(.bar:nth-child(5)) > .actions:last-child { position: sticky; bottom: -1.5rem; margin-inline: -1rem; padding-block: 0.6rem; background: var(--sky); }
+@media (max-height: 480px) { #offers:has(button:nth-child(7)) canvas { height: 46px; } #offers:has(button:nth-child(7)) { gap: 0.4rem; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-block: 0.4rem; } }
+#chips { flex: 1 1 0; }
+@media (max-height: 480px) {
+  #menu:has(.card:nth-child(5)) { padding-block: 0.6rem; }
+  #menu:has(.card:nth-child(5)) h1 { font-size: 2rem; margin-bottom: 0.2rem; }
+  #menu:has(.card:nth-child(5)) > p { display: none; }
+  #menu:has(.card:nth-child(5)) > .actions { position: sticky; bottom: -0.6rem; margin-top: 0.4rem; padding-block: 0.3rem; background: var(--sky); }
+  #menu:has(.card:nth-child(5)) .row { margin-top: 0.4rem; }
+}
+@media (max-height: 800px) and (min-height: 481px) and (min-width: 601px) {
+  #menu:has(.card:nth-child(5)) { padding-block: 0.8rem; }
+  #menu:has(.card:nth-child(5)) h1 { font-size: 3.4rem; margin-bottom: 0.2rem; }
+  #menu:has(.card:nth-child(5)) > .small { display: none; }
+  #menu:has(.card:nth-child(5)) :is(.drivers, .row, .actions) { margin-top: 0.6rem; }
+  #menu:has(.card:nth-child(5)) .drivers .look { padding-top: 0.4rem; }
+}

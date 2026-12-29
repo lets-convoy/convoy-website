@@ -12,10 +12,10 @@ async function run(b, phone) {
   for (var i = 0; i < 2; i++) { await p.evaluate(function () { window.BAD_ROAD.peek().game.left = 0.1; }); check(await until(function (n) { var g = window.BAD_ROAD.peek().game; return g.offers.filter(function (o) { return o.taken; }).length > n; }, i), name + 'a slow pick is made for them'); }
   await until(function () { return window.BAD_ROAD.peek().state === 'place'; });
   await p.waitForTimeout(500);
-  // The first holds a cactus in the air, the second an elk over water.
+  // The first holds a cactus in the air, the second an elk by the start, where nothing can go.
   await p.evaluate(function () {
     var h = window.BAD_ROAD.peek().game.hands.slice().sort(function (a, b) { return a.who - b.who; }), g = window.BAD_ROAD.peek().game; g.hands = h;
-    h[0].kind = 'cactus'; h[0].x = 13; h[0].y = 9; h[0].turn = 0; h[1].kind = 'elk'; h[1].x = 11; h[1].y = 9; h[1].turn = 0; g.left = 9.5;
+    h[0].kind = 'cactus'; h[0].x = 13; h[0].y = 9; h[0].turn = 0; h[1].kind = 'elk'; h[1].x = 1; h[1].y = 9; h[1].turn = 0; g.left = 9.5;
   });
   if (phone) { await p.touchscreen.tap(100, 400); } else await p.keyboard.press('KeyD');
   await p.waitForTimeout(150); if (out) await p.screenshot({ path: path.join(out, 'timer-' + (phone ? 'phone' : 'computer') + '.png') });
@@ -27,8 +27,8 @@ async function run(b, phone) {
 }
 (async function () {
   var b = await chromium.launch(); await Promise.all([run(b, false), run(b, true)]); await b.close();
-  global.window = {}; ['sim', 'trails', 'pieces', 'rules'].forEach(function (f) { require('../' + f + '.js'); });
-  var S = window.BAD_ROAD_SIM, P = window.BAD_ROAD_PIECES, T = window.BAD_ROAD_TRAILS[0];
+  global.window = {}; ['sim', 'trails', 'maps', 'pieces', 'rules'].forEach(function (f) { require('../' + f + '.js'); });
+  var S = window.BAD_ROAD_SIM, P = window.BAD_ROAD_PIECES, T = { theme: 'alpine', wide: 48, tall: 27, water: 27, goal: { x0: 1840, x1: 1e9, y0: 0, y1: 800 }, keep: [], blocks: [], slabs: [], slopes: [], ground: [[-10, 20, 80]] };
   ['ramp', 'spring', 'cactus'].forEach(function (k) { check(P.fit(T, [], k, 12, 9, 0).ok && P.fit(T, [], k, 12, 9, 0).y === 9, k + ' can hang in the air'); });
   // Drop a truck on hanging pieces.
   function drop(kind) { var f = P.fit(T, [], kind, 13, 12, 0), W = P.world(T, [Object.assign({ id: 1, owner: 0 }, f)]), t = S.truck((f.x + P.size(kind, 0).w / 2) * 40, 300), low = 0, up = false; for (var i = 0; i < 160 && !t.dead; i++) { S.step(t, 0, false, W, 0); if (t.event === 'spring') up = true; if (t.wheels) low = t.y; } return { dead: t.dead, up: up, stood: low }; }

@@ -15,9 +15,9 @@ window.CONVOY_GAMES = [
   },
   {
     folder: 'mind-the-gap',
-    online: 4, // How many can play online. A group on the front page can only open games that have this.
+    online: 8, // How many can play online. A group on the front page can only open games that have this.
     name: 'Mind the Gap',
-    about: 'Everyone adds a piece to the trail. Then everyone has to drive it. For 1 to 4 people, on one device or online.',
+    about: 'Everyone adds a piece to the trail. Then everyone has to drive it. For 1 to 8 people, on one device or online.',
     picture: 'cover.png' // Only needed if it isn't picture.png.
   },
   {
