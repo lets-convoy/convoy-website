@@ -1,0 +1,12 @@
+html, body { overflow: auto; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; }
+#box { position: relative; width: min(30rem, calc(100% - 1.5rem)); margin: 0.75rem auto; padding: 0.8rem 1rem; border-radius: 14px; background: var(--pale); box-shadow: 0 0 0 3px var(--night); }
+#box h1 { font-size: 1.75rem; font-weight: 800; }
+#box p { margin: 0.4rem 0; }
+#box a { display: inline-block; min-height: 44px; padding-top: 0.6rem; color: var(--night); }
+#table { width: 100%; margin: 0.5rem 0; border-collapse: collapse; font-size: 1rem; font-variant-numeric: tabular-nums; }
+#table th, #table td { padding: 0.15rem 0.3rem; border-bottom: 2px solid var(--cream); text-align: right; }
+#table th:first-child, #table td:first-child { text-align: left; }
+/* While it runs, get out of the way of the picture */
+body.running #box { width: max-content; max-width: calc(100% - 1.5rem); }
+body.running #box > :not(#said) { display: none; }

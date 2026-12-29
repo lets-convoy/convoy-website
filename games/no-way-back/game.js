@@ -130,7 +130,7 @@
   function racing() { return !!CIRCUITS[round].camp; } // On a campaign stage
   function guest() { return !!net && !room.hosting; }
   function my() { return net ? net.me : 0; } // The truck driven here. With two on one keyboard, the left one's
-  function named(n) { return PAINTS[paints[n]][0]; }
+  function named(n) { return net && room && room.initials(n) || PAINTS[paints[n]][0]; }
 
   // Miles or kilometers, for the speed and every distance. Remembered.
   function miles() { return load('units', 'mph') !== 'kmh'; }
@@ -361,7 +361,7 @@
     o = o || {}; var i = order[n], fresh = state !== 'done' && state !== 'playing', box = document.querySelector('dialog.scores'); leg = n; at = i; delete got[n]; delete homes[n]; delete times[n]; if (n && !(net && fresh)) stats('reach', level(n)); result(); if (o.on) { trip.on('next'); scenery.on = i; scenery.town = ends(i); scenery.then = ahead(i); root.classList.toggle('dark', !!LOOKS[STAGES[i].look].night); } else scenery(i, ends(i)); if (net && box && box.open) box.close();
     // helped: the computer drove some of it, so it's nobody's best time. old: what happened before we came isn't news
     if (net) { net.helped = !!o.late || room.hosting && !line.person(0); net.ever = net.ever || net.helped; net.old = !!o.late; net.hold = false; }
-    s = new SIM.Sim(STAGES[i], { road: road(i), players: begin.players, kinds: kinds, paints: paints.map(coat), who: net ? o.who || line.people() : null, guest: guest() }); s.onward = joins(n); if (PLAYER) { film = film || PLAYER.recorder({ kinds: kinds.slice(), paints: paints.slice(), coats: coats.slice(), date: CIRCUITS[round].date || '', circuit: CIRCUITS[round].id || '' }); film.leg(n, s); } notes = takeNotes(s); timed(s); if (net && room.hosting) line.part(n * 2); board(o); shout(STAGES[i].name, 1); tip(two ? 'two' : 'start'); trail = []; if (best4()) tip('ghost'); if (net && !o.late && !leg && paints[my()] !== color()) say('A friend has that color, so yours is ' + named(my()).toLowerCase()); if (o.late) say('You’re driving the ' + named(my()) + ' ' + SIM.TRUCKS[kinds[my()]].name.toLowerCase());
+    s = new SIM.Sim(STAGES[i], { road: road(i), players: begin.players, kinds: kinds, paints: paints.map(coat), who: net ? o.who || line.people() : null, guest: guest() }); s.onward = joins(n); if (PLAYER) { film = film || PLAYER.recorder({ kinds: kinds.slice(), paints: paints.slice(), coats: coats.slice(), date: CIRCUITS[round].date || '', circuit: CIRCUITS[round].id || '' }); film.leg(n, s); } notes = takeNotes(s); timed(s); if (net && room.hosting) line.part(n * 2); board(o); shout(STAGES[i].name, 1); tip(two ? 'two' : 'start'); trail = []; if (best4()) tip('ghost'); if (net && !o.late && !leg && paints[my()] !== color()) say('A friend has that color, so yours is ' + PAINTS[paints[my()]][0].toLowerCase()); if (o.late) say('You’re driving the ' + PAINTS[paints[my()]][0] + ' ' + SIM.TRUCKS[kinds[my()]].name.toLowerCase());
   }
   // Everyone takes their seat. on: they were driving already, so nothing they hold is let go
   function board(o) {

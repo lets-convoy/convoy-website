@@ -283,7 +283,7 @@ Testing traps:
 - Test every speed setting, pausing at awkward moments, and removing something that's in use.
 - Use new random seeds for each batch, and check that a test can fail by switching the fix off.
 - A test that can't press a button may have found a real bug.
-- Run timed browser tests one at a time. Side by side they fail falsely.
+- Timed browser tests can fail falsely side by side. `pick.js` runs three at once and tries a failure again alone. If that keeps happening, add `--together=1`.
 - Leave a margin on jumps and other physics limits, because uneven frame rates shift them.
 - Choose layouts by shape as well as width, and give flexible grid tracks `minmax(0, 1fr)`, or a canvas can hold the page too wide.
 - Share and Start must be visible without scrolling.

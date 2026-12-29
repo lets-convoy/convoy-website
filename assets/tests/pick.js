@@ -4,7 +4,7 @@
 //   pick.js --release   before going live: everything the change could reach, slow tests included
 //   --base=ref          compare with something other than origin/main
 //   --files=a,b         say which files changed, instead of asking git
-//   --together=3        with --run, open that many browser tests at once. A failure is run again by itself. One at a time without it
+//   --together=1        with --run, how many browser tests are open at once: three unless said. A failure is run again by itself
 //   --again             with --run, also run what passed before, to time a whole run
 // A test that opens a 3D game needs a graphics card. On a machine without one it isn't run, only named.
 // Checks of the picker itself: node assets/tests/pick-check.js
@@ -195,12 +195,12 @@ async function main() {
   const time = l => { const s = l.reduce((a, t) => a + t.size, 0); return s < 90 ? s + ' s' : Math.round(s / 60) + ' min'; };
   console.log(changed.size + ' changed files, compared with ' + (flag('files') ? 'nothing' : base) + (release ? ', everything they reach' : ', the short list') + '\n');
   if (!list.length) console.log('No tests needed.');
-  if (can.length) { console.log('To run, roughly ' + time(can) + ' back to back:'); can.forEach(t => console.log('  ' + label(t).padEnd(48) + String(t.size).padStart(4) + ' s' + (t.gpu ? '  3D' : ''))); }
+  if (can.length) { console.log('To run, roughly ' + time(can) + ' if run one after another:'); can.forEach(t => console.log('  ' + label(t).padEnd(48) + String(t.size).padStart(4) + ' s' + (t.gpu ? '  3D' : ''))); }
   if (cannot.length) { console.log('\nNOT run here, because this machine has no graphics card (roughly ' + time(cannot) + '):'); cannot.forEach(t => console.log('  ' + label(t))); console.log('Run the same command on a computer that has one.'); }
   notes.forEach(n => console.log('\n' + n));
   if (!args.includes('--run')) { if (can.length) console.log('\nAdd --run to run them.'); return; }
-  // Hand them to run.js, which skips what passed before with the same files. Browser tests run one at a time unless --together says more
-  const together = Math.max(1, +flag('together') || 1);
+  // Hand them to run.js, which skips what passed before with the same files. Three browser tests run at once unless --together says otherwise
+  const together = Math.max(1, +flag('together') || 3);
   const loads = g => [...read('games/' + g + '/index.html').matchAll(/(?:src|href)="(\.\.\/[^"?]+)/g)].map(m => path.posix.join('games/' + g, m[1])).filter(f => !f.endsWith('/'));
   const uses = t => t.game ? ['games/' + t.game].concat(loads(t.game)) : ['assets', 'index.html', 'portal.js', 'games.js', 'style.css', 'party.html', 'sw.js'].concat((t.on || []).map(g => 'games/' + g));
   const run = can.map(t => ({ name: label(t), run: [t.file].concat(t.args || []), env: t.env, uses: uses(t), size: t.size, web: t.web, alone: t.alone }));
