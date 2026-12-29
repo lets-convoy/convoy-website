@@ -123,8 +123,9 @@ window.HOT_ONLINE = function (o) {
       var p = int(m.part, 0, 99), count = int(m.need, 1, 5);
       // The same part on another clock: the race is already built
       if (again && p === part) { name = m.name; where = there; CREW.load(o.sim(), start); attach(); return; }
-      from = Array.isArray(m.from) ? CREW.ended(m.from) : null; on = false; net = null;
-      if (o.begin(m.setup, { you: seat, late: at > 90, again: again, from: from }) === false) return;
+      var held = [on, net, from]; from = Array.isArray(m.from) ? CREW.ended(m.from) : null; on = false; net = null;
+      // Nonsense leaves the race that's on alone
+      if (o.begin(m.setup, { you: seat, late: at > 90, again: again, from: from }) === false) { on = held[0]; net = held[1]; from = held[2]; return; }
       run = m.run; part = p; name = m.name; key = m.key; you = seat; where = there; people = [0, 1, 2, 3, 4].map(function (i) { return i < count; }); on = true; room.run = m.run; room.playing(seat); attach();
     },
     // Every frame of a race
