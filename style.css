@@ -55,6 +55,7 @@ h1 { font-size: clamp(2.5rem, 6vw, 3.75rem); line-height: 0.9; }
 @media (min-width: 1100px) { .games { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1.25rem 1rem; } .games img { aspect-ratio: auto; height: clamp(7rem, 17svh, 11rem); } }
 
 /* The group's chat and voice (assets/talk.js puts it here while you're in a group) */
+.talk-turn { display: none; } /* Only a phone on its side needs it, and that gets the bubble (talk.css) */
 #group-talk { min-width: 0; }
 #group-talk:not(:has(.talk-panel:not([hidden]))) { display: none; }
 .talk-panel { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.7rem; border: 3px solid var(--night); border-radius: 16px; background: var(--sky); font-size: 1.0625rem; font-weight: 500; line-height: 1.25; text-align: left; }
