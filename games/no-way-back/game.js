@@ -266,7 +266,7 @@
   var ROW = ['again', 'today', 'campaign', 'together', 'restart', 'past', 'best', 'units', 'engines', 'initials', 'leave', 'games'], FIXED_WORDS = ['today', 'campaign', 'past', 'best', 'units', 'engines', 'initials', 'games'];
   // The start screens have the modes down the side, and your truck and circuit in a bar with Race. One drawer is open at a time: 'truck', 'circuit', 'settings' or ''.
   var drawer = '';
-  function open(what) {
+  function slide(what) {
     drawer = what; $('panel').setAttribute('data-open', what);
     [['card-truck', 'truck'], ['card-circuit', 'circuit'], ['settings', 'settings']].forEach(function (x) { $(x[0]).setAttribute('aria-expanded', what === x[1]); });
   }
@@ -275,7 +275,7 @@
     panel.classList.toggle('front', on); $('bar').hidden = $('home').hidden = !on; $('settings').hidden = !on || tab !== '';
     if (on) { $('today').hidden = !(DAY && DAY.real(fresh)); $('campaign').hidden = !PATH.length; } // Every mode stays in reach
     if (again.parentNode !== box) box.insertBefore(again, on ? null : box.firstChild);
-    if (panel.getAttribute('data-tab') !== tab) { panel.setAttribute('data-tab', tab); open(''); } else open(on ? drawer : '');
+    if (panel.getAttribute('data-tab') !== tab) { panel.setAttribute('data-tab', tab); slide(''); } else slide(on ? drawer : '');
   }
   // On an upright phone the sheet covers the lower screen, so the road is drawn in what's left above it
   function fit() {
@@ -331,7 +331,8 @@
     var b = $('pick').querySelector('[aria-checked="true"]'), pic; if (!b || $('pick').hidden) return;
     function draw() { var p = D.portrait(SIM.TRUCKS[mine()].id, mine() === 2 && color() === 2 ? '' : PAINTS[color()][1], FINISHES[gloss()][1], '#FBF6EA', 264, 198); p.setAttribute('aria-hidden', 'true'); return p; }
     var small = $('card-truck').querySelector('i'); small.innerHTML = icon(SIM.TRUCKS[mine()].id, color()); // The drawing will do if a picture can't be made
-    try { pic = draw(); small.textContent = ''; small.appendChild(draw()); } catch (e) { return; }
+    try { pic = draw(); } catch (e) { return; }
+    var copy = make('canvas'); copy.width = pic.width; copy.height = pic.height; copy.getContext('2d').drawImage(pic, 0, 0); copy.setAttribute('aria-hidden', 'true'); small.textContent = ''; small.appendChild(copy);
     b.textContent = ''; b.appendChild(pic);
   }
   function dayWords(date) { var k = kept(date), best = k.best ? 'Your best: ' + minutes(k.best / 100, true) + (k.on ? ', try ' + k.on : '') : ''; return (date === DAY.today() ? [tries(left(date))] : []).concat(best || (shared(date) ? [] : 'Finish it to race friends')).join('. '); }
@@ -543,8 +544,8 @@
   $('today').addEventListener('click', function () { SOUND.wake(); toDay(DAY.today()); }); $('campaign').addEventListener('click', function () { SOUND.wake(); tab = 'campaign'; camp = onward(); turn(); front(); }); $('past').addEventListener('click', function () { tab = 'past'; front(); });
   $('best').addEventListener('click', function () { SCORES.look('no-way-back-daily-' + day); });
   $('home').addEventListener('click', function () { SOUND.wake(); if (!tab) return; tab = ''; turn(); front(); });
-  [['card-truck', 'truck'], ['card-circuit', 'circuit'], ['settings', 'settings']].forEach(function (x) { $(x[0]).addEventListener('click', function () { SOUND.wake(); open(drawer === x[1] ? '' : x[1]); }); });
-  canvas.addEventListener('pointerdown', function () { if (state === 'menu') open(''); });
+  [['card-truck', 'truck'], ['card-circuit', 'circuit'], ['settings', 'settings']].forEach(function (x) { $(x[0]).addEventListener('click', function () { SOUND.wake(); slide(drawer === x[1] ? '' : x[1]); }); });
+  canvas.addEventListener('pointerdown', function () { if (state === 'menu') slide(''); });
   $('units').addEventListener('click', function () { save('units', miles() ? 'kmh' : 'mph'); units(); dials(); });
   $('engines').addEventListener('click', function () { SOUND.engines(SOUND.engines() === 'new' ? 'old' : 'new'); units(); });
   $('initials').addEventListener('click', function () { SCORES.ask(function () { units(); $('again').focus({ preventScroll: true }); }); });
@@ -568,7 +569,7 @@
   window.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target && e.target.tagName === 'INPUT') return; var k = e.key.toLowerCase(), v = views[0], w = views[1];
     if (k === 'm') { if (!e.repeat) mute(); return; } if (state === 'replay') { PLAYER.key(k, e); return; }
-    if (k === 'escape' && state === 'menu' && drawer) { var was = $(drawer === 'settings' ? 'settings' : 'card-' + drawer); open(''); was.focus(); return; }
+    if (k === 'escape' && state === 'menu' && drawer) { var was = $(drawer === 'settings' ? 'settings' : 'card-' + drawer); slide(''); was.focus(); return; }
     if (k === 'p' || k === 'escape') { if (e.repeat) return; if (peek && k === 'p') resume(); else if (state === 'playing') pause(); else if (state === 'paused' && k === 'p') resume(); return; }
     if (state !== 'playing' || peek) return; SOUND.wake(); if (k === 'n') { if (!e.repeat) skip(); return; }
     if (KEYS[k]) { e.preventDefault(); held[KEYS[k]] = true; if (document.activeElement !== canvas) canvas.focus({ preventScroll: true }); return; }
