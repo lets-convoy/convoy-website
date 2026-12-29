@@ -71,5 +71,54 @@ window.HOT_CREW = (function () {
     Object.keys(SHAPE).forEach(function (k) { t[k] = state[k]; }); t.s = Math.min(t.s, s.road.finish + 150);
     t.input = { steer: t.steer, gas: t.gas, push: t.push, brake: t.brake };
   }
-  return { num: num, SHAPE: SHAPE, line: line, setup: setup, readSetup: readSetup, readDay: readDay, pack: pack, take: take, report: report, heard: heard, put: put };
+  // ---------- Only the presses (assets/rewind.js) ----------
+
+  // Every device runs the whole race. A seat is a truck, and what's sent about it is one number: the wheel, the pedals,
+  // skip, and a count of honks, so a quick one isn't missed. null is nobody, and the computer drives
+  var TICK = 2; // steps of the rules in one tick of the clock
+  function press(input, honks, skip) { return (Math.round(Math.max(-1, Math.min(1, input.steer || 0)) * 100) + 100) | (input.gas ? 256 : 0) | (input.push ? 512 : 0) | (input.brake ? 1024 : 0) | (skip ? 2048 : 0) | ((honks & 15) << 12); }
+  function pressed(v) { return { steer: (Math.min(200, v & 255) - 100) / 100, gas: !!(v & 256), push: !!(v & 512), brake: !!(v & 1024) }; }
+  // who: which trucks started with a person in them. after: called after each step of the rules
+  function tick(s, inputs, who, after) {
+    var T = s.trucks, i, n;
+    for (i = 0; i < T.length; i++) {
+      var t = T[i], v = inputs[i]; if (!who[i]) continue;
+      if (v === null) { if (t.driver >= 0) s.hand(i, false); continue; }
+      if (t.driver < 0) s.hand(i, true);
+      t.input = pressed(v); var honks = v >>> 12 & 15; if (honks !== (t.beeps || 0)) { t.beeps = honks; s.honk(i); }
+      if (s.link && i === 0 && v & 2048) s.skip = true; // The host's say
+    }
+    for (n = 0; n < TICK; n++) { for (i = 0; i < T.length; i++) { var o = T[i]; (o.old || (o.old = [0, 0, 0, 0])); o.old[0] = o.s; o.old[1] = o.x; o.old[2] = o.y; o.old[3] = o.head; } s.step(); if (after) after(); }
+  }
+
+  // Everything a step can change, as plain data, so it can be put back and compared
+  var FIXED = { kind: 1, how: 1, paint: 1, old: 1 }, NESTED = { input: 1, does: 1, saw: 1, clear: 1, past: 1 };
+  var WHOLE = ['time', 'over', 'order', 'homes', 'front', 'rush', 'wait', 'counted', 'skip'];
+  function copy(a) { if (!a) return a; var b = {}; for (var k in a) b[k] = a[k]; return b; }
+  function save(s) {
+    var out = { w: [], t: [], o: [], f: [], p: [], h: [] };
+    WHOLE.forEach(function (k) { out.w.push(s[k] === undefined ? null : s[k]); });
+    s.trucks.forEach(function (t) { var c = {}; for (var k in t) { if (FIXED[k]) continue; var v = t[k]; c[k] = k === 'gap' ? (v ? s.road.gaps.indexOf(v) : -1) : NESTED[k] ? copy(v) : v; } out.t.push(c); });
+    s.things.forEach(function (o) { out.o.push(o.x, o.gone, o.way, o.face || 0); });
+    s.falls.forEach(function (f) { out.f.push(f.open, !!f.known); });
+    s.traps.forEach(function (f) { out.p.push(f.open); });
+    for (var i = 0; i < s.trucks.length; i++) out.h.push(s.players[i] ? s.players[i].honk : null);
+    return out;
+  }
+  function load(s, was) {
+    WHOLE.forEach(function (k, i) { if (was.w[i] !== null || s[k] !== undefined) s[k] = was.w[i] === null ? undefined : was.w[i]; });
+    s.trucks.forEach(function (t, n) {
+      var c = was.t[n], k; for (k in t) if (!FIXED[k] && !(k in c)) t[k] = undefined;
+      for (k in c) t[k] = k === 'gap' ? s.road.gaps[c[k]] : NESTED[k] ? copy(c[k]) : c[k];
+    });
+    s.things.forEach(function (o, i) { o.x = was.o[i * 4]; o.gone = was.o[i * 4 + 1]; o.way = was.o[i * 4 + 2]; o.face = was.o[i * 4 + 3]; });
+    s.falls.forEach(function (f, i) { f.open = was.f[i * 2]; f.known = was.f[i * 2 + 1]; });
+    s.traps.forEach(function (f, i) { f.open = was.p[i]; });
+    s.players = []; was.h.forEach(function (h, i) { if (h !== null) s.players[i] = { truck: i, honk: h }; });
+  }
+  // A short number that differs when two saved races do. Winding back can set things in another order, so names are sorted
+  function sorted(k, v) { if (!v || typeof v !== 'object' || Array.isArray(v)) return v; var b = {}; Object.keys(v).sort().forEach(function (k) { b[k] = v[k]; }); return b; }
+  function hash(saved) { var str = JSON.stringify(saved, sorted), h = 0x811c9dc5, i; for (i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193); return h >>> 0; }
+
+  return { TICK: TICK, press: press, pressed: pressed, tick: tick, save: save, load: load, hash: hash, num: num, SHAPE: SHAPE, line: line, setup: setup, readSetup: readSetup, readDay: readDay, pack: pack, take: take, report: report, heard: heard, put: put };
 })();
