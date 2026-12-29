@@ -245,7 +245,7 @@ Both are explained in `README.md`, and the server in the README of [convoy-score
 
 ## Before you push
 
-1. Run the game's own checks (in its `tests/` or `tools/` folder, listed in its README).
+1. Run the tests the change needs, not all of them: `node assets/tests/pick.js` lists them for your branch, and `--run` runs them. While working, that short list is enough. Before going live, use `--release --run`. It won't run a test that opens a 3D game on a machine without a graphics card: run the same command on one that has one. Steps 4 and 6 below are what it covers.
 2. Play the real page in a browser at computer size, on a tablet, on an upright and a sideways phone, and on a small phone both ways (320 × 568 and 568 × 320). Repeat with the longest names, six-digit scores and saved bests. Look for page errors, missing files, sideways scrolling and covered buttons.
 3. Look at screenshots, including with buttons held down. Tests don't notice ugly: one passed on 480 screens with the top bar at the bottom.
 4. Changed something in `assets/`? Check every game, and the front page. For `together.js` and `end.js`, run `tests/online.js` and `tests/scores.js` in each game that uses them, and `node assets/tests/group.js`, which takes a group through every online game. For `drivers.js`, run No Way Back's `tests/online.js`.
