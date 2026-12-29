@@ -63,7 +63,7 @@ const server = http.createServer((q, w) => {
       const value = await time(p); await p.waitForFunction(() => /1st|2nd|3rd|th/.test((document.querySelector('#scores-open') || {}).textContent), null, { timeout: 15000 }).catch(() => check(false, 'the button says the place'));
       const t = await (await fetch(play + '/scores?board=no-way-back-cottonwood')).json(); check(t.watched.some(r => r.name === 'KIT' && r.value === value), 'the time went in by itself', t);
       await p.click('#scores-open'); await wait(300); check(/live table/.test(await p.innerText('.scores-said')) && !await p.isVisible('.scores-add'), 'with nothing left to add'); await p.click('.scores-close');
-      await wait(800); await p.click('#leave'); await wait(200); await p.click('#settings'); await wait(300); check(/KIT/.test(await p.innerText('#initials')), 'Settings says who'); await p.click('#initials'); await p.click('.scores-no'); check(/off/.test(await p.innerText('#initials')), 'and it can be turned off'); await p.click('#settings'); await wait(300);
+      await wait(800); await p.click('#leave'); await wait(200); check(/KIT/.test(await p.innerText('#initials')), 'the start screen says who'); await p.click('#settings'); await p.click('#initials'); await p.click('.scores-no'); check(/off/.test(await p.innerText('#initials')), 'and it can be turned off');
       await p.click('#again'); await wait(200); check(await state() === 'playing' && !await shown(), 'without being asked again');
     })(),
     // A stage in real time, with a pause in it
