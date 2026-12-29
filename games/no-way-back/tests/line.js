@@ -11,7 +11,9 @@ let bad = 0; const check = (ok, words) => { if (!ok) bad++; console.log((ok ? 'o
 function game(server) {
   window.CONVOY_SERVER = { clock: () => server ? PLAY.replace(/^http/, 'ws') + '/tick' : '' };
   const devices = [], mail = [], code = 'BC' + Math.random().toString(36).slice(2, 6).toUpperCase();
-  const post = (to, n, m) => { const text = JSON.stringify(m); mail.push(() => { if (devices[to]) devices[to].line.message(n, JSON.parse(text)); }); };
+  // A bad network: of the ticks and presses between devices, one in seven never arrives and others swap places
+  let sent = 0;
+  const post = (to, n, m) => { const text = JSON.stringify(m); if ((m.t === 'tick' || m.t === 'press') && ++sent % 7 === 0) return; mail[sent % 11 === 0 ? 'unshift' : 'push'](() => { if (devices[to]) devices[to].line.message(n, JSON.parse(text)); }); };
   function add(seat) {
     const d = { s: null, over: false, seat };
     const room = { hosting: !seat, code, run: 1, send: m => { if (seat) post(0, seat, m); else devices.forEach((x, i) => { if (i && x) post(i, -1, m); }); }, tell: (n, m) => post(n, -1, m), playing: () => {} };

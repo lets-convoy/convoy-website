@@ -26,10 +26,12 @@
   var CHECK = 60;    // ticks between comparing notes
   var CATCH = 400;   // the most ticks run in one frame when catching up
   var QUIET = 1.5;   // seconds without a word before the clock says nobody is at a seat
+  var GAP = 0.3;     // seconds with a tick missing before it's asked for again
+  var AGAIN = 90;    // the most ticks sent again at once
 
   function create(o) {
     var rate = o.rate || 30, closed = 0, present = 0, saved = [], used = [], mine = [], last = [], inbox = [], logged = {}, sent = null, wrong = -1, owed = 0;
-    var seen = 0, seenAt = 0, trip = 0.1, clock = 0, pinged = -9, going = false, history = 0;
+    var seen = 0, seenAt = 0, trip = 0.1, clock = 0, pinged = -9, going = false, history = 0, gap = 0, gone = 0;
     var net = { rewinds: 0, again: 0, apart: 0, worst: 0 };
     for (var i = 0; i < o.seats; i++) last[i] = null;
     saved[0] = o.save();
@@ -39,9 +41,11 @@
     function guess(k) { var g = last.slice(); if (g[o.me] !== null && mine[k] !== undefined) g[o.me] = mine[k]; return g; }
     function run(k, inputs) { used[k] = inputs; o.step(inputs, k); saved[k + 1] = o.save(); }
 
-    // The closed ticks that have arrived, in order. A guess that was right costs nothing
+    // The closed ticks that have arrived, in order. Ones that came early wait for those before them. A guess that was right
+    // costs nothing
     function take() {
-      while (inbox.length) {
+      inbox.sort(function (a, b) { return a.n - b.n; });
+      while (inbox.length && inbox[0].n <= closed) {
         var m = inbox.shift(), k = closed; if (m.n !== k) continue;
         (m.g || []).forEach(function (s) { last[s] = null; }); (m.j || []).forEach(function (s) { if (last[s] === null) last[s] = 0; if (s === o.me) sent = null; }); // Back, so say again what's held
         (m.c || []).forEach(function (c) { last[c[0]] = c[1]; });
@@ -70,8 +74,12 @@
       if (m.n !== undefined) { going = true; inbox.push(m); var at = m.n + 1; if (at >= seen + (clock - seenAt) * rate - 0.5 || clock - seenAt > 1) { seen = at; seenAt = clock; } }
     };
     net.frame = function (dt) {
-      clock += dt; if (clock - pinged > 0.5) { pinged = clock; o.send({ p: clock }); }
-      var was = net.again; take(); redo(); if (!going) return 0;
+      clock += dt;
+      // Twice a second, say what's held again, in case it was lost the first time
+      if (clock - pinged > 0.5) { pinged = clock; o.send({ p: clock, a: gone }); if (sent !== null) o.send({ i: sent, t: present }); }
+      var was = net.again; take(); redo();
+      gap = inbox.length ? gap + dt : 0; if (gap > GAP) { gap = 0; o.send({ r: closed }); } // One got lost on the way
+      if (!going) return 0;
       // Run a little ahead of the clock, by as long as an input takes to get there and news takes to come back
       var want = seen + (clock - seenAt + trip) * rate + MARGIN, behind = want - present - owed, n;
       if (behind > AHEAD) owed = Math.min(behind, CATCH); else owed += dt * rate * (1 + Math.max(-0.15, Math.min(0.15, behind * 0.05)));
@@ -92,7 +100,7 @@
       return true;
     };
     net.held = function () { return last.slice(); };
-    net.away = function (is) { o.send({ a: is ? 1 : 0 }); };
+    net.away = function (is) { gone = is ? 1 : 0; o.send({ a: gone }); };
     // How far through the next tick we are, for drawing between the two
     net.part = function () { return Math.max(0, Math.min(1, owed)); };
     // Whether what's being run happened before we arrived
@@ -108,7 +116,7 @@
   // The clock. o: { seats, rate, send: function (seat, message) {} }. Messages from a seat come in by `message`, and `join`
   // and `leave` say who is there. It closes ticks as `frame(seconds)` is called, once `start()` has been
   create.clock = function (o) {
-    var rate = o.rate || 30, n = 0, owed = 0, on = false, log = [], here = [], hidden = [], driving = [], heard = [], time = 0, came = [], went = [], queue = [], hashes = {};
+    var rate = o.rate || 30, n = 0, owed = 0, on = false, log = [], here = [], latest = [], hidden = [], driving = [], heard = [], time = 0, came = [], went = [], queue = [], hashes = {};
     function everyone(m) { for (var i = 0; i < o.seats; i++) if (here[i]) o.send(i, m); }
     function close() {
       var m = { n: n }, c = {}, keep = [];
@@ -129,13 +137,15 @@
       tick: function () { return n; },
       here: function () { return here.filter(Boolean).length; },
       // A seat taken again, after a reload or by someone new, hears the whole game so far
-      join: function (seat) { if (seat < 0 || seat >= o.seats) return; if (driving[seat]) { driving[seat] = false; went.push(seat); } here[seat] = true; hidden[seat] = false; heard[seat] = time; o.send(seat, { w: { n: n, log: log.slice() } }); settle(seat); },
+      join: function (seat) { if (seat < 0 || seat >= o.seats) return; if (driving[seat]) { driving[seat] = false; went.push(seat); } here[seat] = true; latest[seat] = 0; hidden[seat] = false; heard[seat] = time; o.send(seat, { w: { n: n, log: log.slice() } }); settle(seat); },
       leave: function (seat) { here[seat] = false; settle(seat); },
       message: function (seat, m) {
         if (!here[seat] || !m) return;
         heard[seat] = time; if (m.a !== undefined) hidden[seat] = !!m.a; settle(seat);
         if (m.p !== undefined) o.send(seat, { p: m.p });
-        else if (m.i !== undefined && queue.length < 600) queue.push({ seat: seat, i: m.i | 0, t: Math.min(m.t | 0, n + AHEAD) }); // Late ones count from the next tick
+        else if (m.r !== undefined) { for (var j = Math.max(0, m.r | 0), end = Math.min(n, j + AGAIN); j < end; j++) o.send(seat, log[j]); }
+        // Late ones count from the next tick. One older than the last is a copy that took the long way
+        else if (m.i !== undefined && (m.t | 0) >= latest[seat] && queue.length < 600) { latest[seat] = m.t | 0; queue.push({ seat: seat, i: m.i | 0, t: Math.min(m.t | 0, n + AHEAD) }); }
         else if (m.h) { var k = m.h[0] | 0, first = hashes[k]; if (first === undefined) hashes[k] = m.h[1]; else if (first !== m.h[1]) everyone({ d: k }); delete hashes[k - CHECK * 20]; }
       },
       frame: function (dt) { if (!on) return; time += dt; for (var s = 0; s < o.seats; s++) if (here[s]) settle(s); owed = Math.min(owed + dt * rate, rate * 2); while (owed >= 1) { owed -= 1; close(); } }
