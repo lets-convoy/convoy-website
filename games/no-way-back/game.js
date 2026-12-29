@@ -687,7 +687,7 @@
   function play(dt) { owed += dt; while (owed >= SIM.STEP) { owed -= SIM.STEP; step(); s.events.length = 0; } if (s.time > 45 || s.over) { var i = at; demo(i); } D.tick(s, dt, still.matches); }
   // `quick` is for tests that jump ahead and don't look on the way: no dust or tracks, and the dials wait until the end
   function advance(dt, quick) {
-    if (net) { if (holding()) shout('Get ready', 0.2); drive(); line.frame(dt); } // The clock says how many steps are due
+    if (net) { if (holding()) shout('Get ready', 0.2); else if (line.stalled()) shout(line.stalled(), 0.2); drive(); line.frame(dt); } // The clock says how many steps are due
     else { owed += dt; drive(); var n = 0; while (owed >= SIM.STEP && n++ < 60) { owed -= SIM.STEP; step(); if (film && !s.link) film.step(); trace(); react(); } if (n >= 60) owed = 0; }
     if (!quick) { D.tick(s, dt, still.matches); dials(); } tell(dt); teach(); watch(dt);
     hear(dt);

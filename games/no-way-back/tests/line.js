@@ -30,10 +30,11 @@ async function race(server, what) {
   const g = game(server), host = g.add(0), who = [true, true, true, false, false]; g.add(1); g.add(2);
   host.line.start(who); host.build(who.slice()); host.line.next(0);
   // On the server the clock keeps real time, so this does too
-  const dt = server ? 1 / 60 : 1 / 30; let t = 0, late = null, gone = false, back = false, hid = false, saw = null, restarted = 0;
+  const dt = server ? 1 / 60 : 1 / 30; let t = 0, late = null, gone = false, back = false, hid = false, saw = null, restarted = 0, said = '';
   while (t < 300 && !g.devices.every(d => !d || d.over)) {
     g.deliver(); g.devices.forEach(d => { if (!d) return; d.line.wire(dt); if (d.line.on() && d.s) d.line.frame(dt); });
     t += dt; if (server) await wait(dt * 1000);
+    if (restarted && g.devices[1] && g.devices[1].line.stalled()) said = g.devices[1].line.stalled();
     // RESTART='command' restarts the play server in the middle of the race, which should wait and carry on
     if (server && RESTART && t > 60 && !restarted) { restarted = g.devices[0].line.stats().closed; require('child_process').execSync(RESTART, { stdio: 'ignore' }); }
     // The host looks away, and everyone else sees the computer take their truck
@@ -48,6 +49,7 @@ async function race(server, what) {
   for (let i = 0; i < 90; i++) { g.deliver(); g.devices.forEach(d => { d.line.wire(dt); d.line.frame(dt); }); if (server) await wait(dt * 1000); }
   check(saw && !saw[0], 'the computer drives for a host who looks away: ' + JSON.stringify(saw));
   if (server && RESTART) check(restarted > 0 && g.devices.every(d => d.line.stats().where === 'server' && d.line.stats().closed > restarted + 300), 'the race carries on through a server restart, from tick ' + restarted);
+  if (server && RESTART) check(said === 'Waiting for the server', 'and says why it’s waiting: ' + said);
   const result = d => JSON.stringify([d.s.order, d.s.trucks.map(x => [x.home && +x.home.toFixed(4), !!x.out])]), all = g.devices.map(result);
   check(g.devices.every(d => d.over), what + ': the race ends for all ' + g.devices.length + ' after ' + t.toFixed(0) + ' s');
   check(new Set(all).size === 1, 'and they agree how it went: ' + all[0] + (new Set(all).size > 1 ? '\n' + all.join('\n') : ''));

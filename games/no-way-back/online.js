@@ -18,7 +18,7 @@ window.HOT_ONLINE = function (o) {
   var CREW = window.HOT_CREW, num = CREW.num, int = CREW.int, TICK = CREW.TICK;
   var EVERY = 0.5, READY = 8, GIVE_UP = 4, DOWN = 30; // seconds between the host's word on the race, waiting for slow devices, for the server at the start, and for it to come back
   var on = false, run = null, you = 0, done = null, part = -1, name = '', keys = [], key = '', people = [], where = 'host';
-  var net = null, socket = null, fast = null, clock = null, waited = 0, since = 0, lost = 0, down = 0, say = 0, off = [], shown = {}, ran = 0, ticked = 0, start = null, final = null, from = null, hands = [], hidden = false;
+  var net = null, socket = null, fast = null, clock = null, waited = 0, since = 0, lost = 0, down = 0, reached = 0, still = 0, say = 0, off = [], shown = {}, ran = 0, ticked = 0, start = null, final = null, from = null, hands = [], hidden = false;
   var queue = [], room = o.room;
 
   function random() { return Math.random().toString(36).slice(2, 10); }
@@ -99,6 +99,8 @@ window.HOT_ONLINE = function (o) {
     person: function (n) { return net && net.closed() ? o.sim().trucks[n].driver >= 0 : !!people[n]; },
     // At the start line until everyone is there
     waiting: function () { return on && !!net && !net.closed(); },
+    // What to tell the player when no steps have come for a moment, or nothing
+    stalled: function () { return on && reached && !final && still > 1.2 ? 'Waiting for the ' + (where === 'server' ? 'server' : 'host') : ''; },
     // How far through the next tick we are, for drawing
     between: function () { return net ? net.part() : 0; },
     stats: function () { return net && { closed: net.closed(), tick: net.tick(), rewinds: net.rewinds, apart: net.apart, where: where, trip: net.trip() }; },
@@ -143,7 +145,8 @@ window.HOT_ONLINE = function (o) {
       if (!on || !net) return;
       net.frame(dt);
       var sim = o.sim(); sim.trucks.forEach(function (t, n) { var is = t.driver >= 0; if (is !== hands[n]) { hands[n] = is; o.hand(n, is, net.old(net.closed())); } });
-      var k = net.closed(), was = net.saved(k); if (!final && k && was && was.w[1]) { final = was; o.over(); }
+      var k = net.closed(), was = net.saved(k); still = k === reached ? still + dt : 0; reached = k;
+      if (!final && k && was && was.w[1]) { final = was; o.over(); }
     },
     // Every frame, whether the race is on or not
     wire: function (dt) {
