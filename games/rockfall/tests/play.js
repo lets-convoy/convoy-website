@@ -136,7 +136,15 @@ const SIZES = [['computer', 1280, 720], ['tablet', 1024, 768, true], ['tablet up
   await roll(); check(await used() === 3, 'daily: after three it is all practice');
   await p.click('#leave'); await p.click('#maps [data-map=ophir]'); check(await picked() === 'none', 'daily: the passes have no choice to make');
   // A whole pack, in order: the flyover afterwards, on to the next mountain, then the total
-  await p.goto(url); await p.waitForTimeout(300); await p.click('#pack-on');
+  await p.goto(url); await p.waitForTimeout(300);
+  const missing = [];
+  for (let k = 0, all = await p.evaluate(() => ROCKFALL_PACKS.map(q => q.maps)); k < all.length; k++) {
+    const shown = await p.$$eval('#maps button:not([hidden]):not([data-map=daily])', list => list.map(q => q.dataset.map));
+    if (String(shown) !== String(all[k])) missing.push(all[k].join(' '));
+    await p.click('#pack-on');
+  }
+  check(!missing.length, 'every pack offers each of its mountains' + (missing.length ? ': not ' + missing.join(', ') : ''));
+  await p.click('#pack-on');
   for (let n = 1; n <= 3; n++) {
     await p.click('#again'); await p.evaluate(() => { ROCKFALL_GAME.step(0); while (ROCKFALL_GAME.state === 'playing') { ROCKFALL_GAME.act(); ROCKFALL_GAME.step(60 * 60); } }); await p.waitForTimeout(600);
     check(await p.evaluate(() => ROCKFALL_GAME.state === 'recap' && document.querySelectorAll('.mark.missed, .mark.some, .mark.all').length >= 6), 'area ' + n + ': a flyover shows what was hit');
