@@ -13,7 +13,7 @@
   var last = 0, owed = 0, clock = 0, shownAt = 0, puffs = [], pops = [], tracks = [], bannerFor = 0, shake = 0;
   var keys = {}, stick = { x: 0, y: 0, id: null }, pressed = { jump: false, grab: false };
   var build = null, heat = null, onNext = null;
-  var NET = window.CONVOY_NET({ game: 'powder-day', name: 'Powder Day', version: 2, most: 4 }), net = null; // Set while playing on separate devices.
+  var NET = window.CONVOY_NET({ game: 'powder-day', name: 'Powder Day', version: 3, most: 4 }), net = null; // Set while playing on separate devices.
 
   // Also kept here, for browsers that block saving.
   var kept = {};
@@ -36,7 +36,8 @@
     v.w = W; v.h = H;
   }
   function skyHeight() { return Math.max(46, Math.min(120, H * 0.13)); }
-  function skiView() { v.k = Math.min(34, W / 20, H / 29); v.top = H * 0.4; }
+  // A skier rides higher up the screen the faster they go, so there's time to see what's coming.
+  function skiView() { v.k = Math.min(34, W / 20, H / 33); v.top = H * 0.4; }
   function buildView() {
     var foot = $('builder').hidden ? 0 : $('builder').offsetHeight, room = H - foot;
     v.k = Math.max(6, Math.min(24, (W - 30) / 33, room / 26)); v.top = room / 2; v.h = H;
@@ -54,6 +55,7 @@
     $('volume').hidden = !paused; $('next').hidden = !!(extras && extras.waits); $('online').hidden = !(extras && extras.online);
     onNext = then; shownAt = performance.now();
     panel.classList.toggle('over', !!(extras && extras.share));
+    panel.classList.remove('scores');
     panel.hidden = false; panel.scrollTop = 0; $('banner').hidden = true; $('combo').hidden = true;
     ($('next').hidden ? $('quit') : $('next')).focus({ preventScroll: true });
   }
@@ -87,7 +89,7 @@
     state = 'menu'; paused = ''; match = null; build = null; heat = null; SOUND.skis(0);
     $('hud').hidden = $('builder').hidden = $('touch').hidden = true;
     demo();
-    show('Powder Day', 'Build a ski run, then race the others down everyone’s.', 'Start', start, { online: true });
+    show('Powder Day', 'Build a ski run to trip up your friends, then race down everyone’s.', 'Start', start, { online: true });
     var rows = function (focus) {
       $('body').innerHTML = '';
       seats.forEach(function (seat, i) {
@@ -137,7 +139,7 @@
     round();
   }
   function rounds(people, all) { return people > 3 ? 1 : people > 2 || all > 3 ? 2 : 3; }
-  function round() { match.courses = []; match.course = 0; builder(0); }
+  function round() { match.courses = []; match.course = 0; match.sheet = []; match.whole = match.whole || []; builder(0); }
 
   // ---------- Building ----------
 
@@ -247,6 +249,24 @@
     turn();
   }
   function skier(i) { return new BOTS.Skier(STYLES[i], 'normal', match.seed + match.round * 17 + i * 5 + match.course); }
+  // How each fall in SIM.FALLS reads when it happens to someone else.
+  var FELL = ['hugged a tree', 'met a rock', 'clipped a rail', 'hit a rail straight on', 'landed sideways', 'landed on their head', 'never let go of their skis'];
+  // Who fell for what on a mountain, for whoever built it.
+  function fallen(results, owner) {
+    var said = [], more = 0;
+    results.forEach(function (r) {
+      if (r.id === owner || !r.crashes) return;
+      var times = [], bits = [];
+      (r.hits || []).forEach(function (h) { if (FELL[h]) times[h] = (times[h] || 0) + 1; });
+      times.forEach(function (n, h) {
+        if (said.length + bits.length >= 4) more += n;
+        else bits.push(FELL[h] + (n > 2 ? ' ' + n + ' times' : n > 1 ? ' twice' : ''));
+      });
+      if (bits.length) said.push(who(r.id) + ' ' + bits.join(' and ') + '.');
+    });
+    if (more) said.push('And ' + more + ' more.');
+    return said.join(' ');
+  }
   function mountain(owner) { return who(owner) === 'You' ? 'Your mountain' : name(owner) + '’s mountain'; }
   function startHeat(course, ids) {
     heat = { run: new SIM.Run(course, ids), me: ids[0], bots: {}, others: {}, count: 2.4, ended: 0, trace: {}, tick: 0 };
@@ -275,7 +295,7 @@
     net: NET, box: $('lobby-ready'), go: $('next'), seat: function (id) { return net ? seatOf(id) : -1; }, name: function (i) { return D.LOOKS[net.seats[i].look].name; },
     can: function () { return !!net && net.seats.filter(function (s) { return s.role !== 'off'; }).length > 1; }, changed: function () { if (net && net.last && state === 'lobby') lobby(net.last); }
   });
-  var BUILD_LIMIT = BUILD_TIME + 8, SKI_LIMIT = 3 + SIM.LIMIT + 8, LOOK_TIME = 20, COUNT = 2.4, QUICKEST = 14;
+  var BUILD_LIMIT = BUILD_TIME + 8, SKI_LIMIT = 3 + SIM.LIMIT + 8, LOOK_TIME = 45, COUNT = 2.4, QUICKEST = 14;
   var ADDRESS = 'Players can see each other’s internet address.';
   var WHY = {
     service: 'Couldn’t reach the service that connects players. Check your connection and try again.',
@@ -290,6 +310,19 @@
   // Whatever arrives is checked: anything that isn't a number in range counts as the least.
   function num(x, a, b) { x = +x; return x >= a && x <= b ? x : a; }
   function whole(x, a, b) { return Math.round(num(x, a, b)); }
+  function falls(list) { return (Array.isArray(list) ? list.slice(0, 60) : []).map(function (h) { return whole(h, 0, SIM.FALLS.length - 1); }); }
+  // Trick names are shown on screen, so only plain words get through.
+  function tricked(list) {
+    return (Array.isArray(list) ? list.slice(0, 40) : []).filter(function (t) { return Array.isArray(t) && typeof t[0] === 'string' && /^[A-Za-z0-9 ]{1,40}$/.test(t[0]); }).map(function (t) { return [t[0], whole(t[1], 1, 999), whole(t[2], 0, 1e5)]; });
+  }
+  // One skier's line on a score screen, as it arrives from the host.
+  function cleanRow(r) {
+    r = r || {};
+    var out = { id: whole(r.id, 0, match.players.length - 1), time: num(r.time, 0, 1e4), hits: falls(r.hits), did: tricked(r.did) };
+    ['pace', 'speed', 'style', 'place', 'lost', 'trap', 'total', 'dropped'].forEach(function (k) { out[k] = whole(r[k], 0, 1e7); });
+    out.crashes = whole(r.crashes, 0, 999);
+    return out;
+  }
   function person(role) { return role === 'host' || role === 'friend'; }
   function fullScreen() { if (touch.matches && root.requestFullscreen && !document.fullscreenElement) try { root.requestFullscreen().catch(function () {}); } catch (e) {} }
   function button(words, name, press) { var b = document.createElement('button'); b.type = 'button'; b.className = name; b.textContent = words; b.onclick = press; return b; }
@@ -432,14 +465,14 @@
     var list = net.seats.map(function (s, i) { return { seat: i, look: s.look, cpu: s.role === 'computer', id: s.id, points: 0, tricks: 0, crashes: 0, sits: false, off: s.role === 'off' }; }).filter(function (p) { return !p.off; });
     if (list.length < 2) { $('note').textContent = 'Add at least one more skier.'; return; }
     var people = list.filter(function (p) { return !p.cpu; }).length;
-    net.game = { id: Math.floor(Math.random() * 1e9), players: list, round: 1, rounds: rounds(people, list.length), seed: Math.floor(Math.random() * 1e9), ph: '', n: 0, t: 0 };
+    net.game = { id: Math.floor(Math.random() * 1e9), players: list, round: 1, rounds: rounds(people, list.length), seed: Math.floor(Math.random() * 1e9), ph: '', n: 0, t: 0, whole: [] };
     hostBuild();
   }
   function phase(ph) { var g = net.game; g.ph = ph; g.n = ++net.count; g.t = 0; }
   function builderRandom(seed, round, i) { return BOTS.seeded(seed + round * 101 + i); }
   function hostBuild() {
     var g = net.game;
-    phase('build'); g.courses = [];
+    phase('build'); g.courses = []; g.sheet = [];
     g.players.forEach(function (p, i) { if (p.cpu) g.courses[i] = { pieces: checked([], builderRandom(g.seed, g.round, i)) }; });
     push();
   }
@@ -481,7 +514,7 @@
       run.step(inputs); run.events.length = 0;
       if (++tick % 4 === 0) run.skiers.forEach(function (s) { g.traces[s.id].push(snapshot(s)); });
     }
-    run.skiers.forEach(function (s) { g.fins[s.id] = { y: s.y, time: s.time, fast: s.fast, style: s.style, crashes: s.crashes, tricks: tricksOf(s) }; g.botsDone = Math.max(g.botsDone, COUNT + s.time + 1.5); });
+    run.skiers.forEach(function (s) { g.fins[s.id] = { y: s.y, time: s.time, fast: s.fast, style: s.style, crashes: s.crashes, hits: s.hits, did: SIM.did(s.log), dropped: s.dropped, tricks: tricksOf(s) }; g.botsDone = Math.max(g.botsDone, COUNT + s.time + 1.5); });
   }
   function snapshot(s) { return [s.x, s.y, s.z, s.a + s.spin, s.flip, s.down > 0 ? s.down : 0, s.done ? 1 : 0].map(function (v) { return Math.round(v * 100) / 100; }); }
   // A person's run, as their device reports it. Nothing that couldn't have happened counts.
@@ -490,16 +523,17 @@
     if (!g || g.ph !== 'ski' || g.fins[i] || g.players[i].cpu || g.players[i].sits) return;
     var time = num(r.time, 0, SIM.LIMIT), y = num(r.y, 0, SIM.LENGTH);
     if (y >= SIM.LENGTH && !(time >= QUICKEST && time <= g.t + 1)) y = 0;
-    g.fins[i] = { y: y, time: time, fast: num(r.fast, 0, time * SIM.SCORE.fast + 1), style: whole(r.style, 0, 8000), crashes: whole(r.crashes, 0, 60), tricks: whole(r.tricks, 0, 40) };
+    g.fins[i] = { y: y, time: time, fast: num(r.fast, 0, time * SIM.SCORE.fast + 1), style: whole(r.style, 0, 8000), crashes: whole(r.crashes, 0, 60), hits: falls(r.hits), did: tricked(r.did), dropped: whole(r.dropped, 0, 1e5), tricks: whole(r.tricks, 0, 40) };
     push();
   }
   function hostResults() {
     var g = net.game, list = g.players.map(function (p, i) {
       var f = g.fins[i] || { y: g.pos[i] ? g.pos[i][1] : 0, time: SIM.LIMIT, fast: 0, style: 0, crashes: 0, tricks: 0 };
       p.crashes += f.crashes; p.tricks += f.tricks; p.sits = false;
-      return SIM.result({ id: i, y: f.y, time: f.time, fast: f.fast, style: f.style, crashes: f.crashes }, g.courses[g.c].par);
+      return SIM.result({ id: i, y: f.y, time: f.time, fast: f.fast, style: f.style, crashes: f.crashes, hits: f.hits, did: f.did, dropped: f.dropped }, g.courses[g.c].par);
     });
     g.got = score(g.players, g.c, list);
+    addUp(g.sheet, g.c, g.got); addUp(g.whole, g.c, g.got);
     phase('course'); push();
   }
   function hostNext() {
@@ -523,6 +557,8 @@
     if (g.ph === 'build') m.built = g.players.map(function (p, i) { return !!g.courses[i]; });
     if (g.ph === 'ski') { m.course = g.courses[g.c]; m.done = g.players.map(function (p, i) { return p.cpu || p.sits ? g.t >= g.botsDone : !!g.fins[i]; }); }
     if (g.ph === 'course') m.got = g.got;
+    if (g.ph === 'round') m.sheet = g.sheet;
+    if (g.ph === 'over') m.sheet = g.whole;
     return m;
   }
   function push() {
@@ -574,6 +610,7 @@
       if (!Number.isInteger(i) || !match.players[i] || i === heat.me) return;
       var to = { x: num(e[1], -20, 20), y: num(e[2], 0, SIM.LENGTH), z: num(e[3], 0, 40), h: num(e[4], -100, 100), flip: num(e[5], -100, 100), down: num(e[6], 0, 5), done: !!e[7] };
       var o = heat.others[i] || (heat.others[i] = { x: to.x, y: to.y });
+      if (to.down > 0 && o.down === 0 && state === 'ski' && match.course === match.me) banner(name(i) + ' went down on your mountain!', 1.8);
       o.to = to; o.z = to.z; o.h = to.h; o.flip = to.flip; o.down = to.down; o.done = to.done;
     });
   }
@@ -618,16 +655,16 @@
       startHeat(match.courses[c].course, [me]); heat.online = true; heat.at = performance.now(); dropIn();
       banner(mountain(c), 2.4);
     } else if (m.ph === 'course') {
-      var got = m.got || {}, list = (Array.isArray(got.results) ? got.results.slice(0, 5) : []).map(function (r) {
-        r = r || {};
-        return { id: whole(r.id, 0, match.players.length - 1), time: num(r.time, 0, SIM.LIMIT), pace: whole(r.pace, 0, 1e5), speed: whole(r.speed, 0, 1e5), style: whole(r.style, 0, 1e5), place: whole(r.place, 0, 1e4), crashes: whole(r.crashes, 0, 99), total: whole(r.total, 0, 1e5) };
-      });
+      var got = m.got || {}, list = (Array.isArray(got.results) ? got.results.slice(0, 5) : []).map(cleanRow);
       list.forEach(function (r) { if (r.id === me) match.best = Math.max(match.best, r.total); });
       heat = null; match.course = whole(m.c, 0, match.players.length - 1);
       if (!match.courses[match.course]) match.courses[match.course] = { course: { pieces: [] }, owner: match.course, tracks: {} };
       showCourse(match.course, { results: list, crashes: whole(got.crashes, 0, 999), pay: whole(got.pay, 0, 1e5) }, hostNext, { quit: true, waits: guest });
-    } else if (m.ph === 'round') showRound(false, hostNext, { quit: true, waits: guest });
-    else if (m.ph === 'over') showRound(true, hostAgain, { share: true, quit: true, waits: guest });
+    } else if (m.ph === 'round' || m.ph === 'over') {
+      var sheet = (Array.isArray(m.sheet) ? m.sheet.slice(0, 5) : []).map(cleanRow);
+      if (m.ph === 'round') { match.sheet = sheet; showRound(false, hostNext, { quit: true, waits: guest }); }
+      else { match.whole = sheet; showRound(true, hostAgain, { share: true, quit: true, waits: guest }); }
+    }
   }
   // What changes while a screen is up: who is still being waited for, and how long is left.
   function update(m) {
@@ -698,7 +735,7 @@
   function sendFinish(s) {
     if (heat.sent) return;
     heat.sent = true;
-    var r = { time: s.time, y: s.y, fast: s.fast, style: s.style, crashes: s.crashes, tricks: tricksOf(s) };
+    var r = { time: s.time, y: s.y, fast: s.fast, style: s.style, crashes: s.crashes, hits: s.hits, did: SIM.did(s.log), dropped: s.dropped, tricks: tricksOf(s) };
     if (net.host) { hostFinish(0, r); return; }
     net.pending = { t: 'fin', n: net.n, r: r }; NET.send(net.pending);
   }
@@ -807,7 +844,7 @@
       else return;
       e.preventDefault(); return;
     }
-    if ((c === 'Space' || c === 'Enter') && !panel.hidden && !/BUTTON|^A$/.test(document.activeElement.tagName)) { e.preventDefault(); if (!e.repeat) next(); }
+    if ((c === 'Space' || c === 'Enter') && !panel.hidden && !/BUTTON|SUMMARY|^A$/.test(document.activeElement.tagName)) { e.preventDefault(); if (!e.repeat) next(); }
   });
   document.addEventListener('keyup', function (e) {
     delete keys[e.code];
@@ -842,7 +879,7 @@
     choices: function () {
       if (state === 'ski' && !paused) return null;
       if (state === 'build' && !paused) return null;
-      return [].filter.call(panel.querySelectorAll('button, a'), function (el) { return el.offsetParent && !el.disabled; });
+      return [].filter.call(panel.querySelectorAll('button, a, summary'), function (el) { return el.offsetParent && !el.disabled; });
     },
     first: function () { return $('next'); },
     press: function (i) {
@@ -873,7 +910,8 @@
     else if (e.type === 'land') { if (mine) SOUND.land(); for (var i = 0; i < 6; i++) puff(s.x, s.y, 0.5); }
     else if (e.type === 'trick') { if (mine) { SOUND.trick(e.mult); pop(s.x, s.y, e.name + ' +' + e.points, '#A9672F'); } }
     else if (e.type === 'bank') { if (mine) { SOUND.bank(); pop(s.x, s.y - 2, 'Banked ' + e.points, '#22333F'); } }
-    else if (e.type === 'crash') { for (i = 0; i < 12; i++) puff(s.x, s.y, 1); if (mine) { SOUND.crash(); shake = 1; banner(e.why, 1.4); if (navigator.vibrate && touch.matches) navigator.vibrate(60); } }
+    else if (e.type === 'crash') { for (i = 0; i < 12; i++) puff(s.x, s.y, 1); if (mine) { SOUND.crash(); shake = 1; banner(e.why, 1.4); if (navigator.vibrate && touch.matches) navigator.vibrate(60); }
+      else if (match.course === heat.me) banner(name(e.who) + ' ' + FELL[s.hits[s.hits.length - 1]] + ' on your mountain!', 1.8); }
     else if (e.type === 'finish' && mine) { banner('Down in ' + s.time.toFixed(1) + ' seconds', 2); SOUND.bank(); }
   }
 
@@ -884,6 +922,8 @@
     var room = Math.max(0, 18 - W / 2 / v.k), x = Math.max(-room, Math.min(room, f.x));
     v.camX += (x - v.camX) * (snap || 0.12);
     v.camY = f.y;
+    var pace = Math.max(0, Math.min(1, ((f.speed || (f.to ? 16 : 0)) - 12) / 9));
+    v.top += (H * (0.4 - 0.1 * pace) - v.top) * (snap || 0.04);
   }
 
   function step(dt) {
@@ -939,8 +979,28 @@
     players[owner].points += crashes * SIM.SCORE.trap;
     return { results: results, crashes: crashes, pay: crashes * SIM.SCORE.trap };
   }
+  // Adds one run's scores, and what its builder won, to a sheet with a line for each skier.
+  function addUp(sheet, owner, got) {
+    function line(id) {
+      var l = sheet.filter(function (o) { return o.id === id; })[0];
+      if (!l) { l = { id: id, time: 0, pace: 0, speed: 0, style: 0, place: 0, lost: 0, crashes: 0, trap: 0, total: 0, dropped: 0, did: [], hits: [] }; sheet.push(l); }
+      return l;
+    }
+    got.results.forEach(function (r) {
+      var l = line(r.id);
+      ['time', 'pace', 'speed', 'style', 'place', 'lost', 'crashes', 'total', 'dropped'].forEach(function (k) { l[k] += r[k] || 0; });
+      l.hits = l.hits.concat(r.hits || []);
+      (r.did || []).forEach(function (t) {
+        var same = l.did.filter(function (o) { return o[0] === t[0]; })[0];
+        if (same) { same[1] += t[1]; same[2] += t[2]; } else l.did.push(t.slice());
+      });
+      l.did.sort(function (a, b) { return b[2] - a[2]; });
+    });
+    var builder = line(owner); builder.trap += got.pay; builder.total += got.pay;
+  }
   function courseResults() {
     var owner = match.courses[match.course].owner, got = score(match.players, owner, match.courses[match.course].results);
+    addUp(match.sheet, owner, got); addUp(match.whole, owner, got);
     got.results.forEach(function (r) { if (!match.players[r.id].cpu) match.best = Math.max(match.best, r.total); });
     var more = match.course + 1 < match.players.length;
     showCourse(owner, got, function () { if (more) ski(match.course + 1); else roundResults(); });
@@ -948,15 +1008,99 @@
   function showCourse(owner, got, then, extras) {
     state = 'results'; $('hud').hidden = $('touch').hidden = true;
     show(mountain(owner), '', 'Next', then, extras);
-    got.results.forEach(function (r) {
-      var bits = [r.time.toFixed(1) + ' s +' + r.pace];
-      if (r.style) bits.push('tricks +' + r.style);
-      if (r.speed) bits.push('speed +' + r.speed);
-      if (r.place) bits.push('order +' + r.place);
-      if (r.crashes) bits.push(r.crashes + (r.crashes > 1 ? ' crashes' : ' crash') + ' −' + r.crashes * SIM.SCORE.crash);
-      row(match.players[r.id].look, who(r.id), bits.join(', '), points(r.total));
+    var sheet = [];
+    addUp(sheet, owner, got);
+    breakdown(sheet, { owner: owner, pay: got.pay, said: got.crashes ? fallen(got.results, owner) : 'The others got down ' + (who(owner) === 'You' ? 'your' : name(owner) + '’s') + ' run clean.' });
+  }
+
+  // ---------- Why everyone got what they got ----------
+
+  var KINDS = [
+    { key: 'pace', name: 'Time', why: 'for time' }, { key: 'speed', name: 'Speed', why: 'for speed' },
+    { key: 'style', name: 'Tricks', why: 'for tricks' }, { key: 'place', name: 'Order', why: 'for finishing order' },
+    { key: 'lost', name: 'Crashes', why: 'lost to crashes', minus: true }, { key: 'trap', name: 'Traps', why: 'for traps' }
+  ];
+  function el(tag, words, name) { var e = document.createElement(tag); if (words !== undefined) e.textContent = words; if (name) e.className = name; return e; }
+  function worth(line, kind) { return kind.minus ? -line[kind.key] : line[kind.key]; }
+  // One sentence on what made the difference between two skiers.
+  function difference(a, b) {
+    var gaps = KINDS.map(function (k) { return { k: k, by: worth(a, k) - worth(b, k) }; }).filter(function (g) { return g.by; }).sort(function (x, y) { return y.by - x.by; });
+    var won = gaps.filter(function (g) { return g.by > 0; }).slice(0, 2), lost = gaps.filter(function (g) { return g.by < 0; }).pop();
+    var bit = function (g) {
+      var n = Math.abs(g.by).toLocaleString();
+      if (g.k.minus) return n + (g.by > 0 ? ' fewer' : ' more') + ' lost to crashes';
+      return n + ' more ' + g.k.why;
+    };
+    if (a.total === b.total) return who(a.id) + ' and ' + who(b.id).replace('You', 'you') + ' tied.';
+    var by = a.total - b.total, words = who(a.id) + ' beat ' + who(b.id).replace('You', 'you') + ' by ' + by.toLocaleString() + ': ' + won.map(bit).join(' and ') + '.';
+    if (lost) words += ' ' + who(b.id) + ' got ' + Math.abs(lost.by).toLocaleString() + (lost.k.minus ? ' less taken off for crashes.' : ' more ' + lost.k.why + '.');
+    return words;
+  }
+  function rules() {
+    var s = SIM.SCORE, n = function (x) { return x.toLocaleString(); };
+    return [
+      'Time: ' + n(s.pace) + ' for matching the computer’s best clean line, more if you’re quicker, less if you’re slower. Nothing if you don’t get down.',
+      'Speed: ' + s.fast + ' for each second above 40 mph. Tuck to get there.',
+      'Tricks: each one in a row multiplies the combo, up to ' + s.maxMult + '×. It counts after ' + s.hold + ' seconds on your feet, and a crash throws it away. Repeating a trick is worth half.',
+      'Order: ' + s.place.join(', ') + ' from first down to fourth.',
+      'Crashes: ' + s.crash + ' off each.',
+      'Traps: ' + s.trap + ' to the builder each time someone else crashes on their run.'
+    ];
+  }
+  // A table with a column for each skier and a row for each way to score. opts: { owner, pay, said, sofar }
+  function breakdown(sheet, opts) {
+    sheet = sheet.slice().sort(function (a, b) { return b.total - a.total; });
+    panel.classList.add('scores');
+    var table = el('table', undefined, 'sheet'), head = el('tr');
+    head.appendChild(el('td'));
+    sheet.forEach(function (l) {
+      var th = el('th'), c = document.createElement('canvas'); c.width = c.height = 96; D.portrait(c, match.players[l.id].look);
+      th.appendChild(c); th.appendChild(el('span', who(l.id))); head.appendChild(th);
     });
-    row(match.players[owner].look, who(owner) + ' built it', got.crashes ? 'The others crashed ' + (got.crashes > 1 ? got.crashes + ' times.' : 'once.') : 'The others got down clean.', points(got.pay));
+    table.appendChild(head);
+    function row(label, cell, name) {
+      var tr = el('tr', undefined, name); tr.appendChild(el('th', label));
+      sheet.forEach(function (l) { var td = el('td'); cell(td, l); tr.appendChild(td); });
+      table.appendChild(tr);
+    }
+    // Totals first, so who's ahead shows without scrolling. Why is underneath.
+    row(opts.sofar ? 'Round' : 'Total', function (td, l) { td.appendChild(el('span', l.total.toLocaleString(), 'points')); }, 'total');
+    if (opts.sofar) row('Game', function (td, l) { td.textContent = match.players[l.id].points.toLocaleString(); }, 'total');
+    KINDS.forEach(function (k) {
+      if (!sheet.some(function (l) { return l[k.key]; }) && (k.key === 'trap' || k.key === 'place')) return;
+      var best = Math.max.apply(null, sheet.map(function (l) { return worth(l, k); }));
+      row(k.name, function (td, l) {
+        var v = worth(l, k);
+        td.textContent = (v < 0 ? '−' : '') + Math.abs(v).toLocaleString();
+        if (v > 0 && v === best && sheet.length > 1) td.className = 'best';
+        // The thing behind the number, where it isn't obvious.
+        var note = k.key === 'pace' && opts.owner !== undefined && l.time ? (l.pace ? l.time.toFixed(1) + ' s' : 'not down') : k.key === 'lost' && l.crashes ? l.crashes + '×' : k.key === 'trap' && l.id === opts.owner ? 'built it' : '';
+        if (note) td.appendChild(el('small', note));
+      });
+    });
+    var box = $('body');
+    box.appendChild(table);
+    if (sheet.length > 1) {
+      // With one person playing, compare the winner with them. Otherwise the top two.
+      var mine = sheet.filter(function (l) { return who(l.id) === 'You'; })[0];
+      var other = mine && mine !== sheet[0] ? mine : sheet[1];
+      box.appendChild(el('p', difference(sheet[0], other), 'why'));
+    }
+    if (opts.said) box.appendChild(el('p', opts.said, 'why'));
+    var more = el('details'); more.appendChild(el('summary', 'Who did what, and how points work'));
+    sheet.forEach(function (l) {
+      var bits = l.did.map(function (t) { return t[0] + (t[1] > 1 ? ' ×' + t[1] : '') + ' +' + t[2].toLocaleString(); });
+      var text = bits.length ? bits.join(', ') + '.' : 'No tricks landed.';
+      if (l.hits.length) {
+        var times = {};
+        l.hits.forEach(function (h) { if (FELL[h]) { var w = FELL[h].replace(/\btheir\b/, who(l.id) === 'You' ? 'your' : 'their'); times[w] = (times[w] || 0) + 1; } });
+        text += ' Crashes: ' + Object.keys(times).map(function (w) { return w + (times[w] > 1 ? ' ×' + times[w] : ''); }).join(', ') + '.';
+      }
+      if (l.dropped) text += ' A crash threw away a ' + l.dropped.toLocaleString() + ' combo.';
+      var p = el('p'); p.appendChild(el('b', who(l.id) + ': ')); p.appendChild(document.createTextNode(text)); more.appendChild(p);
+    });
+    rules().forEach(function (r) { more.appendChild(el('p', r, 'rule')); });
+    box.appendChild(more);
   }
   function ranked() { return match.players.map(function (p, i) { return i; }).sort(function (a, b) { return match.players[b].points - match.players[a].points; }); }
   function roundResults() {
@@ -970,7 +1114,7 @@
     var order = ranked(); state = over ? 'over' : 'results'; $('hud').hidden = $('touch').hidden = true;
     var top = order[0], title = over ? (who(top) === 'You' ? 'You win!' : name(top) + ' wins') : 'After round ' + match.round;
     show(title, over ? '' : match.rounds - match.round > 1 ? match.rounds - match.round + ' rounds to go.' : 'Last round next.', over ? 'Play again' : 'Next round', then, extras);
-    order.forEach(function (i, n) { row(match.players[i].look, (n + 1) + '. ' + who(i), '', points(match.players[i].points)); });
+    breakdown(over ? match.whole : match.sheet, { sofar: !over && match.round > 1 });
     if (!over) return;
     // Whose game this device counts: its own player online, otherwise the best placed person.
     var mine = match.online ? match.me : order.filter(function (i) { return !match.players[i].cpu; })[0];

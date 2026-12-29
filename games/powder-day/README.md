@@ -1,6 +1,6 @@
 # Powder Day
 
-Everyone builds a ski run from the same pieces, then everyone skis every run. Points for time, tricks, speed and finishing order, and for each crash your own run causes. 1 to 5 people, taking turns on one device or online with each on their own, with computer skiers in any other seats.
+A ski game in the spirit of SkiFree, made for friends. Instead of a mountain the computer makes, everyone builds a ski run from the same pieces to trip the others up, then everyone skis every run. Points for time, tricks, speed and finishing order, and for each crash your own run causes. 1 to 5 people, taking turns on one device or online with each on their own, with computer skiers in any other seats.
 
 Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browser. It loads the font, logo and controller support from `../../assets/`.
 
@@ -17,6 +17,9 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - **Rocks can be jumped, trees can't.**
 - Tricks build a combo that only counts once you've stayed up for three seconds.
 - A run always has a way through, and a jump's landing stays clear. `refuse` in `sim.js` decides.
+- Every score screen is a table of where the points came from, one column a skier, with a sentence on what made the difference. `breakdown` in `game.js`. A new way to score needs a row there and a line in `rules`.
+- Knocking someone over pays the builder, and the score screen says what got them. That's the point of building.
+- The faster you ski, the higher up the screen you ride, so you can see further.
 
 ## Playing online
 
