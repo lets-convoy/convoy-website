@@ -1,6 +1,6 @@
 // Makes a page's time run faster, so a test needn't sit through a whole race. docs: "Fast tests" in docs/shared-files.md
 //   await FAST.install(page)              before page.goto
-//   await FAST.hurry([page, other], 5)    five times as fast, on every page at the same moment. 1 goes back to normal
+//   await FAST.hurry([page, other], 5)    five times as fast, on every page at the same moment. Ten works too. 1 goes back to normal
 // performance.now, Date, timers and animation frames all follow it. Sound, CSS and the network don't, so check those at normal speed.
 'use strict';
 function clock() {
@@ -17,7 +17,20 @@ function clock() {
   function stop(n) { const o = timers.get(n); if (o) { clear(o.real); timers.delete(n); } else clear(n); }
   window.setTimeout = function (f, ms) { return timer(f, ms, [].slice.call(arguments, 2), false); }; window.setInterval = function (f, ms) { return timer(f, ms, [].slice.call(arguments, 2), true); };
   window.clearTimeout = window.clearInterval = stop;
-  performance.now = now; window.requestAnimationFrame = function (f) { return frame(function () { f(now()); }); };
+  performance.now = now;
+  // Games count at most a tenth of a second a frame, so very fast would be cut short. Instead, a long frame is handed over as
+  // several shorter ones, one after another: the game takes more steps, never longer ones
+  const queue = new Map(); let asked = false, shown = 0;
+  function flush() {
+    asked = false; const end = now(), gap = shown ? end - shown : 0, n = speed > 1 ? Math.min(2 * Math.ceil(speed), Math.max(1, Math.ceil(gap / 90))) : 1; shown = end;
+    let due = [];
+    for (let i = 1; i <= n; i++) {
+      due = [...queue.keys()];
+      due.forEach(function (k) { const f = queue.get(k); if (!f) return; queue.delete(k); try { f(end - gap * (n - i) / n); } catch (e) { set(function () { throw e; }); } });
+    }
+  }
+  window.requestAnimationFrame = function (f) { queue.set(++id, f); if (!asked) { asked = true; frame(flush); } return id; };
+  window.cancelAnimationFrame = function (k) { queue.delete(k); };
   window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(wall + now()); } static now() { return Math.floor(wall + now()); } };
   window.hurry = function (k, at) { now(); next = { speed: k, at: at - wall }; set(now, Math.max(0, at - wall - real()) + 1); };
 }

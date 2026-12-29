@@ -72,7 +72,7 @@ const SHARED = [[/^3d\/(road|drive)\.js$/, ['rules', 'land', 'screens']], [/^3d\
   [/^stats\.js$/, ['stats']], [/^music(\.js|\.css|\/)/, ['music']], [/^sounds\.js$/, ['sound']], [/^pad\.js$/, ['pad']], [/^travel\./, ['travel']], [/^offline\.js$/, ['offline']], [/^(talk|party)\./, ['talk']]];
 
 // ---------- The tests there are ----------
-const HELPERS = /(^|\/)(all|run|pick|pick-check|fast|pretend|load|picture|speed|moved|race|.*-lib)\.js$|trail-crew\/(long\/)?tests\/bot\.js$|(supply-line|winch-out)\/tests\/bot?s?\.js$|trail-boss\/tools\/study\.js$|trail-boss\/tools\/make\.js$/;
+const HELPERS = /(^|\/)(all|run|pick|pick-check|gpu|fast|pretend|load|picture|speed|moved|race|.*-lib)\.js$|trail-crew\/(long\/)?tests\/bot\.js$|(supply-line|winch-out)\/tests\/bot?s?\.js$|trail-boss\/tools\/study\.js$|trail-boss\/tools\/make\.js$/;
 // Does the file, or anything beside it that it loads, open a browser?
 function browser(file, seen) {
   seen = seen || new Set(); if (seen.has(file)) return false; seen.add(file);
@@ -180,10 +180,6 @@ function pick(changed, release) {
   return { list: list.sort((a, b) => a.web - b.web || a.size - b.size), notes: uniq(notes) };
 }
 
-function gpu() {
-  if (process.env.HAS_GPU) return process.env.HAS_GPU !== '0';
-  return process.platform !== 'linux' || fs.existsSync('/dev/nvidia0') || fs.existsSync('/dev/dri/renderD128');
-}
 const label = t => t.game ? t.game + ': ' + t.name : t.name + (t.env && t.env.ONLY ? ' (' + t.env.ONLY + ')' : '');
 
 async function main() {
@@ -191,7 +187,7 @@ async function main() {
   const release = args.includes('--release'), base = flag('base') || 'origin/main';
   // Named files have no diff to read, so any part of them may have changed
   const changed = flag('files') ? new Map(flag('files').split(',').map(f => [f, read(f).split('\n').map((text, i) => ({ at: i + 1, text, added: true }))])) : changes(base);
-  const { list, notes } = pick(changed, release), card = gpu(), can = list.filter(t => card || !t.gpu), cannot = list.filter(t => !card && t.gpu);
+  const { list, notes } = pick(changed, release), card = require('./gpu.js').card(), can = list.filter(t => card || !t.gpu), cannot = list.filter(t => !card && t.gpu);
   const time = l => { const s = l.reduce((a, t) => a + t.size, 0); return s < 90 ? s + ' s' : Math.round(s / 60) + ' min'; };
   console.log(changed.size + ' changed files, compared with ' + (flag('files') ? 'nothing' : base) + (release ? ', everything they reach' : ', the short list') + '\n');
   if (!list.length) console.log('No tests needed.');
@@ -200,10 +196,9 @@ async function main() {
   notes.forEach(n => console.log('\n' + n));
   if (!args.includes('--run')) { if (can.length) console.log('\nAdd --run to run them.'); return; }
   // Hand them to run.js, which skips what passed before with the same files. A browser test takes every place, so it runs by itself.
-  // On a Mac, GPU=1 asks the tests that listen for it to draw with the graphics card
   const loads = g => [...read('games/' + g + '/index.html').matchAll(/(?:src|href)="(\.\.\/[^"?]+)/g)].map(m => path.posix.join('games/' + g, m[1])).filter(f => !f.endsWith('/'));
   const uses = t => t.game ? ['games/' + t.game].concat(loads(t.game)) : ['assets', 'index.html', 'portal.js', 'games.js', 'style.css', 'party.html', 'sw.js'].concat((t.on || []).map(g => 'games/' + g));
-  const run = can.map(t => ({ name: label(t), run: [t.file].concat(t.args || []), env: Object.assign({}, card && t.gpu && process.platform === 'darwin' ? { GPU: '1' } : {}, t.env), uses: uses(t), size: t.size, needs: t.web ? 99 : 1 }));
+  const run = can.map(t => ({ name: label(t), run: [t.file].concat(t.args || []), env: t.env, uses: uses(t), size: t.size, needs: t.web ? 99 : 1 }));
   if (cannot.length) process.on('exit', () => { console.log('\nStill to run on a machine with a graphics card: ' + cannot.map(label).join(', ')); if (!process.exitCode) process.exitCode = 2; });
   if (!run.length) return;
   process.argv.splice(2); await require('./run.js')('picked', run);

@@ -69,7 +69,7 @@ const BEST = { pace: 1, bend: 0.8, alone: true };
   // Every circuit from its first start line to its last finish, at its own length, each on two screens
   // Time runs five times as fast here, because most of it is waiting for end screens
   if (!only || only === 'circuits') await Promise.all([['wide', 1000, 640], ['phone', 320, 568]].map(async ([name, width, height]) => {
-    const p = await b.newPage({ viewport: { width, height } }); await FAST.install(p); await p.addInitScript(() => hurry(5, Date.now())); p.on('pageerror', e => say('circuits ' + e.message)); await p.goto(page); await p.waitForTimeout(400);
+    const p = await b.newPage({ viewport: { width, height } }); await FAST.install(p); await p.addInitScript(k => hurry(k, Date.now()), +process.env.SPEED || 5); p.on('pageerror', e => say('circuits ' + e.message)); await p.goto(page); await p.waitForTimeout(400);
     for (const c of await p.evaluate(() => HOT_CIRCUITS.map(c => ({ id: c.id, n: c.stages.length, first: HOT_STAGES.findIndex(s => s.id === c.stages[0]) })))) {
       const r = await p.evaluate(async c => {
         const G = HOT_GAME, seen = [], words = new Set(); G.begin(c.first); G.drive({ pace: 1, bend: 0.8, alone: true });

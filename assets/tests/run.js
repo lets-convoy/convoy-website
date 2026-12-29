@@ -5,6 +5,8 @@
 // JOBS=3 sets how many run at once. Each test's output is in the folder it names at the end, and failures are printed.
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), { spawn, execFileSync } = require('child_process'), root = path.join(__dirname, '../..');
+// Each test draws with the graphics card, where there is one
+const card = path.join(__dirname, 'gpu.js');
 const args = process.argv.slice(2), every = args.includes('--all'), only = args.filter(a => a[0] !== '-');
 
 function files(at) { const f = path.resolve(root, at); if (!fs.existsSync(f)) return []; return fs.statSync(f).isDirectory() ? fs.readdirSync(f).sort().flatMap(n => n === 'node_modules' || n[0] === '.' ? [] : files(at + '/' + n)) : [at]; }
@@ -21,7 +23,7 @@ module.exports = async function (game, tests) {
   const JOBS = +process.env.JOBS || Math.max(2, Math.floor(os.cpus().length / 2)), store = path.join(os.tmpdir(), 'convoy-tests-' + game + '.json'), out = fs.mkdtempSync(path.join(os.tmpdir(), 'convoy-' + game + '-')), began = Date.now();
   let passed = {}; try { passed = JSON.parse(fs.readFileSync(store, 'utf8')); } catch (e) {}
   // A test's mark is every file it uses, so any change to one runs it again
-  const mark = t => crypto.createHash('sha1').update([process.version, JSON.stringify([t.run, t.env || 0])].concat([...new Set(t.uses.concat(t.run[0], 'assets/tests/run.js').flatMap(files))].filter(f => !/\.(md|txt)$/.test(f)).map(f => f + print(f))).join('\n')).digest('hex');
+  const mark = t => crypto.createHash('sha1').update([process.version, JSON.stringify([t.run, t.env || 0])].concat([...new Set(t.uses.concat(t.run[0], 'assets/tests/run.js', 'assets/tests/gpu.js').flatMap(files))].filter(f => !/\.(md|txt)$/.test(f)).map(f => f + print(f))).join('\n')).digest('hex');
   let list = tests.filter(t => !only.length || only.some(o => t.name.startsWith(o))); if (!list.length) { console.log('No test is called that. There are: ' + tests.map(t => t.name).join(', ')); process.exit(1); }
   list.forEach(t => { t.mark = mark(t); }); const all = list.length; if (!every) list = list.filter(t => !passed[t.mark]); if (all > list.length) console.log(all - list.length + ' of ' + all + ' passed before with the same files. --all runs them too');
   const watch = setInterval(look, 3000); ['SIGINT', 'SIGTERM', 'SIGHUP'].forEach(s => process.on(s, () => { look(); [...running.keys()].forEach(pid => { try { process.kill(pid, 'SIGKILL'); } catch (e) {} sweep(pid); }); process.exit(130); }));
@@ -32,7 +34,7 @@ module.exports = async function (game, tests) {
     const peer = await port();
     return new Promise(done => {
       const file = path.join(out, t.name.replace(/\W+/g, '-') + (again ? '-again' : '') + '.txt'), to = fs.openSync(file, 'w'), at = Date.now(), pictures = path.join(out, t.name.replace(/\W+/g, '-')); fs.mkdirSync(pictures, { recursive: true });
-      const child = spawn(process.execPath, t.run.map(a => a === 'PICTURES' ? pictures : a), { cwd: root, stdio: ['ignore', to, to], env: Object.assign({}, process.env, { PEER: String(peer) }, t.env) });
+      const child = spawn(process.execPath, ['--require', card].concat(t.run.map(a => a === 'PICTURES' ? pictures : a)), { cwd: root, stdio: ['ignore', to, to], env: Object.assign({}, process.env, { PEER: String(peer) }, t.env) });
       try { os.setPriority(child.pid, 10); } catch (e) {} // Give way to whatever else the computer is doing
       running.set(child.pid, new Map()); const late = setTimeout(() => { look(); child.kill(); }, 15 * 60000);
       child.on('close', async code => { clearTimeout(late); fs.closeSync(to); if ([...running.get(child.pid).keys()].length) await new Promise(r => setTimeout(r, 1000)); const left = sweep(child.pid); if (left) { console.log('      ' + t.name + ' left ' + left + ' programs running. They are closed now'); } const s = Math.round((Date.now() - at) / 1000); t.took = s; done({ code, s, file }); });
