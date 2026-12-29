@@ -41,6 +41,23 @@ let bad = 0; const check = (ok, words) => { if (!ok) bad++; console.log((ok ? 'o
   for (const p of [host, two]) await until(p, () => /Friend 1meet at <b>the pass<\/b>/.test(document.querySelector('.talk-log').textContent) || /Friend \d.*meet at <b>the pass<\/b>/.test(document.querySelector('.talk-log').textContent), p.label + ' reads it, as words and not as a page');
   if (out) for (const p of [host, one, two]) await p.screenshot({ path: out + '/' + p.label + '-call.png' });
 
+  const number = ((await inner(one).innerText('#crew')).match(/Friend \d/) || [''])[0];
+  await until(host, n => document.querySelector('.talk-log b').textContent === n, 'the call numbers a friend as the group list does (' + number + ')', number);
+  // A phone's keyboard, pretended: it covers the page and scrolls it, without resizing it.
+  const typing = (seen, top) => one.evaluate(([h, t]) => { const v = window.visualViewport; Object.defineProperty(v, 'height', { get: () => h, configurable: true }); Object.defineProperty(v, 'offsetTop', { get: () => t, configurable: true }); v.dispatchEvent(new Event('resize')); }, [seen, top]);
+  const shown = () => one.evaluate(() => ['.talk-panel', '.talk-say input', '.talk-log li'].map(s => document.querySelector(s).getBoundingClientRect()).map(r => [Math.round(r.top), Math.round(r.bottom)]));
+  await one.focus('.talk-say input');
+  for (const [seen, top, what] of [[500, 250, 'upright'], [170, 120, 'on its side']]) { await typing(seen, top); const r = await shown(); check(r.every(x => x[0] >= top && x[1] <= top + seen), 'with the keyboard up, ' + what + ', the messages and the box stay in sight (' + JSON.stringify(r) + ')'); if (out) await one.screenshot({ path: out + '/keyboard-' + seen + '.png' }); }
+  await one.evaluate(() => { document.activeElement.blur(); delete window.visualViewport.height; delete window.visualViewport.offsetTop; }); await until(one, () => !document.querySelector('.talk-panel').style.top, 'and the panel goes back when the keyboard shuts');
+
+  // Reloading puts someone at the end of the group list. The call has to follow.
+  await one.reload();
+  await until(one, () => /Friend 2/.test(document.getElementById('crew').textContent), 'after a reload they move down the group list', null, true);
+  await until(host, () => [...document.querySelectorAll('.talk-people li span')].map(e => e.textContent).sort().join() === 'Friend 1,Friend 2,You', 'the call still has one of each');
+  for (const p of [host, one, two]) await connected(p, 2, p.label + ' is connected again');
+  await open(one); await one.fill('.talk-say input', 'back again'); await one.press('.talk-say input', 'Enter');
+  await until(host, () => [...document.querySelectorAll('.talk-log li')].some(l => l.textContent === 'Friend 2back again'), 'and the call gives them the new number');
+
   const before = await Promise.all([host, one, two].map(p => p.evaluate(() => window.PCS.length)));
   // The host's page changes go the way a tap would, inside the shell.
   const goto = (p, u) => inner(p).evaluate(u => location.assign(u), u), shut = async p => { if (await p.isVisible('.talk-panel')) await p.click('.talk-panel [aria-label="Close"]'); };
