@@ -13,25 +13,29 @@
 <link rel="stylesheet" href="assets/base.css">
 <link rel="stylesheet" href="assets/together.css?v=1">
 <link rel="stylesheet" href="assets/music.css">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <link rel="expect" href="#ready" blocking="render">
 </head>
 <body>
 <main>
-  <div class="words">
+  <header>
+    <img class="logo" src="assets/convoy-logo.svg" width="512" height="512" alt="Convoy logo: three off-road trucks climbing a mountain pass">
     <h1>Convoy</h1>
-    <section id="group" aria-labelledby="group-title" hidden>
-      <h2 id="group-title">Play together</h2>
-      <p id="group-note" role="status"></p>
-      <div id="group-box"></div>
-      <button id="group-radio" type="button" hidden>Laura Radio</button>
-      <button id="group-leave" type="button" hidden>Leave group</button>
-    </section>
-    <ul id="games" class="games" aria-label="Games"></ul>
-    <noscript><a class="button" href="games/convoy/index.html">Play Convoy</a></noscript>
-    <nav class="links"><a id="scores-link" href="scores.html" hidden>High scores</a><a href="privacy.html">Privacy</a></nav>
-  </div>
-  <img class="logo" src="assets/convoy-logo.svg" width="512" height="512" alt="Convoy logo: three off-road trucks climbing a mountain pass">
+    <nav class="tools">
+      <button id="together-open" type="button" aria-expanded="false" aria-controls="group" hidden>Play together</button>
+      <a id="scores-link" class="button" href="scores.html" hidden>High scores</a>
+    </nav>
+  </header>
+  <section id="group" aria-labelledby="group-title" hidden>
+    <h2 id="group-title">Play together</h2>
+    <p id="group-note" role="status"></p>
+    <div id="group-box"></div>
+    <button id="group-radio" type="button" hidden>Laura Radio</button>
+    <button id="group-leave" type="button" hidden>Leave group</button>
+  </section>
+  <ul id="games" class="games" aria-label="Games"></ul>
+  <noscript><a class="button" href="games/convoy/index.html">Play Convoy</a></noscript>
+  <footer class="links"><a href="privacy.html">Privacy</a></footer>
 </main>
 <script src="assets/stats.js"></script>
 <script src="assets/server.js"></script>
@@ -41,7 +45,7 @@
 <script src="assets/together.js?v=3"></script>
 <script src="games.js?v=1"></script>
 <script src="assets/pad.js"></script>
-<script src="portal.js?v=2"></script>
+<script src="portal.js?v=3"></script>
 <i id="ready" hidden></i><!-- The first look waits for the cards, so a game has one to shrink back into. -->
 <script src="assets/scene.js"></script>
 <script src="assets/offline.js"></script>

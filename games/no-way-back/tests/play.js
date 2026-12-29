@@ -31,7 +31,7 @@ const BEST = { pace: 1, bend: 0.8, alone: true };
       return list; }); if (wrong.length && /^stage/.test(what) && !again) { await rest(500); return fits(what, true); } if (wrong.length) say(`${name} ${what}: ${wrong.join(', ')}`); };
     await p.goto(page); await rest(500); await shot('menu'); await fits('menu');
     // The arrows go round every circuit, and each fits
-    const rounds = await E(() => HOT_CIRCUITS.length); for (let i = 0; i < rounds; i++) { await press('#stages button:last-child'); await rest(120); await fits('circuit picker ' + i); if (i === 3) await shot('picker'); } if (await E(() => HOT_GAME.stage())) say(name + ' the circuit picker should come back round');
+    const rounds = await E(() => HOT_CIRCUITS.length); await press('#card-circuit'); for (let i = 0; i < rounds; i++) { await press('#stages button:last-child'); await rest(120); await fits('circuit picker ' + i); if (i === 3) await shot('picker'); } if (await E(() => HOT_GAME.stage())) say(name + ' the circuit picker should come back round');
     if (touch) await press('#again'); else await p.keyboard.press('Space'); await rest(150); if (await state() !== 'playing') say(name + ' did not start');
     if (touch) { if (!await E(() => !!document.fullscreenElement)) say(name + ' should be full screen'); await E(() => document.exitFullscreen()); await rest(300); if (await state() !== 'paused') say(name + ' leaving full screen should pause'); await shot('paused'); await fits('paused'); await press('#again'); await rest(200); }
     await E(() => HOT_GAME.advance(5)); await rest(120); await shot('road'); await fits('road');

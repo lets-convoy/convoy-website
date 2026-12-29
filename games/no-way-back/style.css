@@ -100,7 +100,7 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 #share.stage > :not(#scores-open) { display: none; }
 #panel #scores-open { background: none; color: var(--night); box-shadow: inset 0 0 0 3px var(--night); }
 .menu #huds, .menu .buttons, .busy #tip, .busy #touch, .menu #touch, .busy .big { visibility: hidden; }
-@media (min-width: 1000px) { .menu #panel { margin-left: 6vw; } }
+@media (min-width: 1000px) { .menu #panel:not(.front) { margin-left: 6vw; } }
 @media (hover: none) and (pointer: coarse) { kbd, #keys { display: none !important; } }
 
 /* Night: dark plates with cream edges */
@@ -124,10 +124,10 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
   #steer { height: 62px; width: 180px; } #steer i { width: 50px; height: 50px; top: 6px; margin-left: -25px; }
   #t-boost { width: 88px; height: 88px; } #t-brake { right: calc(var(--right) + 98px); width: 70px; height: 70px; } #t-honk { right: calc(var(--right) + 106px); bottom: calc(var(--bottom) + 80px); width: 54px; height: 54px; }
   #panel { width: min(40rem, calc(100% - 2rem)); padding: 0.9rem 1.2rem; font-size: 1.125rem; }
-  .menu #panel:has(#pick:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-items: center; gap: 0.35rem 0.8rem; padding: 0.6rem 0.9rem; width: min(44rem, calc(100% - 1rem)); max-height: calc(100% - 0.8rem); }
-  .menu #panel:has(#pick:not([hidden])) > * { margin: 0; } .menu #title, .menu .actions { grid-column: 1 / 3; } .menu #note { display: none; } .menu #stages { grid-column: 1; grid-row: 3; } .menu #paint { grid-column: 2; grid-row: 3; max-width: 222px; } .menu #paint button { width: 44px; } .menu #paint #finish { width: 84px; margin-left: 4px; } .menu #pick { width: 100%; } .menu #traits { font-size: 1rem; line-height: 1.25; } .menu .actions { flex-wrap: nowrap; } .menu .actions > * { padding-inline: 0.7rem; min-width: 0; }
+  .menu #panel:not(.front):has(#pick:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-items: center; gap: 0.35rem 0.8rem; padding: 0.6rem 0.9rem; width: min(44rem, calc(100% - 1rem)); max-height: calc(100% - 0.8rem); }
+  .menu #panel:not(.front):has(#pick:not([hidden])) > *, .menu #panel:not(.front) #drawer > * { margin: 0; } .menu #panel:not(.front) #title, .menu #panel:not(.front) .actions { grid-column: 1 / 3; } .menu #panel:not(.front) #note { display: none; } .menu #panel:not(.front) #stages { grid-column: 1; grid-row: 3; } .menu #panel:not(.front) #paint { grid-column: 2; grid-row: 3; max-width: 222px; } .menu #panel:not(.front) #paint button { width: 44px; } .menu #panel:not(.front) #paint #finish { width: 84px; margin-left: 4px; } .menu #panel:not(.front) #pick { width: 100%; } .menu #panel:not(.front) #traits { font-size: 1rem; line-height: 1.25; } .menu #panel:not(.front) .actions { flex-wrap: nowrap; } .menu #panel:not(.front) .actions > * { padding-inline: 0.7rem; min-width: 0; }
   #table { font-size: 1rem; line-height: 1.15; } #table td { padding-block: 0; } #table svg { height: 18px; }
-  .menu #keys, .menu .pad { display: none; }
+  .menu #panel:not(.front) #keys, .menu .pad { display: none; }
   h1 { font-size: 1.75rem; } .actions, #keys, #share, #stages, #table { margin-top: 0.6rem; }
 }
 @media (max-height: 360px) and (orientation: landscape) { #panel { padding-block: 0.4rem; width: calc(100% - 1rem); } #share.stage { margin-top: 0.3rem; } #note { white-space: normal; } .actions, #share, #table { margin-top: 0.4rem; } }
@@ -146,8 +146,8 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 }
 /* The smallest phones: everything you can press on the start screen, without scrolling. The stage names take the place of the description */
 @media (max-height: 640px) and (orientation: portrait) {
-  .menu #note, .menu #stages span:has(~ small), .menu #stages i { display: none; } .menu .crew #stages small { display: none; } .menu #pick, .menu #stages, .menu #paint { margin-top: 0.25rem; }
-  .menu .actions { gap: 0.35rem; margin-top: 0.45rem; } .menu .actions > * { padding-inline: 0.8rem; min-width: 0; }
+  .menu #panel:not(.front) #note, .menu #panel:not(.front) #stages span:has(~ small), .menu #panel:not(.front) #stages i { display: none; } .menu .crew #stages small { display: none; } .menu #panel:not(.front) #pick, .menu #panel:not(.front) #stages, .menu #panel:not(.front) #paint { margin-top: 0.25rem; }
+  .menu #panel:not(.front) .actions { gap: 0.35rem; margin-top: 0.45rem; } .menu #panel:not(.front) .actions > * { padding-inline: 0.8rem; min-width: 0; }
 }
 /* The lobby is longer than a small phone, so Start stays in sight and the rest scrolls behind it. */
 @media (max-height: 700px) { #panel.crew .actions { position: sticky; bottom: 0; z-index: 1; padding-top: 0.5rem; background: var(--cream); box-shadow: 0 1.2rem 0 var(--cream); } }
@@ -167,13 +167,86 @@ h1 { margin-bottom: 0.4rem; font-size: 2.75rem; font-weight: 800; line-height: 1
 #days button { text-align: left; line-height: 1.1; } #days button:disabled { opacity: 0.5; cursor: default; }
 #days:has(h2) { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }
 /* On the smallest phones it shares a row with Race */
-@media (max-height: 640px) and (orientation: portrait) { .menu #again:has(+ #today:not([hidden])) { min-width: 0; flex: 0 1 6.5rem; } #today { line-height: 1.05; } #today span { display: block; } .menu .actions #today { flex: none; } }
-@media (max-height: 520px) and (orientation: landscape) { .menu .actions:has(#today:not([hidden])) { gap: 0.4rem; } .menu .actions:has(#today:not([hidden])) > * { font-size: 1.0625rem; line-height: 1.1; padding-inline: 0.55rem; min-width: 0; flex: 0 1 auto; } .menu .actions #again:has(+ #today:not([hidden])) { flex: 0 1 6rem; } #today span { display: block; } .menu .actions #today { flex: none; } }
+@media (max-height: 640px) and (orientation: portrait) { .menu #panel:not(.front) #again:has(+ #today:not([hidden])) { min-width: 0; flex: 0 1 6.5rem; } #today { line-height: 1.05; } #today span { display: block; } .menu #panel:not(.front) .actions #today { flex: none; } }
+@media (max-height: 520px) and (orientation: landscape) { .menu #panel:not(.front) .actions:has(#today:not([hidden])) { gap: 0.4rem; } .menu #panel:not(.front) .actions:has(#today:not([hidden])) > * { font-size: 1.0625rem; line-height: 1.1; padding-inline: 0.55rem; min-width: 0; flex: 0 1 auto; } .menu #panel:not(.front) .actions #again:has(+ #today:not([hidden])) { flex: 0 1 6rem; } #today span { display: block; } .menu #panel:not(.front) .actions #today { flex: none; } }
 /* The start screen has the most buttons, so on upright phones the small ones share a row, with their words on two lines */
-@media (max-width: 480px) and (orientation: portrait) { .menu .actions:has(#campaign:not([hidden])) { gap: 0.4rem; } .menu .actions:has(#campaign:not([hidden])) > .quiet { flex: 1 1 20%; min-width: 0; padding: 0.2rem; font-size: 0.95rem; line-height: 1.05; text-align: center; } }
-@media (max-width: 360px) and (orientation: portrait) { .menu .actions:has(#campaign:not([hidden])) > #again { flex: 1 1 4.5rem; padding-inline: 0.4rem; } .menu .actions:has(#campaign:not([hidden])) > #today { padding-inline: 0.6rem; font-size: 1rem; } .menu .actions:has(#campaign:not([hidden])) > .quiet { font-size: 0.85rem; } }
-@media (max-width: 640px) and (max-height: 360px) { .menu .actions:has(#campaign:not([hidden])) > * { padding-inline: 0.35rem; font-size: 0.95rem; } .menu .actions:has(#campaign:not([hidden])) > * { padding-block: 0.3rem; } .menu #title { font-size: 1.375rem; line-height: 1; } .menu #today span { display: none; } .menu .actions #again:has(+ #today:not([hidden])) { flex-basis: 4.2rem; } .menu #stages small { line-height: 1.1; } }
-@media (max-height: 520px) and (orientation: landscape) { .menu .actions:has(#today:not([hidden])) > #campaign { flex: none; } }
+@media (max-width: 480px) and (orientation: portrait) { .menu #panel:not(.front) .actions:has(#campaign:not([hidden])) { gap: 0.4rem; } .menu #panel:not(.front) .actions:has(#campaign:not([hidden])) > .quiet { flex: 1 1 20%; min-width: 0; padding: 0.2rem; font-size: 0.95rem; line-height: 1.05; text-align: center; } }
+@media (max-width: 360px) and (orientation: portrait) { .menu #panel:not(.front) .actions:has(#campaign:not([hidden])) > #again { flex: 1 1 4.5rem; padding-inline: 0.4rem; } .menu #panel:not(.front) .actions:has(#campaign:not([hidden])) > #today { padding-inline: 0.6rem; font-size: 1rem; } .menu #panel:not(.front) .actions:has(#campaign:not([hidden])) > .quiet { font-size: 0.85rem; } }
+@media (max-width: 640px) and (max-height: 360px) { .menu #panel:not(.front) .actions:has(#campaign:not([hidden])) > * { padding-inline: 0.35rem; font-size: 0.95rem; } .menu #panel:not(.front) .actions:has(#campaign:not([hidden])) > * { padding-block: 0.3rem; } .menu #panel:not(.front) #title { font-size: 1.375rem; line-height: 1; } .menu #panel:not(.front) #today span { display: none; } .menu #panel:not(.front) .actions #again:has(+ #today:not([hidden])) { flex-basis: 4.2rem; } .menu #panel:not(.front) #stages small { line-height: 1.1; } }
+@media (max-height: 520px) and (orientation: landscape) { .menu #panel:not(.front) .actions:has(#today:not([hidden])) > #campaign { flex: none; } }
 .dark #trip { background: var(--night); color: var(--cream); box-shadow: 0 0 0 3px var(--cream); } .dark #skip { background: var(--cream); color: var(--night); }
 .busy #trip { display: none; }
-@media (min-width: 641px) and (max-height: 520px) and (orientation: landscape) { .menu .actions:has(#today:not([hidden])) > #today { flex: none; } }
+@media (min-width: 641px) and (max-height: 520px) and (orientation: landscape) { .menu #panel:not(.front) .actions:has(#today:not([hidden])) > #today { flex: none; } }
+
+/* The start screens: the modes down the side in night blue, and your truck, circuit and Race in a bar along the road */
+#drawer { display: contents; }
+#game #panel.front {
+  inset: 0; margin: 0; width: auto; height: auto; max-width: none; max-height: none; overflow: hidden; padding: 0; border-radius: 0; background: none; box-shadow: none; pointer-events: none; text-align: left;
+  display: grid; grid-template-columns: calc(var(--left) + 21rem) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, auto) minmax(0, 1fr) auto;
+}
+#game #panel.front::before { content: ""; grid-column: 1; grid-row: 1 / -1; background: var(--night); pointer-events: auto; }
+#game #panel.front > * { margin: 0; min-width: 0; pointer-events: auto; position: relative; }
+#game .front #title { grid-area: 1 / 1; padding: 2.5rem 1.5rem 0 calc(var(--left) + 1.5rem); color: var(--cream); font-size: 3.25rem; }
+#game .front #note { grid-area: 2 / 1; padding: 0.4rem 1.5rem 0 calc(var(--left) + 1.5rem); color: var(--cream); font-size: 1.125rem; }
+#game .front[data-tab=""] #note { display: none; }
+#game .front .actions { grid-area: 3 / 1; display: flex; flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; align-items: stretch; gap: 2px; min-height: 0; overflow-y: auto; padding: 1.25rem 0.75rem 0.5rem var(--left); }
+#game .front .actions > * { flex: none; display: block; min-height: 48px; padding: 0.5rem 0.9rem; background: none; color: var(--cream); box-shadow: none; text-align: left; font-size: 1.625rem; font-weight: 800; line-height: 1.15; }
+#game .front .actions > :focus-visible { outline-offset: -3px; }
+#game .front #today b { display: block; } #game .front #today span { display: block; font-size: 1rem; font-weight: 500; }
+#game .front[data-tab=""] #home, #game .front[data-tab="day"] #today, #game .front[data-tab="stage"] #campaign { background: var(--ochre); color: var(--night); }
+#game .front:not([data-open="settings"]) :is(#units, #engines, #initials, #volume) { display: none; }
+#game .front .actions > :is(#units, #engines, #initials, #volume) { margin-left: 1.25rem; min-height: 44px; font-size: 1.125rem; font-weight: 600; }
+#game .front #keys, #game .front .pad { grid-area: 4 / 1; align-self: end; max-height: 100%; overflow: hidden; padding: 0.5rem 1.25rem 1rem calc(var(--left) + 1rem); color: var(--cream); font-size: 0.95rem; }
+#game .front #keys kbd, #game .front .pad kbd { background: var(--cream); color: var(--night); }
+#bar { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+#game .front #bar { grid-area: 5 / 2; justify-self: center; width: min(54rem, calc(100% - 2rem)); margin-bottom: var(--bottom); padding: 0.85rem; border-radius: 22px; background: var(--cream); box-shadow: 0 0 0 4px var(--night); }
+#game .card { flex: 1 1 14rem; min-width: 0; display: flex; align-items: center; gap: 0.75rem; min-height: 76px; padding: 0.35rem 0.8rem; background: var(--pale); color: var(--night); box-shadow: inset 0 0 0 3px var(--night); text-align: left; }
+#game .card[aria-expanded="true"] { box-shadow: inset 0 0 0 5px var(--rust); }
+.card i { flex: none; display: none; } #card-truck i { display: block; width: 76px; } #card-truck i > * { display: block; width: 100%; height: 57px; object-fit: contain; }
+.card > span { flex: 1; min-width: 0; line-height: 1.1; } .card b, .card small { display: block; } .card b { font-size: 1.375rem; font-weight: 800; } .card small { font-size: 0.95rem; font-weight: 500; color: var(--slate); }
+.card em { font-style: normal; font-size: 1rem; font-weight: 700; color: #8A4F1D; }
+#game .front #again { flex: 1 0 9rem; min-height: 76px; font-size: 2rem; font-weight: 800; box-shadow: inset 0 0 0 3px var(--night); }
+#game .front #drawer { display: none; }
+#game .front:is([data-open="truck"], [data-open="circuit"]) #drawer { display: block; grid-area: 1 / 2 / 5 / 3; align-self: end; justify-self: center; width: min(34rem, calc(100% - 2rem)); max-height: calc(100% - 1.5rem); overflow-y: auto; margin-bottom: 0.9rem; padding: 0.9rem 1rem 1rem; border-radius: 22px; background: var(--cream); box-shadow: 0 0 0 4px var(--night); text-align: center; }
+#game .front[data-open="truck"] #stages, #game .front[data-open="circuit"] :is(#pick, #traits, #paint) { display: none; }
+#game .front #drawer > :first-child, #game .front[data-open="circuit"] #stages { margin-top: 0; }
+
+/* An upright phone: the modes and the bar make a sheet at the bottom, with the road above it */
+@media (max-width: 700px) and (orientation: portrait) {
+  #game #panel.front { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto auto auto; }
+  #game #panel.front::before { grid-row: 2 / -1; border-radius: 26px 26px 0 0; }
+  #game .front #title { grid-area: 2 / 1; padding: 0.8rem 1.25rem 0; font-size: 2.25rem; }
+  #game .front #note { grid-area: 3 / 1; padding: 0.2rem 1.25rem 0; font-size: 1rem; }
+  #game #panel.front > .actions { grid-area: 4 / 1; position: static; overflow: visible; padding: 0.5rem 0.75rem 0; }
+  #game .front .actions > * { min-height: 44px; padding-block: 0.4rem; font-size: 1.375rem; }
+  #game .front #games { position: absolute; left: var(--left); top: var(--top); min-height: 46px; background: var(--pale); color: var(--night); box-shadow: 0 0 0 3px var(--night); font-size: 1.125rem; }
+  #game .front #keys, #game .front .pad { display: none; }
+  #game .front #bar { grid-area: 5 / 1; width: auto; justify-self: stretch; margin: 0.5rem 0.75rem var(--bottom); padding: 0; gap: 0.5rem; background: none; box-shadow: none; flex-direction: column; flex-wrap: nowrap; }
+  #game .front .card { flex: none; min-height: 64px; } #game .front #again { flex: none; min-height: 60px; font-size: 1.75rem; }
+  #game .front:is([data-open="truck"], [data-open="circuit"]) #drawer { grid-area: 1 / 1 / 5 / 2; max-height: calc(100% - 4.5rem); margin-bottom: 0; z-index: 2; }
+}
+/* A short upright phone: two columns of modes, and the cards side by side */
+@media (max-width: 700px) and (max-height: 720px) and (orientation: portrait) {
+  #game .front .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #game .front .actions > * { font-size: 1.125rem; padding-inline: 0.6rem; }
+  #game .front .actions > :is(#units, #engines, #initials, #volume) { margin: 0; font-size: 1rem; }
+  #game .front #title { font-size: 1.75rem; } #game .front #note { display: none; }
+  #game .front #bar { flex-direction: row; flex-wrap: wrap; }
+  #game .front .card { flex: 1 1 8rem; min-height: 52px; padding-inline: 0.6rem; } #game .front .card :is(i, em, small) { display: none; } #game .front .card b { font-size: 1.0625rem; }
+  #game .front #again { flex: 1 1 100%; min-height: 50px; }
+}
+/* A phone on its side */
+@media (max-height: 520px) and (orientation: landscape) {
+  #game #panel.front { grid-template-columns: calc(var(--left) + 15rem) minmax(0, 1fr); }
+  #game .front #title { padding: 0.5rem 0.75rem 0 calc(var(--left) + 0.5rem); font-size: 1.75rem; }
+  #game .front #note { padding: 0.2rem 0.75rem 0 calc(var(--left) + 0.5rem); font-size: 0.95rem; line-height: 1.1; }
+  #game .front .actions { grid-row: 3 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; padding: 0.4rem 0.4rem var(--bottom) var(--left); }
+  #game .front .actions > * { min-height: 44px; padding: 0.25rem 0.5rem; font-size: 1.0625rem; line-height: 1.05; }
+  #game .front .actions > :is(#units, #engines, #initials, #volume) { margin: 0; font-size: 0.95rem; }
+  #game .front #today span { font-size: 0.8rem; }
+  #game .front #keys, #game .front .pad { display: none; }
+  #game .front #bar { width: calc(100% - 1.25rem); padding: 0.5rem; gap: 0.5rem; }
+  #game .front .card { flex: 1 1 8rem; min-height: 56px; padding-inline: 0.6rem; } #game .front .card :is(i, em) { display: none; } #game .front .card b { font-size: 1.0625rem; } #game .front .card small { display: none; }
+  #game .front #again { flex: 1 0 6rem; min-height: 56px; font-size: 1.5rem; }
+  #game .front:is([data-open="truck"], [data-open="circuit"]) #drawer { width: calc(100% - 1.25rem); max-height: calc(100% - 0.75rem); margin-bottom: 0.5rem; padding: 0.6rem; font-size: 1.0625rem; }
+}
