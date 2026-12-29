@@ -1,7 +1,7 @@
 // Online play with only the presses sent: several copies of a race, a clock, and a bad network between them. Every copy
 // has to end up with the same race, to the last digit, as one run straight through: node games/no-way-back/tests/rewind.js
 'use strict';
-const path = require('path'); global.window = global; window.CONVOY_DRIVERS = { int: () => 0, num: () => 0, list: () => [] };
+const path = require('path'); global.window = global; 
 ['../../../assets/3d/road.js', '../../../assets/3d/drive.js', '../sim.js', '../stages.js', '../crew.js', '../../../assets/rewind.js'].forEach(f => require(path.join(__dirname, f)));
 const SIM = window.HOT_SIM, CREW = window.HOT_CREW, REWIND = window.CONVOY_REWIND;
 let seed = 1; const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647; // The network's, so a failure can be run again
@@ -15,7 +15,7 @@ function race(stage, o) {
   const clock = REWIND.clock({ seats: 5, send: (seat, m) => { if (!down[seat]) return; const text = JSON.stringify(m); if (seat === 0 && m.n !== undefined) log[m.n] = text; down[seat](() => clients[seat] && clients[seat].net.message(JSON.parse(text))); } });
   function add(seat) {
     const s = build(), c = { s, honks: 0, events: 0 }; down[seat] = line(); up[seat] = line();
-    c.net = REWIND({ seats: 5, me: seat, rate: 30, step: inputs => CREW.tick(s, inputs, who, () => { c.events += s.events.length; s.events.length = 0; }), save: () => CREW.save(s), load: v => CREW.load(s, v), hash: CREW.hash,
+    c.net = REWIND({ seats: 5, me: seat, rate: 30, step: inputs => CREW.tick(s, inputs, () => { c.events += s.events.length; s.events.length = 0; }), save: () => CREW.save(s), load: v => CREW.load(s, v), hash: CREW.hash,
       input: () => { const t = s.trucks[seat], pace = t.pace, burn = t.burn; const want = s.mate(t, { pace: 0.93 + seat * 0.03, bend: 0.55 + seat * 0.04, alone: true }); t.pace = pace; t.burn = burn; /* The scripted driver leaves notes on its truck, which a person does not */ if (chance() < 0.01) c.honks++; return CREW.press(want, c.honks, false); },
       send: m => { const text = JSON.stringify(m); up[seat](() => clock.message(seat, JSON.parse(text))); } });
     clients[seat] = c; up[seat](() => clock.join(seat));
@@ -33,7 +33,7 @@ function race(stage, o) {
   }
   // The same ticks run straight through, which is what everyone should have
   const ref = build(), states = [CREW.hash(CREW.save(ref))], seats = [null, null, null, null, null];
-  log.forEach(text => { const m = JSON.parse(text); (m.g || []).forEach(s => seats[s] = null); (m.j || []).forEach(s => { if (seats[s] === null) seats[s] = 0; }); (m.c || []).forEach(c => seats[c[0]] = c[1]); CREW.tick(ref, seats.slice(), who, () => ref.events.length = 0); states.push(CREW.hash(CREW.save(ref))); });
+  log.forEach(text => { const m = JSON.parse(text); (m.g || []).forEach(s => seats[s] = null); (m.j || []).forEach(s => { if (seats[s] === null) seats[s] = 0; }); (m.c || []).forEach(c => seats[c[0]] = c[1]); CREW.tick(ref, seats.slice(), () => ref.events.length = 0); states.push(CREW.hash(CREW.save(ref))); });
   const bad = [];
   clients.forEach((c, i) => { if (!c) return; const k = c.net.closed(), mine = c.net.saved(k); if (!mine || CREW.hash(mine) !== states[k]) bad.push('seat ' + i + ' differs at tick ' + k); if (c.net.apart) bad.push('seat ' + i + ' was told copies differ'); if (k < log.length - 60) bad.push('seat ' + i + ' is ' + (log.length - k) + ' ticks behind'); });
   const live = clients.filter(Boolean), sum = k => live.reduce((a, c) => a + c.net[k], 0);

@@ -14,7 +14,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - `daily.js`: makes Today's race from the date
 - `draw.js`: the view from the seat, the mirror, falling slabs, dust, snow and ash
 - `joined.js`: the road from one stage's finish to the next one's start, and the drive along it. `trip.js` gets the next stage ready while you race. See [One long trip](#one-long-trip)
-- `crew.js`: what's sent when people race online, and how what arrives is checked
+- `crew.js`: what online racing sends and checks, and how a race is saved and put back. `online.js`: who has which truck, and where the clock is
 - `game.js`: input, screens and the frame loop. `sound.js`: horns, tires and the rest. `engine-sound.js`: one truck's engine, from the loops in `sounds/`. The menu's Engines button switches between those and the old recordings, and `NEW` in `sound.js` is what people get until they choose
 - The road, driving and trucks are shared, in `../../assets/3d/`: [Shared files](../../docs/shared-files.md#driving-in-3d) explains them. The scenery and renderer are this game's own, in `look/`: see [The look folder](#the-look-folder)
 
@@ -26,13 +26,13 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
   - It goes when the first person reaches it, so rivals in front get over it. Anyone coming up behind sees it go again, the same distance ahead
   - Just past a crest, it goes before you take off, since nobody can steer in the air
   - A truck that's less than 10 m short of it when it goes is already past the break
-  - Online, a guest's own device opens it for them, so a slow connection doesn't shorten the warning
+  - Online, every device works it out for itself, so a slow connection doesn't shorten the warning
 - Two lights on the dash warn you: white for bends, red for everything else. Bends, hills, jumps and rivers light well ahead. Rocks, logs, elk and a falling road light late
 - Boost is fast and heats the engine. Overheat it and there's no boost for 6 seconds, but the truck drives as fast as ever
 - Close behind another truck you go 7% faster, and cool faster
 - Hitting a rock, falling in a hole or going over the edge costs about 3 seconds, and the road behind doesn't wait
 - Honking moves elk. They stand, look up, walk or trot off, and stay on ground they could stand on
-- On Cottonwood Creek, four side-by-sides drive back and forth across the road, about 1,200 m in. Clip one for a small boost: no heat, and the rough doesn't slow you for a moment. Only people can clip them: rivals drive on through, or the ones in front would take them all. A knocked-over one is back 4 seconds later. Online, each device knocks over its own
+- On Cottonwood Creek, four side-by-sides drive back and forth across the road, about 1,200 m in. Clip one for a small boost: no heat, and the rough doesn't slow you for a moment. Only people can clip them: rivals drive on through, or the ones in front would take them all. A knocked-over one is back 4 seconds later. Online, everyone sees the same ones go
 - Bridges have rails that a truck can go through. Canyon walls and snow sheds only slow you down
 - Rivers have a pale, shallow side and a dark, deep one. The deep side pulls you along and gets you stuck if you go too slowly. Swinging the wheel from side to side rocks you free, a push from behind does too, and it lets go by itself after a few seconds. Boosting through is quickest of all
 - Red flags mark a gap to jump. Every vehicle clears it at an ordinary speed. A slow one falls in
@@ -54,7 +54,7 @@ These are in The Old Diggings, Thin Ice, Loose Ground and Deep Trouble, and any 
 - **Dust** hangs behind every truck, so following close means driving blind. The computer's drivers pull out to one side of it
 - **Flags** stand on a crest that hides a hole in the road, on the side that's still there
 
-The numbers are `TRAPS` in `sim.js`, and the drawing is `look/hazards.js`. Online, the host decides when each one goes.
+The numbers are `TRAPS` in `sim.js`, and the drawing is `look/hazards.js`. 
 
 ## Weather
 
@@ -180,8 +180,10 @@ Pick any vehicle in any of eight colors and five finishes: matte, gloss, metalli
 
 Play together, then Host a game, gives a join code and an invite link. Everyone picks a truck and color in the lobby, and the host picks the circuit. Friends press Ready in the lobby, and the host can start once they all have. The host can also remove someone there. Two friends can drive the same vehicle, but never in the same color: whoever is first on the list gets it.
 
-- `../../assets/together.js` gets everyone into the game, and `../../assets/drivers.js` keeps the trucks and clocks together. [Shared files](../../docs/shared-files.md#everyone-drives-at-once-driversjs) explains both
-- Everyone drives their own truck on their own device, so steering never waits for the network. The host decides the rest: the breaking road, the rivals, what's been knocked over, who is home, and points
+- `../../assets/together.js` gets everyone into the game
+- Every device runs the whole race, and only what people press is sent ([`../../assets/rewind.js`](../../assets/rewind.js)). Your own truck answers at once. The others are guessed to carry on as they were, and a wrong guess winds the race back a moment and runs it again
+- The clock that puts the presses in order is our play server's (`/tick` in convoy-scores). If it can't be reached, the host's browser keeps the time instead
+- The rules have to give the same result on every device, to the last digit. So they have no chance in them, and use `CONVOY_ROAD.sin` and `cos`, never `Math.sin`, `cos`, `pow` or `hypot`. Anything a step changes must be in `save` and `load` in `crew.js`. `tests/rewind.js` checks both
 - Pausing doesn't stop the race for anyone else. If someone leaves, or the host's page is hidden, the computer drives for them until they're back
 - Friends can join a race that's already going, by taking over a rival. A time the computer helped with isn't a best time, and can't go on the high score tables
 - Between stages everyone drives on together, and the host can skip ahead. The host says when the next stage starts, and someone who joins or comes back on the way lands on the same road, or at the next start
@@ -238,7 +240,7 @@ With less motion set, there are no speed lines, shaking or buzzing.
 
 **`node games/no-way-back/tests/all.js` runs everything**, several at once, and leaves out whatever passed before with the same files. Add `--all` to run it all, which you should do before a release, or names to run only those, such as `all.js play online`. It closes any browser a test leaves behind. How it works is in [`docs/shared-files.md`](../../docs/shared-files.md#fast-tests).
 
-A new test needs its line in `all.js`, or it won't be run. `drive.js`, `campaign.js`, `replay.js` and `scores.js` with `PART=limits` are plain Node. The rest need Playwright, and `online.js` and `today-online.js` need `npm install peer`.
+A new test needs its line in `all.js`, or it won't be run. `drive.js`, `campaign.js`, `replay.js`, `rewind.js`, `line.js` and `scores.js` with `PART=limits` are plain Node. The rest need Playwright, and `online.js` and `today-online.js` need `npm install peer`.
 
 - `drive.js`: checks every road, then races it with good, average, clumsy and lazy players. Run it after any change to `sim.js`, `stages.js` or `assets/3d/`. `STAGE=elephant` runs one stage, which is much quicker. `STAGE=mountains` checks only the rivers, jumps and hills: that everyone can cross them, and that they matter
 - `campaign.js`: the same checks for the campaign, and that it gets harder from leg to leg. `campaign.js poison` runs one stage and `campaign.js 3` one leg. All of it takes several minutes. `race.js` is what this and `drive.js` run on
@@ -248,6 +250,8 @@ A new test needs its line in `all.js`, or it won't be run. `drive.js`, `campaign
 - `trip.js [folder] [size]`: a whole circuit on the real page as one drive, with how long the frames take. The top of the file lists the sizes
 - `play.js`: plays a circuit on the real page at seven sizes, with keys and touches, and then every circuit from start to finish. `play.js [folder] phone` runs one size, and `play.js [folder] circuits` only the circuits
 - `online.js`: four devices race a whole circuit over real connections, with a slow phone, lost messages, nonsense, and people leaving, coming back and joining late. Add `DELAY=150` for a slow network. `online-lib.js` is what it runs on
+- `rewind.js`: copies of a race over a pretend bad network, which must end up identical. `all` tries every stage
+- `line.js`: a host and guests with no page, with someone joining late, leaving and coming back. `PLAY=http://localhost:8099` also races through a real play server
 - `online-traps.js`: two devices on a stage with falling towers, which must come down at the same moment on both. `CIRCUIT=loose-ground` does the same for rock slides, and `CIRCUIT=deep-trouble` for avalanches
 - `today.js`: Today's race on the real page with a pretend clock: tries, midnight, past days, bad links, blocked storage and every size
 - `today-online.js`: friends on a day's race, with a late joiner and reloads

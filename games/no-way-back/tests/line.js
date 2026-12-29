@@ -1,0 +1,52 @@
+// online.js with no page and nothing drawn: a host and its guests, a pretend lobby between them, and the clock either in
+// the host or on a real play server. node games/no-way-back/tests/line.js, and PLAY=http://localhost:8099 for the server too
+'use strict';
+const path = require('path'); global.window = global;
+['../../../assets/3d/road.js', '../../../assets/3d/drive.js', '../sim.js', '../stages.js', '../crew.js', '../../../assets/rewind.js', '../online.js'].forEach(f => require(path.join(__dirname, f)));
+const SIM = window.HOT_SIM, CREW = window.HOT_CREW, PLAY = process.env.PLAY, ORIGIN = process.env.ORIGIN || 'http://localhost:8123';
+const Socket = global.WebSocket; global.WebSocket = class extends Socket { constructor(url) { super(url, { headers: { origin: ORIGIN } }); } };
+const stage = window.HOT_STAGES[0], road = window.CONVOY_ROAD.build(stage), wait = ms => new Promise(r => setTimeout(r, ms));
+let bad = 0; const check = (ok, words) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + words); };
+
+function game(server) {
+  window.CONVOY_SERVER = { clock: () => server ? PLAY.replace(/^http/, 'ws') + '/tick' : '' };
+  const devices = [], mail = [], code = 'BC' + Math.random().toString(36).slice(2, 6).toUpperCase();
+  const post = (to, n, m) => { const text = JSON.stringify(m); mail.push(() => { if (devices[to]) devices[to].line.message(n, JSON.parse(text)); }); };
+  function add(seat) {
+    const d = { s: null, over: false, seat };
+    const room = { hosting: !seat, code, run: 1, send: m => { if (seat) post(0, seat, m); else devices.forEach((x, i) => { if (i && x) post(i, -1, m); }); }, tell: (n, m) => post(n, -1, m), playing: () => {} };
+    const build = d.build = who => { d.who = who; d.s = new SIM.Sim(stage, { road, players: who.filter(Boolean).length, who }); d.over = false; };
+    d.line = window.HOT_ONLINE({ room, sim: () => d.s, setup: () => ({ who: d.who }), begin: m => build(m.who),
+      press: () => { const t = d.s.trucks[d.line.you()]; if (t.home || t.out) return CREW.press({}, 0); const pace = t.pace, burn = t.burn, want = d.s.mate(t, { pace: 0.95 + seat * 0.02, bend: 0.6 + seat * 0.05, alone: true }); t.pace = pace; t.burn = burn; return CREW.press(want, 0); },
+      ran: () => {}, events: () => { d.s.events.length = 0; }, over: () => { d.over = true; }, hand: () => {} });
+    return devices[seat] = d;
+  }
+  return { devices, add, deliver: () => mail.splice(0).forEach(f => f()) };
+}
+
+async function race(server, what) {
+  const g = game(server), host = g.add(0), who = [true, true, true, false, false]; g.add(1); g.add(2);
+  host.line.start(who); host.build(who.slice()); host.line.next(0);
+  // On the server the clock keeps real time, so this does too
+  const dt = server ? 1 / 60 : 1 / 30; let t = 0, late = null, gone = false, back = false;
+  while (t < 300 && !g.devices.every(d => !d || d.over)) {
+    g.deliver(); g.devices.forEach(d => { if (!d) return; d.line.wire(dt); if (d.line.on() && d.s) d.line.frame(dt); });
+    t += dt; if (server) await wait(dt * 1000);
+    if (t > 12 && !late) { late = g.add(3); host.line.hand(3, true); }
+    if (t > 25 && !gone) { gone = true; g.devices[2] = null; host.line.hand(2, false); }
+    if (t > 35 && !back) { back = true; g.add(2); host.line.hand(2, true); }
+    if (t > 40 && t < 45) g.devices[1] && g.devices[1].line.away(true); if (t >= 45 && t < 45 + dt) g.devices[1].line.away(false);
+  }
+  // A few more seconds, so the last ticks arrive everywhere
+  for (let i = 0; i < 90; i++) { g.deliver(); g.devices.forEach(d => { d.line.wire(dt); d.line.frame(dt); }); if (server) await wait(dt * 1000); }
+  const result = d => JSON.stringify([d.s.order, d.s.trucks.map(x => [x.home && +x.home.toFixed(4), !!x.out])]), all = g.devices.map(result);
+  check(g.devices.every(d => d.over), what + ': the race ends for all ' + g.devices.length + ' after ' + t.toFixed(0) + ' s');
+  check(new Set(all).size === 1, 'and they agree how it went: ' + all[0] + (new Set(all).size > 1 ? '\n' + all.join('\n') : ''));
+  check(g.devices.every(d => d.line.stats().apart === 0), 'with no copy put right: ' + JSON.stringify(g.devices.map(d => d.line.stats())));
+  g.devices.forEach(d => d.line.stop());
+}
+(async () => {
+  await race(false, 'the host keeps the time');
+  if (PLAY) await race(true, 'the server keeps the time');
+  process.exit(bad ? 1 : 0);
+})();

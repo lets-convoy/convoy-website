@@ -63,5 +63,8 @@ window.CONVOY_SERVER = (function () {
     });
   }
 
-  return { on: !!at, known: known, ask: ask, meet: meet, relay: function () { return ways(true, true); } }; // relay: our own, for calls (talk.js)
+  // Where the clock for an online game is, if its code is one of ours (rewind.js)
+  function clock(code) { return at && code && OURS.indexOf(code[0]) >= 0 ? at.replace(/^http/, 'ws') + '/tick' : ''; }
+
+  return { on: !!at, clock: clock, known: known, ask: ask, meet: meet, relay: function () { return ways(true, true); } }; // relay: our own, for calls (talk.js)
 })();
