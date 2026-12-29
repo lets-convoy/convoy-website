@@ -203,7 +203,7 @@ The long version of Trail Crew opens and levels up its campsites by having peopl
 
 **Most games should work both ways: together on one device, and online with each person on their own.** Every new game has join codes and invite links from its first version, made with the shared files, and isn't finished without them. Supply Line is the likely exception. Powder Day and No Way Back both went live without online play, and the owner had to ask for it. If a game ships without it, say so plainly to the owner first.
 
-Camp Kitchen is the example to copy. Devices connect directly through PeerJS. Our server (the [convoy-scores](https://github.com/lets-convoy/convoy-scores) repository) introduces them and relays the game when they can't connect. If it's down, PeerJS's public service takes over: `assets/server.js` picks, and the join code's first letter tells guests which one the host used. The server takes any game, so a new one needs no change there.
+Camp Kitchen is the example to copy. Devices connect through PeerJS. Our server (the [convoy-scores](https://github.com/lets-convoy/convoy-scores) repository) introduces them and relays the game. If it's down, PeerJS's public service takes over: `assets/server.js` picks, and the join code's first letter tells guests which one the host used. The server takes any game, so a new one needs no change there.
 
 To add it to a game:
 
@@ -224,7 +224,7 @@ What we learned:
 - Never fail silently. Show the player what went wrong, and don't let extras such as sound or full screen stop a game from starting.
 - Treat everything another player sends as untrusted: check numbers, and never put their text into the page as HTML.
 - Players on different versions can't join each other. Raise `VERSION` when the messages change, and every `?v=` in `index.html` with each release.
-- Players can see each other's internet address, so say so before they connect.
+- With our relay, games always go through it, so players can't see each other's internet address. If our server is down they can, so say so before they connect.
 - Claude.ai artifacts block these connections, so test on a real web address. Our server only answers letsconvoy.dev, so any other address gets the public service.
 
 Test with several browsers at once, starting from Camp Kitchen's `tests/online.js`. Mind the Gap's `dropped.js` and `joining.js` go further into bad connections. Run each game's online test three ways: with a local PeerJS server, with our server, and with our server and `RELAY=1`, which sends everything through the relay. To run our server, clone convoy-scores next to this repository, then:

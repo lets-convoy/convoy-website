@@ -297,7 +297,7 @@ window.CONVOY_ROOM = function (o) {
   function button(id, words, quiet) { return make('button', { id: id, type: 'button', textContent: words, className: quiet ? 'quiet' : 'main' }); }
   var host = button('host', o.game ? 'Host a game' : 'Host a group'), here = button('here', 'On this screen', true), code = make('input', { id: 'code', type: 'text', maxlength: 8, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' });
   var join = make('form', { id: 'join', className: 'room-row' }, [make('label', { 'for': 'code', textContent: 'Got a code?' }), code, make('button', { type: 'submit', textContent: 'Join' })]);
-  var small = make('p', { className: 'room-small', textContent: 'Online, your devices connect directly, so the people you play with could see your internet address. Only play with people you know.' });
+  var small = make('p', { className: 'room-small', textContent: 'Our server passes the game along. Only if it’s down could the people you play with see your internet address. Only play with people you know.' });
   var theCode = make('strong', { id: 'the-code' }), copy = button('copy', touch.matches ? 'Send link' : 'Copy link'), invite = make('div', { id: 'invite', className: 'room-row' }, [theCode, copy]), list = make('ul', { id: 'crew', 'aria-label': 'Who’s playing' }), computer = button('computer', '', true);
   var status = make('p', { id: 'crew-ready', className: 'room-small', role: 'status' }), set = button('ready', 'Ready'), other = button('other-game', 'Pick another game', true);
   var choices = make('div', { id: 'choose', hidden: true }, [make('div', { className: 'room-row' }, [host, here]), join, small]), lobbyBox = make('div', { id: 'lobby', hidden: true }, [invite, list, status, set, computer, other]);

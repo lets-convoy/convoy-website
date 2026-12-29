@@ -58,6 +58,8 @@ window.CONVOY_SERVER = (function () {
     return ways(ours).catch(function (e) { there = e.status === 429; return null; }).then(function (relay) {
       if (!code) ours = there && !skip;
       var options = { config: { iceServers: (relay || []).concat(OUTSIDE) } }, url = new URL(at);
+      // With our relay, everything goes through it, so nobody sees anyone's internet address. Without it, devices connect directly.
+      if (relay && relay.length) options.config.iceTransportPolicy = 'relay';
       if (ours) { options.host = url.hostname; options.secure = url.protocol === 'https:'; options.port = +url.port || (options.secure ? 443 : 80); options.path = '/'; }
       return { ours: ours, letters: ours ? OURS : PUBLIC, options: options };
     });

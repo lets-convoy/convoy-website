@@ -42,7 +42,7 @@ On a panel, the controller's stick moves between buttons, A presses, and B carri
 A search party: one to four trucks look through the same dark desert, each with its own headlights and fuel, and tow what they find back to one camp. You can see each other's lights far off, honk to say "over here", split up, and light the way for whoever is towing.
 
 - **One device** (computers and tablets): the screen splits, for two on the keyboard, and up to four with controllers. A phone is too small, so it offers online play only.
-- **Online:** one person hosts and sends a link or a code to up to three friends. Each drives their own truck on their own screen. Devices connect directly, or through our server, so players can see each other's internet address.
+- **Online:** one person hosts and sends a link or a code to up to three friends. Each drives their own truck on their own screen. Our server passes the game along. Only if it's down can players see each other's internet address.
 
 | On one keyboard | Left player | Right player |
 | --- | --- | --- |
