@@ -271,7 +271,7 @@ window.ROCKFALL = (function () {
       if (c.group.secret) { s.found = true; s.events.push({ type: 'secret', x: c.x, y: c.y, z: c.z }); }
       else { s.hits++; s.events.push({ type: 'hit', n: s.hits, x: c.x, y: c.y, z: c.z }); if (s.hits === s.crossings) { s.score += LINE.sweep; s.events.push({ type: 'sweep' }); } }
     }
-    s.events.push({ type: 'wreck', x: c.x, y: c.y, z: c.z, worth: worth, combo: s.combo, by: by, kind: c.kind });
+    s.events.push({ type: 'wreck', x: c.x, y: c.y, z: c.z, worth: worth, combo: s.combo, by: by, kind: c.kind, paint: c.pack * 3 + (c.i % 2), head: c.head, vx: c.vx, vz: c.vz });
   }
   // A wreck that's hit again slides off again
   function shove(c, vx, vy, vz) {
