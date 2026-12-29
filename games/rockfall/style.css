@@ -80,8 +80,8 @@ h1 { font-size: 2.75rem; line-height: 1.05; font-weight: 800; }
 #keys, .pad { margin-top: 0.8rem; font-size: 1rem; line-height: 1.7; }
 .touching #keys { display: none; }
 .menu #mini, .rolling #t-go, .watching #touch { display: none; }
-/* The slow motion shot has the screen to itself, but your boulder's in it, so you keep your arrows */
-.recap #mini, .slow #mini, .replaying #mini, .replaying #touch, .replaying #floats, .replaying #tip { visibility: hidden; }
+/* A replay or the flyover afterwards has the screen to itself */
+.recap #mini, .replaying #mini, .replaying #touch, .replaying #floats, .replaying #tip { visibility: hidden; }
 /* A replay is framed, so it can't be taken for the game */
 .replaying::after { content: ''; position: absolute; inset: 0; border: 10px solid var(--night); pointer-events: none; }
 #replay { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--bottom) + 1rem); margin: 0; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; width: max-content; max-width: calc(100% - 2rem); padding: 0.5rem 1.4rem 0.6rem; border: 3px solid var(--night); border-radius: 14px; background: var(--cream); color: var(--night); text-align: center; pointer-events: none; z-index: 1; }
