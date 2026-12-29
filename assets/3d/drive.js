@@ -6,7 +6,7 @@
 // Roads with a `haul` pull trucks back on climbs and rush them down descents. It's how strong gravity is, and 0 leaves hills gentle.
 window.CONVOY_DRIVE = (function () {
   'use strict';
-  var STEP = 1 / 60, G = 9.8;
+  var STEP = 1 / 60, G = 9.8, sin = window.CONVOY_ROAD.sin, cos = window.CONVOY_ROAD.cos;
   var WALL = 0.35;        // metres a truck's middle keeps from the edge between canyon walls or shed posts. Scraping along one is slow, but never the end
   var REST = 1 / 11;      // heat lost each second without boost
   var TOW = { near: 4, far: 28, cool: 0.06, speed: 1.07 }; // close behind another truck, out of the wind. A line of trucks is faster than one alone
@@ -91,7 +91,7 @@ window.CONVOY_DRIVE = (function () {
     if (t.air <= 0) {
       if (t.brake) t.v -= Math.min(t.v, (go ? 15 : 30) * gr.grip * dt);
       else if (!t.gas) t.v -= Math.min(t.v, (3 + t.v * 0.12) * dt);
-      else if (t.v < top) t.v += pull * (1 - Math.pow(t.v / top, 2)) * dt + 0.02 * dt;
+      else if (t.v < top) t.v += pull * (1 - (t.v / top) * (t.v / top)) * dt + 0.02 * dt;
       else t.v -= Math.min(t.v - top, (name === 'rough' || name === 'mud' || name === 'water' || name === 'deep' || name === 'powder' ? 22 : 7) * dt);
       if (t.v > 4) t.v -= G * grade * (climb || 0.4) * dt;
     }
@@ -99,15 +99,15 @@ window.CONVOY_DRIVE = (function () {
 
     // The truck points one way and goes another. How well the tires hold decides how soon the two agree.
     var held = K.grip * gr.grip * (t.air > 0 ? 0 : 1), most = Math.min(K.turn, held * (t.brake && t.v > 9 ? 1.75 : 1.3) / Math.max(4, t.v)) * Math.min(1, t.v / 5);
-    var slip = t.head - t.course, along = t.v * Math.cos(t.course) / Math.max(0.35, 1 - k * t.x);
+    var slip = t.head - t.course, along = t.v * cos(t.course) / Math.max(0.35, 1 - k * t.x);
     t.head += (t.steer * most - slip * (Math.abs(t.steer) > 0.1 ? 0.6 : 3) * (t.air > 0 ? 0 : 1)) * dt - k * along * dt;
     var side = held / Math.max(3, t.v); t.course += clamp(slip * K.bite, -side, side) * dt - k * along * dt;
     if (t.air <= 0) t.v -= t.v * Math.min(0.9, slip * slip * 1.6) * dt;
     t.slip = slip; t.head = clamp(t.head, -1.5, 1.5); t.course = clamp(t.course, -1.4, 1.4);
-    if (go || t.v > 0) { t.s += along * dt; t.x += t.v * Math.sin(t.course) * dt; if (t.air <= 0 && !t.stuck) t.x += r.get('flow', t.s) * dt; }
+    if (go || t.v > 0) { t.s += along * dt; t.x += t.v * sin(t.course) * dt; if (t.air <= 0 && !t.stuck) t.x += r.get('flow', t.s) * dt; }
 
     if (r.walled(t.s) && Math.abs(t.x) > w - WALL) {
-      var way = Math.sign(t.x), into = t.v * Math.sin(t.course) * way; t.x = way * (w - WALL);
+      var way = Math.sign(t.x), into = t.v * sin(t.course) * way; t.x = way * (w - WALL);
       if (into > 1.5) { t.v -= Math.min(t.v * 0.5, into * 2.6); t.bump = clamp(into / 8, 0.3, 1); sim.tell('knock', { truck: t.i }); }
       t.v -= t.v * 0.8 * dt; if (into > 0) { t.course = -way * 0.03; t.head = clamp(t.head * way, -1, 0.02) * way; }
     }

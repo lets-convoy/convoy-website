@@ -13,7 +13,7 @@ window.HOT_JOINED = (function () {
   function cutting(a, b) { return { id: 'cutting', road: [[30, 0, 0, { wall: 1, wide: 5.6 }], [130, a, -3], [130, -b, -1]], after: [[50, 0, 1.5], [100, 0, 2.5]] }; }
   // The same road somewhere else: turned by `turn`, and starting at x, y, z
   function moved(stage, turn, x, y, z) {
-    var r = ROAD.build(stage), c = Math.cos(turn), s = Math.sin(turn), x0 = r.x[0], y0 = r.y[0], z0 = r.z[0];
+    var r = ROAD.build(stage), c = window.CONVOY_ROAD.cos(turn), s = window.CONVOY_ROAD.sin(turn), x0 = r.x[0], y0 = r.y[0], z0 = r.z[0];
     for (var i = 0; i < r.n; i++) { var dx = r.x[i] - x0, dz = r.z[i] - z0; r.x[i] = x + dx * c - dz * s; r.z[i] = z + dx * s + dz * c; r.y[i] += y - y0; r.th[i] += turn; } r.turn = turn; r.up = y - y0; return r;
   }
   function after(end, stage) { var i = end.n - 1; return moved(stage, end.th[i], end.x[i], end.y[i], end.z[i]); }
