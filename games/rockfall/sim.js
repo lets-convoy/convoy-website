@@ -1,5 +1,5 @@
 // The rules of Rockfall, with no drawing and no page access, so scripts can play them.
-//   const s = ROCKFALL.create('ophir')
+//   const s = ROCKFALL.create('ophirpass')
 //   ROCKFALL.step(s, { turn: -1 to 1 to aim, aim: or the angle itself, go: true once to let go })   one step of DT seconds
 // It's bowling down a mountain: you only pick the direction. There is no chance in it: the same aim always gives the same run.
 // On the map x is right and -z is downhill. Distances are meters.
@@ -78,53 +78,72 @@ window.ROCKFALL = (function () {
   // hills: [x, z, radius, height]. nests: [x, z, rows] rocks stacked like bowling pins. woods: [x, z, radius, trees]. crags: [x, z]
   // drag: what rolling takes off a rock, m/s². life: seconds a loose rock, and yours, roll before running out of puff
   // groups: [x, z, how many, how fast, how far to and fro]. camp: the ones parked at the bottom. secret: some nobody mentions
-  var MAPS = {
-    ophir: {
-      name: 'Ophir Pass', seed: 13, about: 'Loose talus everywhere. The best one to start on.', look: 'talus', river: [18, 120], side: -1, life: [10, 16], drag: 1.6,
-      hills: [[-55, 250, 26, 8], [58, 90, 30, 9], [-60, -90, 28, 8]],
-      nests: [[0, 360, 3], [-28, 290, 3], [30, 270, 3], [0, 190, 3], [-36, 110, 3], [34, 40, 3], [-8, -40, 3], [30, -150, 3], [-30, -200, 3]],
-      woods: [[62, 200, 18, 14], [-62, 20, 18, 14], [55, -250, 20, 16]], crags: [], tanks: [[-30, 232], [32, -92]],
-      groups: [[-33, 240, 6, 4, 8], [39, 205, 5, 4, 8], [-45, 60, 6, 5, 9], [36, -15, 5, 5, 9], [-39, -130, 6, 5, 9], [42, -215, 5, 5, 9]],
-      camp: [-6, -325, 10], secret: [68, 120, 5]
-    },
-    engineer: {
-      name: 'Engineer Pass', seed: 14, about: 'Open tundra, and somebody left fuel drums everywhere.', look: 'tundra', river: [22, 140], side: 1, life: [12, 18], drag: 1.5,
-      hills: [[50, 280, 30, 9], [-56, 150, 30, 10], [48, -10, 28, 9], [-50, -190, 30, 10]],
-      nests: [[0, 360, 3], [32, 300, 2], [-30, 190, 3], [0, 110, 3], [32, 60, 2], [-34, -40, 3], [8, -130, 3], [-28, -230, 2]],
-      woods: [[-62, 260, 18, 12], [62, 120, 18, 12], [-60, -100, 18, 14]], crags: [[58, 180], [-54, 40]],
-      tanks: [[-34, 268], [30, 216], [-26, 82], [28, 0], [-30, -110], [34, -240]],
-      groups: [[34, 252, 6, 5, 9], [-42, 165, 6, 5, 9], [38, 92, 5, 6, 10], [-44, -8, 6, 6, 9], [40, -108, 6, 6, 10], [-38, -218, 6, 6, 10]],
-      camp: [6, -325, 10], secret: [-30, -270, 5]
-    },
-    imogene: {
-      name: 'Imogene Pass', seed: 11, about: 'Thick pine woods. Every trunk you flatten lands on something.', look: 'alpine', river: [32, 90], side: 1, life: [11, 18], drag: 1.4,
-      hills: [[-62, 300, 24, 9], [62, 150, 28, 11], [-62, 0, 30, 12], [62, -110, 24, 9], [-62, -240, 26, 10]],
-      nests: [[0, 350, 3], [-48, 240, 2], [20, 230, 3], [-18, 120, 3], [40, 30, 2], [0, -60, 3], [-46, -160, 2], [22, -200, 2]],
-      woods: [[-24, 262, 20, 18], [34, 196, 18, 16], [6, 74, 22, 20], [-38, -34, 20, 18], [30, -176, 22, 18], [-62, 170, 22, 20], [66, -20, 22, 20]],
-      crags: [[60, 290], [-66, 100]], tanks: [[38, 100], [-30, -120]],
-      groups: [[-24, 250, 6, 5, 10], [24, 160, 5, 5, 10], [-24, 70, 6, 6, 10], [24, -25, 5, 6, 10], [-24, -120, 6, 6, 10], [24, -215, 6, 6, 10]],
-      camp: [-10, -325, 10], secret: [-30, -270, 6]
-    },
-    blackbear: {
-      name: 'Black Bear Pass', seed: 12, about: 'Knuckled hills and solid crags. Nothing rolls straight.', look: 'snow', river: [30, 100], side: -1, life: [18, 26], drag: 1.1,
-      hills: [[62, 330, 22, 10], [-62, 220, 26, 13], [62, 160, 24, 12], [-62, 60, 22, 11], [-62, -20, 28, 13], [62, -80, 26, 12], [-62, -180, 24, 12], [62, -250, 24, 11]],
-      nests: [[-12, 370, 2], [24, 260, 2], [-44, 150, 2], [12, 110, 2], [46, 20, 2], [-20, -60, 2], [20, -150, 2]],
-      woods: [[-58, 290, 18, 12], [58, 230, 18, 14], [28, -10, 16, 12], [-56, -130, 20, 16], [8, -230, 18, 12]],
-      crags: [[0, 180], [-30, 290], [34, 80], [-40, 30], [6, -100], [46, -180]], tanks: [[-58, 180], [56, -140]],
-      groups: [[-24, 250, 5, 6, 10], [24, 160, 5, 7, 10], [-24, 70, 5, 7, 10], [24, -25, 5, 7, 11], [-24, -120, 5, 7, 11], [24, -215, 5, 7, 11]],
-      camp: [24, -325, 9], secret: [-30, -270, 5]
-    },
-    poughkeepsie: {
-      name: 'Poughkeepsie Gulch', seed: 15, about: 'Red rock ledges and a river that won’t sit still. The hardest one.', look: 'redrock', river: [42, 72], side: 1, life: [18, 26], drag: 1.1,
-      hills: [[-62, 320, 22, 12], [62, 240, 24, 14], [-62, 120, 24, 13], [62, 40, 22, 12], [-62, -60, 26, 14], [62, -150, 26, 13], [-62, -230, 22, 12]],
-      nests: [[14, 370, 2], [-22, 250, 2], [42, 180, 2], [-8, 90, 2], [-44, -10, 2], [30, -110, 2], [-20, -270, 2]],
-      woods: [[60, 300, 18, 12], [-58, 200, 18, 12], [56, 60, 16, 10], [-60, -150, 18, 12]],
-      crags: [[-58, 280], [58, 195], [-58, 160], [58, 100], [-58, 20], [58, -75], [-58, -120], [58, -185]], tanks: [[56, 150], [-54, -30]],
-      groups: [[24, 250, 5, 7, 9], [-24, 160, 5, 7, 10], [24, 70, 5, 8, 10], [-24, -25, 5, 8, 10], [24, -120, 5, 8, 10], [-24, -215, 5, 8, 10]],
-      camp: [-20, -325, 9], secret: [-30, -270, 5]
+  // Mountains come in shapes: a traverse, ledges, a fork, narrows and a field of fuel drums. A number mirrors and shifts one, so no two are alike
+  function spine(x0, z0, x1, z1) { var out = [], n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0)) / 9); for (var i = 0; i <= n; i++) out.push([Math.round(x0 + (x1 - x0) * i / n), Math.round(z0 + (z1 - z0) * i / n)]); return out; }
+  function shape(kind, n, over) {
+    var seed = n * 7919 % 2147483647 || 1; function R() { seed = seed * 16807 % 2147483647; return seed / 2147483647; }
+    R(); R();
+    function int(a, b) { return Math.floor(a + (b - a + 1) * R()); }
+    var f = R() < 0.5 ? -1 : 1, m = { seed: 100 + n % 997, side: R() < 0.5 ? -1 : 1, drag: 1.4, life: [12, 18], river: [int(6, 12), int(130, 170)], hills: [], nests: [], woods: [], crags: [], tanks: [], groups: [] }, i, z;
+    function woods(at) { at.forEach(function (q) { m.woods.push([f * q[0] + int(-4, 4), q[1] + int(-15, 15), int(14, 17), int(10, 15)]); }); }
+    function hills(at) { at.forEach(function (q) { m.hills.push([f * q[0], q[1] + int(-20, 20), int(22, 28), int(8, 10)]); }); }
+    function nests(at) { m.nests.push([0, 370, 2]); at.forEach(function (q) { m.nests.push([f * q[0] + int(-5, 5), q[1] + int(-12, 12), q[2] || 2]); }); }
+    // A group: which side, how far out, how far down, how many, how far its oval goes across and down
+    function group(x, gz, many, amp, deep) { m.groups.push([f * x + int(-3, 3), gz + int(-8, 8), many, int(5, 6), amp, deep]); }
+    if (kind === 'traverse') {
+      var sides = [[1, 1, -1, -1, 1], [1, -1, -1, 1, -1], [1, 1, -1, 1, 1], [-1, 1, 1, -1, -1]][int(0, 3)];
+      sides.forEach(function (s, k) { group(s * int(40, 45), [265, 165, 55, -70, -185][k], int(9, 10), int(20, 23), 6); });
+      nests([[-44, 210, 3], [44, 0, 3], [-30, -140]]); woods([[-60, 200], [60, 190], [-60, -40], [60, -60], [0, 100], [60, -250]]); hills([[-66, 300], [66, 130], [-66, -60], [66, -230]]);
+      m.tanks = [[-50 * f, 130], [50 * f, -90]];
+    } else if (kind === 'ledges') {
+      var lips = [[190, 20, -150], [220, 60, -100], [170, -20, -190]][int(0, 2)];
+      m.ledges = lips.map(function (l) { return [l + int(-10, 10), int(48, 60)]; }); m.life = [10, 15]; m.river = [int(5, 10), int(120, 160)];
+      var at = [[1, 222, 1], [-1, 140, 0], [-1, 50, 1], [1, -30, 0], [1, -120, 1], [-1, -200, 0]];
+      at.forEach(function (q) { group(q[0] * int(30, 38), q[1], q[2] ? 5 : 6, q[2] ? 11 : 5, 13); });
+      nests([[-28, 140], [24, -30]]); woods([[-60, 280], [60, 200], [-60, 40], [60, -70]]); hills([[-64, 330], [64, 90], [-64, -80]]);
+      m.ledges.forEach(function (l, k) { var x = f * (k === 1 ? 1 : -1) * int(30, 56); m.crags.push([x, l[0]], [x + 10, l[0]]); });
+      m.tanks = [[30 * f, 230], [-26 * f, 62], [22 * f, -108]];
+    } else if (kind === 'fork') {
+      var gap = int(40, 100);
+      m.river = [int(4, 8), int(150, 180)]; m.life = [13, 19];
+      m.crags = spine(0, 240, 0, gap + 35).concat(spine(0, gap, 0, -92));
+      group(-44, 190, 6, 8, 17); group(44, 150, 6, 8, 17); group(-44, int(-30, 0), 6, 8, 17); group(44, -60, 6, 8, 17);
+      group(int(-10, 10), -175, 10, 24, 10);
+      nests([[-46, 265], [44, 240], [14, gap + 5], [-14, -122]]); woods([[-60, 110], [60, 110], [-60, -60], [60, -60], [-58, 290], [58, 290]]); hills([[-66, 260], [66, 60], [-66, -140]]);
+      m.tanks = [[-8, gap + 16], [8, gap - 1]];
+    } else if (kind === 'narrows') {
+      var neck = int(20, 90), wide = int(52, 58), thin = int(13, 17);
+      m.river = [int(3, 7), int(150, 180)];
+      m.crags = spine(-wide, neck + 100, -thin, neck + 20).concat(spine(wide, neck + 100, thin, neck + 20), spine(-thin, neck + 11, -thin, neck - 16), spine(thin, neck + 11, thin, neck - 16));
+      group(38, neck + 175, 6, 9, 15); group(-38, neck + 130, 5, 8, 14); group(0, neck - 55, 14, 16, 17);
+      group(-40, neck - 150, 6, 9, 15); group(40, neck - 215, 6, 9, 15);
+      nests([[-30, neck + 200], [0, neck + 80, 3], [30, neck - 110]]); woods([[-60, neck + 190], [60, neck + 150], [-58, neck - 60], [58, neck - 90], [60, -260]]); hills([[-68, neck + 60], [68, neck + 40], [-68, neck - 100]]);
+      m.tanks = [[-6, neck - 30], [30 * f, neck + 150]];
+    } else if (kind === 'field') {
+      m.life = [10, 15]; m.drag = 1.6;
+      group(40, 230, 9, 12, 17); group(-40, 70, 11, 13, 20); group(38, -90, 11, 13, 20); group(-34, -210, 8, 12, 15);
+      [[230, 1], [70, -1], [-90, 1]].forEach(function (q) { var s = q[1] * f; m.tanks.push([s * 12, q[0] + 34], [s * 34, q[0] + 4], [s * 14, q[0] - 22], [s * 58, q[0] - 6]); });
+      nests([[-40, 250], [40, 90], [-40, -70]]); woods([[-60, 160], [60, 0], [-60, -130]]); hills([[-66, 280], [66, 160], [-66, 0], [66, -200]]);
     }
-  };
-  var ORDER = ['ophir', 'engineer', 'imogene', 'blackbear', 'poughkeepsie']; // easiest first, as they are to drive
+    m.camp = [f * int(-40, 40), -325, 10];
+    m.secret = [f * (R() < 0.5 ? -1 : 1) * int(34, 44), -268, 5];
+    return Object.assign(m, over);
+  }
+
+  var MAPS = {};
+  // The five passes: [id, name, look, shape, number, about]. A number is chosen with tests/packs.js, which also proves it
+  // can be beaten. base: whose heights in land.js it stands on
+  [
+    ['ophirpass', 'Ophir Pass', 'talus', 'traverse', 2, 'Loose talus everywhere. The best one to start on.', 'ophir'],
+    ['engineerpass', 'Engineer Pass', 'tundra', 'field', 21, 'Open tundra, and somebody left fuel drums everywhere.', 'engineer'],
+    ['imogenepass', 'Imogene Pass', 'alpine', 'fork', 42, 'A rock spine through the pines. Both sides are busy.', 'imogene'],
+    ['blackbearpass', 'Black Bear Pass', 'snow', 'narrows', 63, 'Solid rock pinches the whole pass into one slot.', 'blackbear'],
+    ['poughkeepsiegulch', 'Poughkeepsie Gulch', 'redrock', 'ledges', 88, 'Red rock ledges, one after another. The hardest one.', 'poughkeepsie']
+  ].forEach(function (q) {
+    MAPS[q[0]] = shape(q[3], q[4], { name: q[1], look: q[2], about: q[5], base: q[6] });
+    window.ROCKFALL_LAND[q[0]] = window.ROCKFALL_LAND[q[6]];
+  });
+  var ORDER = ['ophirpass', 'engineerpass', 'imogenepass', 'blackbearpass', 'poughkeepsiegulch']; // easiest first
 
   // ---------- The ground ----------
 
@@ -511,5 +530,5 @@ window.ROCKFALL = (function () {
     return s;
   }
 
-  return { DT: DT, OVAL: OVAL, AIM: AIM, BALL: BALL, STEER: STEER, ROCK: ROCK, TANK: TANK, CRASH: CRASH, FUEL: FUEL, LINE: LINE, KINDS: KINDS, TREE: TREE, CRAG: CRAG, HILL: HILL, TOP: TOP, BOTTOM: BOTTOM, WIDE: WIDE, LIP: LIP, MAPS: MAPS, ORDER: ORDER, river: river, trail: trail, create: create, step: step, ground: ground, height: height, routes: routes, place: place, multiplier: multiplier };
+  return { DT: DT, OVAL: OVAL, AIM: AIM, BALL: BALL, STEER: STEER, ROCK: ROCK, TANK: TANK, CRASH: CRASH, FUEL: FUEL, LINE: LINE, KINDS: KINDS, TREE: TREE, CRAG: CRAG, HILL: HILL, TOP: TOP, BOTTOM: BOTTOM, WIDE: WIDE, LIP: LIP, MAPS: MAPS, ORDER: ORDER, shape: shape, river: river, trail: trail, create: create, step: step, ground: ground, height: height, routes: routes, place: place, multiplier: multiplier };
 })();

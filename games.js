@@ -87,7 +87,7 @@ window.CONVOY_GAMES = [
     online: 4,
     name: 'Rockfall',
     about: 'One boulder, eleven packs of mountains and a new one every day. Steer it down and watch the avalanche catch the side by sides tearing up the mountain. For 1 to 4 people, taking turns or online.',
-    best: ['rockfall-best2-ophir', 'rockfall-best2-engineer', 'rockfall-best2-imogene', 'rockfall-best2-blackbear', 'rockfall-best2-poughkeepsie']
-      .concat('cottonwoodcreek grandpas wetsockfork nosebleednotch surveyorsregret hotbrake soggycrossing quickbottomwash blackcanyonrim pancakeridges potatosaladhill scorpionsporch mustache mirrorlake coldcoffee cinderhills devilsgarden craterrim glamis echogullet grumbler lanternoil elephanthill longcanyon fins poisonspider slateriver redcone hagerman medano rubicon dusy'.split(' ').map(function (m) { return 'rockfall-best2-' + m; }))
+    best: 'ophirpass engineerpass imogenepass blackbearpass poughkeepsiegulch'.split(' ')
+      .concat('cottonwoodcreek grandpas wetsockfork nosebleednotch surveyorsregret hotbrake soggycrossing quickbottomwash blackcanyonrim pancakeridges potatosaladhill scorpionsporch mustache2 mirrorlake2 coldcoffee2 cinder2 devils2 crater2 glamis2 gullet2 grumbler2 lantern2 elephant2 longcanyon2 fins2 spider2 slate2 redcone2 hagerman2 medano2 rubicon2 dusy2 sundaydrive leftfork shortcut'.split(' ')).map(function (m) { return 'rockfall-best2-' + m; })
   }
 ];
