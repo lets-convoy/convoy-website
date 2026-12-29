@@ -145,7 +145,7 @@
         if (m.p !== undefined) o.send(seat, { p: m.p });
         else if (m.r !== undefined) { for (var j = Math.max(0, m.r | 0), end = Math.min(n, j + AGAIN); j < end; j++) o.send(seat, log[j]); }
         // Late ones count from the next tick. One older than the last is a copy that took the long way
-        else if (m.i !== undefined && (m.t | 0) >= latest[seat] && queue.length < 600) { latest[seat] = m.t | 0; queue.push({ seat: seat, i: m.i | 0, t: Math.min(m.t | 0, n + AHEAD) }); }
+        else if (m.i !== undefined && !hidden[seat] && (m.t | 0) >= latest[seat] && queue.length < 600) { latest[seat] = m.t | 0; queue.push({ seat: seat, i: m.i | 0, t: Math.min(m.t | 0, n + AHEAD) }); }
         else if (m.h) { var k = m.h[0] | 0, first = hashes[k]; if (first === undefined) hashes[k] = m.h[1]; else if (first !== m.h[1]) everyone({ d: k }); delete hashes[k - CHECK * 20]; }
       },
       frame: function (dt) { if (!on) return; time += dt; for (var s = 0; s < o.seats; s++) if (here[s]) settle(s); owed = Math.min(owed + dt * rate, rate * 2); while (owed >= 1) { owed -= 1; close(); } }

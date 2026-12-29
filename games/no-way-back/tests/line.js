@@ -30,10 +30,13 @@ async function race(server, what) {
   const g = game(server), host = g.add(0), who = [true, true, true, false, false]; g.add(1); g.add(2);
   host.line.start(who); host.build(who.slice()); host.line.next(0);
   // On the server the clock keeps real time, so this does too
-  const dt = server ? 1 / 60 : 1 / 30; let t = 0, late = null, gone = false, back = false;
+  const dt = server ? 1 / 60 : 1 / 30; let t = 0, late = null, gone = false, back = false, hid = false, saw = null;
   while (t < 300 && !g.devices.every(d => !d || d.over)) {
     g.deliver(); g.devices.forEach(d => { if (!d) return; d.line.wire(dt); if (d.line.on() && d.s) d.line.frame(dt); });
     t += dt; if (server) await wait(dt * 1000);
+    // The host looks away, and everyone else sees the computer take their truck
+    if (t > 50 && !hid) { hid = true; host.line.away(true); }
+    if (t > 55 && saw === null) { saw = [g.devices[1].line.person(0), g.devices[1].s.trucks[0].driver]; host.line.away(false); }
     if (t > 12 && !late) { late = g.add(3); host.line.hand(3, true); }
     if (t > 25 && !gone) { gone = true; g.devices[2] = null; host.line.hand(2, false); }
     if (t > 35 && !back) { back = true; g.add(2); host.line.hand(2, true); }
@@ -41,6 +44,7 @@ async function race(server, what) {
   }
   // A few more seconds, so the last ticks arrive everywhere
   for (let i = 0; i < 90; i++) { g.deliver(); g.devices.forEach(d => { d.line.wire(dt); d.line.frame(dt); }); if (server) await wait(dt * 1000); }
+  check(saw && !saw[0], 'the computer drives for a host who looks away: ' + JSON.stringify(saw));
   const result = d => JSON.stringify([d.s.order, d.s.trucks.map(x => [x.home && +x.home.toFixed(4), !!x.out])]), all = g.devices.map(result);
   check(g.devices.every(d => d.over), what + ': the race ends for all ' + g.devices.length + ' after ' + t.toFixed(0) + ' s');
   check(new Set(all).size === 1, 'and they agree how it went: ' + all[0] + (new Set(all).size > 1 ? '\n' + all.join('\n') : ''));
