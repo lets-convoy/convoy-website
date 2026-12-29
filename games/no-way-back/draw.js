@@ -25,7 +25,7 @@ window.HOT_DRAW = (function () {
 
     // One stage, or the road that joins two: its land and everything standing on it, all in one world. Usually there's only one. Nearly everything
     // below works on `land`, `road` and so on, so to work on another place, those are swapped for a moment.
-    function Place(st, rd, sim) { return { stage: st, road: rd, land: null, extra: [], herd: null, risks: null, rests: R.flats(90), rested: [], country: ++country, sim: sim || null, up: 0, link: null, done: false }; }
+    function Place(st, rd, sim, then) { return { stage: st, then: then || null, road: rd, land: null, extra: [], herd: null, risks: null, rests: R.flats(90), rested: [], country: ++country, sim: sim || null, up: 0, link: null, done: false }; }
     function keep() { if (here) { here.land = land; here.extra = extra; here.herd = herd; here.risks = risks; here.rested = rested; } }
     function swap(p) { keep(); here = p; stage = p.stage; road = p.road; land = p.land; extra = p.extra; herd = p.herd; risks = p.risks; rests = p.rests; rested = p.rested; }
     function within(p, f) { if (p === here) return f(); var was = here; swap(p); try { return f(); } finally { swap(was); } }
@@ -35,21 +35,23 @@ window.HOT_DRAW = (function () {
         Object.keys(l.slabs).forEach(function (k) { R.free(l.slabs[k].mesh); R.free(l.slabs[k].pit); }); Object.keys(l.shards).forEach(function (k) { l.shards[k].forEach(function (p) { R.free(p.mesh); }); }); Object.keys(l.holes).forEach(function (k) { R.free(l.holes[k].lid); R.free(l.holes[k].walls); });
       }); if (p.risks) p.risks.meshes().forEach(function (m) { R.free(m); }); if (p.rests.buffer) R.free(p.rests); p.gone = true;
     }
-    function build(st, rd, town) { // Six stages of hills would fill a phone, so what was there goes first
-      if (job) job = null; places.slice().forEach(free); var p = Place(st, rd), go; swap(p); go = raise(p, null, town); while (!go.next().done); keep(); places = [p]; fresh(); settle();
+    function build(st, rd, town, then) { // Six stages of hills would fill a phone, so what was there goes first
+      if (job) job = null; places.slice().forEach(free); var p = Place(st, rd, null, then), go; swap(p); go = raise(p, null, town); while (!go.next().done); keep(); places = [p]; fresh(); settle();
     }
     function fresh() { puffs = []; looks = []; tracks.clear(); }
     function settle() { mood = null; tone(land.look, land.look.night ? 1 : 0); }
     // A stage, a little at a time. on: { others, turn } where it's joined to another
     function* raise(p, on, town) {
       var st = p.stage, rd = p.road, how = { poster: R.dressed() }, go, was; if (on) { how.others = on.others; how.turn = on.turn; how.cap = true; } town = town && window.HOT_TOWN; if (town) how.level = town.level(rd);
+      // Where the road will carry on, this stage's own ground mustn't be in the way
+      if (p.then) { var J = yield* window.HOT_JOINED.making(st, rd, p.then); how.later = [{ road: J.road, from: J.from, to: J.road.n - 1 }]; }
       go = LAND.start(st, rd, MODELS, how); while (!go.work(0)) yield; land = go.made; yield;
       herd = window.HOT_ELK.herd(rd, land, MODELS); Object.keys(MODELS.elk()).forEach(function (k) { var m = MODELS.elk()[k]; if (m.v) solid(m); });
       faces = faces || { heat: solid(MODELS.gauge()), mph: solid(MODELS.gauge(10)), kmh: solid(MODELS.gauge(8)), lamp: solid(MODELS.lamp()) };
       arch = solid(MODELS.arch()); needle = needle || { v: [-0.09, -1, 0, 0.09, -1, 0, 0, 1, 0], c: ['#22333F'], plain: true }; yield;
       extra = [place(arch, rd.finish, 0, 0)]; if (!gate(st, rd)) [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), rd.start, side * (rd.get('w', rd.start) + 0.7), 0); f.s = rd.start; extra.push(f); });
       if (town) { yield; town.lay(st, rd, { pose: M.pose, solid: solid, timber: timber, night: land.look.night }).forEach(function (e) { extra.push(e); }); }
-      else [[-14, 'tent'], [-11.5, 'campfire'], [15, 'tent'], [-19, 'cabin']].forEach(function (c, i) { extra.push(place((c[1] === 'cabin' ? timber : solid)(MODELS.thing(c[1])), rd.finish + (st.after ? 117 + i * 5 : 30 + i * 12), c[0], c[0] < 0 ? 1.2 : -1.2)); });
+      else [[-14, 'tent'], [-11.5, 'campfire'], [15, 'tent'], [-19, 'cabin']].forEach(function (c, i) { extra.push(place((c[1] === 'cabin' ? timber : solid)(c[1] === 'cabin' && window.HOT_TOWN ? window.HOT_TOWN.cabin(MODELS.thing(c[1]), land.look.night) : MODELS.thing(c[1])), rd.finish + (st.after ? 117 + i * 5 : 30 + i * 12), c[0], c[0] < 0 ? 1.2 : -1.2)); });
       rd.gaps.forEach(function (g) { [-1, 1].forEach(function (side) { var f = place(solid(MODELS.thing('flag')), g.s - 2, side * (rd.get('w', g.s) + 0.5), 0); f.s = g.s - 2; extra.push(f); }); }); // Flags where the road ends in the air
       yield; built(st, rd); yield; yield* crowd(st, rd); yield;
       risks = window.HOT_HAZARDS && window.HOT_HAZARDS.build(st, rd, land, { solid: solid, puff: puff }); if (risks) extra = extra.concat(risks.still);
@@ -74,9 +76,9 @@ window.HOT_DRAW = (function () {
     }
     // Hand it all to the graphics card before it's needed, or it would all happen the moment it comes into view
     function* warm(p, l) { for (var list = l.items.concat(l.foam), i = 0; i < list.length; i++) { R.send(solid(list[i].mesh)); yield; } for (i = 0, list = p === here ? extra : p.extra; i < list.length; i++) { R.send(solid(list[i].mesh)); if (!(i & 3)) yield; } }
-    function prepare(J, next, town) {
+    function prepare(J, next, town, then) {
       if (job && job.J === J || places.some(function (p) { return p.link === J; })) return; places.slice().forEach(function (p) { if (p !== here) free(p); });
-      var link = Place(J.stage, J.road), far = Place(J.b, J.next, next); link.link = J; far.up = J.next.up; far.after = J; here.before = J; job = { J: J, link: link, far: far, go: joining(J, link, far, town) }; places.push(link, far);
+      var link = Place(J.stage, J.road), far = Place(J.b, J.next, next, then); link.link = J; far.up = J.next.up; far.after = J; here.before = J; job = { J: J, link: link, far: far, go: joining(J, link, far, town) }; places.push(link, far);
     }
     // Some more of it, for up to ms milliseconds. True once there's nothing left to do
     function work(ms) {
@@ -459,9 +461,9 @@ window.HOT_DRAW = (function () {
       var J = here.link, night = dark > 0.5; if (J && blend > 0) R.flat(skyOf(J, 'before'), c.turn, skyOf(J, 'after'), blend); else R.flat(land.sky, c.turn);
       var ground = [], put = [], under = { falls: [], inside: [] }, things = moving(s, c, mine, o), holes = [], joined = shown.length > 1;
       shown.forEach(function (p) { within(p, function () {
-        var q = p === seat ? s : p.sim, n = land.items.length; under.falls = []; if (risks && q && risks.pose(q)) p.country = ++country; standing(q, c, things, o); // A tower that has come down throws its shadow somewhere else
+        var q = p === seat ? s : p.sim, n = land.items.length, onward = shown.some(function (o) { return o.link && o.link.a === p.stage; }); under.falls = []; if (risks && q && risks.pose(q)) p.country = ++country; standing(q, c, things, o); // A tower that has come down throws its shadow somewhere else
        
-        for (var i = 0; i < n; i++) { var t = land.items[i]; if (t.cap && joined || o.small && t.line && Math.hypot(t.x - c.eye[0], t.z - c.eye[2]) > c.far * 0.5 || t.small && Math.hypot(t.x - c.eye[0], t.z - c.eye[2]) > 150 || !shows(c, t.x, c.eye[1], t.z, t.r)) continue; if (t.road) pave(q, t, ground, under, who); else if (t.crack == null || q && t.crack > q.front && cracking(q, t.crack, who)) (t.line ? put : ground).push(t); }
+        for (var i = 0; i < n; i++) { var t = land.items[i]; if (t.cap && joined || t.later && onward || o.small && t.line && Math.hypot(t.x - c.eye[0], t.z - c.eye[2]) > c.far * 0.5 || t.small && Math.hypot(t.x - c.eye[0], t.z - c.eye[2]) > 150 || !shows(c, t.x, c.eye[1], t.z, t.r)) continue; if (t.road) pave(q, t, ground, under, who); else if (t.crack == null || q && t.crack > q.front && cracking(q, t.crack, who)) (t.line ? put : ground).push(t); }
         under.falls.forEach(function (f) { holes.push(land.hole(f)); });
       }); });
       // Near things first, so far ones hidden behind them cost nothing

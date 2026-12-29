@@ -83,9 +83,10 @@ window.HOT_LAND = (function () {
   //   others: [{ road, from, to }] roads whose ground isn't ours, turn: how far round the stage has been turned, portal: a cliff at the end,
   //   bands: the layers of its walls at each point, where they change along the way,
   //   level: { from, wide }: a village stands from here on, so the ground is flat that far past the road, and nothing grows there
-  //   cap: keep the ground that isn't ours, but mark it, so it can go when what belongs there turns up }
+  //   cap: keep the ground that isn't ours, but mark it, so it can go when what belongs there turns up,
+  //   later: [{ road, from, to }] roads that will carry on from this one. The ground where they go is marked, to go when they're drawn }
   function* steps(stage, road, models, how) {
-    how = how || {}; var POSTER = !!how.poster, L = how.look || LOOKS[stage.look] || LOOKS.hills, FROM = how.from || 0, TO = how.to || road.n, taken = how.others && field(how.others), rand = dice(stage.id.length * 7919 + stage.road.length), items = [], things = {}, dark = {}, i, j;
+    how = how || {}; var POSTER = !!how.poster, L = how.look || LOOKS[stage.look] || LOOKS.hills, FROM = how.from || 0, TO = how.to || road.n, taken = how.others && field(how.others), soon = how.later && field(how.later), rand = dice(stage.id.length * 7919 + stage.road.length), items = [], things = {}, dark = {}, i, j;
     function shine(mesh) { if (L.vein) GL.prepare(mesh, GLOW); return mesh; } // Lava lights itself
     function thing(name) {
       if (things[name]) return things[name]; var m = models.thing(name), t = STONE[name]; if (t && !m.ready) { m.stuff = {}; m.c.forEach(function (h) { m.stuff[h] = GL.STUFF[t]; }); }
@@ -177,7 +178,7 @@ window.HOT_LAND = (function () {
     function ours(P, x, z) { return P.near.i >= FROM - 2 && P.near.i < TO + 2 && (!taken || P.far <= taken(x, z) + 5); }
     var slides = (stage.traps || []).filter(function (f) { return f[1] === 'slide'; }).map(function (f) { var i = Math.round((road.start + f[0] + 7.5) / road.ds), off = f[2] * (road.w[i] + 8); return { x: road.x[i] + Math.cos(road.th[i]) * off, z: road.z[i] + Math.sin(road.th[i]) * off }; });
     var tiles = {}, x0 = Math.floor((least[0] - REACH) / CELL), x1 = Math.ceil((most[0] + REACH) / CELL), z0 = Math.floor((least[1] - REACH) / CELL), z1 = Math.ceil((most[1] + REACH) / CELL), per = TILE / CELL;
-    function tile(x, z, cap) { var k = Math.floor(x / TILE) + ',' + Math.floor(z / TILE) + (cap ? ' cap' : ''); return tiles[k] || (tiles[k] = { cap: !!cap, x: (Math.floor(x / TILE) + 0.5) * TILE, z: (Math.floor(z / TILE) + 0.5) * TILE, y: 0, v: ground0(), c: [], put: [], small: [] }); }
+    function tile(x, z, cap, later) { var k = Math.floor(x / TILE) + ',' + Math.floor(z / TILE) + (cap ? ' cap' : '') + (later ? ' later' : ''); return tiles[k] || (tiles[k] = { cap: !!cap, later: !!later, x: (Math.floor(x / TILE) + 0.5) * TILE, z: (Math.floor(z / TILE) + 0.5) * TILE, y: 0, v: ground0(), c: [], put: [], small: [] }); }
     function ground0() { var v = []; v.stuff = SOIL; v.e = []; v.two = []; return v; }
     // The kind of ground at one corner. Rock shows where it's steep
     var ORDER = [L.a, L.b, L.c, L.steep];
@@ -189,7 +190,8 @@ window.HOT_LAND = (function () {
       if (!(b & 15)) yield;
       // Whole tiles with no road near are skipped at once
       var P = at(a, b), Q = at(a + 1, b), R = at(a + 1, b + 1), S = at(a, b + 1); if (!P || !Q || !R || !S) continue; var cap = false; if ((taken || how.to) && !ours(P, a * CELL, b * CELL)) { if (!how.cap) continue; cap = true; }
-      var t = tile((a + 0.5) * CELL, (b + 0.5) * CELL, cap), X = a * CELL, Z = b * CELL; t.y = P.h;
+      var later = !cap && !!soon && P.far > soon(a * CELL, b * CELL) + 5;
+      var t = tile((a + 0.5) * CELL, (b + 0.5) * CELL, cap, later), X = a * CELL, Z = b * CELL; t.y = P.h;
       // Rock shows where it's steep. Judged by the whole square, or slopes come out checkered
       var rise = Math.max(Math.abs(P.h + S.h - Q.h - R.h), Math.abs(P.h + Q.h - S.h - R.h)) / 2 / CELL + (noise(X / 17, Z / 17) - 0.5) * 0.5;
       function face(ax, az, A, bx, bz, B, cx, cz, C) {
@@ -238,9 +240,9 @@ window.HOT_LAND = (function () {
     } }
     for (var order = Object.keys(tiles), nth = 0; nth < order.length; nth++) {
       yield; var t = tiles[order[nth]]; if (!t.c.length) continue;
-      items.push({ cap: t.cap, x: t.x, z: t.z, r: TILE * 0.75, mesh: shine({ v: t.v, c: t.c, plain: true }), line: false, ground: true });
-      if (t.put.length) items.push({ cap: t.cap, x: t.x, z: t.z, r: TILE * 0.8, mesh: GL.bake(t.put, GLOW), line: true });
-      if (t.small.length) items.push({ cap: t.cap, x: t.x, z: t.z, r: TILE * 0.8, mesh: GL.bake(t.small, GLOW), line: true, small: true }); // Only drawn up close
+      items.push({ cap: t.cap, later: t.later, x: t.x, z: t.z, r: TILE * 0.75, mesh: shine({ v: t.v, c: t.c, plain: true }), line: false, ground: true });
+      if (t.put.length) items.push({ cap: t.cap, later: t.later, x: t.x, z: t.z, r: TILE * 0.8, mesh: GL.bake(t.put, GLOW), line: true });
+      if (t.small.length) items.push({ cap: t.cap, later: t.later, x: t.x, z: t.z, r: TILE * 0.8, mesh: GL.bake(t.small, GLOW), line: true, small: true }); // Only drawn up close
     }
 
     // ---------- The road ----------

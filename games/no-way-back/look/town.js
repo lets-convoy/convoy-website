@@ -44,5 +44,19 @@ window.HOT_TOWN = (function () {
     var span = Math.max(1, (w + 1.8) / 7); street('villagearch', road.finish + 11, 0, 0, span); [34, 82, 130].forEach(function (s, i) { street(o.night || i === 1 ? 'stringlights' : 'bunting', road.finish + s, 0, 0, span); });
     return out;
   }
-  return { level: level, lay: lay };
+  // The camp's cabin with a door and windows on every wall, so no side of it is blank. It comes with them on the front only, unframed.
+  // Its walls are 4.4 wide, 3.4 deep and 2.4 high. After dark the windows are lit
+  function cabin(plain, night) {
+    var m = { v: plain.v.slice(), c: plain.c.slice() }, glass = night ? '#FFF4C4' : '#8FA3AB', trim = '#F3E6CB', door = '#22333F';
+    // side: 0 front, 1 back, 2 right, 3 left. u: along the wall. out: how far proud of it
+    function face(side, u0, u1, y0, y1, out, col) {
+      var o = (side < 2 ? 1.7 : 2.2) + out, P = [function (u, y) { return [u, y, o]; }, function (u, y) { return [-u, y, -o]; }, function (u, y) { return [o, y, -u]; }, function (u, y) { return [-o, y, u]; }][side];
+      var a = P(u0, y0), b = P(u1, y0), c = P(u1, y1), d = P(u0, y1); m.v.push.apply(m.v, a.concat(b, c, a, c, d)); m.c.push(col, col);
+    }
+    function pane(side, u) { face(side, u - 0.5, u + 0.5, 0.85, 1.85, 0.05, trim); face(side, u - 0.38, u + 0.38, 0.97, 1.73, 0.08, glass); face(side, u - 0.04, u + 0.04, 0.97, 1.73, 0.1, trim); }
+    function way(side, u) { face(side, u - 0.6, u + 0.6, 0, 1.9, 0.05, trim); face(side, u - 0.48, u + 0.48, 0, 1.78, 0.08, door); }
+    way(0, 0); pane(0, -1.32); pane(0, 1.32); way(1, 0.9); pane(1, -0.9); [2, 3].forEach(function (side) { pane(side, -0.75); pane(side, 0.75); });
+    return m;
+  }
+  return { level: level, lay: lay, cabin: cabin };
 })();

@@ -271,7 +271,7 @@
     $('panel').hidden = false; $('panel').scrollTop = 0; root.classList.add('busy'); var first = ROW.filter(function (id) { return !$(id).hidden; })[0]; if (first && part !== 'choose') $(first).focus({ preventScroll: true });
   }
   function road(i) { return roads[i] || (roads[i] = ROAD.build(STAGES[i])); }
-  function scenery(i, town) { town = !!town; if (scenery.on === i && scenery.town === town) { D.clear(); return; } D.stage(STAGES[i], road(i), town); scenery.on = i; scenery.town = town; if (trip) trip.from(road(i)); root.classList.toggle('dark', !!LOOKS[STAGES[i].look].night); }
+  function scenery(i, town) { town = !!town; var then = ahead(i); if (scenery.on === i && scenery.town === town && scenery.then === then) { D.clear(); return; } D.stage(STAGES[i], road(i), town, then); scenery.on = i; scenery.town = town; scenery.then = then; if (trip) trip.from(road(i)); root.classList.toggle('dark', !!LOOKS[STAGES[i].look].night); }
   // Behind the menu, the computer drives the chosen stage by itself. Surprises are left out, so nobody sees them before they race.
   function demo(i) {
     at = i; scenery(i, ends(i)); kinds = lineup(1); paints = lineup.paints; wear(); s = new SIM.Sim(Object.assign({}, STAGES[i], { things: STAGES[i].things.filter(function (t) { return !SIM.THINGS[t[1]].secret; }) }), { road: road(i), players: 0, kinds: kinds, paints: paints.map(coat) }); s.time = 0; s.trucks.forEach(function (t, n) { t.s = s.road.start + 60 + (n ? 6 + n * 13 : 0); t.v = 18; }); views = [{ player: 0, truck: 0 }]; $('huds').textContent = ''; notes = []; $('touch').hidden = true; root.classList.add('menu'); $('tip').hidden = true; tips = []; tipFor = 0; owed = 0; layout();
@@ -332,7 +332,7 @@
   function past(done) { done.forEach(function (d, k) { got[k] = d.points; homes[k] = d.homes; if (!times[k]) times[k] = { name: STAGES[order[k]].name, t: d.homes[my()], best: false }; }); }
   // Leg n of the rally
   function enter(n, o) {
-    o = o || {}; var i = order[n], fresh = state !== 'done' && state !== 'playing', box = document.querySelector('dialog.scores'); leg = n; at = i; delete got[n]; delete homes[n]; delete times[n]; if (n && !(net && fresh)) stats('reach', level(n)); result(); if (o.on) { trip.on('next'); scenery.on = i; scenery.town = ends(i); root.classList.toggle('dark', !!LOOKS[STAGES[i].look].night); } else scenery(i, ends(i)); if (net && box && box.open) box.close();
+    o = o || {}; var i = order[n], fresh = state !== 'done' && state !== 'playing', box = document.querySelector('dialog.scores'); leg = n; at = i; delete got[n]; delete homes[n]; delete times[n]; if (n && !(net && fresh)) stats('reach', level(n)); result(); if (o.on) { trip.on('next'); scenery.on = i; scenery.town = ends(i); scenery.then = ahead(i); root.classList.toggle('dark', !!LOOKS[STAGES[i].look].night); } else scenery(i, ends(i)); if (net && box && box.open) box.close();
     // helped: the computer drove some of it, so it's nobody's best time. old: what happened before we came isn't news
     if (net) { net.helped = !!o.late || room.hosting && !line.person(0); net.ever = net.ever || net.helped; net.old = !!o.late; net.hold = false; }
     s = new SIM.Sim(STAGES[i], { road: road(i), players: begin.players, kinds: kinds, paints: paints.map(coat), who: net ? o.who || line.people() : null, guest: guest() }); s.onward = joins(n); if (PLAYER) { film = film || PLAYER.recorder({ kinds: kinds.slice(), paints: paints.slice(), coats: coats.slice(), date: CIRCUITS[round].date || '', circuit: CIRCUITS[round].id || '' }); film.leg(n, s); } notes = takeNotes(s); timed(s); if (net && room.hosting) line.part(n * 2); board(o); shout(STAGES[i].name, 1); tip(two ? 'two' : 'start'); trail = []; if (best4()) tip('ghost'); if (net && !o.late && !leg && paints[my()] !== color()) say('A friend has that color, so yours is ' + named(my()).toLowerCase()); if (o.late) say('You’re driving the ' + named(my()) + ' ' + SIM.TRUCKS[kinds[my()]].name.toLowerCase());
@@ -344,7 +344,9 @@
   }
   // Whether the road carries on from leg n to the next stage, instead of stopping for a panel
   function joins(n) { return !!trip && !racing() && n + 1 < order.length && trip.can(STAGES[order[n]], STAGES[order[n + 1]]); }
-  function plan() { var i = order[leg + 1]; trip.plan(STAGES[at], STAGES[i], function () { return new SIM.Sim(STAGES[i], { road: road(i), players: begin.players, kinds: kinds, paints: paints.map(coat) }); }, ends(i)); }
+  function plan() { var i = order[leg + 1]; trip.plan(STAGES[at], STAGES[i], function () { return new SIM.Sim(STAGES[i], { road: road(i), players: begin.players, kinds: kinds, paints: paints.map(coat) }); }, ends(i), ahead(i)); }
+  // The stage the road leads on to from stage i, if it does
+  function ahead(i) { var n = order.indexOf(i); return n >= 0 && joins(n) ? STAGES[order[n + 1]] : null; }
   // Whether this is where a circuit ends, or a leg of the campaign: in a village. A stage with its own way to finish keeps that
   function ends(i) { var list = racing() ? CIRCUITS[round].stages.map(number) : order; return list.length > 1 && list[list.length - 1] === i && !STAGES[i].after; }
   // On from leg n, along the road to the next stage. It isn't timed, and it's over when everyone is in line at the start. o: as for enter
