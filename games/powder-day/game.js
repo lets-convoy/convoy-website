@@ -75,7 +75,8 @@
     return el;
   }
   function points(n) { var e = document.createElement('span'); e.className = 'points'; e.textContent = n.toLocaleString(); return e; }
-  function name(i) { return D.LOOKS[match.players[i].look].name; }
+  function name(i) { return match.online && NET.nameAt(i) || D.LOOKS[match.players[i].look].name; }
+  NET.seating(function () { return net && net.seats && net.seats.map(function (s, i) { return !i ? null : s.id; }); });
   function humans() { return match.players.filter(function (p) { return !p.cpu; }).length; }
   // What to call a player: "You" when there's only one person.
   function who(i) { return (match.online ? i === match.me : !match.players[i].cpu && humans() === 1) ? 'You' : name(i); }

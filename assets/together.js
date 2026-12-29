@@ -42,6 +42,8 @@ window.CONVOY_NET = (function () {
   function clean(text) { return String(text).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6); }
   // Friends go by their high score initials, when they've given some. Nothing else typed by anyone is ever shown.
   function initials(v) { return typeof v === 'string' && /^[A-Z0-9]{3}$/.test(v) ? v : ''; }
+  var seats = null, heard = [];
+  function seatNames() { var at = hosting && seats && seats(); return at ? Array.prototype.slice.call(at, 0, 8).map(function (id) { return api.who(id); }) : undefined; }
   function myInitials() { try { return initials(JSON.parse(localStorage.getItem('high-scores-name'))); } catch (e) { return ''; } }
 
   // ---------- The shell ----------
@@ -120,7 +122,7 @@ window.CONVOY_NET = (function () {
       if (froze) { conns.forEach(function (c) { c.heard = now; }); fresh(); }
       conns.slice().forEach(function (c) {
         if (!c.open) return;
-        put(c, { t: 'beat', aside: document.hidden, who: myInitials(), radio: hosting && c.welcome && window.CONVOY_RADIO ? window.CONVOY_RADIO.share() : undefined }); // Only people let into the game hear the host's Laura Radio (music.js)
+        put(c, { t: 'beat', aside: document.hidden, who: myInitials(), seats: seatNames(), radio: hosting && c.welcome && window.CONVOY_RADIO ? window.CONVOY_RADIO.share() : undefined }); // Only people let into the game hear the host's Laura Radio (music.js)
         // Coming back to a lobby is quick, so a guest there doesn't wait long. Their line may have died without a word.
         if (Date.now() - c.heard > (!hosting && on.idle && on.idle() ? LOBBY : c.aside ? ASIDE : QUIET)) lose(c);
       });
@@ -131,7 +133,7 @@ window.CONVOY_NET = (function () {
     c.on('data', function (m) {
       if (c.gone || !m || typeof m !== 'object') return;
       c.heard = Date.now();
-      if (m.t === 'beat') { if (!hosting && m.radio !== undefined && window.CONVOY_RADIO) window.CONVOY_RADIO.hear(m.radio); if (c.who !== initials(m.who)) { c.who = initials(m.who); call('named'); } if (c.aside !== !!m.aside) { c.aside = !!m.aside; call('aside', c.peer, c.aside); } return; }
+      if (m.t === 'beat') { if (!hosting && m.radio !== undefined && window.CONVOY_RADIO) window.CONVOY_RADIO.hear(m.radio); if (!hosting && Array.isArray(m.seats)) heard = m.seats.slice(0, 8).map(initials); if (c.who !== initials(m.who)) { c.who = initials(m.who); call('named'); } if (c.aside !== !!m.aside) { c.aside = !!m.aside; call('aside', c.peer, c.aside); } return; }
       if (hosting && !c.welcome) {
         var who = String(m.key || c.peer).slice(0, 60);
         if (m.t === 'hello' && m.game !== GAME) { put(c, { t: 'no', why: 'elsewhere', game: GAME }); c.gone = true; conns = conns.filter(function (o) { return o !== c; }); setTimeout(function () { c.close(); }, 1000); return; }
@@ -226,7 +228,7 @@ window.CONVOY_NET = (function () {
   // A phone drops the line to the service while its page is in the background. Friends can't join until it's back.
   function back() { if (peer && !peer.destroyed && peer.disconnected && hosting) try { peer.reconnect(); } catch (e) {} }
   document.addEventListener('visibilitychange', function () {
-    conns.forEach(function (c) { put(c, { t: 'beat', aside: document.hidden, who: myInitials() }); if (!document.hidden) c.heard = Date.now(); });
+    conns.forEach(function (c) { put(c, { t: 'beat', aside: document.hidden, who: myInitials(), seats: seatNames() }); if (!document.hidden) c.heard = Date.now(); });
     if (document.hidden) { hid = Date.now(); return; }
     // After a while away the line can be dead without either end knowing, so start a fresh one. Friends already in stay connected.
     if (Date.now() - hid > 4000) fresh(); else back();
@@ -244,6 +246,9 @@ window.CONVOY_NET = (function () {
   return CONVOY_NET.now = api = { // `now` is for the browser checks
     // lobby: is the group waiting for a game, rather than in one? hear(id, m): sees every message first, and answers true to keep it.
     lobby: true, hear: null, framed: framed, go: go, guests: guests,
+    // Name labels. The host says whose each place is (f gives a friend's id, null for itself, or undefined for nobody), and everyone hears.
+    seating: function (f) { seats = f; },
+    nameAt: function (n) { if (!hosting) return heard[n] || ''; var at = seats && seats(); return at ? api.who(at[n]) : ''; },
     tidy: initials, who: function (id) { return id === null ? myInitials() : conns.filter(function (c) { return c.peer === id; }).map(function (c) { return c.who || ''; })[0] || ''; }, kept: kept, key: function (id) { return conns.filter(function (c) { return c.peer === id; }).map(function (c) { return c.key; })[0]; },
     // The keys of the friends in the order the group list numbers them, for the call to use the same numbers.
     order: function (keys) { if (String(keys) !== String(order)) { order = keys; tellShell(); } },
@@ -318,6 +323,7 @@ window.CONVOY_ROOM = function (o) {
       plain[i] = i === you ? 'You' : name; return i === you && (own || k && many) ? 'You (' + name + ')' : plain[i];
     });
   }
+  NET.seating(function () { return (room.on === 'playing' ? room.players : room.seats).map(function (s) { return !s || s.of ? undefined : s.id; }); });
   function crewList(words, isReady, seats) {
     var had = list.contains(document.activeElement) && document.activeElement.getAttribute('data-n'); list.textContent = '';
     words.forEach(function (w, i) {
@@ -497,7 +503,7 @@ window.CONVOY_ROOM = function (o) {
   window.addEventListener('hashchange', invited);
 
   Object.assign(room, {
-    go: NET.go, count: count, choose: choose, host: hostGame, join: joinGame, leave: leave, start: start, lobby: toLobby, beat: beat, enter: enter, link: NET.link, send: function (m) { NET.send(m); },
+    go: NET.go, initials: NET.nameAt, count: count, choose: choose, host: hostGame, join: joinGame, leave: leave, start: start, lobby: toLobby, beat: beat, enter: enter, link: NET.link, send: function (m) { NET.send(m); },
     // To place n. Computers and people who have gone hear nothing.
     tell: function (n, m) { var s = room.players[n]; if (s && s.id !== null && !s.gone && !s.of) NET.tell(s.id, m); },
     mine: mine,

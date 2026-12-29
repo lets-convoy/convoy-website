@@ -19,7 +19,10 @@
   function couch() { return Math.max(1, pads.filter(function (p) { return p !== null; }).length); }
   function tidy() { pads = pads.filter(function (p) { return p !== null; }); sticks = []; }
   // Your own cooks say "You", or go by their color when there are several of you here
-  function label(crew) { var names = {}; ui.mine.forEach(function (n) { if (ui.mine.length > 1) names[n] = NAMES[n]; else if (crew > 1) names[n] = 'You'; }); ui.names = names; }
+  function label(crew) { var names = {}; ui.mine.forEach(function (n) { if (ui.mine.length > 1) names[n] = NAMES[n]; else if (crew > 1) names[n] = 'You'; });
+    for (var i = 0; net && room && i < crew; i++) if (ui.mine.indexOf(i) < 0 && room.initials(i)) names[i] = room.initials(i); ui.names = names; }
+  function called(n) { return net && room && room.initials(n) || NAMES[n]; }
+  setInterval(function () { if (net && room && s) label(s.cooks.length); }, 1000); // Initials can turn up after the start
   function and(list) { return list.length > 1 ? list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1] : list[0]; }
   function guest() { return !!net && !room.hosting; }
   // A guest's own guesses can run ahead, so the score only counts once the host has said it. It never goes down.
@@ -295,7 +298,7 @@
     if (net) return; // The room finds them a cook
     var n = -1; auto.forEach(function (a, i) { if (a && n < 0) n = i; });
     if (ui.mine[k] != null || n < 0) return;
-    auto[n] = false; s.cooks[n].plan = []; s.steer(n, 0, 0); ui.mine.push(n); label(crew); say(NAMES[n] + ' has joined');
+    auto[n] = false; s.cooks[n].plan = []; s.steer(n, 0, 0); ui.mine.push(n); label(crew); say(called(n) + ' has joined');
   }
   function press(i, p) {
     SOUND.wake();
@@ -383,8 +386,8 @@
     },
     look: function () { return { wide: shapeOf() === 'wide' }; },
     joined: function () { SOUND.ready(); },
-    took: function (n, back, extra) { auto[n] = false; if (!extra) { net.heard[n] = 0; net.since[n] = net.tick; } s.steer(n, 0, 0); places(); say(NAMES[n] + (back ? ' is back' : ' has joined')); net.send = 0; },
-    left: function (n) { auto[n] = true; s.steer(n, 0, 0); places(); say(NAMES[n] + ' left. A computer takes over'); },
+    took: function (n, back, extra) { auto[n] = false; if (!extra) { net.heard[n] = 0; net.since[n] = net.tick; } s.steer(n, 0, 0); places(); say(called(n) + (back ? ' is back' : ' has joined')); net.send = 0; },
+    left: function (n) { auto[n] = true; s.steer(n, 0, 0); places(); say(called(n) + ' left. A computer takes over'); },
     away: function (n, is) { auto[n] = is; if (is) s.steer(n, 0, 0); else s.cooks[n].plan = []; },
     hostAway: function () { say('The host has stepped away'); },
     background: function (dt) { if (state === 'playing') { advance(dt); rest(dt); } wire(dt); },
