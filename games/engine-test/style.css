@@ -1,0 +1,11 @@
+@font-face { font-family: Rokkitt; src: url(../../assets/rokkitt.woff2) format('woff2'); font-weight: 100 900; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #111B22; color: #F3E6CB; font: 600 17px/1.3 Rokkitt, serif; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+header, footer { position: fixed; left: 0; right: 0; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; pointer-events: none; }
+header { top: 0; padding: calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 10px calc(10px + env(safe-area-inset-left)); }
+footer { bottom: 0; padding: 10px calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); }
+footer div { display: flex; flex-wrap: wrap; gap: 8px; }
+p { margin: 0; text-shadow: 0 1px 2px #000; }
+.button, button { pointer-events: auto; box-sizing: border-box; min-height: 44px; padding: 8px 14px; display: inline-flex; align-items: center; font: inherit; color: inherit; text-decoration: none; background: #22333F; border: 3px solid #F3E6CB; border-radius: 12px; cursor: pointer; }
+button[hidden] { display: none; }
+#can { background: #A9672F; }
