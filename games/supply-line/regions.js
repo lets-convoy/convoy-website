@@ -331,7 +331,7 @@
         },
         {
           name: 'Cable Hollow', at: [0, 1], project: 'cableway', lacks: 'RO', rich: 'timber',
-          thing: 'cable car', done: 'cable car running', won: 'The cable car is running', cheer: 'Mind the doors.', hello: 'Build a cable car. There is timber, but no rock or ore: bring stone and steel from older land.',
+          thing: 'ski lift', done: 'ski lift running', won: 'The ski lift is running', cheer: 'Tips up!', hello: 'Build a ski lift. There is timber, but no rock or ore: bring stone and steel from older land.',
           map: [
             '......t.....',
             '.F......^...',

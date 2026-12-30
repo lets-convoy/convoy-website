@@ -23,7 +23,7 @@
   var MARK = { F: 'timber', R: 'stone', O: 'ore', S: 'sand', C: 'clay', W: 'wheat' };
   var WALLS = { bridge: '~', pass: '^' }; // What a project that leads somewhere gets across.
   // What a bridge of your own takes, how much more each one costs than the last, and the most water it can cross.
-  var CROSSING_COST = { stone: 20, plank: 20, steel: 10 }, DEARER = 0.25, WIDEST = 3;
+  var CROSSING_COST = { stone: 12, plank: 12, steel: 6 }, DEARER = 0.25, WIDEST = 3;
   var SPOT = { x: 'crossing', b: 'site', F: 'forest', R: 'rock', O: 'seam', S: 'dune', C: 'clay', W: 'field', P: 'pad', B: 'site' };
   var OFFSET = [[-0.25, 0.25], [0.25, 0.25], [0.25, -0.25], [-0.25, -0.25]]; // The middle of each quarter.
 
@@ -187,6 +187,16 @@
     });
     if (go && s.sent.length === goods.length) s.crew = [];
     return out;
+  };
+  // A step of a project is done. Trucks bringing what the next step doesn't need are free, to be sent on again.
+  P.release = function (cell) {
+    var s = this, b = s.buildings[cell], needs = s.stageNow().needs;
+    function spare(good) { return !(b.stock[good] < (needs[good] || 0)); }
+    s.crew = s.hauls.filter(function (h) { return h.to === cell && spare(h.good) && s.count(h); }).map(function (h) { return { from: h.from, good: h.good, n: s.count(h) }; }); s.sent = [];
+    s.trucks.slice().forEach(function (t) {
+      if (t.to !== cell || !spare(t.good)) return;
+      if (t.cargo) t.quit = true; else s.drop(t); // A full one makes its delivery first.
+    });
   };
   // One thing is built. Its trucks are free, and the next tile opens. Cells can have new numbers after this.
   P.advance = function (cell) {
@@ -831,7 +841,7 @@
         if (was === 3) s.won = s.time; // The region's own land is built.
         if (s.region.tiles[was].grand) s.events.push({ type: 'won' });
       }
-      else s.events.push({ type: 'stage' });
+      else { s.release(b.cell); s.events.push({ type: 'stage' }); }
       return;
     }
     if (!b.busy) {

@@ -125,4 +125,8 @@ ok(sorted && line2[29] > line2[9] && s.people() === SIM.load(s.save()).people(),
 s = world(1); s.build('quarry', at(s, 9, 10)); B.road(s, '9,10 9,9 8,9 8,6 9,6 9,3 5,3'); for (i = 0; i < 6; i++) s.addTruck(at(s, 9, 10), s.site, 'stone'); s.region.stages[1].needs = { stone: 9999 };
 var heard = 0, times = []; for (i = 0; i < 9000; i++) { s.step(); s.events.forEach(function (e) { if (e.type === 'drop') times.push(s.tick); }); s.events = []; heard = Math.max(heard, times.filter(function (t) { return t > s.tick - 1800; }).length); }
 ok(heard > 5 && s.peak === heard, 'the busiest minute is counted right (' + s.peak + ')');
+s = world(1); s.build('quarry', at(s, 9, 10)); B.road(s, '9,10 9,9 8,9 8,6 9,6 9,3 5,3'); for (i = 0; i < 3; i++) s.addTruck(at(s, 9, 10), s.site, 'stone');
+var real = s.stageNow(); s.region.stages[s.stage] = Object.assign({}, real, { needs: { stone: 9999 } }); s.release(s.site); ok(s.free() === s.fleet() - 3 && !s.crew.length, 'trucks the next step needs stay where they are');
+s.region.stages[s.stage] = Object.assign({}, real, { needs: { plank: 30 } }); s.release(s.site); ok(s.free() === s.fleet() && s.crew[0].n === 3, 'and ones it doesn’t need are free to send on');
+s.region.stages[s.stage] = real;
 console.log(bad ? 'FAIL ' + bad : 'all fine'); process.exitCode = bad ? 1 : 0;

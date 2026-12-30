@@ -13,7 +13,7 @@
 (function () {
   'use strict';
   var DATA = window.SUPPLY_DATA, SIM = window.SUPPLY_SIM, NEAR = window.SUPPLY_NEAR, GOODS = DATA.GOODS, KINDS = DATA.BUILDINGS, P = SIM.Sim.prototype, STEP = SIM.STEP;
-  var VERSION = 4, MOST = 3, COLORS = ['#C9602B', '#3C6E8A', '#6F9A5B'], INK = '#22333F', CREAM = '#FBF6EA', KEY = 'supply-line-together-';
+  var VERSION = 5, MOST = 3, COLORS = ['#C9602B', '#3C6E8A', '#6F9A5B'], INK = '#22333F', CREAM = '#FBF6EA', KEY = 'supply-line-together-';
   var CHUNK = 9000, BIG = 3e6;       // Long texts go in pieces, because one message holds about 16,000 characters.
   var TURN = 0.1, NEWS = 0.5, SAVE = 6, CHECK = 120; // Seconds between messages, between copies of a map, and ticks between checks.
   var api, room, $, on = false, quiet = false;

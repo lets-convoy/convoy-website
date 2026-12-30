@@ -400,14 +400,32 @@ window.SUPPLY_DRAW = (function () {
     lines(RED, 2, list);
     if (f === 1) { lines(INK, 1.2, [[-28, 0, -2, -80], [28, 0, 2, -80]]); disc(CREAM, 6, -74, 6); disc('#8FA3AB', 6, -74, 3); disc(CREAM, -5, -60, 5); disc(GOLD, 0, -102, 3); }
   });
+  // A ski lift: a hut at the bottom, a tall tower up the slope, and a loop of cable with chairs going round it.
+  var LIFT = [[-32, -44, 14, -92], [-14, -33, 32, -81]]; // The cable going up, and the one coming down.
   var cableway = two(function (f) {
-    box(-0.42, -0.36, 0.42, 0.36, 0, 0.12, '#8FA3AB'); box(-0.38, -0.32, 0.1, 0.3, 0.12, 0.12 + 0.6 * f, '#C3D0D6');
-    if (f === 1) { panes('#7CC0BE', [[-0.32, 0.3, 0.15, 0.34, 0.6], [-0.1, 0.3, 0.15, 0.34, 0.6]]); gable(-0.43, -0.38, 0.15, 0.36, 0.72, 1, '#C9602B', '#C3D0D6'); }
+    box(-0.12, -0.04, 0.4, 0.42, 0, 0.08, '#8FA3AB'); box(-0.08, 0, 0.36, 0.38, 0.08, 0.08 + 0.3 * f, CREAM);
+    if (f === 1) { panes('#7CC0BE', [[-0.02, 0.38, 0.12, 0.16, 0.3], [0.17, 0.38, 0.12, 0.16, 0.3]]); gable(-0.13, -0.05, 0.41, 0.43, 0.38, 0.58, '#C9602B', CREAM); }
   }, function (f) {
-    lines(INK, 4, [[17, 4, 17, 4 - 88 * f]]); if (f < 1) return;
-    lines(INK, 3, [[8, -84, 26, -84]]); lines(INK, 1.4, [[-34, -52, 9, -84], [25, -84, 42, -100], [-16, -64, -16, -56]]);
-    disc(INK, 9, -84, 3.4); disc(INK, 25, -84, 3.4); shape(RED, [-26, -56, -7, -56, -5, -42, -28, -42]); shape('#F3E6CB', [-23, -53, -10, -53, -9, -47, -24, -47]);
+    var x = 23, y = -86;
+    lines(INK, 4.5, [[x, 0, x, y * f]]); if (f < 1) return;
+    lines(INK, 4, [[-23, -4, -23, -39]]); // The post at the bottom end.
+    lines(INK, 1.6, [[x, -52, x + 9, 0], [x, -52, x - 9, -6]]); // Its legs.
+    lines(INK, 3, [[-32, -44, -14, -33], [14, -92, 32, -81]]); lines(INK, 1.5, LIFT);
+    LIFT.forEach(function (l) { disc(INK, l[0], l[1], 3); disc(INK, l[2], l[3], 3); });
   });
+  // The chairs move, so they're drawn each time, over the rest.
+  function chairs() {
+    LIFT.forEach(function (l, side) {
+      for (var i = 0; i < 3; i++) {
+        var k = (time * 0.09 + i / 3 + side / 6) % 1, t = side ? 1 - k : k;
+        var x = l[0] + (l[2] - l[0]) * t, y = l[1] + (l[3] - l[1]) * t, coat = [RED, GOLD, '#3C6E8A'][i];
+        lines(INK, 1.2, [[x, y, x, y + 7], [x, y + 7, x - 5, y + 9], [x - 5, y + 9, x - 5, y + 17]]); // The hanger and the back.
+        if (!side) { disc(INK, x, y + 9, 3.4); disc('#EDC08A', x, y + 9, 2.4); shape(coat, [x - 3.5, y + 11.5, x + 3, y + 11.5, x + 3, y + 16, x - 3.5, y + 16]); } // Skiers ride up, and ski down.
+        lines(INK, 2.4, [[x - 6, y + 17, x + 6, y + 17]]);
+        if (!side) lines(INK, 1.3, [[x + 4, y + 17, x + 4, y + 22], [x - 1, y + 22, x + 10, y + 21]]); // Legs and skis.
+      }
+    });
+  }
   var market = two(function (f) {
     box(-0.44, -0.4, 0.44, 0.42, 0, 0.1, '#C3D0D6'); box(-0.38, -0.34, 0.36, 0.1, 0.1, 0.1 + 0.46 * f, CREAM);
     if (f < 1) return;
@@ -971,6 +989,7 @@ window.SUPPLY_DRAW = (function () {
       add(tower ? x + y + 1 : t.down ? x + y + 1.1 : x + y - 0.5, function () {
         var p = project(x + 0.5, y + 0.5); ctx.save(); ctx.translate(p[0], p[1]);
         if (tower) sprite(t.project + mark, 50, 125, 40, function () { outlined(function () { tower(mark); }); });
+        if (t.project === 'cableway' && mark === 2) chairs();
         else if (mark) sprite(t.project + mark + !!t.down, 110, 125, 90, function () { outlined(function () { (t.project === 'pass' ? cutting : bridge)(mark, t.down); }); });
         ctx.restore();
       });
