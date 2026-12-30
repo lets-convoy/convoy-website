@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>First Year Test</title>
+<meta name="claude:search" content="A playable test of one year alone in Convoy's winter game, drawn with WebGPU. Keep a fire going, cook, build a camp, drive out to find the rest of the convoy, and get through the winter in first person.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg hidden aria-hidden="true"><defs>
+<g id="i-logs"><path d="M5 8h13a4 4 0 0 1 0 8H5z" fill="#8A6238"/><path d="M8 11h7M10 14h6" stroke="#5A4630" stroke-width="1.4"/><circle cx="6" cy="12" r="4" fill="#D9B87C"/><circle cx="6" cy="12" r="1.8" fill="none" stroke="#8A6238" stroke-width="1.2"/></g>
+<g id="i-fresh"><path d="M2.5 12c3-5.5 10-6 14-1l5-4v10l-5-4c-4 5-11 4.5-14-1z" fill="#5F8FA6"/><circle cx="7" cy="11" r="1.2" fill="#22333F"/></g>
+<g id="i-kept"><path d="M2.5 11.5h19c0 5-3.5 8.5-9.5 8.5s-9.5-3.5-9.5-8.5z" fill="#5E8A6A"/><path d="M4 11.5c1.5-2.8 4.5-3.8 8-3.8s6.5 1 8 3.8z" fill="#E0A23A"/><path d="M8.5 5.5c-1-1 1-1.8 0-3M12.5 5.5c-1-1 1-1.8 0-3M16.5 5.5c-1-1 1-1.8 0-3" stroke="#8FA3AB" stroke-width="1.5" fill="none"/></g>
+<g id="i-scrap"><path d="M10.3 2h3.400l.6 2.8 2.4 1 2.5-1.5 2.4 2.4-1.5 2.5 1 2.4 2.9.6v3.400l-2.9.6-1 2.4 1.5 2.5-2.4 2.4-2.5-1.5-2.4 1-.6 2.900h-3.400l-.6-2.9-2.4-1-2.5 1.5-2.4-2.4 1.5-2.5-1-2.400L0 14.600v-3.400l2.9-.6 1-2.4-1.5-2.5 2.4-2.4 2.5 1.5 2.4-1z" transform="translate(1.2 .5) scale(.9)" fill="#6F7B80"/><circle cx="12" cy="12" r="3.6" fill="#F3E6CB"/></g>
+<g id="i-cloth"><path d="M4 7l12-3 4 3v11l-12 3-4-3z" fill="#E0A23A"/><path d="M4 7l4 3 12-3M8 10v11" stroke="#80491F" stroke-width="1.4" fill="none"/></g>
+<g id="i-fuel"><path d="M4 7h11l1.5 2V22H4z" fill="#A3352A"/><path d="M6 7V3.5h6.5V7" stroke="#A3352A" stroke-width="2" fill="none"/><path d="M15 8l5-4" stroke="#22333F" stroke-width="2.4"/><path d="M7 11.5l6.5 7M13.5 11.5l-6.5 7" stroke="#FBF6EA" stroke-width="1.6"/></g>
+<g id="i-load"><path d="M3 12h18v9H3z" fill="#8A6238"/><path d="M12 2v7M8.5 6l3.5 4 3.5-4" stroke="#22333F" stroke-width="2.4" fill="none"/></g>
+<g id="i-unload"><path d="M3 12h18v9H3z" fill="#8A6238"/><path d="M12 10V3M8.5 6.5L12 2.5l3.5 4" stroke="#22333F" stroke-width="2.4" fill="none"/></g>
+</defs></svg>
+<canvas id="view" aria-label="The mountain, seen through your own eyes"></canvas>
+<div id="frost" aria-hidden="true"></div>
+<div id="night" aria-hidden="true"></div>
+
+<div class="hud" id="hud">
+  <div class="when"><strong id="clock">8:00 am</strong><span id="day">Day 1, summer</span><span id="sky"></span><div class="has" id="atCamp"></div><small id="burns"></small></div>
+  <div id="compass" aria-hidden="true"><i></i></div>
+  <button id="stop" class="small" aria-label="Pause and settings">Pause</button>
+  <div class="you">
+    <div class="bars"><label>Warmth<i><b id="warm"></b></i></label><label>Food<i><b id="full"></b></i></label><label id="fuelRow" hidden>Fuel<i><b id="fuel"></b></i></label></div>
+    <span id="speed" hidden></span><div class="has" id="pack"></div><div class="has" id="bed"></div>
+  </div>
+  <p id="goal"></p>
+  <div class="does">
+    <div class="less"><button id="book"><span id="bookWord">Camp</span><kbd>B</kbd></button><button id="shoes" hidden><span id="shoesWord">Snowshoes on</span><kbd>R</kbd></button><button id="sled" hidden><span>Leave the sled here</span><kbd>G</kbd></button><button id="eat" hidden><span>Eat a meal</span><kbd>Q</kbd></button></div>
+    <button id="also" hidden><i class="fill"></i><b class="pic" id="alsoPic" hidden></b><em id="alsoHold" hidden>Hold</em><kbd>F</kbd><span id="alsoWord"></span></button><button id="use" class="main" hidden><i class="fill"></i><b class="pic" id="usePic" hidden></b><em id="useHold" hidden>Hold</em><kbd>E</kbd><span id="useWord"></span></button>
+  </div>
+  <div id="tags" aria-hidden="true"></div>
+  <div id="nub" hidden><i></i></div>
+  <p id="hint" role="status"></p>
+</div>
+
+<main class="card" id="card">
+  <h1>The first year</h1>
+  <p>The road home is gone and your convoy is scattered over the mountain. It’s June. Winter starts on day 12.</p>
+  <ul class="keys-only">
+    <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk or drive, and the mouse to look</li>
+    <li><kbd>E</kbd> and <kbd>F</kbd> to do what the button says. If it says Hold, keep the key down until it fills</li>
+    <li><kbd>B</kbd> for camp: who does what, what to build and the map</li>
+    <li><kbd>Shift</kbd> to run, <kbd>Esc</kbd> to pause</li>
+  </ul>
+  <ul class="touch-only">
+    <li>Left thumb walks and drives, right thumb looks</li>
+    <li>Buttons say what you can do. Hold them for longer jobs</li>
+    <li>Camp has who does what, what to build and the map</li>
+  </ul>
+  <div id="starts" hidden>
+    <button id="carry" class="main" hidden>Carry on</button>
+    <button id="go" class="main">Start in summer</button>
+    <div class="row"><button id="goFall">Start in fall</button><button id="goWinter">Start in winter</button></div>
+    <p class="quiet">Fall and winter start you off with a camp that a careful scripted player built.</p>
+  </div>
+</main>
+
+<section class="card wide" id="camp" hidden>
+  <div class="top"><h2>Camp</h2><button id="campShut" class="small">Close</button></div>
+  <div id="tiles"></div>
+  <div class="has" id="others"></div>
+  <div class="tabs" role="tablist" aria-label="Parts of camp"><button role="tab" id="tabPeople" data-t="people">People</button><button role="tab" id="tabBuild" data-t="build">Build</button><button role="tab" id="tabMap" data-t="map">Map</button></div>
+  <p id="stores"></p>
+  <div id="people" role="tabpanel" aria-labelledby="tabPeople"><div id="crew"></div></div>
+  <div id="build" role="tabpanel" aria-labelledby="tabBuild" hidden><p id="makeHead"></p><div id="making"></div></div>
+  <div id="maps" role="tabpanel" aria-labelledby="tabMap" hidden><canvas id="map" width="600" height="600" aria-label="Map of the roads around camp"></canvas><p class="quiet" id="mapSays"></p></div>
+</section>
+
+<section class="card" id="load" hidden>
+  <div class="top"><h2>Pack the Jeep</h2><button id="loadShut" class="small">Close</button></div>
+  <div class="load1 head"><span></span><span class="home">At camp</span><span></span><b>In the Jeep</b><span></span></div>
+  <div id="loads"></div>
+  <div class="gauge"><i><b id="loadFill"></b></i><span id="loadFull"></span></div>
+  <p id="loadSays"></p>
+  <button id="loadNone">Unload everything</button>
+</section>
+
+<section class="card" id="talk" hidden>
+  <div class="top"><h2 id="talkName"></h2><button id="talkShut" class="small">Close</button></div>
+  <p id="talkSays"></p>
+  <div id="talkJobs"></div>
+</section>
+
+<section class="card" id="panel" hidden>
+  <h2>Paused</h2>
+  <p id="pausedAt"></p>
+  <div class="row"><button id="back" class="main">Carry on</button><button id="again">Start again</button></div>
+  <div class="checks">
+    <label><input type="checkbox" id="sound" checked> Sound</label>
+    <label><input type="checkbox" id="calm"> No sway</label>
+    <label><input type="checkbox" id="lighter"> Lighter detail</label>
+  </div>
+  <div class="speed"><h3>For testing</h3>
+    <div class="pick" role="group" aria-label="How fast the days go by"><span>Days go by</span><button data-k="1" class="on">Normally</button><button data-k="3">3 times faster</button><button data-k="8">8 times</button></div>
+    <div class="row"><button id="tow" class="small">Bring me and the Jeep to camp</button></div>
+    <p id="numbers">Play for a few seconds to see how fast it runs.</p><button id="copy" class="small">Copy these</button></div>
+  <p class="quiet" id="number"></p>
+</section>
+
+<section class="card" id="end" hidden>
+  <h2 id="endHead"></h2><p id="endSays"></p><ul id="endList"></ul>
+  <div class="row"><button id="endOn" class="main" hidden>Keep going</button><button id="endNew">Start again on a new mountain</button></div>
+</section>
+
+<div class="load" id="loadBox" hidden><span id="loading">Laying the roads</span><i><b id="bar"></b></i></div>
+
+<main class="card" id="sorry" hidden>
+  <h1>This one needs WebGPU</h1>
+  <p id="sorryWhy"></p>
+  <p>It should run in a current Chrome or Edge, in Safari on a Mac with macOS 26, or on an iPhone with iOS 26.</p>
+  <p class="quiet" id="sorryTold"></p>
+</main>
+<p id="trouble" role="alert" hidden></p>
+
+<script src="from-convoy/road.js"></script>
+<script src="from-convoy/drive.js"></script>
+<script src="from-convoy/stages.js"></script>
+<script src="from-convoy/models.js"></script>
+<script src="from-convoy/props.js"></script>
+<script src="country.js"></script>
+<script src="sim.js"></script>
+<script src="year.js"></script>
+<script src="ways.js"></script>
+<script src="rooms.js"></script>
+<script src="crew.js"></script>
+<script src="bots.js"></script>
+<script src="places.js"></script>
+<script src="finds.js"></script>
+<script src="shapes.js"></script>
+<script src="body.js"></script>
+<script src="shaders.js"></script>
+<script src="gpu.js"></script>
+<script src="sound.js"></script>
+<script src="doing.js"></script>
+<script src="scene.js"></script>
+<script src="tags.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
