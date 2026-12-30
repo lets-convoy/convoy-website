@@ -1,5 +1,5 @@
 // What you see: the mountain, the boulder, everything it hits and the dust. The rules are in sim.js, the renderer in
-// ../../assets/3d/gl.js. The same flat colors and pale outline as No Way Back.
+// ../../assets/3d/gl.js. The same flat colors and pale outline as No Way Back. On WebGL 2, pieces.js adds the splinters.
 //   var D = ROCKFALL_DRAW.create(canvas, { keep })     or null without WebGL
 //   D.map(id)                  builds a mountain, which takes a moment
 //   D.event(s, e), D.tick(s, dt, calm)
@@ -8,7 +8,7 @@
 //   D.draw(s, o)               o: { w, h, dt, ghosts: [{ x, y, z, color, size }], fly: a point to look down on, still }. It returns where things are on screen
 window.ROCKFALL_DRAW = (function () {
   'use strict';
-  var GL = window.CONVOY_GL, M = GL.M, SIM = window.ROCKFALL, MODELS = window.CONVOY_MODELS;
+  var GL = window.CONVOY_GL, PIECES = window.ROCKFALL_PIECES, M = GL.M, SIM = window.ROCKFALL, MODELS = window.CONVOY_MODELS;
   var PALE = '#FBF6EA', NIGHT = '#22333F', DARK = '#111B22', MIST = '#8FA3AB', SLATE = '#3C5361', TAU = Math.PI * 2;
 
   var LOOKS = {
@@ -43,6 +43,7 @@ window.ROCKFALL_DRAW = (function () {
   LOOKS.cinder = like('badlands', { deep: '#40343A', sky: '#F0DCBC', far: '#B79A86', mid: '#7B5648', near: '#40343A', haze: '#D5BC9F', a: '#514F52', b: '#48464A', c: '#7B4636', steep: '#6E3A2E', road: '#C79F78', dust: '#8D8078', boulder: '#35333A', trees: ['boulder', 'pine'], tree: 'pine', scrub: '#6E5A3A', bank: '#6E3A2E' });
   LOOKS.lavanight = like('cinder', { sky: '#2B1B26', sun: '#F0A03C', far: '#4A2A32', mid: '#331F29', near: '#1A141C', haze: '#331E27', a: '#5E5558', b: '#534B4F', c: '#6E4A40', steep: '#2E2C31', road: '#BFA08A', water: '#E8622C', bank: '#2E2C31', from: 210, over: 700 });
   LOOKS.eruption = like('lavanight', { a: '#6B5E5C', b: '#5E5352', c: '#785F56', steep: '#7A4636', road: '#D0AC8C', falls: 'ash' });
+  var EACH = 1000, CALM = 200; // Little pieces off each vehicle, and fewer for anyone who's asked for less motion
   var SXS = ['#A3352A', '#E8622C', '#2F7F86', '#E0A23A', '#6F4E8C', '#FBF6EA', '#4C7A3D'];
   var CREW = { rust: '#A9672F', slate: '#3C5361', ochre: '#E0A23A' };
 
@@ -235,7 +236,10 @@ window.ROCKFALL_DRAW = (function () {
   }
 
   function create(canvas, how) {
-    var R = GL.create(canvas, how && how.keep); if (!R) return null;
+    // gl.js asks for WebGL 1. It's handed WebGL 2 where there is one, and draws the same way on it
+    canvas.getContext = function (type, o) { var get = HTMLCanvasElement.prototype.getContext; return get.call(this, 'webgl2', o) || get.call(this, type, o); };
+    var R = GL.create(canvas, how && how.keep); delete canvas.getContext; if (!R) return null;
+    var little = PIECES.create(R), calmer = window.matchMedia('(prefers-reduced-motion: reduce)'); // null without WebGL 2
     var id = '', g = null, L = null, ground = [], tiles = {}, sky = null, boulder = null, pole = null, ghostRocks = {}, cache = {}, puffs = [], fallen = [], debris = [], waves = [], pile = [], clock = 0, parts = {};
     var spin = [1, 0, 0, 0, 1, 0, 0, 0, 1], last = null, cam = null, ratio = 1, W = 1, H = 1, shake = 0, dustFor = 0;
     var drumMesh = drums(), LOOSE = 2.4, crag = null, loose = null, ringMesh = ring('#A3352A'), waveMesh = ring(PALE), arrowMesh = arrow('#A3352A');
@@ -250,7 +254,7 @@ window.ROCKFALL_DRAW = (function () {
     function build(map) {
       if (map === id) return;
       ground.forEach(function (i) { R.free(i.mesh); }); Object.keys(tiles).forEach(function (k) { if (tiles[k].mesh) R.free(tiles[k].mesh); });
-      id = map; g = SIM.ground(map); L = LOOKS[SIM.MAPS[map].look]; ground = []; tiles = {};
+      id = map; g = SIM.ground(map); if (little) little.ground(g); L = LOOKS[SIM.MAPS[map].look]; ground = []; tiles = {};
       var TILE = 14, cells = g.n - 1, more = Math.ceil(RUNOUT / g.cell);
       // Past the land's last row the rules see it carry straight on, so that's what's drawn: a run-out for things to slide onto
       function up(i, j) { return g.h[Math.max(0, j) * g.n + i]; }
@@ -339,7 +343,7 @@ window.ROCKFALL_DRAW = (function () {
     }
 
     function reset() {
-      puffs = []; fallen = []; debris = []; waves = []; unpile(pile); pile = []; cam = null; watching = null; last = null; spin = [1, 0, 0, 0, 1, 0, 0, 0, 1]; shake = 0;
+      puffs = []; if (little) little.clear(); fallen = []; debris = []; waves = []; unpile(pile); pile = []; cam = null; watching = null; last = null; spin = [1, 0, 0, 0, 1, 0, 0, 0, 1]; shake = 0;
       Object.keys(tiles).forEach(function (k) { var t = tiles[k]; t.trees.forEach(function (tr) { if (tr.down) { tr.down = false; t.dirty = true; } }); });
     }
     function rebake(t) {
@@ -357,6 +361,7 @@ window.ROCKFALL_DRAW = (function () {
     function part(q) { return parts[q.key] || (parts[q.key] = q.make()); }
     function scatter(e) {
       var big = e.kind === 'bike' || e.kind === 'atv' ? 1.8 : 1.65, paint = SXS[e.paint % SXS.length], fx = Math.sin(e.head), fz = -Math.cos(e.head);
+      if (little) little.add(PIECES.burst(calmer.matches ? CALM : EACH, e.x, e.y, e.z, e.vx || 0, e.vz || 0, paint));
       pieces(e.kind, paint).forEach(function (q) {
         if (debris.length >= 260) return;
         // Where it sat, turned the way the thing was facing. It flies out from there, carried along with the hit
@@ -412,6 +417,7 @@ window.ROCKFALL_DRAW = (function () {
       });
       fallen.forEach(function (f) { f.age += dt; });
       clock += dt;
+      if (little) little.move(dt);
       debris = debris.filter(function (d) { return fly(d, dt); });
       puffs = puffs.filter(function (p) { p.age += dt; var k = p.age / p.life; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r = p.r0 * (1 + k * 1.8); p.a = p.a0 * (1 - k); return k < 1; });
       waves = waves.filter(function (w) { w.age += dt; return w.age < 0.5; });
@@ -579,6 +585,7 @@ window.ROCKFALL_DRAW = (function () {
       if (s.phase === 'aim' && !o.watch && !o.fly) for (var n = 0; n < 4; n++) lie(arrowMesh, b.x + Math.sin(s.aim) * (8 + n * 22), b.z - Math.cos(s.aim) * (8 + n * 22), 2.2, s.aim, 3.5);
       waves.forEach(function (w) { lie(waveMesh, w.x, w.z, 4 + w.age * 70, 0, 2); });
       R.solid(flat.concat(things), v);
+      if (little) little.draw(v);
       R.puffs(puffs.filter(function (p) { var dx = p.x - v.eye[0], dy = p.y - v.eye[1], dz = p.z - v.eye[2]; return dx * dx + dy * dy + dz * dz > 500; }), v);
       if (L.falls && !o.still) R.puffs(weather(v, o.dt || 0), v);
       return {
@@ -599,15 +606,16 @@ window.ROCKFALL_DRAW = (function () {
     }
     function aside(seconds) {
       var kept = { puffs: puffs, fallen: fallen, debris: debris, waves: waves, pile: pile, shake: shake, spin: spin, last: last };
+      var back = little && little.aside();
       puffs = []; debris = []; waves = []; shake = 0; last = null; fallen = fallen.filter(function (f) { return f.age > seconds; }); // trees already down stay down
       // And so do the pieces that were already lying about
       pile = [{ list: [].concat.apply([], kept.pile.map(function (c) { return c.list; })).filter(function (p) { return p.born < clock - seconds; }), mesh: null, dirty: true }];
-      return function () { unpile(pile); puffs = kept.puffs; fallen = kept.fallen; debris = kept.debris; waves = kept.waves; pile = kept.pile; shake = kept.shake; spin = kept.spin; last = kept.last; };
+      return function () { if (back) back(); unpile(pile); puffs = kept.puffs; fallen = kept.fallen; debris = kept.debris; waves = kept.waves; pile = kept.pile; shake = kept.shake; spin = kept.spin; last = kept.last; };
     }
 
     function eye() { return cam && cam.eye ? { eye: cam.eye.slice(), at: cam.at.slice() } : null; }
 
-    return { eye: eye, aside: aside, map: build, reset: reset, event: event, tick: tick, draw: draw, colors: SXS, look: function () { return L; } };
+    return { pieces: little, eye: eye, aside: aside, map: build, reset: reset, event: event, tick: tick, draw: draw, colors: SXS, look: function () { return L; } };
   }
   return { create: create, LOOKS: LOOKS, CREW: CREW };
 })();

@@ -28,6 +28,7 @@ A flyover shows the groups, you aim and steer, a second flyover shows what you g
 | `packs.js`, `daily.js`, `days.js` | The other mountains, and the number for each date |
 | `land.js` | Real heights around each pass, for the far view only |
 | `draw.js` | The mountain and everything on it, using `../../assets/3d/` |
+| `pieces.js` | The splinters off each wreck, moved by the graphics chip (WebGL 2 only) |
 | `replay.js` | A tape of the last few seconds, for replays |
 | `game.js` | Screens, turns, online play and the loop |
 
@@ -43,6 +44,8 @@ A flyover shows the groups, you aim and steer, a second flyover shows what you g
 - Don't change a mountain that's live. Give it a new `id`, or its scores aren't fair.
 - After changing a mountain or shape, run `tests/packs.js`. After changing rules in `sim.js` or `daily.js`, run `node tests/daily.js make`. Days that have been are never touched.
 - Replays and flying wreckage are only looks. The rules never know.
+- It draws on WebGL 2, and falls back to WebGL 1 without the splinters. Check both.
+- `games/rockfall-webgpu/` is the experiment that led here. It reads this game's rules and styles.
 
 ## Checks
 
