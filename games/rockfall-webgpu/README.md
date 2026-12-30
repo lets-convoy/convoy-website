@@ -3,7 +3,7 @@
 An experiment, not a game on the front page: Rockfall drawn with WebGPU, to see how it compares with WebGL on real devices. Open `games/rockfall-webgpu/` on the site.
 
 - `index.html` is Rockfall with a box in the corner: switch between WebGPU and WebGL, pick how many little pieces fly off each vehicle, and watch the frame rate.
-- `speed.html` runs both renderers through the same scene with 0 to 131,072 pieces, and gives a table to copy.
+- `speed.html` gives both renderers more and more pieces in the air until each can't keep up with the screen (up to 1,600,000), and gives a table to copy. A screen caps the frame rate, so the number to compare is how many pieces each holds at full speed.
 
 The rules, mountains, sounds and styles are read from `../rockfall/`. `game.js` and `draw.js` are copies with small changes. `gpu.js` is the renderer of `assets/3d/gl.js` rewritten for WebGPU (only the parts Rockfall uses). `pieces.js` is what gets thrown, and the WebGL way of moving it.
 

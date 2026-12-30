@@ -10,13 +10,14 @@
 <link rel="stylesheet" href="../../assets/travel.css">
 <script src="../../assets/travel.js"></script>
 <link rel="stylesheet" href="../rockfall/style.css?v=23">
-<link rel="stylesheet" href="speed.css?v=1">
+<link rel="stylesheet" href="speed.css?v=2">
 </head>
 <body>
 <canvas id="view" aria-label="The mountain, with more and more pieces thrown over it"></canvas>
 <section id="box">
   <h1>Speed test</h1>
-  <p id="said">The same mountain, drawn with WebGL and then WebGPU, with more and more little pieces in the air. It takes about a minute. Leave the screen on.</p>
+  <p id="said">The same mountain, drawn with WebGL and then WebGPU, with more and more little pieces in the air. Each keeps getting more until it can’t keep up with your screen. It takes a minute or two. Leave the screen on.</p>
+  <p id="most" hidden></p>
   <table id="table" hidden></table>
   <div><button id="run" type="button">Run the test</button> <button id="copy" type="button" class="quiet" hidden>Copy the results</button></div>
   <p><a href="index.html">Back to the game</a></p>
@@ -25,10 +26,10 @@
 <script src="../rockfall/sim.js?v=23"></script>
 <script src="../../assets/3d/models.js"></script>
 <script src="../../assets/3d/gl.js"></script>
-<script src="pieces.js?v=1"></script>
-<script src="gpu.js?v=1"></script>
+<script src="pieces.js?v=2"></script>
+<script src="gpu.js?v=2"></script>
 <script src="draw.js?v=1"></script>
-<script src="speed.js?v=1"></script>
+<script src="speed.js?v=2"></script>
 <script src="../../assets/offline.js"></script>
 </body>
 </html>

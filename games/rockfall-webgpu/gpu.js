@@ -143,11 +143,11 @@ window.ROCKFALL_GPU = (function () {
       return { buffer: b, head: 0, n: 0, live: 0, draw: null, move: null };
     }
     function wire(p) { p.draw = group(withList, [viewBuffer, p.buffer]); p.move = heights ? group(moving, [p.buffer, land, heights]) : null; }
-    var main = pool(), spare = pool(), now = main;
+    var main = pool(), spare = null, now = main; // spare is only for replays, so it waits for one
     function empty(p) { var e = device.createCommandEncoder(); e.clearBuffer(p.buffer); device.queue.submit([e.finish()]); p.head = p.n = 0; p.live = 0; }
     R.pieces = {
       ground: function (g) {
-        if (heights) heights.destroy(); heights = filled(g.h, U.STORAGE); landData.set([0, g.n, g.cell, g.half]); wire(main); wire(spare);
+        if (heights) heights.destroy(); heights = filled(g.h, U.STORAGE); landData.set([0, g.n, g.cell, g.half]); wire(main); if (spare) wire(spare);
       },
       // list: 12 numbers a piece, as ROCKFALL_PIECES.burst() makes them
       add: function (list) {
@@ -157,9 +157,9 @@ window.ROCKFALL_GPU = (function () {
       },
       move: function (dt) { owed += dt; },
       draw: function () { frame.pieces = true; },
-      clear: function () { empty(main); empty(spare); now = main; },
+      clear: function () { empty(main); if (spare) empty(spare); now = main; },
       // Puts the pieces away for a replay, which throws its own, and returns how to get them back
-      aside: function () { empty(spare); now = spare; return function () { now = main; }; },
+      aside: function () { if (!spare) { spare = pool(); wire(spare); } empty(spare); now = spare; return function () { now = main; }; },
       count: function () { return now.n; }
     };
 
