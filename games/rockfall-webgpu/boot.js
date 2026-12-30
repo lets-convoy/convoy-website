@@ -1,9 +1,9 @@
 // Picks what to draw with, then starts the game, and keeps the numbers in the corner.
-//   ?draw=webgpu or webgl      ?pieces=0, 200, 1000 or 4000
+//   ?draw=webgpu, webgl2 or webgl      ?pieces=0, 200, 1000 or 4000
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); }, asked = new URLSearchParams(location.search);
-  var draw = asked.get('draw') === 'webgl' ? 'webgl' : 'webgpu', each = asked.has('pieces') ? Math.max(0, Math.min(4000, +asked.get('pieces') | 0)) : 1000;
+  var NAMES = { webgpu: 'WebGPU', webgl2: 'WebGL 2', webgl: 'WebGL' }, draw = NAMES.hasOwnProperty(asked.get('draw')) ? asked.get('draw') : 'webgpu', each = asked.has('pieces') ? Math.max(0, Math.min(4000, +asked.get('pieces') | 0)) : 1000;
   window.ROCKFALL_PIECES_EACH = each;
 
   // The numbers. Every frame callback is timed, which is the page's own share of the work, not the graphics chip's
@@ -23,7 +23,8 @@
 
   function go() {
     $('meter').hidden = false;
-    $('m-draw').textContent = draw === 'webgpu' ? 'WebGPU' : 'WebGL';
+    $('m-draw').textContent = NAMES[draw];
+    window.ROCKFALL_WEBGL2 = draw === 'webgl2';
     [].forEach.call(document.querySelectorAll('#meter button'), function (b) {
       b.setAttribute('aria-pressed', b.dataset.draw === draw);
       b.addEventListener('click', function () { location.search = '?draw=' + b.dataset.draw + '&pieces=' + each; });
@@ -37,6 +38,7 @@
   function fall(why) { draw = 'webgl'; $('m-note').textContent = why; $('m-note').hidden = false; go(); }
 
   if (draw === 'webgl') return go();
+  if (draw === 'webgl2') return document.createElement('canvas').getContext('webgl2') ? go() : fall('This browser has no WebGL 2, so this is WebGL.');
   if (!navigator.gpu) return fall('This browser has no WebGPU, so this is WebGL.');
   navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }).then(function (a) {
     if (!a) return fall('WebGPU found no graphics chip it can use, so this is WebGL.');

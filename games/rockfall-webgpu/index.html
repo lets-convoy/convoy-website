@@ -11,7 +11,7 @@
 <script src="../../assets/travel.js"></script>
 <link rel="stylesheet" href="../rockfall/style.css?v=23">
 <link rel="stylesheet" href="../../assets/music.css">
-<link rel="stylesheet" href="test.css?v=1">
+<link rel="stylesheet" href="test.css?v=2">
 </head>
 <body>
 <main id="game" class="menu">
@@ -76,7 +76,7 @@
 <aside id="meter" hidden>
   <p><b id="m-draw"></b> <span id="m-speed"></span></p>
   <p id="m-note" hidden></p>
-  <div role="group" aria-label="Drawn with"><button type="button" data-draw="webgpu">WebGPU</button><button type="button" data-draw="webgl">WebGL</button></div>
+  <div role="group" aria-label="Drawn with"><button type="button" data-draw="webgpu">WebGPU</button><button type="button" data-draw="webgl2">WebGL 2</button><button type="button" data-draw="webgl">WebGL</button></div>
   <label>Pieces off each vehicle <select id="m-pieces"><option value="0">None</option><option value="200">200</option><option value="1000">1,000</option><option value="4000">4,000</option></select></label>
   <a href="speed.html">Speed test</a>
 </aside>
@@ -88,13 +88,14 @@
 <script src="../../assets/3d/models.js"></script>
 <script src="../../assets/3d/gl.js"></script>
 <script src="pieces.js?v=2"></script>
+<script src="pieces2.js?v=1"></script>
 <script src="gpu.js?v=2"></script>
-<script src="draw.js?v=1"></script>
+<script src="draw.js?v=2"></script>
 <script src="../rockfall/replay.js?v=23"></script>
 <script src="../../assets/pad.js"></script>
 <script src="../../assets/music.js"></script>
 <script src="../rockfall/sound.js?v=23"></script>
-<script src="boot.js?v=1"></script>
+<script src="boot.js?v=2"></script>
 <script src="../../assets/offline.js" data-keep="../../assets/sounds.js game.js?v=1"></script>
 </body>
 </html>

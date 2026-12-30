@@ -5,8 +5,8 @@ html, body { overflow: auto; }
 #box p { margin: 0.4rem 0; }
 #most { font-weight: 800; }
 #box a { display: inline-block; min-height: 44px; padding-top: 0.6rem; color: var(--night); }
-#table { width: 100%; margin: 0.5rem 0; border-collapse: collapse; font-size: 1rem; font-variant-numeric: tabular-nums; }
-#table th, #table td { padding: 0.15rem 0.3rem; border-bottom: 2px solid var(--cream); text-align: right; }
+#table { width: 100%; margin: 0.5rem 0; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+#table th, #table td { padding: 0.15rem 0.15rem; border-bottom: 2px solid var(--cream); text-align: right; }
 #table th:first-child, #table td:first-child { text-align: left; }
 /* While it runs, get out of the way of the picture */
 body.running #box { width: max-content; max-width: calc(100% - 1.5rem); }
