@@ -18,6 +18,7 @@ What every game can use from `assets/`, so nobody writes it twice. This page cov
 | `base.css`, `scene.js`, `rokkitt.woff2`, `convoy-logo.svg` | The look: base styles, the original truck art, the font and the logo |
 | `drivers.js` | Keeping trucks and clocks together when everyone drives at once online. See [below](#everyone-drives-at-once-driversjs) |
 | `3d/` | Driving a truck in 3D: roads, vehicles, scenery and the renderer. See [below](#driving-in-3d) |
+| `engine/` | A 3D engine on Three.js for new games, with fire. See [its own page](../assets/engine/README.md) |
 | `peerjs.min.js` | The library under `together.js`, which loads it when it's needed |
 
 **A change to a shared file reaches every game that uses it.** Run each of those games' tests before pushing, not only the one you're working on.
