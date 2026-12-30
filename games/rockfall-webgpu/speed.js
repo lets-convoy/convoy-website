@@ -1,63 +1,102 @@
-// The speed test: one fixed view of a mountain, with more and more pieces kept in the air, first in one renderer and then
-// the other. A canvas can only ever be one or the other, so it reloads in between and keeps the first results.
+// The speed test: one fixed view of a mountain, with more and more pieces in the air, first in one renderer and then the
+// other. A screen only shows so many frames a second, so anything quick enough scores the same. What's compared is how
+// many pieces each can move and draw before it falls behind. A canvas can only ever be one renderer, so it reloads in
+// between and keeps the first results.
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); }, asked = new URLSearchParams(location.search).get('run');
-  var COUNTS = [0, 8000, 32000, 131072], WARM = 1.5, TIME = 4, RATIO = Math.min(1.5, window.devicePixelRatio || 1), KEY = 'rockfallgpu-speed';
-  var SIM = window.ROCKFALL, NAMES = { webgl: 'WebGL', webgpu: 'WebGPU' };
+  var STEPS = [25000, 50000, 100000, 200000, 400000, 800000, 1600000], MOST = STEPS[STEPS.length - 1], HALVINGS = 3;
+  // Thrown high enough to be in the air for the whole of a measure
+  var WARM = 0.6, TIME = 2, AIR = 25, KEEPING_UP = 0.92, RATIO = Math.min(1.5, window.devicePixelRatio || 1), KEY = 'rockfallgpu-speed-2';
+  var SIM = window.ROCKFALL, P = window.ROCKFALL_PIECES, NAMES = { webgl: 'WebGL', webgpu: 'WebGPU' };
   function kept() { try { return JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
   function keep(v) { try { sessionStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }
+  function num(n) { return n.toLocaleString('en-US'); }
 
   function table() {
-    var got = kept(), rows = [['Pieces', 'WebGL', 'WebGPU']];
+    var got = kept(), names = ['webgl', 'webgpu'], rows = [['Pieces', 'WebGL', 'WebGPU']];
     if (!got.webgl && !got.webgpu) return;
-    COUNTS.forEach(function (n, i) {
-      rows.push([n.toLocaleString('en-US')].concat(['webgl', 'webgpu'].map(function (k) { var r = got[k]; return !r ? '–' : typeof r === 'string' ? r : r[i].fps.toFixed(r[i].fps < 10 ? 1 : 0) + ' fps, ' + r[i].ms.toFixed(1) + ' ms'; })));
+    function cell(r) { return r ? r.every.toFixed(1) + ' / ' + r.work.toFixed(1) : '–'; }
+    [0].concat(STEPS).forEach(function (n) {
+      var row = names.map(function (k) { return got[k] && got[k].steps && got[k].steps.filter(function (r) { return r.n === n; })[0]; });
+      if (row[0] || row[1]) rows.push([num(n)].concat(row.map(cell)));
+    });
+    var most = names.map(function (k) {
+      var r = got[k]; if (!r) return NAMES[k] + ': not run';
+      if (r.why) return NAMES[k] + ': ' + r.why;
+      return NAMES[k] + ': ' + (r.best === MOST ? 'all ' + num(MOST) : r.best ? 'about ' + num(r.best) : 'fewer than ' + num(Math.round(STEPS[0] / 8000) * 1000));
     });
     $('table').textContent = ''; rows.forEach(function (r, i) { var tr = $('table').appendChild(document.createElement('tr')); r.forEach(function (c) { tr.appendChild(document.createElement(i ? 'td' : 'th')).textContent = c; }); });
     $('table').hidden = false; $('copy').hidden = false;
-    $('said').textContent = 'fps is frames a second, and more is better. It stops at your screen’s top speed. ms is the page’s own work each frame, and less is better.';
+    var hz = (got.webgl && got.webgl.hz) || (got.webgpu && got.webgpu.hz);
+    $('most').textContent = 'Most pieces at full speed' + (hz ? ' (' + Math.round(hz) + ' fps)' : '') + '. ' + most.join('. ') + '.'; $('most').hidden = false;
+    $('said').textContent = 'In the table, the first number is the milliseconds from one frame to the next, and the second is how long the page itself was busy. Less is better.';
     $('copy').onclick = function () {
-      var words = 'Rockfall speed test (' + innerWidth + '×' + innerHeight + ' at ' + RATIO + ')\n' + navigator.userAgent + '\n' + rows.map(function (r) { return r.join(' | '); }).join('\n');
+      var words = 'Rockfall speed test (' + innerWidth + '×' + innerHeight + ' at ' + RATIO + ')\n' + navigator.userAgent + '\n' + $('most').textContent + '\n' + rows.map(function (r) { return r.join(' | '); }).join('\n');
       navigator.clipboard.writeText(words).then(function () { $('copy').textContent = 'Copied!'; });
     };
   }
 
   function other(name) {
-    var got = kept();
-    if (name === 'webgl' && !got.webgpu) location.search = '?run=webgpu'; else location.search = '?run=done';
+    if (name === 'webgl' && !kept().webgpu) location.search = '?run=webgpu'; else location.search = '?run=done';
   }
-  function fail(name, why) { var got = kept(); got[name] = why; keep(got); other(name); }
+  function save(name, what) { var got = kept(); got[name] = what; keep(got); }
+  function fail(name, why) { save(name, { why: why }); other(name); }
 
   function run(name) {
+    var device = window.ROCKFALL_GPU_DEVICE; P.MOST = MOST;
     var D = window.ROCKFALL_DRAW.create($('view'), {});
     if (!D) return fail(name, 'not here');
-    var id = SIM.ORDER[0], s = SIM.create(id), results = [], step = 0, age = 0, again = 0, last = 0, n = 0, time = 0, work = 0, colors = D.colors;
+    var id = SIM.ORDER[0], s = SIM.create(id), mine = { steps: [], best: 0, hz: 0 }, colors = D.colors;
+    var count = 0, step = -1, low = 0, high = 0, halved = 0, age = 0, last = 0, n = 0, time = 0, work = 0, thrown = false, waiting = 0, over = false;
     D.map(id); D.reset(); document.body.classList.add('running');
-    // A fresh lot, thrown up in front of the camera from a spread of places, so they're all moving for the whole measure
-    function throwUp(count) {
-      var g = SIM.ground(id);
-      for (var i = 0; i < 16 && count; i++) {
-        var x = -45 + (i % 4) * 30, z = 30 + Math.floor(i / 4) * 25;
-        D.pieces.add(window.ROCKFALL_PIECES.burst(Math.floor(count / 16), x, SIM.height(g, x, z), z, 0, 0, colors[i % colors.length]));
+    // Thrown up in front of the camera from a spread of places, a few at a time so a big lot doesn't need one big list
+    function throwUp() {
+      var g = SIM.ground(id), lots = Math.max(16, Math.ceil(count / 50000) * 16);
+      D.pieces.clear();
+      for (var i = 0; i < lots && count; i++) {
+        var x = -45 + (i % 4) * 30, z = 30 + Math.floor(i / 4) % 4 * 25, list = P.burst(Math.floor(count / lots), x, SIM.height(g, x, z), z, 0, 0, colors[i % colors.length]);
+        for (var k = 5; k < list.length; k += 12) list[k] = AIR + Math.random() * 6;
+        D.pieces.add(list);
       }
     }
+    function done(why) {
+      if (over) return; over = true;
+      if (why && !mine.best) mine.why = why;
+      save(name, mine); other(name);
+    }
+    // Twice as many each time until it falls behind, then halfway between a few times to close in on the most it can do
+    function next(r) {
+      var good = !count || 1000 / r.every >= mine.hz * KEEPING_UP;
+      if (!count) mine.hz = 1000 / r.every;
+      if (!count || STEPS.indexOf(count) >= 0) mine.steps.push(r);
+      if (good) { low = count; mine.best = count; } else high = count;
+      save(name, mine); // In case the next lot is too much and the page dies
+      if (!high) { if (++step === STEPS.length) return done(); count = STEPS[step]; }
+      else { if (halved++ === HALVINGS) return done(); count = Math.round((low + high) / 2000) * 1000; }
+      thrown = false; age = n = time = work = 0;
+    }
     function frame(now) {
-      var real = last ? (now - last) / 1000 : 1 / 60, dt = Math.min(0.1, real); last = now; age += real; again -= real;
-      var count = COUNTS[step];
-      $('said').textContent = NAMES[name] + ' · ' + count.toLocaleString('en-US') + ' pieces';
-      if (again <= 0) { D.pieces.clear(); throwUp(count); again = 1.5; }
+      if (over) return;
+      var real = last ? (now - last) / 1000 : 1 / 60, dt = Math.min(0.1, real); last = now;
+      // Don't let frames queue up behind a slow graphics chip and look quick
+      if (waiting > 2) { age += real; if (thrown && age > WARM) time += real; return requestAnimationFrame(frame); }
+      $('said').textContent = NAMES[name] + ' · ' + num(count) + ' pieces';
+      // The frame that throws them is slow for its own reasons, so the clock starts after it
+      if (!thrown) { throwUp(); thrown = true; age = 0; last = 0; return requestAnimationFrame(frame); }
+      age += real;
       var t = performance.now();
       D.tick(s, dt, true);
       D.draw(s, { watch: true, w: innerWidth, h: innerHeight, ratio: RATIO, dt: dt, ghosts: [] });
       t = performance.now() - t;
+      if (device) { waiting++; device.queue.onSubmittedWorkDone().then(function () { waiting--; }, function () {}); }
       if (age > WARM) { n++; time += real; work += t; }
-      if (age > WARM + TIME) {
-        results.push({ fps: n / time, ms: work / n }); step++; age = n = time = work = again = 0;
-        if (step === COUNTS.length) { var got = kept(); got[name] = results; keep(got); return other(name); }
-      }
+      if (age > WARM + TIME && n) next({ n: count, every: time / n * 1000, work: work / n });
       requestAnimationFrame(frame);
     }
+    if (device) device.lost.then(function () { done('the graphics stopped'); });
+    // A hidden page is slowed right down, so measure that lot again
+    document.addEventListener('visibilitychange', function () { thrown = false; last = 0; n = time = work = 0; });
     requestAnimationFrame(frame);
   }
 
