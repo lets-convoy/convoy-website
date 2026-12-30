@@ -11,7 +11,7 @@
     hop: 4.8, gravity: 12, spin: 7.6, flip: 7.2, assist: 4.5, spinSlack: 0.65, flipSlack: 0.8, down: 1.3, safe: 1.4, radius: 0.35, fast: 18
   };
   var SCORE = {
-    pace: 1600, drop: 2, place: [500, 250, 100, 50], fast: 30, crash: 150, trap: 40,
+    pace: 1600, drop: 2, place: [500, 250, 100, 50], fast: 30, crash: 150, trap: 100,
     spin: [0, 50, 110, 200, 320, 460], flip: [0, 170, 440, 800], grab: 60, grabRate: 110, rail: 70, gate: 70, close: 30,
     hold: 3, maxMult: 3
   };
@@ -27,6 +27,9 @@
     ice: { name: 'Ice', w: 8, h: 14, hand: 2, tip: 'Hard to turn and no braking.' }
   };
   var ORDER = ['kicker', 'rail', 'gate', 'grove', 'rocks', 'moguls', 'ice'];
+
+  // Every way to fall. A skier keeps the numbers of theirs, so the builder can be told what got them.
+  var FALLS = ['Hugged a tree', 'Met a rock', 'Clipped a rail', 'Land rails sideways', 'Landed sideways', 'Landed on your head', 'Still holding your skis'];
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
@@ -89,7 +92,7 @@
     return {
       id: i, x: x, y: 0, z: 0, vz: 0, a: 0, v: 3, air: false, rail: null, spin: 0, flip: 0, grabT: 0, grabbing: false,
       down: 0, safe: 0, done: false, time: 0, style: 0, pending: 0, chain: 0, hold: 0, fast: 0, speed: 0,
-      crashes: 0, seen: {}, used: {}, held: { x: 0, y: 0 }, jumpWas: false, tuck: false
+      crashes: 0, hits: [], seen: {}, used: {}, held: { x: 0, y: 0 }, jumpWas: false, tuck: false
     };
   }
 
@@ -124,7 +127,7 @@
   };
   R.crash = function (s, why, piece) {
     if (s.safe > 0 || s.down > 0) return;
-    s.crashes++; s.down = SKI.down; s.safe = SKI.down + SKI.safe; s.pending = 0; s.chain = 0; s.hold = 0;
+    s.crashes++; s.hits.push(FALLS.indexOf(why)); s.down = SKI.down; s.safe = SKI.down + SKI.safe; s.pending = 0; s.chain = 0; s.hold = 0;
     s.air = false; s.z = 0; s.vz = 0; s.rail = null; s.v = 2; s.a = 0; s.spin = 0; s.flip = 0; s.grabbing = false;
     this.say('crash', s, { why: why, piece: piece });
   };
@@ -300,11 +303,12 @@
   function standings(results) {
     var order = results.slice().sort(function (a, b) { return a.time - b.time; });
     if (order.length > 1) order.forEach(function (r, i) { r.place = SCORE.place[i] || 0; });
-    results.forEach(function (r) { r.total = Math.max(0, r.pace + r.speed + r.style + r.place - r.lost); });
+    // A run can't go below nothing, so crashes never take more than was earned.
+    results.forEach(function (r) { var won = r.pace + r.speed + r.style + r.place; r.lost = Math.min(r.lost, won); r.total = won - r.lost; });
     return results;
   }
 
-  var api = { HALF: HALF, LENGTH: LENGTH, STEP: STEP, LIMIT: LIMIT, CLEAR_TOP: CLEAR_TOP, CLEAR_END: CLEAR_END, SKI: SKI, SCORE: SCORE, PIECES: PIECES, ORDER: ORDER,
+  var api = { HALF: HALF, LENGTH: LENGTH, STEP: STEP, LIMIT: LIMIT, CLEAR_TOP: CLEAR_TOP, CLEAR_END: CLEAR_END, SKI: SKI, SCORE: SCORE, PIECES: PIECES, ORDER: ORDER, FALLS: FALLS,
     solids: solids, overlap: overlap, laneOpen: laneOpen, refuse: refuse, Run: Run, result: result, standings: standings, mult: mult };
   root.POWDER_SIM = api;
   if (typeof module !== 'undefined') module.exports = api;

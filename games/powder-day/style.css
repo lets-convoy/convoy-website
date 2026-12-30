@@ -153,3 +153,31 @@ kbd { font: inherit; font-weight: 800; }
   .row canvas { width: 32px; height: 32px; }
   .row .face { min-width: 44px; min-height: 44px; }
 }
+
+/* The score screens: the table scrolls if it has to, and the buttons stay put */
+#panel.scores { display: flex; flex-direction: column; align-items: center; overflow: hidden; }
+#panel.scores > * { flex: none; }
+#panel.scores #body { display: block; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.sheet { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; line-height: 1.05; }
+.sheet tr > :first-child { width: 5rem; text-align: left; }
+.sheet th { font-weight: 700; }
+.sheet td, .sheet th { padding: 0.2rem 1px; vertical-align: top; }
+.sheet tr + tr { border-top: 2px solid rgba(34, 51, 63, 0.18); }
+.sheet canvas { display: block; width: 36px; height: 36px; margin: 0 auto; }
+.sheet th span { display: block; font-size: 0.875rem; font-weight: 800; }
+.sheet small { display: block; font-size: 0.75rem; color: var(--slate); }
+.sheet .best { font-weight: 800; color: var(--rust); }
+.sheet .total { font-weight: 800; font-size: 1.1875rem; }
+.sheet .total th { font-size: 1.0625rem; }
+@media (max-width: 420px) {
+  .sheet { font-size: 0.9375rem; }
+  .sheet tr > :first-child { width: 3.7rem; }
+  .sheet th span { font-size: 0.6875rem; }
+  .sheet th, .sheet .total th { font-size: 0.875rem; }
+  .sheet .total { font-size: 1rem; }
+  .sheet canvas { width: 30px; height: 30px; }
+}
+@media (max-height: 430px) {
+  .sheet canvas { display: none; }
+  .sheet small { display: inline; margin-left: 0.3em; }
+}
