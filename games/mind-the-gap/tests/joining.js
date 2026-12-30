@@ -31,7 +31,7 @@ function check(ok, words) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ')
   var one = await device(link); await until(one, WAIT, 'while the host is in another app, a friend waits');
   await one.waitForTimeout(real ? 24000 : 14000); check(await title(one) === WAIT, 'and keeps waiting');
   await h.evaluate(function () { window.away(false); }); await until(one, IN, 'and joins when the host is back', 9000);
-  check(await title(early) === IN, 'the friend who was already in stayed in'); check(await seats() === 'person,person,person,off', 'the host sees both');
+  check(await title(early) === IN, 'the friend who was already in stayed in'); check(await seats() === 'person,person,person,off,off,off,off,off', 'the host sees both');
 
   await one.reload(); await until(one, IN, 'a friend who reloads gets back in');
   await h.reload(); await until(h, 'Invite friends', 'after the host’s page reloads, the lobby comes back');

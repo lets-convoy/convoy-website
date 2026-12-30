@@ -3,24 +3,34 @@
 window.BAD_ROAD_DRAW = (function () {
   'use strict';
   var SIM = window.BAD_ROAD_SIM, PIECES = window.BAD_ROAD_PIECES, C = SIM.CELL;
-  var ctx = null, env = window.BAD_ROAD_THEMES.alpine;
+  var ctx = null, env = window.BAD_ROAD_THEMES.alpine, TALL = 1080, WIDE = 1920; // The size of the map on screen.
   // What a driver can choose. A driver goes by the name of their color, so no two can share one.
   // [name, color, color of words on top of it, emoji for sharing]
   var PAINTS = [['Rust', '#A9672F', '#FBF6EA', '🟧'], ['Slate', '#3C5361', '#FBF6EA', '🟦'], ['Ochre', '#E0A23A', '#22333F', '🟨'], ['Sage', '#5F7A3C', '#FBF6EA', '🟩'],
     ['Plum', '#6B5196', '#FBF6EA', '🟪'], ['Cherry', '#94273F', '#FBF6EA', '🟥'], ['Teal', '#2B7F7C', '#FBF6EA', '🔷'], ['Rose', '#DE9596', '#22333F', '🌸']];
   var CARS = ['Compact', 'Wagon', 'Pickup', 'Cruiser'];
   // By seat. `dress` fills these in from a list of [car, paint].
-  var NAMES = [], COLORS = [], INKS = [], EMOJI = [], LOOKS = [];
+  var NAMES = [], COLORS = [], INKS = [], EMOJI = [], LOOKS = [], SEATS = 8;
   function dress(looks) {
     looks.forEach(function (l, i) { var p = PAINTS[l[1]]; LOOKS[i] = l.slice(); NAMES[i] = p[0]; COLORS[i] = p[1]; INKS[i] = p[2]; EMOJI[i] = p[3]; });
   }
-  // Four real choices, with no color twice.
+  // A real choice for every seat, with no color twice.
   function proper(looks) {
-    return Array.isArray(looks) && looks.length === 4 && looks.every(function (l, i) {
+    return Array.isArray(looks) && looks.length === SEATS && looks.every(function (l, i) {
       return Array.isArray(l) && CARS[l[0]] && PAINTS[l[1]] && looks.every(function (o, j) { return i === j || Array.isArray(o) && o[1] !== l[1]; });
     });
   }
-  dress([[0, 0], [1, 1], [2, 2], [3, 3]]);
+  // Whatever was saved, made up to a full set: a seat without a proper choice gets a color nobody has.
+  function fill(saved) {
+    var out = [], used = [], list = Array.isArray(saved) ? saved.slice(0, SEATS) : [];
+    for (var i = 0; i < SEATS; i++) {
+      var l = list[i];
+      if (Array.isArray(l) && CARS[l[0]] && PAINTS[l[1]] && used.indexOf(l[1]) < 0) { out[i] = [l[0], l[1]]; used.push(l[1]); }
+    }
+    for (i = 0; i < SEATS; i++) if (!out[i]) for (var p = 0; p < PAINTS.length; p++) if (used.indexOf(p) < 0) { out[i] = [i % CARS.length, p]; used.push(p); break; }
+    return out;
+  }
+  dress(fill());
 
   // [fill, stroke, stroke width, path]. Wheel centers are at `rear` and `front`, 25 above the ground.
   var MODELS = [
@@ -169,7 +179,7 @@ window.BAD_ROAD_DRAW = (function () {
   // How this stage draws a kind of piece. See BAD_ROAD_KITS in trails.js.
   var kit = {}, drop = null;
   function enter(trail) {
-    env = window.BAD_ROAD_THEMES[trail.theme]; rim = env.rim || '#FBF6EA'; kit = {};
+    env = window.BAD_ROAD_THEMES[trail.theme]; TALL = trail.tall * C; WIDE = trail.wide * C; rim = env.rim || '#FBF6EA'; kit = {};
     Object.keys(PIECES.KINDS).forEach(function (k) { kit[k] = PIECES.on(trail, k).look; });
     drop = PIECES.on(trail, 'slide');
   }
@@ -404,15 +414,15 @@ window.BAD_ROAD_DRAW = (function () {
   };
   function backdrop(trail, view, t) {
     ctx.fillStyle = env.sky; ctx.fillRect(view.x, view.y, view.w, view.h);
-    var sunX = view.x + view.w * 0.7, sunY = Math.max(view.y + 150, 190);
+    var down = TALL - 1080, sunX = view.x + view.w * 0.7, sunY = Math.max(view.y + 150, 190);
     if (env.night) for (var s = 0; s < 70; s++) disc(s % 5 ? '#8FA3AB' : '#FBF6EA', view.x + hash(s + 1) * view.w, view.y + hash(s + 200) * Math.min(view.h * 0.6, 760), s % 5 ? 2.4 : 4);
     if (env.sun) { disc(env.sun, sunX, sunY, env.night ? 52 : 76); if (env.night) disc(env.sky, sunX + 23, sunY - 12, 45); }
-    ridge(env.far, view, 0.5, 900, 560, 1.5, 420);
-    ridge(env.mid, view, 0.35, 960, 370, 1.25, 900);
+    ridge(env.far, view, 0.5, 900 + down, 560, 1.5, 420);
+    ridge(env.mid, view, 0.35, 960 + down, 370, 1.25, 900);
     var mark = trail.landmark;
-    if (mark) { ctx.save(); ctx.translate(mark[1] + view.x * 0.25, 900); ctx.scale(2.1, 2.1); LANDMARKS[mark[0]](t); ctx.restore(); }
-    ridge(env.near, view, 0.2, 1010, 170, 0.9, 200);
-    for (var n = Math.floor(view.x * 0.8 / 74) - 1; n * 74 + view.x * 0.2 < view.x + view.w + 60; n++) if (hash(n * 12.9898) > 0.3) GROWS[env.scenery](n * 74 + view.x * 0.2 + hash(n) * 40, 1012 - (env.scenery === 'pine' ? 0 : 90), hash(n + 5));
+    if (mark) { ctx.save(); ctx.translate(mark[1] + view.x * 0.25, 900 + down); ctx.scale(2.1, 2.1); LANDMARKS[mark[0]](t); ctx.restore(); }
+    ridge(env.near, view, 0.2, 1010 + down, 170, 0.9, 200);
+    for (var n = Math.floor(view.x * 0.8 / 74) - 1; n * 74 + view.x * 0.2 < view.x + view.w + 60; n++) if (hash(n * 12.9898) > 0.3) GROWS[env.scenery](n * 74 + view.x * 0.2 + hash(n) * 40, 1012 + down - (env.scenery === 'pine' ? 0 : 90), hash(n + 5));
     var y = trail.water * C, left = view.x, w = view.w;
     ctx.fillStyle = env.pit[0]; ctx.fillRect(left, y, w, view.y + view.h - y + 20);
     if (view.y + view.h > y + 150) { ctx.fillStyle = env.deep; ctx.fillRect(left, y + 150, w, view.y + view.h - y); }
@@ -424,10 +434,10 @@ window.BAD_ROAD_DRAW = (function () {
 
   function ground(trail) {
     trail.ground.forEach(function (g, k) {
-      var x = g[0] * C, y = g[1] * C, w = g[2] * C, bottom = 3000, n;
+      var x = g[0] * C, y = g[1] * C, w = g[2] * C, bottom = TALL + 2000, n;
       ctx.fillStyle = env.low; ctx.fillRect(x, y, w, bottom - y);
       // Darker rock lower down, in a rough line.
-      var pts = [x, bottom, x, y + 130], from = Math.max(x, -1200), to = Math.min(x + w, 3200);
+      var pts = [x, bottom, x, y + 130], from = Math.max(x, -1200), to = Math.min(x + w, WIDE + 1280);
       for (n = 1; from + n * 60 < to; n++) pts.push(from + n * 60, y + 118 + hash(n * 3.7 + k) * 40);
       pts.push(x + w, y + 138, x + w, bottom); shape(env.deep, pts);
       ctx.fillStyle = env.road; ctx.fillRect(x, y, w, 26);
@@ -446,10 +456,15 @@ window.BAD_ROAD_DRAW = (function () {
         line('#5A3A26', 6, [x + 26, y + 26, x + 60, y + 58]); planks(x, y, w, 26);
       });
     });
-    // What is left of the bridge, hanging off the edges.
-    (trail.wreck || []).forEach(function (w, i) {
-      var way = i ? -1 : 1, x = w[0] * C, y = w[1] * C + 8;
-      ctx.lineCap = 'butt'; line('#5A3A26', 11, [x, y + 6, x + way * 38, y + 44]); line('#7E5636', 6, [x, y + 38, x + way * 24, y + 52, x + way * 12, y + 14, x + way * 14, y + 74]);
+    // Rock that hangs in the air: overhangs, roofs and old decks. A road along the top, and a ragged underside.
+    trail.blocks.forEach(function (b, k) {
+      var x = b[0] * C, y = b[1] * C, w = b[2] * C, h = b[3] * C, from = Math.max(x, -1200), n;
+      var pts = [x, y, x + w, y, x + w, y + h];
+      for (n = Math.floor((x + w - from) / 50) - 1; n > 0; n--) pts.push(from + n * 50, y + h - hash(n * 5.1 + k) * Math.max(0, Math.min(14, h - 26)));
+      pts.push(x, y + h);
+      outlined(function () { shape(env.deep, pts); });
+      ctx.fillStyle = env.road; ctx.fillRect(x, y, w, 20);
+      ctx.fillStyle = env.edge; ctx.fillRect(x, y, w, 5);
     });
   }
 
@@ -467,7 +482,8 @@ window.BAD_ROAD_DRAW = (function () {
       ctx.fillStyle = '#7E5636'; ctx.fillRect(x - w / 2, y - 142, w, 44);
     });
     text(trail.name, x, y - 112, 24, '#FBF6EA');
-    x = trail.finish * C; y = trail.ground[trail.ground.length - 1][1] * C;
+    x = trail.flag[0] * C; y = trail.flag[1] * C;
+    ctx.save(); if (trail.goal.x1 < 1e8) { ctx.translate(x * 2, 0); ctx.scale(-1, 1); } // Camp is on the far side of the flag.
     outlined(function () {
       [[74, '#A9672F', '#7E3B27'], [160, '#3C5361', '#22333F']].forEach(function (c) {
         shape(c[1], [x + c[0], y, x + c[0] + 46, y - 62, x + c[0] + 100, y]); shape(c[2], [x + c[0] + 32, y, x + c[0] + 46, y - 62, x + c[0] + 57, y]);
@@ -478,18 +494,20 @@ window.BAD_ROAD_DRAW = (function () {
       for (var c = 0; c < 6; c++) for (var r = 0; r < 4; r++) { var wave = Math.sin(t * 5 - c * 0.7) * c * 0.9; ctx.fillStyle = (c + r) % 2 ? '#22333F' : '#FBF6EA'; ctx.fillRect(x + 4 + c * 13, y - 160 + r * 13 + wave, 13.3, 13.3); }
     });
     for (var n = 0; n < 12; n++) { ctx.fillStyle = (n % 4 + (n >> 2)) % 2 ? '#22333F' : '#FBF6EA'; ctx.fillRect(x - 18 + n % 4 * 9, y + (n >> 2) * 8.7, 9, 8.7); }
+    ctx.restore();
   }
 
   function danger() { return env.night ? '#E26858' : '#A3352A'; }
-  // While building: the two ends where nothing can go, and a light grid.
-  function plot(view) {
+  // While building: the start and finish, where nothing can go, and a light grid.
+  function plot(trail, view) {
     ctx.fillStyle = env.night ? 'rgba(251,246,234,.16)' : 'rgba(17,27,34,.12)'; ctx.beginPath();
-    for (var x = 0; x <= 48; x++) for (var y = 0; y < 26; y++) if (x >= PIECES.START && x <= PIECES.FINISH && y > 1) ctx.rect(x * C - 1.5, y * C - 1.5, 3, 3);
+    for (var x = 1; x < trail.wide; x++) for (var y = 2; y < trail.tall - 2; y++) if (x * C > view.x && x * C < view.x + view.w && y * C > view.y && y * C < view.y + view.h) ctx.rect(x * C - 1.5, y * C - 1.5, 3, 3);
     ctx.fill();
-    ctx.fillStyle = env.night ? 'rgba(226,104,88,.2)' : 'rgba(163,53,42,.14)';
-    ctx.fillRect(view.x, view.y, PIECES.START * C - view.x, view.h); ctx.fillRect(PIECES.FINISH * C, view.y, view.x + view.w - PIECES.FINISH * C, view.h);
-    ctx.setLineDash([14, 10]); ctx.lineCap = 'butt';
-    line(danger(), 3, [PIECES.START * C, view.y, PIECES.START * C, 1000, PIECES.FINISH * C, view.y, PIECES.FINISH * C, 1000]);
+    ctx.setLineDash([14, 10]); ctx.lineCap = 'butt'; ctx.strokeStyle = danger(); ctx.lineWidth = 3;
+    trail.keep.forEach(function (k) {
+      ctx.fillStyle = env.night ? 'rgba(226,104,88,.2)' : 'rgba(163,53,42,.14)';
+      ctx.fillRect(k[0] * C, k[1] * C, k[2] * C, k[3] * C); ctx.strokeRect(k[0] * C, k[1] * C, k[2] * C, k[3] * C);
+    });
     ctx.setLineDash([]);
   }
   // Where a trap reaches: the line a tumbleweed or rock takes, or an elk's walk.
@@ -548,7 +566,7 @@ window.BAD_ROAD_DRAW = (function () {
 
   return {
     car: function (who) { return LOOKS[who][0]; },
-    enter: enter, theme: function () { return env; }, lights: lights, NAMES: NAMES, COLORS: COLORS, INKS: INKS, EMOJI: EMOJI, PAINTS: PAINTS, CARS: CARS, dress: dress, proper: proper, carIcon: carIcon, use: function (c) { ctx = c; }, outlined: outlined, truck: truck, piece: piece, shots: shots, birds: birds, backdrop: backdrop, ground: ground, posts: posts,
+    enter: enter, theme: function () { return env; }, lights: lights, NAMES: NAMES, COLORS: COLORS, INKS: INKS, EMOJI: EMOJI, PAINTS: PAINTS, CARS: CARS, dress: dress, proper: proper, fill: fill, carIcon: carIcon, use: function (c) { ctx = c; }, outlined: outlined, truck: truck, piece: piece, shots: shots, birds: birds, backdrop: backdrop, ground: ground, posts: posts,
     plot: plot, reach: reach, ghost: ghost, honk: honk, tag: tag, text: text, disc: disc, pieceIcon: pieceIcon, truckIcon: truckIcon, hash: hash
   };
 })();

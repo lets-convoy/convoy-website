@@ -7,6 +7,8 @@ window.LIGHT_PARTY = (function () {
   var root = $('game'), views = $('views'), box = $('party-panel'), bar = $('party-bar');
   var touch = window.matchMedia('(hover: none) and (pointer: coarse)'), still = window.matchMedia('(prefers-reduced-motion: reduce)');
   var NAMES = ['Rust', 'Ochre', 'Sage', 'Plum'], COLORS = ['#A9672F', '#E0A23A', '#4C6B45', '#7A4A6B'];
+  // A friend's initials, when they've given them, and otherwise the truck's name
+  function nm(i) { return net && NET.nameAt(i) || NAMES[i]; }
   // Keys on a shared keyboard, one half each.
   var HANDS = [
     { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], honk: ['Space'], lights: ['KeyQ', 'KeyL'], picks: ['Digit1', 'Digit2', 'Digit3'], words: 'W A S D drive, Space honk, Q lights' },
@@ -92,7 +94,7 @@ window.LIGHT_PARTY = (function () {
   };
   function address(hash) { try { history.replaceState(null, '', location.pathname + location.search + hash); } catch (e) {} }
   var READY = NET && window.CONVOY_READY({
-    net: NET, box: $('lobby-ready'), go: $('party-go'), seat: function (id) { return net ? whose(id) : -1; }, name: function (i) { return NAMES[i]; },
+    net: NET, box: $('lobby-ready'), go: $('party-go'), seat: function (id) { return net ? whose(id) : -1; }, name: function (i) { return nm(i); },
     can: function () { return !!net && net.mates.length > 1; }, changed: function () { if (net && state === 'lobby') cast(); }
   });
   function online(note, code) {
@@ -113,13 +115,14 @@ window.LIGHT_PARTY = (function () {
       // Once a night is on, only someone who dropped out of it can come back.
       allow: function (key) { return state === 'lobby' ? true : seatOf(key) > 0; },
       joined: joined, left: left, broke: function () {},
-      aside: function (id, away) { var i = whose(id); if (i > 0 && crew) say(mine(), NAMES[i] + (away ? ' has stepped away' : ' is back'), '', 3); },
+      aside: function (id, away) { var i = whose(id); if (i > 0 && crew) say(mine(), nm(i) + (away ? ' has stepped away' : ' is back'), '', 3); },
       message: function (id, m) {
         var i = whose(id);
         if (i > 0 && crew && m.t === 'r' && m.r === round && m.p && state !== 'lobby') crew.hear(i, m.p);
       }
     }, was);
   }
+  NET.seating(function () { return net && net.mates && Array.from(net.mates, function (m, i) { return !i ? null : m ? m.id : undefined; }); });
   function whose(id) { for (var i = 1; i < net.mates.length; i++) if (net.mates[i] && net.mates[i].id === id) return i; return -1; }
   function seatOf(key) { for (var i = 1; i < net.mates.length; i++) if (net.mates[i] && net.mates[i].key === key) return i; return 0; }
   function joined(id, key) {
@@ -238,9 +241,9 @@ window.LIGHT_PARTY = (function () {
     mineList.forEach(function (p) {
       var v = { p: p, i: p.i, camera: { x: p.me.x, y: p.me.y }, bright: 1, shake: 0, trail: [], tip: '', tipAt: 0, bannerFor: 0, stick: null, mouse: null, letGo: false, picks: '', was: {} };
       var el = v.el = make('div', 'view'); el.style.setProperty('--of', COLORS[p.i]);
-      var c = v.canvas = make('canvas'); c.setAttribute('aria-label', NAMES[p.i] + '’s view of the desert'); el.appendChild(c);
+      var c = v.canvas = make('canvas'); c.setAttribute('aria-label', nm(p.i) + '’s view of the desert'); el.appendChild(c);
       var hud = v.hud = make('div', 'vhud'); el.appendChild(hud);
-      hud.appendChild(make('div', 'who', NAMES[p.i]));
+      hud.appendChild(make('div', 'who', nm(p.i)));
       var fuel = make('div', 'vfuel'); fuel.appendChild(make('span', '', 'Fuel')); var g = make('div', 'vgauge'); v.fuel = make('i', 'f'); v.need = make('i', 'n'); g.appendChild(v.fuel); g.appendChild(v.need); fuel.appendChild(g); hud.appendChild(fuel);
       function stat(label) { var d = make('div', '', label + ' '), b = make('b'); d.appendChild(b); hud.appendChild(d); return b; }
       v.camp = stat('Camp'); v.home = stat('Home'); v.score = stat('Score');
@@ -380,7 +383,7 @@ window.LIGHT_PARTY = (function () {
 
   function news() {
     crew.events.splice(0).forEach(function (e) {
-      var v = of(e.who), name = NAMES[e.who], i, w = crew.w, first = mine(), m = first.p.me;
+      var v = of(e.who), name = nm(e.who), i, w = crew.w, first = mine(), m = first.p.me;
       if (e.type === 'crash') { if (v) { SOUND.crash(e.hard); v.shake = Math.max(v.shake, e.hard ? 1 : 0.5); buzz(e.hard ? 60 : 25); if (e.cost > 1.5) pop(e.x, e.y, '−' + Math.round(e.cost) + ' fuel'); for (i = 0; i < 7; i++) puff(e.x, e.y, 1.2); } }
       else if (e.type === 'cactus') { if (v) { SOUND.cactus(); for (i = 0; i < 6; i++) puff(e.x, e.y, 0.9, '#4C6B45'); } }
       else if (e.type === 'snap') { if (v) { SOUND.snap(); say(v, 'The rope broke', 'Go back and hook up again.', 3); buzz(80); } }
@@ -402,7 +405,7 @@ window.LIGHT_PARTY = (function () {
       else if (e.type === 'lights') SOUND.lights();
       else if (e.type === 'spare') { if (v) { SOUND.can(); say(v, 'Spare can', 'That was your last 20 fuel.', 3); } }
       else if (e.type === 'rolledIn') { if (v) say(v, 'Rolled in on fumes', '', 2.5); }
-      else if (e.type === 'gift') { SOUND.fill(); screens.forEach(function (o) { if (o.i === e.who) say(o, 'You shared ' + (+e.amount | 0) + ' fuel', 'With ' + NAMES[e.to] + '.', 3); else if (o.i === e.to) say(o, name + ' brought fuel', 'You’ve got ' + (+e.amount | 0) + ' more.', 3); else say(o, name + ' shared fuel with ' + NAMES[e.to], '', 3); }); }
+      else if (e.type === 'gift') { SOUND.fill(); screens.forEach(function (o) { if (o.i === e.who) say(o, 'You shared ' + (+e.amount | 0) + ' fuel', 'With ' + nm(e.to) + '.', 3); else if (o.i === e.to) say(o, name + ' brought fuel', 'You’ve got ' + (+e.amount | 0) + ' more.', 3); else say(o, name + ' shared fuel with ' + nm(e.to), '', 3); }); }
       else if (e.type === 'home') { SOUND.home(); pop(e.x, e.y - 20, '+' + (+e.pay || 0).toLocaleString()); all(e.who !== undefined ? (v ? 'You brought ' : name + ' brought ') + (e.count > 1 ? e.count + ' trucks home' : 'a truck home') : 'Home', '+' + (+e.pay || 0).toLocaleString(), 3); }
       else if (e.type === 'upgrade') { var U = SIM.UPGRADES[e.name]; if (U) { SOUND.upgrade(); all((v && mode === 'online' ? 'You' : name) + ' chose ' + U.name.toLowerCase(), 'Everyone gets it.', 3); } }
       else if (e.type === 'walk') all((v && mode === 'online' ? 'You' : name) + ' walked back to camp', '−' + CREW.WALK_COST + ' points', 3.5);
@@ -420,7 +423,7 @@ window.LIGHT_PARTY = (function () {
         var dry = p.state === 'dry' && !p.gone;
         if (dry && !v.was[p.i]) {
           if (p.i === v.i) { SOUND.dry(); buzz([60, 60, 200]); say(v, 'Out of fuel', 'A friend can bring you some.', 3.5); }
-          else say(v, NAMES[p.i] + ' is out of fuel', 'Stop beside them to share.', 4);
+          else say(v, nm(p.i) + ' is out of fuel', 'Stop beside them to share.', 4);
         }
         v.was[p.i] = dry;
       });
@@ -431,7 +434,7 @@ window.LIGHT_PARTY = (function () {
     var p = v.p, m = s.me, words = '', close = s.closest(), d = close ? Math.hypot(close.x - m.x, close.y - m.y) : 1e9, out = Math.hypot(m.x, m.y);
     var dry = crew.players.filter(function (q) { return q !== p && !q.gone && q.state === 'dry'; })[0];
     if (p.state === 'dry') words = crew.canWalk(v.i) ? 'Nobody coming? You can walk back to camp.' : 'Out of fuel. Honk so they can find you.';
-    else if (dry && p.fuel > 14) words = Math.hypot(dry.me.x - m.x, dry.me.y - m.y) < 200 ? 'Stop beside ' + NAMES[dry.i] + ' to share fuel.' : NAMES[dry.i] + ' needs fuel. Find them and stop beside them.';
+    else if (dry && p.fuel > 14) words = Math.hypot(dry.me.x - m.x, dry.me.y - m.y) < 200 ? 'Stop beside ' + nm(dry.i) + ' to share fuel.' : nm(dry.i) + ' needs fuel. Find them and stop beside them.';
     else if (s.towed.length && s.fuel < s.needed() * 1.2) words = 'Fuel is low. Follow the warm glow back to camp.';
     else if (s.fuel < s.needed() * 1.2 && out > 400) words = 'That’s just enough fuel to get home.';
     else if (out > s.edge + 1500) words = 'Nobody is out this far. Turn back.';
@@ -550,7 +553,7 @@ window.LIGHT_PARTY = (function () {
       v.bright += (want - v.bright) * Math.min(1, dt * 16);
       v.shake = Math.max(0, v.shake - dt * 2.4);
       var friends = crew.players.filter(function (q) { return q !== p && !q.gone; }).map(function (q) {
-        return { me: q.me, towed: q.towed, lights: q.lights, dry: q.state === 'dry', name: NAMES[q.i], color: COLORS[q.i], tag: COLORS[q.i], reach: w.reach(), spread: w.spread(), honked: q.honkedAt === undefined ? -1 : clock - q.honkedAt };
+        return { me: q.me, towed: q.towed, lights: q.lights, dry: q.state === 'dry', name: nm(q.i), color: COLORS[q.i], tag: COLORS[q.i], reach: w.reach(), spread: w.spread(), honked: q.honkedAt === undefined ? -1 : clock - q.honkedAt };
       });
       var cam = v.shake > 0 && !still.matches ? { x: c.x + Math.sin(clock * 71) * 5 * v.shake, y: c.y + Math.cos(clock * 57) * 5 * v.shake } : c;
       D.target(v.canvas);

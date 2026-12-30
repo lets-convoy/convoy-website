@@ -73,7 +73,7 @@ const BEST = { pace: 1, bend: 0.8, alone: true };
     for (const c of await p.evaluate(() => HOT_CIRCUITS.map(c => ({ id: c.id, n: c.stages.length, first: HOT_STAGES.findIndex(s => s.id === c.stages[0]) })))) {
       const r = await p.evaluate(async c => {
         const G = HOT_GAME, seen = [], words = new Set(); G.begin(c.first); G.drive({ pace: 1, bend: 0.8, alone: true });
-        for (let i = 0; i < c.n; i++) { seen.push(G.sim().stage.id); G.notes().forEach(n => words.add(n.words)); G.advance(260); await new Promise(d => setTimeout(d, 60)); if (G.state() === 'playing') { G.skip(); G.advance(20); await new Promise(d => setTimeout(d, 60)); } }
+        for (let i = 0; i < c.n; i++) { seen.push(G.sim().stage.id); G.notes().forEach(n => words.add(n.words)); G.advance(260, true); await new Promise(d => setTimeout(d, 60)); if (G.state() === 'playing') { G.skip(); G.advance(20, true); await new Promise(d => setTimeout(d, 60)); } }
         const b = await G.end.picture(), pic = await new Promise(d => { const r = new FileReader(); r.onload = () => d(r.result.split(',')[1]); r.readAsDataURL(b); });
         return { seen, words: [...words], state: G.state(), want: HOT_CIRCUITS.find(x => x.id === c.id).stages, text: G.end.text(), pic, wide: document.documentElement.scrollWidth > innerWidth, again: document.querySelector('#again').getBoundingClientRect().bottom <= innerHeight };
       }, c); if (name === 'wide') fs.writeFileSync(`${out}/shared-${c.id}.png`, Buffer.from(r.pic, 'base64')); await p.screenshot({ path: `${out}/circuit-${name}-${c.id}.png` });

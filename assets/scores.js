@@ -190,6 +190,11 @@ window.CONVOY_SCORES = (function () {
     box.querySelector('.scores-forget').addEventListener('click', forget);
     box.addEventListener('close', function () { asking = null; if (button && button.offsetWidth) button.focus({ preventScroll: true }); });
     box.addEventListener('click', function (e) { if (e.target === box) { var q = box.getBoundingClientRect(); if (e.clientX < q.left || e.clientX > q.right || e.clientY < q.top || e.clientY > q.bottom) close(); } });
+    // Typing works wherever you are in the window, such as after pressing an arrow.
+    box.addEventListener('keydown', function (e) {
+      if (box.querySelector('form').hidden || e.target === input || e.ctrlKey || e.metaKey || e.altKey || !/^[a-z0-9]$/i.test(e.key)) return;
+      e.preventDefault(); input.focus({ preventScroll: true }); type(input.value.length < 3 ? input.value + e.key : e.key);
+    });
     // The game behind mustn't hear any of this.
     ['keydown', 'pointerdown', 'pointermove', 'pointerup', 'mousedown', 'touchstart', 'touchmove', 'touchend', 'wheel', 'click'].forEach(function (name) { box.addEventListener(name, function (e) { e.stopPropagation(); }, { passive: true }); });
     (document.getElementById('game') || document.body).appendChild(box);
@@ -237,7 +242,9 @@ window.CONVOY_SCORES = (function () {
     type(m.post.name || read('name') || '');
     if (!box.open) box.showModal(); box.scrollTop = 0; if (m.sent) part('said').textContent = m.sent.waiting ? WAITING : said(m.sent);
     // A phone's keyboard would cover everything, so it waits to be asked for.
-    (m.sent ? part('close') : part('add').disabled ? box.querySelector('.scores-name button') : part('add')).focus({ preventScroll: true });
+    var finger = window.matchMedia('(hover: none) and (pointer: coarse)').matches, input = box.querySelector('input');
+    (m.sent ? part('close') : finger ? part('add').disabled ? box.querySelector('.scores-name button') : part('add') : input).focus({ preventScroll: true });
+    if (!m.sent && !finger) input.select();
     fill(board);
   }
   function close() { if (box && box.open) box.close(); }

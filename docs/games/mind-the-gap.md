@@ -1,6 +1,6 @@
 # Mind the Gap
 
-A party platformer for 1 to 4, on one device or online. Code is in [`games/mind-the-gap/`](../../games/mind-the-gap/).
+A party platformer for 1 to 8, on one device or online. Code is in [`games/mind-the-gap/`](../../games/mind-the-gap/).
 
 ## The idea
 
@@ -18,7 +18,7 @@ A silly party with sabotage. Music is ukulele and fairground. A fall should be f
 
 ## How a game goes
 
-Pick (whoever is behind goes first), place, drive, score. Picking and placing are timed. First to 15 points wins, or whoever leads after 12 rounds. Computer drivers fill empty seats. Six stages each have their own set of pieces.
+Pick (whoever is behind goes first), place, drive, score. Picking and placing are timed. First to 15 points wins, or whoever leads after 12 rounds. Computer drivers fill empty seats. Six stages each have their own set of pieces and their own shape of road, such as out along a canyon and back over the overhang. The road is laid out afresh each day (New York time), so everyone gets the same one, and it grows with the party.
 
 ## How it works
 
@@ -27,6 +27,7 @@ Pick (whoever is behind goes first), place, drive, score. Picking and placing ar
 | `rules.js` | What's on offer, who picks first, scoring, game length |
 | `pieces.js` | The pieces and where they may go |
 | `trails.js` | The six stages, their colors and their pieces |
+| `maps.js` | Today's map for a stage, from the date and the size of the party |
 | `sim.js` | The driving: steps of 1/120 s, no chance |
 | `bots.js` | Computer drivers, which plan with copies of the real physics |
 | `draw.js`, `sound.js`, `share.js` | Pictures, sound, sharing |
@@ -40,7 +41,7 @@ Pick (whoever is behind goes first), place, drive, score. Picking and placing ar
 
 - **The old name, Bad Road, is still inside:** saved keys start with `bad-road-`, and so do the globals. Keep them, and keep `games/bad-road/`.
 - The driving must stay free of chance, or the computer's plans stop matching.
-- Run `tests/check.js` after changing the driving, a piece or a trail. It fails if a trail can't be finished.
+- Run `tests/maps.js` and `tests/check.js` after changing the driving, a piece or a shape of road. They fail if a map can't be finished.
 - Raise `version` in `game.js` when messages change, and every `?v=` in `index.html` with each release.
 - It has its own `assets/` folder with copies of the font, sounds and PeerJS.
 - Trail Crew plays it together at Hidden Falls, by pressing `#host` and reading the join code.

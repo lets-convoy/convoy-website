@@ -2,7 +2,7 @@
 //   all.js              what has changed
 //   all.js --all        everything. Do this before a release
 //   all.js online play  only tests whose names start like that
-// JOBS=3 sets how many run at once. Each test's output is in the folder it names at the end, and failures are printed.
+// JOBS=3 sets how many run at once. A test that runs longer than LIMIT minutes (15) is stopped, so a stuck one can't stall the rest. Each test's output is in the folder it names at the end, and failures are printed.
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), { spawn, execFileSync } = require('child_process'), root = path.join(__dirname, '../..');
 // Each test draws with the graphics card, where there is one
@@ -19,8 +19,10 @@ const running = new Map();
 function look() { let all; try { all = table(); } catch (e) { return; } running.forEach((mine, pid) => { const family = new Set([pid].concat([...mine.keys()])); for (let n = -1; n !== family.size;) { n = family.size; all.forEach(p => { if (family.has(p.from)) family.add(p.pid); }); } all.forEach(p => { if (p.pid !== pid && family.has(p.pid) && !mine.has(p.pid)) mine.set(p.pid, p.what); }); }); }
 function sweep(pid) { const mine = running.get(pid); running.delete(pid); if (!mine || !mine.size) return 0; let left; try { left = table().filter(p => mine.get(p.pid) === p.what); } catch (e) { return 0; } left.forEach(p => { try { process.kill(p.pid, 'SIGKILL'); } catch (e) {} }); return left.length; }
 
+// how.web: at most this many of the tests marked `web`, which open a browser, at the same time
 // tests: [{ name, run: [file, ...arguments], env, uses: [files and folders it depends on], alone: true for one that needs the computer to itself, needs: how many places it takes, for a page that has to keep up, size: rough seconds }]
-module.exports = async function (game, tests) {
+module.exports = async function (game, tests, how) {
+  const browsers = how && how.web || Infinity, LIMIT = (+process.env.LIMIT || 15) * 60000;
   const JOBS = +process.env.JOBS || Math.max(2, Math.floor(os.cpus().length / 2)), store = path.join(os.tmpdir(), 'convoy-tests-' + game + '.json'), out = fs.mkdtempSync(path.join(os.tmpdir(), 'convoy-' + game + '-')), began = Date.now();
   let passed = {}; try { passed = JSON.parse(fs.readFileSync(store, 'utf8')); } catch (e) {}
   // A test's mark is every file it uses, so any change to one runs it again
@@ -37,8 +39,11 @@ module.exports = async function (game, tests) {
       const file = path.join(out, t.name.replace(/\W+/g, '-') + (again ? '-again' : '') + '.txt'), to = fs.openSync(file, 'w'), at = Date.now(), pictures = path.join(out, t.name.replace(/\W+/g, '-')); fs.mkdirSync(pictures, { recursive: true });
       const child = spawn(process.execPath, ['--require', card].concat(t.run.map(a => a === 'PICTURES' ? pictures : a)), { cwd: root, stdio: ['ignore', to, to], env: Object.assign({}, process.env, { PEER: String(peer) }, t.env) });
       try { os.setPriority(child.pid, 10); } catch (e) {} // Give way to whatever else the computer is doing
-      running.set(child.pid, new Map()); const late = setTimeout(() => { look(); child.kill(); }, 15 * 60000);
-      child.on('close', async code => { clearTimeout(late); fs.closeSync(to); if ([...running.get(child.pid).keys()].length) await new Promise(r => setTimeout(r, 1000)); const left = sweep(child.pid); if (left) { console.log('      ' + t.name + ' left ' + left + ' programs running. They are closed now'); } const s = Math.round((Date.now() - at) / 1000); t.took = s; done({ code, s, file }); });
+      // Stopping it takes its browsers too. Windows can end a whole family at once. And if it still won't go, stop waiting for it
+      let late, stuck, over = false; const stop = () => { fs.writeSync(to, '\nFAIL stopped after ' + LIMIT / 60000 + ' minutes\n'); look(); if (process.platform === 'win32') try { execFileSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' }); } catch (e) {} child.kill('SIGKILL'); stuck = setTimeout(() => ended(1), 10000); };
+      running.set(child.pid, new Map()); late = setTimeout(stop, LIMIT);
+      const ended = async code => { if (over) return; over = true; clearTimeout(late); clearTimeout(stuck); fs.closeSync(to); if ([...running.get(child.pid).keys()].length) await new Promise(r => setTimeout(r, 1000)); const left = sweep(child.pid); if (left) { console.log('      ' + t.name + ' left ' + left + ' programs running. They are closed now'); } const s = Math.round((Date.now() - at) / 1000); t.took = s; done({ code, s, file }); };
+      child.on('close', ended);
     });
   }
   function keep(t) { let now = {}; try { now = JSON.parse(fs.readFileSync(store, 'utf8')); } catch (e) {} now[t.mark] = Date.now(); const keys = Object.keys(now).sort((a, b) => now[b] - now[a]).slice(0, 2000); fs.writeFileSync(store, JSON.stringify(Object.fromEntries(keys.map(k => [k, now[k]])))); }
@@ -49,10 +54,10 @@ module.exports = async function (game, tests) {
   // Timed tests want a quiet computer. Wait for one, but no longer than three minutes each
   const quiet = async () => { for (let n = 0; n < 36 && os.loadavg()[0] > os.cpus().length * 1.2; n++) await new Promise(r => setTimeout(r, 5000)); };
   // The longest first, so none is left running by itself at the end
-  const line = list.filter(t => !t.alone).sort((a, b) => (b.size || 10) - (a.size || 10)); let busy = 0;
+  const line = list.filter(t => !t.alone).sort((a, b) => (b.size || 10) - (a.size || 10)); let busy = 0, open = 0;
   await new Promise(done => { (function more() {
     if (!line.length && !busy) return done(); const room = share();
-    for (let i = 0; i < line.length; i++) { const t = line[i], need = Math.min(room, t.needs || 1); if (busy + need <= room) { line.splice(i--, 1); busy += need; one(t).then(() => { busy -= need; more(); }); } else break; }
+    for (let i = 0; i < line.length; i++) { const t = line[i], need = Math.min(room, t.needs || 1); if (t.web && open >= browsers) continue; if (busy + need <= room) { line.splice(i--, 1); busy += need; open += t.web ? 1 : 0; one(t).then(() => { busy -= need; open -= t.web ? 1 : 0; more(); }); } else break; }
   })(); });
   for (const t of list.filter(t => t.alone)) { await quiet(); await one(t); }
   // A crowded computer can fail a timed test, so a failure gets one more go by itself. It's still named, because a test that often needs this is worth a look

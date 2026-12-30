@@ -453,7 +453,7 @@
     var players = room.start(), table = visit ? players.length : players.length < 2 ? 3 : players.length, friends = 0;
     net = { heard: [], away: [], auto: [], clock: 0, left: TURN, send: 0, turn: '1:0', mark: '' };
     var people = []; for (var i = 0; i < table; i++) { people.push(!i || !!players[i]); net.heard.push(0); net.away.push(0); net.auto.push(false); }
-    deal(people, table, function (i) { return i ? 'Friend ' + ++friends : 'You'; });
+    deal(people, table, function (i) { if (!i) return 'You'; ++friends; return room.initials(i) || 'Friend ' + friends; });
     started(friends + 1, false, room.run);
     render(); news(); hostStep(0);
   }
@@ -508,7 +508,7 @@
     var view = CREW.clean(m.v), you = CREW.int(m.you, 0, 3);
     if (!view || view.seat !== you || !you || you >= view.players.length || !Array.isArray(m.k)) return;
     var friends = 0, computers = 0;
-    var called = view.players.map(function (_, i) { var k = m.k[i]; if (k === 2) return COMPUTERS[computers++ % 3][0]; if (!i) return 'Host'; friends++; return i === you ? 'You' : 'Friend ' + friends; });
+    var called = view.players.map(function (_, i) { var k = m.k[i]; if (k === 2) return COMPUTERS[computers++ % 3][0]; if (i !== you && room.initials(i)) { if (i) friends++; return room.initials(i); } if (!i) return 'Host'; friends++; return i === you ? 'You' : 'Friend ' + friends; });
     if (m.run !== room.run) { // The first news of a game starts it, so there's no one message to miss.
       if (view.over) return;
       room.run = m.run; room.playing(you); net = { open: [], n: CREW.int(m.heard, 0, 1e9), resend: 0, left: TURN };
@@ -634,7 +634,7 @@
       show(view.title, view.note, { again: view.start && 'Start', leave: view.back }, view.part || 'room'); background();
     },
     joined: function () { SOUND.turn(); },
-    took: function (n) { if (!net || !g) return; if (seats[n] !== null) { seats[n] = null; names[n] = 'Friend ' + n; } net.auto[n] = false; net.away[n] = 0; net.heard[n] = 0; net.send = 0; say(names[n] + ' is here'); render(); },
+    took: function (n) { if (!net || !g) return; if (seats[n] !== null) { seats[n] = null; names[n] = room.initials(n) || 'Friend ' + n; } net.auto[n] = false; net.away[n] = 0; net.heard[n] = 0; net.send = 0; say(names[n] + ' is here'); render(); },
     left: function (n) { if (!net) return; net.auto[n] = true; say(names[n] + ' left. A computer takes over'); },
     away: function (n, is) { if (!net) return; net.away[n] = is ? 0.001 : 0; if (!is) net.auto[n] = false; },
     hostAway: function () { say('The host has stepped away'); },

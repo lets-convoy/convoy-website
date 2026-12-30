@@ -14,13 +14,52 @@ window.BAD_ROAD_BOTS = (function () {
     a[i] = n; return top;
   };
 
+  // How far each cell is from the flag, going round whatever is solid: the way the planner leans. Climbing costs
+  // more than falling, and open air more than staying near the ground.
+  function field(world) {
+    var trail = world.trail, W = trail.wide, H = trail.tall + 2, n = W * H, wall = new Uint8Array(n), near = new Uint8Array(n), far = new Float64Array(n).fill(1e5), heap = new Heap(), x, y;
+    world.solids.forEach(function (s) {
+      if (s.lift) return;
+      for (y = Math.max(0, Math.floor((s.y0 + 20) / C)); y * C + 20 < s.y1 && y < H; y++)
+        for (x = Math.max(0, Math.floor((s.x0 + 20) / C)); x * C + 20 < s.x1 && x < W; x++) wall[y * W + x] = 1;
+    });
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) if (wall[y * W + x]) for (var up = 1; up <= 4 && y - up >= 0; up++) near[(y - up) * W + x] = 1;
+    var g = world.goal;
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      var i = y * W + x, cx = x * C + 20, cy = y * C + 20;
+      if (!wall[i] && cx >= g.x0 && cx <= g.x1 && cy >= g.y0 && cy <= g.y1) { far[i] = 0; heap.push({ f: 0, i: i }); }
+    }
+    while (heap.a.length) {
+      var at = heap.pop();
+      if (at.f > far[at.i]) continue;
+      x = at.i % W; y = (at.i - x) / W;
+      [[1, 0, 1], [-1, 0, 1], [0, 1, 1.8], [0, -1, 0.7]].forEach(function (d) { // [to the neighbor, what it costs to come back from there]
+        var nx = x + d[0], ny = y + d[1], j = ny * W + nx;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H || wall[j] || ny >= trail.water) return;
+        if (d[1] > 0 && !near[at.i]) return; // No truck climbs through thin air.
+        var f = at.f + d[2] * (near[j] ? 1 : 1.7);
+        if (f < far[j]) { far[j] = f; heap.push({ f: f, i: j }); }
+      });
+    }
+    return { W: W, H: H, far: far };
+  }
+  function ahead(world, t) {
+    var m = world.field || (world.field = field(world));
+    var x = Math.max(0, Math.min(m.W - 1, Math.floor(t.x / C))), y = Math.max(0, Math.min(m.H - 1, Math.floor(t.y / C)));
+    var fx = t.x / C - x - 0.5, x2 = Math.max(0, Math.min(m.W - 1, x + (fx > 0 ? 1 : -1))), a = m.far[y * m.W + x], b = m.far[y * m.W + x2];
+    if (a >= 1e5) a = m.far[Math.max(0, y - 1) * m.W + x];
+    return b < 1e5 && a < 1e5 ? a + (b - a) * Math.abs(fx) : a;
+  }
+
   // opts: limit (most moves to try), pad (how much room to leave around traps), mess (0 to 1, how odd a line to take), until (time limit)
   function Plan(world, truck, opts) {
-    this.world = world; this.opts = Object.assign({ limit: 9000, pad: 4, mess: 0, until: 26 }, opts);
+    var big = Math.max(1, world.trail.len / 36); // A longer road takes more looking.
+    this.world = world; this.opts = Object.assign({ pad: 4, mess: 0, until: world.limit - 3 }, opts);
+    this.opts.limit = Math.round((this.opts.limit || 9000) * big);
     this.seen = {}; this.heap = new Heap(); this.tried = 0; this.over = false; this.moves = null; this.solved = false; this.time = 0;
     this.moving = world.solids.some(function (s) { return s.lift; }) || world.shots.length || world.elk.length;
     this.root = { t: SIM.copy(truck), f: 0, from: null, move: 0, hops: 0 };
-    this.best = this.root; this.bestX = truck.x;
+    this.best = this.root; this.bestFar = ahead(world, truck);
     this.heap.push(this.root);
   }
   Plan.prototype.key = function (t) {
@@ -45,8 +84,9 @@ window.BAD_ROAD_BOTS = (function () {
         key = this.key(t);
         if (this.seen[key]) continue;
         this.seen[key] = 1;
-        if (t.x > this.bestX && t.wheels) { this.bestX = t.x; this.best = c; }
-        c.f = t.t + (w.finish - t.x) / 400 * 1.7 + Math.max(0, t.y - 760) / 500 + c.hops * 0.12 + (o.mess ? Math.random() * o.mess : 0);
+        var far = ahead(w, t);
+        if (far < this.bestFar && t.wheels) { this.bestFar = far; this.best = c; }
+        c.f = t.t + far * C / 400 * 1.7 + Math.max(0, t.y - 760) / 500 + c.hops * 0.12 + (o.mess ? Math.random() * o.mess : 0);
         this.heap.push(c);
       }
       if (performance.now() > end) break;
@@ -102,7 +142,7 @@ window.BAD_ROAD_BOTS = (function () {
     var c = SIM.copy(t), state = { at: this.at }, ahead = this.slow ? 90 : 24;
     for (var i = 0; i < ahead && !c.dead; i++) { state.rising = c.rising; var m = this.read(state); if (m[1] === 'again') c.held = false; SIM.step(c, m[0], !!m[1], this.world, 0); }
     if (c.dead) { ahead = 1; c = SIM.copy(t); SIM.step(c, 0, false, this.world, 0); this.moves = []; this.at = 0; }
-    this.next = { plan: new Plan(this.world, c, { limit: 4000, pad: 3, mess: 0.2, until: 29.5 }), in: ahead };
+    this.next = { plan: new Plan(this.world, c, { limit: 4000, pad: 3, mess: 0.2, until: this.world.limit - 0.5 }), in: ahead };
   };
   Driver.prototype.tick = function (t, ms) { // Between steps: carry on thinking.
     var n = this.next;
@@ -141,7 +181,7 @@ window.BAD_ROAD_BOTS = (function () {
       return most;
     }
     for (var n = 0; n < 200; n++) {
-      var at = this.path && n < 50 && Math.random() < 0.85 ? this.path[Math.floor(Math.random() * this.path.length)] : [Math.random() * 1500 + 220, Math.random() * 640 + 160];
+      var at = this.path && n < 50 && Math.random() < 0.85 ? this.path[Math.floor(Math.random() * this.path.length)] : [Math.random() * this.trail.wide * C, (Math.random() * (this.trail.tall - 8) + 4) * C];
       x = at[0] / C - s.w / 2; y = at[1] / C - s.h / 2;
       if (k.ground || k.sits) y -= 1;
       else if (kind === 'slide') y -= 5 + Math.random() * 3;

@@ -130,7 +130,7 @@
   function racing() { return !!CIRCUITS[round].camp; } // On a campaign stage
   function guest() { return !!net && !room.hosting; }
   function my() { return net ? net.me : 0; } // The truck driven here. With two on one keyboard, the left one's
-  function named(n) { return PAINTS[paints[n]][0]; }
+  function named(n) { return net && room && room.initials(n) || PAINTS[paints[n]][0]; }
 
   // Miles or kilometers, for the speed and every distance. Remembered.
   function miles() { return load('units', 'mph') !== 'kmh'; }
@@ -361,7 +361,7 @@
     o = o || {}; var i = order[n], fresh = state !== 'done' && state !== 'playing', box = document.querySelector('dialog.scores'); leg = n; at = i; delete got[n]; delete homes[n]; delete times[n]; if (n && !(net && fresh)) stats('reach', level(n)); result(); if (o.on) { trip.on('next'); scenery.on = i; scenery.town = ends(i); scenery.then = ahead(i); root.classList.toggle('dark', !!LOOKS[STAGES[i].look].night); } else scenery(i, ends(i)); if (net && box && box.open) box.close();
     // helped: the computer drove some of it, so it's nobody's best time. old: what happened before we came isn't news
     if (net) { net.helped = !!o.late || room.hosting && !line.person(0); net.ever = net.ever || net.helped; net.old = !!o.late; net.hold = false; }
-    s = new SIM.Sim(STAGES[i], { road: road(i), players: begin.players, kinds: kinds, paints: paints.map(coat), who: net ? o.who || line.people() : null, guest: guest() }); s.onward = joins(n); if (PLAYER) { film = film || PLAYER.recorder({ kinds: kinds.slice(), paints: paints.slice(), coats: coats.slice(), date: CIRCUITS[round].date || '', circuit: CIRCUITS[round].id || '' }); film.leg(n, s); } notes = takeNotes(s); timed(s); if (net && room.hosting) line.part(n * 2); board(o); shout(STAGES[i].name, 1); tip(two ? 'two' : 'start'); trail = []; if (best4()) tip('ghost'); if (net && !o.late && !leg && paints[my()] !== color()) say('A friend has that color, so yours is ' + named(my()).toLowerCase()); if (o.late) say('You’re driving the ' + named(my()) + ' ' + SIM.TRUCKS[kinds[my()]].name.toLowerCase());
+    s = new SIM.Sim(STAGES[i], { road: road(i), players: begin.players, kinds: kinds, paints: paints.map(coat), who: net ? o.who || line.people() : null, guest: guest() }); s.onward = joins(n); if (PLAYER) { film = film || PLAYER.recorder({ kinds: kinds.slice(), paints: paints.slice(), coats: coats.slice(), date: CIRCUITS[round].date || '', circuit: CIRCUITS[round].id || '' }); film.leg(n, s); } notes = takeNotes(s); timed(s); if (net && room.hosting) line.part(n * 2); board(o); shout(STAGES[i].name, 1); tip(two ? 'two' : 'start'); trail = []; if (best4()) tip('ghost'); if (net && !o.late && !leg && paints[my()] !== color()) say('A friend has that color, so yours is ' + PAINTS[paints[my()]][0].toLowerCase()); if (o.late) say('You’re driving the ' + PAINTS[paints[my()]][0] + ' ' + SIM.TRUCKS[kinds[my()]].name.toLowerCase());
   }
   // Everyone takes their seat. on: they were driving already, so nothing they hold is let go
   function board(o) {
@@ -685,10 +685,11 @@
   }
   function step() { s.trucks.forEach(function (t) { t.old = [t.s, t.x, t.y, t.head]; }); s.step(); }
   function play(dt) { owed += dt; while (owed >= SIM.STEP) { owed -= SIM.STEP; step(); s.events.length = 0; } if (s.time > 45 || s.over) { var i = at; demo(i); } D.tick(s, dt, still.matches); }
-  function advance(dt) {
+  // `quick` is for tests that jump ahead and don't look on the way: no dust or tracks, and the dials wait until the end
+  function advance(dt, quick) {
     if (holding()) { shout('Get ready', 0.2); dials(); return; }
     owed += line.pace(dt); drive(); var n = 0; while (owed >= SIM.STEP && n++ < 60) { owed -= SIM.STEP; step(); if (film && !s.link) film.step(); trace(); react(); } if (n >= 60) owed = 0;
-    D.tick(s, dt, still.matches); dials(); tell(dt); teach(); watch(dt);
+    if (!quick) { D.tick(s, dt, still.matches); dials(); } tell(dt); teach(); watch(dt);
     hear(dt);
     rollOn(dt);
   }
@@ -713,7 +714,7 @@
     follow: function (truck) { var v = views[0]; v.player = v.truck = truck; v.called = null; $('huds').textContent = ''; hud(v); layout(); dials(); }, view: function () { return views[0]; }, sound: hear, quiet: function () { SOUND.quiet(); }
   });
   var byHand = drive;
-  window.HOT_GAME = { end: END, sim: function () { return s; }, state: function () { return state; }, room: room, net: function () { return net; }, views: function () { return views; }, stage: function () { return at; }, leg: function () { return leg; }, order: function () { return order; }, circuit: function () { return CIRCUITS[round]; }, day: function () { return daily; }, tab: function () { return tab; }, campaign: function () { return { at: camp, path: PATH }; }, notes: function () { return notes; }, total: function () { return score(my()); }, my: my, line: function () { return line; }, homes: function () { return homes; }, fps: function () { return fps; }, draw: D, player: function () { return PLAYER; }, film: function () { return film; }, begin: begin, enter: enter, drive: function (how) { drive = how ? function () { views.forEach(function (v) { var t = s.trucks[v.truck]; if (!t.home && !t.out) t.input = s.mate(t, how); }); } : byHand; }, trip: trip, skip: skip, ghost: function () { return s && ghost(s.time); }, advance: function (sec) { for (var i = 0, was = s; i < sec * 60 && state === 'playing' && s === was; i++) advance(1 / 60); } /* Stops where the race does */ };
+  window.HOT_GAME = { end: END, sim: function () { return s; }, state: function () { return state; }, room: room, net: function () { return net; }, views: function () { return views; }, stage: function () { return at; }, leg: function () { return leg; }, order: function () { return order; }, circuit: function () { return CIRCUITS[round]; }, day: function () { return daily; }, tab: function () { return tab; }, campaign: function () { return { at: camp, path: PATH }; }, notes: function () { return notes; }, total: function () { return score(my()); }, my: my, line: function () { return line; }, homes: function () { return homes; }, fps: function () { return fps; }, draw: D, player: function () { return PLAYER; }, film: function () { return film; }, begin: begin, enter: enter, drive: function (how) { drive = how ? function () { views.forEach(function (v) { var t = s.trucks[v.truck]; if (!t.home && !t.out) t.input = s.mate(t, how); }); } : byHand; }, trip: trip, skip: skip, ghost: function () { return s && ghost(s.time); }, advance: function (sec, quick) { for (var i = 0, was = s; i < sec * 60 && state === 'playing' && s === was; i++) advance(1 / 60, quick); if (quick && i) dials(); } /* Stops where the race does */ };
   if (!D) { // Very old devices, and browsers with graphics turned off
     state = 'none'; show('No Way Back', 'This game draws in 3D, and this browser can’t right now. Turning on graphics acceleration in its settings may help. The other games don’t need it.', { games: true }); $('keys').hidden = true; root.classList.add('menu'); return;
   }

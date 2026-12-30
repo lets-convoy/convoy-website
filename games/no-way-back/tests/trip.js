@@ -1,6 +1,7 @@
 // Drives whole circuits as one trip through the real page: each finish runs on into the next start, and nothing stops for a panel.
 //   node games/no-way-back/tests/trip.js [folder for pictures] [size] (needs Playwright)
-const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
+// The desktop size runs at normal speed, so its frame times mean something. The others go five times as fast, or SPEED times
+const { chromium } = require('playwright'), path = require('path'), fs = require('fs'), FAST = require('../../../assets/tests/fast.js');
 const out = process.argv[2] || '/tmp/no-way-back-trip', only = process.argv[3]; fs.mkdirSync(out, { recursive: true });
 const page = process.env.PAGE || 'file://' + path.resolve(__dirname, '../index.html');
 const SIZES = [['desk', 1280, 800, 0, 'long-haul'], ['phone', 390, 760, 1, 'deep-winter'], ['side', 844, 390, 1, 'canyon-country'], ['small', 320, 568, 1, 'home-roads'], ['smallside', 568, 320, 1, 'high-country']].filter(s => !only || s[0] === only);
@@ -8,7 +9,9 @@ const BEST = { pace: 1, bend: 0.8, alone: true };
 (async () => {
   const b = await chromium.launch(process.env.GPU ? { args: ['--use-angle=' + (process.platform === 'darwin' ? 'metal' : 'd3d11'), '--enable-gpu', '--ignore-gpu-blocklist'] } : {}); let bad = 0; const check = (ok, m) => { if (!ok) { bad++; console.log('  PROBLEM', m); } };
   for (const [name, width, height, touch, id] of SIZES) {
-    const c = await b.newContext({ viewport: { width, height }, hasTouch: !!touch, isMobile: !!touch }), p = await c.newPage(); p.on('pageerror', e => check(false, name + ' ' + e.message)); await p.goto(page); await p.waitForTimeout(400);
+    const c = await b.newContext({ viewport: { width, height }, hasTouch: !!touch, isMobile: !!touch }), p = await c.newPage(); p.on('pageerror', e => check(false, name + ' ' + e.message));
+    if (name !== 'desk') { await FAST.install(p); await p.addInitScript(k => hurry(k, Date.now()), +process.env.SPEED || 5); }
+    await p.goto(page); await p.waitForTimeout(400);
     const E = (f, a) => p.evaluate(f, a), shot = n => p.screenshot({ path: path.join(out, name + '-' + n + '.png') });
     const info = await E(([id, how]) => { const G = HOT_GAME, c = HOT_CIRCUITS.find(c => c.id === id); G.begin(HOT_STAGES.findIndex(s => s.id === c.stages[0])); G.drive(how); return c.stages; }, [id, BEST]);
     for (let n = 0; n < info.length; n++) {

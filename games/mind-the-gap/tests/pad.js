@@ -56,7 +56,7 @@ async function alone(b) {
   // Held stick and button.
   await t.go(0, 'start'); await t.set(0, 0, true); await t.lean(0, 1, 0); await p.waitForTimeout(400); s = await t.peek(); check(s.state === 'pick' && s.queue.indexOf(0) >= 0, 'a held button starts the game but doesn’t pick'); await t.set(0, 0, false); await t.lean(0, 0, 0);
   await t.until(function (s) { return s.queue[0] === 0; }); await t.snap('pick');
-  var was = await p.locator('#offers .at').innerText(); await t.flick(0, 1, 0); check(await p.locator('#offers .at').innerText() !== was || await p.locator('#offers .taken').count() > 0, 'the stick moves between pieces');
+  var chosen = function () { return p.evaluate(function () { return [].findIndex.call(document.querySelectorAll('#offers button'), function (b) { return b.classList.contains('at'); }); }); }, was = await chosen(); await t.flick(0, 1, 0); await p.waitForTimeout(150); check(await chosen() !== was || await p.locator('#offers .taken').count() > 0, 'the stick moves between pieces');
   await t.hit(0, 0); s = await t.until(function (s) { return s.state === 'place'; }); check(!!s, 'A picks'); await t.snap('place');
   check(/Stick/.test(await p.innerText('#banner')) && !/mouse/.test(await p.innerText('#banner')), 'placing names the controller’s buttons');
   await p.keyboard.press('KeyA'); check(/W A S D/.test(await p.innerText('#banner')), 'a key brings the keyboard’s words back');
