@@ -1,5 +1,5 @@
-// A copy of ../rockfall/draw.js for the WebGPU test. It draws with either WebGPU (gpu.js) or WebGL, whichever the page
-// asked for, and throws lots of little pieces (pieces.js) off whatever gets hit. The rest is the same as the original.
+// A copy of ../rockfall/draw.js for the WebGPU test. It draws with WebGPU (gpu.js), WebGL or WebGL 2, whichever the page
+// asked for, and throws lots of little pieces (pieces.js, pieces2.js) off whatever gets hit. The rest is the same as the original.
 window.ROCKFALL_DRAW = (function () {
   'use strict';
   var GL = window.CONVOY_GL, PIECES = window.ROCKFALL_PIECES, M = GL.M, SIM = window.ROCKFALL, MODELS = window.CONVOY_MODELS;
@@ -230,8 +230,11 @@ window.ROCKFALL_DRAW = (function () {
 
   function create(canvas, how) {
     // boot.js leaves a device here when the page is to use WebGPU
-    var device = window.ROCKFALL_GPU_DEVICE, R = device ? window.ROCKFALL_GPU.create(canvas, device) : GL.create(canvas, how && how.keep); if (!R) return null;
-    if (!device) PIECES.webgl(R);
+    var device = window.ROCKFALL_GPU_DEVICE, two = !device && window.ROCKFALL_WEBGL2;
+    // gl.js asks for WebGL 1. For WebGL 2 it's handed that instead, and draws the same way on it
+    if (two) canvas.getContext = function (type, o) { return HTMLCanvasElement.prototype.getContext.call(this, 'webgl2', o); };
+    var R = device ? window.ROCKFALL_GPU.create(canvas, device) : GL.create(canvas, how && how.keep); if (!R) return null;
+    if (two) PIECES.webgl2(R); else if (!device) PIECES.webgl(R);
     var id = '', g = null, L = null, ground = [], tiles = {}, sky = null, boulder = null, pole = null, ghostRocks = {}, cache = {}, puffs = [], fallen = [], debris = [], waves = [], pile = [], clock = 0, parts = {};
     var spin = [1, 0, 0, 0, 1, 0, 0, 0, 1], last = null, cam = null, ratio = 1, W = 1, H = 1, shake = 0, dustFor = 0;
     var drumMesh = drums(), LOOSE = 2.4, crag = null, loose = null, ringMesh = ring('#A3352A'), waveMesh = ring(PALE), arrowMesh = arrow('#A3352A');
