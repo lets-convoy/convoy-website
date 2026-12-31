@@ -16,7 +16,7 @@
 window.HOT_ONLINE = function (o) {
   'use strict';
   var CREW = window.HOT_CREW, num = CREW.num, int = CREW.int, TICK = CREW.TICK;
-  var EVERY = 0.5, READY = 8, GIVE_UP = 4, DOWN = 30; // seconds between the host's word on the race, waiting for slow devices, for the server at the start, and for it to come back
+  var EVERY = 0.5, READY = 8, GIVE_UP = 4, DOWN = 120; // seconds between the host's word on the race, waiting for slow devices, for the server at the start, and for it to come back
   var on = false, run = null, you = 0, done = null, part = -1, name = '', keys = [], key = '', people = [], where = 'host';
   var net = null, socket = null, fast = null, clock = null, waited = 0, since = 0, lost = 0, down = 0, reached = 0, still = 0, say = 0, off = [], shown = {}, ran = 0, ticked = 0, start = null, final = null, from = null, hands = [], hidden = false;
   var queue = [], room = o.room;
@@ -128,7 +128,10 @@ window.HOT_ONLINE = function (o) {
       if (m.t === 'tick') { if (on && m.name === name && m.m) hear(m.m); return; }
       if (m.t === 'fix') { if (on && net && m.name === name && m.state) net.fix(int(m.k, 0, 1e7), m.state, CREW.held(m.held)); return; }
       if (m.t !== 'race' || typeof m.name !== 'string' || !/^[A-Za-z0-9-]{1,64}$/.test(m.name) || !/^[a-z0-9]{1,16}$/.test(m.key)) return;
-      if (on && m.run === run && m.name === name) return;
+      if (on && m.run === run && m.name === name) {
+        if (room.on !== 'joining' && room.on !== 'lobby') return;
+        on = false; net = null; // Back after losing the host: build the race again, as after a reload
+      }
       var again = on && m.run === run; if (!again && m.run === done) return;
       var seat = int(m.you, 1, 4), at = int(m.at, 0, 1e7), there = m.where === 'server' ? 'server' : 'host';
       if (there === 'server' && !server()) return;
