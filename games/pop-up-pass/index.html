@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Pop-Up Pass demo</title>
+<meta name="claude:search" content="A small demo game in a pop-up paper book style. You are the mountain: fold card peaks up out of the page to keep a convoy of three trucks from the summit until dark.">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="turn">Turn your phone upright to open the book.</div>
+<div id="spots"></div>
+<header id="top">
+  <div class="stat"><b id="clock">60s</b><span>to dark</span></div>
+  <div class="stat"><b id="home">0/3</b><span>at summit</span></div>
+  <div class="stat"><b id="flips">0</b><span>tipped off</span></div>
+  <button id="pause" aria-label="Pause">Pause</button>
+</header>
+<footer id="bottom">
+  <p id="note" aria-live="polite"></p>
+  <button id="brake" hidden>Driver: hold to brake<i><em id="fuel"></em></i></button>
+  <div class="small">
+    <button id="lens">Lens on</button>
+    <button id="mute" aria-pressed="false">Sound on</button>
+    <span id="fps"></span>
+  </div>
+</footer>
+<div class="panel" id="menu">
+  <h1>Pop-Up Pass</h1>
+  <p>You are the mountain. Fold peaks up out of the page to hold the convoy off your summit until dark.</p>
+  <p>A peak that stands up under a truck tips it off the page.</p>
+  <button id="go-solo" class="main">Start</button>
+  <button id="go-two">Two on one phone</button>
+</div>
+<div class="panel" id="paused" hidden><h1>Paused</h1><button id="resume" class="main">Resume</button></div>
+<div class="panel" id="end" hidden><h1 id="end-title"></h1><p id="end-text"></p><button id="again" class="main">Play again</button><button id="to-menu">Menu</button></div>
+<script src="sim.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
