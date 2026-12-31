@@ -18,7 +18,7 @@ window.HOT_ONLINE = function (o) {
   var CREW = window.HOT_CREW, num = CREW.num, int = CREW.int, TICK = CREW.TICK;
   var EVERY = 0.5, READY = 8, GIVE_UP = 4, DOWN = 120; // seconds between the host's word on the race, waiting for slow devices, for the server at the start, and for it to come back
   var on = false, run = null, you = 0, done = null, part = -1, name = '', keys = [], key = '', people = [], where = 'host';
-  var net = null, socket = null, fast = null, clock = null, waited = 0, since = 0, lost = 0, down = 0, reached = 0, still = 0, say = 0, off = [], shown = {}, ran = 0, ticked = 0, start = null, final = null, from = null, hands = [], hidden = false;
+  var net = null, socket = null, fast = null, clock = null, waited = 0, since = 0, lost = 0, down = 0, reached = 0, still = 0, say = 0, off = [], shown = {}, ran = 0, ticked = 0, start = null, final = null, from = null, hands = [], hidden = false, seen = 0, why = '';
   var queue = [], room = o.room;
 
   function random() { return Math.random().toString(36).slice(2, 10); }
@@ -36,7 +36,7 @@ window.HOT_ONLINE = function (o) {
   function hear(m) { if (net) net.message(m); }
 
   // The server is gone for good, or has forgotten the race: the host starts this stage again, keeping the time itself
-  function over() { lost = 0; if (room.hosting) { CREW.load(o.sim(), start); open('host'); } else hangUp(); }
+  function over(because) { why = because; lost = 0; if (room.hosting) { CREW.load(o.sim(), start); open('host'); } else hangUp(); }
 
   function dial() {
     var url = server(); hangUp(); waited = 0; if (!url) return;
@@ -44,7 +44,7 @@ window.HOT_ONLINE = function (o) {
     s.onmessage = function (e) {
       if (socket !== s || mine !== net) return; var m; try { m = JSON.parse(e.data); } catch (x) { return; }
       if (m.s) { if (fast) fast.answer(m.s); return; }
-      if (m.w && m.w.n < net.closed()) { over(); return; } // Not the race we were in
+      if (m.w && m.w.n < net.closed()) { over('forgotten'); return; } // Not the race we were in
       down = lost = 0; hear(m); if (m.w && hidden) net.away(true);
     };
     // The second way, once the first is up
@@ -103,7 +103,7 @@ window.HOT_ONLINE = function (o) {
     stalled: function () { return on && reached && !final && still > 1.2 ? 'Waiting for the ' + (where === 'server' ? 'server' : 'host') : ''; },
     // How far through the next tick we are, for drawing
     between: function () { return net ? net.part() : 0; },
-    stats: function () { return net && { closed: net.closed(), tick: net.tick(), rewinds: net.rewinds, apart: net.apart, where: where, trip: net.trip() }; },
+    stats: function () { return net && { closed: net.closed(), tick: net.tick(), rewinds: net.rewinds, apart: net.apart, where: where, why: why, trip: net.trip() }; },
     // Where the trucks were when the race ended, the same on every device, for the road that leads on
     from: function () { return from; },
     stop: function (finished) { done = finished ? run : null; on = false; run = null; net = null; clock = null; part = -1; name = ''; off = []; from = null; hangUp(); },
@@ -120,7 +120,7 @@ window.HOT_ONLINE = function (o) {
     message: function (n, m) {
       if (n >= 0) { // From a guest
         if (!on || !people[n] || m.run !== run) return;
-        if (m.t === 'noclock') { if (where === 'server' && net && net.closed() < 90 && m.name === name) { CREW.load(o.sim(), start); open('host'); } return; }
+        if (m.t === 'noclock') { if (where === 'server' && net && net.closed() < 90 && m.name === name) { why = 'noclock'; CREW.load(o.sim(), start); open('host'); } return; }
         if (m.t !== 'press' || m.name !== name || !clock || !m.m || typeof m.m !== 'object') return;
         if (m.m.join) clock.join(n); else clock.message(n, m.m);
         return;
@@ -164,8 +164,9 @@ window.HOT_ONLINE = function (o) {
       }
       if (where !== 'server' || !net) { if (!room.hosting && net && !net.tick() && !net.closed() && (waited += dt) > 2) { waited = 0; send({ join: 1 }); } return; }
       // A restart takes the server away for a few seconds. The race waits, and picks up where it was
-      if (lost) { down += dt; if (net.closed() && down > DOWN) { down = 0; over(); return; } if ((lost += dt) > 2 && (!socket || lost > 11)) { dial(); lost = 1; } } // A browser can take seconds over a new line after many failures, so one that's on its way is left to it
-      if (!net.closed() && (waited += dt) > GIVE_UP) { waited = 0; if (room.hosting) { CREW.load(o.sim(), start); open('host'); } else room.send({ t: 'noclock', run: run, part: part, name: name }); }
+      var now = Date.now(), real = Math.min(2, (now - seen) / 1000); seen = now; // By the clock on the wall, however often we're called
+      if (lost) { down += real; if (net.closed() && down > DOWN) { down = 0; over('down'); return; } if ((lost += dt) > 2 && (!socket || lost > 11)) { dial(); lost = 1; } } // A browser can take seconds over a new line after many failures, so one that's on its way is left to it
+      if (!net.closed() && (waited += dt) > GIVE_UP) { waited = 0; if (room.hosting) { why = 'nostart'; CREW.load(o.sim(), start); open('host'); } else room.send({ t: 'noclock', run: run, part: part, name: name }); }
     },
     // Draws with what was put right spread out, so no truck jumps
     smooth: function (paint) {
