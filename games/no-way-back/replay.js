@@ -168,8 +168,10 @@ window.HOT_REPLAY = (function () {
   function tape(leg, o) {
     var s = new SIM.Sim(o.stage, { road: o.road, kinds: o.kinds, paints: o.paints, who: o.who }), n = leg.trucks[0].v.length, from = START + leg.begun * EACH, end = from + (n - 1) * EACH, first = s.things.map(function (g) { return g.x; }), sim = s;
     function sec(t) { return START + t / TICK; }
+    // A truck can get home after the last sample, as the stage ends. It still has to be seen getting home
+    function arrives(m) { return Math.min(leg.home[m] / 1000, end - EACH); }
     var said = leg.events.map(function (e) { var k = EVENTS[e.type], m = { type: k }; if (e.truck < 5) m.truck = e.truck; if (k === 'count') m.n = e.more; if (k === 'land') m.hard = e.more / 10; if (k === 'through') m.what = WHAT[e.more]; if (k === 'fall') m.fall = e.more; if (k === 'trap') m.trap = e.more; return [sec(e.at), m]; })
-      .concat(leg.rolls.map(function (r) { return [sec(r.from), { type: 'roll', truck: r.truck, why: WHY[r.why] }]; }), leg.out.map(function (t, i) { return t ? [sec(t), { type: 'out', truck: i }] : null; }).filter(Boolean), leg.home.map(function (t, i) { return t ? [t / 1000, { type: 'home', truck: i, n: leg.home.filter(function (h) { return h && h < t; }).length + 1, time: t / 1000 }] : null; }).filter(Boolean)).sort(function (a, b) { return a[0] - b[0]; });
+      .concat(leg.rolls.map(function (r) { return [sec(r.from), { type: 'roll', truck: r.truck, why: WHY[r.why] }]; }), leg.out.map(function (t, i) { return t ? [sec(t), { type: 'out', truck: i }] : null; }).filter(Boolean), leg.home.map(function (t, i) { return t ? [arrives(i), { type: 'home', truck: i, n: leg.home.filter(function (h) { return h && h < t; }).length + 1, time: t / 1000 }] : null; }).filter(Boolean)).sort(function (a, b) { return a[0] - b[0]; });
     // A smooth line through the samples, unless the truck was put back on the road between two of them
     function curve(a, i, k) { var p = a[Math.max(0, i - 1)], q = a[i], r = a[Math.min(n - 1, i + 1)], t = a[Math.min(n - 1, i + 2)]; return q + 0.5 * k * (r - p + k * (2 * p - 5 * q + 4 * r - t + k * (3 * (q - r) + t - p))); }
     function place(t, d, i, k) {
@@ -187,7 +189,7 @@ window.HOT_REPLAY = (function () {
       // The road's last sample is the leg's last moment, which can come sooner than the rest
       var f = (time - from) / EACH, j = Math.min(leg.front.length - 2, Math.floor(f / EVERY)), next = leg.front[j + 1], gap = Math.max(1, Math.min(EVERY, n - 1 - j * EVERY));
       s.time = time; s.front = (leg.front[j] + (next - leg.front[j]) * clamp((f - j * EVERY) / gap, 0, 1)) / 10; s.rush = Math.max(0, (next - leg.front[j]) / 10 / EACH / gap); s.order = leg.over && time >= sec(leg.over) ? leg.order : null;
-      s.trucks.forEach(function (t, m) { place(t, leg.trucks[m], i, k); t.home = leg.home[m] && time >= leg.home[m] / 1000 ? leg.home[m] / 1000 : 0; t.out = leg.out[m] && time >= sec(leg.out[m]) ? Math.max(0.01, sec(leg.out[m])) : 0; t.down = 0; t.lost = ''; t.saw = {}; });
+      s.trucks.forEach(function (t, m) { place(t, leg.trucks[m], i, k); t.home = leg.home[m] && time >= arrives(m) ? leg.home[m] / 1000 : 0; t.out = leg.out[m] && time >= sec(leg.out[m]) ? Math.max(0.01, sec(leg.out[m])) : 0; t.down = 0; t.lost = ''; t.saw = {}; });
       leg.rolls.forEach(function (r) { var a = sec(r.from), b = r.to ? sec(r.to) : a + SIM.ROLL, t = s.trucks[r.truck]; if (time >= a && time < b) { t.down = SIM.ROLL * (1 - (time - a) / (b - a)); t.lost = WHY[r.why]; } });
       leg.falls.forEach(function (f, m) { var open = f.open ? sec(f.open) : 0; s.falls[m].open = open && time >= open - SIM.FALL.drop ? open : 0; f.saw.forEach(function (w, q) { if (w !== undefined && time >= sec(w)) s.trucks[q].saw[m] = sec(w); }); });
       leg.traps.forEach(function (n, m) { var f = s.traps[m], open = n ? sec(n) : 0; f.open = open && time >= open - SIM.TRAPS[f.what].drop ? open : 0; });
