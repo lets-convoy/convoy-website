@@ -13,6 +13,7 @@ Plain HTML, CSS and JavaScript with no build step: open `index.html` in a browse
 - `daily.js`: Today's Mountain, made from a number. `days.js` has the number for each date
 - `land.js`: real heights around each pass, used for the mountain far to either side ([where it came from](../../track-credits.md#rockfalls-mountains))
 - `draw.js`: the mountain, the boulder, the river and trail, the dirt bikes, four-wheelers and side by sides, and what comes off them
+- `pieces.js`: the hundreds of splinters off each wreck. The graphics chip moves them, which needs WebGL 2. Without it the game plays the same, only without them
 - `game.js`: input, screens, turns, playing online and the frame loop. `replay.js`: the tape of the last few seconds that replays play from. `sound.js`: what you hear
 
 ## The rules

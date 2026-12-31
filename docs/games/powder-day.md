@@ -4,15 +4,15 @@ Build a ski run, then race down it, for 1 to 5. Code is in [`games/powder-day/`]
 
 ## The idea
 
-Everyone builds a run from the same pieces, then everyone skis every run. Points for time, tricks, speed, finishing order, and each crash your own run causes.
+SkiFree, made to be played with friends. Instead of a mountain the computer makes, or a fixed one, each person builds a run before the race, to trick the others and knock them over. Then everyone skis every run.
+
+**The goal:** get down fast, do tricks for points, and have your run be the one that knocks your friends down.
 
 **Being a convoy here** means everyone goes down everyone else's line.
 
 ## Inspiration
 
-Friends choosing a ski hill and racing each other down it, to see who's fastest. The game mixes that with Mind the Gap's idea of building the course, then all racing down it for the best score.
-
-**Still open:** this game needs more inspiration and a clearer goal. Ask the owner before making big changes to what it's about.
+SkiFree: going as fast as you dare down a snowy slope, and tumbling when you misjudge it. Friends choosing a ski hill and racing each other down it, to see who's fastest. And Mind the Gap's idea of building the course, then all racing down it.
 
 ## How it should feel
 
@@ -20,7 +20,7 @@ Speed and showing off in the snow. Electronic drums that speed up with your skis
 
 ## How a game goes
 
-Build (timed), ski each run, see the scores. Taking turns on one device, earlier skiers come back as ghosts. Online, everyone builds and skis at once. Computer skiers fill the other seats.
+Build (timed), ski each run, see the scores. The score screens show where every point came from, so players learn what to try next time. Taking turns on one device, earlier skiers come back as ghosts. Online, everyone builds and skis at once. Computer skiers fill the other seats.
 
 ## How it works
 
@@ -38,6 +38,7 @@ Build (timed), ski each run, see the scores. Taking turns on one device, earlier
 ## Change with care
 
 - A run always has a way through, and a jump's landing stays clear. `refuse` in `sim.js` decides.
+- Seeing what's coming matters as much as speed. A faster skier rides higher up the screen (`follow` in `game.js`).
 - Rails are ridden sideways, rocks can be jumped and trees can't.
 - The high score is one person's best single run, because a game's length depends on how many play.
 - Raise `version` in `game.js` when messages change, and every `?v=` in `index.html` with each release.

@@ -6,7 +6,7 @@
 window.BAD_ROAD_PIECES = (function () {
   'use strict';
   var SIM = window.BAD_ROAD_SIM, C = SIM.CELL;
-  var START = 6, FINISH = 41; // Nothing can be built left of START or right of FINISH on any trail, so nobody is trapped at either end.
+  // Each trail keeps a box clear at the start and at the flag (`keep`, in maps.js), so nobody is trapped at either end.
 
   var KINDS = {
     log: { name: 'Log', type: 'help', w: 5, h: 1, turns: 2, odds: 3, about: 'Drive on it, or stand it up as a wall',
@@ -50,8 +50,9 @@ window.BAD_ROAD_PIECES = (function () {
   function size(kind, turn) { var k = KINDS[kind]; return kind === 'log' && turn ? { w: k.h, h: k.w } : { w: k.w, h: k.h }; }
   function rect(p) { var s = size(p.kind, p.turn); return { x: p.x, y: p.y, w: s.w, h: s.h }; }
   function meet(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
+  function kept(trail) { return trail.keep.map(function (k) { return { x: k[0], y: k[1], w: k[2], h: k[3] }; }); }
   function land(trail) {
-    return trail.ground.map(function (g) { return { x: g[0], y: g[1], w: g[2], h: 40 }; }).concat(trail.slabs.map(function (s) { return { x: s[0], y: s[1], w: s[2], h: 1 }; }),
+    return trail.ground.map(function (g) { return { x: g[0], y: g[1], w: g[2], h: 80 }; }).concat(trail.blocks.map(function (b) { return { x: b[0], y: b[1], w: b[2], h: b[3] }; }), trail.slabs.map(function (s) { return { x: s[0], y: s[1], w: s[2], h: 1, thin: true }; }),
       trail.slopes.map(function (s) { return { x: Math.min(s[0], s[0] + s[2]), y: s[1], w: Math.abs(s[2]), h: s[3], slope: true }; }));
   }
   // Flat tops that a ground piece can stand on.
@@ -63,7 +64,7 @@ window.BAD_ROAD_PIECES = (function () {
   // `drop` stands any piece on the surface below.
   function fit(trail, pieces, kind, x, y, turn, drop) {
     var s = size(kind, turn), k = KINDS[kind], out = { kind: kind, x: Math.round(x), y: Math.round(y), turn: turn || 0, ok: true };
-    out.x = Math.max(1, Math.min(47 - s.w, out.x)); out.y = Math.max(2, Math.min(25 - s.h, out.y));
+    out.x = Math.max(1, Math.min(trail.wide - 1 - s.w, out.x)); out.y = Math.max(2, Math.min(trail.tall - 2 - s.h, out.y));
     if (k.ground || drop) {
       var rests = [], list = tops(trail, pieces);
       for (var c = out.x; c < out.x + s.w; c++) {
@@ -71,7 +72,7 @@ window.BAD_ROAD_PIECES = (function () {
         list.forEach(function (r) { if (c >= r.x && c < r.x + r.w && r.y >= out.y + 1 && r.y < best) best = r.y; });
         rests.push(best);
       }
-      if (rests.some(function (r) { return r !== rests[0]; }) || rests[0] > 25) { out.ok = false; out.why = 'Needs flat ground below'; return out; }
+      if (rests.some(function (r) { return r !== rests[0]; }) || rests[0] > trail.tall - 2) { out.ok = false; out.why = 'Needs flat ground below'; return out; }
       out.y = rests[0] - s.h;
     }
     var me = { x: out.x, y: out.y, w: s.w, h: s.h };
@@ -83,15 +84,16 @@ window.BAD_ROAD_PIECES = (function () {
       if (!out.hits.length && pieces.length) { out.ok = false; out.why = 'Nothing to clear here'; }
       return out;
     }
-    if (me.x < START || me.x + me.w > FINISH) { out.ok = false; out.why = me.x < START ? 'Too close to the start' : 'Too close to the finish'; }
+    var near = kept(trail).map(function (k) { return meet(me, k); });
+    if (near[0] || near[1]) { out.ok = false; out.why = near[0] ? 'Too close to the start' : 'Too close to the finish'; }
     else if (blocked()) { out.ok = false; out.why = 'Something’s in the way'; }
     return out;
   }
 
   // Everything on the trail, ready to drive.
   function world(trail, pieces) {
-    var W = { solids: [], zones: [], elk: [], spikes: [], shots: [], birds: [], near: [], finish: trail.finish * C, floor: trail.water * C + 20, trail: trail, pieces: pieces, grip: trail.grip || 1 };
-    land(trail).forEach(function (r) { if (!r.slope) W.solids.push(SIM.solid(SIM.box(r.x * C, r.y * C, r.w * C, r.h === 1 ? 26 : r.h * C))); });
+    var W = { solids: [], zones: [], elk: [], spikes: [], shots: [], birds: [], near: [], goal: trail.goal, limit: trail.limit, floor: trail.water * C + 20, trail: trail, pieces: pieces, grip: trail.grip || 1 };
+    land(trail).forEach(function (r) { if (!r.slope) W.solids.push(SIM.solid(SIM.box(r.x * C, r.y * C, r.w * C, r.thin ? 26 : r.h * C))); });
     trail.slopes.forEach(function (s) {
       var x = s[0] * C, y = s[1] * C, w = s[2] * C, h = s[3] * C;
       W.solids.push(SIM.solid(w > 0 ? [x + w, y, x + w, y + h, x, y + h] : [x + w, y, x, y + h, x + w, y + h]));
@@ -99,10 +101,12 @@ window.BAD_ROAD_PIECES = (function () {
     pieces.forEach(function (p) { var r = rect(p); if (KINDS[p.kind]) KINDS[p.kind].build(p, W, r.x * C, r.y * C, r.w * C, r.h * C, on(trail, p.kind)); });
     SIM.join(W.solids);
     var still = W.solids.filter(function (s) { return !s.lift; });
+    // Nothing thrown or flown gets into the start or the finish either.
+    var walls = still.concat(kept(trail).map(function (k) { return { x0: k.x * C, y0: k.y * C, x1: (k.x + k.w) * C, y1: (k.y + k.h) * C }; }));
     // How far each throw goes before something solid, the start or the finish stops it.
     W.shots.forEach(function (h) {
-      h.range = h.dx > 0 ? FINISH * C - h.x : h.dx < 0 ? h.x - START * C : W.floor + 30 - h.y;
-      still.forEach(function (s) {
+      h.range = h.dx > 0 ? trail.wide * C - h.x : h.dx < 0 ? h.x : W.floor + 30 - h.y;
+      walls.forEach(function (s) {
         if (s.piece === h.piece) return;
         if (h.dx) { if (s.y0 < h.y + h.r - 3 && s.y1 > h.y - h.r + 3) { var gap = h.dx > 0 ? s.x0 - h.x : h.x - s.x1; if (gap > -h.r) h.range = Math.min(h.range, gap - h.r); } }
         else if (s.x0 < h.x + h.r - 3 && s.x1 > h.x - h.r + 3 && s.y0 > h.y - 10) h.range = Math.min(h.range, s.y0 - h.y - h.r);
@@ -112,8 +116,8 @@ window.BAD_ROAD_PIECES = (function () {
     // Eagles fly up to 16 cells, and leave room for a truck so they never crush one against a wall.
     W.birds.forEach(function (b) {
       var f = b.fly, half = b.back / 2, nose = b.x + f.dx * half;
-      f.range = Math.min(16 * C, f.dx > 0 ? FINISH * C - nose : nose - START * C);
-      still.forEach(function (s) {
+      f.range = Math.min(16 * C, f.dx > 0 ? trail.wide * C - nose : nose);
+      walls.forEach(function (s) {
         if (s.piece === b.piece || s.y0 > b.y + 27 || s.y1 < b.y + 3) return;
         var gap = f.dx > 0 ? s.x0 - nose : nose - s.x1; if (gap > -half) f.range = Math.min(f.range, gap - 90);
       });
@@ -124,7 +128,7 @@ window.BAD_ROAD_PIECES = (function () {
     W.elk.forEach(function (e) {
       var row = Math.round(e.y / C), from = e.piece.x, to = from + 2;
       function clear(c) {
-        return c >= START && c < FINISH && flats.some(function (r) { return r.y === row && c >= r.x && c < r.x + r.w; }) && !blocks.some(function (r) { return meet({ x: c, y: row - 2, w: 1, h: 2 }, r); });
+        return !kept(trail).some(function (k) { return meet({ x: c, y: row - 2, w: 1, h: 2 }, k); }) && flats.some(function (r) { return r.y === row && c >= r.x && c < r.x + r.w; }) && !blocks.some(function (r) { return meet({ x: c, y: row - 2, w: 1, h: 2 }, r); });
       }
       for (var n = 0; n < 3 && clear(from - 1); n++) from--;
       for (n = 0; n < 3 && clear(to); n++) to++;
@@ -133,5 +137,5 @@ window.BAD_ROAD_PIECES = (function () {
     return W;
   }
 
-  return { KINDS: KINDS, on: on, START: START, FINISH: FINISH, size: size, rect: rect, fit: fit, world: world };
+  return { KINDS: KINDS, on: on, land: land, size: size, rect: rect, fit: fit, world: world };
 })();

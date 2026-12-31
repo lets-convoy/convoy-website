@@ -5,7 +5,8 @@
 window.ROCKFALL_PIECES = (function () {
   'use strict';
   var GL = window.CONVOY_GL;
-  var MOST = 131072; // Pieces that can be lying about at once. Past this, the oldest are used again
+  // api.MOST: pieces that can be lying about at once. Past this, the oldest are used again. The speed test raises it
+  var api = { MOST: 131072 }, MOST;
   // A splinter: four corners, four flat faces. Corner then normal, three to a face
   var shape = (function () {
     var p = [[0.9, -0.3, 0], [-0.6, -0.3, 0.6], [-0.5, -0.3, -0.7], [0, 0.5, 0]], out = [];
@@ -67,6 +68,7 @@ window.ROCKFALL_PIECES = (function () {
 
   // WebGL draws them all in one go (instancing), but the page has to move each one and send where they all are every frame
   function webgl(R) {
+    MOST = api.MOST;
     var gl = R.gl, ext = gl.getExtension('ANGLE_instanced_arrays'), made = null, land = null, height = window.ROCKFALL.height, lost = false;
     function make() {
       var p = gl.createProgram();
@@ -74,14 +76,14 @@ window.ROCKFALL_PIECES = (function () {
       ['aCorner', 'aNormal', 'aPiece', 'aLook', 'aSize'].forEach(function (n, i) { gl.bindAttribLocation(p, i, n); }); gl.linkProgram(p);
       var u = {}; ['uSee', 'uSun', 'uEye', 'uHaze', 'uFar'].forEach(function (n) { u[n] = gl.getUniformLocation(p, n); });
       var corners = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, corners); gl.bufferData(gl.ARRAY_BUFFER, shape, gl.STATIC_DRAW);
-      made = { p: p, u: u, corners: corners }; [main, spare].forEach(wire);
+      made = { p: p, u: u, corners: corners }; [main, spare].forEach(function (q) { if (q) wire(q); });
     }
     function pool() { return { at: new Float32Array(MOST * 4), v: new Float32Array(MOST * 4), m: new Float32Array(MOST * 4), look: new ArrayBuffer(MOST * 8), head: 0, n: 0, dirty: false }; }
     function wire(p) {
       p.moves = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, p.moves); gl.bufferData(gl.ARRAY_BUFFER, p.at.byteLength, gl.DYNAMIC_DRAW);
       p.looks = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, p.looks); gl.bufferData(gl.ARRAY_BUFFER, p.look, gl.DYNAMIC_DRAW); p.dirty = true;
     }
-    var main = pool(), spare = pool(), now = main;
+    var main = pool(), spare = null, now = main; // spare is only for replays, so it waits for one
     gl.canvas.addEventListener('webglcontextrestored', function () { made = null; });
     R.pieces = {
       ground: function (g) { land = g; },
@@ -114,10 +116,11 @@ window.ROCKFALL_PIECES = (function () {
         for (i = 2; i < 5; i++) ext.vertexAttribDivisorANGLE(i, 0);
         gl.disableVertexAttribArray(4);
       },
-      clear: function () { [main, spare].forEach(function (p) { p.head = p.n = 0; p.m.fill(0); }); now = main; },
-      aside: function () { spare.head = spare.n = 0; spare.m.fill(0); now = spare; return function () { now = main; main.dirty = true; if (made) { gl.bindBuffer(gl.ARRAY_BUFFER, main.looks); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Uint8Array(main.look)); } }; },
+      clear: function () { [main, spare].forEach(function (p) { if (p) { p.head = p.n = 0; p.m.fill(0); } }); now = main; },
+      aside: function () { if (!spare) { spare = pool(); if (made) wire(spare); } spare.head = spare.n = 0; spare.m.fill(0); now = spare; return function () { now = main; main.dirty = true; if (made) { gl.bindBuffer(gl.ARRAY_BUFFER, main.looks); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Uint8Array(main.look)); } }; },
       count: function () { return now.n; }
     };
   }
-  return { MOST: MOST, shape: shape, burst: burst, webgl: webgl };
+  api.shape = shape; api.burst = burst; api.webgl = webgl;
+  return api;
 })();

@@ -1,10 +1,11 @@
 # Mind the Gap
 
-A party platformer with the Convoy trucks. Each round everyone picks a piece and adds it to the trail, then everyone tries to drive it. For 1 to 4 people on one computer or phone, with computer drivers to fill the seats. Plain HTML, CSS and JavaScript with no build step: open `index.html`.
+A party platformer with the Convoy trucks. Each round everyone picks a piece and adds it to the trail, then everyone tries to drive it. For 1 to 8 people on one computer or phone, with computer drivers to fill the seats. Plain HTML, CSS and JavaScript with no build step: open `index.html`.
 
 - `rules.js`: what is on offer, who picks first, scoring, how long a game lasts
 - `pieces.js`: the pieces, where they may go, and what they add to the trail
-- `trails.js`: the trails and their colors
+- `trails.js`: the stages: each one's shape of road, colors and pieces
+- `maps.js`: today's maps, made from the date and the size of the party
 - `sim.js`: the driving. Steps of 1/120 s, and nothing random, so the same inputs always give the same run
 - `bots.js`: the computer drivers. They plan with copies of the real physics, then sometimes fluff a jump. The same planner tells whether a trail can still be finished
 - `draw.js`: all the pictures
@@ -40,7 +41,20 @@ Browsers hide a controller until one of its buttons is pressed. They also don't 
 
 ## Stages
 
-Six, in `trails.js`: the shape of each trail, how slippery it is, and its colors. Settings and colors come from the main game's levels. To add one, add a trail (and a theme if it needs one), then run `node tests/check.js 3 normal "Its Name"`, which makes sure it can be finished and plays test games on it. Online, the host chooses.
+Six, in `trails.js`. Each has its own shape of road, laid out afresh every day (New York time) by `maps.js`, so everyone playing that day gets the same roads. The host's day and party size decide the map online.
+
+| Stage | The road |
+| --- | --- |
+| Broken Bridge | Over the old deck, off the end, and back underneath it |
+| Red Canyon | Out along the floor, up the far wall, and back over the top of the overhang |
+| Snowfields | Ice floes under low roofs |
+| Night Run | Three roads, one above another |
+| Imperial Sand Dunes | Humps, long jumps and mesas |
+| River Valley | Up and over one mountain after another |
+
+The road grows with the party (`SIZES` in `maps.js`: up to 3 drivers, 5, 7 and 8), and so does the time to finish. A party of six or more is offered two more pieces than it has drivers, and it takes more pieces on a longer road before dynamite piles up. A jump manages a gap of about five cells and a step up of two, so keep shapes inside that. A stage's `goal` is a box, not a line, since some roads come back the way they went.
+
+To check a shape, run `node tests/maps.js [days]`, which drives every stage at every size for that many days from today, then `node tests/check.js 3 normal "Its Name"`, which plays test games. To add a stage, add a shape to `maps.js` and an entry to `trails.js` (and a theme if it needs one).
 
 Each stage has its own set of pieces, in `BAD_ROAD_KITS` in `trails.js`: names, looks, how often they turn up and what they do. The computer's drivers plan with the same physics, so they allow for all of it.
 
@@ -50,7 +64,7 @@ Four trucks and eight colors, listed at the top of `draw.js`. A driver is named 
 
 ## Online play
 
-One device hosts, and up to three others join with a link (`#join-CODE`) or the code. They connect directly over WebRTC. Our own server introduces them and relays for them, or, if it's down, PeerJS's free public service does, along with the public STUN and TURN servers in PeerJS's defaults.
+One device hosts, and up to seven others join with a link (`#join-CODE`) or the code. They connect directly over WebRTC. Our own server introduces them and relays for them, or, if it's down, PeerJS's free public service does, along with the public STUN and TURN servers in PeerJS's defaults.
 
 The host deals, checks placements, runs the computer drivers and keeps score. Each device drives its own truck and reports its position 20 times a second, so nobody's controls lag. If a guest leaves, a computer takes over. If the host leaves, the game ends, and everyone follows them or waits for them. The next round starts by itself after 20 seconds. Raise `version` at the top of `game.js` whenever the messages change.
 
