@@ -164,7 +164,7 @@ window.HOT_ONLINE = function (o) {
       }
       if (where !== 'server' || !net) { if (!room.hosting && net && !net.tick() && !net.closed() && (waited += dt) > 2) { waited = 0; send({ join: 1 }); } return; }
       // A restart takes the server away for a few seconds. The race waits, and picks up where it was
-      if (lost) { down += dt; if (net.closed() && down > DOWN) { down = 0; over(); return; } if ((lost += dt) > 2) { dial(); lost = 1; } }
+      if (lost) { down += dt; if (net.closed() && down > DOWN) { down = 0; over(); return; } if ((lost += dt) > 2 && (!socket || lost > 11)) { dial(); lost = 1; } } // A browser can take seconds over a new line after many failures, so one that's on its way is left to it
       if (!net.closed() && (waited += dt) > GIVE_UP) { waited = 0; if (room.hosting) { CREW.load(o.sim(), start); open('host'); } else room.send({ t: 'noclock', run: run, part: part, name: name }); }
     },
     // Draws with what was put right spread out, so no truck jumps
