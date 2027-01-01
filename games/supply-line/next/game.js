@@ -542,7 +542,7 @@
     var out = 0, into = 0;
     s.trucks.forEach(function (t) { if (t.quit) return; if (t.from === c) out++; if (t.to === c) into++; });
     var K = KINDS[s.buildings[c].kind], full = K.makes && !s.takesMore(c);
-    return (full ? ' All ' + s.bays() + ' of its trucks are out working. ' + another(K) : out ? ' ' + plural(out, 'truck') + (out > 1 ? ' work' : ' works') + ' from here' + (K.makes && s.region.bays ? ', and there is room for ' + s.takesMore(c) + ' more.' : '.') : '') + (into ? ' ' + plural(into, 'truck') + (into > 1 ? ' bring' : ' brings') + ' things here.' : '');
+    return (full ? ' All ' + out + ' of its trucks are out working. ' + another(K) : out ? ' ' + plural(out, 'truck') + (out > 1 ? ' work' : ' works') + ' from here' + (K.makes && s.region.bays ? ', and there is room for ' + s.takesMore(c) + ' more.' : '.') : '') + (into ? ' ' + plural(into, 'truck') + (into > 1 ? ' bring' : ' brings') + ' things here.' : '');
   }
   function another(K) { return 'To move more ' + GOODS[K.makes].name.toLowerCase() + ', ' + 'build another ' + K.name.toLowerCase() + '.'; }
   // What to do when everything that makes something has all its trucks.
