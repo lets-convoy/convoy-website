@@ -9,8 +9,15 @@
   var BASE = ['timber', 'plank', 'stone', 'ore', 'steel'];
   var LIMIT = 170; // Trucks. More than this and a phone can't keep up, nor can anyone watching.
 
-  // New goods come on these tiles, counting from the first new one. A region that never had glass starts with that.
-  var FRESH_ON = [0, 1, 3, 5, 7];
+  // New goods come on these pieces of land, counting from the first new one. A region that never had glass starts with that.
+  var FRESH_ON = [0, 1, 2, 3, 4];
+  // What a finished place needs looking after for. One of these comes last on every piece of land. It uses a little of
+  // everything again and again, every BEAT seconds and so many times over, and goes on ordering afterwards.
+  var KEEP = {
+    greenhouse: 'Keep it growing', market: 'Keep the shelves full', station: 'Keep the trains running', lodge: 'Keep the fire lit', mast: 'Keep it on air', windmill: 'Keep it turning', wheel: 'Keep it spinning',
+    observatory: 'Keep watching the sky', lighthouse: 'Keep it shining', museum: 'Keep it open', icerink: 'Keep it frozen', hotspring: 'Keep it warm', bandstand: 'Keep the band playing', aquarium: 'Keep the octopus fed'
+  };
+  var BEAT = 8, TIMES = 16;
   var FRESH = [
     { good: 'glass', unlock: ['sandpit', 'glassworks'], hello: 'There is sand here, so there can be glass.', dig: 'Tap the dune to open a sand pit.', make: 'Build a glassworks on a plot. It makes glass from sand and timber.' },
     { good: 'brick', unlock: ['claypit', 'kiln'], hello: 'There is clay here, so there can be bricks.', dig: 'New here: clay. Tap the clay bank to dig a clay pit.', make: 'Build a kiln on a plot. It makes bricks from clay and timber.' },
@@ -39,7 +46,7 @@
     { project: 'balloon', a: 'a balloon field', done: 'balloon flying', won: 'The balloon is up', cheer: 'What a view.', names: ['Landing pad', 'Balloon'], want: [['plank', 'stone', 'brick'], ['engine', 'steel', 'plank']] },
     { project: 'yeti', a: 'a statue of a yeti', done: 'yeti unveiled', won: 'The yeti is unveiled', cheer: 'Nobody has seen a better one.', names: ['Plinth', 'Yeti'], want: [['stone', 'brick', 'plank'], ['steel', 'stone', 'glass']] },
     { project: 'icerink', a: 'an ice rink', done: 'ice rink open', won: 'The ice rink is open', cheer: 'Mind your ankles.', names: ['Boards', 'Ice'], want: [['plank', 'stone', 'steel'], ['lamp', 'glass', 'engine', 'steel']] },
-    { project: 'hotspring', a: 'a bathhouse on the hot spring', done: 'bathhouse open', won: 'The bathhouse is open', cheer: 'Warm at last.', names: ['Pool', 'Bathhouse'], want: [['stone', 'brick', 'plank'], ['plank', 'glass', 'bread']] },
+    { project: 'hotspring', a: 'a bathhouse', done: 'bathhouse open', won: 'The bathhouse is open', cheer: 'Warm at last.', names: ['Pool', 'Bathhouse'], want: [['stone', 'brick', 'plank'], ['plank', 'glass', 'bread']] },
     { project: 'boat', a: 'a statue of a boat', done: 'boat unveiled', won: 'The boat is unveiled', cheer: 'All sails and no water.', names: ['Plinth', 'Boat'], want: [['stone', 'brick', 'plank'], ['steel', 'plank', 'engine']] },
     { project: 'bandstand', a: 'a bandstand', done: 'band playing', won: 'The band is playing', cheer: 'Take it from the top.', names: ['Stage', 'Roof'], want: [['plank', 'stone', 'brick'], ['steel', 'glass', 'bread']] },
     { project: 'aquarium', a: 'an aquarium', done: 'aquarium open', won: 'The aquarium is open', cheer: 'Say hello to the octopus.', names: ['Tanks', 'Hall'], want: [['glass', 'stone', 'brick'], ['glass', 'steel', 'engine']] }
@@ -109,7 +116,9 @@
     var fresh = FRESH_ON.indexOf(extra) >= 0 && FRESH.filter(function (f) { return !had[f.good]; })[0] || null;
     if (fresh) had[fresh.good] = 1;
     var home = region.id.split('-')[0], order = ORDER[home], kind = order[lands.filter(function (t) { return t.kind && !t.grand; }).length % order.length];
-    if (big && ((kind === 'river' || kind === 'pass') && left < 2 || kind === 'town' && left < 3)) kind = 'plain'; // So it opens right on time.
+    var many = kind === 'plain' || kind === 'big' ? 2 : 3; // Projects on this land.
+    if (big && many === 3 && (left < 3 || left === 4)) { kind = 'plain'; many = 2; } // So the grand one opens right on time.
+    if (big && many === 2 && (left === 1 || left === 3)) { kind = 'plain'; many = left; }
 
     // Whatever has been built least here, and longest ago.
     var last = {}, times = {};
@@ -121,12 +130,25 @@
       return (times[a.project] || 0) - (times[b.project] || 0) || (last[a.project] || 0) - (last[b.project] || 0) || rank(a) - rank(b);
     });
     var cross = kind === 'river' ? BRIDGE : kind === 'pass' ? PASS : null, towns = lands.filter(function (t) { return t.kind === 'town'; }).length;
-    var jobs = cross ? [cross, turns[0]] : kind !== 'town' ? [turns[0]] : towns ? turns.slice(0, 3) : TOWN.map(function (id) { return PROJECTS.filter(function (P) { return P.project === id; })[0]; }), main = cross ? 1 : 0;
+    var jobs = cross ? [cross] : kind !== 'town' || towns ? [] : TOWN.map(function (id) { return PROJECTS.filter(function (P) { return P.project === id; })[0]; }), main = cross ? 1 : 0;
+    if (jobs.length < many) {
+      var last1 = turns.filter(function (P) { return KEEP[P.project] && (many === 1 || P !== turns[0]); })[0];
+      jobs = jobs.concat(turns.filter(function (P) { return P !== last1; }).slice(0, many - jobs.length - 1), last1);
+    }
 
     var size = Math.min(2, 1 + extra * 0.06) * (kind === 'town' ? 0.65 : 1), trucks = tiles.reduce(function (n, t) { return n + t.stages.reduce(function (m, g) { return m + g.trucks; }, 0); }, 0), used = {};
+    // A little of two things, or three once the map is bigger, at every beat. More of what is easy to make.
+    function keeping(P) {
+      var needs = {}, par = BEAT * TIMES + 60;
+      P.want[1].concat('plank', 'stone', 'steel').filter(function (g, n, all) { return had[g] && all.indexOf(g) === n; }).slice(0, extra < 3 ? 2 : 3).forEach(function (g, n) {
+        needs[g] = TIMES * (chain([g]).length > 2 ? 1 : 2); used[g] = 1; par += 15;
+      });
+      return { name: KEEP[P.project], needs: needs, steady: TIMES, trucks: 0, par: par, unlock: [], lessons: [], tile: i };
+    }
     var orders = jobs.map(function (P, j) {
-      var steps = P.names.map(function (name, k) { return { name: name, want: P.want[k], k: k, big: 1 }; });
-      if (kind === 'big') steps = [{ name: GROUND.name, want: GROUND.want, k: 0, big: 1 }, { name: steps[0].name, want: steps[0].want, k: 1, big: 1.1 }, { name: steps[1].name, want: steps[1].want, k: 1, big: 1.25 }, { name: GRAND.name, want: GRAND.want, k: 1, big: 1.4 }];
+      var end = j === jobs.length - 1, steps = P.names.map(function (name, k) { return { name: name, want: P.want[k], k: k, big: 1 }; });
+      if (end) steps = [{ name: P.names[1], want: P.want[0], k: 0, big: 0.8 }];
+      else if (kind === 'big') steps = [{ name: GROUND.name, want: GROUND.want, k: 0, big: 1 }, { name: steps[0].name, want: steps[0].want, k: 1, big: 1.1 }, { name: steps[1].name, want: steps[1].want, k: 1, big: 1.25 }, { name: GRAND.name, want: GRAND.want, k: 1, big: 1.4 }];
       return steps.map(function (step, k) {
         var base = !!P.cross, want = (fresh && j === main ? [fresh.good] : []).concat(step.want, ['plank', 'stone', 'steel']).filter(function (g, n, all) { return had[g] && !(base && fresh && g === fresh.good) && all.indexOf(g) === n; }).slice(0, base ? 2 : step.k + 2), needs = {}, par = 0;
         want.forEach(function (g, n) {
@@ -134,25 +156,25 @@
           needs[g] = Math.round((step.k ? 46 : 38) * size * step.big * (deep > 4 ? 0.55 : deep > 2 ? 0.75 : 1) * (n ? 0.8 : 1) / 2) * 2;
           par += needs[g] * 3 + deep * 17; used[g] = 1;
         });
-        var more = Math.max(0, Math.min(kind === 'town' ? 2 : kind === 'big' ? 3 : 4, LIMIT - trucks));
+        var more = Math.max(0, Math.min(kind === 'town' ? 2 : 3, LIMIT - trucks));
         trucks += more;
         return { name: step.name, needs: needs, trucks: more, par: Math.round(par / 10) * 10, unlock: k || !fresh || j !== main ? [] : fresh.unlock.slice(), lessons: [], tile: i };
-      });
+      }).concat(end ? keeping(P) : []);
     });
 
     // Land is good for one thing, and there may be some of a second. Everything else comes from older land.
     var all = chain(Object.keys(used)), raws = all.filter(function (g) { return MARK[g]; }), dug = fresh && fresh.dig ? DATA.BUILDINGS[fresh.unlock[0]].makes : '';
     if (!raws.length) raws = ['timber', 'stone']; // Only with neighbors (near.js), when all it takes comes from them.
     var could = raws.filter(function (g) { return g !== dug; }), rich = dug || could.splice(rnd() * could.length | 0, 1)[0], second = could.length ? could[rnd() * could.length | 0] : '';
-    var near = [MARK[rich], MARK[rich], 'P', 'P'], far = cross ? ['b', 'P'] : [];
+    var near = [MARK[rich], MARK[rich], 'P', 'P'], far = cross ? ['b', 'b', 'P'] : [];
     if (second) near.push(MARK[second]);
-    if (kind === 'town') near.push('b', 'b');
+    if (!cross) for (var b = 1; b < many; b++) near.push('b');
     if (!cross) near.push('P');
 
     var at = spot(i), map = null, side = sides(tiles, at, W, H), n;
     var shape = rnd() * SHAPES.length | 0; // Each shape gets its turn at it, and then the plain corner.
     for (n = 0; n < 400 && !map; n++) map = cross ? river(rnd, W, H, n < 200 ? near : near.slice(1), far, side, cross.cross, n < 300 ? (shape + (n / 75 | 0)) % SHAPES.length : 0) : draw(rnd, W, H, near, n < 160 ? n % 4 : 0, n < 160 ? 1 : 0.4, side);
-    if (!map) { kind = 'plain'; jobs = [jobs[main]]; orders = [orders[main]]; main = 0; for (n = 0; n < 400 && !map; n++) map = draw(rnd, W, H, [MARK[rich], 'P', 'P'], 0, 0.4, side); }
+    if (!map) { kind = 'plain'; if (cross) { jobs.shift(); orders.shift(); } main = 0; for (n = 0; n < 400 && !map; n++) map = draw(rnd, W, H, [MARK[rich], 'P', 'P'].concat(jobs.slice(1).map(function () { return 'b'; })), 0, 0.4, side); cross = null; }
     var down = cross && map.down;
     map = puddles(rnd, W, H, map);
 
@@ -161,9 +183,11 @@
     var names = PLACES[home], round = extra / names.length | 0, name = (round ? ['Upper ', 'Far ', 'Old ', 'New '][(round - 1) % 4] : '') + names[(extra + seed) % names.length];
     var parts = jobs.map(function (P, j) {
       var stages = orders[j], hello;
-      if (cross) hello = j ? (kind === 'river' ? 'Now over the bridge' : 'Now through the pass') + ': build ' + P.a + ' on the far side.' : kind === 'river' ? 'A river cuts this land in two, so build a bridge.' : 'Mountains cut this land in two, so build a pass.';
+      if (cross) hello = j ? (kind === 'river' ? 'Now over the bridge' : 'Now through the pass') + (j > 1 ? ' again: ' : ': ') + 'build ' + P.a + ' on the far side.' : kind === 'river' ? 'A river cuts this land in two, so build a bridge.' : 'Mountains cut this land in two, so build a pass.';
       else if (kind === 'town') hello = j ? 'Next for the town: ' + P.a + '.' : 'Build a town: ' + list(jobs.map(function (p) { return p.a; })) + '.';
+      else if (j) hello = 'Now ' + P.a + ', on the same land.';
       else hello = (kind === 'big' ? 'A big one, in four stages: build ' : 'Build ') + P.a + '.';
+      if (j === jobs.length - 1) hello += ' Once it’s built, keep it supplied.';
       if (fresh && j === main) {
         if (kind !== 'town' || !fresh.dig) hello += ' ' + fresh.hello;
         if (fresh.dig) stages[0].lessons.push({ say: fresh.dig, built: fresh.unlock[0], at: there(find(MARK[dug], 0)) });
@@ -368,6 +392,6 @@
     return rows;
   }
 
-  root.SUPPLY_LAND = { PLACES: PLACES, make: make, spot: spot, chain: chain, PROJECTS: PROJECTS, LIMIT: LIMIT };
+  root.SUPPLY_LAND = { PLACES: PLACES, make: make, spot: spot, chain: chain, PROJECTS: PROJECTS, LIMIT: LIMIT, BEAT: BEAT };
   if (typeof module !== 'undefined') module.exports = root.SUPPLY_LAND;
 })(typeof window === 'undefined' ? globalThis : window);
