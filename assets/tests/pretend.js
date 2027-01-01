@@ -53,12 +53,13 @@ module.exports = async function (script) {
     await c.route(function (u) { return /^https?:$/.test(u.protocol); }, function (r) {
       var u = new URL(r.request().url());
       if (u.port === String(server.address().port)) return r.continue();
+      // Match on the address, not the file: Windows paths have backslashes
       var file = path.join(root, u.pathname.replace(/\/$/, '/index.html'));
-      if (!fs.existsSync(file) || how.blocked && /stats\.js$/.test(file)) return r.abort('blockedbyclient');
+      if (!fs.existsSync(file) || how.blocked && /stats\.js$/.test(u.pathname)) return r.abort('blockedbyclient');
       var data = fs.readFileSync(file);
-      if (/assets\/stats\.js$/.test(file)) data = String(data).replace(/var WEBSITE = '.*?'/, "var WEBSITE = '" + ('id' in how ? how.id : 'test-id') + "'").replace('https://stats.letsconvoy.dev', 'http://127.0.0.1:' + server.address().port + '/' + number);
-      if (/assets\/stats\.js$/.test(file) && 'heatmap' in how) data = data.replace(/var HEATMAP = [\d.]+/, 'var HEATMAP = ' + how.heatmap);
-      if (/convoy\/game\.js$/.test(file)) data = String(data).replace('g.x + 8500', 'g.x + (window.SHORT || 8500)'); // Short, empty levels when a test asks.
+      if (/assets\/stats\.js$/.test(u.pathname)) data = String(data).replace(/var WEBSITE = '.*?'/, "var WEBSITE = '" + ('id' in how ? how.id : 'test-id') + "'").replace('https://stats.letsconvoy.dev', 'http://127.0.0.1:' + server.address().port + '/' + number);
+      if (/assets\/stats\.js$/.test(u.pathname) && 'heatmap' in how) data = data.replace(/var HEATMAP = [\d.]+/, 'var HEATMAP = ' + how.heatmap);
+      if (/convoy\/game\.js$/.test(u.pathname)) data = String(data).replace('g.x + 8500', 'g.x + (window.SHORT || 8500)'); // Short, empty levels when a test asks.
       return r.fulfill({ contentType: TYPES[path.extname(file)] || 'application/octet-stream', body: data });
     });
     await p.goto(address); await p.waitForTimeout(500);

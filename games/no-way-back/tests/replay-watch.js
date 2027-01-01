@@ -25,7 +25,7 @@ const server = http.createServer((q, w) => {
   const race = async p => { // The whole circuit, keeping what the trucks really did
     await p.click('#again'); await p.waitForFunction(() => HOT_GAME.state() === 'playing');
     // A circuit's road leads straight on, so each stage is followed only until the game moves off it
-    const truth = await p.evaluate(() => { const all = []; HOT_GAME.drive({ pace: 1, bend: 0.8 }); for (let n = 0; n < HOT_GAME.order().length; n++) { if (n) HOT_GAME.enter(n); const s = HOT_GAME.sim(), rows = []; let homes; for (let k = 0; k < 1600 && HOT_GAME.sim() === s && HOT_GAME.state() === 'playing'; k++) { if (k && !(k % 12)) rows.push({ time: s.time, trucks: s.trucks.map(t => [t.s, t.x, t.y, t.home, t.out]) }); homes = s.trucks.map(t => t.home); HOT_GAME.advance(0.25); } if (HOT_GAME.state() !== 'playing') homes = s.trucks.map(t => t.home); all.push({ id: s.stage.id, rows: rows.slice(0, -1), homes }); } return all; });
+    const truth = await p.evaluate(() => { const all = []; HOT_GAME.drive({ pace: 1, bend: 0.8 }); for (let n = 0; n < HOT_GAME.order().length; n++) { if (n) HOT_GAME.enter(n); const s = HOT_GAME.sim(), rows = []; let homes; for (let k = 0; k < 1600 && HOT_GAME.sim() === s && HOT_GAME.state() === 'playing'; k++) { if (k && !(k % 12)) rows.push({ time: s.time, trucks: s.trucks.map(t => [t.s, t.x, t.y, t.home, t.out]) }); HOT_GAME.advance(0.25); } /* Read once the stage has stopped: a truck can get home in its last moment */ homes = s.trucks.map(t => t.home); all.push({ id: s.stage.id, rows: rows.slice(0, -1), homes }); } return all; });
     await p.waitForFunction(() => HOT_GAME.state() === 'over'); await p.waitForTimeout(900); return truth;
   };
 
@@ -45,11 +45,11 @@ const server = http.createServer((q, w) => {
   // ----- Watched somewhere else
   const w = await open('?replay=' + code.toLowerCase()); await asked(w); check(await w.innerText('#title') === 'Replay' && await w.innerText('#again') === 'Watch' && await w.isHidden('#pick'), 'the link opens it on the start screen', await note(w)); await snap(w, 'open'); await w.click('#again');
   let n = await at(w); check(n.phase === 'watch' && n.playing && n.truck === 0 && n.stages.length === truth.length, 'and Watch plays it', n); await w.waitForFunction(t => HOT_GAME.player().now().time > t + 0.5, n.time); await w.keyboard.press('Space'); n = await at(w); check(!n.playing, 'Space pauses'); await w.waitForTimeout(300); check((await at(w)).time === n.time, 'and it stays put');
-  let most = 0, homes = true; for (let l = 0; l < truth.length; l++) {
+  let most = 0, homes = true; const differ = []; for (let l = 0; l < truth.length; l++) {
     const off = await w.evaluate(([l, t]) => { const P = HOT_GAME.player(), at = P.now().stages[l]; let most = 0; t.rows.slice(1).forEach(r => { P.seek(at + r.time + 3); const s = HOT_GAME.sim(); if (s.stage.id !== t.id) most = 1e9; r.trucks.forEach((q, i) => { const o = s.trucks[i]; if (!q[4] && !o.down) most = Math.max(most, Math.abs(o.s - q[0]), Math.abs(o.x - q[1]), Math.abs(o.y - q[2])); }); }); P.seek((P.now().stages[l + 1] || P.now().total) - 0.05); return { most, homes: HOT_GAME.sim().trucks.map(t => t.home) }; }, [l, truth[l]]);
-    most = Math.max(most, off.most); homes = homes && off.homes.every((h, i) => Math.abs(h - truth[l].homes[i]) < 0.002);
+    most = Math.max(most, off.most); if (!off.homes.every((h, i) => Math.abs(h - truth[l].homes[i]) < 0.002)) { homes = false; differ.push({ stage: l, replay: off.homes, race: truth[l].homes }); }
   }
-  check(most < 1.6, 'every truck is where it was, within ' + most.toFixed(2) + ' m'); check(homes, 'and got home at the same moment');
+  check(most < 1.6, 'every truck is where it was, within ' + most.toFixed(2) + ' m'); check(homes, 'and got home at the same moment', differ);
   check(await w.evaluate(() => { const s = HOT_GAME.sim(), v = HOT_GAME.views()[0]; return s.trucks.every(t => t.old === undefined) && v.truck === 0; }), 'the rules never run');
 
   // ----- The controls

@@ -84,6 +84,20 @@ function compare(name, d, truth) {
     var d = await R.unpack(await R.pack(rec.data())), tape = R.tape(d.legs[0], { road: road, stage: st, kinds: d.kinds, paints: [], who: d.who }); check(tape.at(then).trucks.slice(0, 4).map(function (t) { return t.lost; }).join() === ways.join(), 'wrecks came back as ' + tape.at(then).trucks.map(function (t) { return t.lost; }));
     check(!R.fits(d.legs[0], road, Object.assign({}, st, { traps: st.traps.slice(1) })), 'a stage that lost a trap should not fit');
   })();
+  // As the stage ends: a truck home after the last sample still gets home in the replay, and one a step short never does
+  (function () {
+    var st = STAGES[0], road = window.CONVOY_ROAD.build(st);
+    // Records until truck 1 is home, or for a set number of steps
+    function run(steps) {
+      var s = new SIM.Sim(st, { road: road, kinds: KINDS }), rec = R.recorder(ABOUT), n = 0; rec.leg(0, s);
+      while (steps ? n < steps : s.time < 400 && !s.trucks[1].home) { s.trucks[0].input = s.mate(s.trucks[0], good); s.step(); rec.step(); s.events.length = 0; n++; }
+      var d = rec.data(), tape = R.tape(d.legs[0], { road: road, stage: st, kinds: KINDS, paints: [], who: d.who });
+      return { n: n, home: s.trucks[1].home, tape: tape, seen: tape.at(tape.end - 0.05).trucks[1].home, heard: tape.happened(tape.from, tape.end).some(function (e) { return e.type === 'home' && e.truck === 1; }) };
+    }
+    var home = run(); check(home.home > home.tape.end, 'the test needs a truck home after the last sample: ' + home.home + ' ' + home.tape.end);
+    check(Math.abs(home.seen - home.home) < 0.002 && home.heard, 'it should be home, and heard getting there');
+    var short = run(home.n - 1); check(!short.home && !short.seen && !short.heard && !short.tape.at(short.tape.end).trucks[1].home, 'a step short, it should not be home');
+  })();
   check(await why(btoa('NWR\x02\x01rubbish')) === 'new', 'a later version should say so');
   // Any byte changed: refused, or still within bounds. Never a crash, and never a number the drawing can't take
   var bytes = Uint8Array.from(atob(plain), function (c) { return c.charCodeAt(0); }), took = 0, seed = 7, limits = {}; R.LINES.forEach(function (l) { limits[l.of] = l; });
