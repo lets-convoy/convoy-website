@@ -453,6 +453,8 @@
   P.trace = function (a, b, from) {
     var s = this, best = {}, open = [[0, a, from === undefined ? -1 : from, null]], end = null;
     if (a === b) return [];
+    // Crossing another road straight is fine. Turning on one that isn't part of this line would join it by accident.
+    function brush(o, d) { return o[1] !== a && s.isRoad(o[1]) && !(s.link(o[1], (o[2] + 2) % 4) && s.link(o[1], d)); }
     while (open.length) {
       open.sort(function (p, q) { return p[0] - q[0]; });
       var o = open.shift(), key = o[1] * 5 + o[2] + 1;
@@ -462,7 +464,7 @@
       if (o[1] !== a && !s.open(o[1])) continue;
       for (var d = 0; d < 4; d++) {
         var n = s.next(o[1], d);
-        if (n >= 0 && (s.open(n) || n === b && s.spot(n))) open.push([o[0] + 1 + (o[2] >= 0 && o[2] !== d ? 0.2 : 0), n, d, o]);
+        if (n >= 0 && (s.open(n) || n === b && s.spot(n))) open.push([o[0] + 1 + (o[2] >= 0 && o[2] !== d ? 0.2 + (brush(o, d) ? 1.5 : 0) : 0), n, d, o]);
       }
     }
     var out = [];
@@ -496,6 +498,19 @@
     if (was.join() === s.links.join()) return null;
     s.mend();
     return before;
+  };
+  // What drawing this line would do to the roads already there: where they would join, and where it would go over.
+  P.plan = function (cells, over) {
+    var s = this, left = s.spare(), out = { joins: [], overs: [] };
+    cells.forEach(function (c, i) {
+      if (!s.open(c) || !s.isRoad(c) || s.over[c]) return;
+      var d = i ? s.heading(cells[i - 1], c) : -1, e = i < cells.length - 1 ? s.heading(c, cells[i + 1]) : -1, was = s.ways(c), more = 0;
+      if (d >= 0 && !s.link(c, (d + 2) % 4)) more++;
+      if (e >= 0 && !s.link(c, e)) more++;
+      if (!more || was + more < 3) return;
+      if (over && was === 2 && more === 2 && left > 0) { left--; out.overs.push(c); } else out.joins.push(c);
+    });
+    return out;
   };
   P.passable = function (c) { return c >= 0 && (this.open(c) || !!this.spot(c)); };
 
@@ -571,6 +586,26 @@
     });
     if (any) s.mend();
     return any ? before : null;
+  };
+  // Clearing along a line follows that road alone. A road it crosses stays, and so does a junction it starts or ends at.
+  // For each tile: the arms that go, or null for all of it.
+  P.rubbed = function (cells) {
+    var s = this, out = [];
+    cells.forEach(function (c, i) {
+      if (!s.isRoad(c)) return;
+      var d = i ? s.heading(c, cells[i - 1]) : -1, e = i < cells.length - 1 ? s.heading(c, cells[i + 1]) : -1, arms = [d, e].filter(function (k) { return k >= 0 && s.link(c, k); });
+      var ends = cells.length > 1 && (!i || i === cells.length - 1);
+      out.push({ c: c, arms: (s.junction(c) || s.over[c]) && (ends ? arms.length === 1 : arms.length === 2 && s.ways(c) === 4 && (d + 2) % 4 === e) ? arms : null });
+    });
+    return out;
+  };
+  P.rub = function (cells) {
+    var s = this, before = s.design(), list = s.rubbed(cells);
+    list.forEach(function (r) {
+      (r.arms || [0, 1, 2, 3]).forEach(function (d) { if (s.link(r.c, d)) { s.links[r.c * 4 + d] = 0; s.links[s.next(r.c, d) * 4 + (d + 2) % 4] = 0; } });
+    });
+    if (list.length) s.mend();
+    return list.length ? before : null;
   };
   P.clear = function (c) {
     var s = this, b = s.buildings[c];
@@ -698,6 +733,40 @@
     var d = this.leave(from, to), c = from, out = [from];
     while (d >= 0 && out.length < 400) { c = this.next(c, d); out.push(c); if (c === to) return out; d = this.choose(c, d, to); }
     return [];
+  };
+
+  // What is the matter with a junction, going by the ways its trucks take:
+  // 'tight' is a one-way loop too small to hold them, 'offset' two side roads that should meet, 'straight' a crossing that could be an overpass.
+  P.knot = function (c) {
+    var s = this, all = 0, across = 0, axis = [0, 0], turns = 0;
+    if (!s.junction(c)) return null;
+    for (var x = 0; x < 2; x++) for (var y = 0; y < 2; y++) {
+      var a = c - x - y * s.W, ring = [a, a + 1, a + s.W + 1, a + s.W];
+      if (a < 0 || ring.some(function (n) { return n >= s.size; })) continue;
+      var round = ring.map(function (n, i) { return s.next(n, i) === ring[(i + 1) % 4] && s.oneway(n, i) ? s.link(n, i) : 0; });
+      if (round[0] && round.every(function (k) { return k === round[0]; }) && ring.filter(function (n) { return s.junction(n); }).length > 2) return { why: 'tight' };
+    }
+    function stem(n) { for (var d = 0; d < 4; d++) if (s.junction(n) && s.ways(n) === 3 && !s.link(n, (d + 2) % 4)) return d; return -1; }
+    var side = stem(c);
+    function offset(way, i) { // Out of this side road, along a little, and into one on the other side.
+      if (side < 0 || !i || way[i - 1] !== s.next(c, side)) return false;
+      for (var k = i + 1; k < way.length - 1 && k < i + 5; k++) if (stem(way[k]) === (side + 2) % 4 && way[k + 1] === s.next(way[k], (side + 2) % 4)) return true;
+      return false;
+    }
+    s.hauls.forEach(function (h) {
+      var n = s.count(h);
+      if (n) [s.route(h.from, h.to), s.route(h.to, h.from)].forEach(function (way) {
+        var i = way.indexOf(c);
+        if (i < 1 || i > way.length - 2) return;
+        var d = s.heading(way[i - 1], c);
+        all += n;
+        if (d === s.heading(c, way[i + 1])) axis[d % 2] += n; else turns += n;
+        if (offset(way, i) || offset(way.slice().reverse(), way.length - 1 - i)) across += n;
+      });
+    });
+    if (all && across >= all * 0.4) return { why: 'offset' };
+    if (s.canOver(c) && axis[0] && axis[1] && axis[0] + axis[1] >= all * 0.6) return { why: 'straight', turns: turns };
+    return null;
   };
 
   P.cost = function (c, turn, out) { // Seconds to drive from one tile to the next.

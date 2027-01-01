@@ -20,7 +20,7 @@
     { id: 'road', name: 'Road', tip: 'Drag to draw a road. Slide back along it to shorten it.' },
     { id: 'oneway', name: 'One-way', short: '1-way', tip: 'Tap a road to turn it one-way, tap again for the other way. Or drag along it. Trucks go faster on it.' },
     { id: 'overpass', name: 'Overpass', short: 'Over', tip: 'Draw across a road to go over it, or tap a crossroads.' },
-    { id: 'remove', name: 'Remove', tip: 'Tap or drag over what you want to clear. It only takes roads. To remove a building, tap it and choose Remove.' }
+    { id: 'remove', name: 'Remove', tip: 'Tap or drag over what you want to clear. It only takes roads. Dragging along a side road leaves the main one. To remove a building, tap it and choose Remove.' }
   ];
   var tool = 'road', picked = null, hover = -1, keys = false, stroke = null, undo = [], lesson = 0, seen = {}, speed = 1;
   var view = { x: 0, y: 0, k: 1, dpr: 1 }, room = null, low = 1, high = 2, glide = null, back = 0, settle = 0;
@@ -139,7 +139,7 @@
   function show(title, words, main) {
     $('title').textContent = title; $('note').textContent = words; $('again').textContent = main;
     $('share').hidden = $('more').hidden = $('restart').hidden = $('leave').hidden = $('maps').hidden = $('news').hidden = $('gifts').hidden = $('tally').hidden = true;
-    $('volume').hidden = state !== 'paused';
+    $('volume').hidden = state !== 'paused'; $('colors').hidden = true;
     if ($('together')) $('together').hidden = true; // Only the start screen offers it.
     $('restart').textContent = 'Start over'; $('restart').sure = false; panel.classList.remove('brief');
     $('keys').hidden = state === 'over'; unsay();
@@ -194,7 +194,7 @@
       if (o.id === choice) starting = o.old;
     });
     $('again').textContent = choice === 'saved' ? 'Continue' : 'Start';
-    $('note').textContent = 'New: 6 trucks at most for each building, so you’ll need more than one of some. Trucks come more slowly too. ' + (saved && choice !== 'saved' ? 'This replaces your test game.' : 'Your real games stay as they are.');
+    $('note').textContent = 'New: roads are colored by what uses them, and it’s easier to see and fix where they join. ' + (saved && choice !== 'saved' ? 'This replaces your test game.' : 'Your real games stay as they are.');
   }
   function count() { return s.tile() + ' built'; }
   // What there is still to do for the grand project.
@@ -207,7 +207,7 @@
     if (state !== 'playing') return;
     if (online()) { TEAM.pause(); return; }
     state = 'paused'; SOUND.quiet(); stroke = null; store();
-    show('Paused', region.name + ', ' + s.rank().toLowerCase() + ', ' + count() + '. ' + ahead() + ' Your roads are saved.', 'Keep playing'); tally();
+    show('Paused', region.name + ', ' + s.rank().toLowerCase() + ', ' + count() + '. ' + ahead() + ' Your roads are saved.', 'Keep playing'); tally(); legend();
     $('restart').hidden = $('leave').hidden = false;
     // It can be shared whenever it stops, once there is something to show.
     if (s.tile() >= 4) { run = result(); offer(); }
@@ -483,13 +483,27 @@
     var m = Math.max(1, Math.round(left));
     return Object.keys(g).map(function (n) { return GOODS[n].name + ' ' + (Math.round(rate(n)) || 'under 1') + ' a minute'; }).join(', ') + '. About ' + plural(m, 'minute') + ' to go.';
   }
-  function advice() { return s.unlocked('overpass') ? 'Try another way round, a one-way loop or an overpass.' : s.unlocked('oneway') ? 'Try another way round, or a one-way loop.' : 'Try giving some of them another way round.'; }
+  var knots = { key: '', knot: null };
+  function knot(c) { // Worked out once a second.
+    var key = c + '/' + s.rev + '/' + s.trucks.length + '/' + (s.time | 0);
+    if (key !== knots.key) knots = { key: key, knot: s.knot(c) };
+    return knots.knot;
+  }
+  // What would help at this junction. Empty when nothing stands out.
+  function remedy(c) {
+    var k = knot(c);
+    if (!k) return '';
+    if (k.why === 'tight') return 'This loop is too small, so trucks fill it and block each other. A plain crossroads works better, or a bigger loop.';
+    if (k.why === 'offset') return 'Many trucks come out of one side road and go into another across the way. Line the two up, so they cross straight.';
+    return s.unlocked('overpass') ? 'Most trucks here go straight across, so an overpass would let them pass without waiting.' + (k.turns ? ' The ones that turn would need another way.' : '') : '';
+  }
+  function advice(c) { return c !== undefined && remedy(c) || (s.unlocked('overpass') ? 'Try another way round, a one-way loop or an overpass.' : s.unlocked('oneway') ? 'Try another way round, or a one-way loop.' : 'Try giving some of them another way round.'); }
   function reason(j) {
-    if (j.why === 'gridlock') return 'Gridlock: trucks in a ring, each waiting for the next. They’re squeezing past slowly. ' + advice();
+    if (j.why === 'gridlock') return 'Gridlock: trucks in a ring, each waiting for the next. They’re squeezing past slowly. ' + advice(j.cell);
     if (j.why === 'gate' && s.packed(s.buildings[j.cell])) return 'The yard at ' + the(j.cell) + ' is full, so ' + plural(j.count, 'truck') + ' wait on the road. ' + excess(j.cell);
     if (j.why === 'gate') return plural(j.count, 'truck') + ' waiting to get into ' + the(j.cell) + '. Each road in takes one truck at a time, so bring in another from a different side.';
     if (j.why === 'road') return 'A truck here has no road to where it’s going.';
-    return plural(j.count, 'truck') + ' held up at this junction. Only trucks whose paths don’t cross can go at once. ' + advice();
+    return plural(j.count, 'truck') + ' held up at this junction. Only trucks whose paths don’t cross can go at once. ' + advice(j.cell);
   }
   // Why a yard is full: trucks that can't unload what they brought, or more empty ones than there is to load.
   function excess(c) {
@@ -514,6 +528,45 @@
     if (p.cross) return 'It directs the traffic, so trucks get through junctions on this land faster.';
     return w && w.left !== undefined ? '' : w ? 'It has an order: ' + w.need + ' ' + GOODS[w.good].name.toLowerCase() + ' for ' + w.trucks + ' more trucks. ' + w.have + ' so far.' : p.order ? 'It has all it needs. Thank you!' : '';
   }
+  // Roads get a color for what uses them. Kept for a while after the last use, so a road doesn't flicker as trucks change their way.
+  var colors = read('colors') !== 'off', tint = null, uses = null;
+  function tints() {
+    if (!colors || state === 'menu') { uses = null; return null; }
+    var n = {}, key = s.rev + '/' + s.links.length;
+    s.trucks.forEach(function (t) { if (!t.quit) n[t.haul] = 1; });
+    key += '/' + Object.keys(n).join();
+    if (uses && uses.sim === s && uses.key === key && s.time - uses.time < 3) return tint;
+    if (!uses || uses.sim !== s || uses.key !== key) uses = { sim: s, key: key, last: [null, {}, {}, {}] };
+    uses.time = s.time;
+    var share = {}; // How many hauls use each way.
+    s.hauls.forEach(function (h) {
+      if (!n[h.id] || !s.buildings[h.to]) return;
+      var K = KINDS[s.buildings[h.to].kind], last = uses.last[K.site || K.cross ? 2 : 1];
+      var mine = {};
+      [s.route(h.from, h.to), s.route(h.to, h.from)].forEach(function (way) {
+        for (var i = 1; i < way.length; i++) { var d = s.heading(way[i - 1], way[i]); mine[way[i - 1] * 4 + d] = mine[way[i] * 4 + (d + 2) % 4] = 1; }
+      });
+      Object.keys(mine).forEach(function (k) { last[k] = s.time; if ((share[k] = (share[k] || 0) + 1) > 2) uses.last[3][k] = s.time; });
+    });
+    var at = new Uint8Array(s.links.length);
+    [1, 2, 3].forEach(function (bit) { Object.keys(uses.last[bit]).forEach(function (k) { if (s.time - uses.last[bit][k] < 40) at[k] |= bit; }); });
+    if (!tint || tint.at.join('') !== at.join('')) tint = { at: at, rev: (tint ? tint.rev : 0) + 1 };
+    return tint;
+  }
+  function kind(c) { // What a road is for, in words.
+    var t = tints(), k = c * 4;
+    return t ? ['Unused road', 'Supply road', 'Project road', 'Main road'][t.at[k] | t.at[k + 1] | t.at[k + 2] | t.at[k + 3]] : '';
+  }
+  // The pause menu says what the colors mean, and turns them off.
+  function legend() {
+    var box = $('colors'); box.hidden = false; box.textContent = '';
+    var b = make('button', 'Road colors: ' + (colors ? 'on' : 'off'), box); b.type = 'button'; b.className = 'quiet'; b.setAttribute('aria-pressed', colors);
+    b.addEventListener('click', function () { recolor(); legend(); box.firstChild.focus({ preventScroll: true }); });
+    var list = make('p', '', box); list.hidden = !colors;
+    [['supply', 'To buildings'], ['project', 'To projects'], ['main', 'Shared: main road'], ['idle', 'Unused']].forEach(function (r) { var e = make('span', '', list); make('i', '', e).className = r[0]; e.appendChild(document.createTextNode(r[1])); });
+  }
+  function recolor() { colors = !colors; write('colors', colors ? 'on' : 'off'); infoKey = ''; }
+
   // Trucks to and from a building, or along a road: the ways they take, worked out once a second.
   var ways = { key: '', list: [] };
   function routes() {
@@ -593,7 +646,7 @@
   }
   function info() {
     if (state === 'menu') return;
-    var l = current(), title = '', words = '', c = picked && picked.cell, rows = [], builds = [], key, pave = '', send = '', plan = null, wide = null, down = null, more = [], thin = 0;
+    var l = current(), title = '', words = '', c = picked && picked.cell, rows = [], builds = [], key, pave = '', flip = '', send = '', plan = null, wide = null, down = null, more = [], thin = 0;
     if (picked && picked.truck) {
       var t = s.trucks.filter(function (t) { return t.id === picked.truck; })[0];
       if (!t) { picked = null; } else { title = 'Truck'; words = truckNews(t); }
@@ -606,7 +659,7 @@
         title = 'Water'; plan = s.canBridge() && s.crossing(c);
         words = !s.canBridge() ? 'Finish a bridge for the map first. After that you can build your own.' : plan ? 'A bridge fits here. It takes ' + cost(s.price()) + ', brought by truck.' : 'Too wide for a bridge here. It can cross 3 tiles of water, straight from bank to bank.';
       }
-      else if (s.isRoad(c)) { down = s.ownAt(c); title = down ? 'Your bridge' : s.over[c] ? 'Overpass' : s.junction(c) ? 'Junction' : s.ground[c] === 'm' && !s.over[c] ? s.gravel[c] ? 'Gravel road' : 'Muddy road' : s.fast(c) ? 'One-way road' : 'Road'; words = j ? reason(j) : s.over[c] ? 'Two roads, no turning, no waiting.' : s.junction(c) ? 'Trucks slow down and take turns here.' : s.mud(c) ? 'Trucks crawl through mud at half speed. Go around it, or lay gravel.' : s.gravel[c] && !s.over[c] ? 'No mud here now, so trucks keep their speed.' : s.fast(c) ? 'Both lanes run the same way, and trucks go faster.' : 'Clear road.'; words += carries(); if (s.ground[c] === 'm' && !s.over[c] && (s.gravel[c] || s.loads() > 0)) pave = s.gravel[c] ? 'Take up the gravel' : 'Lay gravel (' + s.loads() + ' left)'; else if (s.mud(c)) words += ' All your gravel is in use.'; }
+      else if (s.isRoad(c)) { down = s.ownAt(c); title = down ? 'Your bridge' : s.over[c] ? 'Overpass' : s.junction(c) ? 'Junction' : s.ground[c] === 'm' && !s.over[c] ? s.gravel[c] ? 'Gravel road' : 'Muddy road' : s.fast(c) ? 'One-way road' : 'Road'; words = j ? reason(j) : s.over[c] ? 'Two roads, no turning, no waiting.' : s.junction(c) ? 'Trucks slow down and take turns here.' + (remedy(c) ? ' ' + remedy(c) : '') : s.mud(c) ? 'Trucks crawl through mud at half speed. Go around it, or lay gravel.' : s.gravel[c] && !s.over[c] ? 'No mud here now, so trucks keep their speed.' : s.fast(c) ? 'Both lanes run the same way, and trucks go faster.' : 'Clear road.'; words += carries(); if (/oad$/.test(title) && !s.mud(c) && !s.gravel[c] && kind(c)) title = s.fast(c) ? 'One-way ' + kind(c).toLowerCase() : kind(c); if (s.unlocked('overpass') && !away() && (s.over[c] || s.canOver(c) && s.spare() > 0)) flip = s.over[c] ? 'Make it a crossroads' : 'Make it an overpass (' + s.spare() + ' left)'; if (s.ground[c] === 'm' && !s.over[c] && (s.gravel[c] || s.loads() > 0)) pave = s.gravel[c] ? 'Take up the gravel' : 'Lay gravel (' + s.loads() + ' left)'; else if (s.mud(c)) words += ' All your gravel is in use.'; }
       else picked = null;
     }
     var inside = $('info').contains(document.activeElement);
@@ -627,7 +680,7 @@
     if (!picked && noteFor <= 0 && (send = s.moveOn()).n) send = 'Send ' + plural(send.n, 'truck') + (send.goods.length < 2 ? ' for ' + GOODS[send.goods[0]].name.toLowerCase() : ' to the ' + job().thing); else send = '';
     if (picked && s.buildings[c] && KINDS[s.buildings[c].kind].fixed && !away()) more = TEAM.actions(s, c);
     words = wording(words);
-    key = [pad, title, words, ok, pave, send, thin, plan && plan.join(), wide, !!down, more.map(function (m) { return m[0]; }).join(), builds.join(), c, rows.map(function (o) { return o.from + ' ' + o.to + ' ' + o.trucks + o.there + o.back; }).join(), s.free() > 0].join('|');
+    key = [pad, title, words, ok, pave, flip, send, thin, plan && plan.join(), wide, !!down, more.map(function (m) { return m[0]; }).join(), builds.join(), c, rows.map(function (o) { return o.from + ' ' + o.to + ' ' + o.trucks + o.there + o.back; }).join(), s.free() > 0].join('|');
     if (key === infoKey) return;
     infoKey = key;
     // Rebuilding the buttons would lose the keyboard's place.
@@ -641,6 +694,7 @@
     });
     function act(label, f) { var b = make('button', label, box); b.type = 'button'; b.className = 'build'; b.addEventListener('click', f); }
     if (pave) act(pave, function () { if (did(s.pave(c))) { SOUND.road(4); buzz(); changed(); } });
+    if (flip) act(flip, function () { if (did(s.overpass(c))) { SOUND.build(); buzz(); noteFor = 0; changed(); cutOff(); } });
     if (plan) act('Build a bridge', function () { if (did(s.bridge(plan))) { SOUND.build(); buzz(); picked = { cell: plan[1] }; noteFor = 0; changed(); } });
     if (wide) act(wide, function () { var was = s.design(); if (s.supply(c, true)) { did(was); SOUND.truck(); buzz(); changed(); } });
     if (thin) act('Free ' + plural(thin, 'waiting truck'), function () { var was = s.design(); if (s.thin(c, true)) { did(was); SOUND.tool(); buzz(); changed(); } });
@@ -671,8 +725,8 @@
   }
   function clear(cells) {
     if (cells.length === 1 && s.buildings[cells[0]] && s.buildings[cells[0]].kind === 'site') { tell(cap(the(cells[0])) + ' stays.'); SOUND.no(); return; }
-    if (!did(s.remove(cells))) { SOUND.no(); return; }
-    SOUND.remove(); if (picked && cells.indexOf(picked.cell) >= 0) picked = null;
+    if (!did(cells.length > 1 ? s.rub(cells) : s.remove(cells))) { SOUND.no(); return; }
+    SOUND.remove(); if (picked && !picked.truck && !s.isRoad(picked.cell) && cells.indexOf(picked.cell) >= 0) picked = null;
     changed(); cutOff();
   }
   // Warn when a change leaves trucks without a road.
@@ -748,10 +802,15 @@
     stroke.moved = true;
     var back = line.indexOf(c);
     if (back >= 0) { line.length = back + 1; return; }
-    if (stroke.tool === 'remove') { line.push(c); return; }
+    if (stroke.tool === 'remove') { // A quick finger skips tiles, so fill in the road between when it is straight.
+      var gap = along(line[n - 1], c), p = middle(line[n - 1]), q = middle(c);
+      if (gap.length === Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1])) gap.forEach(function (g) { if (line.indexOf(g) < 0) line.push(g); }); else line.push(c);
+      return;
+    }
     var leap = stroke.tool === 'oneway' ? null : over(line[n - 1], c); stroke.wet = false;
     var way = leap || (stroke.tool === 'oneway' ? along(line[n - 1], c) : s.trace(line[n - 1], c, n > 1 ? s.heading(line[n - 2], line[n - 1]) : undefined));
     way.forEach(function (p) { var i = line.indexOf(p); if (i >= 0) line.length = i + 1; else line.push(p); });
+    if (!seen.join && stroke.tool !== 'oneway' && !current() && !online() && s.plan(line, stroke.tool === 'overpass').joins.length) { seen.join = 1; tell('A dot marks where this joins another road. Trucks take turns there.' + (s.unlocked('overpass') ? ' To go over instead, use Overpass.' : ''), 6); }
   }
   function commit() {
     var k = stroke; stroke = null;
@@ -827,6 +886,7 @@
     var worst = jams.reduce(function (a, b) { return !a || b.count > a.count ? b : a; }, null);
     var full;
     if (worst && worst.count > 4) SOUND.honk();
+    if (tint && tint.at.some(Number) && !seen.colors && noteFor <= 0 && !current() && !picked && !online()) { seen.colors = 1; tell('Roads show what uses them: blue-gray supplies buildings, gold goes to projects, dark is a shared main road. You can turn this off in the pause menu.', 11); }
     if (worst && worst.count > 2 && !seen[full = worst.why === 'gate' && s.packed(s.buildings[worst.cell]) ? 'yard' : worst.why] && noteFor <= 0 && !current() && !picked) { seen[full] = 1; tell(reason(worst), 10); }
     info();
   }
@@ -873,6 +933,7 @@
     // Nothing can get to what is being built until a road does, so show where it is.
     if (!at && state === 'playing' && !plain && !stroke && !s.ways(s.site)) at = [middle(s.site)];
     D.frame(target, s, {
+      tint: plain ? null : tints(),
       view: view, clock: clock, rail: TEAM ? TEAM.rail(s) : 0, still: still.matches, trucks: list, puffs: plain ? [] : puffs, pops: pops, picked: picked, built: parts, lock: !plain, horizon: horizon(), high: plain ? 108 : peaks(),
       jams: plain || state === 'menu' ? [] : jams,
       crews: plain || state === 'menu' ? [] : crews(),
@@ -898,10 +959,27 @@
         if (stroke && stroke.cells.length && stroke.tool !== 'remove') {
           rounded(c, stroke.cells); c.strokeStyle = INK; c.lineWidth = 0.7; c.stroke();
           rounded(c, stroke.cells); c.strokeStyle = stroke.tool === 'road' ? CREAM : '#E0A23A'; c.lineWidth = 0.54; c.stroke();
+          if (stroke.tool !== 'oneway') {
+            var does = s.plan(stroke.cells, stroke.tool === 'overpass');
+            does.joins.forEach(function (n) { var p = middle(n); [[INK, 0.42], [CREAM, 0.33], ['#A9672F', 0.18]].forEach(function (r) { c.beginPath(); c.arc(p[0], p[1], r[1], 0, 7); c.fillStyle = r[0]; c.fill(); }); });
+            does.overs.forEach(function (n) { // Two rails: it goes over here.
+              var p = middle(n), i = stroke.cells.indexOf(n), flat = s.heading(stroke.cells[i - 1], n) % 2 === 0;
+              c.strokeStyle = INK; c.lineWidth = 0.14; c.beginPath();
+              [-0.4, 0.4].forEach(function (w) { c.moveTo(p[0] + (flat ? -0.5 : w), p[1] + (flat ? w : -0.5)); c.lineTo(p[0] + (flat ? 0.5 : w), p[1] + (flat ? w : 0.5)); }); c.stroke();
+            });
+          }
         }
       },
       above: plain ? null : function (c) {
-        if (stroke && stroke.tool === 'remove') stroke.cells.forEach(function (n) { if (s.isRoad(n)) fill(c, n, 'rgba(163,53,42,.55)'); });
+        if (stroke && stroke.tool === 'remove') s.rubbed(stroke.cells).forEach(function (r) { // Only what will go.
+          if (!r.arms) { fill(c, r.c, 'rgba(163,53,42,.55)'); return; }
+          var m = middle(r.c);
+          r.arms.forEach(function (d) {
+            var x = SIM.DX[d], y = SIM.DY[d]; c.beginPath();
+            [[0.2, -0.45], [0.5, -0.45], [0.5, 0.45], [0.2, 0.45]].forEach(function (k) { var q = D.project(m[0] + x * k[0] - y * k[1], m[1] + y * k[0] + x * k[1]); c.lineTo(q[0], q[1]); });
+            c.closePath(); c.fillStyle = 'rgba(163,53,42,.75)'; c.fill();
+          });
+        });
         if (hover >= 0 && state === 'playing' && (keys || !stroke)) { fill(c, hover, 'rgba(251,246,234,.22)'); c.strokeStyle = tool === 'remove' ? RED : INK; c.lineWidth = 2; c.stroke(); }
         if (aim && state === 'playing' && !inBox()) { var q = D.project(aim[0], aim[1]), z = Math.max(1, 0.8 / view.k); c.fillStyle = CREAM; c.strokeStyle = tool === 'remove' ? RED : INK; c.lineWidth = 3 * z; c.beginPath(); c.arc(q[0], q[1], (grip >= 0 ? 6 : 8) * z, 0, 7); c.fill(); c.stroke(); }
         if (stroke && stroke.cells.length > 1 && stroke.tool !== 'remove') { fill(c, stroke.cells[stroke.cells.length - 1], 'rgba(251,246,234,.35)'); c.strokeStyle = INK; c.lineWidth = 2.5; c.stroke(); }
@@ -1111,6 +1189,7 @@
     else if (e.key === '-') trucks(-1);
     else if (e.code === 'KeyZ' || e.code === 'KeyU') takeBack();
     else if (e.code === 'KeyF') faster();
+    else if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey) recolor();
   });
 
   function faster() { if (online()) { TEAM.faster(); return; } speed = speed % 3 + 1; $('fast').textContent = speed + '×'; $('fast').classList.toggle('on', speed > 1); }

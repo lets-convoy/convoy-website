@@ -11,6 +11,12 @@ window.SUPPLY_DRAW = (function () {
   };
   var SKYLINE = [0, 0.35, 150, 1, 215, 0.72, 262, 0.86, 430, 0.1, 520, 0.5, 580, 0.36, 700, 0.8, 760, 0.6];
   var R = 0.56, UP = 36, INK = '#22333F', CREAM = '#FBF6EA', RED = '#A3352A', RUST = '#A9672F', GOLD = '#E0A23A';
+  // Roads by what uses them: 1 supplies buildings, 2 goes to projects, and 3 is a main road, which does both or is shared by several hauls.
+  var USES = [null, { road: '#8FA3AB', edge: '#66808C', mark: INK, arrow: INK }, { road: GOLD, edge: RUST, mark: '#7E4A26', arrow: INK }, { road: '#3C5361', edge: INK, mark: CREAM, arrow: CREAM }];
+  var tint = null;
+  function use(c, d) { return tint ? tint.at[c * 4 + d] : 0; }
+  function used(c) { return use(c, 0) | use(c, 1) | use(c, 2) | use(c, 3); }
+  function hue(n, what) { return n ? USES[n][what] : what === 'arrow' ? INK : look[what]; }
   var ctx, look = LOOKS.ophir, pass = 0, time = 0, sharp = 1, sprites = {}, lands = [];
 
   function hash(n) { return Math.abs(Math.sin(n * 12.9898 + 4.1) * 43758.5453) % 1; }
@@ -773,7 +779,7 @@ window.SUPPLY_DRAW = (function () {
   function shape4(s, i) { var p = plot(s, i); return { x0: (p[0] - p[3]) * 32 - 4, x1: (p[2] - p[1]) * 32 + 4, y0: (p[0] + p[1]) * 32 * R - 4, y1: (p[2] + p[3]) * 32 * R + 36 }; }
   // Draws the open tiles that are in sight, back to front, repainting any whose roads or neighbors changed.
   function grounds(s, seen) {
-    var rev = s.region.id + s.rev + '/' + sharp, all = [];
+    var rev = s.region.id + s.rev + '/' + sharp + '/' + (tint ? tint.rev : ''), all = [];
     s.region.tiles.forEach(function (t, i) { if (i <= s.tile() && !t.part) all.push(i); });
     all.sort(function (a, b) { var p = s.region.tiles[a].at, q = s.region.tiles[b].at; return p[0] + p[1] - q[0] - q[1]; }).forEach(function (i) {
       var b = shape4(s, i), l = lands[i];
@@ -783,7 +789,7 @@ window.SUPPLY_DRAW = (function () {
       if (l.rev !== rev || !l.key) { // Kept for each one, as some are out of sight when things change.
         l.rev = rev;
         var p = plot(s, i), key = s.region.id + s.tile() + '/' + sharp + '/' + s.W + '/' + Object.keys(s.gravel).join() + '/' + s.own.map(function (o) { return o.id + (o.done ? 'd' : ''); }).join();
-        for (var y = p[1] - 1; y <= p[3]; y++) if (y >= 0 && y < s.H) key += s.links.slice((y * s.W + Math.max(0, p[0] - 1)) * 4, (y * s.W + Math.min(s.W, p[2] + 1)) * 4).join('');
+        for (var y = p[1] - 1; y <= p[3]; y++) if (y >= 0 && y < s.H) key += s.links.slice((y * s.W + Math.max(0, p[0] - 1)) * 4, (y * s.W + Math.min(s.W, p[2] + 1)) * 4).join('') + (tint ? [].slice.call(tint.at, (y * s.W + Math.max(0, p[0] - 1)) * 4, (y * s.W + Math.min(s.W, p[2] + 1)) * 4).join('') : '');
         if (key !== l.key) { l.key = key; ground(s, i, l.canvas, b); }
       }
       ctx.drawImage(l.canvas, b.x0, b.y0, l.canvas.width / fine(), l.canvas.height / fine());
@@ -854,17 +860,19 @@ window.SUPPLY_DRAW = (function () {
       }
       // Roads: the edge, the surface, then the line down the middle or the arrows.
       ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
-      [[look.edge, 0.94], [look.road, 0.84]].forEach(function (l) {
-        ctx.strokeStyle = ctx.fillStyle = l[0]; ctx.lineWidth = l[1];
+      [['edge', 0.94], ['road', 0.84]].forEach(function (l) {
+        ctx.lineWidth = l[1];
         for (n = 0; n < cells.length; n++) if ((c = cells[n]) >= 0 && s.ways(c) && !s.decks[c]) {
           var x = c % N + 0.5, y = ((c / N) | 0) + 0.5;
-          if (!s.open(c)) { // Up to a building's door.
-            ctx.beginPath(); for (var d = 0; d < 4; d++) if (s.link(c, d)) { ctx.moveTo(x, y); ctx.lineTo(x + DX[d] / 2, y + DY[d] / 2); } ctx.stroke(); continue;
+          var d, arms = [0, 1, 2, 3].filter(function (d) { return s.link(c, d); });
+          if (s.open(c) && arms.length === 2) { ctx.strokeStyle = hue(used(c), l[0]); ctx.beginPath(); lane(s, c, ctx); ctx.stroke(); }
+          else { // Each arm of a junction in its own color, the main road last. Also up to a building's door.
+            arms.sort(function (a, b) { return use(c, a) - use(c, b); }).forEach(function (d) { ctx.strokeStyle = hue(use(c, d), l[0]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + DX[d] / 2, y + DY[d] / 2); ctx.stroke(); });
+            if (!s.open(c)) continue;
+            ctx.fillStyle = hue(use(c, arms[arms.length - 1]), l[0]); ctx.beginPath(); ctx.arc(x, y, l[1] / 2, 0, 7); ctx.fill();
           }
-          ctx.beginPath(); lane(s, c, ctx); ctx.stroke();
-          if (s.ways(c) !== 2) { ctx.beginPath(); ctx.arc(x, y, l[1] / 2, 0, 7); ctx.fill(); }
           // Over the joins, which otherwise show as hairlines.
-          for (d = 0; d < 4; d++) if (s.link(c, d)) ctx.fillRect(x + DX[d] / 2 - (d % 2 ? l[1] / 2 : 0.03), y + DY[d] / 2 - (d % 2 ? 0.03 : l[1] / 2), d % 2 ? l[1] : 0.06, d % 2 ? 0.06 : l[1]);
+          for (d = 0; d < 4; d++) if (s.link(c, d)) ctx.fillStyle = hue(use(c, d), l[0]), ctx.fillRect(x + DX[d] / 2 - (d % 2 ? l[1] / 2 : 0.03), y + DY[d] / 2 - (d % 2 ? 0.03 : l[1] / 2), d % 2 ? l[1] : 0.06, d % 2 ? 0.06 : l[1]);
         }
       });
       // Mud over the road, with ruts in it, or gravel.
@@ -876,11 +884,11 @@ window.SUPPLY_DRAW = (function () {
       }
       for (n = 0; n < cells.length; n++) if ((c = cells[n]) >= 0 && s.isRoad(c) && !s.decks[c]) {
         var x = c % N + 0.5, y = ((c / N) | 0) + 0.5, one = [0, 1, 2, 3].filter(function (d) { return s.oneway(c, d); });
-        ctx.strokeStyle = look.mark;
+        ctx.strokeStyle = hue(used(c), 'mark');
         if (!one.length && s.ways(c) === 2) { ctx.lineWidth = 0.05; ctx.setLineDash([0.17, 0.165]); ctx.lineDashOffset = -0.08; ctx.beginPath(); lane(s, c, ctx); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0; }
-        ctx.fillStyle = INK;
         one.forEach(function (d) { // Arrows across each border, drawn from the side the traffic leaves.
           if (s.link(c, d) !== 1) return;
+          ctx.fillStyle = hue(use(c, d), 'arrow');
           [-0.21, 0.21].forEach(function (off) { ctx.save(); ctx.translate(x + DX[d] * 0.42, y + DY[d] * 0.42); ctx.rotate(d * Math.PI / 2); ctx.beginPath(); ctx.moveTo(-0.13, off - 0.13); ctx.lineTo(0.13, off); ctx.lineTo(-0.13, off + 0.13); ctx.lineTo(-0.05, off); ctx.fill(); ctx.restore(); });
         });
       }
@@ -891,21 +899,21 @@ window.SUPPLY_DRAW = (function () {
   // A hump-backed bridge, where one road goes over another.
   function hump(f) { return 0.46 * Math.min(1, Math.max(0, (0.5 - Math.abs(f)) / 0.3)); }
   function overpass(s, c) {
-    var alongX = s.over[c] === 1;
+    var alongX = s.over[c] === 1, on = use(c, alongX ? 0 : 1) | use(c, alongX ? 2 : 3), road = hue(on, 'road');
     function p(f, w, h) { return alongX ? project(f, w, h) : project(w, f, h); }
     var a = [], b = [], n;
     for (n = 0; n <= 12; n++) { var f = n / 12 - 0.5; a.push(p(f, -0.45, hump(f))); b.push(p(f, 0.45, hump(f))); }
-    sprite('over' + alongX, 40, 40, 30, function () {
+    sprite('over' + alongX + on, 40, 40, 30, function () {
       outlined(function () {
-        poly(look.road, a.concat(b.slice().reverse()));
+        poly(road, a.concat(b.slice().reverse()));
         // The near side, with an arch for the road below.
         var side = b.slice(), arch = [];
         for (n = 0; n <= 8; n++) { var g = 0.3 - n / 8 * 0.6; arch.push(p(g, 0.45, Math.sqrt(Math.max(0, 1 - g * g / 0.09)) * 0.32)); }
         poly('#8FA3AB', side.concat([p(0.5, 0.45, 0), p(0.3, 0.45, 0)], arch, [p(-0.3, 0.45, 0), p(-0.5, 0.45, 0)]));
       }, 1.2);
-      poly(look.road, a.concat(b.slice().reverse()));
+      poly(road, a.concat(b.slice().reverse()));
       var mid = []; for (n = 2; n <= 10; n++) { f = n / 12 - 0.5; var q = p(f, 0, hump(f)); mid.push(q[0], q[1]); }
-      ctx.setLineDash([5, 5]); ctx.lineCap = 'butt'; ctx.strokeStyle = look.mark; ctx.lineWidth = 1.6; ctx.beginPath(); for (n = 0; n < mid.length; n += 2) ctx.lineTo(mid[n], mid[n + 1]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.setLineDash([5, 5]); ctx.lineCap = 'butt'; ctx.strokeStyle = hue(on, 'mark'); ctx.lineWidth = 1.6; ctx.beginPath(); for (n = 0; n < mid.length; n += 2) ctx.lineTo(mid[n], mid[n + 1]); ctx.stroke(); ctx.setLineDash([]);
     });
   }
 
@@ -938,7 +946,7 @@ window.SUPPLY_DRAW = (function () {
   function fresh() { sprites = {}; lands.forEach(function (l) { if (l) l.key = ''; }); }
   function frame(context, s, o) {
     var v = o.view, S = v.k * v.dpr, items = [], c, N = s.W, sign = Math.max(1, 1 / v.k);
-    ctx = context; wear(s.region.look); time = o.clock;
+    ctx = context; wear(s.region.look); time = o.clock; tint = o.tint || null;
     var left = -v.x / v.k, top = -v.y / v.k, right = left + context.canvas.width / S, bottom = top + context.canvas.height / S;
     function seen(x0, y0, x1, y1) { return x1 > left && x0 < right && y1 > top && y0 < bottom; }
     function near(p, m) { return seen(p[0] - m, p[1] - m, p[0] + m, p[1] + m); }

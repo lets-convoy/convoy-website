@@ -11,3 +11,11 @@
 .brief .actions { box-shadow: 0 0.8rem 0 var(--sky); }
 @media (max-width: 340px) and (orientation: portrait) { #gifts svg, #gifts canvas, .brief #note, #news > .pips, #news .far { display: none; } }
 @media (max-height: 360px) and (orientation: landscape) { #gifts svg, #gifts canvas, #news .far { display: none; } }
+/* The pause menu's key to the road colors. */
+#colors { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; margin-top: 0.7rem; }
+#colors[hidden], #colors p[hidden] { display: none; }
+#colors button { min-height: 44px; padding: 0.4rem 1.1rem; font-size: 1rem; }
+#colors p { order: -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 1rem; margin: 0; font-size: 1rem; line-height: 1.2; }
+#colors span { display: inline-flex; align-items: center; gap: 0.4rem; }
+#colors i { width: 1.6rem; height: 0.8rem; border-radius: 4px; border: 2px solid var(--night); }
+#colors .supply { background: #8FA3AB; } #colors .project { background: #E0A23A; } #colors .main { background: #3C5361; } #colors .idle { background: #CDBB9E; }

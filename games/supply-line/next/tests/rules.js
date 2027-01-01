@@ -195,4 +195,26 @@ s.takeTruck(full1, to1, g1); ok(s.takesMore(full1) === 1 && !s.crowded(g1) && s.
 s.got.yard = 1; ok(s.addTruck(full1, to1, g1) && !s.addTruck(full1, to1, g1), 'bigger yards take one more'); ok(SIM.load(s.save()).trucks.filter(function (t) { return t.from === full1; }).length === 7, 'and they are all there after loading');
 var early = new SIM.Sim(DATA.REGIONS[1], 3); while (early.tile() < 5) finish(early); var had1 = early.fleet(); early = JSON.parse(early.save()); delete early.bays; var later1 = SIM.load(JSON.stringify(early)); ok(later1.fleet() > had1 && SIM.load(later1.save()).fleet() === later1.fleet(), 'the ones it was given before stay, once (' + (later1.fleet() - had1) + ')');
 ok(new SIM.Sim(DATA.REGIONS[0], 1).bays() === Infinity, 'the other maps have no limit');
+
+// Seeing where roads will join, clearing one road and not the one it meets, and what the game says about a junction.
+function bare() { var s = world(); s.ground = new Array(s.size + 1).join('.'); s.zone = s.zone.map(function () { return 0; }); s.spans = []; s.links.fill(0); return s; }
+function row(s, text) { return B.road(s, text); }
+function cellsOf(s, x0, y0, x1, y1) { var out = [], x = x0, y = y0; out.push(at(s, x, y)); while (x !== x1 || y !== y1) { x += Math.sign(x1 - x); if (x === x1 && out[out.length - 1] === at(s, x, y)) y += Math.sign(y1 - y); out.push(at(s, x, y)); } return out; }
+s = bare(); row(s, '2,5 9,5');
+var cross = cellsOf(s, 5, 2, 5, 8), tee = cellsOf(s, 7, 2, 7, 5), p1 = s.plan(cross, false), p2 = s.plan(cross, true);
+ok(p1.joins.join() === '' + at(s, 5, 5) && !p1.overs.length, 'a road drawn across another shows where they join'); ok(p2.overs.join() === '' + at(s, 5, 5) && !p2.joins.length, 'and with Overpass, where it goes over');
+ok(s.plan(tee, true).joins.join() === '' + at(s, 7, 5), 'one that ends at a road joins it, even with Overpass'); ok(!s.plan(cellsOf(s, 2, 5, 9, 5)).joins.length && !s.plan(cellsOf(s, 9, 5, 11, 5)).joins.length, 'following a road or making it longer joins nothing');
+s.pour(cross, true); ok(s.over[at(s, 5, 5)] && !s.plan(cross, true).joins.length, 'and it comes out as shown');
+s = bare(); row(s, '2,5 9,5'); s.pour(cross); s.pour(tee); var main = function () { for (var x = 3; x < 9; x++) if (!s.link(at(s, x, 5), 0) || !s.link(at(s, x, 5), 2)) return false; return true; }, whole = s.design();
+s.rub(tee); ok(main() && !s.ways(at(s, 7, 4)) && !s.junction(at(s, 7, 5)), 'clearing a side road up to the main one leaves the main one');
+var undone = s.rub(cross); ok(main() && !s.ways(at(s, 5, 4)) && !s.ways(at(s, 5, 6)) && !s.junction(at(s, 5, 5)), 'and clearing one across it leaves it too'); s.restore(undone); ok(s.junction(at(s, 5, 5)), 'undo brings the crossing back');
+s.restore(whole); s.rub(cellsOf(s, 3, 5, 8, 5)); ok(!s.ways(at(s, 4, 5)) && s.link(at(s, 5, 5), 1) && s.link(at(s, 5, 5), 3) && s.ways(at(s, 7, 5)) === 0, 'the other way round, the main road goes and the one across it stays');
+s = bare(); row(s, '2,5 9,5'); row(s, '2,6 9,6'); s.pour([at(s, 5, 5), at(s, 5, 6)]); ok(s.junction(at(s, 5, 5)), 'two roads side by side can be joined'); s.rub([at(s, 5, 5), at(s, 5, 6)]); ok(s.ways(at(s, 5, 5)) === 2 && s.ways(at(s, 5, 6)) === 2 && !s.link(at(s, 5, 5), 1), 'and parted again without losing either');
+s = bare(); row(s, '2,5 9,5'); ok(!s.trace(at(s, 2, 6), at(s, 7, 8)).some(function (c) { return s.isRoad(c); }), 'a quick drag next to a road keeps off it'); ok(s.trace(at(s, 5, 3), at(s, 5, 8)).length === 5, 'and one across it goes straight over');
+function haulers(s, list) { list.forEach(function (l) { var from = at(s, l[0], l[1]), to = at(s, l[2], l[3]); [[from, 'F', 'logging'], [to, 'P', 'sawmill']].forEach(function (b) { s.ground = s.ground.slice(0, b[0]) + b[1] + s.ground.slice(b[0] + 1); s.put(b[2], b[0]); }); }); return function () { s.mend(); list.forEach(function (l) { for (var i = 0; i < 4; i++) s.addTruck(at(s, l[0], l[1]), at(s, l[2], l[3]), 'timber'); }); }; }
+function why(s, x, y) { return (s.knot(at(s, x, y)) || {}).why; }
+s = bare(); var go = haulers(s, [[1, 5, 10, 5], [5, 1, 5, 9]]); row(s, '1,5 10,5'); row(s, '5,1 5,9'); go(); ok(why(s, 5, 5) === 'straight', 'two hauls straight across each other could use an overpass');
+s = bare(); go = haulers(s, [[1, 5, 10, 5], [5, 1, 7, 9]]); row(s, '1,5 10,5'); row(s, '5,1 5,5'); row(s, '7,5 7,9'); go(); ok(why(s, 5, 5) === 'offset' && why(s, 7, 5) === 'offset', 'side roads on opposite sides should line up');
+s = bare(); go = haulers(s, [[1, 5, 10, 5], [5, 1, 10, 5]].slice(0, 1).concat([[5, 1, 9, 9]])); row(s, '1,5 10,5'); row(s, '5,1 5,5'); row(s, '9,9 1,9 1,5'); go(); ok(!why(s, 5, 5), 'an ordinary side road is left alone');
+s = bare(); go = haulers(s, [[1, 5, 10, 5], [5, 1, 5, 9]]); row(s, '1,5 5,5 5,1'); row(s, '6,5 10,5'); row(s, '5,5 6,5 6,6 5,6 5,5'); row(s, '6,6 6,9 5,9'); row(s, '5,6 1,6 1,5'); ok(!why(s, 5, 5), 'a two-way block is no roundabout'); s.direct([at(s, 5, 5), at(s, 6, 5), at(s, 6, 6), at(s, 5, 6), at(s, 5, 5)]); go(); ok(why(s, 5, 5) === 'tight', 'a one-way loop around nothing is too small');
 console.log(bad ? 'FAIL ' + bad : 'all fine'); process.exitCode = bad ? 1 : 0;

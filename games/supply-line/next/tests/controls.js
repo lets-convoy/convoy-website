@@ -27,6 +27,7 @@ var chromium = require('playwright').chromium, path = require('path'), out = pro
   await keys('Space s'); await keys('Escape'); ok(await state() === 'playing', 'then cancels a road being drawn');
   await keys('Escape'); ok(await state() === 'paused', 'then pauses'); await keys('Escape'); ok(await state() === 'paused', 'and never leaves'); await keys('p');
   await keys('z'); ok(await look(function () { var s = SUPPLY_GAME.sim(); return !s.options(C(1, 10))[0].road; }), 'Z takes the road back');
+  await keys('c'); ok(await look(function () { return localStorage.getItem('supply-line-next-colors'); }) === 'off', 'C turns the road colors off'); await keys('c');
   await keys('m'); ok(await p.getAttribute('#mute', 'aria-pressed') === 'true', 'M mutes'); await keys('f f'); ok(await p.textContent('#fast') === '3×', 'F speeds up');
   // The tools, with the mouse.
   await look(function () { SUPPLY_GAME.sim().stage = 3; SUPPLY_GAME.sim().events.push({ type: 'stage' }); }); await p.waitForTimeout(400);
@@ -39,6 +40,11 @@ var chromium = require('playwright').chromium, path = require('path'), out = pro
   await drag('overpass', [[4, 11], [4, 8]]); ok(await look(function () { var s = SUPPLY_GAME.sim(); return s.over[C(4, 9)]; }), 'drawing with Overpass goes over');
   if (out) await p.screenshot({ path: path.join(out, 'tools.png') });
   await drag('remove', [[3, 9], [5, 9]]); ok(await look(function () { var s = SUPPLY_GAME.sim(); return !s.ways(C(5, 9)) && !s.over[C(4, 9)]; }), 'dragging with Remove clears a road');
+  // Clearing a side road with the mouse leaves the road it meets, and the box of a crossroads can make it an overpass.
+  await p.click('#undo'); await p.waitForTimeout(60); await drag('remove', [[4, 11], [4, 9]]); ok(await look(function () { var s = SUPPLY_GAME.sim(); return !s.ways(C(4, 10)) && s.link(C(4, 9), 0) && s.link(C(4, 9), 2); }), 'clearing a side road leaves the main one');
+  await p.click('#undo'); await p.waitForTimeout(60); await click('look', 4, 9); await p.click('#rows button:has-text("crossroads")'); ok(await look(function () { var s = SUPPLY_GAME.sim(); return s.junction(C(4, 9)); }), 'an overpass can go back to a crossroads from its box');
+  await p.click('#rows button:has-text("overpass")'); ok(await look(function () { var s = SUPPLY_GAME.sim(); return s.over[C(4, 9)]; }), 'and the other way');
+  await keys('Escape'); await drag('remove', [[3, 9], [5, 9]]);
   await p.click('#undo'); await p.waitForTimeout(60); ok(await look(function () { var s = SUPPLY_GAME.sim(); return s.ways(C(5, 9)) && s.over[C(4, 9)]; }), 'Undo brings back the road and its overpass');
   // Sliding back along a road shortens it.
   await p.click('#tool-road'); var q = await at(8, 4); await p.mouse.move(q[0], q[1]); await p.mouse.down(); q = await at(3, 4); await p.mouse.move(q[0], q[1], { steps: 10 }); q = await at(7, 4); await p.mouse.move(q[0], q[1], { steps: 10 }); await p.mouse.up();
