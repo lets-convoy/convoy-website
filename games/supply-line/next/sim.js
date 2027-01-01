@@ -30,6 +30,11 @@
   // MORE, and each one missed makes it less. TERM: seconds to bring it. One met early
   // rests until its time is up, so trucks and overpasses don't pour in. EXTRA: orders met for each extra overpass.
   var TOWNS = 5, FIRST = 20, MORE = 5, LEAST = 10, MOST = 60, TERM = 300, EXTRA = 3, THANKS = 1, AHEAD = 10;
+  // Some steps are about keeping up, not piling up: everything is used a little at a time, so many times over (steady).
+  // When something runs out it waits, and nothing is lost. There is only room for STORE beats' worth, so it can't all be brought first.
+  var BEAT = LAND.BEAT, STORE = 5;
+  // What can be picked after each project, and how often. Some are for one kind of workshop (make).
+  var GIFTS = { trucks: { most: 99, n: 4 }, over: { most: 99, n: 3 }, speed: { most: 4, n: 0.05 }, load: { most: 3, n: 0.15 }, yard: { most: 3, n: 1 }, make: { most: 2, n: 0.25 } };
   var MARK = { F: 'timber', R: 'stone', O: 'ore', S: 'sand', C: 'clay', W: 'wheat' };
   var WALLS = { bridge: '~', pass: '^' }; // What a project that leads somewhere gets across.
   // What a bridge of your own takes, how much more each one costs than the last, and the most water it can cross.
@@ -48,11 +53,18 @@
   // kept: how many tiles were open in a game from before some land lacked things. Those keep all they had.
   // old: the same, for tiles that have become something else since. uncut: the same, for tiles that have only been
   // touched up (a longer river, or other amounts), which a game in progress mustn't see change.
-  function Sim(region, seed, extra, kept, old, uncut) {
+  // lean: a game from before there was more than one project on the region's own tiles.
+  function Sim(region, seed, extra, kept, old, uncut, lean) {
     var s = this;
     // Its own copy of the region, because the land grows.
     s.region = Object.create(region); s.old = old || 0; s.uncut = uncut || 0;
-    s.region.tiles = region.tiles.map(function (t, i) { return s.fit(t.anew && i >= s.old ? Object.assign({}, t, t.anew) : t, i); }); s.region.stages = [];
+    s.region.tiles = []; s.region.stages = [];
+    region.tiles.forEach(function (t, i) {
+      s.region.tiles.push(s.fit(t.anew && i >= s.old ? Object.assign({}, t, t.anew) : t, i));
+      if (!lean) (t.also || []).forEach(function (a) { s.region.tiles.push(Object.assign({ at: t.at }, a, { stages: a.stages.map(function (g) { return Object.assign({}, g); }) })); });
+    });
+    s.base = s.region.tiles.length; s.plain = lean ? s.base : 0; // base: the region's own projects. plain: how many are from before finished places had to be kept supplied.
+    s.due = 0; s.taken = 0; s.got = {}; // Rewards to pick, how many were picked, and which.
     s.region.tiles.forEach(function (t, i) { t.stages.forEach(function (g) { g.tile = i; s.region.stages.push(g); }); });
     s.seed = seed || 1; s.kept = kept || 0; s.rev = 0; // rev goes up when there is something new to draw on the ground.
     s.over = {};       // Tiles where one road goes over another: 1 if the road along x is on top, 2 for y.
@@ -80,7 +92,7 @@
   P.siteOf = function (c) { return this.sites.indexOf(c); };
   P.annex = function (t) {
     var s = this, i = s.region.tiles.length;
-    t = s.fit(t, i);
+    t = s.fit(t, i); t = Object.assign({}, t, { stages: t.stages.map(function (g) { return Object.assign({}, g); }) }); // Its own copy: the land before it lists this one too.
     s.region.tiles.push(t);
     t.stages.forEach(function (g) { g.tile = i; s.region.stages.push(g); });
   };
@@ -163,12 +175,14 @@
   };
   // Before the fifth project: a few orders, each for more trucks.
   P.asks = function (b) { return b.order && b.cell !== this.site && b.order.done < ORDERS.length && this.fleet() < LAND.LIMIT + 10 ? { good: b.order.good, need: ORDERS[b.order.done], have: b.stock[b.order.good], trucks: REWARD } : null; };
+  // Whether a project ends with being kept supplied. Those go on ordering. In older games everything does.
+  P.steady = function (i) { return i < this.plain || this.region.tiles[i].stages.some(function (g) { return g.steady; }); };
   P.busyNow = function () { return this.tile() >= BUSY; };
   // The newest finished places order, over and over. When one more is finished, the oldest has all it needs.
   P.towns = function () {
     var s = this, now = s.tile(), list = [], used = {};
     if (!s.busyNow()) return;
-    for (var i = 0; i < now; i++) { var b = s.buildings[s.sites[i]]; if (b && b.kind === 'site') list.push({ i: i, b: b }); }
+    for (var i = 0; i < now; i++) { var b = s.buildings[s.sites[i]]; if (b && b.kind === 'site' && (s.steady(i) || b.order && b.order.due)) list.push({ i: i, b: b }); }
     var on = list.slice(-Math.min(TOWNS, now - 2));
     list.forEach(function (o) { if (on.indexOf(o) < 0 && o.b.order && !o.b.order.over) { o.b.order.kept = s.thanks(o.b.order); o.b.order.over = true; s.loose(); } });
     on.forEach(function (o) { if (o.b.order && o.b.order.due) used[o.b.order.good] = (used[o.b.order.good] || 0) + 1; });
@@ -176,7 +190,8 @@
       var was = o.b.order;
       if (was && (was.due || was.over)) return;
       // Something that went into it, so there are roads for it already. The good the fewest others want.
-      var goods = Object.keys(s.region.tiles[o.i].stages.reduce(function (n, g) { Object.keys(g.needs).forEach(function (k) { n[k] = 1; }); return n; }, {}));
+      var all = s.region.tiles[o.i].stages, keep = all.filter(function (g) { return g.steady; });
+      var goods = Object.keys((keep.length ? keep : all).reduce(function (n, g) { Object.keys(g.needs).forEach(function (k) { n[k] = 1; }); return n; }, {}));
       var good = was ? was.good : goods.reduce(function (a, g) { return (used[g] || 0) < (used[a] || 0) ? g : a; });
       used[good] = (used[good] || 0) + 1;
       o.b.order = { good: good, done: was ? was.done : 0, kept: was ? s.thanks(was) : 0, need: FIRST, due: s.time + TERM };
@@ -213,7 +228,8 @@
     if (go) idle.forEach(function (t) { if (t.cargo) s.scrapped[t.cargo]++; s.drop(t); });
     return idle.length;
   };
-  P.packed = function (b) { return this.busyNow() && (b.wait || 0) >= YARD; }; // No room in the yard for a truck with nothing to do.
+  P.packed = function (b) { return this.busyNow() && (b.wait || 0) >= this.yard(); };
+  P.yard = function () { return YARD + this.gift('yard'); }; // No room in the yard for a truck with nothing to do.
   P.perk = function (c, k) { var p = this.perks[this.zone[c]], n = p ? p[k] : 1; return k === 'speed' && this.grand ? Math.max(n, 1.2) : n; }; // The grand project speeds up every truck.
   // The score: how many people live here. Every load that went into a finished project or order brings some, more for goods
   // that take more work. It is counted afresh from what is built, so it never goes down.
@@ -521,7 +537,10 @@
     return before;
   };
 
-  P.overs = function () { return this.region.overpasses * (this.tile() + 1) + Math.floor(this.met / EXTRA); };
+  P.overs = function () {
+    var s = this, now = s.tile(), lands = s.region.tiles.filter(function (t, i) { return i <= now && (!t.part || i < s.plain); }).length;
+    return s.region.overpasses * lands + Math.floor(s.met / EXTRA) + s.gift('over');
+  };
   P.spare = function () { return this.overs() - Object.keys(this.over).length; };
   P.canOver = function (c) { return this.open(c) && this.ways(c) === 4; };
   P.overpass = function (c) {
@@ -817,7 +836,7 @@
   P.drive = function (t) {
     if (!t.q.length) { t.v = 0; return; }
     var s = this, a = s.place(t.cur), to = t.q[0], b = s.place(to), dx = b[0] - a[0], dy = b[1] - a[1], length = Math.sqrt(dx * dx + dy * dy); // Not hypot, which can differ in the last digit from one browser to another.
-    var top = SPEED * (t.cargo ? LOADED : 1) * (t.sq && !(t.clear >= 2 && !s.junction(to.c)) ? SQUEEZE : to.gate ? 1 : s.junction(to.c) ? CROSSING * s.perk(to.c, 'cross') : s.fast(to.c) ? FLOWING : 1) * (to.gate ? 1 : (s.mud(to.c) ? MIRE : 1) * s.perk(to.c, 'speed'));
+    var top = SPEED * (1 + s.gift('speed')) * (t.cargo ? LOADED : 1) * (t.sq && !(t.clear >= 2 && !s.junction(to.c)) ? SQUEEZE : to.gate ? 1 : s.junction(to.c) ? CROSSING * s.perk(to.c, 'cross') : s.fast(to.c) ? FLOWING : 1) * (to.gate ? 1 : (s.mud(to.c) ? MIRE : 1) * s.perk(to.c, 'speed'));
     if (t.q.length === 1 && t.since >= 0) top = Math.min(top, SPEED * (0.25 + (1 - t.p) * 0.9)); // Nowhere to go next: slow down.
     t.v = t.v < top ? Math.min(top, t.v + 3.6 * STEP) : Math.max(top, t.v - 9 * STEP);
     t.p += t.v * STEP / length;
@@ -826,7 +845,7 @@
     var from = t.cur.c;
     t.cur = t.q.shift(); t.p = t.q.length ? Math.min(0.9, (t.p - 1)) : 0;
     if (t.sq) s.unsqueeze(t, from);
-    if (t.cur.gate) { t.gate = GATE; t.at = t.cur.c; t.v = 0; t.since = -1; t.why = ''; }
+    if (t.cur.gate) { t.gate = GATE / (1 + s.gift('load')); t.at = t.cur.c; t.v = 0; t.since = -1; t.why = ''; }
   };
 
   // Squeezing lasts until a truck stops off a junction with nothing claimed. One that never has to stop, as on a
@@ -875,7 +894,16 @@
     if (b.cell !== this.site) { var w = this.wants(b); return w && w.good === good ? w.need + (w.left === undefined ? 0 : AHEAD) - w.have : 1; }
     // The site takes what this stage needs, and a little ahead if a later one needs it too.
     var tile = this.tile(), later = this.region.stages.slice(this.stage + 1).some(function (g) { return g.tile === tile && g.needs[good]; });
-    return (this.stageNow().needs[good] || 0) + (later ? 10 : 0) - b.stock[good];
+    var g = this.stageNow(), need = g.needs[good] || 0;
+    if (g.steady && need) return Math.min((g.steady - (b.fed || 0)) * need / g.steady, STORE * need / g.steady) - b.stock[good];
+    return need + (later ? 10 : 0) - b.stock[good];
+  };
+  // How much of what this step takes has come, counting what is used already.
+  P.came = function (good) { var g = this.stageNow(), b = this.buildings[this.site]; return Math.min(g.needs[good], b.stock[good] + (g.steady ? (b.fed || 0) * g.needs[good] / g.steady : 0)); };
+  // What a place that must be kept supplied has run out of, if it has.
+  P.out = function () {
+    var g = this.stageNow(), b = this.buildings[this.site];
+    return g.steady && !(b.beat > 0) && Object.keys(g.needs).filter(function (k) { return b.stock[k] < g.needs[k] / g.steady; })[0] || '';
   };
   // working, or what stops it: empty (with what's missing), full, or idle.
   P.status = function (b) {
@@ -906,16 +934,22 @@
         s.loose();
         return;
       }
-      var needs = s.stageNow().needs;
-      if (!Object.keys(needs).every(function (g) { return b.stock[g] >= needs[g]; })) return;
-      Object.keys(needs).forEach(function (g) { b.stock[g] -= needs[g]; s.used[g] += needs[g]; });
+      var step = s.stageNow(), needs = step.needs, once = step.steady || 1;
+      if (b.beat > 0) { b.beat = Math.max(0, b.beat - STEP); return; }
+      if (!step.steady || (b.fed || 0) < once) {
+        if (!Object.keys(needs).every(function (g) { return b.stock[g] >= needs[g] / once; })) return;
+        Object.keys(needs).forEach(function (g) { b.stock[g] -= needs[g] / once; s.used[g] += needs[g] / once; });
+        if (step.steady) { b.fed = (b.fed || 0) + 1; b.beat = BEAT; return; }
+      }
+      delete b.fed; delete b.beat;
       var was = s.tile();
       s.marks.push(Math.round(s.time)); s.stage++; s.crew = [];
       if (s.tile() !== was) {
+        s.due++;
         var up = s.rank(was) !== s.rank() && s.fleet() < LAND.LIMIT ? PROMOTED : 0;
         s.bonus += up;
         s.advance(b.cell); s.events.push({ type: 'tile', trucks: up });
-        if (was === 3) s.won = s.time; // The region's own land is built.
+        if (was === s.base - 1) s.won = s.time; // The region's own land is built.
         if (s.region.tiles[was].grand) s.events.push({ type: 'won' });
       }
       else { s.release(b.cell); s.events.push({ type: 'stage' }); }
@@ -924,10 +958,33 @@
     if (!b.busy) {
       if (s.status(b).state !== 'working') return;
       Object.keys(K.from || {}).forEach(function (g) { b.stock[g] -= K.from[g]; s.used[g] += K.from[g]; });
-      b.busy = K.every / s.perk(b.cell, 'work') / (s.rich(b.cell) === K.makes ? RICH : 1);
+      b.busy = K.every / (1 + s.gift('make ' + b.kind)) / s.perk(b.cell, 'work') / (s.rich(b.cell) === K.makes ? RICH : 1);
     }
     b.busy = Math.max(0, b.busy - STEP);
     if (b.busy < 1e-6) { b.busy = 0; b.stock[K.makes]++; s.made[K.makes]++; }
+  };
+
+  // ---------- Rewards ----------
+
+  // What a kind of reward adds up to so far. 'make sawmill' is for sawmills.
+  P.gift = function (id) { return (this.got[id] || 0) * GIFTS[id.split(' ')[0]].n; };
+  // Three to pick from. The same game always offers the same ones, so loading it again doesn't change them.
+  P.offers = function () {
+    var s = this, seed = (s.seed * 31 + s.taken * 7907) | 0, all, kinds;
+    function rnd(n) { seed = Math.imul(seed ^ seed >>> 15, 0x2C1B3C6D) + 0x6D2B79F5 | 0; seed = Math.imul(seed ^ seed >>> 12, 0x297A2D39); return ((seed ^ seed >>> 15) >>> 0) % n; }
+    function can(id) { return (s.got[id] || 0) < GIFTS[id.split(' ')[0]].most; }
+    kinds = Object.keys(BUILDINGS).filter(function (k) { return BUILDINGS[k].makes && can('make ' + k) && Object.keys(s.buildings).some(function (c) { return s.buildings[c].kind === k; }); });
+    all = ['trucks', 'over', 'speed', 'load', 'yard'].filter(function (id) { return can(id) && (id !== 'trucks' || s.fleet() < LAND.LIMIT + 10) && (id !== 'yard' || s.busyNow()) && (id !== 'over' || s.unlocked('overpass')); });
+    if (kinds.length) all.push('make ' + kinds[rnd(kinds.length)]);
+    for (var out = []; out.length < 3 && all.length;) out.push(all.splice(rnd(all.length), 1)[0]);
+    return out;
+  };
+  P.take = function (id) {
+    var s = this;
+    if (!s.due || s.offers().indexOf(id) < 0) return false;
+    if (id === 'trucks') s.bonus += GIFTS.trucks.n;
+    s.got[id] = (s.got[id] || 0) + 1; s.taken++; s.due--;
+    return true;
   };
 
   // Loads or unloads if it can. Then the truck knows where to go next.
@@ -960,7 +1017,7 @@
         t.gate = t.held && (!s.packed(at) || s.useful(t, at)) ? 0 : t.gate - STEP;
         if (t.gate > 0) return;
         // One with something to do always gets in. Any other waits at the gate while the yard is full, longer the fuller it is.
-        if (!t.held && s.packed(at) && !s.useful(t, at)) { t.held = true; t.gate = Math.min(s.stalled(at) ? SLOWEST : PACKED, HELD * Math.pow(2, at.wait - YARD)); return; }
+        if (!t.held && s.packed(at) && !s.useful(t, at)) { t.held = true; t.gate = Math.min(s.stalled(at) ? SLOWEST : PACKED, HELD * Math.pow(2, at.wait - s.yard())); return; }
         t.held = false;
         // Loaded or not, it pulls into the yard, and the next truck can use the gate.
         delete s.hold[t.cur.n]; t.cur = null; t.gate = 0;
@@ -1034,29 +1091,37 @@
 
   // ---------- Saving ----------
 
-  var KEEP = ['links', 'over', 'buildings', 'trucks', 'hauls', 'tick', 'time', 'stage', 'ids', 'won', 'delay', 'felt', 'hold', 'flow', 'made', 'used', 'scrapped', 'marks', 'gravel', 'bonus', 'crew', 'sent', 'own', 'recent', 'peak', 'met'];
+  var KEEP = ['links', 'over', 'buildings', 'trucks', 'hauls', 'tick', 'time', 'stage', 'ids', 'won', 'delay', 'felt', 'hold', 'flow', 'made', 'used', 'scrapped', 'marks', 'gravel', 'bonus', 'crew', 'sent', 'own', 'recent', 'peak', 'met', 'due', 'taken', 'got'];
   // The new land is saved whole, so a game keeps its map when the way land is made changes.
   P.save = function () {
-    var s = this, out = { v: 1, region: s.region.id, seed: s.seed, kept: s.kept, old: s.old, uncut: s.uncut, extra: s.region.tiles.slice(4) };
+    var s = this, out = { v: 1, region: s.region.id, seed: s.seed, kept: s.kept, old: s.old, uncut: s.uncut, base: s.base, plain: s.plain, extra: s.region.tiles.slice(s.base) };
     KEEP.forEach(function (k) { out[k] = s[k]; });
     return JSON.stringify(out);
   };
   function load(text) {
     var d = JSON.parse(text), region = DATA.REGIONS.filter(function (r) { return r.id === d.region; })[0];
     if (!region || d.v !== 1) return null;
-    if (d.links.length === region.tileW * region.tileH * 4) return grow(new Sim(region, d.seed, null, 1, 1, 1), d);
+    if (d.links.length === region.tileW * region.tileH * 4) return grow(new Sim(region, d.seed, null, 1, 1, 1, true), d);
     // Saved before the land went on growing, with everything built: open the first new tile.
-    var done = !d.extra && d.stage >= region.stages.length, all = region.stages.length, now = 4, extra = d.extra || [];
-    if (d.stage < all) now = region.stages[d.stage].tile; else for (var i = 0, n = all; i < extra.length; i++) { if (d.stage < (n += extra[i].stages.length)) { now = 4 + i; break; } }
-    // From before there were bridges and towns everywhere: land that hasn't opened yet is made again.
-    if (d.old === undefined) extra = extra.slice(0, Math.max(0, now - 3));
-    var s = new Sim(region, d.seed, extra, d.kept === undefined ? now + 1 : d.kept, d.old === undefined ? now + 1 : d.old, d.uncut === undefined ? now + 1 : d.uncut);
-    if (d.old === undefined && d.extra && s.region.tiles.length < 4 + d.extra.length) { while (s.region.tiles.length < 4 + d.extra.length) s.annex(LAND.make(s.region, s.region.tiles, s.seed)); s.W = 0; s.links = []; s.delay = []; s.felt = []; s.buildings = {}; s.lay(); }
+    var lean = d.base === undefined || d.base === region.tiles.length, home = lean ? region : new Sim(region, d.seed).region;
+    var done = !d.extra && d.stage >= home.stages.length, base = home.tiles.length, now = base, n = home.stages.length, extra = d.extra || [], s;
+    if (d.stage < n) now = home.stages[d.stage].tile; else for (var i = 0; i < extra.length; i++) { if (d.stage < (n += extra[i].stages.length)) { now = base + i; break; } }
+    function start(list) { return new Sim(region, d.seed, list, d.kept === undefined ? now + 1 : d.kept, d.old === undefined ? now + 1 : d.old, d.uncut === undefined ? now + 1 : d.uncut, lean); }
+    if (d.plain !== undefined) { s = start(extra); s.plain = d.plain; }
+    else {
+      // From before a piece of land had several projects: what is open stays as it was, and land that hasn't opened yet is made again.
+      var keep = Math.max(0, now + 1 - base), next = extra[keep];
+      if (next && (next.part || next.grand) && now >= base) keep++;
+      s = start(extra.slice(0, keep));
+      s.plain = base + keep + (extra[keep - 1] && extra[keep - 1].parts || []).length;
+      for (i = 0; i < 9 && s.links.length < d.links.length; i++) { s.annex(LAND.make(s.region, s.region.tiles, s.seed)); s.W = 0; s.links = []; s.delay = []; s.felt = []; s.buildings = {}; s.spans = []; s.lay(); }
+      if (s.links.length !== d.links.length) { s = start(extra); s.plain = base + extra.length; }
+    }
     if (d.links.length !== s.links.length) return null;
     KEEP.forEach(function (k) { if (['made', 'used', 'scrapped'].indexOf(k) >= 0) Object.keys(d[k]).forEach(function (g) { s[k][g] = d[k][g]; }); else if (d[k] !== undefined) s[k] = d[k]; });
-    if (done) s.stage = region.stages.length - 1;
+    if (done) s.stage = home.stages.length - 1;
     s.settle(); s.own.forEach(function (o) { s.clearBanks(o); if (o.done) s.deck(o); else s.paint([o.cells[1]], 'x'); }); s.bothWays();
-    if (done) { s.stage++; s.advance(s.sites[3]); s.events = []; }
+    if (done) { s.stage++; s.advance(s.sites[base - 1]); s.events = []; }
     return s;
   }
   // A game from when a region was just its first tile: the same roads, buildings and trucks, on the bigger map.
@@ -1074,6 +1139,6 @@
     return s;
   }
 
-  root.SUPPLY_SIM = { Sim: Sim, load: load, STEP: STEP, SPEED: SPEED, GATE: GATE, DX: DX, DY: DY };
+  root.SUPPLY_SIM = { Sim: Sim, load: load, STEP: STEP, BEAT: BEAT, SPEED: SPEED, GATE: GATE, DX: DX, DY: DY };
   if (typeof module !== 'undefined') module.exports = root.SUPPLY_SIM;
 })(typeof window === 'undefined' ? globalThis : window);

@@ -208,6 +208,16 @@
       tiles: [
         {
           name: 'Lakeside', at: [0, 0], project: 'observatory',
+          // More to build on the same land. The last thing on every piece of land has to be kept supplied (see steady in sim.js).
+          also: [{
+            name: 'Lakeside', spot: [10, 8], project: 'icerink', part: true, thing: 'ice rink', done: 'ice rink open', won: 'The ice rink is open', cheer: 'Mind your ankles.', hello: 'Now an ice rink by the lake. Once it’s built, keep it supplied.',
+            stages: [
+              { name: 'Boards', needs: { plank: 30, stone: 24 }, trucks: 3, par: 150, unlock: [], lessons: [] },
+              { name: 'Keep it frozen', needs: { plank: 32, steel: 16 }, steady: 16, trucks: 0, par: 200, unlock: [], lessons: [
+                { say: 'This one uses supplies all the time. It only counts while everything keeps coming, and waits whenever something runs out.', ok: true }
+              ] }
+            ]
+          }],
           thing: 'observatory', done: 'observatory open', won: 'The observatory is open', cheer: 'Clear skies tonight.',
           hello: 'Build an observatory in the snow. Mind the lake.',
           map: [
@@ -241,6 +251,13 @@
         },
         {
           name: 'Timberline', at: [1, 0], project: 'lodge', lacks: 'RO', rich: 'timber',
+          also: [{
+            name: 'Timberline', spot: [7, 11], project: 'lodge', part: true, thing: 'ski lodge', done: 'ski lodge open', won: 'The ski lodge is open', cheer: 'The fire is lit.', hello: 'Now over the bridge: build a ski lodge on the far side, and keep it supplied.',
+            stages: [
+              { name: 'Frame', needs: { plank: 30, steel: 16 }, trucks: 3, par: 150, unlock: [], lessons: [] },
+              { name: 'Keep the fire lit', needs: { plank: 32, stone: 32 }, steady: 16, trucks: 0, par: 200, unlock: [], lessons: [] }
+            ]
+          }],
           anew: {
             project: 'bridge', down: true, thing: 'bridge', done: 'bridge open', won: 'The bridge is open', cheer: 'Over the ice we go.',
             hello: 'A cold river cuts off the ridge, so build a bridge. There is only timber here: stone and steel come from Lakeside.',
@@ -292,6 +309,13 @@
         },
         {
           name: 'Signal Ridge', at: [1, 1], project: 'mast', lacks: 'F', rich: 'ore',
+          also: [{
+            name: 'Signal Ridge', spot: [10, 8], project: 'hotspring', part: true, thing: 'bathhouse', done: 'bathhouse open', won: 'The bathhouse is open', cheer: 'Warm at last.', hello: 'There is a hot spring here too. Build a bathhouse on it, and keep it supplied.',
+            stages: [
+              { name: 'Pool', needs: { stone: 36, plank: 24 }, trucks: 3, par: 150, unlock: [], lessons: [] },
+              { name: 'Keep it warm', needs: { stone: 32, steel: 16 }, steady: 16, trucks: 0, par: 200, unlock: [], lessons: [] }
+            ]
+          }],
           thing: 'radio mast', done: 'radio mast on air', won: 'The radio mast is on air', cheer: 'Loud and clear.', hello: 'Put a radio mast on the ridge. Nothing grows up here, so timber comes from older land.',
           // The cold river runs on to the edge of the map, so it can’t be driven around.
           recut: { map: [
@@ -331,6 +355,13 @@
         },
         {
           name: 'Cable Hollow', at: [0, 1], project: 'cableway', lacks: 'RO', rich: 'timber',
+          also: [{
+            name: 'Cable Hollow', spot: [2, 6], project: 'station', part: true, thing: 'station', done: 'station open', won: 'The station is open', cheer: 'All aboard.', hello: 'Skiers need a way here: build a station, and keep it supplied.',
+            stages: [
+              { name: 'Platform', needs: { stone: 40, steel: 20 }, trucks: 3, par: 150, unlock: [], lessons: [] },
+              { name: 'Keep the trains running', needs: { plank: 32, steel: 16 }, steady: 16, trucks: 0, par: 200, unlock: [], lessons: [] }
+            ]
+          }],
           thing: 'ski lift', done: 'ski lift running', won: 'The ski lift is running', cheer: 'Tips up!', hello: 'Build a ski lift. There is timber, but no rock or ore: bring stone and steel from older land.',
           map: [
             '......t.....',
@@ -539,13 +570,13 @@
   // What a finished project does for the land it stands on. speed: trucks. work: buildings. cross: junctions.
   // The others take an order: enough of the first good on their list that can be made, for more trucks.
   var PERKS = {
-    station: { speed: 1.2 }, cableway: { speed: 1.2 }, windmill: { work: 1.25 }, watertower: { work: 1.25 }, clocktower: { work: 1.25 },
+    station: { work: 1.25 }, cableway: { speed: 1.2 }, windmill: { work: 1.25 }, watertower: { work: 1.25 }, clocktower: { work: 1.25 },
     observatory: { cross: 1.45 }, lighthouse: { cross: 1.45 }, mast: { cross: 1.45 },
     market: { order: ['bread', 'plank'] }, museum: { order: ['brick', 'stone'] }, yeti: { order: ['stone'] }, boat: { order: ['plank'] }, aquarium: { order: ['glass', 'plank'] }, balloon: { speed: 1.2 }, icerink: { work: 1.25 }, hotspring: { work: 1.25 }, bandstand: { cross: 1.45 }, lodge: { order: ['plank'] }, townhall: { order: ['brick', 'stone'] }, greenhouse: { order: ['glass', 'plank'] }, monument: { order: ['stone'] }, wheel: { order: ['steel'] }
   };
 
   // What a map is called as it grows, by how many projects are done. Each new name brings trucks.
-  var RANKS = [[0, 'Camp'], [2, 'Outpost'], [4, 'Village'], [7, 'Town'], [10, 'City']], GRAND = 12; // The grand project opens after this many.
+  var RANKS = [[0, 'Camp'], [2, 'Outpost'], [5, 'Village'], [9, 'Town'], [13, 'City']], GRAND = 16; // The grand project opens after this many.
 
   root.SUPPLY_DATA = { PERKS: PERKS, RANKS: RANKS, GRAND: GRAND, GOODS: GOODS, BUILDINGS: BUILDINGS, SPOTS: SPOTS, REGIONS: REGIONS };
   if (typeof module !== 'undefined') module.exports = root.SUPPLY_DATA;

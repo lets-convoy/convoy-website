@@ -45,6 +45,7 @@ module.exports = function (region, seed, tiles, limit, each) {
   var s = new SIM.Sim(region, seed), stage = -1, hauls, since = 0;
   while (s.tile() < tiles) {
     if (s.stage !== stage) { stage = s.stage; since = s.time; hauls = plan(s); }
+    while (s.due) s.take(s.offers()[0]);
     if (s.tick % 60 === 0) { if (!module.exports.lazy) Object.keys(s.buildings).forEach(function (c) { if (s.wants(s.buildings[c])) s.supply(+c, true); }); share(s, hauls); }
     s.step();
     if (each) each(s);

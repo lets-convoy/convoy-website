@@ -1,0 +1,13 @@
+/* Only for the test page: picking a reward after each project. The rest is in ../style.css, which the live game uses too. */
+#gifts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin-top: 0.9rem; }
+#gifts[hidden] { display: none; }
+#gifts button { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; min-height: 44px; padding: 0.6rem 0.4rem 0.65rem; border-radius: 14px; background: #FBF6EA; color: var(--night); box-shadow: inset 0 0 0 2px var(--slate); font-size: 1rem; font-weight: 500; line-height: 1.1; text-align: center; }
+#gifts button[aria-pressed="true"] { background: var(--rust); color: #FBF6EA; box-shadow: inset 0 0 0 3px var(--night); }
+#gifts strong { font-size: 1.1875rem; font-weight: 800; line-height: 1.05; }
+#gifts canvas, #gifts svg { flex: none; width: 30px; height: 30px; }
+@media (max-width: 560px) and (orientation: portrait) { #gifts { gap: 0.4rem; margin-top: 0.6rem; } #gifts button { padding: 0.45rem 0.25rem 0.5rem; font-size: 0.9375rem; } #gifts strong { font-size: 1.0625rem; } }
+@media (max-height: 520px) and (orientation: landscape) { #gifts { gap: 0.5rem; margin-top: 0.4rem; } #gifts button { padding: 0.3rem 0.4rem 0.35rem; font-size: 0.9375rem; } #gifts strong { font-size: 1.0625rem; } #gifts canvas, #gifts svg { width: 22px; height: 22px; } }
+/* When the panel has to scroll, nothing shows below its buttons, and the marks give up their room. */
+.brief .actions { box-shadow: 0 0.8rem 0 var(--sky); }
+@media (max-width: 340px) and (orientation: portrait) { #gifts svg, #gifts canvas, .brief #note, #news > .pips, #news .far { display: none; } }
+@media (max-height: 360px) and (orientation: landscape) { #gifts svg, #gifts canvas, #news .far { display: none; } }

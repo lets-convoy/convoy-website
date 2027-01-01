@@ -41,7 +41,7 @@ ok(slow.marks[4] > fast.marks[4] * 1.4, 'and costs you later (' + Math.round(slo
 
 // The land goes on growing.
 var LAND = globalThis.SUPPLY_LAND, made = 0, broken = [], begin = (Date.now() / 1000 | 0) % 1e6;
-function finish(s) { var now = s.tile(), needs = s.stageNow().needs, site = s.buildings[s.site], n = s.stage; Object.keys(needs).forEach(function (g) { site.stock[g] += needs[g]; s.made[g] += needs[g]; }); s.step(); return s.stage === n + 1; }
+function finish(s) { var now = s.tile(), needs = s.stageNow().needs, site = s.buildings[s.site], n = s.stage; if (s.stageNow().steady) { site.fed = s.stageNow().steady; site.beat = 0; } else Object.keys(needs).forEach(function (g) { site.stock[g] += needs[g]; s.made[g] += needs[g]; }); s.step(); return s.stage === n + 1; }
 DATA.REGIONS.forEach(function (r) {
   var s = new SIM.Sim(r, begin), good = true, n = 0;
   for (var c = 0; c < s.size; c++) if (s.spot(c) === 'forest') { s.build('logging', c); break; } // One building to follow as the map changes.
@@ -63,8 +63,8 @@ DATA.REGIONS.forEach(function (r) {
 ok(!broken.length, 'every tile asks for goods that can be made ' + broken.slice(0, 3).join(', '));
 
 // Games saved before the land grew.
-s = new SIM.Sim(DATA.REGIONS[1]); while (s.tile() < 3) finish(s); finish(s);
-var old = JSON.parse(s.save()); delete old.extra; delete old.seed; ['clay', 'brick'].forEach(function (g) { delete old.made[g]; delete old.used[g]; delete old.scrapped[g]; });
+s = new SIM.Sim(DATA.REGIONS[1], undefined, null, 0, 0, 0, true); while (s.tile() < 3) finish(s); finish(s);
+var old = JSON.parse(s.save()); ['extra', 'base', 'plain', 'due', 'taken', 'got'].forEach(function (k) { delete old[k]; }); delete old.seed; ['clay', 'brick'].forEach(function (g) { delete old.made[g]; delete old.used[g]; delete old.scrapped[g]; });
 var size = DATA.REGIONS[1].tileW * DATA.REGIONS[1].tileH * 16;
 ['links', 'delay', 'felt'].forEach(function (k) { var w = DATA.REGIONS[1].tileW * 2, out = []; for (var y = 0; y < w; y++) for (var x = 0; x < w * 4; x++) out.push(old[k][y * s.W * 4 + x] || 0); old[k] = out; });
 function thin(c) { return (+c / s.W | 0) * DATA.REGIONS[1].tileW * 2 + +c % s.W; }
@@ -144,11 +144,45 @@ run(s, w.rest); ok(s.met === 2, 'and is met at once if it is all there already')
 s.met = 3; ok(s.overs() === over + 1, 'every third brings an overpass');
 s = ready(); run(s, 3); town = towns(s)[0]; w = s.wants(s.buildings[town]); had = s.fleet(); folk = s.people(); news = run(s, w.left + 2);
 ok(news.some(function (e) { return e.type === 'late'; }) && s.wants(s.buildings[town]).need < w.need, 'a late order gets smaller'); ok(s.fleet() === had && s.people() === folk, 'and takes nothing away');
-s = ready(); run(s, 3); var mine = Object.keys(s.buildings).map(Number).filter(function (c) { return s.options(c).some(function (o) { return o.road; }); })[0], o = s.options(mine).filter(function (o) { return o.road; })[0];
-for (i = 0; i < 14; i++) s.addTruck(o.from, o.to, o.good); run(s, 120);
+var hauls = []; s = ready(); Object.keys(s.buildings).forEach(function (c) { s.options(+c).forEach(function (o) { if (o.road) hauls.push(o); }); });
+function crowd(o) { s = ready(); run(s, 3); for (var i = 0; i < 14; i++) s.addTruck(o.from, o.to, o.good); run(s, 120); return s.trucks.some(function (t) { return t.held; }); }
+var held = hauls.some(crowd); // Somewhere that is too many.
 var full = Object.keys(s.buildings).map(Number).filter(function (c) { return s.packed(s.buildings[c]) && s.thin(c); })[0]; ok(full !== undefined, 'too many trucks fill a yard');
-ok(s.trucks.some(function (t) { return t.held; }), 'and the next waits at the gate, on the road');
+ok(held, 'and the next waits at the gate, on the road');
 var idle = s.thin(full), free = s.free(); ok(s.thin(full, true) === idle && s.free() === free + idle && s.thin(full) === 0, 'its idle trucks can be freed'); run(s, 20);
 var twin = SIM.load(s.save()); run(s, 60); run(twin, 60); ok(twin.save() === s.save(), 'a saved game with full yards and orders goes on the same way');
 s = world(3); ok(!s.busyNow() && !towns(s).length, 'none of it happens before the fifth project');
+
+// Several projects on every piece of Frostpine land, the last of them one that has to be kept supplied.
+for (var seed = 1; seed < 41; seed++) {
+  s = new SIM.Sim(DATA.REGIONS[1], seed); while (s.region.tiles.length < 30) s.annex(LAND.make(s.region, s.region.tiles, seed));
+  var lands = []; s.region.tiles.forEach(function (t) { if (!t.part) lands.push([]); lands[lands.length - 1].push(t); }); lands.pop(); // The last may be cut short here.
+  var odd = lands.filter(function (l) { return !l[0].grand && (l.length < 2 || l.length > 3 || !l[l.length - 1].stages.some(function (g) { return g.steady; }) || l.slice(0, -1).some(function (t) { return t.stages.some(function (g) { return g.steady; }); })); });
+  if (odd.length || !s.region.tiles[DATA.GRAND].grand) broken.push(seed + ': ' + odd.map(function (l) { return l.map(function (t) { return t.project; }).join(); }));
+}
+ok(!broken.length, 'every piece of Frostpine land has 2 or 3 projects, the last one to keep supplied ' + broken.slice(0, 3).join(' | '));
+
+// Kept supplied: a little of everything at a time, waiting when something runs out.
+function give(s, n) { var b = s.buildings[s.site], g = s.stageNow(); Object.keys(g.needs).forEach(function (k) { b.stock[k] += n * g.needs[k] / g.steady; s.made[k] += n * g.needs[k] / g.steady; }); }
+s = new SIM.Sim(DATA.REGIONS[1], 7); while (!s.stageNow().steady) finish(s);
+var b2 = s.buildings[s.site], g2 = s.stageNow(), key2 = Object.keys(g2.needs); run(s, 2); ok(s.out() === key2[0] && !b2.fed, 'nothing counts before anything comes');
+b2.stock[key2[0]] = 20; s.made[key2[0]] += 20; run(s, 60); ok(s.out() === key2[1] && !b2.fed && b2.stock[key2[0]] === 20, 'nor while one thing is missing, and nothing is lost');
+b2.stock[key2[0]] = 0; give(s, 3); run(s, 60); ok(b2.fed === 3 && s.out(), 'then it uses a little at a time, and stops when it runs out'); ok(s.came(key2[0]) === 3 * g2.needs[key2[0]] / g2.steady, 'and what it used still counts');
+ok(s.room(b2, key2[0]) === 5 * g2.needs[key2[0]] / g2.steady, 'there is only room for five helpings'); twin = SIM.load(s.save()); [s, twin].forEach(function (s) { give(s, 2); run(s, 11); }); ok(twin.save() === s.save() && s.buildings[s.site].fed === 5, 'a saved one goes on the same way');
+var t0 = s.tile(); give(s, g2.steady - 5); for (i = 0; i < 400 && s.tile() === t0; i++) run(s, 1); ok(s.tile() === t0 + 1 && i > 60, 'and it is done after its last helping (' + i + ' s)');
+
+// A reward after every project.
+s = new SIM.Sim(DATA.REGIONS[1], 7); ok(!s.due && !s.take('trucks'), 'no reward before the first project');
+var seen = {}, same = true, three = true, picks = 0;
+while (s.tile() < 20) {
+  var t1 = s.tile(); finish(s); if (s.tile() === t1) { if (s.due) same = false; continue; }
+  var list = s.offers(); if (s.due !== 1 || list.join() !== SIM.load(s.save()).offers().join()) same = false;
+  if (list.length !== 3 || list[0] === list[1] || list[1] === list[2] || list[0] === list[2]) three = false;
+  list.forEach(function (id) { seen[id.split(' ')[0]] = 1; }); s.take(list[picks++ % 3]);
+}
+ok(same && s.taken === 20 && !s.due, 'one after each project, and loading the game again doesn’t change what is offered'); ok(three, 'always three different ones'); ok(Object.keys(seen).length >= 4, 'of several kinds (' + Object.keys(seen).join(', ') + ')');
+function gifted(id) { var s = ready(), n = 0; while (s.offers().indexOf(id) < 0 && n++ < 99) s.taken++; s.due = 1; var was = [s.fleet(), s.overs(), s.yard()]; ok(s.take(id) && !s.due && !s.take(id), id + ' can be picked once'); return [s.fleet() - was[0], s.overs() - was[1], s.yard() - was[2]].join(); }
+ok(gifted('trucks') === '4,0,0' && gifted('over') === '0,3,0' && gifted('yard') === '0,0,1', 'and each does what it says');
+function pace(got) { var s = world(1); s.got = got; s.build('quarry', at(s, 9, 10)); var line = B.road(s, '9,10 9,9 8,9 8,6 9,6 9,3 5,3'); return time(s, line[0], s.site, 'stone'); }
+var usual = pace({}); ok(pace({ speed: 4 }) < usual && pace({ load: 3 }) < usual && pace({ 'make quarry': 2 }) < usual, 'faster trucks, loading and workshops all bring goods sooner');
 console.log(bad ? 'FAIL ' + bad : 'all fine'); process.exitCode = bad ? 1 : 0;

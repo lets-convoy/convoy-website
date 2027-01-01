@@ -988,8 +988,7 @@ window.SUPPLY_DRAW = (function () {
       }
       add(tower ? x + y + 1 : t.down ? x + y + 1.1 : x + y - 0.5, function () {
         var p = project(x + 0.5, y + 0.5); ctx.save(); ctx.translate(p[0], p[1]);
-        if (tower) sprite(t.project + mark, 50, 125, 40, function () { outlined(function () { tower(mark); }); });
-        if (t.project === 'cableway' && mark === 2) chairs();
+        if (tower) { sprite(t.project + mark, 50, 125, 40, function () { outlined(function () { tower(mark); }); }); if (t.project === 'cableway' && mark === 2) chairs(); }
         else if (mark) sprite(t.project + mark + !!t.down, 110, 125, 90, function () { outlined(function () { (t.project === 'pass' ? cutting : bridge)(mark, t.down); }); });
         ctx.restore();
       });
