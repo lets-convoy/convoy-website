@@ -58,7 +58,13 @@ const G = () => window.KITCHEN_GAME;
   await until(host, () => KITCHEN_GAME.sim().fed >= 4, 'four cooks feed trucks together', 60000);
   // It never goes down on any screen, because the score server wouldn't believe it
   await Promise.all(four.map(p => p.evaluate(() => { window.DOWN = 0; let was = 0; setInterval(() => { const v = +document.getElementById('score').textContent.replace(/\D/g, ''); if (v < was) window.DOWN++; was = v; }, 30); })));
-  for (const p of four) await until(p, () => KITCHEN_GAME.state() === 'over', p.label + ' gets to the end', 260000); const ends = await sums(); check(new Set(ends).size === 1, 'everyone has the same result: ' + ends[0], ends); check((await Promise.all(four.map(p => p.evaluate(() => DOWN)))).every(n => !n), 'and no score went down on the way'); await wait(200); await snap(host, 'over'); await snap(two, 'over-phone');
+  // A good crew can cook for a very long time. After a level and a drive on, everyone puts their spoons down with one
+  // truck left to lose, so the end always comes soon.
+  await until(host, () => KITCHEN_GAME.sim().convoy >= 1, 'and drive on to the next camp', 150000);
+  const pace = await host.evaluate(() => [KITCHEN_GAME.sim().fed, Math.round(KITCHEN_GAME.sim().time)]); console.log('     ' + pace[0] + ' trucks fed in ' + pace[1] + ' s of the game’s time, ' + (pace[0] * 60 / pace[1]).toFixed(1) + ' a minute');
+  await Promise.all(four.map(p => p.evaluate(() => clearInterval(COOK))));
+  await host.evaluate(() => { KITCHEN_GAME.sim().hungry = window.KITCHEN_SIM.STRIKES - 1; });
+  for (const p of four) await until(p, () => KITCHEN_GAME.state() === 'over', p.label + ' gets to the end', 150000); const ends = await sums(); check(new Set(ends).size === 1, 'everyone has the same result: ' + ends[0], ends); check((await Promise.all(four.map(p => p.evaluate(() => DOWN)))).every(n => !n), 'and no score went down on the way'); await wait(200); await snap(host, 'over'); await snap(two, 'over-phone');
 
   // Another round, then the host goes
   await wait(800); await host.click('#again'); await until(host, () => !document.getElementById('lobby').hidden, 'the host is back with the crew'); for (const p of [one, two, late]) { await p.click('#again'); await ready(p); } await go(host); await until(two, () => KITCHEN_GAME.state() === 'playing' && KITCHEN_GAME.sim().time < 5, 'a second evening starts for everyone', 15000);

@@ -297,6 +297,7 @@ window.CONVOY_ROOM = function (o) {
     unreachable: 'Couldn’t connect to that game. Some mobile, work and school networks block direct connections, so try another network.', full: 'That game is full.', busy: 'That game is full.',
     ended: 'The host ended the game.', removed: 'The host took you out of that game.', version: 'You have different versions of the game. Both of you: reload the page.', gone: 'The connection to the host was lost. If they’re still playing, press Join to get your ' + place + ' back.'
   };
+  var BACK = 150000, lostGame = { code: '', until: 0 }, retrying = 0;
   // on: 'off', 'choose', 'joining', 'lobby', 'playing' or 'over'. seats: who's here, the host first. players: who has each place in the game.
   var room = { on: 'off', hosting: false, code: '', me: 0, seats: [], computers: 0, players: [], run: 0, blocked: blocked };
 
@@ -306,7 +307,7 @@ window.CONVOY_ROOM = function (o) {
   function button(id, words, quiet) { return make('button', { id: id, type: 'button', textContent: words, className: quiet ? 'quiet' : 'main' }); }
   var host = button('host', o.game ? 'Host a game' : 'Host a group'), here = button('here', 'On this screen', true), code = make('input', { id: 'code', type: 'text', maxlength: 8, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' });
   var join = make('form', { id: 'join', className: 'room-row' }, [make('label', { 'for': 'code', textContent: 'Got a code?' }), code, make('button', { type: 'submit', textContent: 'Join' })]);
-  var small = make('p', { className: 'room-small', textContent: 'Online, your devices connect directly, so the people you play with could see your internet address. Only play with people you know.' });
+  var small = make('p', { className: 'room-small', textContent: 'Our server passes the game along. Only if it’s down could the people you play with see your internet address. Only play with people you know.' });
   var theCode = make('strong', { id: 'the-code' }), copy = button('copy', touch.matches ? 'Send link' : 'Copy link'), invite = make('div', { id: 'invite', className: 'room-row' }, [theCode, copy]), list = make('ul', { id: 'crew', 'aria-label': 'Who’s playing' }), computer = button('computer', '', true);
   var status = make('p', { id: 'crew-ready', className: 'room-small', role: 'status' }), set = button('ready', 'Ready'), other = button('other-game', 'Pick another game', true);
   var choices = make('div', { id: 'choose', hidden: true }, [make('div', { className: 'room-row' }, [host, here]), join, small]), lobbyBox = make('div', { id: 'lobby', hidden: true }, [invite, list, status, set, computer, other]);
@@ -340,6 +341,7 @@ window.CONVOY_ROOM = function (o) {
   function address(hash) { try { history.replaceState(null, '', location.pathname + location.search + hash); } catch (e) {} }
 
   function leave() {
+    clearTimeout(retrying);
     if (room.on !== 'off' && room.on !== 'choose') { NET.close(); if (/^#join-/.test(location.hash)) address(''); }
     ready = false; asking = null; calm(); if (o.go) o.go.disabled = false;
     room.on = 'off'; room.hosting = false; room.code = ''; room.me = 0; room.seats = []; room.players = []; room.computers = 0; room.run = 0; hidden();
@@ -438,10 +440,18 @@ window.CONVOY_ROOM = function (o) {
   function joinGame(text, still) {
     var c = NET.clean(text); if (c.length < 6) { show({ part: 'choose', title: 'Play together', note: 'The code is six letters.', back: 'Back' }); code.focus(); return; }
     if (blocked) { choose(); return; }
-    leave(); ready = !!still; room.on = 'joining'; room.me = -1; room.run = -1; room.code = c; code.value = c; address('#join-' + c); waiting('Joining ' + c, 'Looking for the game.');
+    leave(); ready = !!still; room.on = 'joining'; room.me = -1; room.run = -1; room.code = c; code.value = c; address('#join-' + c);
+    var back = lostGame.code === c && Date.now() < lostGame.until;
+    if (back) waiting('Reconnecting', 'Lost the connection, and trying to get back in. Keep this open. The code is ' + c + '.'); else waiting('Joining ' + c, 'Looking for the game.');
     NET.join(c, {
       // Losing the host usually means their page is reloading, or on its way to another game, so wait for them.
-      lost: function (why) { var mid = room.on === 'playing'; if (why === 'gone') { if (mid && o.lost) o.lost(); joinGame(c, !mid && ready); } else { if (o.lost) o.lost(); choose(WHY[why] || WHY.unreachable, why === 'removed' ? '' : c); } },
+      lost: function (why) {
+        var mid = room.on === 'playing';
+        // Somebody who was in gets a couple of minutes of trying, long enough for our server to be updated and come back.
+        if (why === 'gone') { if (room.on !== 'joining') lostGame = { code: c, until: Date.now() + BACK }; if (mid && o.lost) o.lost(); joinGame(c, !mid && ready); return; }
+        if ((why === 'service' || why === 'unreachable') && lostGame.code === c && Date.now() < lostGame.until) { retrying = setTimeout(function () { joinGame(c, ready); }, 3000); return; }
+        if (o.lost) o.lost(); choose(WHY[why] || WHY.unreachable, why === 'removed' ? '' : c);
+      },
       stale: function () { waiting('Different versions', 'You and the host have different versions of the game. Both of you: reload the page.'); },
       missing: function () { waiting('Waiting for the host', 'They may have switched apps to send the link. You’ll join as soon as they’re back, so keep this open. The code is ' + c + '.'); },
       idle: function () { return room.on !== 'playing'; }, broke: function () {}, aside: function (id, is) { if (is && room.on === 'playing' && o.hostAway) o.hostAway(); },

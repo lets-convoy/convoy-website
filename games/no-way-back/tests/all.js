@@ -18,6 +18,7 @@ add('trip', T + 'trip.js', ['PICTURES'], PAGE, 60, { alone: true });
 add('online-slides', T + 'online-traps.js', ['PICTURES'], PAGE, 45, { needs: 3, env: { CIRCUIT: 'loose-ground' } });
 add('online-avalanches', T + 'online-traps.js', ['PICTURES'], PAGE, 45, { needs: 3, env: { CIRCUIT: 'deep-trouble' } });
 add('scores races', T + 'scores.js', ['PICTURES'], PAGE, 65, { env: { PART: 'races' } }); [1, 2, 3, 4].forEach(n => add('scores limits ' + n, T + 'scores.js', [], RULES, 60, { env: { PART: 'limits', SHARE: n + '/4' } }));
+add('rewind', T + 'rewind.js', [], RULES.concat(HERE + 'crew.js', 'assets/rewind.js'), 20); add('line', T + 'line.js', [], RULES.concat(HERE + 'crew.js', HERE + 'online.js', 'assets/rewind.js'), 20);
 add('replay', T + 'replay.js', [], RULES.concat(HERE + 'replay.js'), 24); add('watching replays', T + 'replay-watch.js', ['PICTURES'], PAGE.concat(HERE + 'replay.css'), 100);
 add('stats', 'assets/tests/stats-games.js', ['no-way-back'], PAGE, 20); add('music', 'assets/tests/music.js', ['no-way-back'], PAGE, 20, { alone: true }); add('sound', T + 'sound.js', [], PAGE, 90, { alone: true });
 run('no-way-back', list);

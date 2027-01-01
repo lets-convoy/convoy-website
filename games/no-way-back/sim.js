@@ -2,7 +2,7 @@
 // Everything happens on the road: `s` is metres along it, `x` is metres right of its middle.
 window.HOT_SIM = (function () {
   'use strict';
-  var DRIVE = window.CONVOY_DRIVE, STEP = DRIVE.STEP, G = DRIVE.G, TRUCKS = DRIVE.TRUCKS, GROUNDS = DRIVE.GROUNDS, TOW = DRIVE.TOW, clamp = DRIVE.clamp;
+  var DRIVE = window.CONVOY_DRIVE, STEP = DRIVE.STEP, G = DRIVE.G, TRUCKS = DRIVE.TRUCKS, GROUNDS = DRIVE.GROUNDS, TOW = DRIVE.TOW, clamp = DRIVE.clamp, sin = window.CONVOY_ROAD.sin, cos = window.CONVOY_ROAD.cos;
 
   // ---------- Tuning ----------
 
@@ -232,12 +232,12 @@ window.HOT_SIM = (function () {
     this.things.forEach(function (o) {
       if (THINGS[o.what].drives) {
         if (o.gone && time < o.gone) return; o.gone = 0;
-        var b = time * 0.8 + o.i * 1.9; o.x = Math.sin(b) * road.get('w', o.s) * 1.05; o.face = clamp(Math.cos(b) * 3, -1, 1); // It swings round at each side
+        var b = time * 0.8 + o.i * 1.9; o.x = sin(b) * road.get('w', o.s) * 1.05; o.face = clamp(cos(b) * 3, -1, 1); // It swings round at each side
         return;
       }
       if (!THINGS[o.what].alive) return;
       if (o.gone) { o.x += o.way * 7 * STEP; return; }
-      var a = time * 0.35 + o.i * 2.1; o.x = o.x0 + Math.sin(a) * 2.2; o.way = Math.cos(a) < 0 ? -1 : 1;
+      var a = time * 0.35 + o.i * 2.1; o.x = o.x0 + sin(a) * 2.2; o.way = cos(a) < 0 ? -1 : 1;
     });
   };
   P.scare = function (o) { if (o.gone) return; o.gone = this.time + 4; this.tell('elk', { thing: o.i }); };
@@ -296,7 +296,7 @@ window.HOT_SIM = (function () {
     t.pace = how.pace;
     if (t.driver < 0 && !how.alone) { var lead = -1; this.trucks.forEach(function (o) { if (o.driver >= 0 && !o.out) lead = Math.max(lead, o.s); }); if (lead > 0) t.pace *= 1 + clamp((lead - t.s) / (lead > t.s ? 1400 : 700), -how.ease, 0.04); }
     // Now and then it carries too much speed into a bend
-    var dareBend = how.bend * (t.driver < 0 && this.stage.calm || 1) * Math.pow(t.pace / how.pace, 2), ahead = this.bend(t.s + 25); if (how.lapse && ahead && this.whim(t.i, ahead.from) < how.lapse) dareBend *= 1.45;
+    var dareBend = how.bend * (t.driver < 0 && this.stage.calm || 1) * (t.pace / how.pace) * (t.pace / how.pace), ahead = this.bend(t.s + 25); if (how.lapse && ahead && this.whim(t.i, ahead.from) < how.lapse) dareBend *= 1.45;
     // Slow enough for every bend within braking distance
     for (d = 0; d < 80; d += 5) {
       var k = Math.abs(r.get('k', t.s + d)), g = GROUNDS[r.ground(t.s + d, t.x)] || GROUNDS.gravel, dare = K.grip * g.grip * DRIVE.hold(r, t.s + d, t.v, K) * dareBend;
@@ -351,7 +351,7 @@ window.HOT_SIM = (function () {
   };
   // The bend at s, and what a truck makes of it: a number from 0 to 1 that's the same every time
   P.bend = function (s) { return this.road.bends.filter(function (b) { return s > b.from && s < b.to; })[0]; };
-  P.whim = function (i, s) { var h = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return h - Math.floor(h); };
+  P.whim = function (i, s) { var h = sin(i * 12.9898 + s * 78.233) * 43758.5453; return h - Math.floor(h); };
   P.arrived = function (t) { return this.trucks.filter(function (o) { return o.home && o.home < t.home; }).length; };
   // Trucks from first to last: those home, then those still racing, then those that went down with the road
   P.places = function () { return this.trucks.slice().sort(function (a, b) { return (a.out ? 1 : 0) - (b.out ? 1 : 0) || (a.home || 1e6) - (b.home || 1e6) || b.s - a.s || a.i - b.i; }).map(function (t) { return t.i; }); };
