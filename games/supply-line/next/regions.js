@@ -205,6 +205,7 @@
       goal: 'Snow, peaks and a lake in the way. Start with an observatory, grow a camp into a city, and build a resort at the summit.',
       grand: { project: 'resort', a: 'the summit resort', done: 'summit resort open', won: 'The summit resort is open', cheer: 'Every room is taken.', names: ['Terrace', 'Hotel', 'Roof', 'Ski lift', 'Opening night'] },
       overpasses: 3, // For each piece of land.
+      bays: 6, // Trucks that can work from one building (see sim.js). Trucks come slowly too. had: what a step brought before that.
       tiles: [
         {
           name: 'Lakeside', at: [0, 0], project: 'observatory',
@@ -212,8 +213,8 @@
           also: [{
             name: 'Lakeside', spot: [10, 8], project: 'icerink', part: true, thing: 'ice rink', done: 'ice rink open', won: 'The ice rink is open', cheer: 'Mind your ankles.', hello: 'Now an ice rink by the lake. Once it’s built, keep it supplied.',
             stages: [
-              { name: 'Boards', needs: { plank: 30, stone: 24 }, trucks: 3, par: 150, unlock: [], lessons: [] },
-              { name: 'Keep it frozen', needs: { plank: 32, steel: 16 }, steady: 16, trucks: 0, par: 200, unlock: [], lessons: [
+              { name: 'Boards', needs: { plank: 30, stone: 24 }, trucks: 1, had: 3, par: 150, unlock: [], lessons: [] },
+              { name: 'Keep it frozen', needs: { plank: 48, steel: 16 }, steady: 16, trucks: 0, par: 200, unlock: [], lessons: [
                 { say: 'This one uses supplies all the time. It only counts while everything keeps coming, and waits whenever something runs out.', ok: true }
               ] }
             ]
@@ -254,8 +255,8 @@
           also: [{
             name: 'Timberline', spot: [7, 11], project: 'lodge', part: true, thing: 'ski lodge', done: 'ski lodge open', won: 'The ski lodge is open', cheer: 'The fire is lit.', hello: 'Now over the bridge: build a ski lodge on the far side, and keep it supplied.',
             stages: [
-              { name: 'Frame', needs: { plank: 30, steel: 16 }, trucks: 3, par: 150, unlock: [], lessons: [] },
-              { name: 'Keep the fire lit', needs: { plank: 32, stone: 32 }, steady: 16, trucks: 0, par: 200, unlock: [], lessons: [] }
+              { name: 'Frame', needs: { plank: 30, steel: 16 }, trucks: 1, had: 3, par: 150, unlock: [], lessons: [] },
+              { name: 'Keep the fire lit', needs: { plank: 64, stone: 48 }, steady: 16, trucks: 0, par: 200, unlock: [], lessons: [] }
             ]
           }],
           anew: {
@@ -276,12 +277,12 @@
               '~..t.....^..'
             ],
             stages: [
-              { name: 'Piers', needs: { stone: 40, plank: 30 }, trucks: 4, par: 210, unlock: [], lessons: [
-                { say: '4 more trucks, and the ones that built the observatory are free again. Lakeside’s quarries have work to do.', ok: true },
+              { name: 'Piers', needs: { stone: 40, plank: 30 }, trucks: 2, had: 4, par: 210, unlock: [], lessons: [
+                { say: '2 more trucks, and the ones that built the observatory are free again. Lakeside’s quarries have work to do.', ok: true },
                 { say: 'It’s a long way. Trucks go faster on one-way roads, so try a loop: one road out and another back.', ok: true },
                 { say: 'Mud! Trucks crawl through it at half speed. Go around it, or tap a road in the mud to lay gravel.', ok: true }
               ] },
-              { name: 'Span', needs: { steel: 30, plank: 30 }, trucks: 4, par: 230, unlock: [], lessons: [] }
+              { name: 'Span', needs: { steel: 30, plank: 30 }, trucks: 2, had: 4, par: 230, unlock: [], lessons: [] }
             ]
           },
           thing: 'ski lodge', done: 'ski lodge open', won: 'The ski lodge is open', cheer: 'The fire is lit.', hello: 'Build a ski lodge. There is only timber here, so stone and steel come from Lakeside.',
@@ -300,11 +301,11 @@
             '....^..R....'
           ],
           stages: [
-            { name: 'Frame', needs: { plank: 40, stone: 30 }, trucks: 4, par: 210, unlock: [], lessons: [
-              { say: '4 more trucks, and the ones that built the observatory are free again. Lakeside’s quarries have work to do.', ok: true },
+            { name: 'Frame', needs: { plank: 40, stone: 30 }, trucks: 2, had: 4, par: 210, unlock: [], lessons: [
+              { say: '2 more trucks, and the ones that built the observatory are free again. Lakeside’s quarries have work to do.', ok: true },
               { say: 'It’s a long way. Trucks go faster on one-way roads, so try a loop: one road out and another back.', ok: true }
             ] },
-            { name: 'Roof', needs: { plank: 40, steel: 24 }, trucks: 4, par: 230, unlock: [], lessons: [] }
+            { name: 'Roof', needs: { plank: 40, steel: 24 }, trucks: 2, had: 4, par: 230, unlock: [], lessons: [] }
           ]
         },
         {
@@ -312,8 +313,8 @@
           also: [{
             name: 'Signal Ridge', spot: [10, 8], project: 'hotspring', part: true, thing: 'bathhouse', done: 'bathhouse open', won: 'The bathhouse is open', cheer: 'Warm at last.', hello: 'There is a hot spring here too. Build a bathhouse on it, and keep it supplied.',
             stages: [
-              { name: 'Pool', needs: { stone: 36, plank: 24 }, trucks: 3, par: 150, unlock: [], lessons: [] },
-              { name: 'Keep it warm', needs: { stone: 32, steel: 16 }, steady: 16, trucks: 0, par: 200, unlock: [], lessons: [] }
+              { name: 'Pool', needs: { stone: 36, plank: 24 }, trucks: 1, had: 3, par: 150, unlock: [], lessons: [] },
+              { name: 'Keep it warm', needs: { stone: 64, steel: 48 }, steady: 16, trucks: 0, par: 200, unlock: [], lessons: [] }
             ]
           }],
           thing: 'radio mast', done: 'radio mast on air', won: 'The radio mast is on air', cheer: 'Loud and clear.', hello: 'Put a radio mast on the ridge. Nothing grows up here, so timber comes from older land.',
@@ -347,8 +348,8 @@
             '...^......t.'
           ],
           stages: [
-            { name: 'Anchors', needs: { stone: 44, steel: 20 }, trucks: 4, par: 240, unlock: [], lessons: [] },
-            { name: 'Mast', needs: { steel: 56, plank: 20 }, trucks: 4, par: 300, unlock: [], lessons: [
+            { name: 'Anchors', needs: { stone: 44, steel: 20 }, trucks: 2, had: 4, par: 240, unlock: [], lessons: [] },
+            { name: 'Mast', needs: { steel: 56, plank: 20 }, trucks: 2, had: 4, par: 300, unlock: [], lessons: [
               { say: 'Nearly all steel. More than one smelter helps, and each needs both ore and timber.', ok: true }
             ] }
           ]
@@ -358,8 +359,8 @@
           also: [{
             name: 'Cable Hollow', spot: [2, 6], project: 'station', part: true, thing: 'station', done: 'station open', won: 'The station is open', cheer: 'All aboard.', hello: 'Skiers need a way here: build a station, and keep it supplied.',
             stages: [
-              { name: 'Platform', needs: { stone: 40, steel: 20 }, trucks: 3, par: 150, unlock: [], lessons: [] },
-              { name: 'Keep the trains running', needs: { plank: 32, steel: 16 }, steady: 16, trucks: 0, par: 200, unlock: [], lessons: [] }
+              { name: 'Platform', needs: { stone: 40, steel: 20 }, trucks: 1, had: 3, par: 150, unlock: [], lessons: [] },
+              { name: 'Keep the trains running', needs: { plank: 64, steel: 48 }, steady: 16, trucks: 0, par: 200, unlock: [], lessons: [] }
             ]
           }],
           thing: 'ski lift', done: 'ski lift running', won: 'The ski lift is running', cheer: 'Tips up!', hello: 'Build a ski lift. There is timber, but no rock or ore: bring stone and steel from older land.',
@@ -378,15 +379,15 @@
             '..t..^....t.'
           ],
           stages: [
-            { name: 'Station', needs: { plank: 44, stone: 44 }, trucks: 4, par: 270, unlock: [], lessons: [] },
-            { name: 'Cables', needs: { steel: 60, plank: 30, stone: 20 }, trucks: 5, par: 420, unlock: [], lessons: [] }
+            { name: 'Station', needs: { plank: 44, stone: 44 }, trucks: 2, had: 4, par: 270, unlock: [], lessons: [] },
+            { name: 'Cables', needs: { steel: 60, plank: 30, stone: 20 }, trucks: 2, had: 5, par: 420, unlock: [], lessons: [] }
           ]
         }
       ],
       demo: {
         build: [['logging', 3, 0], ['logging', 1, 11], ['sawmill', 3, 2], ['sawmill', 1, 9], ['quarry', 8, 1], ['quarry', 6, 11], ['mine', 11, 5], ['smelter', 8, 5]],
         roads: [[3, 0, 3, 2], [3, 2, 3, 3, 5, 3, 5, 4, 6, 4, 6, 6, 7, 6], [8, 1, 8, 3, 7, 3, 7, 6], [11, 5, 8, 5], [3, 1, 7, 1, 7, 3], [8, 3, 8, 5], [8, 5, 8, 6, 7, 6], [1, 11, 1, 9], [1, 9, 4, 9, 4, 8, 5, 8, 5, 7, 7, 7, 7, 6], [6, 11, 6, 9, 7, 9, 7, 7]],
-        trucks: [[3, 0, 3, 2, 2], [1, 11, 1, 9, 2], [3, 2, 7, 6, 3], [1, 9, 7, 6, 4], [8, 1, 7, 6, 4], [6, 11, 7, 6, 3], [11, 5, 8, 5, 3], [3, 0, 8, 5, 5], [8, 5, 7, 6, 4]]
+        trucks: [[3, 0, 3, 2, 2], [1, 11, 1, 9, 2], [3, 2, 7, 6, 3], [1, 9, 7, 6, 4], [8, 1, 7, 6, 4], [6, 11, 7, 6, 3], [11, 5, 8, 5, 3], [3, 0, 8, 5, 4], [8, 5, 7, 6, 4]]
       },
       par: [2350, 3300]
     },

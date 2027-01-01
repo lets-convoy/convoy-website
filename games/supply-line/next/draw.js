@@ -1059,10 +1059,10 @@ window.SUPPLY_DRAW = (function () {
     });
     // How many trucks work from each building, on a tag at its front corner.
     (o.crews || []).forEach(function (w) {
-      var p = project(w.cell % N + 0.8, ((w.cell / N) | 0) + 0.8), z = Math.max(1, 0.75 / v.k), wide = w.n > 9 ? 33 : 28;
+      var p = project(w.cell % N + 0.8, ((w.cell / N) | 0) + 0.8), z = Math.max(1, 0.75 / v.k), wide = w.n > 9 ? 33 : 28; // Gold when it has all the trucks it can take.
       if (!near(p, 40)) return;
       ctx.save(); ctx.translate(p[0], p[1]); ctx.scale(z, z); ctx.lineJoin = 'round';
-      ctx.fillStyle = CREAM; ctx.strokeStyle = INK; ctx.lineWidth = 1.8; ctx.beginPath();
+      ctx.fillStyle = w.full ? GOLD : CREAM; ctx.strokeStyle = INK; ctx.lineWidth = 1.8; ctx.beginPath();
       ctx.arc(-wide / 2 + 8, 0, 8, Math.PI / 2, Math.PI * 1.5); ctx.arc(wide / 2 - 8, 0, 8, -Math.PI / 2, Math.PI / 2); ctx.closePath(); ctx.fill(); ctx.stroke();
       var x = 4 - wide / 2; // A little truck, so the number can't be read as anything else.
       shape(INK, [x, -4, x + 8, -4, x + 8, -1.5, x + 11, -1.5, x + 13, 1, x + 13, 2.5, x, 2.5]); disc(INK, x + 3, 3, 2); disc(INK, x + 10, 3, 2);

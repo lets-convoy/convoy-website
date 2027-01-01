@@ -30,11 +30,13 @@
   // MORE, and each one missed makes it less. TERM: seconds to bring it. One met early
   // rests until its time is up, so trucks and overpasses don't pour in. EXTRA: orders met for each extra overpass.
   var TOWNS = 5, FIRST = 20, MORE = 5, LEAST = 10, MOST = 60, TERM = 300, EXTRA = 3, THANKS = 1, AHEAD = 10;
+  // On a map with bays, that many trucks can work from each building, so moving more of something takes another building.
+  // Trucks are fewer there too: orders bring one only with every extra overpass.
   // Some steps are about keeping up, not piling up: everything is used a little at a time, so many times over (steady).
   // When something runs out it waits, and nothing is lost. There is only room for STORE beats' worth, so it can't all be brought first.
   var BEAT = LAND.BEAT, STORE = 5;
   // What can be picked after each project, and how often. Some are for one kind of workshop (make).
-  var GIFTS = { trucks: { most: 99, n: 4 }, over: { most: 99, n: 3 }, speed: { most: 4, n: 0.05 }, load: { most: 3, n: 0.15 }, yard: { most: 3, n: 1 }, make: { most: 2, n: 0.25 } };
+  var GIFTS = { trucks: { most: 99, n: 4 }, over: { most: 99, n: 3 }, speed: { most: 4, n: 0.05 }, load: { most: 3, n: 0.15 }, yard: { most: 2, n: 1 }, make: { most: 2, n: 0.25 } };
   var MARK = { F: 'timber', R: 'stone', O: 'ore', S: 'sand', C: 'clay', W: 'wheat' };
   var WALLS = { bridge: '~', pass: '^' }; // What a project that leads somewhere gets across.
   // What a bridge of your own takes, how much more each one costs than the last, and the most water it can cross.
@@ -170,7 +172,7 @@
   P.wants = function (b) {
     var o = b.order;
     if (!o || o.over || b.cell === this.site) return null;
-    if (o.due) return { good: o.good, need: o.need, have: b.stock[o.good], trucks: this.fleet() < LAND.LIMIT + 10 ? THANKS : 0, left: Math.max(0, o.due - this.time), rest: Math.max(0, o.due - TERM - this.time) };
+    if (o.due) return { good: o.good, need: o.need, have: b.stock[o.good], trucks: this.fleet() < LAND.LIMIT + 10 && (!this.region.bays || (this.met + 1) % EXTRA === 0) ? THANKS : 0, left: Math.max(0, o.due - this.time), rest: Math.max(0, o.due - TERM - this.time) };
     return this.asks(b);
   };
   // Before the fifth project: a few orders, each for more trucks.
@@ -230,6 +232,14 @@
   };
   P.packed = function (b) { return this.busyNow() && (b.wait || 0) >= this.yard(); };
   P.yard = function () { return YARD + this.gift('yard'); }; // No room in the yard for a truck with nothing to do.
+  // Trucks that can work from one building, and how many more this one can take.
+  P.bays = function () { return this.region.bays ? this.region.bays + this.gift('yard') : Infinity; };
+  P.takesMore = function (c) { return Math.max(0, this.bays() - this.trucks.filter(function (t) { return t.from === c && !t.quit; }).length); };
+  // Whether everything that makes this has all the trucks it can take, so only another building can move more.
+  P.crowded = function (good) {
+    var s = this, all = Object.keys(s.buildings).filter(function (c) { return BUILDINGS[s.buildings[c].kind].makes === good; });
+    return all.length > 0 && all.every(function (c) { return !s.takesMore(+c); });
+  };
   P.perk = function (c, k) { var p = this.perks[this.zone[c]], n = p ? p[k] : 1; return k === 'speed' && this.grand ? Math.max(n, 1.2) : n; }; // The grand project speeds up every truck.
   // The score: how many people live here. Every load that went into a finished project or order brings some, more for goods
   // that take more work. It is counted afresh from what is built, so it never goes down.
@@ -264,9 +274,9 @@
     if (!all || !s.free()) return out;
     goods.forEach(function (g) {
       if (s.sent.indexOf(g) >= 0) return;
-      var from = Object.keys(s.buildings).map(Number).filter(function (c) { return BUILDINGS[s.buildings[c].kind].makes === g && s.leave(c, s.site) >= 0 && s.leave(s.site, c) >= 0; }), n = Math.min(s.free() - (go ? 0 : out.n), Math.ceil(all / goods.length));
+      var from = Object.keys(s.buildings).map(Number).filter(function (c) { return BUILDINGS[s.buildings[c].kind].makes === g && s.leave(c, s.site) >= 0 && s.leave(s.site, c) >= 0; }), n = Math.min(s.free() - (go ? 0 : out.n), Math.ceil(all / goods.length), from.reduce(function (n, c) { return n + s.takesMore(c); }, 0));
       if (!from.length || n <= 0) return;
-      if (go) { for (var i = 0; i < n; i++) s.addTruck(from[i % from.length], s.site, g); s.sent.push(g); }
+      if (go) { for (var i = 0, k = 0; i < n && k < 999; k++) if (s.addTruck(from[k % from.length], s.site, g)) i++; s.sent.push(g); }
       out.n += n; out.goods.push(g);
     });
     if (go && s.sent.length === goods.length) s.crew = [];
@@ -374,9 +384,9 @@
     if (w) { needs = {}; needs[w.good] = Infinity; } // A place that orders goes on needing it.
     Object.keys(needs).forEach(function (g) {
       if (b.stock[g] >= needs[g] || s.trucks.some(function (t) { return t.to === c && t.good === g && !t.quit; })) return;
-      var from = Object.keys(s.buildings).map(Number).filter(function (f) { return BUILDINGS[s.buildings[f].kind].makes === g && s.leave(f, c) >= 0 && s.leave(c, f) >= 0; }).sort(function (p, q) { return s.route(p, c).length - s.route(q, c).length; })[0];
+      var from = Object.keys(s.buildings).map(Number).filter(function (f) { return BUILDINGS[s.buildings[f].kind].makes === g && s.takesMore(f) && s.leave(f, c) >= 0 && s.leave(c, f) >= 0; }).sort(function (p, q) { return s.route(p, c).length - s.route(q, c).length; })[0];
       if (from === undefined) return;
-      for (var i = 0; i < each && s.free() - (go ? 0 : n) > 0; i++) { if (go) s.addTruck(from, c, g); n++; }
+      for (var i = 0, most = Math.min(each, s.takesMore(from)); i < most && s.free() - (go ? 0 : n) > 0; i++) { if (go) s.addTruck(from, c, g); n++; }
     });
     return n;
   };
@@ -665,7 +675,7 @@
   };
   P.addTruck = function (from, to, good) {
     var a = this.buildings[from], b = this.buildings[to];
-    if (!a || !b || this.free() <= 0 || BUILDINGS[a.kind].makes !== good || !this.takes(b, good)) return false;
+    if (!a || !b || this.free() <= 0 || BUILDINGS[a.kind].makes !== good || !this.takes(b, good) || !this.takesMore(from)) return false;
     // One that was told to stop is still out there: it stays on instead.
     var h = this.haul(from, to, good), back = this.trucks.filter(function (t) { return t.haul === h.id && t.quit && t.dest === to; })[0];
     if (back) { back.quit = false; return true; }
@@ -974,7 +984,7 @@
     function rnd(n) { seed = Math.imul(seed ^ seed >>> 15, 0x2C1B3C6D) + 0x6D2B79F5 | 0; seed = Math.imul(seed ^ seed >>> 12, 0x297A2D39); return ((seed ^ seed >>> 15) >>> 0) % n; }
     function can(id) { return (s.got[id] || 0) < GIFTS[id.split(' ')[0]].most; }
     kinds = Object.keys(BUILDINGS).filter(function (k) { return BUILDINGS[k].makes && can('make ' + k) && Object.keys(s.buildings).some(function (c) { return s.buildings[c].kind === k; }); });
-    all = ['trucks', 'over', 'speed', 'load', 'yard'].filter(function (id) { return can(id) && (id !== 'trucks' || s.fleet() < LAND.LIMIT + 10) && (id !== 'yard' || s.busyNow()) && (id !== 'over' || s.unlocked('overpass')); });
+    all = ['trucks', 'over', 'speed', 'load', 'yard'].filter(function (id) { return can(id) && (id !== 'trucks' || s.fleet() < LAND.LIMIT + 10) && (id !== 'yard' || s.region.bays || s.busyNow()) && (id !== 'over' || s.unlocked('overpass')); });
     if (kinds.length) all.push('make ' + kinds[rnd(kinds.length)]);
     for (var out = []; out.length < 3 && all.length;) out.push(all.splice(rnd(all.length), 1)[0]);
     return out;
@@ -1094,7 +1104,7 @@
   var KEEP = ['links', 'over', 'buildings', 'trucks', 'hauls', 'tick', 'time', 'stage', 'ids', 'won', 'delay', 'felt', 'hold', 'flow', 'made', 'used', 'scrapped', 'marks', 'gravel', 'bonus', 'crew', 'sent', 'own', 'recent', 'peak', 'met', 'due', 'taken', 'got'];
   // The new land is saved whole, so a game keeps its map when the way land is made changes.
   P.save = function () {
-    var s = this, out = { v: 1, region: s.region.id, seed: s.seed, kept: s.kept, old: s.old, uncut: s.uncut, base: s.base, plain: s.plain, extra: s.region.tiles.slice(s.base) };
+    var s = this, out = { v: 1, region: s.region.id, seed: s.seed, kept: s.kept, old: s.old, uncut: s.uncut, base: s.base, plain: s.plain, bays: s.region.bays, extra: s.region.tiles.slice(s.base) };
     KEEP.forEach(function (k) { out[k] = s[k]; });
     return JSON.stringify(out);
   };
@@ -1119,6 +1129,8 @@
     }
     if (d.links.length !== s.links.length) return null;
     KEEP.forEach(function (k) { if (['made', 'used', 'scrapped'].indexOf(k) >= 0) Object.keys(d[k]).forEach(function (g) { s[k][g] = d[k][g]; }); else if (d[k] !== undefined) s[k] = d[k]; });
+    // From before trucks came more slowly: the ones it had stay.
+    if (region.bays && d.bays === undefined) s.region.stages.forEach(function (g, i) { if (i <= s.stage && g.had) s.bonus += g.had - g.trucks; });
     if (done) s.stage = home.stages.length - 1;
     s.settle(); s.own.forEach(function (o) { s.clearBanks(o); if (o.done) s.deck(o); else s.paint([o.cells[1]], 'x'); }); s.bothWays();
     if (done) { s.stage++; s.advance(s.sites[base - 1]); s.events = []; }

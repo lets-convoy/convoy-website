@@ -141,7 +141,8 @@
     function keeping(P) {
       var needs = {}, par = BEAT * TIMES + 60;
       P.want[1].concat('plank', 'stone', 'steel').filter(function (g, n, all) { return had[g] && all.indexOf(g) === n; }).slice(0, extra < 3 ? 2 : 3).forEach(function (g, n) {
-        needs[g] = TIMES * (chain([g]).length > 2 ? 1 : 2); used[g] = 1; par += 15;
+        var deep = chain([g]).length, more = region.bays ? (extra > 5 ? 2 : extra > 2 ? 1 : 0) : 0; // Where buildings only take so many trucks, one of a kind can't keep up.
+        needs[g] = TIMES * (region.bays ? (deep > 4 ? 1 + (more > 1) : deep > 2 ? 2 + (more > 0) : 4 + more) : deep > 2 ? 1 : 2); used[g] = 1; par += 15;
       });
       return { name: KEEP[P.project], needs: needs, steady: TIMES, trucks: 0, par: par, unlock: [], lessons: [], tile: i };
     }
@@ -156,7 +157,7 @@
           needs[g] = Math.round((step.k ? 46 : 38) * size * step.big * (deep > 4 ? 0.55 : deep > 2 ? 0.75 : 1) * (n ? 0.8 : 1) / 2) * 2;
           par += needs[g] * 3 + deep * 17; used[g] = 1;
         });
-        var more = Math.max(0, Math.min(kind === 'town' ? 2 : 3, LIMIT - trucks));
+        var more = Math.max(0, Math.min(region.bays ? 1 : kind === 'town' ? 2 : 3, LIMIT - trucks));
         trucks += more;
         return { name: step.name, needs: needs, trucks: more, par: Math.round(par / 10) * 10, unlock: k || !fresh || j !== main ? [] : fresh.unlock.slice(), lessons: [], tile: i };
       }).concat(end ? keeping(P) : []);
@@ -211,10 +212,10 @@
     function fancy(n) { return best.length ? best[n % best.length] : 'steel'; }
     var wants = [['stone', 'plank'], ['steel', 'plank', fancy(2)], ['stone', 'steel', fancy(1)], [fancy(0), 'plank', fancy(2)], [fancy(0), fancy(1), 'steel']];
     var stages = P.names.map(function (name, k) {
-      var needs = {}, par = 0, more = Math.max(0, Math.min(3, LIMIT - trucks));
+      var needs = {}, par = 0, more = Math.max(0, Math.min(region.bays ? 2 : 3, LIMIT - trucks));
       wants[k].concat('stone', 'plank').filter(function (g, n, all) { return all.indexOf(g) === n; }).slice(0, k ? 3 : 2).forEach(function (g, n) {
         var deep = chain([g]).length;
-        needs[g] = Math.round((46 + k * 6) * (deep > 4 ? 0.55 : deep > 2 ? 0.75 : 1) * (n ? 0.85 : 1) / 2) * 2; par += needs[g] * 3 + deep * 17;
+        needs[g] = Math.round((46 + k * 6) * (deep > 4 ? 0.55 : deep > 2 ? 0.75 : 1) * (n ? 0.85 : 1) * (region.bays ? 0.7 : 1) / 2) * 2; par += needs[g] * 3 + deep * 17;
       });
       trucks += more;
       return { name: name, needs: needs, trucks: more, par: Math.round(par / 10) * 10, unlock: [], lessons: [], tile: i };

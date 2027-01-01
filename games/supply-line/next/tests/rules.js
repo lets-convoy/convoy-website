@@ -138,9 +138,9 @@ function towns(s) { return Object.keys(s.buildings).filter(function (c) { var w 
 s = ready(); ok(s.tile() === 4 && s.busyNow(), 'the ready-made game starts at the fifth project'); run(s, 3);
 var town = towns(s)[0], w = s.wants(s.buildings[town]), had = s.fleet(), folk = s.people(), over = s.overs(); ok(towns(s).length === 2, 'two finished places order there');
 s.buildings[town].stock[w.good] = (s.buildings[town].stock[w.good] || 0) + w.need - w.have; s.made[w.good] += w.need - w.have; var news = run(s, 2);
-ok(s.met === 1 && news.some(function (e) { return e.type === 'order' && e.again; }), 'an order can be met'); ok(s.fleet() === had + 1 && s.people() > folk, 'which brings a truck and people'); ok(s.wants(s.buildings[town]).need === w.need + 5, 'and the next one is bigger');
+ok(s.met === 1 && news.some(function (e) { return e.type === 'order' && e.again; }), 'an order can be met'); ok(s.fleet() === had && w.trucks === 0 && s.people() > folk, 'which brings people'); ok(s.wants(s.buildings[town]).need === w.need + 5, 'and the next one is bigger');
 w = s.wants(s.buildings[town]); s.buildings[town].stock[w.good] += w.need; s.made[w.good] += w.need; run(s, 5); ok(w.rest > 0 && s.met === 1, 'which waits for its time, however early the last was');
-run(s, w.rest); ok(s.met === 2, 'and is met at once if it is all there already');
+run(s, w.rest); ok(s.met === 2, 'and is met at once if it is all there already'); ok(s.wants(s.buildings[town]).trucks === 1, 'every third brings a truck');
 s.met = 3; ok(s.overs() === over + 1, 'every third brings an overpass');
 s = ready(); run(s, 3); town = towns(s)[0]; w = s.wants(s.buildings[town]); had = s.fleet(); folk = s.people(); news = run(s, w.left + 2);
 ok(news.some(function (e) { return e.type === 'late'; }) && s.wants(s.buildings[town]).need < w.need, 'a late order gets smaller'); ok(s.fleet() === had && s.people() === folk, 'and takes nothing away');
@@ -185,4 +185,14 @@ function gifted(id) { var s = ready(), n = 0; while (s.offers().indexOf(id) < 0 
 ok(gifted('trucks') === '4,0,0' && gifted('over') === '0,3,0' && gifted('yard') === '0,0,1', 'and each does what it says');
 function pace(got) { var s = world(1); s.got = got; s.build('quarry', at(s, 9, 10)); var line = B.road(s, '9,10 9,9 8,9 8,6 9,6 9,3 5,3'); return time(s, line[0], s.site, 'stone'); }
 var usual = pace({}); ok(pace({ speed: 4 }) < usual && pace({ load: 3 }) < usual && pace({ 'make quarry': 2 }) < usual, 'faster trucks, loading and workshops all bring goods sooner');
+
+// Six trucks at most work from each Frostpine building.
+s = ready(); s.bonus += 50; var full1, to1, g1; Object.keys(s.buildings).some(function (f) { f = +f; g1 = DATA.BUILDINGS[s.buildings[f].kind].makes; to1 = g1 && Object.keys(s.buildings).map(Number).filter(function (c) { return s.takes(s.buildings[c], g1) && s.leave(f, c) >= 0 && s.leave(c, f) >= 0; })[0]; full1 = f; return to1 >= 0; });
+s.trucks.slice().forEach(function (t) { if (t.from === full1) s.trucks.splice(s.trucks.indexOf(t), 1); });
+for (i = 0; i < 9; i++) s.addTruck(full1, to1, g1); ok(s.trucks.filter(function (t) { return t.from === full1; }).length === 6 && !s.takesMore(full1) && s.free() > 0, 'a building takes six trucks, however many are free');
+Object.keys(s.buildings).map(Number).forEach(function (c) { if (c !== full1 && DATA.BUILDINGS[s.buildings[c].kind].makes === g1) s.remove([c]); }); ok(s.crowded(g1) && !s.crowded('glass'), 'and it is known when every one of them is full');
+s.takeTruck(full1, to1, g1); ok(s.takesMore(full1) === 1 && !s.crowded(g1) && s.addTruck(full1, to1, g1), 'one taken off makes room for another');
+s.got.yard = 1; ok(s.addTruck(full1, to1, g1) && !s.addTruck(full1, to1, g1), 'bigger yards take one more'); ok(SIM.load(s.save()).trucks.filter(function (t) { return t.from === full1; }).length === 7, 'and they are all there after loading');
+var early = new SIM.Sim(DATA.REGIONS[1], 3); while (early.tile() < 5) finish(early); var had1 = early.fleet(); early = JSON.parse(early.save()); delete early.bays; var later1 = SIM.load(JSON.stringify(early)); ok(later1.fleet() > had1 && SIM.load(later1.save()).fleet() === later1.fleet(), 'the ones it was given before stay, once (' + (later1.fleet() - had1) + ')');
+ok(new SIM.Sim(DATA.REGIONS[0], 1).bays() === Infinity, 'the other maps have no limit');
 console.log(bad ? 'FAIL ' + bad : 'all fine'); process.exitCode = bad ? 1 : 0;

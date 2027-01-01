@@ -194,7 +194,7 @@
       if (o.id === choice) starting = o.old;
     });
     $('again').textContent = choice === 'saved' ? 'Continue' : 'Start';
-    $('note').textContent = 'New: 2 or 3 projects on each piece of land, and a reward after each. ' + (saved && choice !== 'saved' ? 'This replaces your test game.' : 'Your real games stay as they are.');
+    $('note').textContent = 'New: 6 trucks at most for each building, so you’ll need more than one of some. Trucks come more slowly too. ' + (saved && choice !== 'saved' ? 'This replaces your test game.' : 'Your real games stay as they are.');
   }
   function count() { return s.tile() + ' built'; }
   // What there is still to do for the grand project.
@@ -243,7 +243,7 @@
     var k = id.split(' ')[1];
     return k ? ['Faster ' + many(KINDS[k].name).toLowerCase(), 'They make 25% more'] : {
       trucks: ['4 more trucks', 'Free right away'], over: ['3 more overpasses', 'For busy crossings'], speed: ['Faster trucks', 'They all go 5% faster'],
-      load: ['Quicker loading', 'Shorter stops everywhere'], yard: ['Bigger yards', 'Room for 1 more truck']
+      load: ['Quicker loading', 'Shorter stops everywhere'], yard: ['Bigger yards', s.region.bays ? '1 more truck for each building' : 'Room for 1 more truck']
     }[id];
   }
   var GIFT = {
@@ -295,8 +295,8 @@
     seen.busy = 1; state = 'paused'; SOUND.quiet(); fresh = { at: performance.now() };
     show('Two new things', 'You can’t lose. Take your time.', 'Got it'); $('keys').hidden = true; $('volume').hidden = true; panel.classList.add('brief');
     var box = $('news'); box.textContent = ''; box.hidden = false;
-    [['Small yards', 'Each building has room for ' + s.yard() + ' waiting trucks. Any more line up on the road and block it. Tap a building to free the ones it can’t use.'],
-      ['Towns keep ordering', 'Your newest places go on asking for goods. An order met in time brings people and a truck, and every third one an overpass. A late one costs nothing.']].forEach(function (w) { var e = make('div', '', box); make('strong', w[0], e); make('p', w[1], e); });
+    [['Small yards', (s.region.bays ? 'Up to ' + s.bays() + ' trucks can work from each building, but only ' + s.yard() + ' can wait in its yard. Any more' : 'Each building has room for ' + s.yard() + ' waiting trucks. Any more') + ' line up on the road and block it. Tap a building to free the ones it can’t use.'],
+      ['Towns keep ordering', 'Your newest places go on asking for goods. An order met in time brings people, and every third one ' + (s.region.bays ? 'a truck and an overpass.' : 'an overpass. Each brings a truck.') + ' A late one costs nothing.']].forEach(function (w) { var e = make('div', '', box); make('strong', w[0], e); make('p', w[1], e); });
   }
   // The land that opened with the last project.
   function welcome(done) { say(done || job().name, job().part ? job().hello : done ? 'New land: ' + job().name + '. ' + job().hello : 'New land. ' + job().hello, 8); visit(); }
@@ -478,7 +478,7 @@
     if (none) return 'No ' + none.toLowerCase() + ' reaching the ' + job().thing + ' yet.';
     if (now.steady) {
       var beats = now.steady - (s.buildings[s.site].fed || 0), run = s.out();
-      return run ? 'Waiting for ' + GOODS[run].name.toLowerCase() + '. It carries on as soon as some comes.' : 'Uses ' + cost(g, now.steady) + ' every ' + SIM.BEAT + ' seconds. About ' + plural(Math.max(1, Math.round(beats * SIM.BEAT / 60)), 'minute') + ' to go.';
+      return run ? 'Waiting for ' + GOODS[run].name.toLowerCase() + '. ' + (short(run) || 'It carries on as soon as some comes.') : 'Uses ' + cost(g, now.steady) + ' every ' + SIM.BEAT + ' seconds. About ' + plural(Math.max(1, Math.round(beats * SIM.BEAT / 60)), 'minute') + ' to go.';
     }
     var m = Math.max(1, Math.round(left));
     return Object.keys(g).map(function (n) { return GOODS[n].name + ' ' + (Math.round(rate(n)) || 'under 1') + ' a minute'; }).join(', ') + '. About ' + plural(m, 'minute') + ' to go.';
@@ -535,14 +535,18 @@
   function crews() {
     var n = {};
     s.trucks.forEach(function (t) { if (!t.quit) n[t.from] = (n[t.from] || 0) + 1; });
-    return Object.keys(n).map(function (c) { return { cell: +c, n: n[c] }; });
+    return Object.keys(n).map(function (c) { return { cell: +c, n: n[c], full: !!s.region.bays && !s.takesMore(+c) }; });
   }
   // What the box says about the trucks that belong to a building, and those that bring it things.
   function working(c) {
     var out = 0, into = 0;
     s.trucks.forEach(function (t) { if (t.quit) return; if (t.from === c) out++; if (t.to === c) into++; });
-    return (out ? ' ' + plural(out, 'truck') + (out > 1 ? ' work' : ' works') + ' from here.' : '') + (into ? ' ' + plural(into, 'truck') + (into > 1 ? ' bring' : ' brings') + ' things here.' : '');
+    var K = KINDS[s.buildings[c].kind], full = K.makes && !s.takesMore(c);
+    return (full ? ' All ' + s.bays() + ' of its trucks are out working. ' + another(K) : out ? ' ' + plural(out, 'truck') + (out > 1 ? ' work' : ' works') + ' from here' + (K.makes && s.region.bays ? ', and there is room for ' + s.takesMore(c) + ' more.' : '.') : '') + (into ? ' ' + plural(into, 'truck') + (into > 1 ? ' bring' : ' brings') + ' things here.' : '');
   }
+  function another(K) { return 'To move more ' + GOODS[K.makes].name.toLowerCase() + ', ' + 'build another ' + K.name.toLowerCase() + '.'; }
+  // What to do when everything that makes something has all its trucks.
+  function short(good) { var k = Object.keys(KINDS).filter(function (k) { return KINDS[k].makes === good; })[0]; return s.region.bays && s.crowded(good) ? (find(k).length > 1 ? 'All your ' + many(KINDS[k].name).toLowerCase() + ' have' : 'Your ' + KINDS[k].name.toLowerCase() + ' has') + ' all the trucks allowed, so build another.' : ''; }
   function cost(needs, by) { var g = Object.keys(needs).map(function (k) { return needs[k] / (by || 1) + ' ' + GOODS[k].name.toLowerCase(); }); return g.slice(0, -1).join(', ') + ' and ' + g[g.length - 1]; }
   // Full because it isn't needed, not because of the roads.
   function enough(c) { return s.trucks.some(function (t) { return t.from === c && t.why === 'room'; }); }
@@ -572,12 +576,15 @@
     if (!o.road) { var w = make('em', o.there ? 'No way back' : o.back ? 'No way there' : o.trucks ? 'Road cut' : 'No road', e); if (!o.trucks) return; w.className = 'cut'; }
     var less = make('button', '−', e), n = make('b', String(o.trucks), e), more = make('button', '+', e);
     less.type = more.type = 'button'; less.setAttribute('aria-label', 'Fewer trucks to ' + the(o.to)); more.setAttribute('aria-label', 'More trucks to ' + the(o.to));
-    less.disabled = !o.trucks; more.disabled = !s.free() || !o.road;
+    less.disabled = !o.trucks; more.disabled = !s.free() || !o.road || !s.takesMore(o.from);
     less.addEventListener('click', function () { if (s.takeTruck(o.from, o.to, o.good)) { SOUND.tool(); changed(); } });
     more.addEventListener('click', function () { addTruck(o); });
     n.title = 'Trucks';
   }
-  function addTruck(o) { if (s.addTruck(o.from, o.to, o.good)) { SOUND.truck(); changed(); } else { SOUND.no(); tell(s.free() ? 'It needs a road first.' : 'No free trucks. Take one off another haul.'); } }
+  function addTruck(o) { if (s.addTruck(o.from, o.to, o.good)) {
+    SOUND.truck(); changed();
+    if (s.region.bays && !s.takesMore(o.from) && !seen.bays) { seen.bays = 1; tell('That’s all ' + s.bays() + ' trucks ' + the(o.from) + ' can take. ' + another(KINDS[s.buildings[o.from].kind]), 8); }
+  } else { SOUND.no(); tell(s.free() && o.road && !s.takesMore(o.from) ? cap(the(o.from)) + ' has all ' + s.bays() + ' trucks it can take. ' + another(KINDS[s.buildings[o.from].kind]) : s.free() ? 'It needs a road first.' : 'No free trucks. Take one off another haul.'); } }
   // Where an order can come from: anywhere with trucks on it already, then the nearest, three at most.
   function suppliers(to) {
     var list = [];
@@ -609,13 +616,13 @@
     if (picked && s.buildings[c] && asking(c)) {
       if (rows.some(function (o) { return o.trucks; })) wide = null;
       else if (wide = s.supply(c)) wide = 'Send ' + plural(wide, 'truck');
-      else if (noteFor <= 0) words += s.free() ? ' Nowhere that makes it has a road here and back yet.' : ' No free trucks. Take some off another haul.';
+      else if (noteFor <= 0) words += s.free() ? ' ' + (short(s.wants(s.buildings[c]).good) || 'Nowhere that makes it has a road here and back yet.') : ' No free trucks. Take some off another haul.';
     }
     thin = picked && s.buildings[c] && s.packed(s.buildings[c]) ? s.thin(c) : 0;
     if (picked && s.buildings[c] && s.buildings[c].kind === 'crossing') {
       var lacks = Object.keys(s.buildings[c].needs).filter(function (g) { return s.buildings[c].stock[g] < s.buildings[c].needs[g] && !s.trucks.some(function (t) { return t.to === c && t.good === g && !t.quit; }); });
       if (wide = s.supply(c)) wide = 'Send ' + plural(wide, 'truck');
-      else if (lacks.length && noteFor <= 0) words += s.free() ? ' Nowhere that makes ' + GOODS[lacks[0]].name.toLowerCase() + ' has a road here and back yet.' : ' No free trucks. Take some off another haul.';
+      else if (lacks.length && noteFor <= 0) words += s.free() ? ' ' + (short(lacks[0]) || 'Nowhere that makes ' + GOODS[lacks[0]].name.toLowerCase() + ' has a road here and back yet.') : ' No free trucks. Take some off another haul.';
     }
     if (!picked && noteFor <= 0 && (send = s.moveOn()).n) send = 'Send ' + plural(send.n, 'truck') + (send.goods.length < 2 ? ' for ' + GOODS[send.goods[0]].name.toLowerCase() : ' to the ' + job().thing); else send = '';
     if (picked && s.buildings[c] && KINDS[s.buildings[c].kind].fixed && !away()) more = TEAM.actions(s, c);
@@ -770,7 +777,7 @@
       else if (e.type === 'asks' || e.type === 'late' || e.type === 'order' && e.again) {
         var am = middle(e.cell);
         if (e.type === 'order') SOUND.stage();
-        pops.push({ u: am[0], v: am[1], text: e.type === 'asks' ? 'New order' : e.type === 'late' ? 'Too late' : e.over ? '+1 overpass' : e.trucks ? '+' + plural(e.trucks, 'truck') : 'Thank you!', age: 0 });
+        pops.push({ u: am[0], v: am[1], text: e.type === 'asks' ? 'New order' : e.type === 'late' ? 'Too late' : e.over ? (s.region.bays && e.trucks ? '+1 truck, +1 overpass' : '+1 overpass') : e.trucks ? '+' + plural(e.trucks, 'truck') : 'Thank you!', age: 0 });
         if (e.type === 'late' && !seen.late && !picked && state === 'playing') { seen.late = 1; tell(cap(the(e.cell)) + ' didn’t get its order in time. Nothing is lost, and the next one is smaller.', 7); }
         if (e.type === 'order') changed();
       }
