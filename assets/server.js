@@ -58,10 +58,18 @@ window.CONVOY_SERVER = (function () {
     return ways(ours).catch(function (e) { there = e.status === 429; return null; }).then(function (relay) {
       if (!code) ours = there && !skip;
       var options = { config: { iceServers: (relay || []).concat(OUTSIDE) } }, url = new URL(at);
+      // With our relay, everything goes through it, so nobody sees anyone's internet address. Without it, devices connect directly.
+      if (relay && relay.length) options.config.iceTransportPolicy = 'relay';
       if (ours) { options.host = url.hostname; options.secure = url.protocol === 'https:'; options.port = +url.port || (options.secure ? 443 : 80); options.path = '/'; }
       return { ours: ours, letters: ours ? OURS : PUBLIC, options: options };
     });
   }
 
-  return { on: !!at, known: known, ask: ask, meet: meet, relay: function () { return ways(true, true); } }; // relay: our own, for calls (talk.js)
+  // Where the clock for an online game is, if its code is one of ours (rewind.js)
+  function clock(code) { return at && code && OURS.indexOf(code[0]) >= 0 ? at.replace(/^http/, 'ws') + '/tick' : ''; }
+
+  // Our relay alone, for the clock's data channel (rewind.js). Nothing, if it can't be had.
+  function relayed() { return at ? ways(false).catch(function () { return []; }) : Promise.resolve([]); }
+
+  return { on: !!at, clock: clock, channel: relayed, known: known, ask: ask, meet: meet, relay: function () { return ways(true, true); } }; // relay: our own, for calls (talk.js)
 })();

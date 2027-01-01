@@ -281,7 +281,7 @@
     can: function () { return !!net && net.seats.filter(function (s) { return s.role !== 'off'; }).length > 1; }, changed: function () { if (net && net.last && state === 'lobby') lobby(net.last); }
   });
   var BUILD_LIMIT = BUILD_TIME + 8, SKI_LIMIT = 3 + SIM.LIMIT + 8, LOOK_TIME = 30, COUNT = 2.4, QUICKEST = 14;
-  var ADDRESS = 'Players can see each other’s internet address.';
+  var ADDRESS = 'Only if our server is down can players see each other’s internet address.';
   var WHY = {
     service: 'Couldn’t reach the service that connects players. Check your connection and try again.',
     nobody: 'No game has that code. Check it with whoever is hosting.',

@@ -15,6 +15,27 @@ window.CONVOY_ROAD = (function () {
   // A stage's `faces` say how worn the surface is, as [from, to, one of FACES in drive.js], in shares of the way from start to finish. `face` is for all the rest.
   //     'ledges' has steps in it, `step` metres high (the stage's), going the way the hill does. Trucks drop off them, or climb over
   // A stage's own `after` replaces the plain road past the finish. Its pieces have to add up to AFTER metres.
+  // Sine and cosine that give every browser the same last digit, which online play needs: the language doesn't promise it of
+  // Math.sin and Math.cos. These are Sun's fdlibm, which Chrome uses, so races and saved times come out as they did.
+  // Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved. Permission to use, copy, modify, and distribute this
+  // software is freely granted, provided that this notice is preserved.
+  var F = new Float64Array(1), U = new Int32Array(F.buffer), HI = new Int32Array(new Float64Array([1]).buffer)[1] ? 1 : 0;
+  function high(x) { F[0] = x; return U[HI]; }
+  function ksin(x, y, tail) { var z = x * x, v = z * x, r = 8.33333333332248946124e-03 + z * (-1.98412698298579493134e-04 + z * (2.75573137070700676789e-06 + z * (-2.50507602534068634195e-08 + z * 1.58969099521155010221e-10))); return tail ? x - ((z * (0.5 * y - v * r) - y) - v * -1.66666666666666324348e-01) : x + v * (-1.66666666666666324348e-01 + z * r); }
+  function kcos(x, y) { var ix = high(x) & 0x7fffffff, z = x * x, r = z * (4.16666666666666019037e-02 + z * (-1.38888888888741095749e-03 + z * (2.48015872894767294178e-05 + z * (-2.75573143513906633035e-07 + z * (2.08757232129817482790e-09 + z * -1.13596475577881948265e-11)))));
+    if (ix < 0x3FD33333) return 1 - (0.5 * z - (z * r - x * y)); var q = 0.28125; if (ix <= 0x3fe90000) { U[HI] = ix - 0x00200000; U[1 - HI] = 0; q = F[0]; } return (1 - q) - ((0.5 * z - q) - (z * r - x * y)); }
+  var P1 = 1.57079632673412561417e+00, T1 = 6.07710050650619224932e-11, P2 = 6.07710050630396597660e-11, T2 = 2.02226624879595063154e-21, P3 = 2.02226624871116645580e-21, T3 = 8.47842766036889956997e-32;
+  function turn(x, cos) {
+    var ix = high(x) & 0x7fffffff; if (ix <= 0x3fe921fb) return cos ? kcos(x, 0) : ix < 0x3e400000 ? x : ksin(x, 0);
+    if (!(ix < 0x413921fb)) return NaN; // nothing here goes round a million radians
+    var t = Math.abs(x), n = Math.floor(t * 6.36619772367581382433e-01 + 0.5), r = t - n * P1, w = n * T1, y = r - w, j = ix >> 20, a, b;
+    if (j - ((high(y) >> 20) & 0x7ff) > 16) { a = r; w = n * P2; r = a - w; w = n * T2 - ((a - r) - w); y = r - w; if (j - ((high(y) >> 20) & 0x7ff) > 49) { a = r; w = n * P3; r = a - w; w = n * T3 - ((a - r) - w); y = r - w; } }
+    b = (r - y) - w; if (x < 0) { y = -y; b = -b; n = -n; }
+    var q = (n + (cos ? 1 : 0)) & 3; return q === 0 ? ksin(y, b, true) : q === 1 ? kcos(y, b) : q === 2 ? -ksin(y, b, true) : -kcos(y, b);
+  }
+  function sin(x) { return turn(x, false); }
+  function cos(x) { return turn(x, true); }
+
   function build(stage) {
     var pieces = [[LEAD, 0, 0]].concat(stage.road, stage.after || [[AFTER, 0, 0, { drop: 0, wall: 0 }]]), len = 0, wide = 5, drop = 0, wall = 0;
     pieces.forEach(function (p) { len += p[0]; });
@@ -36,7 +57,7 @@ window.CONVOY_ROAD = (function () {
     ledges(r, stage.step || 0.35);
     for (i = 1; i < n; i++) {
       r.th[i] = r.th[i - 1] + (r.k[i - 1] + r.k[i]) / 2 * DS; var th = (r.th[i] + r.th[i - 1]) / 2;
-      r.x[i] = r.x[i - 1] + Math.sin(th) * DS; r.z[i] = r.z[i - 1] - Math.cos(th) * DS; r.y[i] = r.y[i - 1] + (r.g[i - 1] + r.g[i]) / 2 * DS;
+      r.x[i] = r.x[i - 1] + sin(th) * DS; r.z[i] = r.z[i - 1] - cos(th) * DS; r.y[i] = r.y[i - 1] + (r.g[i - 1] + r.g[i]) / 2 * DS;
     }
     r.at = function (s, o) {
       o = o || {}; var f = Math.max(0, Math.min(n - 1.001, s / DS)), i = Math.floor(f), t = f - i;
@@ -93,5 +114,5 @@ window.CONVOY_ROAD = (function () {
   function B(radius, deg, climb, o) { return [Math.round(radius * Math.abs(deg) * Math.PI / 135), deg, climb || 0, o]; }
   // JUMP(gap, kick, down): a ramp, a gap in the road that many metres long, and somewhere safe to land, `down` metres lower. Spread it into a stage's road: ...JUMP(14)
   function JUMP(gap, kick, down) { return [[24, 0, 24 * (kick || 0.2), { lip: true }], [gap, 0, -(down || 2), { gap: true }], [50, 0, -5, { drop: 0 }]]; }
-  return { build: build, S: S, B: B, JUMP: JUMP, DS: DS, LEAD: LEAD };
+  return { build: build, sin: sin, cos: cos, S: S, B: B, JUMP: JUMP, DS: DS, LEAD: LEAD };
 })();
